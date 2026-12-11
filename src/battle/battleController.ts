@@ -327,9 +327,9 @@ export function updateBattleHUD(): void {
 
 /**
  * Dynamic Adaptive BGM:
- * - Normal phase: calmer focused puzzle-combat music (magic_1 / battle_1)
+ * - Player Near-Death (Player HP <= 30%): TOP PRIORITY! Crossfades into urgent danger track (boss_2)!
  * - Winning Climax (Boss HP <= 40%): crossfades into rousing hype track (battle_1 / boss_1)!
- * - Critical Danger (Player HP <= 25% while Boss > 40%): crossfades into urgent boss_2 track!
+ * - Normal phase: calmer focused puzzle-combat music (magic_1 / battle_1)
  */
 function syncDynamicBattleBgm(): void {
   if (!battle.active) return;
@@ -337,12 +337,12 @@ function syncDynamicBattleBgm(): void {
   const playerRatio = battle.playerHp / Math.max(1, battle.playerMaxHp);
   const isHighStage = battle.stageId >= 4;
 
-  if (bossRatio <= 0.4) {
+  if (playerRatio <= 0.3) {
+    // Player is about to die! Urgent near-death theme takes top priority!
+    playBgm('danger', { crossfade: true, rate: 1.06 });
+  } else if (bossRatio <= 0.4) {
     // Winning Climax! Rousing music to signal we're about to finish the boss!
     playBgm(isHighStage ? 'boss' : 'battle', { crossfade: true, rate: 1.03 });
-  } else if (playerRatio <= 0.25) {
-    // Player in critical danger!
-    playBgm('danger', { crossfade: true, rate: 1.05 });
   } else {
     // Normal focused puzzle combat
     playBgm(isHighStage ? 'battle' : 'battle_calm', { crossfade: true, rate: 1.0 });
