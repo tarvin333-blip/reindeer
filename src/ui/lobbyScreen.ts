@@ -25,7 +25,9 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
+import { openWorldMap } from '../world/worldMapScene';
 import { segBar } from './charCreateScreen';
+import { startGuidedTutorial } from './guidedTutorial';
 import { showToast } from './screenManager';
 
 interface DragState {
@@ -39,6 +41,11 @@ interface DragState {
 let dragState: DragState | null = null;
 
 export function openFacilityDrawer(id: FacilityId): void {
+  if (id === 'gate') {
+    uiFlags.activeDrawer = null;
+    openWorldMap();
+    return;
+  }
   SFX.click();
   uiFlags.activeDrawer = id;
   renderLobby();
@@ -202,10 +209,7 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
       <button class="px-btn btn-gold" style="font-size:10px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">ปลดล็อก ${f.unlockCost}G</button>`;
   } else if (nearId === 'gate') {
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}</span></span>
-      <div style="display:flex; gap:4px;">
-        <button class="px-btn btn-gold" style="font-size:10px; padding:4px 7px;" onclick="openFacilityDrawer('gate')">อัปเกรด</button>
-        <button class="px-btn btn-sage" style="font-size:10px; padding:4px 8px;" onclick="openWorldMap()">🗺️ แผนที่โลก</button>
-      </div>`;
+      <button class="px-btn btn-sage" style="font-size:10.5px; padding:4px 10px;" onclick="openWorldMap()">🗺️ ออกสู่แผนที่โลก</button>`;
   } else {
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}</span></span>
       <button class="px-btn btn-sage" style="font-size:10px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">เข้า ${f.name}</button>`;
@@ -255,6 +259,7 @@ export function renderLobby(): void {
   const fid = uiFlags.activeDrawer;
   if (!fid) {
     drawer.classList.remove('open');
+    startGuidedTutorial('camp', false);
     return;
   }
   drawer.classList.add('open');

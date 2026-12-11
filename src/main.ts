@@ -58,6 +58,11 @@ import {
   upgradeUnit,
   walkToFacility
 } from './ui/lobbyScreen';
+import {
+  nextGuidedStep,
+  skipGuidedTutorial,
+  startGuidedTutorial
+} from './ui/guidedTutorial';
 import { registerScreenRenderer, showScreen, toggleMute } from './ui/screenManager';
 import {
   completeIntro,
@@ -106,6 +111,10 @@ Object.assign(window, {
   walkToFacility,
   openWorldMap,
   selectWorldNode,
+  renderWorldMapCard,
+  startGuidedTutorial,
+  nextGuidedStep,
+  skipGuidedTutorial,
   selectDeckSlot,
   assignUnitToDeck,
   unlockUnit,

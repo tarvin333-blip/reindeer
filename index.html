@@ -114,10 +114,13 @@
     <section id="classSelectScreen" class="screen">
       <div class="px-panel top-header">
         <span class="px-font" style="font-size:9px;">CHOOSE CLASS</span>
-        <span style="font-size:11px; font-weight:700; color:var(--berry-d);">เลือกอาชีพกวางเรนเดียร์</span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="font-size:11px; font-weight:700; color:var(--berry-d);">เลือกอาชีพกวางเรนเดียร์</span>
+          <button class="held-help-btn" onclick="startGuidedTutorial('class', true)" title="ดูคำแนะนำ">?</button>
+        </div>
       </div>
 
-      <div class="cs-showcase-stage">
+      <div id="csShowcaseStage" class="cs-showcase-stage">
         <div class="cs-showcase-bg">
           <canvas id="lodgeCanvas" class="px" width="215" height="46"></canvas>
         </div>
@@ -134,7 +137,7 @@
 
       <div id="classGrid" class="class-grid cs-strip-4"></div>
 
-      <div class="px-panel class-detail">
+      <div id="csDetailPanel" class="px-panel class-detail">
         <div id="csBars" class="cs-bars-2col"></div>
         <div id="csSkills" class="px-inset" style="padding:7px 9px; font-size:11px; line-height:1.45;"></div>
       </div>
@@ -168,19 +171,20 @@
         <div style="display:flex; align-items:center; gap:4px;">
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">180</span></span>
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="lbGems">3</span></span>
+          <button class="px-btn" style="padding:4px 6px; font-size:10px;" onclick="startGuidedTutorial('camp', true)" title="ดูเนื้อเรื่อง & วิธีเล่นแคมป์">?</button>
           <button class="px-btn" style="padding:5px;" onclick="toggleMute()">
             <canvas id="lobbySoundIco" class="px ic-12-1x" data-icon="sound_on" width="12" height="12"></canvas>
           </button>
         </div>
       </div>
 
-      <div class="camp-viewport">
+      <div id="campViewport" class="camp-viewport">
         <canvas id="campCanvas" class="px" width="215" height="264"></canvas>
         <div id="campLabelsLayer" class="camp-labels-layer"></div>
         <div id="campPromptBar" class="camp-prompt-bar"></div>
       </div>
 
-      <div class="camp-quick-bar">
+      <div id="campQuickBar" class="camp-quick-bar">
         <button id="qw_cabin" class="camp-qw-btn" onclick="walkToFacility('cabin', true)">
           <canvas class="px ic-12-1x" data-icon="hero" width="12" height="12"></canvas>
           <span>กระท่อม</span>
@@ -415,6 +419,20 @@
         </div>
       </div>
     </div>
+    <!-- UNIVERSAL GUIDED TUTORIAL & STORY INTRO MODAL -->
+    <div id="guidedTutModal" class="modal-bg" style="z-index:45; background-color:rgba(54,45,66,0.58);">
+      <div class="px-panel modal-box" style="text-align:left; max-width:348px;">
+        <div id="gtPointer" class="tut-pointer-badge">⬇️ คำแนะนำ</div>
+        <div id="gtSpeaker" style="font-size:10.5px; font-weight:700; color:var(--sage-d); margin-bottom:2px;">🦌 ผู้เฒ่าเรนเดียร์</div>
+        <div id="gtTitle" style="font-size:12.5px; font-weight:700; color:var(--berry-d);">ยินดีต้อนรับ</div>
+        <div id="gtBody" class="px-inset" style="padding:8px 10px; font-size:11.5px; line-height:1.5; font-weight:600;"></div>
+        <div style="display:flex; gap:6px; margin-top:2px;">
+          <button class="px-btn" style="flex:0 0 88px; font-size:10.5px;" onclick="skipGuidedTutorial()">ข้ามทั้งหมด</button>
+          <button id="gtOkBtn" class="px-btn btn-sage" style="flex:1; font-size:11.5px;" onclick="nextGuidedStep()">ถัดไป →</button>
+        </div>
+      </div>
+    </div>
+
     <div id="dragGhost"><canvas id="dragGhostCanvas" class="px ic-16-2x" width="16" height="16"></canvas></div>
     <div id="toast"></div>
   </div>

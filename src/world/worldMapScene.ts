@@ -111,6 +111,15 @@ export function renderWorldMapCard(): void {
     </button>`;
   }).join('');
 
+  const gateUpgradeCost = gateLv === 1 ? 120 : gateLv === 2 ? 260 : 0;
+  const gateBarHtml =
+    gateLv < 3
+      ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:5px; padding-top:4px; border-top:1px dashed rgba(67,57,79,0.25); font-size:9.5px;">
+          <span style="color:var(--ink-muted); font-weight:700;">ประตูเมือง LV.${gateLv} (โบนัสเหรียญ +${gateLv === 2 ? 15 : 0}% → +${gateLv === 1 ? 15 : 30}%)</span>
+          <button class="px-btn btn-gold" style="font-size:9px; padding:3px 6px;" ${save.coins >= gateUpgradeCost ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate'); renderWorldMapCard()">อัป LV.${gateLv + 1} (${gateUpgradeCost}G)</button>
+        </div>`
+      : '';
+
   const bossArtSrc = `${import.meta.env.BASE_URL}assets/bosses/boss_${st.id}.png`;
   card.innerHTML = `
     <div class="wm-pill-row">${nodeButtons}</div>
@@ -130,6 +139,7 @@ export function renderWorldMapCard(): void {
         </div>
       </div>
     </div>
+    ${gateBarHtml}
     <button class="px-btn btn-berry" style="width:100%; font-size:13px; padding:8px; margin-top:7px;" onclick="startBattle(${st.id})">
       <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas>
       <span>ออกรบ! ลุยด่าน ${st.id} (${st.boss})</span>

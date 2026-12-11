@@ -18,6 +18,8 @@ export interface SaveState {
   gems: number;
   muted: boolean;
   seenTutorial: boolean;
+  seenClassTut?: boolean;
+  seenCampTut?: boolean;
   equipped: {
     head: string;
     outfit: string;
@@ -78,6 +80,8 @@ export const DEFAULT_SAVE: SaveState = {
   gems: 3,
   muted: false,
   seenTutorial: false,
+  seenClassTut: false,
+  seenCampTut: false,
   equipped: { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
   inventory: ['head_beanie', 'outfit_striker', 'wpn_sword'],
   stars: {},

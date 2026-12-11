@@ -3,6 +3,7 @@ import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { ccDraft, DEFAULT_SAVE, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
+import { startGuidedTutorial } from './guidedTutorial';
 import { showScreen, showToast } from './screenManager';
 
 export function segBar(lbl: string, filled: number, type: string): string {
@@ -169,6 +170,8 @@ export function renderClassSelect(): void {
       `<div><b>⚡ Active (${cur.activeName}):</b> ${cur.activeDesc}</div>` +
       `<div style="margin-top:4px;"><b>✨ Passive:</b> ${cur.passiveDesc}</div>`;
   }
+
+  startGuidedTutorial('class', false);
 }
 
 export function pickCcClass(cid: ClassId): void {

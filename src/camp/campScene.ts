@@ -425,6 +425,7 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     const lv = save.facilities[f.id] || 0;
     drawBuilding(c, f, lv, tSec);
   }
+  drawCampNpcs(c, tSec);
   syncCampDomLabels();
 
   // Draw Walkable Player Reindeer Hero (Y-sorted cleanly on top!)
@@ -475,4 +476,58 @@ function syncCampDomLabels(): void {
     const topPct = (((f.y + 22) / CAMP_H) * 100).toFixed(2);
     return `<div class="camp-label-tag ${isNear ? 'near' : ''}" style="left:${leftPct}%; top:${topPct}%;">${label}</div>`;
   }).join('');
+}
+
+function drawMiniNpc(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  coat: string,
+  hat: string,
+  skin: string,
+  antlers: boolean,
+  bob: number
+): void {
+  const by = y + bob;
+  c.fillStyle = 'rgba(67, 57, 79, 0.28)';
+  c.fillRect(x - 3, y + 6, 7, 2);
+  // Legs & coat
+  c.fillStyle = '#54424d';
+  c.fillRect(x - 2, by + 4, 2, 2);
+  c.fillRect(x + 1, by + 4, 2, 2);
+  c.fillStyle = coat;
+  c.fillRect(x - 3, by, 7, 4);
+  // Head & eyes
+  c.fillStyle = skin;
+  c.fillRect(x - 2, by - 4, 5, 4);
+  c.fillStyle = '#43394f';
+  c.fillRect(x - 1, by - 2, 1, 1);
+  c.fillRect(x + 1, by - 2, 1, 1);
+  // Hat / Hair
+  c.fillStyle = hat;
+  c.fillRect(x - 3, by - 6, 7, 2);
+  if (antlers) {
+    c.fillStyle = '#9c6f4e';
+    c.fillRect(x - 4, by - 8, 2, 2);
+    c.fillRect(x + 3, by - 8, 2, 2);
+  }
+}
+
+function drawCampNpcs(c: CanvasRenderingContext2D, tSec: number): void {
+  const b1 = Math.floor(tSec * 2.2) % 2;
+  const b2 = Math.floor(tSec * 2.5 + 1) % 2;
+  // 1) Elder Reindeer NPC warming hands by the central campfire (always present!)
+  drawMiniNpc(c, 86, 145, '#83a8c2', '#e8dfd0', '#e8c4a6', true, b1);
+  // 2) Blacksmith Bear NPC beside Forge when unlocked
+  if ((save.facilities.forge || 0) > 0) {
+    drawMiniNpc(c, 190, 108, '#745e8c', '#dfb96e', '#d6b090', false, b2);
+  }
+  // 3) Shopkeeper Elf NPC beside Item Shop when unlocked
+  if ((save.facilities.shop || 0) > 0) {
+    drawMiniNpc(c, 74, 198, '#7ea890', '#cf7278', '#f2d3be', false, b1);
+  }
+  // 4) Tavern Bartender NPC beside Reindeer Tavern when unlocked
+  if ((save.facilities.tavern || 0) > 0) {
+    drawMiniNpc(c, 140, 198, '#cf7278', '#dfb96e', '#ecc8ae', true, b2);
+  }
 }

@@ -1,0 +1,138 @@
+import { SFX } from '../audio/sfx';
+import { persistSave, save } from '../state/saveStore';
+
+export interface GuidedStep {
+  speaker?: string;
+  pointer: string;
+  targetId?: string;
+  title: string;
+  body: string;
+}
+
+const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
+  {
+    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
+    pointer: '⬆️ เวทีแสดงตัวละคร & ตั้งชื่อฮีโร่',
+    targetId: 'csShowcaseStage',
+    title: 'เลือกฮีโร่เผ่ากวางเรนเดียร์ของคุณ (1/3)',
+    body: 'ยินดีต้อนรับสู่ <b>Xmas Merge RPG!</b> ด้านบนคือหน้าตาฮีโร่ของคุณ สามารถตั้งชื่อฮีโร่ที่ต้องการในช่องซ้ายล่างได้เลย'
+  },
+  {
+    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
+    pointer: '⬇️ เลือก 1 จาก 4 อาชีพประจำเผ่า',
+    targetId: 'classGrid',
+    title: 'จุดเด่นของแต่ละอาชีพ (2/3)',
+    body: '<b>Striker</b> ตีไวคอมโบแรง • <b>Vanguard</b> ถือโล่ถึกสุด • <b>Frost Mage</b> แช่แข็งบอส • <b>Cleric</b> ฮีลและกางโล่ (แต่ละอาชีพมีสกิลและท่าไม้ตายต่างกัน!)'
+  },
+  {
+    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
+    pointer: '⬇️ ค่าสถานะ & สกิลประจำอาชีพ',
+    targetId: 'csDetailPanel',
+    title: 'ทำความรู้จักค่าสถานะ (3/3)',
+    body: '<b>HP</b> = พลังชีวิต • <b>ATK</b> = ดาเมจโจมตี • <b>DEF</b> = ลดดาเมจบอส • <b>MAG</b> = พลังเวทและฮีล พร้อมแล้วกด <b>ยืนยันเข้าแคมป์</b> ได้เลย!'
+  }
+];
+
+const CAMP_STORY_STEPS: GuidedStep[] = [
+  {
+    speaker: '📜 บทนำ — ผู้เฒ่าเรนเดียร์แห่งหมู่บ้านเหมันต์',
+    pointer: '❄️ เนื้อเรื่องเปิดฉาก',
+    targetId: 'campViewport',
+    title: 'หมู่บ้านเรนเดียร์กำลังถูกรุกราน! (1/4)',
+    body: '<i>"ค่ำคืนเหมันต์อันสงบสุขถูกทำลายลง... กองทัพปิศาจของจอมมารแครมปัสเข้ายึดครองดินแดนหิมะทั้ง 5 แห่ง! เจ้าในฐานะนักรบแห่งเผ่ากวางเรนเดียร์ จงฟื้นฟูหมู่บ้านและออกเดินทางปราบพวกมันให้จงได้!"</i>'
+  },
+  {
+    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
+    pointer: '⬆️ ฉากแคมป์หิมะ 2D & เหล่า NPC',
+    targetId: 'campViewport',
+    title: 'เดินสำรวจหมู่บ้านได้อย่างอิสระ (2/4)',
+    body: 'แตะที่พื้นหิมะเพื่อเดินเล่นรอบกองไฟ (หรือใช้ปุ่ม WASD) เหล่า <b>NPC ชาวบ้านและพ่อค้า</b> จะค่อยๆ กลับมาประจำร้านเมื่อคุณปลดล็อกอาคารต่างๆ!'
+  },
+  {
+    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
+    pointer: '⬇️ แถบอาคารสำคัญในหมู่บ้าน',
+    targetId: 'campQuickBar',
+    title: 'ฟาร์มเงินปลดล็อก & อัปเกรดแคมป์ (3/4)',
+    body: '<b>กระท่อม</b> (ใส่ของ/จัดทีม 5 ตัว) • <b>ร้านค้า</b> (ซื้อบัฟ) • <b>ตีอาวุธ</b> (คราฟต์/อัปเวลยูนิต) • <b>บาร์</b> (รับสมัคร/ทำเควส/สานสัมพันธ์ ♥)'
+  },
+  {
+    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
+    pointer: '⬇️ ประตูสู่นอกหมู่บ้าน (World Map)',
+    targetId: 'qw_gate',
+    title: 'พร้อมออกเดินทางปราบปิศาจ! (4/4)',
+    body: 'เมื่อจัดทีมพร้อมแล้ว แตะปุ่ม <b>ออกแมพ</b> (หรือเดินไปที่ประตูด้านบน) เพื่อเข้าสู่ <b>แผนที่โลกหิมะ</b> และเริ่มภารกิจด่านแรกได้เลย!'
+  }
+];
+
+let activeSteps: GuidedStep[] = [];
+let activeIdx = -1;
+let activeKey: 'class' | 'camp' | null = null;
+
+function clearHighlights(): void {
+  document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
+}
+
+function renderGuidedModal(): void {
+  const bg = document.getElementById('guidedTutModal');
+  const spk = document.getElementById('gtSpeaker');
+  const ptr = document.getElementById('gtPointer');
+  const ttl = document.getElementById('gtTitle');
+  const body = document.getElementById('gtBody');
+  const okBtn = document.getElementById('gtOkBtn');
+  if (!bg || !ttl || !body) return;
+
+  clearHighlights();
+
+  if (activeIdx < 0 || activeIdx >= activeSteps.length) {
+    bg.classList.remove('open');
+    return;
+  }
+
+  const st = activeSteps[activeIdx];
+  if (spk) {
+    spk.textContent = st.speaker || '';
+    spk.style.display = st.speaker ? 'block' : 'none';
+  }
+  if (ptr) ptr.textContent = st.pointer;
+  ttl.textContent = st.title;
+  body.innerHTML = st.body;
+  if (okBtn) {
+    okBtn.textContent = activeIdx === activeSteps.length - 1 ? 'ตกลง (เข้าใจแล้ว!)' : 'ถัดไป →';
+  }
+  if (st.targetId) {
+    document.getElementById(st.targetId)?.classList.add('tut-highlight');
+  }
+  bg.classList.add('open');
+}
+
+export function startGuidedTutorial(which: 'class' | 'camp', force = false): void {
+  if (!force) {
+    if (which === 'class' && save.seenClassTut) return;
+    if (which === 'camp' && save.seenCampTut) return;
+  }
+  activeKey = which;
+  activeSteps = which === 'class' ? CLASS_TUTORIAL_STEPS : CAMP_STORY_STEPS;
+  activeIdx = 0;
+  renderGuidedModal();
+}
+
+export function nextGuidedStep(): void {
+  SFX.click();
+  if (activeIdx + 1 >= activeSteps.length) {
+    skipGuidedTutorial();
+  } else {
+    activeIdx++;
+    renderGuidedModal();
+  }
+}
+
+export function skipGuidedTutorial(): void {
+  SFX.click();
+  if (activeKey === 'class') save.seenClassTut = true;
+  if (activeKey === 'camp') save.seenCampTut = true;
+  persistSave();
+  activeIdx = -1;
+  activeKey = null;
+  activeSteps = [];
+  renderGuidedModal();
+}
