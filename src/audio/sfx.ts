@@ -271,6 +271,19 @@ export const SFX = {
   },
   lose: () => {
     [392.0, 349.23, 311.13, 261.63].forEach((f, i) => tone(f, 0.26, 'triangle', 0.09, f * 0.96, i * 0.14));
+  },
+  ready: () => {
+    tone(440, 0.14, 'triangle', 0.09, 523.25, 0);
+    tone(587.33, 0.18, 'triangle', 0.09, 659.25, 0.12);
+    tone(880, 0.14, 'sine', 0.05, null, 0.14);
+  },
+  fight: () => {
+    tone(110, 0.34, 'sine', 0.22, 36); // Big arcade punch!
+    noiseBurst(0.18, 0.13, 2400, 'bandpass');
+    tone(523.25, 0.32, 'sawtooth', 0.075);
+    tone(659.25, 0.32, 'triangle', 0.09, null, 0.02);
+    tone(783.99, 0.34, 'triangle', 0.09, null, 0.04);
+    tone(1046.5, 0.38, 'sine', 0.1, null, 0.06);
   }
 };
 

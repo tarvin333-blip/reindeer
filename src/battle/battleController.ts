@@ -2,10 +2,11 @@ import { ensureAudio, playBgm, SFX } from '../audio/sfx';
 import { PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
 import { getUnitById, getUnitPower } from '../data/units';
+import { getBossCutInAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { hydrateAllIcons } from '../graphics/pixelPrimitives';
+import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageSplatter } from '../graphics/splatterFx';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { showScreen } from '../ui/screenManager';
@@ -452,20 +453,74 @@ export function startBattle(stageId: number): void {
   }
 
   clearStageSplatter();
+  battle.tutorialPaused = true; // Pause ATB & drops during preload + READY... FIGHT!
+  battleStartTime = performance.now();
+  battleCombosStart = save.questStats?.combos || 0;
+
   playBgm(sObj.id >= 4 ? 'battle' : 'battle_calm');
   showScreen('battleScreen');
+
   setTimeout(() => {
     resizeBattleCanvas();
     resetGrid();
     spawnTurnEnemyObstacles(sObj.id, true);
     updateBattleHUD();
-    if (!save.seenTutorial) {
-      handleTutorialEvent('start');
-    } else {
-      tutorialStep = -1;
-      renderTutorialCoach();
-    }
+    void runReadyFightIntro(sObj);
   }, 20);
+}
+
+let battleStartTime = 0;
+let battleCombosStart = 0;
+
+async function runReadyFightIntro(sObj: StageDef): Promise<void> {
+  const ov = document.getElementById('readyFightOverlay');
+  const sub = document.getElementById('rfSub');
+  const main = document.getElementById('rfMain');
+
+  // Preload Hero & Boss Cut-In PNGs during the READY... beat so there is ZERO lag mid-fight!
+  const preloadPromise = Promise.all([
+    preloadSprite(getCutInAssetPath(save.classId, 0)),
+    preloadSprite(getBossCutInAssetPath(sObj.id, 0))
+  ]);
+
+  if (ov && sub && main) {
+    sub.textContent = `STAGE ${sObj.id} • VS ${sObj.boss}`;
+    main.textContent = 'READY...';
+    main.classList.remove('rf-fight');
+    ov.classList.add('show');
+    SFX.ready();
+  }
+
+  // Wait for both preload (capped at 750ms) and the READY dramatic beat
+  await Promise.race([preloadPromise, sleep(750)]);
+  await sleep(550);
+
+  if (!battle.active) {
+    ov?.classList.remove('show');
+    return;
+  }
+
+  if (ov && main) {
+    main.textContent = 'FIGHT!!';
+    main.classList.add('rf-fight');
+    // Re-trigger pop animation
+    main.style.animation = 'none';
+    void main.offsetWidth;
+    main.style.animation = '';
+    SFX.fight();
+  }
+
+  await sleep(520);
+  ov?.classList.remove('show');
+  if (!battle.active) return;
+
+  if (!save.seenTutorial) {
+    handleTutorialEvent('start');
+  } else {
+    tutorialStep = -1;
+    battle.tutorialPaused = false;
+    renderTutorialCoach();
+  }
 }
 
 export function handleWin(sObj: StageDef): void {
@@ -476,11 +531,46 @@ export function handleWin(sObj: StageDef): void {
   save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, stars);
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
+
   const gateLv = save.facilities?.gate || 1;
   const gateMult = gateLv >= 3 ? 1.3 : gateLv === 2 ? 1.15 : 1.0;
   const rewardCoins = Math.round(sObj.coins * gateMult);
+
+  // Roll a guaranteed Boss Loot Drop so every victory feels exciting!
+  const lootPool: { label: string; apply: () => void }[] = [
+    {
+      label: '🎁 ดรอป: โกโก้อุ่นพาสเทล (พร้อมใช้ด่านหน้า!)',
+      apply: () => {
+        if (!save.activeBuffs.includes('buff_cocoa')) save.activeBuffs.push('buff_cocoa');
+        else save.coins += 35;
+      }
+    },
+    {
+      label: '🎁 ดรอป: น้ำยาเร่ง ATB (พร้อมใช้ด่านหน้า!)',
+      apply: () => {
+        if (!save.activeBuffs.includes('buff_haste')) save.activeBuffs.push('buff_haste');
+        else save.coins += 45;
+      }
+    },
+    {
+      label: `🎁 ดรอป: ถุงเหรียญสมบัติบอส (+${35 + sObj.id * 12}G)`,
+      apply: () => {
+        save.coins += 35 + sObj.id * 12;
+      }
+    },
+    {
+      label: '🎁 ดรอป: ผลึกเพชรหิมะบริสุทธิ์ (+1 เพชร)',
+      apply: () => {
+        save.gems += 1;
+      }
+    }
+  ];
+  const loot = lootPool[Math.floor(Math.random() * lootPool.length)];
+  loot.apply();
+
   save.coins += rewardCoins;
   save.gems += sObj.gems;
+  const prevLv = save.level;
   save.xp += sObj.xp;
 
   let lvUp = false;
@@ -490,6 +580,13 @@ export function handleWin(sObj: StageDef): void {
     lvUp = true;
   }
   persistSave();
+
+  const elapsedSec = Math.max(1, Math.round((performance.now() - battleStartTime) / 1000));
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = elapsedSec % 60;
+  const timeTxt = mins > 0 ? `${mins}น. ${secs}วิ` : `${secs} วินาที`;
+  const combosDone = Math.max(0, (save.questStats?.combos || 0) - battleCombosStart);
+  const xpPct = Math.min(100, Math.round((save.xp / xpToNext(save.level)) * 100));
 
   const winStars = document.getElementById('winStars');
   const winTitle = document.getElementById('winTitle');
@@ -502,8 +599,19 @@ export function handleWin(sObj: StageDef): void {
       `<canvas class="px ic-12-2x" data-icon="${n <= stars ? 'star' : 'star_empty'}" width="12" height="12"></canvas>`
     ).join('');
   }
-  if (winTitle) winTitle.textContent = lvUp ? `LEVEL UP! LV.${save.level}` : `ชนะด่าน ${sObj.id}!`;
-  if (winRewards) winRewards.textContent = `+${rewardCoins} เหรียญ  •  +${sObj.gems} เพชร  •  +${sObj.xp} XP`;
+  if (winTitle) {
+    winTitle.textContent = lvUp ? `★ LEVEL UP! LV.${prevLv} → LV.${save.level}` : `ชนะด่าน ${sObj.id}: ${sObj.boss}!`;
+  }
+  if (winRewards) {
+    winRewards.innerHTML = `
+      <div class="win-summary-row"><span>⏱️ เวลาสู้: <b>${timeTxt}</b></span><span>💥 คอมโบ: <b>${combosDone} ครั้ง</b> • HP <b>${Math.round(hpPct * 100)}%</b></span></div>
+      <div class="win-summary-row"><span>💰 เหรียญรางวัล</span><b style="color:var(--gold-d);">+${rewardCoins}G ${gateLv > 1 ? `(ประตู LV.${gateLv})` : ''}</b></div>
+      <div class="win-summary-row"><span>💎 เพชรหิมะ</span><b style="color:var(--frost-d);">+${sObj.gems} เพชร</b></div>
+      <div class="win-summary-row"><span>✨ ค่าประสบการณ์ (LV.${save.level})</span><b style="color:var(--sage-d);">+${sObj.xp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
+      <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${xpPct}%; background-color:var(--sage);"></div></div>
+      <div class="win-loot-pill">${loot.label}</div>
+    `;
+  }
 
   uiFlags.nextStagePerk = null;
   if (winPerks) {

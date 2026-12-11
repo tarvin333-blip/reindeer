@@ -2014,5 +2014,73 @@ canvas.px {
   right: 10px;
 }
 
+/* ARCADE PRE-BATTLE READY... FIGHT! INTRO & RICH VICTORY SUMMARY */
+.ready-fight-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(54, 45, 66, 0.68);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 28;
+  pointer-events: auto;
+}
+.ready-fight-overlay.show {
+  display: flex;
+}
+.rf-sub {
+  background-color: rgba(242, 234, 220, 0.94);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.rf-main {
+  font-size: 24px;
+  color: #f5dc8c;
+  text-shadow:
+    -3px 0 #43394f,
+     3px 0 #43394f,
+     0 -3px #43394f,
+     0  3px #43394f,
+     4px 5px 0 rgba(54, 45, 66, 0.7);
+  animation: rfPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.rf-main.rf-fight {
+  font-size: 30px;
+  color: #ffa594;
+  text-shadow:
+    -3px 0 #6e2430,
+     3px 0 #6e2430,
+     0 -3px #6e2430,
+     0  3px #6e2430,
+     4px 6px 0 #43394f;
+}
+@keyframes rfPop {
+  0% { transform: scale(1.65); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.win-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  padding: 2px 0;
+}
+.win-loot-pill {
+  margin-top: 5px;
+  background-color: var(--gold-l);
+  border: 2px solid var(--gold-d);
+  padding: 4px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+}
+
+
 
 
