@@ -1672,6 +1672,59 @@ canvas.px {
   100% { transform: scale(1.05); filter: brightness(1.28); }
 }
 
+/* PERIPHERAL SCREEN STATUS VIGNETTE (LOW HP / FROST SLOW / HASTE) */
+#battleScreen {
+  position: relative;
+}
+.battle-status-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.battle-status-vignette.status-hp-low {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(184, 58, 72, 0.34) 100%);
+  box-shadow: inset 0 0 28px rgba(163, 40, 54, 0.42);
+  animation: vigHeartbeatSlow 1.35s ease-in-out infinite;
+}
+.battle-status-vignette.status-hp-crit {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(156, 32, 48, 0.56) 100%);
+  box-shadow: inset 0 0 42px rgba(128, 22, 38, 0.65);
+  animation: vigHeartbeatFast 0.72s ease-in-out infinite;
+}
+.battle-status-vignette.status-slow {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, transparent 56%, rgba(131, 184, 219, 0.44) 100%);
+  box-shadow: inset 0 0 26px rgba(96, 154, 196, 0.48);
+  animation: vigFrostPulse 1.5s ease-in-out infinite alternate;
+}
+.battle-status-vignette.status-haste {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(235, 199, 114, 0.32) 100%);
+  box-shadow: inset 0 0 22px rgba(217, 164, 78, 0.38);
+  animation: vigFrostPulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes vigHeartbeatSlow {
+  0%, 100% { opacity: 0.48; }
+  30% { opacity: 0.92; }
+  55% { opacity: 0.56; }
+  72% { opacity: 0.82; }
+}
+@keyframes vigHeartbeatFast {
+  0%, 100% { opacity: 0.58; }
+  25% { opacity: 1; }
+  50% { opacity: 0.62; }
+  70% { opacity: 0.96; }
+}
+@keyframes vigFrostPulse {
+  0% { opacity: 0.45; }
+  100% { opacity: 0.9; }
+}
+
 /* ============================================================
    PHASE B: WALKABLE 2D PIXEL-ART WINTER CAMP HUB & DRAWER
    ============================================================ */

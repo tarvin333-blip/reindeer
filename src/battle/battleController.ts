@@ -224,6 +224,23 @@ function updateAtbBarsOnly(): void {
     btnAttackNow.disabled = !canEarly;
     btnAttackNow.classList.toggle('btn-ready-pulse', canEarly);
   }
+
+  // Peripheral screen-edge status vignette (priority: Critical HP > Low HP > Slow/Frost > Haste)
+  const vig = document.getElementById('battleStatusVignette');
+  if (vig) {
+    const hpRatio = battle.playerHp / Math.max(1, battle.playerMaxHp);
+    const clsName =
+      hpRatio <= 0.2
+        ? 'battle-status-vignette status-hp-crit'
+        : hpRatio <= 0.35
+          ? 'battle-status-vignette status-hp-low'
+          : battle.playerSlowTimer > 0
+            ? 'battle-status-vignette status-slow'
+            : battle.playerHasteTimer > 0
+              ? 'battle-status-vignette status-haste'
+              : 'battle-status-vignette';
+    if (vig.className !== clsName) vig.className = clsName;
+  }
 }
 
 export function updateBattleHUD(): void {
