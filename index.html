@@ -58,19 +58,19 @@
     </section>
 
     <!-- ============================================================
-         SCREEN 2: CHARACTER CREATION
+         SCREEN 2: AVATAR CUSTOMIZATION (HAIR / NAME / TRIM ONLY)
          ============================================================ -->
     <section id="charCreateScreen" class="screen">
       <div class="px-panel top-header">
-        <span class="px-font" style="font-size:9px;">STEP 1/2: AVATAR</span>
-        <span style="font-size:12px; font-weight:700; color:var(--ink-muted);">สร้างตัวละคร</span>
+        <span class="px-font" style="font-size:9px;">CUSTOMIZE</span>
+        <span style="font-size:12px; font-weight:700; color:var(--ink-muted);">ปรับแต่งหน้าตา & ชื่อ</span>
       </div>
 
       <div class="px-panel cc-body">
         <div class="cc-preview-row">
           <div class="cc-pedestal">
             <canvas id="ccPreviewCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
-            <span class="px-font" style="font-size:7px; color:var(--hi); background:var(--ink); padding:2px 4px; margin-top:2px;">16x16 BASE</span>
+            <span class="px-font" style="font-size:7px; color:var(--hi); background:var(--ink); padding:2px 4px; margin-top:2px;">REINDEER</span>
           </div>
           <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
             <div>
@@ -89,13 +89,8 @@
         </div>
 
         <div>
-          <div style="font-size:11px; font-weight:700; margin-bottom:4px;">เลือกทรงผม (เฉพาะเผ่าและเพศ)</div>
+          <div style="font-size:11px; font-weight:700; margin-bottom:4px;">เลือกทรงผม (4 แบบ)</div>
           <div id="hairStyleGrid" class="hair-grid"></div>
-        </div>
-
-        <div>
-          <div style="font-size:11px; font-weight:700; margin-bottom:5px;">เลือกเผ่าพันธุ์ & สไตล์</div>
-          <div id="raceGrid" class="race-grid"></div>
         </div>
 
         <div id="ccDescBox" class="px-inset" style="padding:7px 9px; font-size:11.5px; font-weight:600; color:var(--ink);"></div>
@@ -107,24 +102,29 @@
           <span>ย้อนกลับ</span>
         </button>
         <button id="btnCcNext" class="px-btn btn-sage" style="flex:1; font-size:13.5px;" onclick="goClassSelect()">
-          <span id="btnCcNextTxt">ถัดไป: เลือกคลาส</span>
-          <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
+          <span id="btnCcNextTxt">บันทึกและกลับแคมป์</span>
+          <canvas class="px ic-12-1x" data-icon="check" width="12" height="12"></canvas>
         </button>
       </div>
     </section>
 
     <!-- ============================================================
-         SCREEN 3: CLASS SELECTION (COZY PASTEL LODGE)
+         SCREEN 3: CLASS SELECTION (REINDEER 4 FIXED-GENDER CLASSES)
          ============================================================ -->
     <section id="classSelectScreen" class="screen">
       <div class="px-panel top-header">
-        <span class="px-font" style="font-size:9px;">STEP 2/2: CLASS</span>
-        <span style="font-size:11.5px; font-weight:700; color:var(--berry-d);">เลือกอาชีพถาวร (เปลี่ยนทีหลังไม่ได้)</span>
+        <span class="px-font" style="font-size:9px;">CHOOSE CLASS</span>
+        <span style="font-size:11.5px; font-weight:700; color:var(--berry-d);">เลือกอาชีพกวางเรนเดียร์ (ล็อกถาวร)</span>
       </div>
 
       <div class="lodge-banner">
         <canvas id="lodgeCanvas" class="px" width="215" height="46"></canvas>
         <div class="px-font lodge-label">WINTER LODGE</div>
+      </div>
+
+      <div class="px-panel" style="padding:6px 8px; display:flex; align-items:center; gap:8px;">
+        <span style="font-size:11px; font-weight:700; flex-shrink:0;">ชื่อฮีโร่:</span>
+        <input id="csHeroNameInput" class="px-input" maxlength="12" value="โนเอล" style="flex:1;" />
       </div>
 
       <div id="classGrid" class="class-grid"></div>
@@ -141,9 +141,9 @@
       </div>
 
       <div class="bottom-bar">
-        <button class="px-btn" style="flex:0 0 104px;" onclick="SFX.click(); showScreen('charCreateScreen')">
+        <button class="px-btn" style="flex:0 0 104px;" onclick="SFX.click(); showScreen('titleScreen')">
           <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
-          <span>ย้อนกลับ</span>
+          <span>หน้าแรก</span>
         </button>
         <button class="px-btn btn-sage" style="flex:1; font-size:13.5px;" onclick="confirmClassAndEnterLobby()">
           <canvas class="px ic-12-1x" data-icon="check" width="12" height="12"></canvas>
@@ -167,7 +167,7 @@
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:4px;">
-          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">160</span></span>
+          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">180</span></span>
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="lbGems">3</span></span>
           <button class="px-btn" style="padding:5px;" onclick="toggleMute()">
             <canvas id="lobbySoundIco" class="px ic-12-1x" data-icon="sound_on" width="12" height="12"></canvas>
@@ -248,23 +248,25 @@
           <div id="dungeonList" style="display:flex; flex-direction:column; gap:6px;"></div>
         </div>
 
-        <!-- TAB 3: CRAFT -->
+        <!-- TAB 3: CRAFT & UNIT UPGRADE -->
         <div id="paneCraft" class="tab-pane">
-          <div style="font-size:11px; font-weight:700; color:var(--ink-muted);">คราฟต์อุปกรณ์พาสเทล (เปลี่ยนลุคอวาตาร์ทันที!)</div>
+          <div class="inv-filter-row">
+            <button id="craftTabGear" class="inv-filter-btn active" onclick="setCraftSubTab('gear')">ตีอาวุธ / ชุด</button>
+            <button id="craftTabUnits" class="inv-filter-btn" onclick="setCraftSubTab('units')">อัปเกรดยูนิต (ใช้เงิน)</button>
+          </div>
           <div id="craftList" style="display:flex; flex-direction:column; gap:6px;"></div>
         </div>
 
-        <!-- TAB 4: DECK -->
+        <!-- TAB 4: 5-UNIT ACTIVE DECK + 20-UNIT ROSTER -->
         <div id="paneDeck" class="tab-pane">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
-            <span style="font-size:11px; font-weight:700; color:var(--ink-muted);">จัดเซ็ตยูนิต 6 ขั้น</span>
-            <div style="display:flex; gap:3px;">
-              <button class="deck-btn" onclick="applyDeckPreset('boys')">ชายล้วน</button>
-              <button class="deck-btn" onclick="applyDeckPreset('girls')">หญิงล้วน</button>
-              <button class="deck-btn" onclick="applyDeckPreset('mascots')">มาสคอต</button>
-              <button class="deck-btn" onclick="applyDeckPreset('mixed')">ผสม</button>
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <span style="font-size:10.5px; font-weight:700;">ทีมยูนิต 5 ช่อง (แตะเลือกช่อง T1–T5)</span>
+              <span style="font-size:9px; color:var(--berry-d); font-weight:700;">เลือกจาก 20 ยูนิต</span>
             </div>
+            <div id="activeDeckSlots" class="active-deck-grid"></div>
           </div>
+          <div style="font-size:10.5px; font-weight:700; color:var(--ink-muted); margin-top:2px;">คลังยูนิตทั้งหมด (20 ชนิด • ปลดล็อกและจัดเข้าทีม)</div>
           <div id="deckList" style="display:flex; flex-direction:column; gap:5px;"></div>
         </div>
       </div>
@@ -313,6 +315,7 @@
           </div>
         </div>
 
+        <canvas id="stageSplatterCanvas" class="px" width="215" height="110"></canvas>
         <div id="cutinBanner" class="px-font cutin-banner">BATTLE PHASE!</div>
         <div id="critFlash" class="crit-flash"></div>
         <div id="battleFxLayer" class="fx-layer"></div>

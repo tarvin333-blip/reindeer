@@ -1,8 +1,8 @@
 import { SFX } from '../audio/sfx';
 import { CLASSES } from '../data/racesAndClasses';
-import { TIER_SPECS, UNIT_STYLES } from '../data/units';
-import { drawUnitToken } from '../graphics/bossAndUnitRenderer';
-import { spawnPixelSplatter } from '../graphics/splatterFx';
+import { getUnitById, getUnitPower, TIER_SPECS } from '../data/units';
+import { drawUnitToken, getDeckUnitIdForTier } from '../graphics/bossAndUnitRenderer';
+import { spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { save } from '../state/saveStore';
 
 export type BattlePhase = 'PUZZLE' | 'ACTION' | 'CUTIN';
@@ -342,37 +342,86 @@ export function handleMerge(a: PhysicsBody, b: PhysicsBody): void {
   const mx = (a.x + b.x) / 2;
   const my = (a.y + b.y) / 2;
   const nt = Math.min(6, a.tier + 1);
-  const sk = save.deck[nt - 1] || 'boys';
-  const u = UNIT_STYLES[sk][nt - 1];
+  const srcUnitId = getDeckUnitIdForTier(a.tier);
+  const srcUnit = getUnitById(srcUnitId);
+  const nextUnit = getUnitById(getDeckUnitIdForTier(nt));
+  const unitLv = save.unitLevels[srcUnitId] || 1;
+  const tierMult = TIER_SPECS[Math.min(5, a.tier - 1)].dmgMult;
+
   battle.turnCombo++;
   SFX.merge(a.tier, battle.turnCombo);
   battle.settleTimer = 0.92;
 
-  spawnShockwave(mx, my, 42 + nt * 14, u.bg, 4);
+  spawnShockwave(mx, my, 42 + nt * 14, nextUnit.bg, 4);
   phys.canvasShake = Math.min(10, phys.canvasShake + 2 + nt);
   if (nt >= 4 || battle.turnCombo >= 2) phys.hitStop = Math.max(phys.hitStop, 0.045);
   applyBlast(mx, my, 75 + nt * 16, 85 + nt * 18);
 
   if (battle.turnCombo >= 2) spawnCanvasText(mx, my - 10, `COMBO x${battle.turnCombo}!`, '#b55443');
 
-  let dmg = TIER_SPECS[a.tier - 1].dmg + battle.playerAtk;
-  if (a.tier === 1) {
-    save.coins += 6;
-    spawnCanvasText(mx, my + 12, '+6G', '#ba954a');
-  } else if (a.tier === 2) {
-    const hAmt = Math.round(battle.playerMaxHp * 0.06);
-    battle.turnHeal += hAmt;
-    spawnFlyOrb(mx, my, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 70);
-  } else if (a.tier === 3) {
-    dmg = Math.round(dmg * 1.35);
-    battle.turnCritBonus += 12;
-    spawnFlyOrb(mx, my, 'bTurnDmgWrap', '#e6c67e', '#ba954a', 'CRIT+12%', 840, 80);
-  } else if (a.tier === 4) {
-    battle.bossFrozen = true;
-    spawnFlyOrb(mx, my, 'bBossWrap', '#75a7cc', '#4d7b9e', 'FREEZE!', 620, 90);
-  } else if (a.tier === 5) {
-    battle.turnShield += 18;
-    spawnFlyOrb(mx, my, 'bTurnShieldWrap', '#75a7cc', '#4d7b9e', '+18 DEF', 700, 70);
+  let dmg = Math.round(getUnitPower(srcUnit, unitLv) * tierMult) + battle.playerAtk;
+  let extraSkill = 0;
+
+  switch (srcUnit.effectType) {
+    case 'gold': {
+      const goldGain = srcUnit.effectValue + Math.floor((unitLv - 1) * 2);
+      save.coins += goldGain;
+      spawnCanvasText(mx, my + 12, `+${goldGain}G`, '#ba954a');
+      break;
+    }
+    case 'heal': {
+      const pct = (srcUnit.effectValue + (unitLv - 1) * 0.5) / 100;
+      const hAmt = Math.round(battle.playerMaxHp * pct);
+      battle.turnHeal += hAmt;
+      spawnFlyOrb(mx, my, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 70);
+      if (srcUnit.id === 'cocoa_slime' || srcUnit.id === 'mrs_claus') {
+        const bonusG = srcUnit.id === 'mrs_claus' ? 14 : 6;
+        save.coins += bonusG;
+        spawnCanvasText(mx, my + 12, `+${bonusG}G`, '#ba954a');
+      } else if (srcUnit.id === 'bell_fairy') {
+        extraSkill += 8;
+      }
+      break;
+    }
+    case 'crit': {
+      const critGain = srcUnit.effectValue + Math.floor((unitLv - 1) * 1.5);
+      dmg = Math.round(dmg * 1.25);
+      battle.turnCritBonus += critGain;
+      spawnFlyOrb(mx, my, 'bTurnDmgWrap', '#e6c67e', '#ba954a', `CRIT+${critGain}%`, 840, 80);
+      break;
+    }
+    case 'freeze': {
+      battle.bossFrozen = true;
+      spawnFlyOrb(mx, my, 'bBossWrap', '#75a7cc', '#4d7b9e', 'FREEZE!', 620, 90);
+      if (srcUnit.id === 'winter_owl') battle.turnCritBonus += 10;
+      if (srcUnit.id === 'snowman_king') battle.turnShield += 15;
+      break;
+    }
+    case 'shield': {
+      const shGain = srcUnit.effectValue + (unitLv - 1) * 3;
+      battle.turnShield += shGain;
+      spawnFlyOrb(mx, my, 'bTurnShieldWrap', '#75a7cc', '#4d7b9e', `+${shGain} DEF`, 700, 70);
+      if (srcUnit.id === 'pine_spirit') {
+        const hAmt = Math.round(battle.playerMaxHp * 0.05);
+        battle.turnHeal += hAmt;
+        spawnFlyOrb(mx, my, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 120);
+      }
+      break;
+    }
+    case 'skill': {
+      extraSkill += srcUnit.effectValue;
+      break;
+    }
+    case 'burst': {
+      const burstMult = srcUnit.effectValue / 100;
+      dmg = Math.round(dmg * burstMult);
+      if (srcUnit.id === 'star_angel') {
+        const hAmt = Math.round(battle.playerMaxHp * 0.06);
+        battle.turnHeal += hAmt;
+        spawnFlyOrb(mx, my, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 100);
+      }
+      break;
+    }
   }
 
   if (a.tier === 6) {
@@ -383,12 +432,13 @@ export function handleMerge(a: PhysicsBody, b: PhysicsBody): void {
     spawnShockwave(mx, my, phys.cw, '#e6c67e', 8);
     spawnParticles(mx, my, '#e6c67e', 30);
     spawnCanvasText(phys.cw / 2, my, 'BIG BLAST!!', '#b55443');
+    spawnStageSplatter('boss', 3);
   } else {
     spawnBody(mx, my, nt, false);
-    spawnParticles(mx, my, u.bg, 14 + nt * 2);
+    spawnParticles(mx, my, nextUnit.bg, 14 + nt * 2);
   }
 
-  const skillGain = Math.round((10 + a.tier * 4) * CLASSES[save.classId].chargeMult);
+  const skillGain = Math.round((10 + a.tier * 4 + extraSkill) * CLASSES[save.classId].chargeMult);
   battle.turnDmg += dmg;
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
 

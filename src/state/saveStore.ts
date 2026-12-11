@@ -1,7 +1,7 @@
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { ITEMS } from '../data/itemsAndStages';
-import type { UnitStyleKey } from '../data/units';
+import { DEFAULT_DECK_IDS, UNIT_MAP } from '../data/units';
 
 export interface SaveState {
   hasSave: boolean;
@@ -24,7 +24,9 @@ export interface SaveState {
   };
   inventory: string[];
   stars: Record<number, number>;
-  deck: UnitStyleKey[];
+  deck: string[]; // 5 active unit IDs
+  unlockedUnits: string[]; // unlocked unit IDs from the 20-unit roster
+  unitLevels: Record<string, number>; // unitId -> level (1..10)
 }
 
 export interface CharCreateDraft {
@@ -45,7 +47,7 @@ export interface PlayerStats {
   critMult: number;
 }
 
-export const SAVE_KEY = 'xmas_merge_rpg_cozy_v3';
+export const SAVE_KEY = 'xmas_merge_rpg_cozy_v4';
 
 export const DEFAULT_SAVE: SaveState = {
   hasSave: false,
@@ -57,14 +59,16 @@ export const DEFAULT_SAVE: SaveState = {
   classId: 'striker',
   level: 1,
   xp: 0,
-  coins: 160,
+  coins: 180,
   gems: 3,
   muted: false,
   seenTutorial: false,
   equipped: { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
   inventory: ['head_beanie', 'outfit_striker', 'wpn_sword'],
   stars: {},
-  deck: ['boys', 'girls', 'mascots', 'girls', 'mascots', 'boys']
+  deck: DEFAULT_DECK_IDS.slice(),
+  unlockedUnits: DEFAULT_DECK_IDS.slice(),
+  unitLevels: Object.fromEntries(DEFAULT_DECK_IDS.map(id => [id, 1]))
 };
 
 export let save: SaveState = JSON.parse(JSON.stringify(DEFAULT_SAVE));
@@ -83,6 +87,8 @@ export const uiFlags = {
   lobbyAbPreview: 0,
   invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
   selectedInvId: null as string | null,
+  selectedDeckSlot: 0,
+  craftSubTab: 'gear' as 'gear' | 'units',
   nextStagePerk: null as string | null
 };
 
@@ -106,6 +112,9 @@ export function loadSave(): void {
   }
 
   if (!CLASSES[save.classId]) save.classId = 'striker';
+  // Enforce fixed Reindeer gender matching the chosen class
+  save.raceId = CLASSES[save.classId].raceId;
+
   if (typeof save.hairStyle !== 'number' || save.hairStyle < 0 || save.hairStyle > 3) save.hairStyle = 0;
 
   const starter = CLASSES[save.classId].starter;
@@ -123,8 +132,19 @@ export function loadSave(): void {
     if (!save.inventory.includes(save.equipped[sl])) save.inventory.push(save.equipped[sl]);
   });
 
-  if (!Array.isArray(save.deck) || save.deck.length !== 6) {
-    save.deck = DEFAULT_SAVE.deck.slice();
+  // Sanitize 20-unit roster, unlocked list, levels, and 5-unit active deck
+  if (!Array.isArray(save.unlockedUnits) || save.unlockedUnits.length < 5) {
+    save.unlockedUnits = DEFAULT_DECK_IDS.slice();
+  }
+  save.unlockedUnits = Array.from(new Set([...DEFAULT_DECK_IDS, ...save.unlockedUnits.filter(id => !!UNIT_MAP[id])]));
+
+  if (!save.unitLevels || typeof save.unitLevels !== 'object') save.unitLevels = {};
+  save.unlockedUnits.forEach(id => {
+    if (!save.unitLevels[id] || save.unitLevels[id] < 1) save.unitLevels[id] = 1;
+  });
+
+  if (!Array.isArray(save.deck) || save.deck.length !== 5 || save.deck.some(id => !UNIT_MAP[id])) {
+    save.deck = DEFAULT_DECK_IDS.slice();
   }
   if (!save.stars || typeof save.stars !== 'object') save.stars = {};
 }

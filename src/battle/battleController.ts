@@ -4,6 +4,7 @@ import { CLASSES } from '../data/racesAndClasses';
 import { drawBoss24, drawUnitToken } from '../graphics/bossAndUnitRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
+import { clearStageSplatter } from '../graphics/splatterFx';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { showScreen } from '../ui/screenManager';
 import { registerCombatCallbacks, runActionPhase } from './combat';
@@ -144,6 +145,7 @@ export function startBattle(stageId: number): void {
   phys.particles = [];
   phys.shockwaves = [];
   phys.canvasTexts = [];
+  clearStageSplatter();
   phys.curTier = pickTier();
   phys.nxtTier = pickTier();
 

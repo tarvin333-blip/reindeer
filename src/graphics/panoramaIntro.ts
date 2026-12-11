@@ -561,8 +561,8 @@ export function renderCinematicTitle(dt: number, tSec: number, onCompleteIntro: 
 
     const heroSlots: { x: number; cls: ClassId; race: RaceId }[] = [
       { x: 64,  cls: 'striker',  race: 'reindeer_m' },
-      { x: 82,  cls: 'vanguard', race: 'human_m' },
-      { x: 100, cls: 'frost',    race: 'human_f' },
+      { x: 82,  cls: 'vanguard', race: 'reindeer_m' },
+      { x: 100, cls: 'frost',    race: 'reindeer_f' },
       { x: 118, cls: 'cleric',   race: 'reindeer_f' }
     ];
     const bob = Math.floor(tSec * 2.2) % 2 === 1;

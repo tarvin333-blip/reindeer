@@ -3,7 +3,7 @@ import { STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
-import { playCutIn, spawnPixelSplatter } from '../graphics/splatterFx';
+import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import {
@@ -47,6 +47,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
   const appEl = document.getElementById('app');
   const appW = appEl ? appEl.offsetWidth : 380;
   spawnPixelSplatter(who === 'boss' ? appW * 0.72 : appW * 0.28, 135, 3);
+  spawnStageSplatter(who === 'boss' ? 'boss' : 'hero', 4);
   const race = RACES.find(r => r.id === save.raceId) || RACES[0];
   const line = who === 'player' ? race.lines[stage] : sObj.lines[stage];
 
@@ -148,17 +149,20 @@ export async function runActionPhase(): Promise<void> {
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
       spawnFloat(`CRIT! -${finalDmg}`, true, 'dmg-crit');
       spawnPixelSplatter(appW * 0.72, 130, 3);
+      spawnStageSplatter('boss', 3);
     } else if (isHeavy) {
       SFX.boom();
       triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
       spawnFloat(`-${finalDmg}!`, true, save.classId === 'frost' ? 'dmg-magic' : 'dmg-heavy');
       spawnPixelSplatter(appW * 0.72, 130, 2);
+      spawnStageSplatter('boss', 2);
     } else {
       SFX.hit(h);
       triggerAppShake(false);
       if (bWrap) bWrap.className = 'fighter-slot recoil-light';
       spawnFloat(`-${finalDmg}`, true, save.classId === 'frost' ? 'dmg-magic' : 'dmg-normal');
+      spawnStageSplatter('boss', 1);
     }
 
     battle.bossHp = Math.max(0, battle.bossHp - finalDmg);
@@ -216,6 +220,11 @@ export async function runActionPhase(): Promise<void> {
       left -= abs;
     }
     battle.playerHp = Math.max(0, battle.playerHp - left);
+    if (left > 0) {
+      const appW = document.getElementById('app')?.offsetWidth || 380;
+      spawnPixelSplatter(appW * 0.28, 130, 2);
+      spawnStageSplatter('hero', 2);
+    }
     spawnFloat(left > 0 ? `-${left}` : 'BLOCK!', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
     notifyHudUpdate();
 

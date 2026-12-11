@@ -1,51 +1,363 @@
-export type UnitStyleKey = 'boys' | 'girls' | 'mascots';
+export type UnitRarity = 'common' | 'rare' | 'epic';
+export type UnitEffectType = 'gold' | 'heal' | 'crit' | 'freeze' | 'shield' | 'skill' | 'burst';
 
 export interface TierSpec {
   tier: number;
   r: number;
-  dmg: number;
-  trait: string;
+  dmgMult: number;
 }
 
-export interface UnitStyleDef {
+export interface UnitDef {
+  id: string;
   name: string;
+  gender: 'ชาย' | 'หญิง' | 'มาสคอต';
+  rarity: UnitRarity;
+  baseDmg: number;
+  dmgPerLv: number;
+  effectType: UnitEffectType;
+  effectValue: number;
+  trait: string;
+  unlockCost: number;
   bg: string;
   rim: string;
   accent: string;
 }
 
+// 5 Active Deck Slots map to Tiers 1..5; merging two Tier 5s creates Tier 6 Super Crown Burst!
 export const TIER_SPECS: TierSpec[] = [
-  { tier: 1, r: 17, dmg: 12, trait: '+6 เหรียญทอง' },
-  { tier: 2, r: 22, dmg: 22, trait: 'ฮีล HP +6%' },
-  { tier: 3, r: 27, dmg: 38, trait: 'ตีแรง + CRIT +12%' },
-  { tier: 4, r: 32, dmg: 58, trait: 'แช่แข็งบอส 1 เทิร์น' },
-  { tier: 5, r: 38, dmg: 85, trait: 'สร้างโล่ +18 DEF' },
-  { tier: 6, r: 44, dmg: 135, trait: 'ระเบิดยักษ์ x2.1!' }
+  { tier: 1, r: 17, dmgMult: 1.0 },
+  { tier: 2, r: 22, dmgMult: 1.35 },
+  { tier: 3, r: 27, dmgMult: 1.75 },
+  { tier: 4, r: 32, dmgMult: 2.2 },
+  { tier: 5, r: 38, dmgMult: 2.8 },
+  { tier: 6, r: 44, dmgMult: 3.6 }
 ];
 
-export const UNIT_STYLES: Record<UnitStyleKey, UnitStyleDef[]> = {
-  boys: [
-    { name: 'หนุ่มขนมปังขิง', bg: '#d9b89c', rim: '#a67b5b', accent: '#cf7278' },
-    { name: 'เอลฟ์ฝึกหัด',    bg: '#b5d6c3', rim: '#537a64', accent: '#dfb96e' },
-    { name: 'กวางหนุ่มนักรบ',  bg: '#e6c2a8', rim: '#8f5d42', accent: '#cf7278' },
-    { name: 'อัศวินน้ำแข็ง',   bg: '#b5cfe3', rim: '#50799c', accent: '#f1e9db' },
-    { name: 'เจ้าชายหิมะ',    bg: '#d2c2e3', rim: '#77628f', accent: '#dfb96e' },
-    { name: 'ซานต้าสายกล้าม',  bg: '#e8a9ae', rim: '#9c4d54', accent: '#f1e9db' }
-  ],
-  girls: [
-    { name: 'สาวน้อยคุกกี้',   bg: '#e8c4b0', rim: '#a67b5b', accent: '#cf7278' },
-    { name: 'เอลฟ์บาริสต้า',  bg: '#b9dbcb', rim: '#537a64', accent: '#f1e9db' },
-    { name: 'สาวน้อยเรนเดียร์', bg: '#ebd0b9', rim: '#966347', accent: '#cf7278' },
-    { name: 'เจ้าหญิงเกล็ดหิมะ', bg: '#bad6eb', rim: '#50799c', accent: '#dfb96e' },
-    { name: 'นางฟ้าต้นสน',    bg: '#d7c6e8', rim: '#77628f', accent: '#eed59e' },
-    { name: 'ซานต้าสาว',      bg: '#ebaeb4', rim: '#9c4d54', accent: '#f1e9db' }
-  ],
-  mascots: [
-    { name: 'คุกกี้จิ๋ว',      bg: '#dec0a4', rim: '#9e724d', accent: '#7ea890' },
-    { name: 'เอลฟ์จิ๋ว',       bg: '#b8d9c5', rim: '#537a64', accent: '#cf7278' },
-    { name: 'กวางเรนเดียร์',   bg: '#d4b499', rim: '#7d5338', accent: '#e8dfd0' },
-    { name: 'เพนกวินหิมะ',    bg: '#b5d0e3', rim: '#4f7696', accent: '#dfb96e' },
-    { name: 'ตุ๊กตาหิมะ',     bg: '#d6dce3', rim: '#6f7e91', accent: '#cf7278' },
-    { name: 'ราชากวางทอง',    bg: '#ebd4a4', rim: '#a37b36', accent: '#cf7278' }
-  ]
-};
+export const DEFAULT_DECK_IDS: string[] = [
+  'ginger_scout',
+  'elf_barista',
+  'stag_knight',
+  'snow_princess',
+  'polar_guardian'
+];
+
+export const UNITS: UnitDef[] = [
+  // === 5 STARTER UNITS (FREE) ===
+  {
+    id: 'ginger_scout',
+    name: 'คุกกี้ขนมปังขิง',
+    gender: 'ชาย',
+    rarity: 'common',
+    baseDmg: 14,
+    dmgPerLv: 4,
+    effectType: 'gold',
+    effectValue: 10,
+    trait: '+10 เหรียญทอง',
+    unlockCost: 0,
+    bg: '#dfc0a4',
+    rim: '#9c6e4b',
+    accent: '#cf7278'
+  },
+  {
+    id: 'elf_barista',
+    name: 'เอลฟ์บาริสต้า',
+    gender: 'หญิง',
+    rarity: 'common',
+    baseDmg: 16,
+    dmgPerLv: 4,
+    effectType: 'heal',
+    effectValue: 7,
+    trait: 'ฮีล HP +7%',
+    unlockCost: 0,
+    bg: '#b9dbcb',
+    rim: '#537a64',
+    accent: '#dfb96e'
+  },
+  {
+    id: 'stag_knight',
+    name: 'กวางเรนเดียร์',
+    gender: 'ชาย',
+    rarity: 'rare',
+    baseDmg: 24,
+    dmgPerLv: 6,
+    effectType: 'crit',
+    effectValue: 14,
+    trait: 'ตีแรง + CRIT +14%',
+    unlockCost: 0,
+    bg: '#d9b89c',
+    rim: '#7d5338',
+    accent: '#cf7278'
+  },
+  {
+    id: 'snow_princess',
+    name: 'เจ้าหญิงหิมะ',
+    gender: 'หญิง',
+    rarity: 'rare',
+    baseDmg: 22,
+    dmgPerLv: 6,
+    effectType: 'freeze',
+    effectValue: 1,
+    trait: 'แช่แข็งบอส 1 เทิร์น',
+    unlockCost: 0,
+    bg: '#bad6eb',
+    rim: '#50799c',
+    accent: '#eed59e'
+  },
+  {
+    id: 'polar_guardian',
+    name: 'หมีขาวโล่น้ำแข็ง',
+    gender: 'ชาย',
+    rarity: 'common',
+    baseDmg: 19,
+    dmgPerLv: 5,
+    effectType: 'shield',
+    effectValue: 20,
+    trait: 'สร้างโล่ +20 DEF',
+    unlockCost: 0,
+    bg: '#d4dfe8',
+    rim: '#627d96',
+    accent: '#83a8c2'
+  },
+
+  // === 15 UNLOCKABLE UNITS (TOTAL 20 UNIQUE UNITS) ===
+  {
+    id: 'cocoa_slime',
+    name: 'สไลม์โกโก้ร้อน',
+    gender: 'มาสคอต',
+    rarity: 'common',
+    baseDmg: 15,
+    dmgPerLv: 4,
+    effectType: 'heal',
+    effectValue: 8,
+    trait: 'ฮีล HP +8% & +6G',
+    unlockCost: 80,
+    bg: '#cfb39b',
+    rim: '#7a5741',
+    accent: '#efe6d8'
+  },
+  {
+    id: 'penguin_mage',
+    name: 'เพนกวินจอมเวท',
+    gender: 'ชาย',
+    rarity: 'common',
+    baseDmg: 18,
+    dmgPerLv: 5,
+    effectType: 'skill',
+    effectValue: 18,
+    trait: 'ชาร์จสกิล +18%',
+    unlockCost: 90,
+    bg: '#b5d0e3',
+    rim: '#4f7696',
+    accent: '#dfb96e'
+  },
+  {
+    id: 'candy_rogue',
+    name: 'จอมโจรลูกกวาด',
+    gender: 'หญิง',
+    rarity: 'rare',
+    baseDmg: 26,
+    dmgPerLv: 6,
+    effectType: 'crit',
+    effectValue: 18,
+    trait: 'CRIT +18% & ดาเมจพุ่ง',
+    unlockCost: 110,
+    bg: '#ebb4ba',
+    rim: '#9c4d54',
+    accent: '#efe6d8'
+  },
+  {
+    id: 'yeti_cub',
+    name: 'ลูกเยติขี้หนาว',
+    gender: 'ชาย',
+    rarity: 'common',
+    baseDmg: 20,
+    dmgPerLv: 5,
+    effectType: 'shield',
+    effectValue: 24,
+    trait: 'สร้างโล่ +24 DEF',
+    unlockCost: 110,
+    bg: '#cde0eb',
+    rim: '#5c7c99',
+    accent: '#cf7278'
+  },
+  {
+    id: 'bell_fairy',
+    name: 'ภูตกระดิ่งทอง',
+    gender: 'หญิง',
+    rarity: 'rare',
+    baseDmg: 17,
+    dmgPerLv: 5,
+    effectType: 'heal',
+    effectValue: 10,
+    trait: 'ฮีล HP +10% & สกิล +8%',
+    unlockCost: 130,
+    bg: '#ebd9a9',
+    rim: '#a37b36',
+    accent: '#7ea890'
+  },
+  {
+    id: 'nutcracker',
+    name: 'กัปตันนัทแครกเกอร์',
+    gender: 'ชาย',
+    rarity: 'rare',
+    baseDmg: 28,
+    dmgPerLv: 7,
+    effectType: 'burst',
+    effectValue: 145,
+    trait: 'ทุบหนัก x1.45 DMG',
+    unlockCost: 140,
+    bg: '#d2c2e3',
+    rim: '#6f598a',
+    accent: '#dfb96e'
+  },
+  {
+    id: 'winter_owl',
+    name: 'นกฮูกหิมะ',
+    gender: 'มาสคอต',
+    rarity: 'rare',
+    baseDmg: 21,
+    dmgPerLv: 5,
+    effectType: 'freeze',
+    effectValue: 1,
+    trait: 'แช่แข็งบอส + CRIT +10%',
+    unlockCost: 150,
+    bg: '#ddd6cc',
+    rim: '#736878',
+    accent: '#dfb96e'
+  },
+  {
+    id: 'pine_spirit',
+    name: 'ภูตต้นสนหิมะ',
+    gender: 'หญิง',
+    rarity: 'rare',
+    baseDmg: 20,
+    dmgPerLv: 5,
+    effectType: 'shield',
+    effectValue: 22,
+    trait: 'โล่ +22 DEF & ฮีล +5%',
+    unlockCost: 160,
+    bg: '#b5d6c3',
+    rim: '#4b735c',
+    accent: '#dfb96e'
+  },
+  {
+    id: 'ice_fox',
+    name: 'จิ้งจอกหิมะเก้าหาง',
+    gender: 'หญิง',
+    rarity: 'epic',
+    baseDmg: 27,
+    dmgPerLv: 7,
+    effectType: 'skill',
+    effectValue: 24,
+    trait: 'ชาร์จสกิล +24% เร็วมาก',
+    unlockCost: 190,
+    bg: '#c7dce8',
+    rim: '#567a94',
+    accent: '#e3a2a7'
+  },
+  {
+    id: 'snowman_king',
+    name: 'ราชาตุ๊กตาหิมะ',
+    gender: 'ชาย',
+    rarity: 'rare',
+    baseDmg: 25,
+    dmgPerLv: 6,
+    effectType: 'freeze',
+    effectValue: 1,
+    trait: 'แช่แข็งบอส + โล่ +15',
+    unlockCost: 200,
+    bg: '#d9dfe6',
+    rim: '#657587',
+    accent: '#cf7278'
+  },
+  {
+    id: 'krampus_imp',
+    name: 'อิมพ์แครมปัส',
+    gender: 'ชาย',
+    rarity: 'epic',
+    baseDmg: 30,
+    dmgPerLv: 8,
+    effectType: 'crit',
+    effectValue: 22,
+    trait: 'CRIT +22% ทะลวงเกราะ',
+    unlockCost: 220,
+    bg: '#c9b7db',
+    rim: '#634d7d',
+    accent: '#cf7278'
+  },
+  {
+    id: 'mrs_claus',
+    name: 'คุณนายซานต้า',
+    gender: 'หญิง',
+    rarity: 'epic',
+    baseDmg: 23,
+    dmgPerLv: 6,
+    effectType: 'heal',
+    effectValue: 13,
+    trait: 'ฮีล HP +13% & +14G',
+    unlockCost: 240,
+    bg: '#ebb0b6',
+    rim: '#9c4d54',
+    accent: '#dfb96e'
+  },
+  {
+    id: 'crystal_golem',
+    name: 'โกเลมผลึกน้ำแข็ง',
+    gender: 'มาสคอต',
+    rarity: 'epic',
+    baseDmg: 26,
+    dmgPerLv: 7,
+    effectType: 'shield',
+    effectValue: 34,
+    trait: 'เกราะผลึก +34 DEF',
+    unlockCost: 260,
+    bg: '#a9cae0',
+    rim: '#486e8c',
+    accent: '#eed59e'
+  },
+  {
+    id: 'star_angel',
+    name: 'นางฟ้าดาวเหนือ',
+    gender: 'หญิง',
+    rarity: 'epic',
+    baseDmg: 32,
+    dmgPerLv: 8,
+    effectType: 'burst',
+    effectValue: 155,
+    trait: 'ลำแสงดาว x1.55 + ฮีล',
+    unlockCost: 290,
+    bg: '#dfd0eb',
+    rim: '#7a6394',
+    accent: '#eed59e'
+  },
+  {
+    id: 'santa_brawler',
+    name: 'ซานต้าสายกล้าม',
+    gender: 'ชาย',
+    rarity: 'epic',
+    baseDmg: 36,
+    dmgPerLv: 9,
+    effectType: 'burst',
+    effectValue: 175,
+    trait: 'หมัดของขวัญ x1.75 DMG!',
+    unlockCost: 320,
+    bg: '#e8a9ae',
+    rim: '#94434a',
+    accent: '#dfb96e'
+  }
+];
+
+export const UNIT_MAP: Record<string, UnitDef> = Object.fromEntries(UNITS.map(u => [u.id, u]));
+
+export function getUnitById(id: string): UnitDef {
+  return UNIT_MAP[id] || UNITS[0];
+}
+
+export function getUnitUpgradeCost(unit: UnitDef, currentLv: number): number {
+  const rarityMult = unit.rarity === 'epic' ? 1.5 : unit.rarity === 'rare' ? 1.25 : 1.0;
+  return Math.round((45 + currentLv * 35) * rarityMult);
+}
+
+export function getUnitPower(unit: UnitDef, level: number): number {
+  return unit.baseDmg + (Math.max(1, level) - 1) * unit.dmgPerLv;
+}

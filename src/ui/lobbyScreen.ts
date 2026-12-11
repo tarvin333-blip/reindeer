@@ -1,7 +1,12 @@
 import { SFX } from '../audio/sfx';
 import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
-import { TIER_SPECS, UNIT_STYLES, type UnitStyleKey } from '../data/units';
+import {
+  getUnitById,
+  getUnitPower,
+  getUnitUpgradeCost,
+  UNITS
+} from '../data/units';
 import { drawBoss24, getUnitSprite16 } from '../graphics/bossAndUnitRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
@@ -26,6 +31,71 @@ export function switchLobbyTab(name: 'Hero' | 'Dungeon' | 'Craft' | 'Deck'): voi
     document.getElementById('tab' + t)?.classList.toggle('active', t === name);
     document.getElementById('pane' + t)?.classList.toggle('active', t === name);
   });
+  renderLobby();
+}
+
+export function setCraftSubTab(sub: 'gear' | 'units'): void {
+  SFX.click();
+  uiFlags.craftSubTab = sub;
+  renderLobby();
+}
+
+export function selectDeckSlot(slotIdx: number): void {
+  SFX.click();
+  uiFlags.selectedDeckSlot = Math.max(0, Math.min(4, slotIdx));
+  renderLobby();
+}
+
+export function assignUnitToDeck(unitId: string): void {
+  if (!save.unlockedUnits.includes(unitId)) return;
+  SFX.click();
+  const targetSlot = uiFlags.selectedDeckSlot;
+  const existingIdx = save.deck.indexOf(unitId);
+  if (existingIdx !== -1 && existingIdx !== targetSlot) {
+    // Swap positions so no duplicate units exist in the 5-slot deck
+    const prev = save.deck[targetSlot];
+    save.deck[targetSlot] = unitId;
+    save.deck[existingIdx] = prev;
+  } else {
+    save.deck[targetSlot] = unitId;
+  }
+  persistSave();
+  const u = getUnitById(unitId);
+  showToast(`ใส่ ${u.name} ลงช่องขั้นที่ ${targetSlot + 1} แล้ว!`);
+  renderLobby();
+}
+
+export function unlockUnit(unitId: string): void {
+  const u = getUnitById(unitId);
+  if (save.unlockedUnits.includes(unitId)) return;
+  if (save.coins < u.unlockCost) {
+    showToast(`เหรียญไม่พอ (ต้องการ ${u.unlockCost}G)`);
+    return;
+  }
+  save.coins -= u.unlockCost;
+  save.unlockedUnits.push(unitId);
+  save.unitLevels[unitId] = 1;
+  SFX.craft();
+  persistSave();
+  showToast(`ปลดล็อก ${u.name} สำเร็จ!`);
+  renderLobby();
+}
+
+export function upgradeUnit(unitId: string): void {
+  if (!save.unlockedUnits.includes(unitId)) return;
+  const u = getUnitById(unitId);
+  const curLv = save.unitLevels[unitId] || 1;
+  if (curLv >= 10) return;
+  const cost = getUnitUpgradeCost(u, curLv);
+  if (save.coins < cost) {
+    showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
+    return;
+  }
+  save.coins -= cost;
+  save.unitLevels[unitId] = curLv + 1;
+  SFX.craft();
+  persistSave();
+  showToast(`อัปเกรด ${u.name} เป็น LV.${curLv + 1}!`);
   renderLobby();
 }
 
@@ -55,7 +125,7 @@ export function renderLobby(): void {
   const sheetTitle = document.getElementById('sheetTitle');
   const sheetXp = document.getElementById('sheetXp');
   const lobbyBars = document.getElementById('lobbyBars');
-  if (sheetTitle) sheetTitle.textContent = `${save.name} — ${cls.th}`;
+  if (sheetTitle) sheetTitle.textContent = `${save.name} — ${cls.th} (${cls.genderLabel})`;
   if (sheetXp) sheetXp.textContent = `LV.${save.level} • XP ${save.xp}/${xpToNext(save.level)} • CRIT ${st.crit}%`;
 
   const toPip = (v: number, max: number) => Math.max(1, Math.min(8, Math.round((v / max) * 8)));
@@ -146,64 +216,140 @@ export function renderLobby(): void {
   }
   STAGES.forEach(s => drawBoss24(document.getElementById('dgBoss_' + s.id) as HTMLCanvasElement | null, s, 0, false));
 
-  // TAB 3: CRAFT LIST
-  const craftables = Object.values(ITEMS).filter(it => it.cost);
+  // TAB 3: CRAFT & UNIT UPGRADE
+  document.getElementById('craftTabGear')?.classList.toggle('active', uiFlags.craftSubTab === 'gear');
+  document.getElementById('craftTabUnits')?.classList.toggle('active', uiFlags.craftSubTab === 'units');
   const craftList = document.getElementById('craftList');
   if (craftList) {
-    craftList.innerHTML = craftables.map(it => {
-      const owned = save.inventory.includes(it.id);
-      const cost = it.cost!;
-      const canAfford = save.coins >= cost.coins && save.gems >= cost.gems;
-      return `<div class="list-card">
-        <div class="px-surface" style="padding:3px; background-color:var(--stage-slate);">
-          <canvas id="crIco_${it.id}" class="px ic-16-2x" width="16" height="16"></canvas>
+    if (uiFlags.craftSubTab === 'gear') {
+      const craftables = Object.values(ITEMS).filter(it => it.cost);
+      craftList.innerHTML = craftables.map(it => {
+        const owned = save.inventory.includes(it.id);
+        const cost = it.cost!;
+        const canAfford = save.coins >= cost.coins && save.gems >= cost.gems;
+        return `<div class="list-card">
+          <div class="px-surface" style="padding:3px; background-color:var(--stage-slate);">
+            <canvas id="crIco_${it.id}" class="px ic-16-2x" width="16" height="16"></canvas>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:11.5px; font-weight:700;">${it.name} <span style="font-size:9.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
+            <div style="font-size:9.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} MAG+${it.mag} CRIT+${it.crit || 0}%</div>
+            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${cost.coins} เหรียญ • ${cost.gems} เพชร</div>
+          </div>
+          ${owned
+            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">OWNED</span>`
+            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">คราฟต์</button>`}
+        </div>`;
+      }).join('');
+      craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
+    } else {
+      const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
+      craftList.innerHTML = ownedUnits.map(u => {
+        const lv = save.unitLevels[u.id] || 1;
+        const pwr = getUnitPower(u, lv);
+        const nextPwr = getUnitPower(u, lv + 1);
+        const cost = getUnitUpgradeCost(u, lv);
+        const canAfford = save.coins >= cost && lv < 10;
+        return `<div class="list-card">
+          <div class="px-surface" style="padding:3px; background-color:${u.bg}; border-color:${u.rim};">
+            <canvas id="upUnit_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:11.5px; font-weight:700;">${u.name} <span class="px-font" style="font-size:7px; color:var(--berry-d);">LV.${lv}</span></div>
+            <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr}${lv < 10 ? ` → ${nextPwr}` : ' (MAX)'} • ${u.trait}</div>
+            <div style="font-size:9.5px; font-weight:700; color:var(--gold-d);">${lv < 10 ? `อัปเกรด ${cost} เหรียญ` : 'ระดับสูงสุดแล้ว'}</div>
+          </div>
+          ${lv >= 10
+            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">MAX</span>`
+            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">อัป LV</button>`}
+        </div>`;
+      }).join('');
+      ownedUnits.forEach(u => {
+        const el = document.getElementById('upUnit_' + u.id) as HTMLCanvasElement | null;
+        if (el) {
+          const c = el.getContext('2d');
+          if (c) {
+            c.imageSmoothingEnabled = false;
+            c.clearRect(0, 0, 16, 16);
+            c.drawImage(getUnitSprite16(u.id), 0, 0);
+          }
+        }
+      });
+    }
+  }
+
+  // TAB 4: 5-UNIT ACTIVE DECK + 20-UNIT ROSTER
+  const activeDeckEl = document.getElementById('activeDeckSlots');
+  if (activeDeckEl) {
+    activeDeckEl.innerHTML = save.deck.map((uid, idx) => {
+      const u = getUnitById(uid);
+      const lv = save.unitLevels[uid] || 1;
+      const isSel = uiFlags.selectedDeckSlot === idx;
+      return `<div class="deck-slot-card ${isSel ? 'selected' : ''}" onclick="selectDeckSlot(${idx})">
+        <span class="px-font" style="font-size:6.5px; color:${isSel ? 'var(--berry-d)' : 'var(--ink-muted)'};">T${idx + 1}</span>
+        <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+          <canvas id="dkSlot_${idx}" class="px ic-16-2x" width="16" height="16"></canvas>
         </div>
-        <div style="flex:1; min-width:0;">
-          <div style="font-size:11.5px; font-weight:700;">${it.name} <span style="font-size:9.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
-          <div style="font-size:9.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} MAG+${it.mag} CRIT+${it.crit || 0}%</div>
-          <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${cost.coins} เหรียญ • ${cost.gems} เพชร</div>
-        </div>
-        ${owned
-          ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">OWNED</span>`
-          : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">คราฟต์</button>`}
+        <span style="font-size:9px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${u.name}</span>
+        <span class="px-font" style="font-size:6px; color:var(--sage-d);">LV.${lv}</span>
       </div>`;
     }).join('');
-  }
-  craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
 
-  // TAB 4: DECK LIST
+    save.deck.forEach((uid, idx) => {
+      const el = document.getElementById('dkSlot_' + idx) as HTMLCanvasElement | null;
+      if (el) {
+        const c = el.getContext('2d');
+        if (c) {
+          c.imageSmoothingEnabled = false;
+          c.clearRect(0, 0, 16, 16);
+          c.drawImage(getUnitSprite16(uid), 0, 0);
+        }
+      }
+    });
+  }
+
   const deckList = document.getElementById('deckList');
   if (deckList) {
-    deckList.innerHTML = TIER_SPECS.map((ts, idx) => {
-      const sk = save.deck[idx] || 'mascots';
-      const u = UNIT_STYLES[sk][idx];
-      return `<div class="list-card" style="padding:5px 7px;">
-        <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
-          <canvas id="dkIco_${idx}" class="px ic-16-2x" width="16" height="16"></canvas>
+    deckList.innerHTML = UNITS.map(u => {
+      const unlocked = save.unlockedUnits.includes(u.id);
+      const inDeckIdx = save.deck.indexOf(u.id);
+      const lv = save.unitLevels[u.id] || 1;
+      const pwr = getUnitPower(u, lv);
+      const rarityBadge = u.rarity === 'epic' ? 'EPIC' : u.rarity === 'rare' ? 'RARE' : 'COM';
+      const rarityCol = u.rarity === 'epic' ? 'var(--lav-d)' : u.rarity === 'rare' ? 'var(--frost-d)' : 'var(--ink-muted)';
+      const canBuy = save.coins >= u.unlockCost;
+      return `<div class="list-card" style="padding:5px 7px; ${unlocked ? '' : 'opacity:0.86;'}">
+        <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+          <canvas id="dkRos_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
         </div>
         <div style="flex:1; min-width:0;">
-          <div style="font-size:11px; font-weight:700;">ขั้น ${ts.tier}: ${u.name}</div>
-          <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${ts.dmg} • ${ts.trait}</div>
+          <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+            <span style="font-size:11px; font-weight:700;">${u.name}</span>
+            <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span>
+            <span class="px-font" style="font-size:6px; color:${rarityCol};">${rarityBadge}</span>
+          </div>
+          <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr} (LV.${lv}) • ${u.trait}</div>
         </div>
-        <div style="display:flex; gap:3px;">
-          <button class="deck-btn ${sk === 'boys' ? 'active' : ''}" onclick="setDeckTier(${idx},'boys')">ช</button>
-          <button class="deck-btn ${sk === 'girls' ? 'active' : ''}" onclick="setDeckTier(${idx},'girls')">ญ</button>
-          <button class="deck-btn ${sk === 'mascots' ? 'active' : ''}" onclick="setDeckTier(${idx},'mascots')">สัตว์</button>
-        </div>
+        ${unlocked
+          ? (inDeckIdx !== -1
+              ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">T${inDeckIdx + 1} IN</span>`
+              : `<button class="px-btn btn-sage" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" onclick="assignUnitToDeck('${u.id}')">ใส่ช่อง T${uiFlags.selectedDeckSlot + 1}</button>`)
+          : `<button class="px-btn btn-gold" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" ${canBuy ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">${u.unlockCost}G</button>`}
       </div>`;
     }).join('');
-  }
-  TIER_SPECS.forEach((ts, idx) => {
-    const el = document.getElementById('dkIco_' + idx) as HTMLCanvasElement | null;
-    if (el) {
-      const c = el.getContext('2d');
-      if (c) {
-        c.imageSmoothingEnabled = false;
-        c.clearRect(0, 0, 16, 16);
-        c.drawImage(getUnitSprite16(save.deck[idx] || 'mascots', ts.tier), 0, 0);
+
+    UNITS.forEach(u => {
+      const el = document.getElementById('dkRos_' + u.id) as HTMLCanvasElement | null;
+      if (el) {
+        const c = el.getContext('2d');
+        if (c) {
+          c.imageSmoothingEnabled = false;
+          c.clearRect(0, 0, 16, 16);
+          c.drawImage(getUnitSprite16(u.id), 0, 0);
+        }
       }
-    }
-  });
+    });
+  }
 
   hydrateAllIcons();
 }
@@ -306,19 +452,4 @@ export function craftItem(id: string): void {
   persistSave();
   renderLobby();
   showToast(`คราฟต์และสวมใส่ ${it.name} แล้ว!`);
-}
-
-export function applyDeckPreset(p: UnitStyleKey | 'mixed'): void {
-  SFX.click();
-  save.deck = p === 'mixed' ? ['boys', 'girls', 'boys', 'girls', 'mascots', 'boys'] : [p, p, p, p, p, p];
-  persistSave();
-  renderLobby();
-  showToast('อัปเดตเด็คยูนิตแล้ว!');
-}
-
-export function setDeckTier(idx: number, sk: UnitStyleKey): void {
-  SFX.click();
-  save.deck[idx] = sk;
-  persistSave();
-  renderLobby();
 }

@@ -24,23 +24,25 @@ import {
   pickCcClass,
   pickCcHair,
   pickCcHairStyle,
-  pickCcRace,
   pickCcTrim,
   renderCharCreate,
   renderClassSelect
 } from './ui/charCreateScreen';
 import {
-  applyDeckPreset,
+  assignUnitToDeck,
   craftItem,
   equipItem,
   initLobbyDragAndDrop,
   onInvPointerDown,
   renderLobby,
+  selectDeckSlot,
   selectInv,
   setAbPreview,
-  setDeckTier,
+  setCraftSubTab,
   setInvFilter,
-  switchLobbyTab
+  switchLobbyTab,
+  unlockUnit,
+  upgradeUnit
 } from './ui/lobbyScreen';
 import { registerScreenRenderer, showScreen, toggleMute } from './ui/screenManager';
 import {
@@ -53,7 +55,6 @@ import {
   startNewGameFlow
 } from './ui/titleScreen';
 
-// Bind UI action handlers on window for HTML template event attributes
 Object.assign(window, {
   SFX,
   showScreen,
@@ -69,18 +70,20 @@ Object.assign(window, {
   pickCcHair,
   pickCcHairStyle,
   pickCcTrim,
-  pickCcRace,
   pickCcClass,
   confirmClassAndEnterLobby,
   switchLobbyTab,
+  setCraftSubTab,
+  selectDeckSlot,
+  assignUnitToDeck,
+  unlockUnit,
+  upgradeUnit,
   setAbPreview,
   setInvFilter,
   selectInv,
   equipItem,
   onInvPointerDown,
   craftItem,
-  applyDeckPreset,
-  setDeckTier,
   startBattle,
   triggerAttackEarly,
   useClassSkill,

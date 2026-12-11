@@ -4,17 +4,26 @@ import { drawBoss24 } from './bossAndUnitRenderer';
 import { drawHero24 } from './heroRenderer';
 import { sleep } from './pixelPrimitives';
 
-interface SplatterDot {
+type SplatterZone = 'screen' | 'ui' | 'stage';
+
+interface ViscousDrop {
+  zone: SplatterZone;
   x: number;
   y: number;
   w: number;
   h: number;
-  col: string;
+  colDark: string;
+  colMid: string;
+  colHi: string;
+  clingTime: number; // Brief pause before viscosity yields to gravity
   dripY: number;
-  dripSpeed: number;
-  hold: number;
-  fade: number;
+  dripVy: number;
+  maxDrip: number;
+  viscosity: number; // Higher = thicker, slower ooze
+  hold: number;      // Staggered hold time before fading
+  fade: number;      // Staggered fade duration
   age: number;
+  satellites: { ox: number; oy: number; s: number }[];
 }
 
 export interface CutInOptions {
@@ -27,8 +36,74 @@ export interface CutInOptions {
   sub?: string;
 }
 
-let splatters: SplatterDot[] = [];
+let overlayDrops: ViscousDrop[] = [];
+let stageDrops: ViscousDrop[] = [];
 
+const BLOOD_PALETTES: [string, string, string][] = [
+  ['#5e121d', '#9c1f2e', '#d65663'],
+  ['#4f0e17', '#871826', '#c74855'],
+  ['#691622', '#ab2636', '#e06772']
+];
+
+function makeDrop(
+  zone: SplatterZone,
+  x: number,
+  y: number,
+  maxW: number,
+  maxH: number,
+  intensity: number
+): ViscousDrop {
+  const [colDark, colMid, colHi] = BLOOD_PALETTES[Math.floor(Math.random() * BLOOD_PALETTES.length)];
+  const w = Math.max(2, Math.min(7, 2 + Math.floor(Math.random() * (2 + intensity))));
+  const h = w + (Math.random() < 0.45 ? 1 : 0);
+
+  // Staggered lifespans: center screen fades faster (2-3s) so it doesn't obstruct play;
+  // UI edges & stage/characters linger longer (5-8s) and fade unevenly.
+  const hold =
+    zone === 'screen'
+      ? 1.7 + Math.random() * 1.4
+      : zone === 'ui'
+        ? 4.8 + Math.random() * 3.1
+        : 5.2 + Math.random() * 3.0;
+
+  const fade =
+    zone === 'screen'
+      ? 0.8 + Math.random() * 0.7
+      : 1.5 + Math.random() * 1.2;
+
+  const satCount = w >= 4 ? 2 + Math.floor(Math.random() * 3) : Math.random() < 0.5 ? 1 : 0;
+  const satellites = Array.from({ length: satCount }, () => ({
+    ox: Math.round((Math.random() - 0.5) * (w * 2.8)),
+    oy: Math.round((Math.random() - 0.5) * (h * 2.4)),
+    s: Math.random() < 0.35 ? 2 : 1
+  }));
+
+  const isHeavy = w >= 3 && Math.random() < 0.72;
+  return {
+    zone,
+    x: Math.max(1, Math.min(maxW - w - 1, x)),
+    y: Math.max(1, Math.min(maxH - h - 1, y)),
+    w,
+    h,
+    colDark,
+    colMid,
+    colHi,
+    clingTime: 0.14 + Math.random() * 0.48,
+    dripY: 0,
+    dripVy: isHeavy ? 2.4 + Math.random() * 3.6 : 0,
+    maxDrip: isHeavy ? 8 + Math.random() * (14 + intensity * 4) : 0,
+    viscosity: 0.55 + Math.random() * 0.45,
+    hold,
+    fade,
+    age: 0,
+    satellites
+  };
+}
+
+/**
+ * Spawns viscous blood splatter on BOTH center screen (fades fast, 2-3s)
+ * and surrounding UI borders/HUD (lingers 5-8s, fades staggered).
+ */
 export function spawnPixelSplatter(appX: number, appY: number, intensity = 2): void {
   const splatC = document.getElementById('splatterCanvas') as HTMLCanvasElement | null;
   const appEl = document.getElementById('app');
@@ -38,74 +113,164 @@ export function spawnPixelSplatter(appX: number, appY: number, intensity = 2): v
   const ah = appEl.offsetHeight || 680;
   const sx = (appX / aw) * splatC.width;
   const sy = (appY / ah) * splatC.height;
-  const reds = ['#b83d49', '#992b36', '#d15660', '#7d202b'];
-  const count = 8 + intensity * 7;
+  const count = 9 + intensity * 6;
 
   for (let i = 0; i < count; i++) {
-    const toEdge = i % 3 === 0;
-    let x: number;
-    let y: number;
-    if (toEdge) {
+    // 55% cling to surrounding UI borders/HUD, 45% splash near center impact
+    const toUiEdge = i % 10 < 6;
+    if (toUiEdge) {
       const side = Math.floor(Math.random() * 4);
-      x = side === 0
-        ? Math.random() * 24
-        : side === 1
-          ? splatC.width - 24 + Math.random() * 24
-          : Math.random() * splatC.width;
-      y = side === 2
-        ? Math.random() * 34
-        : side === 3
-          ? splatC.height - 34 + Math.random() * 34
-          : Math.random() * splatC.height;
+      const x =
+        side === 0
+          ? Math.random() * 20
+          : side === 1
+            ? splatC.width - 20 + Math.random() * 20
+            : Math.random() * splatC.width;
+      const y =
+        side === 2
+          ? Math.random() * 38
+          : side === 3
+            ? splatC.height - 36 + Math.random() * 36
+            : Math.random() * splatC.height;
+      overlayDrops.push(makeDrop('ui', x, y, splatC.width, splatC.height, intensity));
     } else {
       const ang = Math.random() * Math.PI * 2;
-      const dist = Math.random() * (18 + intensity * 16);
-      x = sx + Math.cos(ang) * dist;
-      y = sy + Math.sin(ang) * dist;
+      const dist = Math.random() * (16 + intensity * 14);
+      overlayDrops.push(
+        makeDrop('screen', sx + Math.cos(ang) * dist, sy + Math.sin(ang) * dist, splatC.width, splatC.height, intensity)
+      );
     }
-    const sz = 2 + Math.floor(Math.random() * (2 + intensity));
-    splatters.push({
-      x: Math.max(0, Math.min(splatC.width - sz, x)),
-      y: Math.max(0, Math.min(splatC.height - sz, y)),
-      w: sz,
-      h: sz + (Math.random() < 0.4 ? 1 : 0),
-      col: reds[Math.floor(Math.random() * reds.length)],
-      dripY: 0,
-      dripSpeed: 0.7 + Math.random() * 1.9,
-      hold: 5.0 + Math.random() * 1.2,
-      fade: 1.4,
-      age: 0
-    });
   }
-  if (splatters.length > 180) splatters = splatters.slice(-180);
+  if (overlayDrops.length > 220) overlayDrops = overlayDrops.slice(-220);
+}
+
+/**
+ * Spawns viscous blood splatter directly onto the Battle Stage, Hero, and/or Boss sprites!
+ * Lingers 5-8s and oozes down with thick teardrop physics.
+ */
+export function spawnStageSplatter(target: 'hero' | 'boss' | 'both', intensity = 2): void {
+  const sc = document.getElementById('stageSplatterCanvas') as HTMLCanvasElement | null;
+  if (!sc) return;
+
+  const spots: { cx: number; cy: number }[] = [];
+  if (target === 'hero' || target === 'both') spots.push({ cx: sc.width * 0.24, cy: sc.height * 0.62 });
+  if (target === 'boss' || target === 'both') spots.push({ cx: sc.width * 0.76, cy: sc.height * 0.62 });
+
+  const perSpot = 7 + intensity * 5;
+  for (const sp of spots) {
+    for (let i = 0; i < perSpot; i++) {
+      const onFighter = i < perSpot * 0.68;
+      const ang = Math.random() * Math.PI * 2;
+      const dist = onFighter ? Math.random() * 24 : 18 + Math.random() * 44;
+      const x = sp.cx + Math.cos(ang) * dist;
+      const y = sp.cy + Math.sin(ang) * (dist * 0.75);
+      stageDrops.push(makeDrop('stage', x, y, sc.width, sc.height, intensity));
+    }
+  }
+  if (stageDrops.length > 160) stageDrops = stageDrops.slice(-160);
+}
+
+function stepAndDrawLayer(
+  canvasEl: HTMLCanvasElement | null,
+  drops: ViscousDrop[],
+  dt: number
+): ViscousDrop[] {
+  if (!canvasEl) return drops;
+  const ctx = canvasEl.getContext('2d');
+  if (!ctx) return drops;
+
+  ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+  if (!drops.length) return drops;
+  ctx.imageSmoothingEnabled = false;
+
+  for (const d of drops) {
+    d.age += dt;
+
+    // Viscous gravity with initial cling pause & sticky deceleration
+    if (d.age > d.clingTime && d.dripY < d.maxDrip && d.dripVy > 0.05) {
+      const progress = d.dripY / Math.max(1, d.maxDrip);
+      // Thick blood oozes fastest at first, then slows down as surface tension drags it
+      const speed = d.dripVy * (1 - progress * 0.78) * (1.15 - d.viscosity * 0.45);
+      d.dripY = Math.min(d.maxDrip, d.dripY + Math.max(0.25, speed) * dt);
+    }
+
+    const alpha =
+      d.age < d.hold
+        ? 0.92
+        : Math.max(0, 0.92 * (1 - (d.age - d.hold) / d.fade));
+    if (alpha <= 0.01) continue;
+
+    ctx.globalAlpha = alpha;
+    const rx = Math.round(d.x);
+    const ry = Math.round(d.y);
+
+    // 1) Coagulated dark outer rim + organic impact splat pool
+    ctx.fillStyle = d.colDark;
+    ctx.fillRect(rx, ry, d.w, d.h);
+    if (d.w >= 3) {
+      ctx.fillStyle = d.colMid;
+      ctx.fillRect(rx, ry, d.w - 1, Math.max(1, d.h - 1));
+    }
+    // Wet glossy specular pixel on top-left of pool
+    if (d.age < d.hold * 0.85 && d.w >= 3) {
+      ctx.fillStyle = d.colHi;
+      ctx.fillRect(rx, ry, 1, 1);
+    }
+
+    // 2) Micro satellite splash dots around the impact
+    ctx.fillStyle = d.colMid;
+    for (const sat of d.satellites) {
+      ctx.fillRect(rx + sat.ox, ry + sat.oy, sat.s, sat.s);
+    }
+
+    // 3) Viscous dripping trail + thick bulbous hanging teardrop head
+    if (d.dripY > 1) {
+      const dripLen = Math.round(d.dripY);
+      const trailW = Math.max(1, Math.floor(d.w * 0.42));
+      const trailX = rx + Math.floor((d.w - trailW) / 2);
+
+      // Narrower dark trail left behind
+      ctx.fillStyle = d.colDark;
+      ctx.fillRect(trailX, ry + d.h, trailW, dripLen);
+
+      // Thick bulbous teardrop bead pooled at the bottom tip
+      const beadW = Math.min(d.w, trailW + 1);
+      const beadH = Math.max(2, Math.min(4, Math.round(d.h * 0.65)));
+      const beadX = rx + Math.floor((d.w - beadW) / 2);
+      const beadY = ry + d.h + dripLen - 1;
+
+      ctx.fillStyle = d.colDark;
+      ctx.fillRect(beadX, beadY, beadW, beadH);
+      ctx.fillStyle = d.colMid;
+      ctx.fillRect(beadX, beadY, Math.max(1, beadW - 1), Math.max(1, beadH - 1));
+      if (d.age < d.hold * 0.9) {
+        ctx.fillStyle = d.colHi;
+        ctx.fillRect(beadX, beadY, 1, 1);
+      }
+    }
+  }
+
+  ctx.globalAlpha = 1;
+  return drops.filter(d => d.age < d.hold + d.fade);
 }
 
 export function updateAndDrawSplatter(dt: number): void {
-  const splatC = document.getElementById('splatterCanvas') as HTMLCanvasElement | null;
-  if (!splatC) return;
-  const splatX = splatC.getContext('2d');
-  if (!splatX) return;
+  overlayDrops = stepAndDrawLayer(
+    document.getElementById('splatterCanvas') as HTMLCanvasElement | null,
+    overlayDrops,
+    dt
+  );
+  stageDrops = stepAndDrawLayer(
+    document.getElementById('stageSplatterCanvas') as HTMLCanvasElement | null,
+    stageDrops,
+    dt
+  );
+}
 
-  splatX.clearRect(0, 0, splatC.width, splatC.height);
-  if (!splatters.length) return;
-  splatX.imageSmoothingEnabled = false;
-
-  for (const s of splatters) {
-    s.age += dt;
-    if (s.age < s.hold) s.dripY = Math.min(18, s.dripY + s.dripSpeed * dt);
-    const alpha = s.age < s.hold ? 0.88 : Math.max(0, 0.88 * (1 - (s.age - s.hold) / s.fade));
-    if (alpha <= 0.01) continue;
-    splatX.globalAlpha = alpha;
-    splatX.fillStyle = s.col;
-    const rx = Math.round(s.x);
-    const ry = Math.round(s.y);
-    splatX.fillRect(rx, ry, s.w, s.h);
-    if (s.dripY > 1) {
-      splatX.fillRect(rx + Math.floor(s.w / 2), ry + s.h, Math.max(1, Math.floor(s.w * 0.5)), Math.round(s.dripY));
-    }
-  }
-  splatX.globalAlpha = 1;
-  splatters = splatters.filter(s => s.age < s.hold + s.fade);
+export function clearStageSplatter(): void {
+  stageDrops = [];
+  const sc = document.getElementById('stageSplatterCanvas') as HTMLCanvasElement | null;
+  if (sc) sc.getContext('2d')?.clearRect(0, 0, sc.width, sc.height);
 }
 
 export async function playCutIn({

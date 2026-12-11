@@ -74,5 +74,5 @@ export function startNewGameFlow(): void {
     trimColor: TRIM_COLORS[0],
     classId: 'striker'
   });
-  showScreen('charCreateScreen');
+  showScreen('classSelectScreen');
 }

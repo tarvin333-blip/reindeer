@@ -28,7 +28,7 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
   const isFem = !!race.female;
   const hair = opts.hairColor || save.hairColor || HAIR_COLORS[0];
   const styleIdx = opts.hairStyle !== undefined ? opts.hairStyle : (save.hairStyle || 0);
-  const styleList = HAIR_STYLES[race.id] || HAIR_STYLES.human_m;
+  const styleList = HAIR_STYLES[race.id] || HAIR_STYLES.reindeer_m;
   const hStyle = (styleList[styleIdx % styleList.length] || styleList[0]).id;
   const trim = opts.trimColor || save.trimColor || TRIM_COLORS[0];
   const eq = opts.equipped || save.equipped;

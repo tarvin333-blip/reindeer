@@ -44,8 +44,8 @@ export function preloadSprite(path: string): Promise<HTMLImageElement | null> {
   });
 }
 
-export function getUnitAssetPath(styleKey: string, tier: number): string {
-  return `${import.meta.env.BASE_URL}assets/units/${styleKey}_t${tier}.png`;
+export function getUnitAssetPath(unitId: string): string {
+  return `${import.meta.env.BASE_URL}assets/units/${unitId}.png`;
 }
 
 export function getCutInAssetPath(theme: string): string {
