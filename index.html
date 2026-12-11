@@ -341,14 +341,23 @@
         <button id="btnAttackNow" class="px-btn btn-berry" style="padding:5px 8px; font-size:10.5px;" onclick="triggerAttackEarly()" disabled>ATTACK</button>
       </div>
 
+      <div id="heldInfoBar" class="held-info-bar">
+        <span id="heldUnitBadge" class="held-badge">UNIT</span>
+        <span id="heldUnitText" style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">ถืออยู่: -</span>
+        <button class="held-help-btn" onclick="openBattleTutorial()" title="ดูวิธีเล่น">?</button>
+      </div>
+
       <div id="iceArena" class="ice-arena">
         <canvas id="gameCanvas"></canvas>
         <div id="dimVeil" class="dim-veil">
           <div class="px-panel px-font" style="padding:8px 12px; font-size:9px;">COMBAT PHASE</div>
         </div>
-        <div id="guideTip" class="px-panel guide-tip">
-          สะสมยูนิตสีเดียวกันให้เป็นก้อนใหญ่ แล้วหย่อน <b>ลูกแก้วจุดชนวน (!)</b> ให้ระเบิดเป็นโดมิโน!<br/>
-          <span style="font-size:10.5px; color:var(--berry-d);">ระเบิดข้างๆ ผลึกน้ำแข็ง / ระเบิดศัตรู / สไลม์เกราะ เพื่อเคลียร์และรับโบนัส!</span>
+        <div id="tutorialCoach" class="tutorial-coach">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:2px;">
+            <span id="tutStepTitle" style="font-size:10.5px; font-weight:700; color:var(--berry-d);">วิธีเล่น</span>
+            <button class="tut-skip-btn" onclick="dismissBattleTutorial()">ปิด</button>
+          </div>
+          <div id="tutStepBody" style="font-size:10.5px; line-height:1.35;"></div>
         </div>
       </div>
 

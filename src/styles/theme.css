@@ -1555,3 +1555,65 @@ canvas.px {
   pointer-events: none;
   z-index: 4;
 }
+
+/* HELD UNIT LIVE STATUS BAR & PLAY-AS-YOU-GO TUTORIAL COACH */
+.held-info-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  background-color: var(--card);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.held-badge {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 6.5px;
+  padding: 2px 4px;
+  background-color: var(--sage);
+  color: var(--cream);
+  flex-shrink: 0;
+}
+.held-badge.crash {
+  background-color: var(--berry);
+}
+.held-badge.star {
+  background-color: var(--gold-d);
+}
+.held-help-btn {
+  width: 18px;
+  height: 18px;
+  background-color: var(--inset);
+  color: var(--ink);
+  border: none;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.tutorial-coach {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  background-color: rgba(232, 223, 208, 0.94);
+  box-shadow: 0 -2px 0 rgba(67, 57, 79, 0.25), inset 0 2px 0 var(--hi);
+  padding: 6px 8px;
+  display: none;
+  z-index: 6;
+  pointer-events: auto;
+}
+.tutorial-coach.show {
+  display: block;
+}
+.tut-skip-btn {
+  background-color: var(--inset);
+  color: var(--ink);
+  border: none;
+  padding: 2px 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+}

@@ -2,6 +2,17 @@ import { save } from '../state/saveStore';
 
 let audioCtx: AudioContext | null = null;
 
+export type BgmTrack = 'main' | 'battle' | 'boss';
+
+const BGM_FILES: Record<BgmTrack, string> = {
+  main: 'audio/main_1.mp3',
+  battle: 'audio/battle_1.mp3',
+  boss: 'audio/boss_1.mp3'
+};
+
+let bgmAudio: HTMLAudioElement | null = null;
+let currentBgmTrack: BgmTrack | null = null;
+
 export function ensureAudio(): void {
   if (!audioCtx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -9,6 +20,55 @@ export function ensureAudio(): void {
   }
   if (audioCtx && audioCtx.state === 'suspended') {
     void audioCtx.resume();
+  }
+  if (bgmAudio && !save.muted && bgmAudio.paused && currentBgmTrack) {
+    void bgmAudio.play().catch(() => {});
+  }
+}
+
+export function playBgm(track: BgmTrack): void {
+  const src = `${import.meta.env.BASE_URL}${BGM_FILES[track]}`;
+  if (currentBgmTrack === track && bgmAudio) {
+    bgmAudio.muted = save.muted;
+    if (!save.muted && bgmAudio.paused) {
+      void bgmAudio.play().catch(() => {});
+    }
+    return;
+  }
+  stopBgm();
+  currentBgmTrack = track;
+  try {
+    const audio = new Audio(src);
+    audio.loop = true;
+    audio.volume = 0.28;
+    audio.muted = save.muted;
+    bgmAudio = audio;
+    if (!save.muted) {
+      void audio.play().catch(() => {
+        // Browser autoplay policy: will resume cleanly on first user tap via ensureAudio()
+      });
+    }
+  } catch {
+    // ignore audio errors
+  }
+}
+
+export function stopBgm(): void {
+  if (bgmAudio) {
+    bgmAudio.pause();
+    bgmAudio.currentTime = 0;
+    bgmAudio = null;
+  }
+  currentBgmTrack = null;
+}
+
+export function syncBgmMute(): void {
+  if (!bgmAudio) return;
+  bgmAudio.muted = save.muted;
+  if (save.muted) {
+    bgmAudio.pause();
+  } else if (currentBgmTrack) {
+    void bgmAudio.play().catch(() => {});
   }
 }
 
@@ -44,6 +104,7 @@ export function tone(
 export const SFX = {
   click: () => tone(520, 0.045, 'triangle', 0.06, 660),
   drop: () => tone(260, 0.075, 'triangle', 0.08, 160),
+  land: () => tone(155, 0.065, 'triangle', 0.07, 95),
   orbArrive: (pitch = 680) => tone(pitch, 0.055, 'triangle', 0.045, pitch * 1.25),
   windup: () => tone(210, 0.14, 'triangle', 0.05, 340),
   merge: (tier: number, combo: number) => {
@@ -79,12 +140,13 @@ let preludeIdx = 0;
 const PRELUDE_NOTES = [261.6, 293.7, 329.6, 392.0, 523.3, 587.3, 659.3, 784.0, 1046.5, 784.0, 659.3, 587.3, 523.3, 392.0, 329.6, 293.7];
 
 export function startPrelude(): void {
+  playBgm('main');
   stopPrelude();
   if (save.muted) return;
   preludeIdx = 0;
   preludeTimer = setInterval(() => {
     const titleEl = document.getElementById('titleScreen');
-    if (save.muted || !titleEl || !titleEl.classList.contains('active')) {
+    if (save.muted || !titleEl || !titleEl.classList.contains('active') || (bgmAudio && !bgmAudio.paused)) {
       stopPrelude();
       return;
     }
@@ -102,5 +164,5 @@ export function stopPrelude(): void {
 }
 
 export function isPreludePlaying(): boolean {
-  return preludeTimer !== null;
+  return preludeTimer !== null || (bgmAudio !== null && !bgmAudio.paused);
 }

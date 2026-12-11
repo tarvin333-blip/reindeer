@@ -1,4 +1,4 @@
-import { SFX, startPrelude, stopPrelude } from '../audio/sfx';
+import { playBgm, SFX, startPrelude, stopPrelude, syncBgmMute } from '../audio/sfx';
 import { drawPixelIcon, hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { persistSave, save } from '../state/saveStore';
 
@@ -47,6 +47,7 @@ export function toggleMute(): void {
   save.muted = !save.muted;
   persistSave();
   updateSoundIcons();
+  syncBgmMute();
   if (save.muted) {
     stopPrelude();
   } else {
@@ -62,6 +63,9 @@ export function showScreen(id: ScreenId): void {
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
   if (id !== 'titleScreen') stopPrelude();
+  if (id === 'titleScreen' || id === 'classSelectScreen' || id === 'lobbyScreen') {
+    playBgm('main');
+  }
 
   const renderFn = screenRenderers.get(id);
   if (renderFn) renderFn();

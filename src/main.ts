@@ -2,8 +2,10 @@ import './styles/theme.css';
 
 import { SFX, startPrelude } from './audio/sfx';
 import {
+  dismissBattleTutorial,
   initBattleInputs,
   loseRestart,
+  openBattleTutorial,
   pickPerk,
   retreatToLobby,
   startBattle,
@@ -85,6 +87,8 @@ Object.assign(window, {
   onInvPointerDown,
   craftItem,
   startBattle,
+  openBattleTutorial,
+  dismissBattleTutorial,
   triggerAttackEarly,
   useClassSkill,
   retreatToLobby,

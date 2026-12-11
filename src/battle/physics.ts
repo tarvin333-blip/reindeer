@@ -24,7 +24,10 @@ export interface GridCell {
   enemyType?: Exclude<EnemyObstacleType, 'curse'>;
   hp?: number;
   timer?: number;
-  animY: number; // Current visual pixel Y offset for smooth gravity fall
+  animY: number;    // Negative vertical offset while falling
+  animVy: number;   // Gravity velocity (slow start -> fast end)
+  impactT: number;  // 1..0 elastic squash, bounce, and tilt timer after landing
+  tiltDir: number;  // -1 or 1 tilt lean direction on impact
 }
 
 export interface QueuePiece {
@@ -120,14 +123,23 @@ export const phys = {
   canvasTexts: [] as CanvasText[]
 };
 
+export type TutorialEvent = 'start' | 'drop' | 'detonate' | 'skill_ready';
+
 let hudUpdater: (() => void) | null = null;
 let actionTrigger: (() => void) | null = null;
+let tutorialHook: ((ev: TutorialEvent) => void) | null = null;
 
 export function registerHudUpdater(fn: () => void): void {
   hudUpdater = fn;
 }
 export function registerActionTrigger(fn: () => void): void {
   actionTrigger = fn;
+}
+export function registerTutorialHook(fn: (ev: TutorialEvent) => void): void {
+  tutorialHook = fn;
+}
+export function emitTutorialEvent(ev: TutorialEvent): void {
+  if (tutorialHook) tutorialHook(ev);
 }
 export function notifyHudUpdate(): void {
   if (hudUpdater) hudUpdater();
@@ -406,6 +418,7 @@ export function applyGravity(): boolean {
           phys.grid[writeR][c] = cell;
           phys.grid[r][c] = null;
           cell.animY -= (writeR - r) * phys.cellSize;
+          cell.animVy = Math.min(cell.animVy, 60); // Slow start, accelerates downward!
           moved = true;
         }
         writeR--;
@@ -433,7 +446,6 @@ export function spawnTurnEnemyObstacles(stageId: number, isOpening = false): voi
   const count = isOpening ? 2 : Math.max(1, sObj.iceDrops);
 
   for (let i = 0; i < count; i++) {
-    // Stage 3+ has a chance to curse an existing friendly unit on the board!
     if (!isOpening && stageId >= 3 && Math.random() < 0.35) {
       const candidates: GridCell[] = [];
       for (let r = 0; r < ROWS; r++) {
@@ -445,12 +457,13 @@ export function spawnTurnEnemyObstacles(stageId: number, isOpening = false): voi
       if (candidates.length > 0) {
         const pick = candidates[Math.floor(Math.random() * candidates.length)];
         pick.cursed = true;
+        pick.impactT = 0.85;
+        pick.tiltDir = Math.random() < 0.5 ? -1 : 1;
         SFX.drop();
         continue;
       }
     }
 
-    // Choose a non-full column
     const openCols: number[] = [];
     for (let c = 0; c < COLS; c++) {
       if (!phys.grid[0][c]) openCols.push(c);
@@ -460,7 +473,6 @@ export function spawnTurnEnemyObstacles(stageId: number, isOpening = false): voi
     const row = getDropRow(col);
     if (row < 0) continue;
 
-    // Pick obstacle type based on stage variety
     const roll = Math.random();
     let enemyType: 'ice' | 'bomb' | 'armor' = 'ice';
     if (stageId === 1) {
@@ -477,7 +489,10 @@ export function spawnTurnEnemyObstacles(stageId: number, isOpening = false): voi
       enemyType,
       hp: enemyType === 'armor' ? 2 : 1,
       timer: enemyType === 'bomb' ? 3 : undefined,
-      animY: -phys.cellSize * 2
+      animY: -(row + 1.5) * phys.cellSize,
+      animVy: 55,
+      impactT: 0,
+      tiltDir: Math.random() < 0.5 ? -1 : 1
     };
   }
 }
@@ -822,7 +837,10 @@ function executeOneDetonationWave(): boolean {
     phys.grid[trigger.r][trigger.c] = {
       id: phys.nextUid++,
       kind: 'star_bomb',
-      animY: -12
+      animY: -18,
+      animVy: 40,
+      impactT: 0.9,
+      tiltDir: 1
     };
     spawnCanvasText(avgX, avgY + 14, '★ STAR BOMB!', '#dfb96e');
   }
@@ -834,12 +852,31 @@ function executeOneDetonationWave(): boolean {
     spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 780, 140);
   }
 
+  emitTutorialEvent('detonate');
+  if (battle.skillGauge >= 100) emitTutorialEvent('skill_ready');
   notifyHudUpdate();
   return true;
 }
 
+function hasFallingCells(): boolean {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = phys.grid[r][c];
+      if (cell && cell.animY < -0.5) return true;
+    }
+  }
+  return false;
+}
+
+async function waitForFallToSettle(maxMs = 460): Promise<void> {
+  const t0 = performance.now();
+  while (hasFallingCells() && performance.now() - t0 < maxMs) {
+    await sleep(16);
+  }
+}
+
 /**
- * Drops the current piece into column `col` and runs the animated Domino Gravity Cascade!
+ * Drops the current piece into column `col` with slow-start, fast-end gravity + juicy impact bounce & Domino Cascade!
  */
 export async function dropPieceInColumn(col: number): Promise<void> {
   if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0 || phys.dropCD > 0) return;
@@ -855,10 +892,12 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   phys.dropCD = 0.16;
 
   const piece = phys.curPiece;
+  const tiltDir = Math.random() < 0.5 ? -1 : 1;
+  const startY = -(row + 1.15) * phys.cellSize;
   const newCell: GridCell =
     piece.kind === 'star_bomb'
-      ? { id: phys.nextUid++, kind: 'star_bomb', animY: -(row + 1) * phys.cellSize }
-      : { id: phys.nextUid++, kind: piece.kind, slotIdx: piece.slotIdx, animY: -(row + 1) * phys.cellSize };
+      ? { id: phys.nextUid++, kind: 'star_bomb', animY: startY, animVy: 55, impactT: 0, tiltDir }
+      : { id: phys.nextUid++, kind: piece.kind, slotIdx: piece.slotIdx, animY: startY, animVy: 55, impactT: 0, tiltDir };
 
   phys.grid[row][clampedCol] = newCell;
   SFX.drop();
@@ -867,16 +906,19 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   battle.dropsUsed++;
   phys.curPiece = phys.nxtPiece;
   phys.nxtPiece = generateNextPiece(true);
+  emitTutorialEvent('drop');
   notifyHudUpdate();
 
-  // Wait briefly for drop-in animation to land cleanly
-  await sleep(150);
+  // Wait until the piece actually slams down with slow-start -> fast-end gravity!
+  await waitForFallToSettle(460);
+  await sleep(95);
 
-  // If player dropped a Star Bomb directly onto the board, detonate it immediately!
+  // If player dropped a Star Bomb directly onto the board, detonate it right on impact!
   if (piece.kind === 'star_bomb' && phys.grid[row][clampedCol]) {
     battle.turnCombo++;
     const cleared = explodeStarBomb(row, clampedCol);
     hitAdjacentObstacles(cleared, true);
+    emitTutorialEvent('detonate');
     notifyHudUpdate();
     await sleep(220);
   }
@@ -887,11 +929,12 @@ export async function dropPieceInColumn(col: number): Promise<void> {
     safety++;
     const fell = applyGravity();
     if (fell) {
-      await sleep(170);
+      await waitForFallToSettle(380);
+      await sleep(70);
     }
     const detonated = executeOneDetonationWave();
     if (!detonated) break;
-    await sleep(250);
+    await sleep(240);
   }
 
   if (!battle.active) return;
@@ -906,14 +949,81 @@ export async function dropPieceInColumn(col: number): Promise<void> {
 }
 
 export function stepGridAnimations(dt: number): void {
-  for (let r = 0; r < ROWS; r++) {
+  const gravity = 2850; // Slow start -> fast slam acceleration!
+  for (let r = ROWS - 1; r >= 0; r--) {
     for (let c = 0; c < COLS; c++) {
       const cell = phys.grid[r][c];
-      if (cell && cell.animY < 0) {
-        cell.animY = Math.min(0, cell.animY + dt * phys.cellSize * 22);
+      if (!cell) continue;
+
+      if (cell.animY < 0) {
+        cell.animVy = Math.min(1350, cell.animVy + gravity * dt);
+        cell.animY += cell.animVy * dt;
+        if (cell.animY >= 0) {
+          cell.animY = 0;
+          const speedRatio = Math.min(1, cell.animVy / 720);
+          cell.animVy = 0;
+          cell.impactT = Math.max(0.55, speedRatio);
+          cell.tiltDir = cell.tiltDir || (Math.random() < 0.5 ? -1 : 1);
+          SFX.land();
+
+          // Ripple a subtle secondary squash & opposite tilt to the block directly underneath!
+          if (r + 1 < ROWS && phys.grid[r + 1][c]) {
+            const below = phys.grid[r + 1][c]!;
+            below.impactT = Math.max(below.impactT, 0.55 * speedRatio);
+            below.tiltDir = -cell.tiltDir;
+          }
+        }
+      } else if (cell.impactT > 0) {
+        cell.impactT = Math.max(0, cell.impactT - dt * 3.1);
       }
     }
   }
+}
+
+/**
+ * Computes lively squash, elastic rebound bounce, and tilt transforms
+ * purely for rendering while keeping exact grid coordinates untouched!
+ */
+function getCellVisualTransform(cell: GridCell | null, tSec: number): {
+  sx: number;
+  sy: number;
+  rot: number;
+  hopY: number;
+} {
+  if (!cell) return { sx: 1, sy: 1, rot: 0, hopY: 0 };
+
+  // Mid-air stretch as fall speed accelerates
+  if (cell.animY < 0) {
+    const stretch = Math.min(0.14, (cell.animVy / 1200) * 0.14);
+    return {
+      sx: 1 - stretch * 0.65,
+      sy: 1 + stretch,
+      rot: cell.tiltDir * stretch * 0.25,
+      hopY: 0
+    };
+  }
+
+  // Impact squash -> elastic rebound bounce -> counter-tilt settle!
+  if (cell.impactT > 0) {
+    const p = 1 - cell.impactT; // 0 (impact) -> 1 (settled)
+    const decay = cell.impactT;
+    // Damped spring oscillation
+    const wave = Math.sin(p * Math.PI * 2.2) * decay;
+    const squash = -Math.cos(p * Math.PI * 2.2) * decay;
+    const sx = 1 + squash * 0.19;
+    const sy = 1 - squash * 0.19;
+    const rot = cell.tiltDir * Math.sin(p * Math.PI * 2.6) * 0.13 * decay;
+    const hopY = wave > 0 ? -wave * 4.5 : Math.abs(wave) * 1.5;
+    return { sx, sy, rot, hopY };
+  }
+
+  // Subtle organic idle motion for Bomb Imps about to explode!
+  if (cell.kind === 'enemy' && cell.enemyType === 'bomb' && (cell.timer ?? 3) <= 1) {
+    const w = Math.sin(tSec * 22);
+    return { sx: 1 + w * 0.05, sy: 1 - w * 0.05, rot: w * 0.09, hopY: 0 };
+  }
+
+  return { sx: 1, sy: 1, rot: 0, hopY: 0 };
 }
 
 export function renderBattleCanvas(tSec = performance.now() / 1000): void {
@@ -962,21 +1072,26 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 2) Hovering drop piece preview at top of selected column + ghost landing highlight
+  // 2) Hovering drop piece preview at top of selected column (gentle sway + bob!)
   if (battle.phase === 'PUZZLE' && battle.dropsLeft > 0) {
     const hc = Math.max(0, Math.min(COLS - 1, phys.hoverCol));
     const pxX = gx + hc * cs;
-    const pyY = Math.max(2, gy - cs - 2);
+    const pyY = Math.max(2, gy - cs - 2) + Math.sin(tSec * 4.5) * 1.5;
     const previewSz = Math.min(cs, 34);
     const pxCenterOffset = Math.floor((cs - previewSz) / 2);
 
     const dropR = getDropRow(hc);
     if (dropR >= 0) {
-      // Subtle pixel landing slot highlight
       ctx.fillStyle = 'rgba(245, 225, 168, 0.24)';
       ctx.fillRect(pxX + 2, gy + dropR * cs + 2, cs - 4, cs - 4);
     }
 
+    ctx.save();
+    const hcx = pxX + pxCenterOffset + previewSz / 2;
+    const hcy = pyY + previewSz / 2;
+    ctx.translate(hcx, hcy);
+    ctx.rotate(Math.sin(tSec * 3.2) * 0.045);
+    ctx.translate(-hcx, -hcy);
     if (phys.curPiece.kind === 'crash') {
       drawCrashOrbTile(ctx, pxX + pxCenterOffset, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx), tSec);
     } else if (phys.curPiece.kind === 'star_bomb') {
@@ -984,22 +1099,36 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     } else {
       drawGridUnitTile(ctx, pxX + pxCenterOffset, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx));
     }
+    ctx.restore();
   }
 
-  // 3) Draw Power Blocks (fused 2x2+ units) first, then individual cells
+  // 3) Draw Power Blocks (fused 2x2+ units) with impact squash/tilt
   const { blocks, covered } = findPowerBlocks();
   const pulse = Math.sin(tSec * 5) * 0.5 + 0.5;
 
   for (const pb of blocks) {
     const leadCell = phys.grid[pb.r][pb.c];
     const animY = leadCell ? leadCell.animY : 0;
-    drawGridUnitTile(ctx, gx + pb.c * cs, gy + pb.r * cs + animY, cs, getDeckUnitId(pb.slotIdx), {
+    const bx = gx + pb.c * cs;
+    const by = gy + pb.r * cs + animY;
+    const bw = cs * pb.w;
+    const bh = cs * pb.h;
+    const tf = getCellVisualTransform(leadCell, tSec);
+
+    ctx.save();
+    ctx.translate(bx + bw / 2, by + bh * 0.7 + tf.hopY);
+    ctx.rotate(tf.rot * 0.55);
+    ctx.scale(tf.sx, tf.sy);
+    ctx.translate(-(bx + bw / 2), -(by + bh * 0.7));
+    drawGridUnitTile(ctx, bx, by, cs, getDeckUnitId(pb.slotIdx), {
       fusedW: pb.w,
       fusedH: pb.h,
       pulse
     });
+    ctx.restore();
   }
 
+  // 4) Draw individual cells with squash, bounce, and subtle tilt!
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (covered.has(`${r},${c}`)) continue;
@@ -1007,6 +1136,14 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       if (!cell) continue;
       const x = gx + c * cs;
       const y = gy + r * cs + cell.animY;
+      const tf = getCellVisualTransform(cell, tSec);
+
+      ctx.save();
+      // Anchor squash/tilt near bottom-center of tile so it bounces naturally off the surface below!
+      ctx.translate(x + cs / 2, y + cs * 0.82 + tf.hopY);
+      ctx.rotate(tf.rot);
+      ctx.scale(tf.sx, tf.sy);
+      ctx.translate(-(x + cs / 2), -(y + cs * 0.82));
 
       if (cell.kind === 'unit' && cell.slotIdx !== undefined) {
         drawGridUnitTile(ctx, x, y, cs, getDeckUnitId(cell.slotIdx), {
@@ -1020,10 +1157,11 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       } else if (cell.kind === 'enemy' && cell.enemyType) {
         drawEnemyObstacleTile(ctx, x, y, cs, cell.enemyType, cell.hp || 1, cell.timer);
       }
+      ctx.restore();
     }
   }
 
-  // 4) Shockwaves, Pixel Particles, and Borderless Floating Canvas Texts
+  // 5) Shockwaves, Pixel Particles, and Borderless Floating Canvas Texts
   for (const sw of phys.shockwaves) {
     const pr = 1 - sw.life / sw.maxLife;
     ctx.strokeStyle = sw.color;

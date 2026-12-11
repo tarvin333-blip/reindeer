@@ -1,6 +1,7 @@
-import { ensureAudio, SFX } from '../audio/sfx';
+import { ensureAudio, playBgm, SFX } from '../audio/sfx';
 import { PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
+import { getUnitById, getUnitPower } from '../data/units';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -19,12 +20,121 @@ import {
   phys,
   registerActionTrigger,
   registerHudUpdater,
+  registerTutorialHook,
   renderBattleCanvas,
   resetGrid,
   resizeBattleCanvas,
   spawnTurnEnemyObstacles,
-  stepGridAnimations
+  stepGridAnimations,
+  type TutorialEvent
 } from './physics';
+
+let tutorialStep = -1; // -1 = inactive/dismissed, 0..4 = active coaching steps
+
+const TUTORIAL_STEPS: { title: string; body: string }[] = [
+  {
+    title: 'สอนเล่น (1/5): สะสมยูนิตเป็นก้อนใหญ่',
+    body: 'แตะคอลัมน์เพื่อหย่อน! วางยูนิตชนิดเดียวกันติดกันเป็นก้อน <b>2×2</b> จะรวมเป็น <b>Power Block</b> ที่แรงขึ้นมาก'
+  },
+  {
+    title: 'สอนเล่น (2/5): ลูกแก้วจุดชนวน (!)',
+    body: 'ถือ <b>ลูกแก้ว (!)</b> อยู่! หย่อนให้ชนยูนิตสีเดียวกันเพื่อระเบิดทั้งกลุ่ม และทำให้แถวบนร่วงเป็น <b>โดมิโน</b>!'
+  },
+  {
+    title: 'สอนเล่น (3/5): เกจพลัง & สีลูกพลัง',
+    body: 'เยี่ยม! ลูกพลังที่ลอยขึ้นไปคือ <b>ส้ม=โจมตี • เขียว=ฮีล • ฟ้า=โล่ • ม่วง=เกจสกิล</b> หย่อนครบ 4 ลูกจะโจมตีบอสทันที'
+  },
+  {
+    title: 'สอนเล่น (4/5): เคลียร์สิ่งกีดขวางศัตรู',
+    body: 'ระเบิดข้างๆ <b>ผลึกน้ำแข็ง</b> (+14 โล่) • <b>ระเบิดนับถอยหลัง</b> (เด้งใส่บอส!) • <b>สไลม์เกราะ</b> (+เงิน & เกจสกิล)'
+  },
+  {
+    title: 'สอนเล่น (5/5): ท่าไม้ตายประจำคลาส',
+    body: 'เมื่อเกจม่วงเต็ม <b>100%</b> กดปุ่ม <b>SKILL</b> ด้านล่างเพื่อปล่อยท่าไม้ตายพลิกเกมได้เลย!'
+  }
+];
+
+function renderTutorialCoach(): void {
+  const box = document.getElementById('tutorialCoach');
+  const titleEl = document.getElementById('tutStepTitle');
+  const bodyEl = document.getElementById('tutStepBody');
+  if (!box || !titleEl || !bodyEl) return;
+
+  if (tutorialStep < 0 || tutorialStep >= TUTORIAL_STEPS.length) {
+    box.classList.remove('show');
+    return;
+  }
+  const st = TUTORIAL_STEPS[tutorialStep];
+  titleEl.textContent = st.title;
+  bodyEl.innerHTML = st.body;
+  box.classList.add('show');
+}
+
+export function dismissBattleTutorial(): void {
+  SFX.click();
+  tutorialStep = -1;
+  save.seenTutorial = true;
+  persistSave();
+  renderTutorialCoach();
+}
+
+export function openBattleTutorial(): void {
+  SFX.click();
+  tutorialStep = tutorialStep >= 0 ? (tutorialStep + 1) % TUTORIAL_STEPS.length : 0;
+  renderTutorialCoach();
+}
+
+function handleTutorialEvent(ev: TutorialEvent): void {
+  if (save.seenTutorial && tutorialStep < 0) return;
+
+  if (ev === 'start') {
+    tutorialStep = 0;
+  } else if (ev === 'drop') {
+    if (phys.curPiece.kind === 'crash' && tutorialStep < 1) {
+      tutorialStep = 1;
+    } else if (tutorialStep === 2) {
+      tutorialStep = 3;
+    } else if (tutorialStep === 3 && battle.dropsUsed >= 3) {
+      tutorialStep = 4;
+    }
+  } else if (ev === 'detonate') {
+    if (tutorialStep <= 1) {
+      tutorialStep = 2;
+    } else if (tutorialStep === 2) {
+      tutorialStep = 3;
+    }
+  } else if (ev === 'skill_ready') {
+    tutorialStep = 4;
+  }
+  renderTutorialCoach();
+}
+
+function updateHeldUnitBar(): void {
+  const badge = document.getElementById('heldUnitBadge');
+  const txt = document.getElementById('heldUnitText');
+  if (!badge || !txt) return;
+
+  const p = phys.curPiece;
+  if (p.kind === 'star_bomb') {
+    badge.textContent = '★ NOVA';
+    badge.className = 'held-badge star';
+    txt.textContent = 'ระเบิดดาว 3×3 • กวาดสิ่งกีดขวาง + ดาเมจมหาศาล!';
+  } else if (p.kind === 'crash') {
+    const uid = getDeckUnitId(p.slotIdx);
+    const u = getUnitById(uid);
+    badge.textContent = 'จุดชนวน!';
+    badge.className = 'held-badge crash';
+    txt.textContent = `${u.name} • หย่อนชนสีเดียวกันเพื่อระเบิดทั้งกลุ่ม!`;
+  } else {
+    const uid = getDeckUnitId(p.slotIdx);
+    const u = getUnitById(uid);
+    const lv = save.unitLevels[uid] || 1;
+    const pwr = getUnitPower(u, lv);
+    badge.textContent = `LV.${lv}`;
+    badge.className = 'held-badge';
+    txt.textContent = `${u.name} • DMG ${pwr} • ${u.trait}`;
+  }
+}
 
 export function updateBattleHUD(): void {
   const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
@@ -91,7 +201,8 @@ export function updateBattleHUD(): void {
     skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;
   }
 
-  // Render crisp 100% pixel-art NEXT piece preview
+  updateHeldUnitBar();
+
   const nextCanvas = document.getElementById('nextCanvas') as HTMLCanvasElement | null;
   const nextCtx = nextCanvas?.getContext('2d');
   if (nextCtx) {
@@ -125,6 +236,7 @@ export function beginTurn(): void {
 }
 
 export function startBattle(stageId: number): void {
+  ensureAudio();
   SFX.click();
   const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
   const st = getPlayerStats();
@@ -157,15 +269,18 @@ export function startBattle(stageId: number): void {
   }
 
   clearStageSplatter();
+  playBgm(sObj.id >= 4 ? 'boss' : 'battle');
   showScreen('battleScreen');
   setTimeout(() => {
     resizeBattleCanvas();
     resetGrid();
-    // Spawn opening enemy obstacles so tactical planning begins on Turn 1!
     spawnTurnEnemyObstacles(sObj.id, true);
     beginTurn();
     if (!save.seenTutorial) {
-      document.getElementById('guideTip')?.classList.add('show');
+      handleTutorialEvent('start');
+    } else {
+      tutorialStep = -1;
+      renderTutorialCoach();
     }
   }, 20);
 }
@@ -254,6 +369,7 @@ export function retreatToLobby(): void {
 export function initBattleInputs(): void {
   registerHudUpdater(updateBattleHUD);
   registerActionTrigger(() => void runActionPhase());
+  registerTutorialHook(handleTutorialEvent);
   registerCombatCallbacks({
     onBeginTurn: beginTurn,
     onWin: handleWin,
@@ -287,11 +403,6 @@ export function initBattleInputs(): void {
     if (!phys.isDown) return;
     phys.isDown = false;
     if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0 || phys.dropCD > 0) return;
-    if (!save.seenTutorial) {
-      save.seenTutorial = true;
-      persistSave();
-      document.getElementById('guideTip')?.classList.remove('show');
-    }
     void dropPieceInColumn(phys.hoverCol);
   });
 
