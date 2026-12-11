@@ -53,8 +53,15 @@ export function getCutInAssetPath(theme: string, abStage = 0): string {
   return `${import.meta.env.BASE_URL}assets/cutins/${theme}${suffix}.png`;
 }
 
-export function getBossCutInAssetPath(stageId: number, abStage = 0): string {
-  const id = Math.max(1, Math.min(5, Math.round(stageId || 1)));
+/**
+ * Full-Art path for an enemy stage.
+ * Bosses use assets/bosses/boss_{artId}.png; regular enemies look for optional
+ * drop-in art at assets/enemies/{type}.png (falls back to pixel sprite if missing).
+ */
+export function getBossCutInAssetPath(stage: { artId?: number; type: string }, abStage = 0): string {
   const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}` : '';
-  return `${import.meta.env.BASE_URL}assets/bosses/boss_${id}${suffix}.png`;
+  if (stage.artId) {
+    return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}${suffix}.png`;
+  }
+  return `${import.meta.env.BASE_URL}assets/enemies/${stage.type}${suffix}.png`;
 }

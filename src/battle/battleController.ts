@@ -1,6 +1,7 @@
 import { ensureAudio, playBgm, SFX } from '../audio/sfx';
-import { PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
+import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
+import { getEndingStory, getPreBattleStory } from '../data/storyData';
 import { getUnitById, getUnitPower } from '../data/units';
 import { getBossCutInAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
@@ -9,6 +10,7 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageSplatter } from '../graphics/splatterFx';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
+import { playStorySequence } from '../ui/guidedTutorial';
 import { showScreen } from '../ui/screenManager';
 import {
   getCurrentBossIntent,
@@ -366,7 +368,8 @@ function syncDynamicBattleBgm(): void {
   if (!battle.active) return;
   const bossRatio = battle.bossHp / Math.max(1, battle.bossMaxHp);
   const playerRatio = battle.playerHp / Math.max(1, battle.playerMaxHp);
-  const isHighStage = battle.stageId >= 4;
+  const curStage = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+  const isHighStage = curStage.isBoss || curStage.zone >= 4;
 
   if (playerRatio <= 0.3) {
     // Player is about to die! Urgent near-death theme takes top priority!
@@ -457,7 +460,7 @@ export function startBattle(stageId: number): void {
   battleStartTime = performance.now();
   battleCombosStart = save.questStats?.combos || 0;
 
-  playBgm(sObj.id >= 4 ? 'battle' : 'battle_calm');
+  playBgm(sObj.isBoss || sObj.zone >= 4 ? 'battle' : 'battle_calm');
   showScreen('battleScreen');
 
   setTimeout(() => {
@@ -465,7 +468,14 @@ export function startBattle(stageId: number): void {
     resetGrid();
     spawnTurnEnemyObstacles(sObj.id, true);
     updateBattleHUD();
-    void runReadyFightIntro(sObj);
+    const story = getPreBattleStory(sObj.id, save.name);
+    if (story) {
+      playStorySequence(story.id, story.steps, () => {
+        if (battle.active) void runReadyFightIntro(sObj);
+      });
+    } else {
+      void runReadyFightIntro(sObj);
+    }
   }, 20);
 }
 
@@ -480,7 +490,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   // Preload Hero & Boss Cut-In PNGs during the READY... beat so there is ZERO lag mid-fight!
   const preloadPromise = Promise.all([
     preloadSprite(getCutInAssetPath(save.classId, 0)),
-    preloadSprite(getBossCutInAssetPath(sObj.id, 0))
+    preloadSprite(getBossCutInAssetPath(sObj, 0))
   ]);
 
   if (ov && sub && main) {
@@ -620,8 +630,22 @@ export function handleWin(sObj: StageDef): void {
     ).join('');
   }
   if (nextBtn) nextBtn.style.display = sObj.id < STAGES.length ? 'inline-flex' : 'none';
-  document.getElementById('winModal')?.classList.add('open');
-  hydrateAllIcons();
+  if (sObj.id === FINAL_STAGE_ID) {
+    save.clearedCampaign = true;
+    persistSave();
+    const totalStars = Object.values(save.stars || {}).reduce((acc, v) => acc + v, 0);
+    playStorySequence(
+      null,
+      getEndingStory(save.name, totalStars, save.level, save.questStats?.wins || 1),
+      () => {
+        document.getElementById('winModal')?.classList.add('open');
+        hydrateAllIcons();
+      }
+    );
+  } else {
+    document.getElementById('winModal')?.classList.add('open');
+    hydrateAllIcons();
+  }
 }
 
 export function pickPerk(id: string, el: HTMLElement): void {

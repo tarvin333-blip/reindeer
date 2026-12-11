@@ -21,10 +21,22 @@ export interface BossIntent {
   value: number;
 }
 
+export type BossType = 'ginger' | 'snowman' | 'nutcracker' | 'icequeen' | 'krampus';
+export type MinionType =
+  | 'cookie' | 'candyslime'
+  | 'snowimp' | 'frostwolf'
+  | 'toysoldier' | 'ratknight'
+  | 'icewisp' | 'crystalgolem'
+  | 'coalimp' | 'shadowelf';
+export type EnemyType = BossType | MinionType;
+
 export interface StageDef {
   id: number;
-  boss: string;
-  type: 'ginger' | 'snowman' | 'nutcracker' | 'icequeen' | 'krampus';
+  zone: number; // 1..5 region (drives hazard tier, music & story)
+  isBoss: boolean;
+  artId?: number; // Boss Full-Art index (assets/bosses/boss_N.png) — bosses only
+  boss: string; // Enemy display name
+  type: EnemyType;
   hp: number;
   atk: number;
   atbSpeed: number; // % of Boss ATB filled per second (gentle early, faster late!)
@@ -76,104 +88,227 @@ export const ITEMS: Record<string, ItemDef> = {
 };
 
 export const STAGES: StageDef[] = [
+  // ───────── ZONE 1: หมู่บ้านขนมปังขิง ─────────
   {
-    id: 1,
-    boss: 'ขุนพลขนมปังขิง',
-    type: 'ginger',
-    hp: 1100,
-    atk: 18,
-    atbSpeed: 8.6,
-    iceDrops: 1,
-    coins: 95,
-    gems: 1,
-    xp: 65,
+    id: 1, zone: 1, isBoss: false,
+    boss: 'ทหารคุกกี้ขิง', type: 'cookie',
+    hp: 520, atk: 13, atbSpeed: 7.4, iceDrops: 1,
+    coins: 55, gems: 0, xp: 38,
+    lines: ['กรอบ! กรอบ!', 'กระดุมลูกกวาดหลุด!', 'ขาข้าบิ่นแล้ว!'],
+    intents: [
+      { type: 'attack', label: 'ฟาดไม้เท้าลูกกวาด', value: 13 },
+      { type: 'hazard', label: 'โยนเศษคุกกี้', value: 1 },
+      { type: 'attack', label: 'พุ่งชนกรอบๆ', value: 15 }
+    ]
+  },
+  {
+    id: 2, zone: 1, isBoss: false,
+    boss: 'สไลม์เยลลี่ลูกกวาด', type: 'candyslime',
+    hp: 720, atk: 15, atbSpeed: 7.9, iceDrops: 1,
+    coins: 65, gems: 1, xp: 44,
+    lines: ['บุ๋ง~ บุ๋ง~', 'เนื้อเยลลี่แตกแล้ว!', 'ยังเด้งไหวอยู่นะ!'],
+    intents: [
+      { type: 'attack', label: 'กระโดดทับเหนียวหนึบ', value: 15 },
+      { type: 'heal', label: 'ดูดน้ำตาลฟื้นตัว', value: 60 },
+      { type: 'hazard', label: 'พ่นเยลลี่เหนียว', value: 1 },
+      { type: 'heavy', label: 'เยลลี่ยักษ์ถล่ม!', value: 22 }
+    ]
+  },
+  {
+    id: 3, zone: 1, isBoss: true, artId: 1,
+    boss: 'ขุนพลขนมปังขิง', type: 'ginger',
+    hp: 1200, atk: 18, atbSpeed: 8.6, iceDrops: 1,
+    coins: 110, gems: 2, xp: 75,
     lines: ['อย่ากินแขนข้า!', 'ไอซิ่งแตกหมดแล้ว!', 'กรอบเกินไปแล้วนะ!'],
     intents: [
       { type: 'attack', label: 'ขวานขนมปังขิง', value: 18 },
       { type: 'hazard', label: 'ปาสิ่งกีดขวาง', value: 2 },
-      { type: 'heavy',  label: 'ทุบไอซิ่งหนัก!', value: 28 },
-      { type: 'heal',   label: 'กินไอซิ่งฟื้นเลือด', value: 95 }
+      { type: 'heavy', label: 'ทุบไอซิ่งหนัก!', value: 28 },
+      { type: 'heal', label: 'กินไอซิ่งฟื้นเลือด', value: 95 }
+    ]
+  },
+
+  // ───────── ZONE 2: ลานหิมะเยือกแข็ง ─────────
+  {
+    id: 4, zone: 2, isBoss: false,
+    boss: 'ภูตหิมะจอมซน', type: 'snowimp',
+    hp: 920, atk: 19, atbSpeed: 9.0, iceDrops: 1,
+    coins: 78, gems: 1, xp: 52,
+    lines: ['คิกๆ หนาวไหมล่ะ!', 'หมวกไหมพรมข้า!', 'ไม่สนุกแล้ว!'],
+    intents: [
+      { type: 'attack', label: 'ปาก้อนหิมะ', value: 19 },
+      { type: 'hazard', label: 'ลมหนาว + สโลว์', value: 1 },
+      { type: 'attack', label: 'ข่วนเล็บน้ำแข็ง', value: 21 },
+      { type: 'shield', label: 'ห่อตัวด้วยหิมะ', value: 70 }
     ]
   },
   {
-    id: 2,
-    boss: 'ราชาตุ๊กตาหิมะ',
-    type: 'snowman',
-    hp: 1750,
-    atk: 24,
-    atbSpeed: 10.4,
-    iceDrops: 1,
-    coins: 140,
-    gems: 2,
-    xp: 95,
+    id: 5, zone: 2, isBoss: false,
+    boss: 'หมาป่าน้ำแข็ง', type: 'frostwolf',
+    hp: 1150, atk: 22, atbSpeed: 9.7, iceDrops: 1,
+    coins: 88, gems: 1, xp: 58,
+    lines: ['อาวู้วววว!', 'ขนน้ำแข็งร่วงแล้ว!', 'ฝูงข้าจะมาแก้แค้น!'],
+    intents: [
+      { type: 'attack', label: 'งับเขี้ยวน้ำแข็ง', value: 22 },
+      { type: 'attack', label: 'ตะปบสองครั้ง', value: 24 },
+      { type: 'hazard', label: 'หอนเรียกพายุ', value: 2 },
+      { type: 'heavy', label: 'พุ่งขย้ำ!', value: 32 }
+    ]
+  },
+  {
+    id: 6, zone: 2, isBoss: true, artId: 2,
+    boss: 'ราชาตุ๊กตาหิมะ', type: 'snowman',
+    hp: 2000, atk: 24, atbSpeed: 10.4, iceDrops: 1,
+    coins: 160, gems: 2, xp: 110,
     lines: ['หิมะนี้แข็งแกร่งนัก!', 'ผ้าพันคอหลุดแล้ว!', 'หมวกข้าปลิวไปแล้ว!'],
     intents: [
       { type: 'attack', label: 'กระบองน้ำแข็งฟาด', value: 24 },
       { type: 'shield', label: 'กางเกราะหิมะหนา', value: 140 },
       { type: 'hazard', label: 'พายุน้ำแข็ง + สโลว์', value: 2 },
-      { type: 'heavy',  label: 'หิมะถล่มทลาย!', value: 36 }
+      { type: 'heavy', label: 'หิมะถล่มทลาย!', value: 36 }
+    ]
+  },
+
+  // ───────── ZONE 3: หอคอยนัทแคร็กเกอร์ ─────────
+  {
+    id: 7, zone: 3, isBoss: false,
+    boss: 'ทหารของเล่นไขลาน', type: 'toysoldier',
+    hp: 1400, atk: 26, atbSpeed: 10.8, iceDrops: 2,
+    coins: 102, gems: 1, xp: 68,
+    lines: ['แถวตรง! หน้าเดิน!', 'ลานข้าหลวมแล้ว!', 'กริ๊ก... กริ๊ก...'],
+    intents: [
+      { type: 'attack', label: 'แทงดาบปลายปืน', value: 26 },
+      { type: 'shield', label: 'ตั้งแถวป้องกัน', value: 110 },
+      { type: 'hazard', label: 'ยิงคำสาปไขลาน', value: 2 },
+      { type: 'heavy', label: 'ยิงปืนใหญ่ของเล่น!', value: 36 }
     ]
   },
   {
-    id: 3,
-    boss: 'จอมพลนัทแคร็กเกอร์',
-    type: 'nutcracker',
-    hp: 2500,
-    atk: 30,
-    atbSpeed: 12.0,
-    iceDrops: 2,
-    coins: 195,
-    gems: 2,
-    xp: 135,
+    id: 8, zone: 3, isBoss: false,
+    boss: 'อัศวินหนูราชันย์', type: 'ratknight',
+    hp: 1700, atk: 28, atbSpeed: 11.4, iceDrops: 2,
+    coins: 115, gems: 1, xp: 76,
+    lines: ['ชีสนี้เป็นของข้า!', 'หางข้าถูกเหยียบ!', 'ราชันย์ไม่มีวันยอม!'],
+    intents: [
+      { type: 'attack', label: 'ฟันดาบสั้นรวดเร็ว', value: 28 },
+      { type: 'heal', label: 'แทะชีสฟื้นพลัง', value: 140 },
+      { type: 'hazard', label: 'เรียกลูกน้องหนู', value: 2 },
+      { type: 'heavy', label: 'แทงทะลวงราชันย์!', value: 40 }
+    ]
+  },
+  {
+    id: 9, zone: 3, isBoss: true, artId: 3,
+    boss: 'จอมพลนัทแคร็กเกอร์', type: 'nutcracker',
+    hp: 2900, atk: 30, atbSpeed: 12.0, iceDrops: 2,
+    coins: 220, gems: 3, xp: 150,
     lines: ['รับคมกระบี่ทอง!', 'กองทัพของข้าไม่ถอย!', 'เสื้อคลุมขาดหมดแล้ว!'],
     intents: [
-      { type: 'heavy',  label: 'กระบี่ทองพิฆาต!', value: 42 },
+      { type: 'heavy', label: 'กระบี่ทองพิฆาต!', value: 42 },
       { type: 'hazard', label: 'คำสาป + สไลม์เกราะ', value: 2 },
       { type: 'shield', label: 'โล่เกียรติยศ', value: 190 },
-      { type: 'heal',   label: 'ปลุกใจกองทัพ', value: 180 },
+      { type: 'heal', label: 'ปลุกใจกองทัพ', value: 180 },
       { type: 'attack', label: 'แทงกระบี่เร็ว', value: 30 }
     ]
   },
+
+  // ───────── ZONE 4: ปราสาทเจ้าหญิงหิมะ ─────────
   {
-    id: 4,
-    boss: 'ราชินีหิมะเยือกแข็ง',
-    type: 'icequeen',
-    hp: 3400,
-    atk: 36,
-    atbSpeed: 13.4,
-    iceDrops: 2,
-    coins: 260,
-    gems: 3,
-    xp: 180,
-    lines: ['จงศิโรราบต่อความหนาว!', 'มงกุฎน้ำแข็งร้าวแล้ว!', 'เจ้ากล้าดีนักนะ!'],
+    id: 10, zone: 4, isBoss: false,
+    boss: 'วิญญาณแสงน้ำแข็ง', type: 'icewisp',
+    hp: 1950, atk: 31, atbSpeed: 12.2, iceDrops: 2,
+    coins: 130, gems: 1, xp: 86,
+    lines: ['ฟู่ววว...', 'แสงข้าริบหรี่แล้ว...', 'ราชินีจะลงโทษเจ้า!'],
     intents: [
-      { type: 'hazard', label: 'ฝนหอกน้ำแข็ง + คำสาป', value: 3 },
-      { type: 'heavy',  label: 'หอกผลึกสังหาร!', value: 50 },
-      { type: 'shield', label: 'ม่านกระจกหิมะ', value: 260 },
-      { type: 'heal',   label: 'ดูดพลังเยือกแข็ง', value: 240 }
+      { type: 'attack', label: 'ลำแสงเยือกแข็ง', value: 31 },
+      { type: 'hazard', label: 'ม่านหมอก + คำสาป', value: 2 },
+      { type: 'heal', label: 'ดูดซับแสงจันทร์', value: 170 },
+      { type: 'heavy', label: 'ระเบิดแสงผลึก!', value: 44 }
     ]
   },
   {
-    id: 5,
-    boss: 'จอมมารแครมปัส',
-    type: 'krampus',
-    hp: 4800,
-    atk: 44,
-    atbSpeed: 14.8,
-    iceDrops: 3,
-    coins: 380,
-    gems: 5,
-    xp: 260,
+    id: 11, zone: 4, isBoss: false,
+    boss: 'โกเลมคริสตัลผู้พิทักษ์', type: 'crystalgolem',
+    hp: 2400, atk: 34, atbSpeed: 12.6, iceDrops: 2,
+    coins: 145, gems: 2, xp: 96,
+    lines: ['...ผู้บุกรุก...', 'ผลึกร้าว...', '...ปกป้อง...ราชินี...'],
+    intents: [
+      { type: 'shield', label: 'เกราะผลึกหนา', value: 220 },
+      { type: 'attack', label: 'กำปั้นคริสตัล', value: 34 },
+      { type: 'hazard', label: 'กระทืบพื้นสั่นสะเทือน', value: 3 },
+      { type: 'heavy', label: 'ทุบผลึกยักษ์!', value: 50 }
+    ]
+  },
+  {
+    id: 12, zone: 4, isBoss: true, artId: 4,
+    boss: 'ราชินีหิมะเยือกแข็ง', type: 'icequeen',
+    hp: 3900, atk: 37, atbSpeed: 13.4, iceDrops: 2,
+    coins: 290, gems: 3, xp: 200,
+    lines: ['จงศิโรราบต่อความหนาว!', 'มงกุฎน้ำแข็งร้าวแล้ว!', 'เจ้ากล้าดีนักนะ!'],
+    intents: [
+      { type: 'hazard', label: 'ฝนหอกน้ำแข็ง + คำสาป', value: 3 },
+      { type: 'heavy', label: 'หอกผลึกสังหาร!', value: 52 },
+      { type: 'shield', label: 'ม่านกระจกหิมะ', value: 260 },
+      { type: 'heal', label: 'ดูดพลังเยือกแข็ง', value: 240 }
+    ]
+  },
+
+  // ───────── ZONE 5: ยอดเขาแครมปัส ─────────
+  {
+    id: 13, zone: 5, isBoss: false,
+    boss: 'ปีศาจถ่านหินเพลิง', type: 'coalimp',
+    hp: 2700, atk: 38, atbSpeed: 13.6, iceDrops: 3,
+    coins: 165, gems: 2, xp: 108,
+    lines: ['ถ่านหินสำหรับเด็กดื้อ!', 'ไฟข้ามอดแล้ว!', 'เจ้านายจะเผาเจ้า!'],
+    intents: [
+      { type: 'attack', label: 'ปาถ่านติดไฟ', value: 38 },
+      { type: 'hazard', label: 'ฝนเถ้าถ่าน + สโลว์', value: 3 },
+      { type: 'heavy', label: 'ระเบิดเตาถ่าน!', value: 54 },
+      { type: 'attack', label: 'ข่วนเล็บเพลิง', value: 40 }
+    ]
+  },
+  {
+    id: 14, zone: 5, isBoss: false,
+    boss: 'เอลฟ์เงามืดผู้ทรยศ', type: 'shadowelf',
+    hp: 3200, atk: 41, atbSpeed: 14.1, iceDrops: 3,
+    coins: 180, gems: 2, xp: 118,
+    lines: ['ซานต้าทิ้งพวกเราไป!', 'ผ้าคลุมเงาขาดแล้ว!', 'เจ้า... แข็งแกร่งจริง...'],
+    intents: [
+      { type: 'attack', label: 'มีดคู่เงามืด', value: 41 },
+      { type: 'shield', label: 'ซ่อนตัวในเงา', value: 260 },
+      { type: 'hazard', label: 'โซ่คำสาปเงา', value: 3 },
+      { type: 'heal', label: 'ดูดพลังเงา', value: 220 },
+      { type: 'heavy', label: 'ลอบสังหาร!', value: 58 }
+    ]
+  },
+  {
+    id: 15, zone: 5, isBoss: true, artId: 5,
+    boss: 'จอมมารแครมปัส', type: 'krampus',
+    hp: 5600, atk: 45, atbSpeed: 14.8, iceDrops: 3,
+    coins: 450, gems: 6, xp: 300,
     lines: ['จงรับของขวัญแห่งความหนาว!', 'เกราะน้ำแข็งร้าวแล้ว!', 'เจ้าแข็งแกร่งเกินคาด!'],
     intents: [
-      { type: 'attack', label: 'ฟาดโซ่แครมปัส', value: 44 },
+      { type: 'attack', label: 'ฟาดโซ่แครมปัส', value: 45 },
       { type: 'hazard', label: 'ฝนคำสาปเยือกแข็ง', value: 3 },
       { type: 'shield', label: 'เกราะจอมมาร', value: 340 },
-      { type: 'heavy',  label: 'ค้อนเพลิงเหมันต์!', value: 62 },
-      { type: 'heal',   label: 'สูบพลังพายุหิมะ', value: 320 }
+      { type: 'heavy', label: 'ค้อนเพลิงเหมันต์!', value: 64 },
+      { type: 'heal', label: 'สูบพลังพายุหิมะ', value: 320 }
     ]
   }
 ];
+
+export const ZONE_NAMES: Record<number, string> = {
+  1: 'หมู่บ้านขนมปังขิง',
+  2: 'ลานหิมะเยือกแข็ง',
+  3: 'หอคอยนัทแคร็กเกอร์',
+  4: 'ปราสาทเจ้าหญิงหิมะ',
+  5: 'ยอดเขาแครมปัส'
+};
+
+export const FINAL_STAGE_ID = 15;
+
+export function getStage(id: number): StageDef {
+  return STAGES.find(s => s.id === id) || STAGES[0];
+}
 
 export const PERKS: PerkDef[] = [
   { id: 'atk_up',  label: '⚔️ พลังโจมตี +20% ในด่านถัดไป',     apply: b => { b.playerAtk = Math.round(b.playerAtk * 1.2); } },

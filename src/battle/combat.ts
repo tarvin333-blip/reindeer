@@ -328,7 +328,7 @@ export async function runBossAction(): Promise<void> {
   } else if (intent.type === 'hazard') {
     SFX.armorBreak();
     spawnTurnEnemyObstacles(battle.stageId, false);
-    if (battle.stageId >= 2) {
+    if (sObj.zone >= 2) {
       battle.playerSlowTimer = Math.max(battle.playerSlowTimer, 4.0);
       spawnFloat('❄', false, 'dmg-shield');
     } else {

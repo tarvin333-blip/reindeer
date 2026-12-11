@@ -62,11 +62,11 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   {
     id: 'q_clear_s1',
     title: 'ปราบขุนพลขนมปังขิง',
-    desc: 'เอาชนะด่าน 1 (หมู่บ้านขนมปังขิง) ให้สำเร็จ',
+    desc: 'เอาชนะบอสเขต 1 ด่าน 3 (หมู่บ้านขนมปังขิง) ให้สำเร็จ',
     target: 1,
-    rewardCoins: 90,
+    rewardCoins: 110,
     rewardGems: 1,
-    getProgress: s => ((s.stars[1] || 0) > 0 ? 1 : 0)
+    getProgress: s => ((s.stars[3] || 0) > 0 ? 1 : 0)
   },
   {
     id: 'q_combos_8',
@@ -105,13 +105,31 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
     getProgress: s => (Object.values(s.unitBonds || {}).some(xp => getBondLevel(xp) >= 2) ? 1 : 0)
   },
   {
-    id: 'q_stars_6',
-    title: 'ผู้พิชิตแดนหิมะ',
-    desc: 'สะสมดาวจากแผนที่โลกครบ 6 ดวง',
-    target: 6,
+    id: 'q_clear_z3',
+    title: 'ผู้พิชิตหอคอยนัทแคร็กเกอร์',
+    desc: 'เอาชนะบอสเขต 3 ด่าน 9 (จอมพลนัทแคร็กเกอร์)',
+    target: 1,
     rewardCoins: 240,
+    rewardGems: 3,
+    getProgress: s => ((s.stars[9] || 0) > 0 ? 1 : 0)
+  },
+  {
+    id: 'q_stars_15',
+    title: 'ตำนานแดนหิมะ',
+    desc: 'สะสมดาวจากแผนที่โลกครบ 15 ดวง',
+    target: 15,
+    rewardCoins: 280,
     rewardGems: 4,
     getProgress: s => Object.values(s.stars || {}).reduce((acc, v) => acc + v, 0)
+  },
+  {
+    id: 'q_clear_krampus',
+    title: 'ผู้กอบกู้คืนคริสต์มาส',
+    desc: 'โค่นจอมมารแครมปัสในด่าน 15 สำเร็จ!',
+    target: 1,
+    rewardCoins: 500,
+    rewardGems: 6,
+    getProgress: s => ((s.stars[15] || 0) > 0 ? 1 : 0)
   }
 ];
 

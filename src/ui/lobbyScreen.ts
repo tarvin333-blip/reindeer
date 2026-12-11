@@ -844,22 +844,23 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
     </div>
     <div style="display:flex; flex-direction:column; gap:6px;">
       ${STAGES.map(s => {
+        const unlocked = s.id === 1 || (save.stars[s.id - 1] || 0) > 0;
         const stCount = save.stars[s.id] || 0;
         const starsHtml = [1, 2, 3].map(n => `<canvas class="px ic-12-1x" data-icon="${n <= stCount ? 'star' : 'star_empty'}" width="12" height="12"></canvas>`).join('');
         const rewardCoins = Math.round(s.coins * (1 + bonusPct / 100));
-        return `<div class="list-card">
+        return `<div class="list-card" style="${unlocked ? '' : 'opacity:0.55;'}">
           <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
             <canvas id="dgBoss_${s.id}" class="px sp-24-2x" width="24" height="24"></canvas>
           </div>
           <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; gap:4px;">
-              <span class="px-font" style="font-size:7.5px; color:var(--berry-d);">STAGE ${s.id}</span>
+              <span class="px-font" style="font-size:7.5px; color:${s.isBoss ? 'var(--berry-d)' : 'var(--ink-muted)'};">${s.isBoss ? '👑 ' : ''}STAGE ${s.id}</span>
               <span style="display:inline-flex; gap:2px;">${starsHtml}</span>
             </div>
             <div style="font-size:12px; font-weight:700;">${s.boss}</div>
-            <div style="font-size:10px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${rewardCoins}G +${s.gems}เพชร</div>
+            <div style="font-size:10px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${rewardCoins}G${s.gems > 0 ? ` +${s.gems}เพชร` : ''}</div>
           </div>
-          <button class="px-btn btn-berry" style="font-size:10.5px; padding:6px 9px;" onclick="closeFacilityDrawer(); startBattle(${s.id})">ลุย!</button>
+          <button class="px-btn ${s.isBoss ? 'btn-berry' : 'btn-sage'}" style="font-size:10.5px; padding:6px 9px;" ${unlocked ? '' : 'disabled'} onclick="closeFacilityDrawer(); startBattle(${s.id})">${unlocked ? 'ลุย!' : '🔒'}</button>
         </div>`;
       }).join('')}
     </div>

@@ -339,11 +339,11 @@ export async function playCutIn({
   const heroKey = ['striker', 'vanguard', 'frost', 'cleric'].includes(theme) ? theme : save.classId;
   const stagePath =
     who === 'boss' && stageObj
-      ? getBossCutInAssetPath(stageObj.id, abStage)
+      ? getBossCutInAssetPath(stageObj, abStage)
       : getCutInAssetPath(heroKey, abStage);
   const basePath =
     who === 'boss' && stageObj
-      ? getBossCutInAssetPath(stageObj.id, 0)
+      ? getBossCutInAssetPath(stageObj, 0)
       : getCutInAssetPath(heroKey, 0);
 
   let hasPortraitPng = false;

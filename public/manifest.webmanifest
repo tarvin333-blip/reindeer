@@ -1,0 +1,18 @@
+{
+  "name": "XMAS MERGE RPG — Cozy Pastel Pixel Edition",
+  "short_name": "Xmas Merge RPG",
+  "description": "Cozy pastel pixel-art winter puzzle RPG starring the Reindeer Tribe.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#534a61",
+  "theme_color": "#534a61",
+  "icons": [
+    {
+      "src": "./assets/portraits/striker.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

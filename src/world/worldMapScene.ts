@@ -1,5 +1,6 @@
 import { SFX } from '../audio/sfx';
-import { STAGES } from '../data/itemsAndStages';
+import { STAGES, ZONE_NAMES } from '../data/itemsAndStages';
+import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { WORLD_H, WORLD_NODES, WORLD_W, type WorldMapNode } from '../data/worldMap';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
@@ -69,7 +70,7 @@ export function initWorldMapInputs(): void {
     const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * WORLD_W;
     const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * WORLD_H;
     let nearest: WorldMapNode | null = null;
-    let bestDist = 30;
+    let bestDist = 16;
     for (const n of WORLD_NODES) {
       const d = Math.hypot(cx - n.x, cy - n.y);
       if (d < bestDist) {
@@ -106,8 +107,11 @@ export function renderWorldMapCard(): void {
   const nodeButtons = WORLD_NODES.map(n => {
     const unlocked = isStageUnlocked(n.stageId);
     const active = n.stageId === node.stageId;
-    return `<button class="wm-node-pill ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" onclick="selectWorldNode(${n.stageId})">
-      ${unlocked ? `ด่าน ${n.stageId}` : `🔒${n.stageId}`}
+    const st2 = STAGES.find(s => s.id === n.stageId);
+    const isBossNode = !!st2?.isBoss;
+    const starsN = save.stars[n.stageId] || 0;
+    return `<button class="wm-node-pill ${active ? 'active' : ''} ${unlocked ? '' : 'locked'} ${isBossNode ? 'boss' : ''}" onclick="selectWorldNode(${n.stageId})">
+      ${unlocked ? `${isBossNode ? '👑' : ''}${n.stageId}${starsN > 0 ? '✓' : ''}` : `🔒${n.stageId}`}
     </button>`;
   }).join('');
 
@@ -120,19 +124,23 @@ export function renderWorldMapCard(): void {
         </div>`
       : '';
 
-  const bossArtSrc = `${import.meta.env.BASE_URL}assets/bosses/boss_${st.id}.png`;
+  const bossArtSrc = st.artId ? `${import.meta.env.BASE_URL}assets/bosses/boss_${st.artId}.png` : '';
+  const artHtml = bossArtSrc
+    ? `<img src="${bossArtSrc}" class="wm-boss-art-img" alt="${st.boss}" />`
+    : `<canvas id="wmEnemyCanvas" class="px wm-enemy-canvas" width="24" height="24"></canvas>`;
   card.innerHTML = `
     <div class="wm-pill-row">${nodeButtons}</div>
     <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
       <div class="wm-boss-art-box">
-        <img src="${bossArtSrc}" class="wm-boss-art-img" alt="${st.boss}" />
+        ${artHtml}
       </div>
       <div style="flex:1; min-width:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
           <span style="font-size:12px; font-weight:700; color:var(--ink);">ด่าน ${st.id}: ${node.regionTh}</span>
           <span style="display:flex; gap:2px;">${starIcons}</span>
         </div>
-        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">บอส: ${st.boss}</div>
+        <div style="font-size:9.5px; font-weight:700; color:var(--ink-muted);">เขต ${st.zone}: ${ZONE_NAMES[st.zone]}</div>
+        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">${st.isBoss ? '👑 บอส' : 'ศัตรู'}: ${st.boss}</div>
         <div style="font-size:10px; color:var(--ink-muted);">HP ${st.hp} • ATK ${st.atk} • ${node.hazardHint}</div>
         <div style="font-size:10px; font-weight:700; color:var(--sage-d); margin-top:2px;">
           รางวัล: +${rewardCoins}G ${gateLv > 1 ? `(ประตู LV.${gateLv})` : ''} • +${st.gems} เพชร • +${st.xp} XP
@@ -146,6 +154,9 @@ export function renderWorldMapCard(): void {
     </button>
   `;
 
+  if (!bossArtSrc) {
+    drawBoss24(document.getElementById('wmEnemyCanvas') as HTMLCanvasElement | null, st, 0, false);
+  }
   hydrateAllIcons();
 }
 
@@ -174,6 +185,19 @@ function drawLandmark(c: CanvasRenderingContext2D, n: WorldMapNode, unlocked: bo
     c.fillRect(x - 3, y - 8, 6, 5);
     c.fillStyle = '#43394f';
     c.fillRect(x - 1, y - 6, 2, 2);
+  } else if (n.landmark === 'outpost') {
+    // Small enemy outpost: pastel tent + tiny flag
+    c.fillStyle = '#8f7a6a';
+    c.fillRect(x - 1, y - 16, 1, 8);
+    c.fillStyle = '#cf7278';
+    c.fillRect(x, y - 16, 4, 3);
+    c.fillStyle = '#a58fbc';
+    c.fillRect(x - 6, y - 6, 12, 6);
+    c.fillStyle = '#c7b6d9';
+    c.fillRect(x - 4, y - 8, 8, 2);
+    c.fillRect(x - 2, y - 10, 4, 2);
+    c.fillStyle = '#5a4c69';
+    c.fillRect(x - 1, y - 4, 2, 4);
   } else if (n.landmark === 'village') {
     c.fillStyle = '#b57b52';
     c.fillRect(x - 8, y - 10, 16, 10);
@@ -221,13 +245,15 @@ function drawLandmark(c: CanvasRenderingContext2D, n: WorldMapNode, unlocked: bo
 
   // Tiny stage badge + earned stars below node
   const stars = save.stars[n.stageId] || 0;
+  const small = n.landmark === 'outpost';
+  const lw = small ? 18 : 32;
   c.fillStyle = selected ? '#43394f' : 'rgba(67, 57, 79, 0.8)';
-  c.fillRect(x - 16, y + 6, 32, 10);
-  c.fillStyle = selected ? '#ffe380' : '#f1e9db';
-  c.font = '700 7px "Chakra Petch", sans-serif';
+  c.fillRect(x - lw / 2, y + 6, lw, small ? 8 : 10);
+  c.fillStyle = selected ? '#ffe380' : stars > 0 ? '#eed59e' : '#f1e9db';
+  c.font = `700 ${small ? 6 : 7}px "Chakra Petch", sans-serif`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.fillText(`${n.stageId} ${'★'.repeat(stars)}${'·'.repeat(3 - stars)}`, x, y + 11);
+  c.fillText(small ? `${n.stageId}${stars > 0 ? '★' : ''}` : `${n.stageId} ${'★'.repeat(stars)}${'·'.repeat(3 - stars)}`, x, y + (small ? 10 : 11));
 }
 
 export function tickAndRenderWorldMap(dt: number, tSec: number): void {
@@ -326,16 +352,16 @@ export function tickAndRenderWorldMap(dt: number, tSec: number): void {
     const a = WORLD_NODES[i];
     const b = WORLD_NODES[i + 1];
     const roadOpen = isStageUnlocked(b.stageId);
-    const steps = 11;
+    const steps = Math.max(4, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 6));
     for (let s = 1; s < steps; s++) {
       const t = s / steps;
       const rx = Math.round(a.x + (b.x - a.x) * t);
-      const ry = Math.round(a.y + (b.y - a.y) * t + Math.sin(t * Math.PI) * 5);
+      const ry = Math.round(a.y + (b.y - a.y) * t + Math.sin(t * Math.PI) * 3);
       c.fillStyle = roadOpen ? '#dfb96e' : '#8da3b5';
-      c.fillRect(rx - 2, ry - 2, 4, 4);
+      c.fillRect(rx - 1, ry - 1, 3, 3);
       if (roadOpen) {
         c.fillStyle = '#faecc2';
-        c.fillRect(rx - 1, ry - 1, 2, 2);
+        c.fillRect(rx, ry, 1, 1);
       }
     }
   }

@@ -518,7 +518,7 @@ export function spawnTurnEnemyObstacles(stageId: number, isOpening = false): voi
   const count = isOpening ? 2 : Math.max(1, sObj.iceDrops);
 
   for (let i = 0; i < count; i++) {
-    if (!isOpening && stageId >= 3 && Math.random() < 0.35) {
+    if (!isOpening && sObj.zone >= 3 && Math.random() < 0.35) {
       const candidates: GridCell[] = [];
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
@@ -547,9 +547,9 @@ export function spawnTurnEnemyObstacles(stageId: number, isOpening = false): voi
 
     const roll = Math.random();
     let enemyType: 'ice' | 'bomb' | 'armor' = 'ice';
-    if (stageId === 1) {
+    if (sObj.zone === 1) {
       enemyType = roll < 0.6 ? 'ice' : 'bomb';
-    } else if (stageId === 2) {
+    } else if (sObj.zone === 2) {
       enemyType = roll < 0.38 ? 'ice' : roll < 0.72 ? 'bomb' : 'armor';
     } else {
       enemyType = roll < 0.25 ? 'ice' : roll < 0.6 ? 'bomb' : 'armor';

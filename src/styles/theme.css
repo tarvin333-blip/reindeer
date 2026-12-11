@@ -2152,3 +2152,14 @@ canvas.px {
 
 
 
+
+/* ===== 15-Stage World Map: zone rows + boss pills + regular enemy sprite ===== */
+.wm-node-pill.boss { border-color: var(--berry-d); }
+.wm-node-pill { font-size: 9.5px; padding: 3px 1px; }
+.wm-enemy-canvas {
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+  display: block;
+  margin: 0 auto;
+}

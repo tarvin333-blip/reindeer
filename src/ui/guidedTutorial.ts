@@ -66,7 +66,9 @@ const CAMP_STORY_STEPS: GuidedStep[] = [
 
 let activeSteps: GuidedStep[] = [];
 let activeIdx = -1;
-let activeKey: 'class' | 'camp' | null = null;
+let activeKey: 'class' | 'camp' | 'story' | null = null;
+let activeStoryId: string | null = null;
+let activeOnDone: (() => void) | null = null;
 
 function clearHighlights(): void {
   document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
@@ -97,7 +99,8 @@ function renderGuidedModal(): void {
   ttl.textContent = st.title;
   body.innerHTML = st.body;
   if (okBtn) {
-    okBtn.textContent = activeIdx === activeSteps.length - 1 ? 'ตกลง (เข้าใจแล้ว!)' : 'ถัดไป →';
+    const isLast = activeIdx === activeSteps.length - 1;
+    okBtn.textContent = isLast ? (activeKey === 'story' ? 'ลุยเลย! ⚔️' : 'ตกลง (เข้าใจแล้ว!)') : 'ถัดไป →';
   }
   if (st.targetId) {
     document.getElementById(st.targetId)?.classList.add('tut-highlight');
@@ -111,7 +114,25 @@ export function startGuidedTutorial(which: 'class' | 'camp', force = false): voi
     if (which === 'camp' && save.seenCampTut) return;
   }
   activeKey = which;
+  activeStoryId = null;
+  activeOnDone = null;
   activeSteps = which === 'class' ? CLASS_TUTORIAL_STEPS : CAMP_STORY_STEPS;
+  activeIdx = 0;
+  renderGuidedModal();
+}
+
+export function playStorySequence(storyId: string | null, steps: GuidedStep[], onDone?: () => void): void {
+  if (storyId) {
+    if (!Array.isArray(save.seenStoryIds)) save.seenStoryIds = [];
+    if (save.seenStoryIds.includes(storyId)) {
+      if (onDone) onDone();
+      return;
+    }
+  }
+  activeKey = 'story';
+  activeStoryId = storyId;
+  activeOnDone = onDone || null;
+  activeSteps = steps;
   activeIdx = 0;
   renderGuidedModal();
 }
@@ -130,9 +151,17 @@ export function skipGuidedTutorial(): void {
   SFX.click();
   if (activeKey === 'class') save.seenClassTut = true;
   if (activeKey === 'camp') save.seenCampTut = true;
+  if (activeKey === 'story' && activeStoryId) {
+    if (!Array.isArray(save.seenStoryIds)) save.seenStoryIds = [];
+    if (!save.seenStoryIds.includes(activeStoryId)) save.seenStoryIds.push(activeStoryId);
+  }
   persistSave();
+  const doneCb = activeOnDone;
   activeIdx = -1;
   activeKey = null;
+  activeStoryId = null;
+  activeOnDone = null;
   activeSteps = [];
   renderGuidedModal();
+  if (doneCb) doneCb();
 }

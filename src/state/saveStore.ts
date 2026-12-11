@@ -35,6 +35,8 @@ export interface SaveState {
   unitBonds: Record<string, number>; // unitId -> bond XP (Phase D)
   claimedQuests: string[]; // claimed Tavern quest IDs (Phase D)
   questStats: { wins: number; combos: number }; // tracked quest progress
+  seenStoryIds?: string[]; // seen zone/boss story scenes
+  clearedCampaign?: boolean; // defeated final Stage 15 boss
 }
 
 export interface CharCreateDraft {

@@ -4,6 +4,7 @@ import { save } from '../state/saveStore';
 import { getLoadedSprite, getUnitAssetPath } from './assetLoader';
 import { px, shadeHex } from './pixelPrimitives';
 import { getUnitSprite16 } from './unitSpriteCatalog';
+import { drawMinion24, isMinionType } from './minionSprites';
 
 export { getUnitSprite16 };
 
@@ -25,7 +26,9 @@ export function drawBoss24(
   px(c, 5, 22, '#7b8e9c', 14, 1);
   px(c, 6, 21, '#8a9eab', 12, 1);
 
-  if (type === 'ginger') {
+  if (isMinionType(type)) {
+    drawMinion24(c, type, abStage);
+  } else if (type === 'ginger') {
     // BOSS 1: ขุนพลขนมปังขิง — Muscular bronze warrior in crimson-icing armor + frosted double battle axe!
     const sk = '#c48654', skL = '#dca06e', skD = '#8f5932', red = '#b84852', ice = '#f0e8dc';
     // Flowing crimson cape behind
