@@ -30,21 +30,28 @@ import {
   renderCharCreate,
   renderClassSelect
 } from './ui/charCreateScreen';
+import { initCampInputs, tickAndRenderCamp } from './camp/campScene';
 import {
   assignUnitToDeck,
+  buyShopItem,
+  closeFacilityDrawer,
   craftItem,
   equipItem,
+  initCampDrawerBridge,
   initLobbyDragAndDrop,
   onInvPointerDown,
+  openFacilityDrawer,
   renderLobby,
   selectDeckSlot,
   selectInv,
   setAbPreview,
+  setCabinSubTab,
   setCraftSubTab,
   setInvFilter,
-  switchLobbyTab,
+  unlockOrUpgradeFacility,
   unlockUnit,
-  upgradeUnit
+  upgradeUnit,
+  walkToFacility
 } from './ui/lobbyScreen';
 import { registerScreenRenderer, showScreen, toggleMute } from './ui/screenManager';
 import {
@@ -74,8 +81,13 @@ Object.assign(window, {
   pickCcTrim,
   pickCcClass,
   confirmClassAndEnterLobby,
-  switchLobbyTab,
+  openFacilityDrawer,
+  closeFacilityDrawer,
+  setCabinSubTab,
   setCraftSubTab,
+  unlockOrUpgradeFacility,
+  buyShopItem,
+  walkToFacility,
   selectDeckSlot,
   assignUnitToDeck,
   unlockUnit,
@@ -117,14 +129,14 @@ function loop(ts: number): void {
   if (document.getElementById('classSelectScreen')?.classList.contains('active')) {
     drawLodgeHeader(tSec);
   }
-  if (
-    document.getElementById('lobbyScreen')?.classList.contains('active') &&
-    document.getElementById('paneHero')?.classList.contains('active')
-  ) {
-    drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, {
-      abStage: uiFlags.lobbyAbPreview,
-      bob
-    });
+  if (document.getElementById('lobbyScreen')?.classList.contains('active')) {
+    tickAndRenderCamp(dt, tSec);
+    if (uiFlags.activeDrawer === 'cabin' && uiFlags.cabinSubTab === 'hero') {
+      drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, {
+        abStage: uiFlags.lobbyAbPreview,
+        bob
+      });
+    }
   }
 
   tickBattle(dt);
@@ -135,6 +147,8 @@ function loop(ts: number): void {
 function bootstrap(): void {
   loadSave();
   drawStageBg();
+  initCampInputs();
+  initCampDrawerBridge();
   initLobbyDragAndDrop();
   initBattleInputs();
   showScreen('titleScreen');

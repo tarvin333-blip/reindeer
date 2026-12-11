@@ -1,4 +1,9 @@
 import { SFX } from '../audio/sfx';
+import {
+  FACILITIES,
+  SHOP_CONSUMABLES,
+  type FacilityId
+} from '../data/campFacilities';
 import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
 import {
@@ -7,6 +12,7 @@ import {
   getUnitUpgradeCost,
   UNITS
 } from '../data/units';
+import { campState, registerCampCallbacks, walkToFacility } from '../camp/campScene';
 import { drawBoss24, getUnitSprite16 } from '../graphics/bossAndUnitRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
@@ -25,18 +31,74 @@ interface DragState {
 
 let dragState: DragState | null = null;
 
-export function switchLobbyTab(name: 'Hero' | 'Dungeon' | 'Craft' | 'Deck'): void {
+export function openFacilityDrawer(id: FacilityId): void {
   SFX.click();
-  (['Hero', 'Dungeon', 'Craft', 'Deck'] as const).forEach(t => {
-    document.getElementById('tab' + t)?.classList.toggle('active', t === name);
-    document.getElementById('pane' + t)?.classList.toggle('active', t === name);
-  });
+  uiFlags.activeDrawer = id;
+  renderLobby();
+}
+
+export function closeFacilityDrawer(): void {
+  SFX.click();
+  uiFlags.activeDrawer = null;
+  renderLobby();
+}
+
+export function setCabinSubTab(sub: 'hero' | 'deck'): void {
+  SFX.click();
+  uiFlags.cabinSubTab = sub;
   renderLobby();
 }
 
 export function setCraftSubTab(sub: 'gear' | 'units'): void {
   SFX.click();
   uiFlags.craftSubTab = sub;
+  renderLobby();
+}
+
+export function unlockOrUpgradeFacility(id: FacilityId): void {
+  const f = FACILITIES[id];
+  if (!f) return;
+  const curLv = save.facilities[id] || 0;
+  if (curLv >= 3) return;
+  const cost = curLv === 0 ? f.unlockCost : f.upgradeCosts[curLv - 1];
+  if (save.coins < cost) {
+    showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
+    return;
+  }
+  save.coins -= cost;
+  save.facilities[id] = curLv + 1;
+  SFX.craft();
+  persistSave();
+  showToast(curLv === 0 ? `ปลดล็อก ${f.name} สำเร็จ!` : `อัปเกรด ${f.name} เป็น LV.${curLv + 1}!`);
+  renderLobby();
+}
+
+export function buyShopItem(itemId: string): void {
+  const item = SHOP_CONSUMABLES.find(s => s.id === itemId);
+  if (!item) return;
+  const shopLv = save.facilities.shop || 0;
+  if (shopLv < item.minShopLv) {
+    showToast(`ต้องอัปเกรดร้านค้าเป็น LV.${item.minShopLv} ก่อน!`);
+    return;
+  }
+  if (item.type === 'buff' && save.activeBuffs.includes(item.id)) {
+    showToast('ซื้อบัฟนี้เตรียมไว้แล้ว!');
+    return;
+  }
+  if (save.coins < item.costCoins) {
+    showToast(`เหรียญไม่พอ (ต้องการ ${item.costCoins}G)`);
+    return;
+  }
+  save.coins -= item.costCoins;
+  if (item.type === 'gem') {
+    save.gems += 1;
+    showToast('แลกผลึกเพชรหิมะ +1 เพชร!');
+  } else {
+    save.activeBuffs.push(item.id);
+    showToast(`ซื้อ ${item.name} เตรียมใช้ในด่านถัดไปแล้ว!`);
+  }
+  SFX.craft();
+  persistSave();
   renderLobby();
 }
 
@@ -52,7 +114,6 @@ export function assignUnitToDeck(unitId: string): void {
   const targetSlot = uiFlags.selectedDeckSlot;
   const existingIdx = save.deck.indexOf(unitId);
   if (existingIdx !== -1 && existingIdx !== targetSlot) {
-    // Swap positions so no duplicate units exist in the 5-slot deck
     const prev = save.deck[targetSlot];
     save.deck[targetSlot] = unitId;
     save.deck[existingIdx] = prev;
@@ -61,32 +122,45 @@ export function assignUnitToDeck(unitId: string): void {
   }
   persistSave();
   const u = getUnitById(unitId);
-  showToast(`ใส่ ${u.name} ลงช่องขั้นที่ ${targetSlot + 1} แล้ว!`);
+  showToast(`ใส่ ${u.name} ลงช่อง T${targetSlot + 1} แล้ว!`);
   renderLobby();
+}
+
+function getRecruitCost(baseCost: number): number {
+  const tavLv = save.facilities.tavern || 1;
+  const mult = tavLv >= 3 ? 0.8 : tavLv === 2 ? 0.9 : 1.0;
+  return Math.round(baseCost * mult);
 }
 
 export function unlockUnit(unitId: string): void {
   const u = getUnitById(unitId);
   if (save.unlockedUnits.includes(unitId)) return;
-  if (save.coins < u.unlockCost) {
-    showToast(`เหรียญไม่พอ (ต้องการ ${u.unlockCost}G)`);
+  const cost = getRecruitCost(u.unlockCost);
+  if (save.coins < cost) {
+    showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
     return;
   }
-  save.coins -= u.unlockCost;
+  save.coins -= cost;
   save.unlockedUnits.push(unitId);
   save.unitLevels[unitId] = 1;
   SFX.craft();
   persistSave();
-  showToast(`ปลดล็อก ${u.name} สำเร็จ!`);
+  showToast(`รับสมัคร ${u.name} เข้าทีมแล้ว!`);
   renderLobby();
 }
 
 export function upgradeUnit(unitId: string): void {
   if (!save.unlockedUnits.includes(unitId)) return;
+  const forgeLv = save.facilities.forge || 0;
+  const maxLv = forgeLv >= 3 ? 10 : forgeLv === 2 ? 8 : 5;
   const u = getUnitById(unitId);
   const curLv = save.unitLevels[unitId] || 1;
-  if (curLv >= 10) return;
-  const cost = getUnitUpgradeCost(u, curLv);
+  if (curLv >= maxLv) {
+    showToast(`อัปเกรดร้านตีอาวุธเพื่อปลดล็อกเลเวลเกิน LV.${maxLv}!`);
+    return;
+  }
+  const rawCost = getUnitUpgradeCost(u, curLv);
+  const cost = forgeLv >= 3 ? Math.round(rawCost * 0.85) : rawCost;
   if (save.coins < cost) {
     showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
     return;
@@ -106,10 +180,36 @@ export function setAbPreview(st: number): void {
   drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: uiFlags.lobbyAbPreview });
 }
 
+export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacility): void {
+  const bar = document.getElementById('campPromptBar');
+  if (!bar) return;
+  if (!nearId) {
+    bar.innerHTML = `<span style="font-size:10.5px; color:var(--ink-muted); font-weight:700;">แตะพื้นหิมะเพื่อเดิน • แตะอาคารหรือแถบด้านล่างเพื่อเข้า</span>`;
+    return;
+  }
+  const f = FACILITIES[nearId];
+  const lv = save.facilities[nearId] || 0;
+  if (lv === 0) {
+    const canAfford = save.coins >= f.unlockCost;
+    bar.innerHTML = `<span style="font-size:11px; font-weight:700;">🔒 ${f.name}</span>
+      <button class="px-btn btn-gold" style="font-size:10px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">ปลดล็อก ${f.unlockCost}G</button>`;
+  } else {
+    bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}</span></span>
+      <button class="px-btn btn-sage" style="font-size:10px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">เข้า ${f.name}</button>`;
+  }
+}
+
+export function initCampDrawerBridge(): void {
+  registerCampCallbacks(
+    id => openFacilityDrawer(id),
+    nearId => renderCampPrompt(nearId)
+  );
+}
+
 export function renderLobby(): void {
-  const st = getPlayerStats();
   const cls = CLASSES[save.classId];
 
+  // Top Camp HUD bar
   const lbName = document.getElementById('lbName');
   const lbSub = document.getElementById('lbSub');
   const lbCoins = document.getElementById('lbCoins');
@@ -118,138 +218,302 @@ export function renderLobby(): void {
   if (lbSub) lbSub.textContent = `LV.${save.level} ${cls.en}`;
   if (lbCoins) lbCoins.textContent = String(save.coins);
   if (lbGems) lbGems.textContent = String(save.gems);
-
   drawHero24(document.getElementById('lobbyMiniCanvas') as HTMLCanvasElement | null, { abStage: 0 });
-  drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: uiFlags.lobbyAbPreview });
 
-  const sheetTitle = document.getElementById('sheetTitle');
-  const sheetXp = document.getElementById('sheetXp');
-  const lobbyBars = document.getElementById('lobbyBars');
-  if (sheetTitle) sheetTitle.textContent = `${save.name} — ${cls.th} (${cls.genderLabel})`;
-  if (sheetXp) sheetXp.textContent = `LV.${save.level} • XP ${save.xp}/${xpToNext(save.level)} • CRIT ${st.crit}%`;
-
-  const toPip = (v: number, max: number) => Math.max(1, Math.min(8, Math.round((v / max) * 8)));
-  if (lobbyBars) {
-    lobbyBars.innerHTML =
-      segBar('HP', toPip(st.maxHp, 360), 'hp') +
-      segBar('ATK', toPip(st.atk, 70), 'atk') +
-      segBar('DEF', toPip(st.def, 36), 'def') +
-      segBar('MAG', toPip(st.mag, 55), 'mag');
-  }
-
-  const slotNames: Record<EquipSlot, string> = { head: 'หัว (หมวก)', weapon: 'มือ (อาวุธ)', outfit: 'ตัว (ชุด)' };
-  const equip3Grid = document.getElementById('equip3Grid');
-  if (equip3Grid) {
-    equip3Grid.innerHTML = (['head', 'weapon', 'outfit'] as const).map(sl => {
-      const it = ITEMS[save.equipped[sl]];
-      return `<div id="eqDrop_${sl}" class="eq-slot" data-slot="${sl}" onclick="selectInv('${save.equipped[sl]}')">
-        <span class="eq-slot-lbl">${slotNames[sl]}</span>
-        <div class="eq-slot-icon-box"><canvas id="eqIco_${sl}" class="px ic-16-2x" width="16" height="16"></canvas></div>
-        <span class="eq-slot-name">${it ? it.name : '-'}</span>
-      </div>`;
-    }).join('');
-  }
-  (['head', 'weapon', 'outfit'] as const).forEach(sl =>
-    drawItemIcon16(document.getElementById('eqIco_' + sl) as HTMLCanvasElement | null, save.equipped[sl])
-  );
-
-  (['all', 'head', 'weapon', 'outfit'] as const).forEach(f => {
-    document.getElementById('flt_' + f)?.classList.toggle('active', uiFlags.invFilter === f);
+  // Update quick-walk bar badges (locked/level indicator)
+  (['cabin', 'shop', 'forge', 'tavern', 'gate'] as const).forEach(fid => {
+    const btn = document.getElementById('qw_' + fid);
+    const lv = save.facilities[fid] || 0;
+    if (btn) {
+      btn.classList.toggle('locked', lv === 0);
+      btn.classList.toggle('active', uiFlags.activeDrawer === fid);
+    }
   });
 
-  const filteredInv = save.inventory.filter(id => ITEMS[id] && (uiFlags.invFilter === 'all' || ITEMS[id].slot === uiFlags.invFilter));
-  const invTotal = Math.max(10, Math.ceil(filteredInv.length / 5) * 5);
-  const shortSlot: Record<EquipSlot, string> = { head: 'หัว', weapon: 'มือ', outfit: 'ตัว' };
-  const cells: string[] = [];
-  for (let i = 0; i < invTotal; i++) {
-    const id = filteredInv[i];
-    if (id && ITEMS[id]) {
-      const it = ITEMS[id];
-      const isEq = save.equipped[it.slot] === id;
-      cells.push(`<div class="inv-cell ${isEq ? 'equipped' : ''} ${uiFlags.selectedInvId === id ? 'selected' : ''}" onpointerdown="onInvPointerDown(event,'${id}')">
-        <span class="inv-cell-tag">${shortSlot[it.slot]}</span>
-        <canvas id="invIco_${i}" class="px ic-16-2x" width="16" height="16"></canvas>
-      </div>`);
-    } else {
-      cells.push(`<div class="inv-cell" style="opacity:0.38; cursor:default;"></div>`);
-    }
-  }
-  const invGrid = document.getElementById('invGrid');
-  if (invGrid) invGrid.innerHTML = cells.join('');
-  filteredInv.forEach((id, i) =>
-    drawItemIcon16(document.getElementById('invIco_' + i) as HTMLCanvasElement | null, id)
-  );
+  renderCampPrompt(campState.nearFacility);
 
-  const info = document.getElementById('invInfo');
-  if (info) {
+  // Facility Drawer overlay
+  const drawer = document.getElementById('campDrawer');
+  const drawerTitle = document.getElementById('campDrawerTitle');
+  const drawerHeaderBar = document.getElementById('campDrawerUpgradeBar');
+  const drawerBody = document.getElementById('campDrawerBody');
+  if (!drawer || !drawerTitle || !drawerHeaderBar || !drawerBody) return;
+
+  const fid = uiFlags.activeDrawer;
+  if (!fid) {
+    drawer.classList.remove('open');
+    return;
+  }
+  drawer.classList.add('open');
+
+  const f = FACILITIES[fid];
+  const lv = save.facilities[fid] || 0;
+  drawerTitle.textContent = lv > 0 ? `${f.name} (LV.${lv})` : `🔒 ${f.name}`;
+
+  // If facility is LOCKED (lv === 0), show unlock panel!
+  if (lv === 0) {
+    const canBuy = save.coins >= f.unlockCost;
+    drawerHeaderBar.innerHTML = '';
+    drawerBody.innerHTML = `
+      <div class="px-inset" style="padding:12px; text-align:center; display:flex; flex-direction:column; gap:8px;">
+        <div style="font-size:13px; font-weight:700; color:var(--berry-d);">ยังไม่ได้สร้าง ${f.name}</div>
+        <div style="font-size:11px; color:var(--ink);">${f.desc}</div>
+        <div style="font-size:10.5px; color:var(--sage-d); font-weight:700;">LV.1: ${f.levelPerks[0]}</div>
+        <button class="px-btn btn-gold" style="margin-top:4px;" ${canBuy ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
+          สร้าง ${f.name} (${f.unlockCost} เหรียญ)
+        </button>
+      </div>
+    `;
+    hydrateAllIcons();
+    return;
+  }
+
+  // Facility Upgrade Strip (Lv.1 -> Lv.2 -> Lv.3)
+  if (lv < 3) {
+    const upCost = f.upgradeCosts[lv - 1];
+    const canUp = save.coins >= upCost;
+    drawerHeaderBar.innerHTML = `
+      <div class="fac-upgrade-strip">
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:9.5px; font-weight:700; color:var(--sage-d);">ปัจจุบัน: ${f.levelPerks[lv - 1]}</div>
+          <div style="font-size:9.5px; color:var(--ink-muted);">LV.${lv + 1}: ${f.levelPerks[lv]}</div>
+        </div>
+        <button class="px-btn btn-gold" style="font-size:9.5px; padding:4px 7px; flex-shrink:0;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
+          อัป LV.${lv + 1} (${upCost}G)
+        </button>
+      </div>
+    `;
+  } else {
+    drawerHeaderBar.innerHTML = `
+      <div class="fac-upgrade-strip">
+        <span style="font-size:10px; font-weight:700; color:var(--sage-d);">★ ระดับสูงสุด (LV.3): ${f.levelPerks[2]}</span>
+      </div>
+    `;
+  }
+
+  // Render facility-specific content inside drawerBody
+  if (fid === 'cabin') {
+    renderCabinContent(drawerBody);
+  } else if (fid === 'forge') {
+    renderForgeContent(drawerBody, lv);
+  } else if (fid === 'shop') {
+    renderShopContent(drawerBody, lv);
+  } else if (fid === 'tavern') {
+    renderTavernContent(drawerBody, lv);
+  } else if (fid === 'gate') {
+    renderGateContent(drawerBody, lv);
+  }
+
+  hydrateAllIcons();
+}
+
+function renderCabinContent(container: HTMLElement): void {
+  const isHero = uiFlags.cabinSubTab === 'hero';
+  const subTabsHtml = `
+    <div class="inv-filter-row" style="margin-bottom:6px;">
+      <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">ฮีโร่ & อุปกรณ์ 3 ช่อง</button>
+      <button class="inv-filter-btn ${!isHero ? 'active' : ''}" onclick="setCabinSubTab('deck')">จัดทีม Deck 5 ช่อง</button>
+    </div>
+  `;
+
+  if (isHero) {
+    const st = getPlayerStats();
+    const cls = CLASSES[save.classId];
+    const toPip = (v: number, max: number) => Math.max(1, Math.min(8, Math.round((v / max) * 8)));
+    const slotNames: Record<EquipSlot, string> = { head: 'หัว (หมวก)', weapon: 'มือ (อาวุธ)', outfit: 'ตัว (ชุด)' };
+    const shortSlot: Record<EquipSlot, string> = { head: 'หัว', weapon: 'มือ', outfit: 'ตัว' };
+    const filteredInv = save.inventory.filter(id => ITEMS[id] && (uiFlags.invFilter === 'all' || ITEMS[id].slot === uiFlags.invFilter));
+    const invTotal = Math.max(10, Math.ceil(filteredInv.length / 5) * 5);
+
+    const cells: string[] = [];
+    for (let i = 0; i < invTotal; i++) {
+      const id = filteredInv[i];
+      if (id && ITEMS[id]) {
+        const it = ITEMS[id];
+        const isEq = save.equipped[it.slot] === id;
+        cells.push(`<div class="inv-cell ${isEq ? 'equipped' : ''} ${uiFlags.selectedInvId === id ? 'selected' : ''}" onpointerdown="onInvPointerDown(event,'${id}')">
+          <span class="inv-cell-tag">${shortSlot[it.slot]}</span>
+          <canvas id="invIco_${i}" class="px ic-16-2x" width="16" height="16"></canvas>
+        </div>`);
+      } else {
+        cells.push(`<div class="inv-cell" style="opacity:0.38; cursor:default;"></div>`);
+      }
+    }
+
+    let invInfoHtml = '<span>ลากไอเทมไปวางในช่อง หัว/มือ/ตัว หรือแตะเพื่อดูสเตตัส</span>';
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) {
       const it = ITEMS[uiFlags.selectedInvId];
       const isEq = save.equipped[it.slot] === uiFlags.selectedInvId;
-      info.innerHTML = `<div style="min-width:0;"><b>${it.name}</b> <span style="color:var(--ink-muted);">(${shortSlot[it.slot]})</span><br/>HP+${it.hp} ATK+${it.atk} DEF+${it.def} MAG+${it.mag} <span style="color:#a8493c;">CRIT+${it.crit || 0}%</span></div>` +
+      invInfoHtml = `<div style="min-width:0;"><b>${it.name}</b> (${shortSlot[it.slot]})<br/>HP+${it.hp} ATK+${it.atk} DEF+${it.def} MAG+${it.mag} SPD+${it.spd || 0}</div>` +
         (isEq ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">EQUIPPED</span>` : `<button class="px-btn btn-sage" style="font-size:10px; padding:5px 8px; flex-shrink:0;" onclick="equipItem('${it.id}')">สวมใส่</button>`);
-    } else {
-      info.innerHTML = '<span>ลากไอเทมไปวางในช่อง หัว/มือ/ตัว หรือแตะเพื่อดูสเตตัส</span>';
     }
-  }
 
-  // TAB 2: DUNGEON LIST
-  const dungeonList = document.getElementById('dungeonList');
-  if (dungeonList) {
-    dungeonList.innerHTML = STAGES.map(s => {
-      const stCount = save.stars[s.id] || 0;
-      const starsHtml = [1, 2, 3].map(n => `<canvas class="px ic-12-1x" data-icon="${n <= stCount ? 'star' : 'star_empty'}" width="12" height="12"></canvas>`).join('');
-      return `<div class="list-card">
-        <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
-          <canvas id="dgBoss_${s.id}" class="px sp-24-2x" width="24" height="24"></canvas>
+    container.innerHTML = subTabsHtml + `
+      <div class="hero-top">
+        <div class="hero-box">
+          <canvas id="lobbyHeroCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
+          <div style="font-size:8.5px; font-weight:700; color:var(--hi); background:var(--ink); padding:1px 4px;">ARMOR BREAK</div>
+          <div class="ab-row">
+            <button id="abBtn0" class="ab-btn ${uiFlags.lobbyAbPreview === 0 ? 'active' : ''}" onclick="setAbPreview(0)">1</button>
+            <button id="abBtn1" class="ab-btn ${uiFlags.lobbyAbPreview === 1 ? 'active' : ''}" onclick="setAbPreview(1)">2</button>
+            <button id="abBtn2" class="ab-btn ${uiFlags.lobbyAbPreview === 2 ? 'active' : ''}" onclick="setAbPreview(2)">3</button>
+          </div>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; min-width:0;">
+          <div>
+            <div style="font-size:12px; font-weight:700;">${save.name} — ${cls.th} (${cls.genderLabel})</div>
+            <div style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;">LV.${save.level} • XP ${save.xp}/${xpToNext(save.level)} • SPD ${st.spd}</div>
+            ${segBar('HP', toPip(st.maxHp, 360), 'hp')}
+            ${segBar('ATK', toPip(st.atk, 70), 'atk')}
+            ${segBar('DEF', toPip(st.def, 36), 'def')}
+            ${segBar('MAG', toPip(st.mag, 55), 'mag')}
+          </div>
+          <button class="px-btn" style="font-size:10px; padding:4px 6px; margin-top:4px;" onclick="openRecustomize()">ปรับแต่งทรงผม/ชื่อ</button>
+        </div>
+      </div>
+
+      <div style="margin-top:6px;">
+        <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">อุปกรณ์สวมใส่ 3 ช่อง (ลากไอเทมมาวางได้)</div>
+        <div class="equip-3-grid">
+          ${(['head', 'weapon', 'outfit'] as const).map(sl => {
+            const it = ITEMS[save.equipped[sl]];
+            return `<div id="eqDrop_${sl}" class="eq-slot" data-slot="${sl}" onclick="selectInv('${save.equipped[sl]}')">
+              <span class="eq-slot-lbl">${slotNames[sl]}</span>
+              <div class="eq-slot-icon-box"><canvas id="eqIco_${sl}" class="px ic-16-2x" width="16" height="16"></canvas></div>
+              <span class="eq-slot-name">${it ? it.name : '-'}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div style="margin-top:6px;">
+        <div class="inv-filter-row">
+          <button class="inv-filter-btn ${uiFlags.invFilter === 'all' ? 'active' : ''}" onclick="setInvFilter('all')">ทั้งหมด</button>
+          <button class="inv-filter-btn ${uiFlags.invFilter === 'head' ? 'active' : ''}" onclick="setInvFilter('head')">หัว</button>
+          <button class="inv-filter-btn ${uiFlags.invFilter === 'weapon' ? 'active' : ''}" onclick="setInvFilter('weapon')">มือ</button>
+          <button class="inv-filter-btn ${uiFlags.invFilter === 'outfit' ? 'active' : ''}" onclick="setInvFilter('outfit')">ตัว</button>
+        </div>
+        <div class="inv-grid">${cells.join('')}</div>
+        <div class="px-inset" style="margin-top:5px; padding:6px 8px; font-size:10.5px; display:flex; justify-content:space-between; align-items:center; gap:6px;">${invInfoHtml}</div>
+      </div>
+    `;
+
+    drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: uiFlags.lobbyAbPreview });
+    (['head', 'weapon', 'outfit'] as const).forEach(sl =>
+      drawItemIcon16(document.getElementById('eqIco_' + sl) as HTMLCanvasElement | null, save.equipped[sl])
+    );
+    filteredInv.forEach((id, i) =>
+      drawItemIcon16(document.getElementById('invIco_' + i) as HTMLCanvasElement | null, id)
+    );
+  } else {
+    // Cabin Deck Builder (5-slot active deck from unlocked units)
+    const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
+    container.innerHTML = subTabsHtml + `
+      <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">ทีมยูนิต 5 ช่อง (แตะเลือกช่อง T1–T5 แล้วเลือกยูนิตด้านล่าง)</div>
+      <div class="active-deck-grid">
+        ${save.deck.map((uid, idx) => {
+          const u = getUnitById(uid);
+          const lv = save.unitLevels[uid] || 1;
+          const isSel = uiFlags.selectedDeckSlot === idx;
+          return `<div class="deck-slot-card ${isSel ? 'selected' : ''}" onclick="selectDeckSlot(${idx})">
+            <span class="px-font" style="font-size:6.5px; color:${isSel ? 'var(--berry-d)' : 'var(--ink-muted)'};">T${idx + 1}</span>
+            <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+              <canvas id="dkSlot_${idx}" class="px ic-16-2x" width="16" height="16"></canvas>
+            </div>
+            <span style="font-size:9px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${u.name}</span>
+            <span class="px-font" style="font-size:6px; color:var(--sage-d);">LV.${lv}</span>
+          </div>`;
+        }).join('')}
+      </div>
+      <div style="font-size:10px; font-weight:700; color:var(--ink-muted); margin:6px 0 4px;">ยูนิตที่มีอยู่ (${ownedUnits.length}/20 • รับสมัครเพิ่มได้ที่ บาร์เรนเดียร์)</div>
+      <div style="display:flex; flex-direction:column; gap:5px;">
+        ${ownedUnits.map(u => {
+          const inDeckIdx = save.deck.indexOf(u.id);
+          const lv = save.unitLevels[u.id] || 1;
+          const pwr = getUnitPower(u, lv);
+          return `<div class="list-card" style="padding:5px 7px;">
+            <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+              <canvas id="dkRos_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
+            </div>
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:11px; font-weight:700;">${u.name} <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span></div>
+              <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr} (LV.${lv}) • ${u.trait}</div>
+            </div>
+            ${inDeckIdx !== -1
+              ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">T${inDeckIdx + 1} IN</span>`
+              : `<button class="px-btn btn-sage" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" onclick="assignUnitToDeck('${u.id}')">ใส่ T${uiFlags.selectedDeckSlot + 1}</button>`}
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+
+    save.deck.forEach((uid, idx) => {
+      const el = document.getElementById('dkSlot_' + idx) as HTMLCanvasElement | null;
+      if (el) {
+        const c = el.getContext('2d')!;
+        c.imageSmoothingEnabled = false;
+        c.clearRect(0, 0, 16, 16);
+        c.drawImage(getUnitSprite16(uid), 0, 0);
+      }
+    });
+    ownedUnits.forEach(u => {
+      const el = document.getElementById('dkRos_' + u.id) as HTMLCanvasElement | null;
+      if (el) {
+        const c = el.getContext('2d')!;
+        c.imageSmoothingEnabled = false;
+        c.clearRect(0, 0, 16, 16);
+        c.drawImage(getUnitSprite16(u.id), 0, 0);
+      }
+    });
+  }
+}
+
+function renderForgeContent(container: HTMLElement, forgeLv: number): void {
+  const isGear = uiFlags.craftSubTab === 'gear';
+  const shortSlot: Record<EquipSlot, string> = { head: 'หัว', weapon: 'มือ', outfit: 'ตัว' };
+  const subTabs = `
+    <div class="inv-filter-row" style="margin-bottom:6px;">
+      <button class="inv-filter-btn ${isGear ? 'active' : ''}" onclick="setCraftSubTab('gear')">ตีอาวุธ / ชุด</button>
+      <button class="inv-filter-btn ${!isGear ? 'active' : ''}" onclick="setCraftSubTab('units')">อัปเกรดยูนิต (ใช้เงิน)</button>
+    </div>
+  `;
+
+  if (isGear) {
+    const craftables = Object.values(ITEMS).filter(it => it.cost);
+    const epicIds = new Set(['head_antler', 'outfit_yukata', 'wpn_krampaxe']);
+    container.innerHTML = subTabs + `<div style="display:flex; flex-direction:column; gap:6px;">` + craftables.map(it => {
+      const owned = save.inventory.includes(it.id);
+      const lockedByLv = epicIds.has(it.id) && forgeLv < 2;
+      const cost = it.cost!;
+      const canAfford = !lockedByLv && save.coins >= cost.coins && save.gems >= cost.gems;
+      return `<div class="list-card" style="${lockedByLv ? 'opacity:0.72;' : ''}">
+        <div class="px-surface" style="padding:3px; background-color:var(--stage-slate);">
+          <canvas id="crIco_${it.id}" class="px ic-16-2x" width="16" height="16"></canvas>
         </div>
         <div style="flex:1; min-width:0;">
-          <div style="display:flex; align-items:center; gap:4px;">
-            <span class="px-font" style="font-size:7.5px; color:var(--berry-d);">STAGE ${s.id}</span>
-            <span style="display:inline-flex; gap:2px;">${starsHtml}</span>
-          </div>
-          <div style="font-size:12px; font-weight:700;">${s.boss}</div>
-          <div style="font-size:10px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${s.coins}G +${s.gems}เพชร</div>
+          <div style="font-size:11.5px; font-weight:700;">${it.name} <span style="font-size:9.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
+          <div style="font-size:9.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} SPD+${it.spd || 0}</div>
+          <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${lockedByLv ? '🔒 ต้องอัปร้านตีอาวุธ LV.2' : `${cost.coins} เหรียญ • ${cost.gems} เพชร`}</div>
         </div>
-        <button class="px-btn btn-berry" style="font-size:10.5px; padding:6px 9px;" onclick="startBattle(${s.id})">ลุย!</button>
+        ${owned
+          ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">OWNED</span>`
+          : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">คราฟต์</button>`}
       </div>`;
-    }).join('');
-  }
-  STAGES.forEach(s => drawBoss24(document.getElementById('dgBoss_' + s.id) as HTMLCanvasElement | null, s, 0, false));
-
-  // TAB 3: CRAFT & UNIT UPGRADE
-  document.getElementById('craftTabGear')?.classList.toggle('active', uiFlags.craftSubTab === 'gear');
-  document.getElementById('craftTabUnits')?.classList.toggle('active', uiFlags.craftSubTab === 'units');
-  const craftList = document.getElementById('craftList');
-  if (craftList) {
-    if (uiFlags.craftSubTab === 'gear') {
-      const craftables = Object.values(ITEMS).filter(it => it.cost);
-      craftList.innerHTML = craftables.map(it => {
-        const owned = save.inventory.includes(it.id);
-        const cost = it.cost!;
-        const canAfford = save.coins >= cost.coins && save.gems >= cost.gems;
-        return `<div class="list-card">
-          <div class="px-surface" style="padding:3px; background-color:var(--stage-slate);">
-            <canvas id="crIco_${it.id}" class="px ic-16-2x" width="16" height="16"></canvas>
-          </div>
-          <div style="flex:1; min-width:0;">
-            <div style="font-size:11.5px; font-weight:700;">${it.name} <span style="font-size:9.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
-            <div style="font-size:9.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} MAG+${it.mag} CRIT+${it.crit || 0}%</div>
-            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${cost.coins} เหรียญ • ${cost.gems} เพชร</div>
-          </div>
-          ${owned
-            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">OWNED</span>`
-            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">คราฟต์</button>`}
-        </div>`;
-      }).join('');
-      craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
-    } else {
-      const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
-      craftList.innerHTML = ownedUnits.map(u => {
+    }).join('') + `</div>`;
+    craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
+  } else {
+    const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
+    const maxLv = forgeLv >= 3 ? 10 : forgeLv === 2 ? 8 : 5;
+    container.innerHTML = subTabs +
+      `<div style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;">เพดานอัปเกรดร้าน LV.${forgeLv}: สูงสุด LV.${maxLv}${forgeLv >= 3 ? ' (ลดราคา 15%!)' : ''}</div>` +
+      `<div style="display:flex; flex-direction:column; gap:6px;">` +
+      ownedUnits.map(u => {
         const lv = save.unitLevels[u.id] || 1;
         const pwr = getUnitPower(u, lv);
         const nextPwr = getUnitPower(u, lv + 1);
-        const cost = getUnitUpgradeCost(u, lv);
-        const canAfford = save.coins >= cost && lv < 10;
+        const rawCost = getUnitUpgradeCost(u, lv);
+        const cost = forgeLv >= 3 ? Math.round(rawCost * 0.85) : rawCost;
+        const canAfford = save.coins >= cost && lv < maxLv;
         return `<div class="list-card">
           <div class="px-surface" style="padding:3px; background-color:${u.bg}; border-color:${u.rim};">
             <canvas id="upUnit_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
@@ -257,101 +521,127 @@ export function renderLobby(): void {
           <div style="flex:1; min-width:0;">
             <div style="font-size:11.5px; font-weight:700;">${u.name} <span class="px-font" style="font-size:7px; color:var(--berry-d);">LV.${lv}</span></div>
             <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr}${lv < 10 ? ` → ${nextPwr}` : ' (MAX)'} • ${u.trait}</div>
-            <div style="font-size:9.5px; font-weight:700; color:var(--gold-d);">${lv < 10 ? `อัปเกรด ${cost} เหรียญ` : 'ระดับสูงสุดแล้ว'}</div>
+            <div style="font-size:9.5px; font-weight:700; color:var(--gold-d);">${lv >= maxLv ? (maxLv >= 10 ? 'ระดับสูงสุดแล้ว' : `🔒 อัปร้านตีอาวุธเพื่อปลดล็อก`) : `อัปเกรด ${cost} เหรียญ`}</div>
           </div>
-          ${lv >= 10
-            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">MAX</span>`
+          ${lv >= maxLv
+            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">${lv >= 10 ? 'MAX' : 'CAP'}</span>`
             : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">อัป LV</button>`}
         </div>`;
-      }).join('');
-      ownedUnits.forEach(u => {
-        const el = document.getElementById('upUnit_' + u.id) as HTMLCanvasElement | null;
-        if (el) {
-          const c = el.getContext('2d');
-          if (c) {
-            c.imageSmoothingEnabled = false;
-            c.clearRect(0, 0, 16, 16);
-            c.drawImage(getUnitSprite16(u.id), 0, 0);
-          }
-        }
-      });
-    }
-  }
-
-  // TAB 4: 5-UNIT ACTIVE DECK + 20-UNIT ROSTER
-  const activeDeckEl = document.getElementById('activeDeckSlots');
-  if (activeDeckEl) {
-    activeDeckEl.innerHTML = save.deck.map((uid, idx) => {
-      const u = getUnitById(uid);
-      const lv = save.unitLevels[uid] || 1;
-      const isSel = uiFlags.selectedDeckSlot === idx;
-      return `<div class="deck-slot-card ${isSel ? 'selected' : ''}" onclick="selectDeckSlot(${idx})">
-        <span class="px-font" style="font-size:6.5px; color:${isSel ? 'var(--berry-d)' : 'var(--ink-muted)'};">T${idx + 1}</span>
-        <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
-          <canvas id="dkSlot_${idx}" class="px ic-16-2x" width="16" height="16"></canvas>
-        </div>
-        <span style="font-size:9px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${u.name}</span>
-        <span class="px-font" style="font-size:6px; color:var(--sage-d);">LV.${lv}</span>
-      </div>`;
-    }).join('');
-
-    save.deck.forEach((uid, idx) => {
-      const el = document.getElementById('dkSlot_' + idx) as HTMLCanvasElement | null;
+      }).join('') + `</div>`;
+    ownedUnits.forEach(u => {
+      const el = document.getElementById('upUnit_' + u.id) as HTMLCanvasElement | null;
       if (el) {
-        const c = el.getContext('2d');
-        if (c) {
-          c.imageSmoothingEnabled = false;
-          c.clearRect(0, 0, 16, 16);
-          c.drawImage(getUnitSprite16(uid), 0, 0);
-        }
+        const c = el.getContext('2d')!;
+        c.imageSmoothingEnabled = false;
+        c.clearRect(0, 0, 16, 16);
+        c.drawImage(getUnitSprite16(u.id), 0, 0);
       }
     });
   }
+}
 
-  const deckList = document.getElementById('deckList');
-  if (deckList) {
-    deckList.innerHTML = UNITS.map(u => {
-      const unlocked = save.unlockedUnits.includes(u.id);
-      const inDeckIdx = save.deck.indexOf(u.id);
-      const lv = save.unitLevels[u.id] || 1;
-      const pwr = getUnitPower(u, lv);
-      const rarityBadge = u.rarity === 'epic' ? 'EPIC' : u.rarity === 'rare' ? 'RARE' : 'COM';
-      const rarityCol = u.rarity === 'epic' ? 'var(--lav-d)' : u.rarity === 'rare' ? 'var(--frost-d)' : 'var(--ink-muted)';
-      const canBuy = save.coins >= u.unlockCost;
-      return `<div class="list-card" style="padding:5px 7px; ${unlocked ? '' : 'opacity:0.86;'}">
-        <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
-          <canvas id="dkRos_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
-        </div>
-        <div style="flex:1; min-width:0;">
-          <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-            <span style="font-size:11px; font-weight:700;">${u.name}</span>
-            <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span>
-            <span class="px-font" style="font-size:6px; color:${rarityCol};">${rarityBadge}</span>
+function renderShopContent(container: HTMLElement, shopLv: number): void {
+  const activeNames = save.activeBuffs
+    .map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name)
+    .filter(Boolean);
+
+  container.innerHTML = `
+    <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px;">
+      <b>บัฟที่เตรียมไว้สำหรับด่านถัดไป:</b> ${activeNames.length ? activeNames.join(' • ') : 'ยังไม่มี (ซื้อได้ด้านล่าง)'}
+    </div>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      ${SHOP_CONSUMABLES.map(item => {
+        const locked = shopLv < item.minShopLv;
+        const alreadyQueued = item.type === 'buff' && save.activeBuffs.includes(item.id);
+        const canBuy = !locked && !alreadyQueued && save.coins >= item.costCoins;
+        return `<div class="list-card" style="${locked ? 'opacity:0.72;' : ''}">
+          <div class="px-surface" style="padding:4px; background-color:var(--stage-slate);">
+            <canvas class="px ic-12-2x" data-icon="${item.type === 'gem' ? 'gem' : 'potion'}" width="12" height="12"></canvas>
           </div>
-          <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr} (LV.${lv}) • ${u.trait}</div>
-        </div>
-        ${unlocked
-          ? (inDeckIdx !== -1
-              ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">T${inDeckIdx + 1} IN</span>`
-              : `<button class="px-btn btn-sage" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" onclick="assignUnitToDeck('${u.id}')">ใส่ช่อง T${uiFlags.selectedDeckSlot + 1}</button>`)
-          : `<button class="px-btn btn-gold" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" ${canBuy ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">${u.unlockCost}G</button>`}
-      </div>`;
-    }).join('');
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:11.5px; font-weight:700;">${item.name}</div>
+            <div style="font-size:9.5px; color:var(--ink-muted);">${item.desc}</div>
+            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${locked ? `🔒 ต้องอัปร้านค้า LV.${item.minShopLv}` : `${item.costCoins} เหรียญ`}</div>
+          </div>
+          ${alreadyQueued
+            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">READY</span>`
+            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canBuy ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">ซื้อ</button>`}
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
 
-    UNITS.forEach(u => {
-      const el = document.getElementById('dkRos_' + u.id) as HTMLCanvasElement | null;
-      if (el) {
-        const c = el.getContext('2d');
-        if (c) {
-          c.imageSmoothingEnabled = false;
-          c.clearRect(0, 0, 16, 16);
-          c.drawImage(getUnitSprite16(u.id), 0, 0);
-        }
-      }
-    });
-  }
+function renderTavernContent(container: HTMLElement, tavernLv: number): void {
+  const discountTxt = tavernLv >= 3 ? 'ลดค่ารับสมัคร 20%!' : tavernLv === 2 ? 'ลดค่ารับสมัคร 10%!' : 'รับสมัครยูนิตใหม่เข้าทีม';
+  const unowned = UNITS.filter(u => !save.unlockedUnits.includes(u.id));
 
-  hydrateAllIcons();
+  container.innerHTML = `
+    <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+      <span><b>บาร์เรนเดียร์:</b> ${discountTxt}</span>
+      <span style="color:var(--lav-d); font-weight:700;">(${save.unlockedUnits.length}/20 ตัว)</span>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:5px;">
+      ${unowned.length === 0
+        ? `<div class="px-inset" style="padding:12px; text-align:center; font-size:11px; font-weight:700; color:var(--sage-d);">★ รับสมัครยูนิตครบทั้ง 20 ชนิดแล้ว!</div>`
+        : unowned.map(u => {
+            const cost = getRecruitCost(u.unlockCost);
+            const canBuy = save.coins >= cost;
+            const rarityCol = u.rarity === 'epic' ? 'var(--lav-d)' : u.rarity === 'rare' ? 'var(--frost-d)' : 'var(--ink-muted)';
+            return `<div class="list-card" style="padding:5px 7px;">
+              <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+                <canvas id="tavU_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
+              </div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-size:11px; font-weight:700;">${u.name} <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span> <span class="px-font" style="font-size:6px; color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
+                <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${u.baseDmg} • ${u.trait}</div>
+              </div>
+              <button class="px-btn btn-gold" style="font-size:9.5px; padding:5px 8px; flex-shrink:0;" ${canBuy ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">${cost}G</button>
+            </div>`;
+          }).join('')}
+    </div>
+  `;
+
+  unowned.forEach(u => {
+    const el = document.getElementById('tavU_' + u.id) as HTMLCanvasElement | null;
+    if (el) {
+      const c = el.getContext('2d')!;
+      c.imageSmoothingEnabled = false;
+      c.clearRect(0, 0, 16, 16);
+      c.drawImage(getUnitSprite16(u.id), 0, 0);
+    }
+  });
+}
+
+function renderGateContent(container: HTMLElement, gateLv: number): void {
+  const bonusPct = gateLv >= 3 ? 30 : gateLv === 2 ? 15 : 0;
+  container.innerHTML = `
+    <div style="font-size:10.5px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
+      เลือกด่านออกเดินทาง${bonusPct > 0 ? ` (โบนัสเหรียญ +${bonusPct}%!)` : ''}
+    </div>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      ${STAGES.map(s => {
+        const stCount = save.stars[s.id] || 0;
+        const starsHtml = [1, 2, 3].map(n => `<canvas class="px ic-12-1x" data-icon="${n <= stCount ? 'star' : 'star_empty'}" width="12" height="12"></canvas>`).join('');
+        const rewardCoins = Math.round(s.coins * (1 + bonusPct / 100));
+        return `<div class="list-card">
+          <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
+            <canvas id="dgBoss_${s.id}" class="px sp-24-2x" width="24" height="24"></canvas>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:4px;">
+              <span class="px-font" style="font-size:7.5px; color:var(--berry-d);">STAGE ${s.id}</span>
+              <span style="display:inline-flex; gap:2px;">${starsHtml}</span>
+            </div>
+            <div style="font-size:12px; font-weight:700;">${s.boss}</div>
+            <div style="font-size:10px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${rewardCoins}G +${s.gems}เพชร</div>
+          </div>
+          <button class="px-btn btn-berry" style="font-size:10.5px; padding:6px 9px;" onclick="closeFacilityDrawer(); startBattle(${s.id})">ลุย!</button>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+  STAGES.forEach(s => drawBoss24(document.getElementById('dgBoss_' + s.id) as HTMLCanvasElement | null, s, 0, false));
 }
 
 export function setInvFilter(f: 'all' | EquipSlot): void {
@@ -453,3 +743,5 @@ export function craftItem(id: string): void {
   renderLobby();
   showToast(`คราฟต์และสวมใส่ ${it.name} แล้ว!`);
 }
+
+export { walkToFacility };

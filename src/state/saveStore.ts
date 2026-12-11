@@ -2,6 +2,7 @@ import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { ITEMS } from '../data/itemsAndStages';
 import { DEFAULT_DECK_IDS, UNIT_MAP } from '../data/units';
+import type { FacilityId } from '../data/campFacilities';
 
 export interface SaveState {
   hasSave: boolean;
@@ -27,6 +28,8 @@ export interface SaveState {
   deck: string[]; // 5 active unit IDs
   unlockedUnits: string[]; // unlocked unit IDs from the 20-unit roster
   unitLevels: Record<string, number>; // unitId -> level (1..10)
+  facilities: Record<FacilityId, number>; // 0 = locked, 1..3 = upgraded level
+  activeBuffs: string[]; // Shop consumables queued for next battle
 }
 
 export interface CharCreateDraft {
@@ -50,6 +53,14 @@ export interface PlayerStats {
 
 export const SAVE_KEY = 'xmas_merge_rpg_cozy_v4';
 
+export const DEFAULT_FACILITIES: Record<FacilityId, number> = {
+  cabin: 1,
+  gate: 1,
+  forge: 0,
+  shop: 0,
+  tavern: 0
+};
+
 export const DEFAULT_SAVE: SaveState = {
   hasSave: false,
   name: 'โนเอล',
@@ -69,7 +80,9 @@ export const DEFAULT_SAVE: SaveState = {
   stars: {},
   deck: DEFAULT_DECK_IDS.slice(),
   unlockedUnits: DEFAULT_DECK_IDS.slice(),
-  unitLevels: Object.fromEntries(DEFAULT_DECK_IDS.map(id => [id, 1]))
+  unitLevels: Object.fromEntries(DEFAULT_DECK_IDS.map(id => [id, 1])),
+  facilities: { ...DEFAULT_FACILITIES },
+  activeBuffs: []
 };
 
 export let save: SaveState = JSON.parse(JSON.stringify(DEFAULT_SAVE));
@@ -89,7 +102,9 @@ export const uiFlags = {
   invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
   selectedInvId: null as string | null,
   selectedDeckSlot: 0,
+  cabinSubTab: 'hero' as 'hero' | 'deck',
   craftSubTab: 'gear' as 'gear' | 'units',
+  activeDrawer: null as FacilityId | null,
   nextStagePerk: null as string | null
 };
 
@@ -148,6 +163,12 @@ export function loadSave(): void {
     save.deck = DEFAULT_DECK_IDS.slice();
   }
   if (!save.stars || typeof save.stars !== 'object') save.stars = {};
+  if (!save.facilities || typeof save.facilities !== 'object') {
+    save.facilities = { ...DEFAULT_FACILITIES };
+  } else {
+    save.facilities = Object.assign({ ...DEFAULT_FACILITIES }, save.facilities);
+  }
+  if (!Array.isArray(save.activeBuffs)) save.activeBuffs = [];
 }
 
 export function persistSave(): void {
@@ -165,7 +186,9 @@ export function xpToNext(lv: number): number {
 export function getPlayerStats(): PlayerStats {
   const cls = CLASSES[save.classId] || CLASSES.striker;
   const lv = save.level || 1;
-  let maxHp = 95 + cls.bars.hp * 10 + (lv - 1) * 14;
+  const cabinLv = save.facilities?.cabin || 1;
+  const cabinHpBonus = cabinLv >= 3 ? 45 : cabinLv === 2 ? 20 : 0;
+  let maxHp = 95 + cls.bars.hp * 10 + (lv - 1) * 14 + cabinHpBonus;
   let atk = 8 + cls.bars.atk * 2 + (lv - 1) * 3;
   let def = 2 + cls.bars.def + (lv - 1);
   let mag = 4 + cls.bars.mag * 2 + (lv - 1) * 2;

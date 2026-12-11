@@ -321,6 +321,26 @@ export function startBattle(stageId: number): void {
     uiFlags.nextStagePerk = null;
   }
 
+  // Apply consumable buffs purchased from Camp Item Shop!
+  if (save.activeBuffs.length > 0) {
+    for (const bid of save.activeBuffs) {
+      if (bid === 'buff_cocoa') {
+        battle.skillGauge = Math.min(100, battle.skillGauge + 35);
+        battle.playerShield += 25;
+      } else if (bid === 'buff_haste') {
+        battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 8.0);
+      } else if (bid === 'buff_crit') {
+        battle.playerCrit = Math.min(90, battle.playerCrit + 15);
+      } else if (bid === 'buff_royal') {
+        battle.playerAtk = Math.round(battle.playerAtk * 1.2);
+        battle.playerShield += 40;
+        battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 10.0);
+      }
+    }
+    save.activeBuffs = [];
+    persistSave();
+  }
+
   clearStageSplatter();
   playBgm(sObj.id >= 4 ? 'boss' : 'battle');
   showScreen('battleScreen');
@@ -344,7 +364,10 @@ export function handleWin(sObj: StageDef): void {
   const hpPct = battle.playerHp / battle.playerMaxHp;
   const stars = hpPct > 0.65 ? 3 : hpPct > 0.3 ? 2 : 1;
   save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, stars);
-  save.coins += sObj.coins;
+  const gateLv = save.facilities?.gate || 1;
+  const gateMult = gateLv >= 3 ? 1.3 : gateLv === 2 ? 1.15 : 1.0;
+  const rewardCoins = Math.round(sObj.coins * gateMult);
+  save.coins += rewardCoins;
   save.gems += sObj.gems;
   save.xp += sObj.xp;
 
@@ -368,7 +391,7 @@ export function handleWin(sObj: StageDef): void {
     ).join('');
   }
   if (winTitle) winTitle.textContent = lvUp ? `LEVEL UP! LV.${save.level}` : `ชนะด่าน ${sObj.id}!`;
-  if (winRewards) winRewards.textContent = `+${sObj.coins} เหรียญ  •  +${sObj.gems} เพชร  •  +${sObj.xp} XP`;
+  if (winRewards) winRewards.textContent = `+${rewardCoins} เหรียญ  •  +${sObj.gems} เพชร  •  +${sObj.xp} XP`;
 
   uiFlags.nextStagePerk = null;
   if (winPerks) {
