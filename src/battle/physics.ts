@@ -261,8 +261,8 @@ export function spawnCanvasText(x: number, y: number, text: string, color = '#3d
     y: Math.max(44, y),
     text,
     color,
-    life: 1.45,
-    maxLife: 1.45
+    life: 1.9,
+    maxLife: 1.9
   });
 }
 
@@ -290,7 +290,7 @@ export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'
   el.style.left = onBoss ? `${50 + Math.random() * 14}%` : `${10 + Math.random() * 14}%`;
   el.style.top = `${26 + Math.random() * 16}%`;
   layer.appendChild(el);
-  setTimeout(() => el.remove(), variant === 'dmg-crit' ? 2300 : 1950);
+  setTimeout(() => el.remove(), variant === 'dmg-crit' ? 2700 : 2350);
 }
 
 export function canvasToAppPt(cx: number, cy: number): { x: number; y: number } {
@@ -583,7 +583,7 @@ export function tickEnemyBombTimers(): number {
           const pt = cellCenter(r, c);
           spawnParticles(pt.x, pt.y, '#cf7278', 18);
           spawnShockwave(pt.x, pt.y, phys.cellSize * 1.6, '#cf7278', 4);
-          spawnCanvasText(pt.x, pt.y, 'BOMB -18!', '#b53a46');
+          spawnCanvasText(pt.x, pt.y, '💣 -18', '#b53a46');
           phys.grid[r][c] = null;
           bombDmg += 18;
         }
@@ -626,7 +626,7 @@ function hitAdjacentObstacles(
         neighbor.cursed = false;
         neighbor.overcharged = true;
         spawnParticles(pt.x, pt.y, '#dfb96e', 12);
-        spawnCanvasText(pt.x, pt.y - 6, 'FREED +50%!', '#ba954a');
+        spawnCanvasText(pt.x, pt.y - 6, '✦ +50%', '#ba954a');
       } else if (neighbor.kind === 'enemy') {
         const dmgHit = isHeavyBlast ? 2 : 1;
         neighbor.hp = (neighbor.hp || 1) - dmgHit;
@@ -635,26 +635,26 @@ function hitAdjacentObstacles(
           if (neighbor.enemyType === 'ice') {
             battle.turnShield += 14;
             spawnParticles(pt.x, pt.y, '#83a8c2', 14);
-            spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#83a8c2', '#50799c', '+14 DEF', 720, 40);
+            spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#83a8c2', '#50799c', '🛡 +14', 720, 40);
           } else if (neighbor.enemyType === 'bomb') {
             const counterDmg = 45 + battle.playerAtk;
             battle.turnDmg += counterDmg;
             spawnParticles(pt.x, pt.y, '#e07b67', 20);
             spawnShockwave(pt.x, pt.y, phys.cellSize * 1.5, '#dfb96e', 4);
-            spawnCanvasText(pt.x, pt.y, `COUNTER +${counterDmg}!`, '#b55443');
-            spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#e07b67', '#b55443', `+${counterDmg} ATK`, 820, 30);
+            spawnCanvasText(pt.x, pt.y, `💥 +${counterDmg}`, '#b55443');
+            spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${counterDmg}`, 820, 30);
           } else if (neighbor.enemyType === 'armor') {
             save.coins += 18;
             const skAdd = Math.round(16 * CLASSES[save.classId].chargeMult);
             battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
             spawnParticles(pt.x, pt.y, '#a58fbc', 16);
-            spawnCanvasText(pt.x, pt.y, '+18G!', '#ba954a');
-            spawnFlyOrb(pt.x, pt.y, 'bSkillBarWrap', '#a58fbc', '#745e8c', `+${skAdd}% SKL`, 790, 50);
+            spawnCanvasText(pt.x, pt.y, '🪙 +18', '#ba954a');
+            spawnFlyOrb(pt.x, pt.y, 'bSkillBarWrap', '#a58fbc', '#745e8c', `⚡ +${skAdd}%`, 790, 50);
           }
         } else {
           // Cracked armor slime!
           spawnParticles(pt.x, pt.y, '#b6a7cc', 8);
-          spawnCanvasText(pt.x, pt.y, 'CRACK!', '#745e8c');
+          spawnCanvasText(pt.x, pt.y, '💢', '#745e8c');
         }
       }
     }
@@ -667,13 +667,14 @@ function hitAdjacentObstacles(
 function explodeStarBomb(sr: number, sc: number): [number, number][] {
   const cleared: [number, number][] = [];
   const pt = cellCenter(sr, sc);
+  SFX.iceShatter(4);
   SFX.boom();
   phys.hitStop = 0.06;
   phys.canvasShake = 11;
   triggerAppShake(true);
   spawnShockwave(pt.x, pt.y, phys.cellSize * 2.4, '#dfb96e', 6);
   spawnParticles(pt.x, pt.y, '#dfb96e', 26);
-  spawnCanvasText(pt.x, pt.y - 8, 'STAR NOVA!!', '#b55443');
+  spawnCanvasText(pt.x, pt.y - 8, '★ ★ ★', '#dfb96e');
 
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
@@ -701,15 +702,15 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
   const appPt = canvasToAppPt(pt.x, pt.y);
   spawnPixelSplatter(appPt.x, appPt.y, 4);
   spawnStageSplatter('boss', 2);
-  spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#dfb96e', '#ad8942', `+${novaDmg} NOVA`, 860, 0);
+  spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#dfb96e', '#ad8942', `★ +${novaDmg}`, 860, 0);
   return cleared;
 }
 
 /**
  * Scans the board for ANY triggered Crash Orb or Star Bomb detonation.
- * Executes one domino wave, then returns true if something exploded!
+ * Executes one ripple-outward ice-shatter wave from the impact point, then returns true if something exploded!
  */
-function executeOneDetonationWave(): boolean {
+async function executeOneDetonationWave(): Promise<boolean> {
   const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const { powerCells, barCells } = findPowerBlocks();
   const colorOfSlot = (sl: number) => getUnitColorGroup(getUnitById(getDeckUnitId(sl)));
@@ -804,18 +805,6 @@ function executeOneDetonationWave(): boolean {
     }
   }
 
-  // Compute epicenter for FX
-  let avgX = 0;
-  let avgY = 0;
-  for (const [r, c] of cluster) {
-    const pt = cellCenter(r, c);
-    avgX += pt.x;
-    avgY += pt.y;
-    phys.grid[r][c] = null;
-  }
-  avgX /= cluster.length;
-  avgY /= cluster.length;
-
   battle.turnCombo++;
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.combos++;
@@ -825,20 +814,60 @@ function executeOneDetonationWave(): boolean {
   const unitLv = save.unitLevels[unitId] || 1;
   const isGiant = powerCellCount >= 4 || cluster.length >= 4;
 
-  SFX.merge(Math.min(6, cluster.length), chain);
-  phys.canvasShake = Math.min(12, 3 + cluster.length * 1.4 + chain * 1.8);
-  if (isGiant || chain >= 2) phys.hitStop = 0.055;
-
+  // Group cells into concentric Manhattan distance rings from the Crash Orb impact point [trigger.r, trigger.c]
+  const ringMap = new Map<number, [number, number][]>();
+  let avgX = 0;
+  let avgY = 0;
   for (const [r, c] of cluster) {
     const pt = cellCenter(r, c);
-    spawnParticles(pt.x, pt.y, unit.bg, 8);
+    avgX += pt.x;
+    avgY += pt.y;
+    const dist = Math.abs(r - trigger.r) + Math.abs(c - trigger.c);
+    let ring = ringMap.get(dist);
+    if (!ring) {
+      ring = [];
+      ringMap.set(dist, ring);
+    }
+    ring.push([r, c]);
   }
-  spawnShockwave(avgX, avgY, phys.cellSize * (1.2 + cluster.length * 0.25), isGiant ? '#dfb96e' : unit.bg, isGiant ? 6 : 4);
+  avgX /= cluster.length;
+  avgY /= cluster.length;
+
+  const sortedDists = Array.from(ringMap.keys()).sort((a, b) => a - b);
+  const impactPt = cellCenter(trigger.r, trigger.c);
+  // Epic ripple-outward ice-shatter explosion starting from the exact impact point!
+  const ringDelayMs = sortedDists.length > 5 ? 56 : 74;
+  if (isGiant || chain >= 2) phys.hitStop = 0.045;
+  spawnShockwave(impactPt.x, impactPt.y, phys.cellSize * (1.4 + cluster.length * 0.22), '#e8f5ff', isGiant ? 6 : 4);
+
+  for (let ringIdx = 0; ringIdx < sortedDists.length; ringIdx++) {
+    const ringCells = ringMap.get(sortedDists[ringIdx])!;
+    SFX.iceShatter(ringIdx + Math.min(3, chain - 1));
+    phys.canvasShake = Math.min(12, 2.8 + ringIdx * 1.1 + cluster.length * 0.9 + chain * 1.4);
+
+    for (const [r, c] of ringCells) {
+      phys.grid[r][c] = null;
+      const pt = cellCenter(r, c);
+      spawnParticles(pt.x, pt.y, '#d6eeff', 6); // Crystalline ice shards
+      spawnParticles(pt.x, pt.y, unit.bg, 7);   // Unit color shards
+      spawnShockwave(pt.x, pt.y, phys.cellSize * 0.95, ringIdx === 0 ? '#dfb96e' : '#bfe3ff', 3);
+    }
+
+    if (ringIdx < sortedDists.length - 1) {
+      await sleep(ringDelayMs);
+    }
+  }
+
+  // Grand finale crystal chime + shockwave when a large fused block finishes shattering
+  SFX.merge(Math.min(6, cluster.length), chain);
+  if (isGiant || chain >= 2) {
+    spawnShockwave(avgX, avgY, phys.cellSize * (1.6 + cluster.length * 0.25), '#dfb96e', 6);
+  }
 
   if (chain >= 2) {
-    spawnCanvasText(avgX, avgY - 12, `DOMINO x${chain}!!`, '#b53a46');
+    spawnCanvasText(avgX, avgY - 12, `x${chain}!!`, '#b53a46');
   } else if (isGiant) {
-    spawnCanvasText(avgX, avgY - 10, `POWER CRASH x${cluster.length}!`, '#ba954a');
+    spawnCanvasText(avgX, avgY - 10, `x${cluster.length}!`, '#ba954a');
   }
 
   // Damage scaling: Unit Power * Bond Bonus * cluster size * Power Block / Fused Bar bonus * Overcharge bonus!
@@ -853,34 +882,34 @@ function executeOneDetonationWave(): boolean {
     case 'gold': {
       const goldGain = Math.round((unit.effectValue + (unitLv - 1) * 2) * scaleFactor);
       save.coins += goldGain;
-      spawnCanvasText(avgX, avgY + 12, `+${goldGain}G`, '#ba954a');
+      spawnCanvasText(avgX, avgY + 12, `🪙 +${goldGain}`, '#ba954a');
       break;
     }
     case 'heal': {
       const pct = ((unit.effectValue + (unitLv - 1) * 0.5) * scaleFactor) / 100;
       const hAmt = Math.round(battle.playerMaxHp * pct);
       battle.turnHeal += hAmt;
-      spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 60);
+      spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `♥ +${hAmt}`, 760, 60);
       break;
     }
     case 'crit': {
       const critGain = Math.round((unit.effectValue + (unitLv - 1) * 1.5) * scaleFactor);
       dmg = Math.round(dmg * 1.25);
       battle.turnCritBonus += critGain;
-      spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e6c67e', '#ba954a', `CRIT+${critGain}%`, 840, 70);
+      spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e6c67e', '#ba954a', `✦ +${critGain}%`, 840, 70);
       break;
     }
     case 'freeze': {
       battle.bossFrozen = true;
       battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 4.5);
       battle.bossChillTimer = Math.max(battle.bossChillTimer, 5.0);
-      spawnFlyOrb(avgX, avgY, 'bBossWrap', '#75a7cc', '#4d7b9e', 'FREEZE 4.5s!', 620, 80);
+      spawnFlyOrb(avgX, avgY, 'bBossWrap', '#75a7cc', '#4d7b9e', '❄', 620, 80);
       break;
     }
     case 'shield': {
       const shGain = Math.round((unit.effectValue + (unitLv - 1) * 3) * scaleFactor);
       battle.turnShield += shGain;
-      spawnFlyOrb(avgX, avgY, 'bTurnShieldWrap', '#75a7cc', '#4d7b9e', `+${shGain} DEF`, 700, 60);
+      spawnFlyOrb(avgX, avgY, 'bTurnShieldWrap', '#75a7cc', '#4d7b9e', `🛡 +${shGain}`, 700, 60);
       break;
     }
     case 'skill': {
@@ -903,8 +932,8 @@ function executeOneDetonationWave(): boolean {
   spawnPixelSplatter(appPt.x, appPt.y, Math.min(4, 1 + Math.floor(cluster.length / 2) + (chain >= 2 ? 1 : 0)));
   if (isGiant || chain >= 2) spawnStageSplatter('boss', Math.min(3, chain));
 
-  spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e07b67', '#b55443', `+${dmg} ATK`, 650, 0);
-  spawnFlyOrb(avgX, avgY, 'bSkillBarWrap', '#a68bc4', '#745b91', `+${skillGain}%`, 790, 90);
+  spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dmg}`, 650, 0);
+  spawnFlyOrb(avgX, avgY, 'bSkillBarWrap', '#a68bc4', '#745b91', `⚡ +${skillGain}%`, 790, 90);
 
   // Hit adjacent Enemy Obstacles & Cursed Locks!
   hitAdjacentObstacles(cluster, isGiant || chain >= 2);
@@ -927,14 +956,14 @@ function executeOneDetonationWave(): boolean {
       impactT: 0.9,
       tiltDir: 1
     };
-    spawnCanvasText(avgX, avgY + 14, '★ STAR BOMB!', '#dfb96e');
+    spawnCanvasText(avgX, avgY + 14, '★', '#dfb96e');
   }
 
   // Cleric passive: heal 8% on Domino Chain x3+
   if (chain >= 3 && save.classId === 'cleric') {
     const hAmt = Math.round(battle.playerMaxHp * 0.08);
     battle.turnHeal += hAmt;
-    spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 780, 140);
+    spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `♥ +${hAmt}`, 780, 140);
   }
 
   emitTutorialEvent('detonate');
@@ -969,7 +998,7 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   const row = getDropRow(clampedCol);
   if (row < 0) {
     SFX.lose();
-    spawnCanvasText(phys.cw / 2, phys.gridY + 20, 'COLUMN FULL!', '#b53a46');
+    spawnCanvasText(phys.cw / 2, phys.gridY + 20, 'FULL!', '#b53a46');
     return;
   }
 
@@ -1014,9 +1043,9 @@ export async function dropPieceInColumn(col: number): Promise<void> {
       spawnParticles(cx, cy, joined.isPower ? '#dfb96e' : sparkCol, joined.isPower ? 18 : 11);
       if (joined.isPower) {
         spawnShockwave(cx, cy, phys.cellSize * 1.5, '#dfb96e', 4);
-        spawnCanvasText(cx, cy - 8, `POWER BLOCK x${mult}!`, '#ba954a');
+        spawnCanvasText(cx, cy - 8, `x${mult}!`, '#ba954a');
       } else if (mult >= 2) {
-        spawnCanvasText(cx, cy - 6, `FUSE x${mult}!`, '#5a4c69');
+        spawnCanvasText(cx, cy - 6, `x${mult}`, '#5a4c69');
       }
       await sleep(120);
     }
@@ -1039,9 +1068,9 @@ export async function dropPieceInColumn(col: number): Promise<void> {
       await waitForFallToSettle(380);
       await sleep(70);
     }
-    const detonated = executeOneDetonationWave();
+    const detonated = await executeOneDetonationWave();
     if (!detonated) break;
-    await sleep(240);
+    await sleep(220);
   }
 
   if (!battle.active) return;

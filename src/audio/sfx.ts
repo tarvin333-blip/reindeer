@@ -215,14 +215,24 @@ export const SFX = {
     tone(180, 0.18, 'triangle', 0.06, 460);
     noiseBurst(0.16, 0.045, 2200, 'bandpass');
   },
+  iceShatter: (step = 0) => {
+    // Crisp crystalline ice crack + shimmering frost shard tinkle!
+    const base = 1850 + Math.min(step, 8) * 240;
+    noiseBurst(0.085, 0.11, 4200 + step * 200, 'highpass');
+    noiseBurst(0.06, 0.075, 2400, 'bandpass', 0.015);
+    tone(base, 0.09, 'sine', 0.065, base * 1.18);
+    tone(base * 1.48, 0.11, 'triangle', 0.045, base * 1.62, 0.018);
+    tone(base * 0.5, 0.07, 'triangle', 0.04, base * 0.35, 0.01);
+  },
   merge: (tier: number, combo: number) => {
     const idx = Math.min(PENTATONIC.length - 1, Math.max(0, combo - 1 + Math.floor(tier / 2)));
     const f = PENTATONIC[idx];
-    tone(f, 0.18, 'triangle', 0.11, f * 1.03);
-    tone(f * 1.5, 0.22, 'sine', 0.07, f * 1.52, 0.03);
-    tone(f * 2, 0.16, 'sine', 0.045, f * 2.04, 0.06);
-    tone(140 + combo * 18, 0.12, 'sine', 0.09, 65);
-    noiseBurst(0.09, 0.055, 2600, 'highpass');
+    // Shimmering ice shatter + ascending crystal chime!
+    noiseBurst(0.11, 0.09, 3800, 'highpass');
+    tone(f * 2, 0.14, 'sine', 0.06, f * 2.12);
+    tone(f, 0.2, 'triangle', 0.1, f * 1.03, 0.015);
+    tone(f * 1.5, 0.22, 'sine', 0.065, f * 1.52, 0.04);
+    tone(150 + combo * 16, 0.11, 'sine', 0.08, 68);
   },
   boom: () => {
     tone(125, 0.34, 'sine', 0.18, 34); // Heavy 808 sub drop

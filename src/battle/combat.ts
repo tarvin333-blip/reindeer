@@ -116,17 +116,17 @@ export async function runPlayerAction(): Promise<void> {
   stageEl?.classList.add('spotlight');
   resizeBattleCanvas();
 
-  // Beat 1: Support Buffs (Heal & Shield)
+  // Beat 1: Support Buffs (Heal & Shield) — clean symbol + color only!
   if (battle.turnHeal > 0 || battle.turnShield > 0) {
     if (battle.turnHeal > 0) {
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + battle.turnHeal);
       battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
-      spawnFloat(`+${battle.turnHeal} HP`, false, 'dmg-heal');
+      spawnFloat(`♥ +${battle.turnHeal}`, false, 'dmg-heal');
       SFX.orbArrive(780);
     }
     if (battle.turnShield > 0) {
       battle.playerShield += battle.turnShield;
-      spawnFloat(`+${battle.turnShield} DEF`, false, 'dmg-shield');
+      spawnFloat(`🛡 +${battle.turnShield}`, false, 'dmg-shield');
     }
     notifyHudUpdate();
     await sleep(560);
@@ -180,21 +180,22 @@ export async function runPlayerAction(): Promise<void> {
       }
       triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
-      spawnFloat(leftDmg > 0 ? `CRIT! -${leftDmg}` : 'SHIELD!', true, leftDmg > 0 ? 'dmg-crit' : 'dmg-shield');
+      // Pure glowing golden crit number + flash + sound (no wordy 'CRIT!' text!)
+      spawnFloat(leftDmg > 0 ? `-${leftDmg}!` : '🛡', true, leftDmg > 0 ? 'dmg-crit' : 'dmg-shield');
       spawnPixelSplatter(appW * 0.72, 130, 3);
       spawnStageSplatter('boss', 3);
     } else if (isHeavy) {
       SFX.boom();
       triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
-      spawnFloat(leftDmg > 0 ? `-${leftDmg}!` : 'SHIELD!', true, leftDmg > 0 ? (save.classId === 'frost' ? 'dmg-magic' : 'dmg-heavy') : 'dmg-shield');
+      spawnFloat(leftDmg > 0 ? `-${leftDmg}` : '🛡', true, leftDmg > 0 ? (save.classId === 'frost' ? 'dmg-magic' : 'dmg-heavy') : 'dmg-shield');
       spawnPixelSplatter(appW * 0.72, 130, 2);
       spawnStageSplatter('boss', 2);
     } else {
       SFX.hit(h);
       triggerAppShake(false);
       if (bWrap) bWrap.className = 'fighter-slot recoil-light';
-      spawnFloat(leftDmg > 0 ? `-${leftDmg}` : 'SHIELD!', true, leftDmg > 0 ? (save.classId === 'frost' ? 'dmg-magic' : 'dmg-normal') : 'dmg-shield');
+      spawnFloat(leftDmg > 0 ? `-${leftDmg}` : '🛡', true, leftDmg > 0 ? (save.classId === 'frost' ? 'dmg-magic' : 'dmg-normal') : 'dmg-shield');
       spawnStageSplatter('boss', 1);
     }
 
@@ -289,7 +290,7 @@ export async function runBossAction(): Promise<void> {
       spawnPixelSplatter(appW * 0.28, 130, intent.type === 'heavy' ? 3 : 2);
       spawnStageSplatter('hero', intent.type === 'heavy' ? 3 : 2);
     }
-    spawnFloat(left > 0 ? `-${left}` : 'BLOCK!', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
+    spawnFloat(left > 0 ? `-${left}` : '🛡', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
     notifyHudUpdate();
 
     await sleep(220);
@@ -313,14 +314,14 @@ export async function runBossAction(): Promise<void> {
   } else if (intent.type === 'heal') {
     SFX.orbArrive(780);
     battle.bossHp = Math.min(battle.bossMaxHp, battle.bossHp + intent.value);
-    spawnFloat(`+${intent.value} HP`, true, 'dmg-heal');
+    spawnFloat(`♥ +${intent.value}`, true, 'dmg-heal');
     notifyHudUpdate();
     await sleep(360);
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'shield') {
     SFX.craft();
     battle.bossShield += intent.value;
-    spawnFloat(`+${intent.value} DEF`, true, 'dmg-shield');
+    spawnFloat(`🛡 +${intent.value}`, true, 'dmg-shield');
     notifyHudUpdate();
     await sleep(360);
     if (bWrap) bWrap.className = 'fighter-slot';
@@ -329,9 +330,9 @@ export async function runBossAction(): Promise<void> {
     spawnTurnEnemyObstacles(battle.stageId, false);
     if (battle.stageId >= 2) {
       battle.playerSlowTimer = Math.max(battle.playerSlowTimer, 4.0);
-      spawnFloat('SLOW 4s!', false, 'dmg-shield');
+      spawnFloat('❄', false, 'dmg-shield');
     } else {
-      spawnFloat('OBSTACLES!', true, 'dmg-magic');
+      spawnFloat('⚠', true, 'dmg-magic');
     }
     notifyHudUpdate();
     await sleep(360);
