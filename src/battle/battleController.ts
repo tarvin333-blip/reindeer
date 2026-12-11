@@ -444,6 +444,8 @@ export function handleWin(sObj: StageDef): void {
   const hpPct = battle.playerHp / battle.playerMaxHp;
   const stars = hpPct > 0.65 ? 3 : hpPct > 0.3 ? 2 : 1;
   save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, stars);
+  if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
+  save.questStats.wins++;
   const gateLv = save.facilities?.gate || 1;
   const gateMult = gateLv >= 3 ? 1.3 : gateLv === 2 ? 1.15 : 1.0;
   const rewardCoins = Math.round(sObj.coins * gateMult);

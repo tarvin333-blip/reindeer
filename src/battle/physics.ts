@@ -1,6 +1,7 @@
 import { SFX } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
+import { getBondPowerMult } from '../data/tavernData';
 import { DEFAULT_DECK_IDS, getUnitById, getUnitPower } from '../data/units';
 import {
   drawCrashOrbTile,
@@ -793,6 +794,8 @@ function executeOneDetonationWave(): boolean {
   avgY /= cluster.length;
 
   battle.turnCombo++;
+  if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
+  save.questStats.combos++;
   const chain = battle.turnCombo;
   const unitId = getDeckUnitId(trigger.slotIdx);
   const unit = getUnitById(unitId);
@@ -815,9 +818,10 @@ function executeOneDetonationWave(): boolean {
     spawnCanvasText(avgX, avgY - 10, `POWER CRASH x${cluster.length}!`, '#ba954a');
   }
 
-  // Damage scaling: Unit Power * cluster size * Power Block / Fused Bar bonus * Overcharge bonus!
+  // Damage scaling: Unit Power * Bond Bonus * cluster size * Power Block / Fused Bar bonus * Overcharge bonus!
+  const bondMult = getBondPowerMult(save.unitBonds?.[unitId] || 0);
   const powerMult = 1 + powerCellCount * 0.22 + barCellCount * 0.1 + overchargedCount * 0.5;
-  let dmg = Math.round(getUnitPower(unit, unitLv) * cluster.length * 0.72 * powerMult) + battle.playerAtk;
+  let dmg = Math.round(getUnitPower(unit, unitLv) * bondMult * cluster.length * 0.72 * powerMult) + battle.playerAtk;
   let extraSkill = 0;
 
   // Apply unit's unique RPG skill scaled by cluster size!

@@ -1,10 +1,11 @@
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
-import { HAIR_STYLES, RACES, type RaceId } from '../data/racesAndClasses';
+import { HAIR_STYLES, RACES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { save } from '../state/saveStore';
 import { px, shadeHex } from './pixelPrimitives';
 
 export interface HeroRenderOptions {
   raceId?: RaceId;
+  classId?: ClassId;
   hairColor?: string;
   hairStyle?: number;
   trimColor?: string;
@@ -308,4 +309,22 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
   const rxHand = swing ? 18 : 17;
   px(c, lxHand, by + 2, skin, 2, 2);
   px(c, rxHand, swing ? by : by + 2, skin, 2, 2);
+
+  // 9) VANGUARD TOWER SHIELD (off-hand winter paladin shield!)
+  const activeClass = opts.classId || save.classId;
+  const isVanguard = !naked && (activeClass === 'vanguard' || outId === 'outfit_vanguard');
+  if (isVanguard) {
+    const shdX = swing ? 3 : 2;
+    const shdY = by + (swing ? -1 : 0);
+    // Golden outer rim
+    px(c, shdX, shdY, '#dfb96e', 6, 7);
+    px(c, shdX + 1, shdY + 7, '#ad8942', 4, 1);
+    px(c, shdX + 2, shdY + 8, '#ad8942', 2, 1);
+    // Steel-lavender inner plate
+    px(c, shdX + 1, shdY + 1, '#8b7da1', 4, 5);
+    px(c, shdX + 1, shdY + 1, '#c9b8db', 2, 3);
+    // Center frost-gold emblem cross
+    px(c, shdX + 2, shdY + 2, '#faecc2', 2, 3);
+    px(c, shdX + 1, shdY + 3, '#faecc2', 4, 1);
+  }
 }

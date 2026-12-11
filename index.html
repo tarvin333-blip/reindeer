@@ -213,6 +213,45 @@
           <div id="campDrawerBody" class="camp-drawer-body"></div>
         </div>
       </div>
+
+      <!-- PHASE D: TAVERN BOND EVENT STORY MODAL -->
+      <div id="bondEventModal" class="modal-bg">
+        <div class="px-panel modal-box" style="text-align:left;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="px-surface" style="padding:3px; background-color:var(--gold-l);">
+              <canvas id="bondEventCanvas" class="px ic-16-2x" width="16" height="16"></canvas>
+            </div>
+            <div id="bondEventTitle" style="font-size:12px; font-weight:700; color:var(--berry-d);">♥ BOND LEVEL UP!</div>
+          </div>
+          <div id="bondEventText" class="px-inset" style="padding:9px; font-size:11.5px; line-height:1.5; font-weight:600;"></div>
+          <button class="px-btn btn-sage" style="width:100%;" onclick="closeBondModal()">รับพลังสายสัมพันธ์ ♥</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 4B: PHASE C PIXEL-ART WINTER WORLD MAP
+         ============================================================ -->
+    <section id="worldMapScreen" class="screen">
+      <div class="px-panel lobby-top">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="px-btn" style="padding:4px 7px; font-size:10.5px;" onclick="showScreen('lobbyScreen')">
+            <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
+            <span>แคมป์</span>
+          </button>
+          <span class="px-font" style="font-size:8.5px; color:var(--ink);">WORLD MAP</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="wmCoins">180</span></span>
+          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="wmGems">3</span></span>
+        </div>
+      </div>
+
+      <div class="wm-viewport">
+        <canvas id="worldMapCanvas" class="px" width="215" height="192"></canvas>
+      </div>
+
+      <div id="wmStageCard" class="px-panel wm-stage-card"></div>
     </section>
 
     <!-- ============================================================
@@ -363,6 +402,7 @@
     <div id="cutinOverlay">
       <div id="cutinStrip" class="cutin-strip">
         <canvas id="cutinCanvas" class="px" width="180" height="74"></canvas>
+        <img id="cutinPortraitImg" class="cutin-portrait-img" alt="" />
         <div class="cutin-caption">
           <div id="cutinTitle" class="cutin-title">DASH RUSH!</div>
           <div id="cutinSub" class="cutin-sub">พลังคอมโบเรนเดียร์!</div>

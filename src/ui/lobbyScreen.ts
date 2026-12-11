@@ -7,6 +7,13 @@ import {
 import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
 import {
+  BOND_GIFTS,
+  BOND_THRESHOLDS,
+  getBondEventLine,
+  getBondLevel,
+  TAVERN_QUESTS
+} from '../data/tavernData';
+import {
   getUnitById,
   getUnitPower,
   getUnitUpgradeCost,
@@ -572,11 +579,178 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   `;
 }
 
+export function setTavernSubTab(sub: 'recruit' | 'quests' | 'bond'): void {
+  SFX.click();
+  uiFlags.tavernSubTab = sub;
+  renderLobby();
+}
+
+export function claimTavernQuest(questId: string): void {
+  const q = TAVERN_QUESTS.find(x => x.id === questId);
+  if (!q || save.claimedQuests.includes(questId)) return;
+  if (q.getProgress(save) < q.target) return;
+  save.claimedQuests.push(questId);
+  save.coins += q.rewardCoins;
+  save.gems += q.rewardGems;
+  SFX.win();
+  persistSave();
+  showToast(`รับรางวัลเควส +${q.rewardCoins}G และ +${q.rewardGems} เพชร!`);
+  renderLobby();
+}
+
+export function closeBondModal(): void {
+  SFX.click();
+  document.getElementById('bondEventModal')?.classList.remove('open');
+}
+
+export function giveBondGift(unitId: string, giftId: string): void {
+  const gift = BOND_GIFTS.find(g => g.id === giftId);
+  const u = getUnitById(unitId);
+  if (!gift || !u) return;
+  if (save.coins < gift.costCoins) {
+    showToast(`เหรียญไม่พอ (ต้องการ ${gift.costCoins}G)`);
+    return;
+  }
+  const prevXp = save.unitBonds[unitId] || 0;
+  const prevLv = getBondLevel(prevXp);
+  if (prevLv >= 5) {
+    showToast(`${u.name} ถึงระดับสายสัมพันธ์สูงสุด (LV.5) แล้ว!`);
+    return;
+  }
+  const tavernLv = save.facilities.tavern || 1;
+  const xpBonus = tavernLv >= 3 ? 1.4 : tavernLv === 2 ? 1.2 : 1.0;
+  const gain = Math.round(gift.bondXp * xpBonus);
+
+  save.coins -= gift.costCoins;
+  save.unitBonds[unitId] = prevXp + gain;
+  const newLv = getBondLevel(save.unitBonds[unitId]);
+  SFX.craft();
+  persistSave();
+  renderLobby();
+
+  if (newLv > prevLv) {
+    SFX.win();
+    const ev = getBondEventLine(u.name, newLv);
+    const titleEl = document.getElementById('bondEventTitle');
+    const textEl = document.getElementById('bondEventText');
+    const cv = document.getElementById('bondEventCanvas') as HTMLCanvasElement | null;
+    if (titleEl) titleEl.textContent = ev.title;
+    if (textEl) textEl.textContent = ev.text;
+    if (cv) {
+      const c = cv.getContext('2d')!;
+      c.imageSmoothingEnabled = false;
+      c.clearRect(0, 0, 16, 16);
+      c.drawImage(getUnitSprite16(u.id), 0, 0);
+    }
+    document.getElementById('bondEventModal')?.classList.add('open');
+  } else {
+    showToast(`มอบ ${gift.name} ให้ ${u.name} (+${gain} Bond XP) ♥`);
+  }
+}
+
 function renderTavernContent(container: HTMLElement, tavernLv: number): void {
+  const tab = uiFlags.tavernSubTab;
+  const claimableCount = TAVERN_QUESTS.filter(
+    q => !save.claimedQuests.includes(q.id) && q.getProgress(save) >= q.target
+  ).length;
+
+  const subTabs = `
+    <div class="inv-filter-row" style="margin-bottom:6px;">
+      <button class="inv-filter-btn ${tab === 'recruit' ? 'active' : ''}" onclick="setTavernSubTab('recruit')">รับสมัคร</button>
+      <button class="inv-filter-btn ${tab === 'quests' ? 'active' : ''}" onclick="setTavernSubTab('quests')">เควส${claimableCount > 0 ? ` (${claimableCount}!)` : ''}</button>
+      <button class="inv-filter-btn ${tab === 'bond' ? 'active' : ''}" onclick="setTavernSubTab('bond')">สานสัมพันธ์ ♥</button>
+    </div>
+  `;
+
+  if (tab === 'quests') {
+    container.innerHTML =
+      subTabs +
+      `<div style="display:flex; flex-direction:column; gap:6px;">
+        ${TAVERN_QUESTS.map(q => {
+          const prog = Math.min(q.target, q.getProgress(save));
+          const claimed = save.claimedQuests.includes(q.id);
+          const ready = !claimed && prog >= q.target;
+          const pct = Math.round((prog / q.target) * 100);
+          return `<div class="list-card" style="padding:6px 8px;">
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:11.5px; font-weight:700; color:${claimed ? 'var(--ink-muted)' : 'var(--ink)'};">${q.title}</div>
+              <div style="font-size:10px; color:var(--ink-muted);">${q.desc} (${prog}/${q.target})</div>
+              <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%; background-color:${claimed ? 'var(--sage)' : 'var(--gold)'};"></div></div>
+              <div style="font-size:9.5px; font-weight:700; color:var(--sage-d); margin-top:2px;">รางวัล: +${q.rewardCoins}G • +${q.rewardGems} เพชร</div>
+            </div>
+            ${
+              claimed
+                ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">DONE</span>`
+                : `<button class="px-btn ${ready ? 'btn-gold' : ''}" style="font-size:10px; padding:5px 8px; flex-shrink:0;" ${ready ? '' : 'disabled'} onclick="claimTavernQuest('${q.id}')">${ready ? 'รับรางวัล!' : `${prog}/${q.target}`}</button>`
+            }
+          </div>`;
+        }).join('')}
+      </div>`;
+    return;
+  }
+
+  if (tab === 'bond') {
+    const owned = UNITS.filter(u => save.unlockedUnits.includes(u.id));
+    const bonusTxt = tavernLv >= 3 ? 'บาร์ LV.3: โบนัส Bond XP +40%!' : tavernLv === 2 ? 'บาร์ LV.2: โบนัส Bond XP +20%!' : 'มอบของขวัญเพิ่มหัวใจ (+6% พลังต่อเลเวล!)';
+    container.innerHTML =
+      subTabs +
+      `<div class="px-inset" style="padding:5px 8px; font-size:10px; font-weight:700; color:var(--berry-d); margin-bottom:6px;">♥ ${bonusTxt}</div>` +
+      `<div style="display:flex; flex-direction:column; gap:6px;">
+        ${owned.map(u => {
+          const xp = save.unitBonds[u.id] || 0;
+          const blv = getBondLevel(xp);
+          const nextReq = blv < 5 ? BOND_THRESHOLDS[blv] : BOND_THRESHOLDS[4];
+          const prevReq = BOND_THRESHOLDS[blv - 1];
+          const pct = blv >= 5 ? 100 : Math.min(100, Math.round(((xp - prevReq) / Math.max(1, nextReq - prevReq)) * 100));
+          const hearts = '♥'.repeat(blv) + '♡'.repeat(5 - blv);
+          const powerBonusPct = (blv - 1) * 6;
+          return `<div class="list-card" style="flex-direction:column; align-items:stretch; gap:5px; padding:6px 8px;">
+            <div style="display:flex; align-items:center; gap:7px;">
+              <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+                <canvas id="bondU_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
+              </div>
+              <div style="flex:1; min-width:0;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:11px; font-weight:700;">${u.name} <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span></span>
+                  <span style="font-size:10px; color:var(--berry-d); font-weight:700;">${hearts}</span>
+                </div>
+                <div style="font-size:9.5px; color:var(--sage-d); font-weight:700;">Bond LV.${blv}${powerBonusPct > 0 ? ` • พลังถาวร +${powerBonusPct}%` : ''}</div>
+                <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%;"></div></div>
+              </div>
+            </div>
+            ${
+              blv >= 5
+                ? `<div style="font-size:9.5px; color:var(--berry-d); font-weight:700; text-align:center;">★ สายสัมพันธ์เต็ม LV.5 แล้ว! (+24% พลังต่อสู้ถาวร)</div>`
+                : `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px;">
+                    ${BOND_GIFTS.map(g => {
+                      const can = save.coins >= g.costCoins;
+                      return `<button class="px-btn" style="font-size:9px; padding:4px 3px;" ${can ? '' : 'disabled'} onclick="giveBondGift('${u.id}','${g.id}')">${g.name.slice(0, 8)}.. (${g.costCoins}G)</button>`;
+                    }).join('')}
+                  </div>`
+            }
+          </div>`;
+        }).join('')}
+      </div>`;
+
+    owned.forEach(u => {
+      const el = document.getElementById('bondU_' + u.id) as HTMLCanvasElement | null;
+      if (el) {
+        const c = el.getContext('2d')!;
+        c.imageSmoothingEnabled = false;
+        c.clearRect(0, 0, 16, 16);
+        c.drawImage(getUnitSprite16(u.id), 0, 0);
+      }
+    });
+    return;
+  }
+
+  // Default Tab: Recruit locked units
   const discountTxt = tavernLv >= 3 ? 'ลดค่ารับสมัคร 20%!' : tavernLv === 2 ? 'ลดค่ารับสมัคร 10%!' : 'รับสมัครยูนิตใหม่เข้าทีม';
   const unowned = UNITS.filter(u => !save.unlockedUnits.includes(u.id));
 
-  container.innerHTML = `
+  container.innerHTML =
+    subTabs +
+    `
     <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
       <span><b>บาร์เรนเดียร์:</b> ${discountTxt}</span>
       <span style="color:var(--lav-d); font-weight:700;">(${save.unlockedUnits.length}/20 ตัว)</span>
@@ -616,8 +790,12 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 function renderGateContent(container: HTMLElement, gateLv: number): void {
   const bonusPct = gateLv >= 3 ? 30 : gateLv === 2 ? 15 : 0;
   container.innerHTML = `
+    <button class="px-btn btn-sage" style="width:100%; font-size:12.5px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); openWorldMap()">
+      <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
+      <span>🗺️ เปิดแผนที่โลกหิมะ (WORLD MAP)</span>
+    </button>
     <div style="font-size:10.5px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
-      เลือกด่านออกเดินทาง${bonusPct > 0 ? ` (โบนัสเหรียญ +${bonusPct}%!)` : ''}
+      หรือเลือกด่านด่วนด้านล่าง${bonusPct > 0 ? ` (โบนัสเหรียญ +${bonusPct}%!)` : ''}
     </div>
     <div style="display:flex; flex-direction:column; gap:6px;">
       ${STAGES.map(s => {

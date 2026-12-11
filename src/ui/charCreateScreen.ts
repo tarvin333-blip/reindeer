@@ -134,6 +134,7 @@ export function renderClassSelect(): void {
   list.forEach(cls =>
     drawHero24(document.getElementById('csPrev_' + cls.id) as HTMLCanvasElement | null, {
       raceId: cls.raceId,
+      classId: cls.id,
       hairColor: ccDraft.hairColor,
       hairStyle: ccDraft.hairStyle,
       trimColor: ccDraft.trimColor,

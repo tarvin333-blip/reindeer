@@ -30,6 +30,9 @@ export interface SaveState {
   unitLevels: Record<string, number>; // unitId -> level (1..10)
   facilities: Record<FacilityId, number>; // 0 = locked, 1..3 = upgraded level
   activeBuffs: string[]; // Shop consumables queued for next battle
+  unitBonds: Record<string, number>; // unitId -> bond XP (Phase D)
+  claimedQuests: string[]; // claimed Tavern quest IDs (Phase D)
+  questStats: { wins: number; combos: number }; // tracked quest progress
 }
 
 export interface CharCreateDraft {
@@ -82,7 +85,10 @@ export const DEFAULT_SAVE: SaveState = {
   unlockedUnits: DEFAULT_DECK_IDS.slice(),
   unitLevels: Object.fromEntries(DEFAULT_DECK_IDS.map(id => [id, 1])),
   facilities: { ...DEFAULT_FACILITIES },
-  activeBuffs: []
+  activeBuffs: [],
+  unitBonds: {},
+  claimedQuests: [],
+  questStats: { wins: 0, combos: 0 }
 };
 
 export let save: SaveState = JSON.parse(JSON.stringify(DEFAULT_SAVE));
@@ -104,6 +110,7 @@ export const uiFlags = {
   selectedDeckSlot: 0,
   cabinSubTab: 'hero' as 'hero' | 'deck',
   craftSubTab: 'gear' as 'gear' | 'units',
+  tavernSubTab: 'recruit' as 'recruit' | 'quests' | 'bond',
   activeDrawer: null as FacilityId | null,
   nextStagePerk: null as string | null
 };
@@ -169,6 +176,9 @@ export function loadSave(): void {
     save.facilities = Object.assign({ ...DEFAULT_FACILITIES }, save.facilities);
   }
   if (!Array.isArray(save.activeBuffs)) save.activeBuffs = [];
+  if (!save.unitBonds || typeof save.unitBonds !== 'object') save.unitBonds = {};
+  if (!Array.isArray(save.claimedQuests)) save.claimedQuests = [];
+  if (!save.questStats || typeof save.questStats !== 'object') save.questStats = { wins: 0, combos: 0 };
 }
 
 export function persistSave(): void {

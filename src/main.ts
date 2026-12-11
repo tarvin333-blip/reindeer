@@ -34,9 +34,12 @@ import { initCampInputs, tickAndRenderCamp } from './camp/campScene';
 import {
   assignUnitToDeck,
   buyShopItem,
+  claimTavernQuest,
+  closeBondModal,
   closeFacilityDrawer,
   craftItem,
   equipItem,
+  giveBondGift,
   initCampDrawerBridge,
   initLobbyDragAndDrop,
   onInvPointerDown,
@@ -48,6 +51,7 @@ import {
   setCabinSubTab,
   setCraftSubTab,
   setInvFilter,
+  setTavernSubTab,
   unlockOrUpgradeFacility,
   unlockUnit,
   upgradeUnit,
@@ -63,6 +67,13 @@ import {
   skipIntro,
   startNewGameFlow
 } from './ui/titleScreen';
+import {
+  initWorldMapInputs,
+  openWorldMap,
+  renderWorldMapCard,
+  selectWorldNode,
+  tickAndRenderWorldMap
+} from './world/worldMapScene';
 
 Object.assign(window, {
   SFX,
@@ -85,9 +96,15 @@ Object.assign(window, {
   closeFacilityDrawer,
   setCabinSubTab,
   setCraftSubTab,
+  setTavernSubTab,
+  claimTavernQuest,
+  giveBondGift,
+  closeBondModal,
   unlockOrUpgradeFacility,
   buyShopItem,
   walkToFacility,
+  openWorldMap,
+  selectWorldNode,
   selectDeckSlot,
   assignUnitToDeck,
   unlockUnit,
@@ -114,6 +131,7 @@ registerScreenRenderer('titleScreen', renderTitleScreen);
 registerScreenRenderer('charCreateScreen', renderCharCreate);
 registerScreenRenderer('classSelectScreen', renderClassSelect);
 registerScreenRenderer('lobbyScreen', renderLobby);
+registerScreenRenderer('worldMapScreen', renderWorldMapCard);
 
 let lastT = 0;
 
@@ -138,6 +156,9 @@ function loop(ts: number): void {
       });
     }
   }
+  if (document.getElementById('worldMapScreen')?.classList.contains('active')) {
+    tickAndRenderWorldMap(dt, tSec);
+  }
 
   tickBattle(dt);
   updateAndDrawSplatter(dt);
@@ -149,6 +170,7 @@ function bootstrap(): void {
   drawStageBg();
   initCampInputs();
   initCampDrawerBridge();
+  initWorldMapInputs();
   initLobbyDragAndDrop();
   initBattleInputs();
   showScreen('titleScreen');

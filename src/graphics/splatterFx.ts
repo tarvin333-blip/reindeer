@@ -1,5 +1,6 @@
 import type { StageDef } from '../data/itemsAndStages';
-import { getCutInAssetPath, getLoadedSprite } from './assetLoader';
+import { save } from '../state/saveStore';
+import { getCutInAssetPath, getLoadedSprite, preloadSprite } from './assetLoader';
 import { drawBoss24 } from './bossAndUnitRenderer';
 import { drawHero24 } from './heroRenderer';
 import { sleep } from './pixelPrimitives';
@@ -306,32 +307,87 @@ export async function playCutIn({
   titleEl.textContent = title;
   subEl.textContent = sub;
 
-  const customCutIn = getLoadedSprite(getCutInAssetPath(theme));
-  if (customCutIn && who === 'hero') {
-    cx.drawImage(customCutIn, 0, 0, 180, 74);
-  } else {
-    cx.fillStyle = bgD; cx.fillRect(0, 0, 180, 74);
+  // Draw crisp dynamic anime speedlines on #cutinCanvas behind the over-frame portrait!
+  const drawSpeedlines = (frame: number) => {
+    cx.fillStyle = bgD;
+    cx.fillRect(0, 0, 180, 74);
     cx.fillStyle = bgM;
-    for (let y = 4; y < 70; y += 8) cx.fillRect(0, y, 180, 4);
-    cx.fillStyle = acc;
-    for (let i = 0; i < 14; i++) {
-      const sy = (i * 11) % 70, sw = 24 + (i * 17) % 60, sx = (i * 29) % 140;
-      cx.fillRect(sx, sy, sw, 2);
+    for (let y = 3; y < 72; y += 7) {
+      cx.fillRect(0, y, 180, 3);
     }
+    cx.fillStyle = acc;
+    for (let i = 0; i < 22; i++) {
+      const sy = (i * 13 + 2) % 70;
+      const sw = 28 + ((i * 19) % 68);
+      const sx = ((i * 37 + frame * (14 + (i % 5) * 4)) % 240) - 60;
+      cx.fillRect(sx, sy, sw, i % 3 === 0 ? 3 : 2);
+    }
+    // Bright energy streak lines
+    cx.fillStyle = '#faecc2';
+    for (let i = 0; i < 8; i++) {
+      const sy = (i * 19 + 5) % 68;
+      const sw = 18 + ((i * 23) % 44);
+      const sx = ((i * 53 + frame * 22) % 240) - 50;
+      cx.fillRect(sx, sy, sw, 1);
+    }
+  };
 
+  drawSpeedlines(0);
+
+  const portraitImg = document.getElementById('cutinPortraitImg') as HTMLImageElement | null;
+  const heroKey = ['striker', 'vanguard', 'frost', 'cleric'].includes(theme) ? theme : save.classId;
+  const cutinPath = getCutInAssetPath(heroKey);
+
+  if (who === 'hero' && portraitImg) {
+    // Load & display the over-frame anime Cut-In PNG facing RIGHT toward the enemy!
+    const loaded = getLoadedSprite(cutinPath) || (await preloadSprite(cutinPath));
+    if (loaded) {
+      portraitImg.src = cutinPath;
+      portraitImg.classList.remove('show');
+      void portraitImg.offsetWidth;
+      portraitImg.classList.add('show');
+    } else {
+      portraitImg.classList.remove('show');
+    }
+  } else {
+    portraitImg?.classList.remove('show');
+    // Boss Cut-In pixel portrait on right side facing left
     const tmp = document.createElement('canvas');
     tmp.width = 24;
     tmp.height = 24;
     if (who === 'boss') drawBoss24(tmp, stageObj, abStage, false);
     else drawHero24(tmp, { abStage, swing: isSkill });
-    cx.fillStyle = '#43394f'; cx.fillRect(102, 2, 74, 70);
-    cx.fillStyle = '#9eb2c0'; cx.fillRect(104, 4, 70, 66);
+    cx.fillStyle = '#43394f';
+    cx.fillRect(102, 2, 74, 70);
+    cx.fillStyle = '#9eb2c0';
+    cx.fillRect(104, 4, 70, 66);
     cx.drawImage(tmp, 103, 1, 72, 72);
   }
 
   ov.classList.remove('active');
   void strip.offsetWidth;
   ov.classList.add('active');
-  await sleep(1320);
+
+  // Animate speedlines continuously during the 1.38s cut-in!
+  let animFrame = 0;
+  const speedTimer = setInterval(() => {
+    animFrame++;
+    drawSpeedlines(animFrame);
+    if (who === 'boss') {
+      const tmp = document.createElement('canvas');
+      tmp.width = 24;
+      tmp.height = 24;
+      drawBoss24(tmp, stageObj, abStage, false);
+      cx.fillStyle = '#43394f';
+      cx.fillRect(102, 2, 74, 70);
+      cx.fillStyle = '#9eb2c0';
+      cx.fillRect(104, 4, 70, 66);
+      cx.drawImage(tmp, 103, 1, 72, 72);
+    }
+  }, 45);
+
+  await sleep(1380);
+  clearInterval(speedTimer);
   ov.classList.remove('active');
+  portraitImg?.classList.remove('show');
 }
