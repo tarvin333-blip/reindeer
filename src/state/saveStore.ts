@@ -1,0 +1,165 @@
+import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
+import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
+import { ITEMS } from '../data/itemsAndStages';
+import type { UnitStyleKey } from '../data/units';
+
+export interface SaveState {
+  hasSave: boolean;
+  name: string;
+  raceId: RaceId;
+  hairColor: string;
+  hairStyle: number;
+  trimColor: string;
+  classId: ClassId;
+  level: number;
+  xp: number;
+  coins: number;
+  gems: number;
+  muted: boolean;
+  seenTutorial: boolean;
+  equipped: {
+    head: string;
+    outfit: string;
+    weapon: string;
+  };
+  inventory: string[];
+  stars: Record<number, number>;
+  deck: UnitStyleKey[];
+}
+
+export interface CharCreateDraft {
+  name: string;
+  raceId: RaceId;
+  hairColor: string;
+  hairStyle: number;
+  trimColor: string;
+  classId: ClassId;
+}
+
+export interface PlayerStats {
+  maxHp: number;
+  atk: number;
+  def: number;
+  mag: number;
+  crit: number;
+  critMult: number;
+}
+
+export const SAVE_KEY = 'xmas_merge_rpg_cozy_v3';
+
+export const DEFAULT_SAVE: SaveState = {
+  hasSave: false,
+  name: 'โนเอล',
+  raceId: 'reindeer_m',
+  hairColor: HAIR_COLORS[0],
+  hairStyle: 0,
+  trimColor: TRIM_COLORS[0],
+  classId: 'striker',
+  level: 1,
+  xp: 0,
+  coins: 160,
+  gems: 3,
+  muted: false,
+  seenTutorial: false,
+  equipped: { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
+  inventory: ['head_beanie', 'outfit_striker', 'wpn_sword'],
+  stars: {},
+  deck: ['boys', 'girls', 'mascots', 'girls', 'mascots', 'boys']
+};
+
+export let save: SaveState = JSON.parse(JSON.stringify(DEFAULT_SAVE));
+
+export const ccDraft: CharCreateDraft = {
+  name: 'โนเอล',
+  raceId: 'reindeer_m',
+  hairColor: HAIR_COLORS[0],
+  hairStyle: 0,
+  trimColor: TRIM_COLORS[0],
+  classId: 'striker'
+};
+
+export const uiFlags = {
+  isRecustomize: false,
+  lobbyAbPreview: 0,
+  invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
+  selectedInvId: null as string | null,
+  nextStagePerk: null as string | null
+};
+
+export function setSave(next: SaveState): void {
+  save = next;
+}
+
+export function setCcDraft(next: CharCreateDraft): void {
+  Object.assign(ccDraft, next);
+}
+
+export function loadSave(): void {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      save = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SAVE)), parsed);
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  if (!CLASSES[save.classId]) save.classId = 'striker';
+  if (typeof save.hairStyle !== 'number' || save.hairStyle < 0 || save.hairStyle > 3) save.hairStyle = 0;
+
+  const starter = CLASSES[save.classId].starter;
+  if (!save.equipped || typeof save.equipped !== 'object') {
+    save.equipped = { head: starter.head, outfit: starter.outfit, weapon: starter.weapon };
+  } else {
+    (['head', 'outfit', 'weapon'] as const).forEach(sl => {
+      if (!ITEMS[save.equipped[sl]]) save.equipped[sl] = starter[sl];
+    });
+  }
+
+  if (!Array.isArray(save.inventory)) save.inventory = [];
+  save.inventory = save.inventory.filter(id => !!ITEMS[id]);
+  (['head', 'outfit', 'weapon'] as const).forEach(sl => {
+    if (!save.inventory.includes(save.equipped[sl])) save.inventory.push(save.equipped[sl]);
+  });
+
+  if (!Array.isArray(save.deck) || save.deck.length !== 6) {
+    save.deck = DEFAULT_SAVE.deck.slice();
+  }
+  if (!save.stars || typeof save.stars !== 'object') save.stars = {};
+}
+
+export function persistSave(): void {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function xpToNext(lv: number): number {
+  return 60 + (lv - 1) * 45;
+}
+
+export function getPlayerStats(): PlayerStats {
+  const cls = CLASSES[save.classId] || CLASSES.striker;
+  const lv = save.level || 1;
+  let maxHp = 95 + cls.bars.hp * 10 + (lv - 1) * 14;
+  let atk = 8 + cls.bars.atk * 2 + (lv - 1) * 3;
+  let def = 2 + cls.bars.def + (lv - 1);
+  let mag = 4 + cls.bars.mag * 2 + (lv - 1) * 2;
+  let crit = cls.baseCrit;
+
+  (['head', 'outfit', 'weapon'] as const).forEach(sl => {
+    const it = ITEMS[save.equipped[sl]];
+    if (it) {
+      maxHp += it.hp || 0;
+      atk += it.atk || 0;
+      def += it.def || 0;
+      mag += it.mag || 0;
+      crit += it.crit || 0;
+    }
+  });
+
+  return { maxHp, atk, def, mag, crit: Math.min(85, crit), critMult: cls.critMult };
+}

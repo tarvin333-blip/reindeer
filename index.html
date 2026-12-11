@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>XMAS MERGE RPG — Cozy Pastel Pixel Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel:wght@700;800&family=Press+Start+2P&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <!-- ============================================================
+         SCREEN 1: CINEMATIC TITLE SCREEN
+         ============================================================ -->
+    <section id="titleScreen" class="screen active" onclick="handleTitleTap(event)">
+      <canvas id="titleBgCanvas" class="px" width="180" height="320"></canvas>
+
+      <button id="introSkipBtn" class="px-btn px-font intro-skip-btn" onclick="skipIntro(event)">SKIP &gt;&gt;</button>
+
+      <div id="ffLogoWrap" class="ff-logo-wrap">
+        <div class="ff-emblem-box">
+          <canvas id="ffEmblemCanvas" class="px" width="120" height="56"></canvas>
+        </div>
+        <div class="ff-title-text">XMAS MERGE RPG</div>
+        <div class="ff-divider">
+          <div class="ff-div-tip"></div>
+          <div class="ff-div-line"></div>
+          <div class="ff-div-tip"></div>
+        </div>
+        <div class="ff-sub-text">WINTER CHRONICLES</div>
+        <div class="ff-sub-th">ศึกกวางเรนเดียร์พาสเทล</div>
+      </div>
+
+      <div id="titleMenuPanel" class="px-panel title-menu-wrap" onclick="event.stopPropagation()">
+        <button id="btnContinue" class="px-btn btn-sage" style="display:none; flex-direction:column; gap:3px; padding:9px;" onclick="continueGame()">
+          <span style="display:flex; align-items:center; gap:6px; font-size:13.5px;">
+            <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
+            <span>เล่นต่อ (CONTINUE)</span>
+          </span>
+          <span id="continueSub" style="font-size:10.5px;"></span>
+        </button>
+        <button class="px-btn btn-gold" style="font-size:13.5px; padding:9px;" onclick="startNewGameFlow()">
+          <canvas class="px ic-12-1x" data-icon="sparkles" width="12" height="12"></canvas>
+          <span>เริ่มเกมใหม่ (NEW GAME)</span>
+        </button>
+        <div class="title-util-row">
+          <button id="titleSoundBtn" class="px-btn" style="font-size:11px; padding:7px 6px;" onclick="toggleMute()">
+            <canvas id="titleSoundIco" class="px ic-12-1x" data-icon="sound_on" width="12" height="12"></canvas>
+            <span id="titleSoundTxt">เสียง: เปิด</span>
+          </button>
+          <button class="px-btn btn-frost" style="font-size:11px; padding:7px 6px;" onclick="replayIntro()">
+            <canvas class="px ic-12-1x" data-icon="replay" width="12" height="12"></canvas>
+            <span>ดูอินโทรซ้ำ</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 2: CHARACTER CREATION
+         ============================================================ -->
+    <section id="charCreateScreen" class="screen">
+      <div class="px-panel top-header">
+        <span class="px-font" style="font-size:9px;">STEP 1/2: AVATAR</span>
+        <span style="font-size:12px; font-weight:700; color:var(--ink-muted);">สร้างตัวละคร</span>
+      </div>
+
+      <div class="px-panel cc-body">
+        <div class="cc-preview-row">
+          <div class="cc-pedestal">
+            <canvas id="ccPreviewCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
+            <span class="px-font" style="font-size:7px; color:var(--hi); background:var(--ink); padding:2px 4px; margin-top:2px;">16x16 BASE</span>
+          </div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
+            <div>
+              <div style="font-size:11px; font-weight:700; margin-bottom:2px;">ชื่อฮีโร่</div>
+              <input id="heroNameInput" class="px-input" maxlength="12" value="โนเอล" />
+            </div>
+            <div>
+              <div style="font-size:10.5px; font-weight:700;">สีผม</div>
+              <div id="hairSwatches" class="swatch-row"></div>
+            </div>
+            <div>
+              <div style="font-size:10.5px; font-weight:700;">สีขอบชุด</div>
+              <div id="trimSwatches" class="swatch-row"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:11px; font-weight:700; margin-bottom:4px;">เลือกทรงผม (เฉพาะเผ่าและเพศ)</div>
+          <div id="hairStyleGrid" class="hair-grid"></div>
+        </div>
+
+        <div>
+          <div style="font-size:11px; font-weight:700; margin-bottom:5px;">เลือกเผ่าพันธุ์ & สไตล์</div>
+          <div id="raceGrid" class="race-grid"></div>
+        </div>
+
+        <div id="ccDescBox" class="px-inset" style="padding:7px 9px; font-size:11.5px; font-weight:600; color:var(--ink);"></div>
+      </div>
+
+      <div class="bottom-bar">
+        <button class="px-btn" style="flex:0 0 104px;" onclick="ccGoBack()">
+          <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
+          <span>ย้อนกลับ</span>
+        </button>
+        <button id="btnCcNext" class="px-btn btn-sage" style="flex:1; font-size:13.5px;" onclick="goClassSelect()">
+          <span id="btnCcNextTxt">ถัดไป: เลือกคลาส</span>
+          <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
+        </button>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 3: CLASS SELECTION (COZY PASTEL LODGE)
+         ============================================================ -->
+    <section id="classSelectScreen" class="screen">
+      <div class="px-panel top-header">
+        <span class="px-font" style="font-size:9px;">STEP 2/2: CLASS</span>
+        <span style="font-size:11.5px; font-weight:700; color:var(--berry-d);">เลือกอาชีพถาวร (เปลี่ยนทีหลังไม่ได้)</span>
+      </div>
+
+      <div class="lodge-banner">
+        <canvas id="lodgeCanvas" class="px" width="215" height="46"></canvas>
+        <div class="px-font lodge-label">WINTER LODGE</div>
+      </div>
+
+      <div id="classGrid" class="class-grid"></div>
+
+      <div class="px-panel class-detail">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span id="csName" style="font-size:13.5px; font-weight:700;"></span>
+            <span id="csTag" class="px-font" style="font-size:7.5px; color:var(--berry-d);"></span>
+          </div>
+          <div id="csBars"></div>
+        </div>
+        <div id="csSkills" class="px-inset" style="padding:7px 9px; font-size:11px; line-height:1.45;"></div>
+      </div>
+
+      <div class="bottom-bar">
+        <button class="px-btn" style="flex:0 0 104px;" onclick="SFX.click(); showScreen('charCreateScreen')">
+          <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
+          <span>ย้อนกลับ</span>
+        </button>
+        <button class="px-btn btn-sage" style="flex:1; font-size:13.5px;" onclick="confirmClassAndEnterLobby()">
+          <canvas class="px ic-12-1x" data-icon="check" width="12" height="12"></canvas>
+          <span>ยืนยันเข้าแคมป์</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 4: LOBBY HUB (COZY CAMP)
+         ============================================================ -->
+    <section id="lobbyScreen" class="screen">
+      <div class="px-panel lobby-top">
+        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+          <div class="px-surface" style="padding:1px; background-color:var(--stage-slate);">
+            <canvas id="lobbyMiniCanvas" class="px sp-24-2x" width="24" height="24"></canvas>
+          </div>
+          <div style="min-width:0;">
+            <div id="lbName" style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">โนเอล</div>
+            <div id="lbSub" class="px-font" style="font-size:7px; color:var(--ink-muted);">LV.1 STRIKER</div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">160</span></span>
+          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="lbGems">3</span></span>
+          <button class="px-btn" style="padding:5px;" onclick="toggleMute()">
+            <canvas id="lobbySoundIco" class="px ic-12-1x" data-icon="sound_on" width="12" height="12"></canvas>
+          </button>
+        </div>
+      </div>
+
+      <div class="folder-tabs">
+        <button id="tabHero" class="folder-tab active" onclick="switchLobbyTab('Hero')">
+          <canvas class="px ic-12-1x" data-icon="hero" width="12" height="12"></canvas><span>HERO</span>
+        </button>
+        <button id="tabDungeon" class="folder-tab" onclick="switchLobbyTab('Dungeon')">
+          <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas><span>STAGE</span>
+        </button>
+        <button id="tabCraft" class="folder-tab" onclick="switchLobbyTab('Craft')">
+          <canvas class="px ic-12-1x" data-icon="craft" width="12" height="12"></canvas><span>CRAFT</span>
+        </button>
+        <button id="tabDeck" class="folder-tab" onclick="switchLobbyTab('Deck')">
+          <canvas class="px ic-12-1x" data-icon="deer" width="12" height="12"></canvas><span>DECK</span>
+        </button>
+      </div>
+
+      <div class="px-panel lobby-body">
+        <!-- TAB 1: HERO & EQUIPMENT -->
+        <div id="paneHero" class="tab-pane active">
+          <div class="hero-top">
+            <div class="hero-box">
+              <canvas id="lobbyHeroCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
+              <div style="font-size:8.5px; font-weight:700; color:var(--hi); background:var(--ink); padding:1px 4px;">ARMOR BREAK</div>
+              <div class="ab-row">
+                <button id="abBtn0" class="ab-btn active" onclick="setAbPreview(0)">1</button>
+                <button id="abBtn1" class="ab-btn" onclick="setAbPreview(1)">2</button>
+                <button id="abBtn2" class="ab-btn" onclick="setAbPreview(2)">3</button>
+              </div>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; min-width:0;">
+              <div>
+                <div id="sheetTitle" style="font-size:12px; font-weight:700;"></div>
+                <div id="sheetXp" style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;"></div>
+                <div id="lobbyBars"></div>
+              </div>
+              <div style="display:flex; gap:4px; margin-top:4px;">
+                <button class="px-btn" style="flex:1; font-size:10.5px; padding:5px 6px;" onclick="openRecustomize()">ปรับแต่งหน้าตา/ชื่อ</button>
+                <span class="px-inset" style="font-size:9.5px; font-weight:700; padding:4px 6px; color:var(--ink-muted); display:inline-flex; align-items:center;">ล็อกคลาส</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <span style="font-size:10.5px; font-weight:700;">อุปกรณ์สวมใส่ (3 ช่องหลัก)</span>
+              <span style="font-size:9.5px; font-weight:700; color:var(--berry-d);">ลากไอเทมมาวางใส่ช่องได้!</span>
+            </div>
+            <div id="equip3Grid" class="equip-3-grid"></div>
+          </div>
+
+          <div>
+            <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">กระเป๋าอุปกรณ์ (แยกหมวด • ลากหรือแตะใส่)</div>
+            <div class="inv-filter-row">
+              <button id="flt_all" class="inv-filter-btn active" onclick="setInvFilter('all')">ทั้งหมด</button>
+              <button id="flt_head" class="inv-filter-btn" onclick="setInvFilter('head')">หัว (หมวก)</button>
+              <button id="flt_weapon" class="inv-filter-btn" onclick="setInvFilter('weapon')">มือ (อาวุธ)</button>
+              <button id="flt_outfit" class="inv-filter-btn" onclick="setInvFilter('outfit')">ตัว (ชุด)</button>
+            </div>
+            <div id="invGrid" class="inv-grid"></div>
+            <div id="invInfo" class="px-inset" style="margin-top:5px; padding:6px 8px; font-size:10.5px; display:flex; justify-content:space-between; align-items:center; gap:6px;"></div>
+          </div>
+
+          <button class="px-btn btn-sage" style="width:100%; font-size:13px; margin-top:auto;" onclick="switchLobbyTab('Dungeon')">
+            <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas>
+            <span>ไปเลือกด่านต่อสู้ (DUNGEON)</span>
+          </button>
+        </div>
+
+        <!-- TAB 2: DUNGEON -->
+        <div id="paneDungeon" class="tab-pane">
+          <div style="font-size:11px; font-weight:700; color:var(--ink-muted);">เลือกด่านเพื่อฟาร์มเหรียญ เพชร และ XP</div>
+          <div id="dungeonList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <!-- TAB 3: CRAFT -->
+        <div id="paneCraft" class="tab-pane">
+          <div style="font-size:11px; font-weight:700; color:var(--ink-muted);">คราฟต์อุปกรณ์พาสเทล (เปลี่ยนลุคอวาตาร์ทันที!)</div>
+          <div id="craftList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <!-- TAB 4: DECK -->
+        <div id="paneDeck" class="tab-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
+            <span style="font-size:11px; font-weight:700; color:var(--ink-muted);">จัดเซ็ตยูนิต 6 ขั้น</span>
+            <div style="display:flex; gap:3px;">
+              <button class="deck-btn" onclick="applyDeckPreset('boys')">ชายล้วน</button>
+              <button class="deck-btn" onclick="applyDeckPreset('girls')">หญิงล้วน</button>
+              <button class="deck-btn" onclick="applyDeckPreset('mascots')">มาสคอต</button>
+              <button class="deck-btn" onclick="applyDeckPreset('mixed')">ผสม</button>
+            </div>
+          </div>
+          <div id="deckList" style="display:flex; flex-direction:column; gap:5px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 5: BATTLE SCREEN
+         ============================================================ -->
+    <section id="battleScreen" class="screen">
+      <div id="battleStage" class="battle-stage">
+        <canvas id="stageBgCanvas" class="px" width="215" height="110"></canvas>
+        <div class="battle-hud-row">
+          <div class="fighter-hud">
+            <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:700;">
+              <span id="bPlayerName">โนเอล</span>
+              <span id="bPlayerHpTxt" class="px-font" style="font-size:7px;">150</span>
+            </div>
+            <div id="bPlayerHpSegs" class="hp-seg-track"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div id="bPlayerAbPips" class="ab-pips"></div>
+              <span id="bPlayerShield" style="font-size:9px; font-weight:700; color:var(--frost-d);"></span>
+            </div>
+          </div>
+
+          <div class="fighter-hud" style="text-align:right;">
+            <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:700;">
+              <span id="bBossHpTxt" class="px-font" style="font-size:7px;">220</span>
+              <span id="bBossName" style="color:var(--berry-d); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">BOSS</span>
+            </div>
+            <div id="bBossHpSegs" class="hp-seg-track"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span id="bBossIntent" style="font-size:9px; font-weight:700; color:var(--berry-d);">ATK 16</span>
+              <div id="bBossAbPips" class="ab-pips"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fighters-row">
+          <div id="bPlayerWrap" class="fighter-slot">
+            <div id="bPlayerBubble" class="speech-bub"></div>
+            <canvas id="bPlayerCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
+          </div>
+          <div id="bBossWrap" class="fighter-slot">
+            <div id="bBossBubble" class="speech-bub"></div>
+            <canvas id="bBossCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
+          </div>
+        </div>
+
+        <div id="cutinBanner" class="px-font cutin-banner">BATTLE PHASE!</div>
+        <div id="critFlash" class="crit-flash"></div>
+        <div id="battleFxLayer" class="fx-layer"></div>
+      </div>
+
+      <div class="px-panel turn-strip">
+        <div>
+          <div id="bDropsLbl" style="font-size:9.5px; font-weight:700;">DROPS 4/4</div>
+          <div id="bDropOrbs" class="drop-orbs"></div>
+        </div>
+        <div style="display:flex; gap:4px; font-size:10.5px; font-weight:700; align-items:center; flex-wrap:wrap; justify-content:center;">
+          <span id="bTurnDmgWrap" class="hud-stat-pill" style="color:#c95d49;">
+            <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas><span id="bTurnDmg">0</span>
+          </span>
+          <span id="bTurnHealWrap" class="hud-stat-pill" style="color:#4d8565;">
+            <canvas class="px ic-12-1x" data-icon="heart" width="12" height="12"></canvas><span id="bTurnHeal">0</span>
+          </span>
+          <span id="bTurnShieldWrap" class="hud-stat-pill" style="color:#4d7b9e;">
+            <canvas class="px ic-12-1x" data-icon="shield" width="12" height="12"></canvas><span id="bTurnShield">0</span>
+          </span>
+          <span id="bTurnCombo" class="px-font" style="font-size:7.5px; color:var(--gold-d);">x1.0</span>
+        </div>
+        <button id="btnAttackNow" class="px-btn btn-berry" style="padding:5px 8px; font-size:10.5px;" onclick="triggerAttackEarly()" disabled>ATTACK</button>
+      </div>
+
+      <div id="iceArena" class="ice-arena">
+        <canvas id="gameCanvas"></canvas>
+        <div id="dimVeil" class="dim-veil">
+          <div class="px-panel px-font" style="padding:8px 12px; font-size:9px;">COMBAT PHASE</div>
+        </div>
+        <div id="guideTip" class="px-panel guide-tip">
+          แตะลากแล้วปล่อยเพื่อหย่อนยูนิต (4 ลูก/เทิร์น)<br/>
+          <span style="font-size:10.5px; color:var(--berry-d);">สังเกตสีลูกพลังที่ลอยเข้าเกจ: ส้ม=โจมตี • เขียว=ฮีล • ฟ้า=โล่ • ม่วง=สกิล</span>
+        </div>
+      </div>
+
+      <div class="px-panel battle-bottom">
+        <div class="next-box">
+          <span class="px-font" style="font-size:6px;">NEXT</span>
+          <canvas id="nextCanvas" width="32" height="32"></canvas>
+        </div>
+        <div id="bSkillBarWrap" style="flex:1; min-width:0; transition:transform 0.14s steps(2);">
+          <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:700;">
+            <span id="bSkillName">Dash Rush</span>
+            <span id="bSkillPct" class="px-font" style="font-size:8px;">35%</span>
+          </div>
+          <div class="px-inset" style="height:10px; padding:1px; margin-top:2px;">
+            <div id="bSkillFill" style="height:100%; width:35%; background-color:var(--lav);"></div>
+          </div>
+        </div>
+        <button id="btnClassSkill" class="px-btn btn-gold" style="padding:6px 8px; font-size:11px;" onclick="useClassSkill()" disabled>
+          <canvas class="px ic-12-1x" data-icon="bolt" width="12" height="12"></canvas>
+          <span>SKILL</span>
+        </button>
+        <button class="px-btn" style="padding:6px 8px; font-size:11px;" onclick="retreatToLobby()">CAMP</button>
+      </div>
+    </section>
+
+    <!-- WIN MODAL -->
+    <div id="winModal" class="modal-bg">
+      <div class="px-panel modal-box">
+        <div id="winStars" style="display:flex; justify-content:center; gap:8px;"></div>
+        <div id="winTitle" class="px-font" style="font-size:12px; color:var(--sage-d);">VICTORY!</div>
+        <div id="winRewards" class="px-inset" style="padding:7px; font-size:11.5px; font-weight:700;"></div>
+        <div style="text-align:left;">
+          <div style="font-size:10.5px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">เลือกบัฟพิเศษสำหรับด่านถัดไป (Roguelike):</div>
+          <div id="winPerks" style="display:flex; flex-direction:column; gap:5px;"></div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="px-btn" style="flex:1;" onclick="winGoLobby()">กลับแคมป์</button>
+          <button id="btnWinNext" class="px-btn btn-sage" style="flex:1;" onclick="winNext()">ด่านถัดไป</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOSE MODAL -->
+    <div id="loseModal" class="modal-bg">
+      <div class="px-panel modal-box">
+        <div style="display:flex; justify-content:center;">
+          <canvas class="px ic-12-2x" data-icon="skull" width="12" height="12"></canvas>
+        </div>
+        <div class="px-font" style="font-size:12px; color:var(--berry-d);">TRY AGAIN</div>
+        <div id="loseReason" class="px-inset" style="padding:8px; font-size:12px; font-weight:700;"></div>
+        <div style="display:flex; gap:6px;">
+          <button class="px-btn" style="flex:1;" onclick="winGoLobby()">กลับแคมป์</button>
+          <button class="px-btn btn-berry" style="flex:1;" onclick="loseRestart()">ลองอีกครั้ง</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="flyFxLayer"></div>
+    <canvas id="splatterCanvas" class="px" width="144" height="260"></canvas>
+    <div id="cutinOverlay">
+      <div id="cutinStrip" class="cutin-strip">
+        <canvas id="cutinCanvas" class="px" width="180" height="74"></canvas>
+        <div class="cutin-caption">
+          <div id="cutinTitle" class="cutin-title">DASH RUSH!</div>
+          <div id="cutinSub" class="cutin-sub">พลังคอมโบเรนเดียร์!</div>
+        </div>
+      </div>
+    </div>
+    <div id="dragGhost"><canvas id="dragGhostCanvas" class="px ic-16-2x" width="16" height="16"></canvas></div>
+    <div id="toast"></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

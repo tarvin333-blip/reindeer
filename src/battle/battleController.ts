@@ -1,0 +1,329 @@
+import { ensureAudio, SFX } from '../audio/sfx';
+import { PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
+import { CLASSES } from '../data/racesAndClasses';
+import { drawBoss24, drawUnitToken } from '../graphics/bossAndUnitRenderer';
+import { drawHero24 } from '../graphics/heroRenderer';
+import { hydrateAllIcons } from '../graphics/pixelPrimitives';
+import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
+import { showScreen } from '../ui/screenManager';
+import { registerCombatCallbacks, runActionPhase } from './combat';
+import {
+  battle,
+  getComboMult,
+  getGameCanvas,
+  phys,
+  pickTier,
+  registerHudUpdater,
+  renderBattleCanvas,
+  resizeBattleCanvas,
+  spawnBody,
+  stepPhysics,
+  tierRadius
+} from './physics';
+
+export function updateBattleHUD(): void {
+  const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+  const cls = CLASSES[save.classId];
+
+  const bPlayerName = document.getElementById('bPlayerName');
+  const bPlayerHpTxt = document.getElementById('bPlayerHpTxt');
+  const bPlayerHpSegs = document.getElementById('bPlayerHpSegs');
+  const bPlayerAbPips = document.getElementById('bPlayerAbPips');
+  const bPlayerShield = document.getElementById('bPlayerShield');
+
+  if (bPlayerName) bPlayerName.textContent = save.name;
+  if (bPlayerHpTxt) bPlayerHpTxt.textContent = `${battle.playerHp}/${battle.playerMaxHp}`;
+  const pFilled = Math.ceil((battle.playerHp / battle.playerMaxHp) * 10);
+  if (bPlayerHpSegs) bPlayerHpSegs.innerHTML = Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < pFilled ? 'on-p' : ''}"></div>`).join('');
+  if (bPlayerAbPips) bPlayerAbPips.innerHTML = [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.playerStage ? 'broken' : ''}"></div>`).join('');
+  if (bPlayerShield) bPlayerShield.textContent = battle.playerShield > 0 ? `DEF +${battle.playerShield}` : '';
+
+  const bBossName = document.getElementById('bBossName');
+  const bBossHpTxt = document.getElementById('bBossHpTxt');
+  const bBossHpSegs = document.getElementById('bBossHpSegs');
+  const bBossAbPips = document.getElementById('bBossAbPips');
+  const bBossIntent = document.getElementById('bBossIntent');
+
+  if (bBossName) bBossName.textContent = sObj.boss;
+  if (bBossHpTxt) bBossHpTxt.textContent = `${battle.bossHp}/${battle.bossMaxHp}`;
+  const bFilled = Math.ceil((battle.bossHp / battle.bossMaxHp) * 10);
+  if (bBossHpSegs) bBossHpSegs.innerHTML = Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < bFilled ? 'on-b' : ''}"></div>`).join('');
+  if (bBossAbPips) bBossAbPips.innerHTML = [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.bossStage ? 'broken' : ''}"></div>`).join('');
+  if (bBossIntent) bBossIntent.textContent = battle.bossFrozen ? 'FROZEN' : `ATK ${battle.bossAtk}`;
+
+  drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
+  drawBoss24(document.getElementById('bBossCanvas') as HTMLCanvasElement | null, sObj, battle.bossStage, battle.bossFrozen);
+
+  const bDropsLbl = document.getElementById('bDropsLbl');
+  const bDropOrbs = document.getElementById('bDropOrbs');
+  if (bDropsLbl) bDropsLbl.textContent = `DROPS ${battle.dropsLeft}/${battle.maxDrops}`;
+  if (bDropOrbs) bDropOrbs.innerHTML = Array.from({ length: battle.maxDrops }, (_, i) => `<div class="drop-orb ${i >= battle.dropsLeft ? 'used' : ''}"></div>`).join('');
+
+  const m = getComboMult();
+  const bTurnDmg = document.getElementById('bTurnDmg');
+  const bTurnHeal = document.getElementById('bTurnHeal');
+  const bTurnShield = document.getElementById('bTurnShield');
+  const bTurnCombo = document.getElementById('bTurnCombo');
+  const btnAttackNow = document.getElementById('btnAttackNow') as HTMLButtonElement | null;
+
+  if (bTurnDmg) bTurnDmg.textContent = String(Math.round(battle.turnDmg * m));
+  if (bTurnHeal) bTurnHeal.textContent = String(battle.turnHeal);
+  if (bTurnShield) bTurnShield.textContent = String(battle.turnShield);
+  if (bTurnCombo) bTurnCombo.textContent = `x${m.toFixed(1)}`;
+  if (btnAttackNow) btnAttackNow.disabled = battle.phase !== 'PUZZLE' || battle.dropsUsed === 0;
+
+  const g = Math.round(battle.skillGauge);
+  const bSkillName = document.getElementById('bSkillName');
+  const bSkillPct = document.getElementById('bSkillPct');
+  const bSkillFill = document.getElementById('bSkillFill');
+  const skBtn = document.getElementById('btnClassSkill') as HTMLButtonElement | null;
+
+  if (bSkillName) bSkillName.textContent = cls.activeName;
+  if (bSkillPct) bSkillPct.textContent = `${g}%`;
+  if (bSkillFill) bSkillFill.style.width = `${g}%`;
+  if (skBtn) {
+    skBtn.disabled = g < 100 || battle.phase !== 'PUZZLE';
+    skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;
+  }
+
+  const nextCanvas = document.getElementById('nextCanvas') as HTMLCanvasElement | null;
+  const nextCtx = nextCanvas?.getContext('2d');
+  if (nextCtx) {
+    nextCtx.clearRect(0, 0, 32, 32);
+    drawUnitToken(nextCtx, 16, 16, 13, phys.nxtTier, false, 1);
+  }
+}
+
+export function beginTurn(): void {
+  battle.phase = 'PUZZLE';
+  battle.maxDrops = 4;
+  battle.dropsLeft = 4;
+  battle.dropsUsed = 0;
+  battle.turnDmg = 0;
+  battle.turnHeal = 0;
+  battle.turnShield = 0;
+  battle.turnCombo = 0;
+  battle.turnCritBonus = 0;
+  battle.dashRush = false;
+  battle.settleTimer = 0;
+  updateBattleHUD();
+}
+
+export function startBattle(stageId: number): void {
+  SFX.click();
+  const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
+  const st = getPlayerStats();
+
+  battle.active = true;
+  battle.stageId = sObj.id;
+  battle.phase = 'PUZZLE';
+  battle.playerMaxHp = st.maxHp;
+  battle.playerHp = st.maxHp;
+  battle.playerAtk = st.atk;
+  battle.playerDef = st.def;
+  battle.playerMag = st.mag;
+  battle.playerCrit = st.crit;
+  battle.playerCritMult = st.critMult;
+  battle.playerShield = 0;
+  battle.playerStage = 0;
+  battle.bossMaxHp = sObj.hp;
+  battle.bossHp = sObj.hp;
+  battle.bossAtk = sObj.atk;
+  battle.bossStage = 0;
+  battle.bossFrozen = false;
+  battle.skillGauge = 35;
+  battle.swing = false;
+
+  if (uiFlags.nextStagePerk) {
+    const pk = PERKS.find(p => p.id === uiFlags.nextStagePerk);
+    if (pk) pk.apply(battle);
+    uiFlags.nextStagePerk = null;
+  }
+
+  phys.bodies = [];
+  phys.particles = [];
+  phys.shockwaves = [];
+  phys.canvasTexts = [];
+  phys.curTier = pickTier();
+  phys.nxtTier = pickTier();
+
+  showScreen('battleScreen');
+  setTimeout(() => {
+    resizeBattleCanvas();
+    beginTurn();
+    if (!save.seenTutorial) {
+      document.getElementById('guideTip')?.classList.add('show');
+    }
+  }, 20);
+}
+
+export function handleWin(sObj: StageDef): void {
+  battle.active = false;
+  SFX.win();
+  const hpPct = battle.playerHp / battle.playerMaxHp;
+  const stars = hpPct > 0.65 ? 3 : hpPct > 0.3 ? 2 : 1;
+  save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, stars);
+  save.coins += sObj.coins;
+  save.gems += sObj.gems;
+  save.xp += sObj.xp;
+
+  let lvUp = false;
+  while (save.xp >= xpToNext(save.level)) {
+    save.xp -= xpToNext(save.level);
+    save.level++;
+    lvUp = true;
+  }
+  persistSave();
+
+  const winStars = document.getElementById('winStars');
+  const winTitle = document.getElementById('winTitle');
+  const winRewards = document.getElementById('winRewards');
+  const winPerks = document.getElementById('winPerks');
+  const nextBtn = document.getElementById('btnWinNext');
+
+  if (winStars) {
+    winStars.innerHTML = [1, 2, 3].map(n =>
+      `<canvas class="px ic-12-2x" data-icon="${n <= stars ? 'star' : 'star_empty'}" width="12" height="12"></canvas>`
+    ).join('');
+  }
+  if (winTitle) winTitle.textContent = lvUp ? `LEVEL UP! LV.${save.level}` : `ชนะด่าน ${sObj.id}!`;
+  if (winRewards) winRewards.textContent = `+${sObj.coins} เหรียญ  •  +${sObj.gems} เพชร  •  +${sObj.xp} XP`;
+
+  uiFlags.nextStagePerk = null;
+  if (winPerks) {
+    winPerks.innerHTML = PERKS.map(p =>
+      `<button class="perk-btn" onclick="pickPerk('${p.id}', this)">${p.label}</button>`
+    ).join('');
+  }
+  if (nextBtn) nextBtn.style.display = sObj.id < STAGES.length ? 'inline-flex' : 'none';
+  document.getElementById('winModal')?.classList.add('open');
+  hydrateAllIcons();
+}
+
+export function pickPerk(id: string, el: HTMLElement): void {
+  SFX.click();
+  uiFlags.nextStagePerk = id;
+  document.querySelectorAll('.perk-btn').forEach(b => b.classList.remove('picked'));
+  el.classList.add('picked');
+}
+
+export function handleLose(reason: string): void {
+  battle.active = false;
+  SFX.lose();
+  const loseReason = document.getElementById('loseReason');
+  if (loseReason) loseReason.textContent = reason;
+  document.getElementById('loseModal')?.classList.add('open');
+}
+
+export function winGoLobby(): void {
+  document.getElementById('winModal')?.classList.remove('open');
+  document.getElementById('loseModal')?.classList.remove('open');
+  showScreen('lobbyScreen');
+}
+
+export function winNext(): void {
+  document.getElementById('winModal')?.classList.remove('open');
+  startBattle(Math.min(STAGES.length, battle.stageId + 1));
+}
+
+export function loseRestart(): void {
+  document.getElementById('loseModal')?.classList.remove('open');
+  startBattle(battle.stageId);
+}
+
+export function retreatToLobby(): void {
+  if (battle.phase !== 'ACTION') {
+    battle.active = false;
+    showScreen('lobbyScreen');
+  }
+}
+
+export function initBattleInputs(): void {
+  registerHudUpdater(updateBattleHUD);
+  registerCombatCallbacks({
+    onBeginTurn: beginTurn,
+    onWin: handleWin,
+    onLose: handleLose
+  });
+
+  const canvas = getGameCanvas();
+  if (!canvas) return;
+
+  const getPx = (e: PointerEvent): number => {
+    const r = canvas.getBoundingClientRect();
+    return e.clientX - r.left;
+  };
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0) return;
+    ensureAudio();
+    phys.isDown = true;
+    phys.aimX = getPx(e);
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (phys.isDown && battle.phase === 'PUZZLE') {
+      phys.aimX = getPx(e);
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!phys.isDown) return;
+    phys.isDown = false;
+    if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0 || phys.dropCD > 0) return;
+    if (!save.seenTutorial) {
+      save.seenTutorial = true;
+      persistSave();
+      document.getElementById('guideTip')?.classList.remove('show');
+    }
+    const r = tierRadius(phys.curTier);
+    spawnBody(Math.max(r + 2, Math.min(phys.cw - r - 2, phys.aimX)), Math.max(r + 4, phys.dangerY - 12), phys.curTier, false);
+    SFX.drop();
+    battle.dropsLeft--;
+    battle.dropsUsed++;
+    phys.curTier = phys.nxtTier;
+    phys.nxtTier = pickTier();
+    phys.dropCD = 0.24;
+    if (battle.dropsLeft === 0) battle.settleTimer = 0.85;
+    updateBattleHUD();
+  });
+
+  window.addEventListener('resize', () => {
+    if (battle.active) resizeBattleCanvas();
+  });
+}
+
+export function tickBattle(dt: number): void {
+  if (!battle.active) return;
+  if (phys.dropCD > 0) phys.dropCD -= dt;
+  if (phys.canvasShake > 0) phys.canvasShake *= Math.pow(0.015, dt);
+
+  for (const sw of phys.shockwaves) sw.life -= dt;
+  phys.shockwaves = phys.shockwaves.filter(s => s.life > 0);
+
+  for (const ct of phys.canvasTexts) {
+    ct.y -= 36 * dt;
+    ct.life -= dt;
+  }
+  phys.canvasTexts = phys.canvasTexts.filter(c => c.life > 0);
+
+  if (phys.hitStop > 0) {
+    phys.hitStop -= dt;
+  } else {
+    if (battle.phase === 'PUZZLE' && battle.dropsLeft === 0) {
+      battle.settleTimer -= dt;
+      if (battle.settleTimer <= 0) {
+        void runActionPhase();
+      }
+    }
+    for (const p of phys.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 240 * dt;
+      p.life -= dt;
+    }
+    phys.particles = phys.particles.filter(p => p.life > 0);
+    stepPhysics(dt);
+  }
+  renderBattleCanvas();
+}

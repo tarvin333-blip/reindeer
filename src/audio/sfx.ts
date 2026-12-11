@@ -1,0 +1,106 @@
+import { save } from '../state/saveStore';
+
+let audioCtx: AudioContext | null = null;
+
+export function ensureAudio(): void {
+  if (!audioCtx) {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    void audioCtx.resume();
+  }
+}
+
+export function tone(
+  freq: number,
+  dur: number,
+  type: OscillatorType = 'triangle',
+  vol = 0.08,
+  slideTo: number | null = null
+): void {
+  if (save.muted) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+    }
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  } catch {
+    // ignore audio errors
+  }
+}
+
+export const SFX = {
+  click: () => tone(520, 0.045, 'triangle', 0.06, 660),
+  drop: () => tone(260, 0.075, 'triangle', 0.08, 160),
+  orbArrive: (pitch = 680) => tone(pitch, 0.055, 'triangle', 0.045, pitch * 1.25),
+  windup: () => tone(210, 0.14, 'triangle', 0.05, 340),
+  merge: (tier: number, combo: number) => {
+    const b = 330 + tier * 65 + Math.min(combo, 6) * 40;
+    tone(b, 0.12, 'triangle', 0.1, b * 1.45);
+  },
+  boom: () => {
+    tone(140, 0.26, 'square', 0.08, 55);
+    tone(460, 0.2, 'triangle', 0.07, 780);
+  },
+  hit: (n: number) => tone(220 + n * 38, 0.1, 'square', 0.07, 110),
+  crit: () => {
+    tone(175, 0.22, 'sawtooth', 0.09, 68);
+    tone(587, 0.14, 'triangle', 0.09, 988);
+    setTimeout(() => tone(880, 0.18, 'triangle', 0.08, 1318), 65);
+  },
+  bossHit: () => tone(145, 0.22, 'square', 0.085, 64),
+  armorBreak: () => {
+    tone(620, 0.1, 'square', 0.07, 260);
+    setTimeout(() => tone(240, 0.2, 'triangle', 0.09, 95), 85);
+  },
+  craft: () => {
+    tone(523, 0.08, 'triangle', 0.08);
+    setTimeout(() => tone(659, 0.08, 'triangle', 0.08), 75);
+    setTimeout(() => tone(784, 0.14, 'triangle', 0.09), 150);
+  },
+  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.16, 'triangle', 0.09), i * 105)),
+  lose: () => [330, 294, 247, 196].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.08), i * 120))
+};
+
+let preludeTimer: ReturnType<typeof setInterval> | null = null;
+let preludeIdx = 0;
+const PRELUDE_NOTES = [261.6, 293.7, 329.6, 392.0, 523.3, 587.3, 659.3, 784.0, 1046.5, 784.0, 659.3, 587.3, 523.3, 392.0, 329.6, 293.7];
+
+export function startPrelude(): void {
+  stopPrelude();
+  if (save.muted) return;
+  preludeIdx = 0;
+  preludeTimer = setInterval(() => {
+    const titleEl = document.getElementById('titleScreen');
+    if (save.muted || !titleEl || !titleEl.classList.contains('active')) {
+      stopPrelude();
+      return;
+    }
+    const f = PRELUDE_NOTES[preludeIdx % PRELUDE_NOTES.length];
+    tone(f, 0.32, 'triangle', 0.045);
+    preludeIdx++;
+  }, 210);
+}
+
+export function stopPrelude(): void {
+  if (preludeTimer) {
+    clearInterval(preludeTimer);
+    preludeTimer = null;
+  }
+}
+
+export function isPreludePlaying(): boolean {
+  return preludeTimer !== null;
+}
