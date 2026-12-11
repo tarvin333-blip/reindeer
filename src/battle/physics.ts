@@ -1,24 +1,35 @@
 import { SFX } from '../audio/sfx';
+import { STAGES } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
-import { getUnitById, getUnitPower, TIER_SPECS } from '../data/units';
-import { drawUnitToken, getDeckUnitIdForTier } from '../graphics/bossAndUnitRenderer';
+import { DEFAULT_DECK_IDS, getUnitById, getUnitPower } from '../data/units';
+import {
+  drawCrashOrbTile,
+  drawEnemyObstacleTile,
+  drawGridUnitTile,
+  drawStarBombTile,
+  type EnemyObstacleType
+} from '../graphics/gridTileRenderer';
+import { sleep } from '../graphics/pixelPrimitives';
 import { spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { save } from '../state/saveStore';
 
-export type BattlePhase = 'PUZZLE' | 'ACTION' | 'CUTIN';
+export type BattlePhase = 'PUZZLE' | 'RESOLVING' | 'ACTION' | 'CUTIN';
 
-export interface PhysicsBody {
+export interface GridCell {
   id: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  r: number;
-  tier: number;
-  isIce: boolean;
-  scale: number;
-  age: number;
-  merged: boolean;
+  kind: 'unit' | 'crash' | 'star_bomb' | 'enemy';
+  slotIdx?: number; // 0..4 mapping to save.deck
+  cursed?: boolean;
+  overcharged?: boolean;
+  enemyType?: Exclude<EnemyObstacleType, 'curse'>;
+  hp?: number;
+  timer?: number;
+  animY: number; // Current visual pixel Y offset for smooth gravity fall
+}
+
+export interface QueuePiece {
+  kind: 'unit' | 'crash' | 'star_bomb';
+  slotIdx: number;
 }
 
 export interface Particle {
@@ -52,6 +63,9 @@ export interface CanvasText {
   maxLife: number;
 }
 
+export const COLS = 6;
+export const ROWS = 8;
+
 export const battle = {
   active: false,
   stageId: 1,
@@ -81,33 +95,47 @@ export const battle = {
   turnCombo: 0,
   turnCritBonus: 0,
   dashRush: false,
-  settleTimer: 0
+  settleTimer: 0,
+  turnCount: 0
 };
 
 export const phys = {
   cw: 320,
-  ch: 220,
-  dangerY: 38,
-  aimX: 160,
+  ch: 300,
+  cellSize: 36,
+  gridX: 0,
+  gridY: 0,
+  hoverCol: 2,
   isDown: false,
   dropCD: 0,
   hitStop: 0,
   canvasShake: 0,
   nextUid: 1,
-  curTier: 1,
-  nxtTier: 1,
-  bodies: [] as PhysicsBody[],
+  dropsSinceCrash: 0,
+  grid: Array.from({ length: ROWS }, () => Array<GridCell | null>(COLS).fill(null)),
+  curPiece: { kind: 'unit', slotIdx: 0 } as QueuePiece,
+  nxtPiece: { kind: 'unit', slotIdx: 1 } as QueuePiece,
   particles: [] as Particle[],
   shockwaves: [] as Shockwave[],
   canvasTexts: [] as CanvasText[]
 };
 
 let hudUpdater: (() => void) | null = null;
+let actionTrigger: (() => void) | null = null;
+
 export function registerHudUpdater(fn: () => void): void {
   hudUpdater = fn;
 }
+export function registerActionTrigger(fn: () => void): void {
+  actionTrigger = fn;
+}
 export function notifyHudUpdate(): void {
   if (hudUpdater) hudUpdater();
+}
+
+export function getDeckUnitId(slotIdx: number): string {
+  const idx = Math.max(0, Math.min(4, slotIdx));
+  return save.deck[idx] || DEFAULT_DECK_IDS[idx];
 }
 
 export function getGameCanvas(): HTMLCanvasElement | null {
@@ -120,37 +148,62 @@ export function resizeBattleCanvas(): void {
   if (!box || !canvas) return;
   const rect = box.getBoundingClientRect();
   phys.cw = Math.max(200, Math.floor(rect.width));
-  phys.ch = Math.max(160, Math.floor(rect.height));
+  phys.ch = Math.max(200, Math.floor(rect.height));
   canvas.width = phys.cw;
   canvas.height = phys.ch;
-  phys.dangerY = Math.round(phys.ch * 0.16);
-  if (phys.aimX <= 0 || phys.aimX > phys.cw) phys.aimX = phys.cw / 2;
+
+  // Reserve a small header strip at top for the hovering piece preview
+  const topPreviewH = 38;
+  const availH = Math.max(160, phys.ch - topPreviewH - 6);
+  const availW = phys.cw - 12;
+  phys.cellSize = Math.max(22, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+  phys.gridX = Math.floor((phys.cw - phys.cellSize * COLS) / 2);
+  phys.gridY = Math.floor(topPreviewH + (availH - phys.cellSize * ROWS) / 2);
 }
 
-export function tierRadius(t: number): number {
-  return Math.round(TIER_SPECS[t - 1].r * Math.min(1, phys.cw / 365));
+export function resetGrid(): void {
+  phys.grid = Array.from({ length: ROWS }, () => Array<GridCell | null>(COLS).fill(null));
+  phys.particles = [];
+  phys.shockwaves = [];
+  phys.canvasTexts = [];
+  phys.dropsSinceCrash = 0;
+  phys.curPiece = generateNextPiece(false);
+  phys.nxtPiece = generateNextPiece(false);
 }
 
-export function pickTier(): number {
+export function generateNextPiece(allowCrash = true): QueuePiece {
+  // Count existing unit slots on board to bias Crash Orbs toward colors the player is building!
+  const onBoardSlots: number[] = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = phys.grid[r][c];
+      if (cell && cell.kind === 'unit' && cell.slotIdx !== undefined && !cell.cursed) {
+        onBoardSlots.push(cell.slotIdx);
+      }
+    }
+  }
+
+  const mustCrash = allowCrash && phys.dropsSinceCrash >= 3 && onBoardSlots.length > 0;
+  const rollCrash = allowCrash && (mustCrash || (onBoardSlots.length >= 2 && Math.random() < 0.30));
+
+  if (rollCrash) {
+    phys.dropsSinceCrash = 0;
+    const slotIdx = onBoardSlots[Math.floor(Math.random() * onBoardSlots.length)];
+    return { kind: 'crash', slotIdx };
+  }
+
+  phys.dropsSinceCrash++;
+  // Favor slots 0..3 slightly more often so players can build 2x2 Power Blocks reliably, while still using all 5 slots!
   const r = Math.random();
-  return r < 0.56 ? 1 : r < 0.88 ? 2 : 3;
+  const slotIdx = r < 0.24 ? 0 : r < 0.46 ? 1 : r < 0.68 ? 2 : r < 0.86 ? 3 : 4;
+  return { kind: 'unit', slotIdx };
 }
 
-export function spawnBody(x: number, y: number, tier: number, isIce = false): void {
-  const r = isIce ? Math.round(19 * Math.min(1, phys.cw / 365)) : tierRadius(tier);
-  phys.bodies.push({
-    id: phys.nextUid++,
-    x: Math.max(r + 2, Math.min(phys.cw - r - 2, x)),
-    y,
-    vx: (Math.random() - 0.5) * 14,
-    vy: 0,
-    r,
-    tier,
-    isIce,
-    scale: 0.3,
-    age: 0,
-    merged: false
-  });
+export function cellCenter(r: number, c: number): { x: number; y: number } {
+  return {
+    x: phys.gridX + c * phys.cellSize + phys.cellSize / 2,
+    y: phys.gridY + r * phys.cellSize + phys.cellSize / 2
+  };
 }
 
 export function spawnParticles(x: number, y: number, col: string, n = 12): void {
@@ -171,35 +224,25 @@ export function spawnParticles(x: number, y: number, col: string, n = 12): void 
 }
 
 export function spawnShockwave(x: number, y: number, maxR: number, color = '#e6c67e', lw = 4): void {
-  phys.shockwaves.push({ x, y, r: 8, maxR, color, lw, life: 0.3, maxLife: 0.3 });
+  phys.shockwaves.push({ x, y, r: 6, maxR, color, lw, life: 0.28, maxLife: 0.28 });
 }
 
 export function spawnCanvasText(x: number, y: number, text: string, color = '#3d3347'): void {
   phys.canvasTexts.push({
-    x: Math.max(54, Math.min(phys.cw - 54, x)),
-    y: Math.max(36, y),
+    x: Math.max(58, Math.min(phys.cw - 58, x)),
+    y: Math.max(44, y),
     text,
     color,
-    life: 0.8,
-    maxLife: 0.8
+    life: 0.9,
+    maxLife: 0.9
   });
 }
 
-export function applyBlast(cx: number, cy: number, rad: number, force: number): void {
-  for (const b of phys.bodies) {
-    const dx = b.x - cx;
-    const dy = b.y - cy;
-    const d = Math.hypot(dx, dy);
-    if (d > 1 && d < rad) {
-      const s = (1 - d / rad) * force;
-      b.vx += (dx / d) * s;
-      b.vy += (dy / d) * s - s * 0.3;
-    }
-  }
-}
-
 export function getComboMult(): number {
-  return 1 + Math.max(0, battle.turnCombo - 1) * (0.2 + CLASSES[save.classId].comboBonus) + (battle.dashRush ? 0.35 : 0);
+  const c = battle.turnCombo;
+  const base = c <= 1 ? 1.0 : c === 2 ? 1.6 : c === 3 ? 2.4 : 2.4 + (c - 3) * 0.9;
+  const clsBonus = c >= 2 ? (c - 1) * CLASSES[save.classId].comboBonus : 0;
+  return base + clsBonus + (battle.dashRush ? 0.35 : 0);
 }
 
 export function triggerAppShake(heavy = false): void {
@@ -216,7 +259,7 @@ export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'
   const el = document.createElement('div');
   el.className = `float-dmg ${variant}`;
   el.textContent = text;
-  el.style.left = onBoss ? `${54 + Math.random() * 14}%` : `${10 + Math.random() * 14}%`;
+  el.style.left = onBoss ? `${50 + Math.random() * 14}%` : `${10 + Math.random() * 14}%`;
   el.style.top = `${26 + Math.random() * 16}%`;
   layer.appendChild(el);
   setTimeout(() => el.remove(), variant === 'dmg-crit' ? 1320 : 1120);
@@ -247,7 +290,7 @@ export function spawnFlyOrb(
   cy: number,
   targetId: string,
   bgColor: string,
-  borderColor: string,
+  _borderColor: string,
   label: string,
   pitch = 660,
   delayMs = 0
@@ -296,236 +339,593 @@ export function spawnFlyOrb(
   }, delayMs);
 }
 
-export function triggerFeverBlast(cx: number, cy: number): void {
-  SFX.boom();
-  phys.hitStop = 0.075;
-  phys.canvasShake = 11;
-  triggerAppShake(true);
-  spawnShockwave(cx, cy, phys.cw * 0.82, '#e6c67e', 6);
-  spawnParticles(cx, cy, '#e07b67', 26);
-  spawnCanvasText(phys.cw / 2, phys.ch * 0.42, `FEVER BLAST x${battle.turnCombo}!`, '#b55443');
-
-  const ice = phys.bodies.filter(b => b.isIce);
-  const low = phys.bodies.filter(b => !b.isIce && b.tier <= 2).sort((a, b) => a.tier - b.tier).slice(0, 3);
-  const popSet = new Set([...ice, ...low].map(u => u.id));
-  let popped = 0;
-  phys.bodies = phys.bodies.filter(u => {
-    if (popSet.has(u.id)) {
-      spawnParticles(u.x, u.y, u.isIce ? '#8bb3ce' : '#e07b67', 12);
-      popped++;
-      return false;
-    }
-    return true;
-  });
-
-  const blastDmg = popped * 38 + battle.playerAtk * 2;
-  const skillAdd = Math.round(16 * CLASSES[save.classId].chargeMult);
-  battle.turnDmg += blastDmg;
-  battle.skillGauge = Math.min(100, battle.skillGauge + skillAdd);
-
-  const appPt = canvasToAppPt(cx, cy);
-  spawnPixelSplatter(appPt.x, appPt.y, 4);
-
-  spawnFlyOrb(cx, cy, 'bTurnDmgWrap', '#e07b67', '#b55443', `+${blastDmg} ATK`, 720, 40);
-  spawnFlyOrb(cx, cy, 'bSkillBarWrap', '#a68bc4', '#745b91', `+${skillAdd}% SKL`, 820, 120);
-
-  if (save.classId === 'cleric') {
-    const healAmt = Math.round(battle.playerMaxHp * 0.08);
-    battle.turnHeal += healAmt;
-    spawnFlyOrb(cx, cy, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${healAmt} HP`, 780, 180);
-  }
-  applyBlast(cx, cy, 200, 210);
+/**
+ * Finds 2x2+ Power Blocks of matching unlocked units on the grid!
+ */
+interface PowerBlock {
+  r: number;
+  c: number;
+  w: number;
+  h: number;
+  slotIdx: number;
 }
 
-export function handleMerge(a: PhysicsBody, b: PhysicsBody): void {
-  const mx = (a.x + b.x) / 2;
-  const my = (a.y + b.y) / 2;
-  const nt = Math.min(6, a.tier + 1);
-  const srcUnitId = getDeckUnitIdForTier(a.tier);
-  const srcUnit = getUnitById(srcUnitId);
-  const nextUnit = getUnitById(getDeckUnitIdForTier(nt));
-  const unitLv = save.unitLevels[srcUnitId] || 1;
-  const tierMult = TIER_SPECS[Math.min(5, a.tier - 1)].dmgMult;
+function findPowerBlocks(): { blocks: PowerBlock[]; covered: Set<string> } {
+  const covered = new Set<string>();
+  const blocks: PowerBlock[] = [];
+  const key = (r: number, c: number) => `${r},${c}`;
+
+  for (let r = 0; r < ROWS - 1; r++) {
+    for (let c = 0; c < COLS - 1; c++) {
+      if (covered.has(key(r, c))) continue;
+      const cell = phys.grid[r][c];
+      if (!cell || cell.kind !== 'unit' || cell.cursed || cell.slotIdx === undefined) continue;
+      const sl = cell.slotIdx;
+
+      const isMatch = (rr: number, cc: number) => {
+        if (rr >= ROWS || cc >= COLS || covered.has(key(rr, cc))) return false;
+        const t = phys.grid[rr][cc];
+        return !!t && t.kind === 'unit' && !t.cursed && t.slotIdx === sl;
+      };
+
+      if (isMatch(r, c + 1) && isMatch(r + 1, c) && isMatch(r + 1, c + 1)) {
+        let w = 2;
+        let h = 2;
+        // Expand right if a full column matches
+        while (c + w < COLS && Array.from({ length: h }, (_, dr) => isMatch(r + dr, c + w)).every(Boolean)) {
+          w++;
+        }
+        // Expand down if a full row matches
+        while (r + h < ROWS && Array.from({ length: w }, (_, dc) => isMatch(r + h, c + dc)).every(Boolean)) {
+          h++;
+        }
+        blocks.push({ r, c, w, h, slotIdx: sl });
+        for (let dr = 0; dr < h; dr++) {
+          for (let dc = 0; dc < w; dc++) {
+            covered.add(key(r + dr, c + dc));
+          }
+        }
+      }
+    }
+  }
+  return { blocks, covered };
+}
+
+/**
+ * Drops all floating cells straight down cleanly (Domino Gravity!).
+ * Returns true if any cell moved.
+ */
+export function applyGravity(): boolean {
+  let moved = false;
+  for (let c = 0; c < COLS; c++) {
+    let writeR = ROWS - 1;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      const cell = phys.grid[r][c];
+      if (cell) {
+        if (r !== writeR) {
+          phys.grid[writeR][c] = cell;
+          phys.grid[r][c] = null;
+          cell.animY -= (writeR - r) * phys.cellSize;
+          moved = true;
+        }
+        writeR--;
+      }
+    }
+  }
+  return moved;
+}
+
+/**
+ * Finds the first lowest empty row in column c, or -1 if full.
+ */
+export function getDropRow(col: number): number {
+  for (let r = ROWS - 1; r >= 0; r--) {
+    if (!phys.grid[r][col]) return r;
+  }
+  return -1;
+}
+
+/**
+ * Spawns mandatory enemy obstacles on the board every turn!
+ */
+export function spawnTurnEnemyObstacles(stageId: number, isOpening = false): void {
+  const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
+  const count = isOpening ? 2 : Math.max(1, sObj.iceDrops);
+
+  for (let i = 0; i < count; i++) {
+    // Stage 3+ has a chance to curse an existing friendly unit on the board!
+    if (!isOpening && stageId >= 3 && Math.random() < 0.35) {
+      const candidates: GridCell[] = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = phys.grid[r][c];
+          if (cell && cell.kind === 'unit' && !cell.cursed) candidates.push(cell);
+        }
+      }
+      if (candidates.length > 0) {
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        pick.cursed = true;
+        SFX.drop();
+        continue;
+      }
+    }
+
+    // Choose a non-full column
+    const openCols: number[] = [];
+    for (let c = 0; c < COLS; c++) {
+      if (!phys.grid[0][c]) openCols.push(c);
+    }
+    if (!openCols.length) break;
+    const col = openCols[Math.floor(Math.random() * openCols.length)];
+    const row = getDropRow(col);
+    if (row < 0) continue;
+
+    // Pick obstacle type based on stage variety
+    const roll = Math.random();
+    let enemyType: 'ice' | 'bomb' | 'armor' = 'ice';
+    if (stageId === 1) {
+      enemyType = roll < 0.6 ? 'ice' : 'bomb';
+    } else if (stageId === 2) {
+      enemyType = roll < 0.38 ? 'ice' : roll < 0.72 ? 'bomb' : 'armor';
+    } else {
+      enemyType = roll < 0.25 ? 'ice' : roll < 0.6 ? 'bomb' : 'armor';
+    }
+
+    phys.grid[row][col] = {
+      id: phys.nextUid++,
+      kind: 'enemy',
+      enemyType,
+      hp: enemyType === 'armor' ? 2 : 1,
+      timer: enemyType === 'bomb' ? 3 : undefined,
+      animY: -phys.cellSize * 2
+    };
+  }
+}
+
+/**
+ * Ticks down Timer Bombs at end of player turn; bombs hitting 0 explode on player!
+ */
+export function tickEnemyBombTimers(): number {
+  let bombDmg = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = phys.grid[r][c];
+      if (cell && cell.kind === 'enemy' && cell.enemyType === 'bomb' && cell.timer !== undefined) {
+        cell.timer--;
+        if (cell.timer <= 0) {
+          const pt = cellCenter(r, c);
+          spawnParticles(pt.x, pt.y, '#cf7278', 18);
+          spawnShockwave(pt.x, pt.y, phys.cellSize * 1.6, '#cf7278', 4);
+          spawnCanvasText(pt.x, pt.y, 'BOMB -18!', '#b53a46');
+          phys.grid[r][c] = null;
+          bombDmg += 18;
+        }
+      }
+    }
+  }
+  if (bombDmg > 0) {
+    SFX.boom();
+    triggerAppShake(true);
+    spawnStageSplatter('hero', 2);
+    applyGravity();
+  }
+  return bombDmg;
+}
+
+/**
+ * Handles clearing/damaging enemy obstacles & cursed units adjacent to a detonation!
+ */
+function hitAdjacentObstacles(
+  blastedCoords: [number, number][],
+  isHeavyBlast: boolean
+): void {
+  const checked = new Set<string>();
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+  for (const [r, c] of blastedCoords) {
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr;
+      const nc = c + dc;
+      const k = `${nr},${nc}`;
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || checked.has(k)) continue;
+      checked.add(k);
+
+      const neighbor = phys.grid[nr][nc];
+      if (!neighbor) continue;
+      const pt = cellCenter(nr, nc);
+
+      if (neighbor.kind === 'unit' && neighbor.cursed) {
+        // Free cursed unit & grant Overcharge!
+        neighbor.cursed = false;
+        neighbor.overcharged = true;
+        spawnParticles(pt.x, pt.y, '#dfb96e', 12);
+        spawnCanvasText(pt.x, pt.y - 6, 'FREED +50%!', '#ba954a');
+      } else if (neighbor.kind === 'enemy') {
+        const dmgHit = isHeavyBlast ? 2 : 1;
+        neighbor.hp = (neighbor.hp || 1) - dmgHit;
+        if (neighbor.hp <= 0) {
+          phys.grid[nr][nc] = null;
+          if (neighbor.enemyType === 'ice') {
+            battle.turnShield += 14;
+            spawnParticles(pt.x, pt.y, '#83a8c2', 14);
+            spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#83a8c2', '#50799c', '+14 DEF', 720, 40);
+          } else if (neighbor.enemyType === 'bomb') {
+            const counterDmg = 45 + battle.playerAtk;
+            battle.turnDmg += counterDmg;
+            spawnParticles(pt.x, pt.y, '#e07b67', 20);
+            spawnShockwave(pt.x, pt.y, phys.cellSize * 1.5, '#dfb96e', 4);
+            spawnCanvasText(pt.x, pt.y, `COUNTER +${counterDmg}!`, '#b55443');
+            spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#e07b67', '#b55443', `+${counterDmg} ATK`, 820, 30);
+          } else if (neighbor.enemyType === 'armor') {
+            save.coins += 18;
+            const skAdd = Math.round(16 * CLASSES[save.classId].chargeMult);
+            battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
+            spawnParticles(pt.x, pt.y, '#a58fbc', 16);
+            spawnCanvasText(pt.x, pt.y, '+18G!', '#ba954a');
+            spawnFlyOrb(pt.x, pt.y, 'bSkillBarWrap', '#a58fbc', '#745e8c', `+${skAdd}% SKL`, 790, 50);
+          }
+        } else {
+          // Cracked armor slime!
+          spawnParticles(pt.x, pt.y, '#b6a7cc', 8);
+          spawnCanvasText(pt.x, pt.y, 'CRACK!', '#745e8c');
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Triggers a Star Bomb 3x3 Nova explosion!
+ */
+function explodeStarBomb(sr: number, sc: number): [number, number][] {
+  const cleared: [number, number][] = [];
+  const pt = cellCenter(sr, sc);
+  SFX.boom();
+  phys.hitStop = 0.06;
+  phys.canvasShake = 11;
+  triggerAppShake(true);
+  spawnShockwave(pt.x, pt.y, phys.cellSize * 2.4, '#dfb96e', 6);
+  spawnParticles(pt.x, pt.y, '#dfb96e', 26);
+  spawnCanvasText(pt.x, pt.y - 8, 'STAR NOVA!!', '#b55443');
+
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const nr = sr + dr;
+      const nc = sc + dc;
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+      const cell = phys.grid[nr][nc];
+      if (!cell) continue;
+      const cpt = cellCenter(nr, nc);
+      spawnParticles(cpt.x, cpt.y, '#e07b67', 8);
+      if (cell.kind === 'enemy' && cell.enemyType === 'bomb') {
+        battle.turnDmg += 45;
+      } else if (cell.kind === 'enemy' && cell.enemyType === 'ice') {
+        battle.turnShield += 14;
+      } else if (cell.kind === 'enemy' && cell.enemyType === 'armor') {
+        save.coins += 18;
+      }
+      phys.grid[nr][nc] = null;
+      cleared.push([nr, nc]);
+    }
+  }
+
+  const novaDmg = cleared.length * 26 + battle.playerAtk * 2;
+  battle.turnDmg += novaDmg;
+  const appPt = canvasToAppPt(pt.x, pt.y);
+  spawnPixelSplatter(appPt.x, appPt.y, 4);
+  spawnStageSplatter('boss', 2);
+  spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#dfb96e', '#ad8942', `+${novaDmg} NOVA`, 860, 0);
+  return cleared;
+}
+
+/**
+ * Scans the board for ANY triggered Crash Orb or Star Bomb detonation.
+ * Executes one domino wave, then returns true if something exploded!
+ */
+function executeOneDetonationWave(): boolean {
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const { covered: powerCells } = findPowerBlocks();
+
+  // 1) Look for any Crash Orb touching a matching unlocked unit (or another matching Crash Orb)
+  let trigger: { r: number; c: number; slotIdx: number } | null = null;
+  for (let r = ROWS - 1; r >= 0 && !trigger; r--) {
+    for (let c = 0; c < COLS && !trigger; c++) {
+      const cell = phys.grid[r][c];
+      if (!cell || cell.kind !== 'crash' || cell.slotIdx === undefined) continue;
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+        const nb = phys.grid[nr][nc];
+        if (
+          nb &&
+          ((nb.kind === 'unit' && !nb.cursed && nb.slotIdx === cell.slotIdx) ||
+            (nb.kind === 'crash' && nb.slotIdx === cell.slotIdx) ||
+            nb.kind === 'star_bomb')
+        ) {
+          trigger = { r, c, slotIdx: cell.slotIdx };
+          break;
+        }
+      }
+    }
+  }
+
+  // 2) If no Crash Orb triggered, check if a Star Bomb is touching another Star Bomb or was just dropped onto a unit
+  if (!trigger) {
+    for (let r = ROWS - 1; r >= 0; r--) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = phys.grid[r][c];
+        if (cell && cell.kind === 'star_bomb') {
+          // Star bomb detonates if touching any Crash Orb or another Star Bomb
+          for (const [dr, dc] of dirs) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+            const nb = phys.grid[nr][nc];
+            if (nb && (nb.kind === 'crash' || nb.kind === 'star_bomb')) {
+              battle.turnCombo++;
+              const cleared = explodeStarBomb(r, c);
+              hitAdjacentObstacles(cleared, true);
+              notifyHudUpdate();
+              return true;
+            }
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  // Flood-fill connected cluster of matching unlocked units + crash orbs
+  const cluster: [number, number][] = [];
+  const visited = new Set<string>();
+  const queue: [number, number][] = [[trigger.r, trigger.c]];
+  visited.add(`${trigger.r},${trigger.c}`);
+  let powerCellCount = 0;
+  let overchargedCount = 0;
+  const adjacentStarBombs: [number, number][] = [];
+
+  while (queue.length > 0) {
+    const [cr, cc] = queue.shift()!;
+    const cell = phys.grid[cr][cc];
+    if (!cell) continue;
+    cluster.push([cr, cc]);
+    if (powerCells.has(`${cr},${cc}`)) powerCellCount++;
+    if (cell.overcharged) overchargedCount++;
+
+    for (const [dr, dc] of dirs) {
+      const nr = cr + dr;
+      const nc = cc + dc;
+      const k = `${nr},${nc}`;
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || visited.has(k)) continue;
+      const nb = phys.grid[nr][nc];
+      if (!nb) continue;
+      if ((nb.kind === 'unit' && !nb.cursed && nb.slotIdx === trigger.slotIdx) || (nb.kind === 'crash' && nb.slotIdx === trigger.slotIdx)) {
+        visited.add(k);
+        queue.push([nr, nc]);
+      } else if (nb.kind === 'star_bomb') {
+        visited.add(k);
+        adjacentStarBombs.push([nr, nc]);
+      }
+    }
+  }
+
+  // Compute epicenter for FX
+  let avgX = 0;
+  let avgY = 0;
+  for (const [r, c] of cluster) {
+    const pt = cellCenter(r, c);
+    avgX += pt.x;
+    avgY += pt.y;
+    phys.grid[r][c] = null;
+  }
+  avgX /= cluster.length;
+  avgY /= cluster.length;
 
   battle.turnCombo++;
-  SFX.merge(a.tier, battle.turnCombo);
-  battle.settleTimer = 0.92;
+  const chain = battle.turnCombo;
+  const unitId = getDeckUnitId(trigger.slotIdx);
+  const unit = getUnitById(unitId);
+  const unitLv = save.unitLevels[unitId] || 1;
+  const isGiant = powerCellCount >= 4 || cluster.length >= 4;
 
-  spawnShockwave(mx, my, 42 + nt * 14, nextUnit.bg, 4);
-  phys.canvasShake = Math.min(10, phys.canvasShake + 2 + nt);
-  if (nt >= 4 || battle.turnCombo >= 2) phys.hitStop = Math.max(phys.hitStop, 0.045);
-  applyBlast(mx, my, 75 + nt * 16, 85 + nt * 18);
+  SFX.merge(Math.min(6, cluster.length), chain);
+  phys.canvasShake = Math.min(12, 3 + cluster.length * 1.4 + chain * 1.8);
+  if (isGiant || chain >= 2) phys.hitStop = 0.055;
 
-  if (battle.turnCombo >= 2) spawnCanvasText(mx, my - 10, `COMBO x${battle.turnCombo}!`, '#b55443');
+  for (const [r, c] of cluster) {
+    const pt = cellCenter(r, c);
+    spawnParticles(pt.x, pt.y, unit.bg, 8);
+  }
+  spawnShockwave(avgX, avgY, phys.cellSize * (1.2 + cluster.length * 0.25), isGiant ? '#dfb96e' : unit.bg, isGiant ? 6 : 4);
 
-  let dmg = Math.round(getUnitPower(srcUnit, unitLv) * tierMult) + battle.playerAtk;
+  if (chain >= 2) {
+    spawnCanvasText(avgX, avgY - 12, `DOMINO x${chain}!!`, '#b53a46');
+  } else if (isGiant) {
+    spawnCanvasText(avgX, avgY - 10, `POWER CRASH x${cluster.length}!`, '#ba954a');
+  }
+
+  // Damage scaling: Unit Power * cluster size * Power Block bonus * Overcharge bonus!
+  const powerMult = 1 + powerCellCount * 0.22 + overchargedCount * 0.5;
+  let dmg = Math.round(getUnitPower(unit, unitLv) * cluster.length * 0.72 * powerMult) + battle.playerAtk;
   let extraSkill = 0;
 
-  switch (srcUnit.effectType) {
+  // Apply unit's unique RPG skill scaled by cluster size!
+  const scaleFactor = Math.min(2.6, 0.8 + cluster.length * 0.25);
+  switch (unit.effectType) {
     case 'gold': {
-      const goldGain = srcUnit.effectValue + Math.floor((unitLv - 1) * 2);
+      const goldGain = Math.round((unit.effectValue + (unitLv - 1) * 2) * scaleFactor);
       save.coins += goldGain;
-      spawnCanvasText(mx, my + 12, `+${goldGain}G`, '#ba954a');
+      spawnCanvasText(avgX, avgY + 12, `+${goldGain}G`, '#ba954a');
       break;
     }
     case 'heal': {
-      const pct = (srcUnit.effectValue + (unitLv - 1) * 0.5) / 100;
+      const pct = ((unit.effectValue + (unitLv - 1) * 0.5) * scaleFactor) / 100;
       const hAmt = Math.round(battle.playerMaxHp * pct);
       battle.turnHeal += hAmt;
-      spawnFlyOrb(mx, my, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 70);
-      if (srcUnit.id === 'cocoa_slime' || srcUnit.id === 'mrs_claus') {
-        const bonusG = srcUnit.id === 'mrs_claus' ? 14 : 6;
-        save.coins += bonusG;
-        spawnCanvasText(mx, my + 12, `+${bonusG}G`, '#ba954a');
-      } else if (srcUnit.id === 'bell_fairy') {
-        extraSkill += 8;
-      }
+      spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 60);
       break;
     }
     case 'crit': {
-      const critGain = srcUnit.effectValue + Math.floor((unitLv - 1) * 1.5);
+      const critGain = Math.round((unit.effectValue + (unitLv - 1) * 1.5) * scaleFactor);
       dmg = Math.round(dmg * 1.25);
       battle.turnCritBonus += critGain;
-      spawnFlyOrb(mx, my, 'bTurnDmgWrap', '#e6c67e', '#ba954a', `CRIT+${critGain}%`, 840, 80);
+      spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e6c67e', '#ba954a', `CRIT+${critGain}%`, 840, 70);
       break;
     }
     case 'freeze': {
       battle.bossFrozen = true;
-      spawnFlyOrb(mx, my, 'bBossWrap', '#75a7cc', '#4d7b9e', 'FREEZE!', 620, 90);
-      if (srcUnit.id === 'winter_owl') battle.turnCritBonus += 10;
-      if (srcUnit.id === 'snowman_king') battle.turnShield += 15;
+      spawnFlyOrb(avgX, avgY, 'bBossWrap', '#75a7cc', '#4d7b9e', 'FREEZE!', 620, 80);
       break;
     }
     case 'shield': {
-      const shGain = srcUnit.effectValue + (unitLv - 1) * 3;
+      const shGain = Math.round((unit.effectValue + (unitLv - 1) * 3) * scaleFactor);
       battle.turnShield += shGain;
-      spawnFlyOrb(mx, my, 'bTurnShieldWrap', '#75a7cc', '#4d7b9e', `+${shGain} DEF`, 700, 70);
-      if (srcUnit.id === 'pine_spirit') {
-        const hAmt = Math.round(battle.playerMaxHp * 0.05);
-        battle.turnHeal += hAmt;
-        spawnFlyOrb(mx, my, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 120);
-      }
+      spawnFlyOrb(avgX, avgY, 'bTurnShieldWrap', '#75a7cc', '#4d7b9e', `+${shGain} DEF`, 700, 60);
       break;
     }
     case 'skill': {
-      extraSkill += srcUnit.effectValue;
+      extraSkill += Math.round(unit.effectValue * scaleFactor);
       break;
     }
     case 'burst': {
-      const burstMult = srcUnit.effectValue / 100;
-      dmg = Math.round(dmg * burstMult);
-      if (srcUnit.id === 'star_angel') {
-        const hAmt = Math.round(battle.playerMaxHp * 0.06);
-        battle.turnHeal += hAmt;
-        spawnFlyOrb(mx, my, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 760, 100);
-      }
+      dmg = Math.round(dmg * (unit.effectValue / 100));
       break;
     }
   }
 
-  if (a.tier === 6) {
-    dmg = Math.round(dmg * 2.1);
-    SFX.boom();
-    phys.hitStop = 0.08;
-    phys.canvasShake = 12;
-    spawnShockwave(mx, my, phys.cw, '#e6c67e', 8);
-    spawnParticles(mx, my, '#e6c67e', 30);
-    spawnCanvasText(phys.cw / 2, my, 'BIG BLAST!!', '#b55443');
-    spawnStageSplatter('boss', 3);
-  } else {
-    spawnBody(mx, my, nt, false);
-    spawnParticles(mx, my, nextUnit.bg, 14 + nt * 2);
-  }
-
-  const skillGain = Math.round((10 + a.tier * 4 + extraSkill) * CLASSES[save.classId].chargeMult);
+  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult);
   battle.turnDmg += dmg;
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
 
-  const appPt = canvasToAppPt(mx, my);
-  spawnPixelSplatter(appPt.x, appPt.y, Math.min(4, 1 + Math.floor(nt / 2) + (battle.turnCombo >= 2 ? 1 : 0)));
+  // Viscous pixel blood splatter on crash impact!
+  const appPt = canvasToAppPt(avgX, avgY);
+  spawnPixelSplatter(appPt.x, appPt.y, Math.min(4, 1 + Math.floor(cluster.length / 2) + (chain >= 2 ? 1 : 0)));
+  if (isGiant || chain >= 2) spawnStageSplatter('boss', Math.min(3, chain));
 
-  spawnFlyOrb(mx, my, 'bTurnDmgWrap', '#e07b67', '#b55443', `+${dmg} ATK`, 650, 0);
-  spawnFlyOrb(mx, my, 'bSkillBarWrap', '#a68bc4', '#745b91', `+${skillGain}%`, 790, 110);
+  spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e07b67', '#b55443', `+${dmg} ATK`, 650, 0);
+  spawnFlyOrb(avgX, avgY, 'bSkillBarWrap', '#a68bc4', '#745b91', `+${skillGain}%`, 790, 90);
 
-  if (battle.turnCombo > 0 && battle.turnCombo % 3 === 0) triggerFeverBlast(mx, my);
+  // Hit adjacent Enemy Obstacles & Cursed Locks!
+  hitAdjacentObstacles(cluster, isGiant || chain >= 2);
+
+  // Trigger any adjacent Star Bombs in a chain reaction!
+  for (const [sr, sc] of adjacentStarBombs) {
+    if (phys.grid[sr][sc]) {
+      const extra = explodeStarBomb(sr, sc);
+      hitAdjacentObstacles(extra, true);
+    }
+  }
+
+  // Reward BIG clusters (5+ cells) or Chain x3+ by spawning a Special Rainbow Star Bomb!
+  if ((cluster.length >= 5 || chain === 3) && adjacentStarBombs.length === 0 && !phys.grid[trigger.r][trigger.c]) {
+    phys.grid[trigger.r][trigger.c] = {
+      id: phys.nextUid++,
+      kind: 'star_bomb',
+      animY: -12
+    };
+    spawnCanvasText(avgX, avgY + 14, '★ STAR BOMB!', '#dfb96e');
+  }
+
+  // Cleric passive: heal 8% on Domino Chain x3+
+  if (chain >= 3 && save.classId === 'cleric') {
+    const hAmt = Math.round(battle.playerMaxHp * 0.08);
+    battle.turnHeal += hAmt;
+    spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `+${hAmt} HP`, 780, 140);
+  }
+
   notifyHudUpdate();
+  return true;
 }
 
-export function stepPhysics(dt: number): void {
-  const g = 860;
-  const sub = 4;
-  const sdt = dt / sub;
-  for (let s = 0; s < sub; s++) {
-    for (const b of phys.bodies) {
-      b.vy += g * sdt;
-      b.x += b.vx * sdt;
-      b.y += b.vy * sdt;
-      b.vx *= 0.996;
-      b.vy *= 0.996;
-      if (b.x - b.r < 0) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.3; }
-      if (b.x + b.r > phys.cw) { b.x = phys.cw - b.r; b.vx = -Math.abs(b.vx) * 0.3; }
-      if (b.y + b.r > phys.ch) { b.y = phys.ch - b.r; b.vy = -Math.abs(b.vy) * 0.2; b.vx *= 0.9; }
+/**
+ * Drops the current piece into column `col` and runs the animated Domino Gravity Cascade!
+ */
+export async function dropPieceInColumn(col: number): Promise<void> {
+  if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0 || phys.dropCD > 0) return;
+  const clampedCol = Math.max(0, Math.min(COLS - 1, col));
+  const row = getDropRow(clampedCol);
+  if (row < 0) {
+    SFX.lose();
+    spawnCanvasText(phys.cw / 2, phys.gridY + 20, 'COLUMN FULL!', '#b53a46');
+    return;
+  }
+
+  battle.phase = 'RESOLVING';
+  phys.dropCD = 0.16;
+
+  const piece = phys.curPiece;
+  const newCell: GridCell =
+    piece.kind === 'star_bomb'
+      ? { id: phys.nextUid++, kind: 'star_bomb', animY: -(row + 1) * phys.cellSize }
+      : { id: phys.nextUid++, kind: piece.kind, slotIdx: piece.slotIdx, animY: -(row + 1) * phys.cellSize };
+
+  phys.grid[row][clampedCol] = newCell;
+  SFX.drop();
+
+  battle.dropsLeft--;
+  battle.dropsUsed++;
+  phys.curPiece = phys.nxtPiece;
+  phys.nxtPiece = generateNextPiece(true);
+  notifyHudUpdate();
+
+  // Wait briefly for drop-in animation to land cleanly
+  await sleep(150);
+
+  // If player dropped a Star Bomb directly onto the board, detonate it immediately!
+  if (piece.kind === 'star_bomb' && phys.grid[row][clampedCol]) {
+    battle.turnCombo++;
+    const cleared = explodeStarBomb(row, clampedCol);
+    hitAdjacentObstacles(cleared, true);
+    notifyHudUpdate();
+    await sleep(220);
+  }
+
+  // Animated Domino Cascade Loop!
+  let safety = 0;
+  while (safety < 12) {
+    safety++;
+    const fell = applyGravity();
+    if (fell) {
+      await sleep(170);
     }
-    const merges: { a: PhysicsBody; b: PhysicsBody }[] = [];
-    for (let i = 0; i < phys.bodies.length; i++) {
-      for (let j = i + 1; j < phys.bodies.length; j++) {
-        const a = phys.bodies[i];
-        const b = phys.bodies[j];
-        if (a.merged || b.merged) continue;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const d2 = dx * dx + dy * dy;
-        const md = a.r + b.r;
-        if (!a.isIce && !b.isIce && a.tier === b.tier && a.tier <= 6) {
-          const mag = md * 1.4;
-          if (d2 >= md * md && d2 < mag * mag) {
-            const d = Math.sqrt(d2) || 1;
-            const pull = 270 * sdt;
-            a.vx += (dx / d) * pull; a.vy += (dy / d) * pull;
-            b.vx -= (dx / d) * pull; b.vy -= (dy / d) * pull;
-          }
-        }
-        if (d2 < md * md) {
-          if (!a.isIce && !b.isIce && a.tier === b.tier && a.tier <= 6) {
-            a.merged = true;
-            b.merged = true;
-            merges.push({ a, b });
-            continue;
-          }
-          const d = Math.sqrt(d2) || 0.001;
-          const nx = dx / d;
-          const ny = dy / d;
-          const ov = (md - d) * 0.52;
-          a.x -= nx * ov; a.y -= ny * ov;
-          b.x += nx * ov; b.y += ny * ov;
-          const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-          if (vn < 0) {
-            const imp = -1.2 * vn * 0.5;
-            a.vx -= imp * nx; a.vy -= imp * ny;
-            b.vx += imp * nx; b.vy += imp * ny;
-          }
-        }
+    const detonated = executeOneDetonationWave();
+    if (!detonated) break;
+    await sleep(250);
+  }
+
+  if (!battle.active) return;
+
+  if (battle.dropsLeft <= 0) {
+    battle.phase = 'PUZZLE';
+    if (actionTrigger) actionTrigger();
+  } else {
+    battle.phase = 'PUZZLE';
+    notifyHudUpdate();
+  }
+}
+
+export function stepGridAnimations(dt: number): void {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = phys.grid[r][c];
+      if (cell && cell.animY < 0) {
+        cell.animY = Math.min(0, cell.animY + dt * phys.cellSize * 22);
       }
     }
-    if (merges.length) {
-      phys.bodies = phys.bodies.filter(b => !b.merged);
-      for (const m of merges) handleMerge(m.a, m.b);
-    }
-  }
-  for (const b of phys.bodies) {
-    b.age += dt;
-    b.scale += (1 - b.scale) * Math.min(1, dt * 14);
   }
 }
 
-export function renderBattleCanvas(): void {
+export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   const canvas = getGameCanvas();
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
   ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, phys.cw, phys.ch);
+
   if (phys.canvasShake > 0.2) {
     ctx.translate(
       Math.round((Math.random() - 0.5) * phys.canvasShake),
@@ -533,30 +933,97 @@ export function renderBattleCanvas(): void {
     );
   }
 
-  ctx.strokeStyle = '#d88388';
+  const cs = phys.cellSize;
+  const gx = phys.gridX;
+  const gy = phys.gridY;
+
+  // 1) Crisp subtle pixel checkerboard grid background
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const isHoverCol = battle.phase === 'PUZZLE' && battle.dropsLeft > 0 && c === phys.hoverCol;
+      ctx.fillStyle = isHoverCol
+        ? (r + c) % 2 === 0
+          ? '#a9bfcf'
+          : '#a1b7c7'
+        : (r + c) % 2 === 0
+          ? '#96abbc'
+          : '#8fa5b6';
+      ctx.fillRect(gx + c * cs, gy + r * cs, cs, cs);
+    }
+  }
+
+  // Danger overflow line at top of row 0
+  ctx.strokeStyle = 'rgba(207, 114, 120, 0.75)';
   ctx.lineWidth = 2;
-  ctx.setLineDash([6, 6]);
+  ctx.setLineDash([5, 5]);
   ctx.beginPath();
-  ctx.moveTo(0, phys.dangerY);
-  ctx.lineTo(phys.cw, phys.dangerY);
+  ctx.moveTo(gx, gy + cs);
+  ctx.lineTo(gx + COLS * cs, gy + cs);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  if (battle.phase === 'PUZZLE' && battle.dropsLeft > 0 && phys.dropCD <= 0) {
-    const r = tierRadius(phys.curTier);
-    const cx = Math.max(r + 2, Math.min(phys.cw - r - 2, phys.aimX));
-    ctx.strokeStyle = '#ba9952';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 6]);
-    ctx.beginPath();
-    ctx.moveTo(cx, phys.dangerY - 10);
-    ctx.lineTo(cx, phys.ch);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    drawUnitToken(ctx, cx, Math.max(r + 4, phys.dangerY - 12), r, phys.curTier, false, 0.92);
+  // 2) Hovering drop piece preview at top of selected column + ghost landing highlight
+  if (battle.phase === 'PUZZLE' && battle.dropsLeft > 0) {
+    const hc = Math.max(0, Math.min(COLS - 1, phys.hoverCol));
+    const pxX = gx + hc * cs;
+    const pyY = Math.max(2, gy - cs - 2);
+    const previewSz = Math.min(cs, 34);
+    const pxCenterOffset = Math.floor((cs - previewSz) / 2);
+
+    const dropR = getDropRow(hc);
+    if (dropR >= 0) {
+      // Subtle pixel landing slot highlight
+      ctx.fillStyle = 'rgba(245, 225, 168, 0.24)';
+      ctx.fillRect(pxX + 2, gy + dropR * cs + 2, cs - 4, cs - 4);
+    }
+
+    if (phys.curPiece.kind === 'crash') {
+      drawCrashOrbTile(ctx, pxX + pxCenterOffset, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx), tSec);
+    } else if (phys.curPiece.kind === 'star_bomb') {
+      drawStarBombTile(ctx, pxX + pxCenterOffset, pyY, previewSz, tSec);
+    } else {
+      drawGridUnitTile(ctx, pxX + pxCenterOffset, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx));
+    }
   }
 
-  for (const b of phys.bodies) drawUnitToken(ctx, b.x, b.y, b.r, b.tier, b.isIce, b.scale);
+  // 3) Draw Power Blocks (fused 2x2+ units) first, then individual cells
+  const { blocks, covered } = findPowerBlocks();
+  const pulse = Math.sin(tSec * 5) * 0.5 + 0.5;
+
+  for (const pb of blocks) {
+    const leadCell = phys.grid[pb.r][pb.c];
+    const animY = leadCell ? leadCell.animY : 0;
+    drawGridUnitTile(ctx, gx + pb.c * cs, gy + pb.r * cs + animY, cs, getDeckUnitId(pb.slotIdx), {
+      fusedW: pb.w,
+      fusedH: pb.h,
+      pulse
+    });
+  }
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (covered.has(`${r},${c}`)) continue;
+      const cell = phys.grid[r][c];
+      if (!cell) continue;
+      const x = gx + c * cs;
+      const y = gy + r * cs + cell.animY;
+
+      if (cell.kind === 'unit' && cell.slotIdx !== undefined) {
+        drawGridUnitTile(ctx, x, y, cs, getDeckUnitId(cell.slotIdx), {
+          cursed: cell.cursed,
+          overcharged: cell.overcharged
+        });
+      } else if (cell.kind === 'crash' && cell.slotIdx !== undefined) {
+        drawCrashOrbTile(ctx, x, y, cs, getDeckUnitId(cell.slotIdx), tSec);
+      } else if (cell.kind === 'star_bomb') {
+        drawStarBombTile(ctx, x, y, cs, tSec);
+      } else if (cell.kind === 'enemy' && cell.enemyType) {
+        drawEnemyObstacleTile(ctx, x, y, cs, cell.enemyType, cell.hp || 1, cell.timer);
+      }
+    }
+  }
+
+  // 4) Shockwaves, Pixel Particles, and Borderless Floating Canvas Texts
   for (const sw of phys.shockwaves) {
     const pr = 1 - sw.life / sw.maxLife;
     ctx.strokeStyle = sw.color;
@@ -570,12 +1037,14 @@ export function renderBattleCanvas(): void {
     ctx.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz);
   }
   for (const ct of phys.canvasTexts) {
-    ctx.font = '700 13px "Press Start 2P", monospace';
+    ctx.font = '700 11px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#f8f4ec';
-    ctx.fillText(ct.text, ct.x + 1, ct.y + 1);
-    ctx.fillStyle = ct.color;
+    ctx.fillStyle = '#43394f';
+    ctx.fillText(ct.text, ct.x + 2, ct.y + 2);
+    ctx.fillText(ct.text, ct.x - 1, ct.y);
+    ctx.fillText(ct.text, ct.x + 1, ct.y);
+    ctx.fillStyle = '#faecc2';
     ctx.fillText(ct.text, ct.x, ct.y);
   }
   ctx.restore();

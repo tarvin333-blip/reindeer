@@ -7,16 +7,21 @@ import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/s
 import { save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import {
+  applyGravity,
   battle,
   canvasToAppPt,
+  cellCenter,
+  COLS,
   getComboMult,
   notifyHudUpdate,
   phys,
   resizeBattleCanvas,
-  spawnBody,
+  ROWS,
   spawnFloat,
   spawnFlyOrb,
   spawnParticles,
+  spawnTurnEnemyObstacles,
+  tickEnemyBombTimers,
   triggerAppShake
 } from './physics';
 
@@ -72,6 +77,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
 }
 
 export async function runActionPhase(): Promise<void> {
+  if (battle.phase === 'ACTION') return;
   battle.phase = 'ACTION';
   const stageEl = document.getElementById('battleStage');
   const veil = document.getElementById('dimVeil');
@@ -125,18 +131,15 @@ export async function runActionPhase(): Promise<void> {
     const isHeavy = isCrit || (isFinisher && hits >= 2);
     const finalDmg = isCrit ? Math.round(rawHit * battle.playerCritMult) : rawHit;
 
-    // 1) Wind-up
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
     await sleep(isHeavy ? 270 : 145);
 
-    // 2) Strike Lunge
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'strike-p-heavy' : 'strike-p');
     battle.swing = true;
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
     await sleep(isHeavy ? 115 : 95);
 
-    // 3) Impact + Hit-Stop
     const appW = document.getElementById('app')?.offsetWidth || 380;
     if (isCrit) {
       SFX.crit();
@@ -170,7 +173,6 @@ export async function runActionPhase(): Promise<void> {
 
     await sleep(isCrit ? 260 : isHeavy ? 190 : 105);
 
-    // 4) Recovery
     battle.swing = false;
     if (pWrap) pWrap.className = 'fighter-slot';
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: false });
@@ -195,7 +197,7 @@ export async function runActionPhase(): Promise<void> {
     return;
   }
 
-  // Beat 3: Boss Turn
+  // Beat 3: Boss Turn + Mandatory Enemy Obstacles & Bomb Timers!
   if (battle.bossFrozen) {
     spawnFloat('FROZEN!', true, 'dmg-shield');
     battle.bossFrozen = false;
@@ -238,21 +240,32 @@ export async function runActionPhase(): Promise<void> {
       battle.playerStage = newPStage;
       await showArmorBreak('player', newPStage, sObj);
     } else {
-      await sleep(280);
-    }
-
-    for (let k = 0; k < sObj.iceDrops; k++) {
-      spawnBody(35 + Math.random() * (phys.cw - 70), phys.dangerY + 12, 0, true);
+      await sleep(260);
     }
   }
 
-  const ov = phys.bodies.filter(b => b.age > 0.6 && b.y - b.r < phys.dangerY);
-  if (ov.length > 0 && battle.playerHp > 0) {
+  // Tick Timer Bombs & Spawn New Mandatory Enemy Obstacles EVERY Turn
+  const bombDmg = tickEnemyBombTimers();
+  if (bombDmg > 0 && battle.playerHp > 0) {
+    battle.playerHp = Math.max(0, battle.playerHp - bombDmg);
+    spawnFloat(`BOMB -${bombDmg}`, false, 'dmg-boss');
+    notifyHudUpdate();
+    await sleep(340);
+  }
+
+  spawnTurnEnemyObstacles(battle.stageId, false);
+
+  // Check Grid Top Row Overflow
+  let overflowCount = 0;
+  for (let c = 0; c < COLS; c++) {
+    if (phys.grid[0][c]) overflowCount++;
+  }
+  if (overflowCount >= 2 && battle.playerHp > 0) {
     battle.playerHp = Math.max(0, battle.playerHp - 15);
     spawnFloat('OVERFLOW -15', false, 'dmg-boss');
-    phys.bodies = phys.bodies.filter(b => !(b.age > 0.6 && b.y - b.r < phys.dangerY + 18));
+    for (let c = 0; c < COLS; c++) phys.grid[0][c] = null;
     notifyHudUpdate();
-    await sleep(380);
+    await sleep(360);
   }
 
   if (battle.playerHp <= 0) {
@@ -290,44 +303,74 @@ export async function useClassSkill(): Promise<void> {
 
   if (c === 'striker') {
     battle.dashRush = true;
-    spawnBody(phys.cw * 0.5, phys.dangerY + 10, 3, false);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', 'ATK+35% CRIT+25%', 860, 0);
-    showToast('Dash Rush! เสกยูนิตขั้น 3 + ดาเมจ +35% + CRIT +25%');
+    phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', '★ STAR BOMB!', 860, 0);
+    showToast('Dash Rush! ได้รับระเบิดดาว 3×3 + ATK+35% CRIT+25%');
   } else if (c === 'vanguard') {
-    const ice = phys.bodies.filter(b => b.isIce);
-    const low = phys.bodies.filter(b => !b.isIce).sort((a, b) => a.tier - b.tier).slice(0, 3);
-    const set = new Set([...ice, ...low].map(u => u.id));
     let cnt = 0;
-    phys.bodies = phys.bodies.filter(u => {
-      if (set.has(u.id)) {
-        spawnParticles(u.x, u.y, '#dfb96e', 12);
-        cnt++;
-        return false;
+    for (let r = 0; r < ROWS; r++) {
+      for (let col = 0; col < COLS; col++) {
+        const cell = phys.grid[r][col];
+        if (!cell) continue;
+        const pt = cellCenter(r, col);
+        if (cell.kind === 'enemy') {
+          spawnParticles(pt.x, pt.y, '#dfb96e', 14);
+          phys.grid[r][col] = null;
+          cnt++;
+        } else if (cell.kind === 'unit' && cell.cursed) {
+          cell.cursed = false;
+          cell.overcharged = true;
+          spawnParticles(pt.x, pt.y, '#dfb96e', 10);
+          cnt++;
+        }
       }
-      return true;
-    });
-    const smashDmg = cnt * 32 + battle.playerAtk * 2;
+    }
+    applyGravity();
+    const smashDmg = cnt * 30 + battle.playerAtk * 2;
     battle.turnDmg += smashDmg;
     battle.turnShield += 30;
     const appPt = canvasToAppPt(phys.cw * 0.5, phys.ch * 0.5);
     spawnPixelSplatter(appPt.x, appPt.y, 3);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `+${smashDmg} ATK`, 680, 0);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', '+30 DEF', 740, 100);
-    showToast(`Gift Smash! ทุบ ${cnt} ชิ้น + โล่ 30`);
+    showToast(`Gift Smash! กวาดสิ่งกีดขวาง ${cnt} ชิ้น + โล่ 30`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
     battle.bossFrozen = true;
     battle.turnDmg += mDmg;
+    // Convert up to 2 units on board into primed Crash Orbs!
+    let converted = 0;
+    for (let r = ROWS - 1; r >= 0 && converted < 2; r--) {
+      for (let col = 0; col < COLS && converted < 2; col++) {
+        const cell = phys.grid[r][col];
+        if (cell && cell.kind === 'unit' && !cell.cursed && cell.slotIdx !== undefined) {
+          cell.kind = 'crash';
+          converted++;
+        }
+      }
+    }
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', 'FREEZE!', 640, 0);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `+${mDmg} MAG`, 760, 110);
-    showToast(`Frozen Time! แช่แข็งบอส + เวท ${mDmg}`);
+    showToast(`Frozen Time! แช่แข็งบอส + เสกลูกแก้วจุดชนวน ${converted} ลูก`);
   } else if (c === 'cleric') {
     const heal = Math.round(battle.playerMaxHp * 0.35);
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
     battle.playerStage = Math.max(0, battle.playerStage - 1);
-    phys.bodies = phys.bodies.filter(u => !u.isIce);
+    for (let r = 0; r < ROWS; r++) {
+      for (let col = 0; col < COLS; col++) {
+        const cell = phys.grid[r][col];
+        if (!cell) continue;
+        if (cell.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice')) {
+          phys.grid[r][col] = null;
+        } else if (cell.kind === 'unit' && cell.cursed) {
+          cell.cursed = false;
+          cell.overcharged = true;
+        }
+      }
+    }
+    applyGravity();
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `+${heal} HP`, 820, 0);
-    showToast(`Warm Milk! ฮีล +${heal} + ซ่อมชุด + ล้างน้ำแข็ง`);
+    showToast(`Warm Milk! ฮีล +${heal} + ซ่อมชุด + ล้างระเบิด/คำสาป`);
   }
   notifyHudUpdate();
 }

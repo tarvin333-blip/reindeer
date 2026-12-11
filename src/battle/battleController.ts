@@ -1,7 +1,8 @@
 import { ensureAudio, SFX } from '../audio/sfx';
 import { PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
-import { drawBoss24, drawUnitToken } from '../graphics/bossAndUnitRenderer';
+import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
+import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { clearStageSplatter } from '../graphics/splatterFx';
@@ -10,16 +11,19 @@ import { showScreen } from '../ui/screenManager';
 import { registerCombatCallbacks, runActionPhase } from './combat';
 import {
   battle,
+  COLS,
+  dropPieceInColumn,
   getComboMult,
+  getDeckUnitId,
   getGameCanvas,
   phys,
-  pickTier,
+  registerActionTrigger,
   registerHudUpdater,
   renderBattleCanvas,
+  resetGrid,
   resizeBattleCanvas,
-  spawnBody,
-  stepPhysics,
-  tierRadius
+  spawnTurnEnemyObstacles,
+  stepGridAnimations
 } from './physics';
 
 export function updateBattleHUD(): void {
@@ -87,11 +91,20 @@ export function updateBattleHUD(): void {
     skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;
   }
 
+  // Render crisp 100% pixel-art NEXT piece preview
   const nextCanvas = document.getElementById('nextCanvas') as HTMLCanvasElement | null;
   const nextCtx = nextCanvas?.getContext('2d');
   if (nextCtx) {
+    nextCtx.imageSmoothingEnabled = false;
     nextCtx.clearRect(0, 0, 32, 32);
-    drawUnitToken(nextCtx, 16, 16, 13, phys.nxtTier, false, 1);
+    const tSec = performance.now() / 1000;
+    if (phys.nxtPiece.kind === 'crash') {
+      drawCrashOrbTile(nextCtx, 0, 0, 32, getDeckUnitId(phys.nxtPiece.slotIdx), tSec);
+    } else if (phys.nxtPiece.kind === 'star_bomb') {
+      drawStarBombTile(nextCtx, 0, 0, 32, tSec);
+    } else {
+      drawGridUnitTile(nextCtx, 0, 0, 32, getDeckUnitId(phys.nxtPiece.slotIdx));
+    }
   }
 }
 
@@ -107,6 +120,7 @@ export function beginTurn(): void {
   battle.turnCritBonus = 0;
   battle.dashRush = false;
   battle.settleTimer = 0;
+  battle.turnCount++;
   updateBattleHUD();
 }
 
@@ -134,6 +148,7 @@ export function startBattle(stageId: number): void {
   battle.bossFrozen = false;
   battle.skillGauge = 35;
   battle.swing = false;
+  battle.turnCount = 0;
 
   if (uiFlags.nextStagePerk) {
     const pk = PERKS.find(p => p.id === uiFlags.nextStagePerk);
@@ -141,17 +156,13 @@ export function startBattle(stageId: number): void {
     uiFlags.nextStagePerk = null;
   }
 
-  phys.bodies = [];
-  phys.particles = [];
-  phys.shockwaves = [];
-  phys.canvasTexts = [];
   clearStageSplatter();
-  phys.curTier = pickTier();
-  phys.nxtTier = pickTier();
-
   showScreen('battleScreen');
   setTimeout(() => {
     resizeBattleCanvas();
+    resetGrid();
+    // Spawn opening enemy obstacles so tactical planning begins on Turn 1!
+    spawnTurnEnemyObstacles(sObj.id, true);
     beginTurn();
     if (!save.seenTutorial) {
       document.getElementById('guideTip')?.classList.add('show');
@@ -234,7 +245,7 @@ export function loseRestart(): void {
 }
 
 export function retreatToLobby(): void {
-  if (battle.phase !== 'ACTION') {
+  if (battle.phase !== 'ACTION' && battle.phase !== 'RESOLVING') {
     battle.active = false;
     showScreen('lobbyScreen');
   }
@@ -242,6 +253,7 @@ export function retreatToLobby(): void {
 
 export function initBattleInputs(): void {
   registerHudUpdater(updateBattleHUD);
+  registerActionTrigger(() => void runActionPhase());
   registerCombatCallbacks({
     onBeginTurn: beginTurn,
     onWin: handleWin,
@@ -251,21 +263,23 @@ export function initBattleInputs(): void {
   const canvas = getGameCanvas();
   if (!canvas) return;
 
-  const getPx = (e: PointerEvent): number => {
+  const getColFromEvent = (e: PointerEvent): number => {
     const r = canvas.getBoundingClientRect();
-    return e.clientX - r.left;
+    const x = ((e.clientX - r.left) / Math.max(1, r.width)) * phys.cw;
+    const col = Math.floor((x - phys.gridX) / Math.max(1, phys.cellSize));
+    return Math.max(0, Math.min(COLS - 1, col));
   };
 
   canvas.addEventListener('pointerdown', e => {
     if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0) return;
     ensureAudio();
     phys.isDown = true;
-    phys.aimX = getPx(e);
+    phys.hoverCol = getColFromEvent(e);
   });
 
   canvas.addEventListener('pointermove', e => {
-    if (phys.isDown && battle.phase === 'PUZZLE') {
-      phys.aimX = getPx(e);
+    if (battle.active && battle.phase === 'PUZZLE') {
+      phys.hoverCol = getColFromEvent(e);
     }
   });
 
@@ -278,16 +292,7 @@ export function initBattleInputs(): void {
       persistSave();
       document.getElementById('guideTip')?.classList.remove('show');
     }
-    const r = tierRadius(phys.curTier);
-    spawnBody(Math.max(r + 2, Math.min(phys.cw - r - 2, phys.aimX)), Math.max(r + 4, phys.dangerY - 12), phys.curTier, false);
-    SFX.drop();
-    battle.dropsLeft--;
-    battle.dropsUsed++;
-    phys.curTier = phys.nxtTier;
-    phys.nxtTier = pickTier();
-    phys.dropCD = 0.24;
-    if (battle.dropsLeft === 0) battle.settleTimer = 0.85;
-    updateBattleHUD();
+    void dropPieceInColumn(phys.hoverCol);
   });
 
   window.addEventListener('resize', () => {
@@ -304,7 +309,7 @@ export function tickBattle(dt: number): void {
   phys.shockwaves = phys.shockwaves.filter(s => s.life > 0);
 
   for (const ct of phys.canvasTexts) {
-    ct.y -= 36 * dt;
+    ct.y -= 34 * dt;
     ct.life -= dt;
   }
   phys.canvasTexts = phys.canvasTexts.filter(c => c.life > 0);
@@ -312,12 +317,6 @@ export function tickBattle(dt: number): void {
   if (phys.hitStop > 0) {
     phys.hitStop -= dt;
   } else {
-    if (battle.phase === 'PUZZLE' && battle.dropsLeft === 0) {
-      battle.settleTimer -= dt;
-      if (battle.settleTimer <= 0) {
-        void runActionPhase();
-      }
-    }
     for (const p of phys.particles) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -325,7 +324,7 @@ export function tickBattle(dt: number): void {
       p.life -= dt;
     }
     phys.particles = phys.particles.filter(p => p.life > 0);
-    stepPhysics(dt);
+    stepGridAnimations(dt);
   }
-  renderBattleCanvas();
+  renderBattleCanvas(performance.now() / 1000);
 }
