@@ -1,0 +1,357 @@
+import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
+import { persistSave, save } from '../state/saveStore';
+import { buildLocalPlayerProfile, calcEloDelta, computePowerScore, type PvpHeroProfile } from './pvpTypes';
+
+const LOCAL_HOF_KEY = 'xmas_merge_rpg_pvp_hof_v1';
+const CUSTOM_CFG_KEY = 'xmas_merge_rpg_supabase_cfg_v1';
+const CACHE_TTL_MS = 90_000; // Refresh at most once every 90s unless a match/update happens
+const MANUAL_COOLDOWN_MS = 5_000;
+
+export interface SupabaseConfig {
+  url: string;
+  anonKey: string;
+}
+
+export interface PvpSyncState {
+  mode: 'online' | 'local';
+  profiles: PvpHeroProfile[];
+  lastSyncedAt: number;
+  lastError: string | null;
+  isSyncing: boolean;
+}
+
+export const pvpState: PvpSyncState = {
+  mode: 'local',
+  profiles: [],
+  lastSyncedAt: 0,
+  lastError: null,
+  isSyncing: false
+};
+
+let lastManualRefreshAt = 0;
+
+/**
+ * 8 charming Server Rival Heroes across all 4 classes so the PvP Arena & Hall of Fame
+ * always have varied, balanced opponents at every rating tier!
+ */
+const SEED_RIVALS: PvpHeroProfile[] = [
+  makeBot('BOT-01', 'คุกกี้เรน', 'striker', 'reindeer_m', HAIR_COLORS[1], 0, TRIM_COLORS[0], 2,
+    { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
+    { maxHp: 195, atk: 34, def: 12, mag: 14, crit: 26, spd: 16 }, 140, 940, 4, 5, 6),
+  makeBot('BOT-02', 'มิ้นต์หิมะ', 'cleric', 'reindeer_f', HAIR_COLORS[3], 1, TRIM_COLORS[2], 3,
+    { head: 'head_hood', outfit: 'outfit_cleric', weapon: 'wpn_bellwand' },
+    { maxHp: 245, atk: 24, def: 19, mag: 34, crit: 18, spd: 14 }, 165, 995, 7, 4, 10),
+  makeBot('BOT-03', 'ไอซ์ซ่า', 'frost', 'reindeer_f', HAIR_COLORS[4], 0, TRIM_COLORS[1], 5,
+    { head: 'head_wizard', outfit: 'outfit_frost', weapon: 'wpn_icestaff' },
+    { maxHp: 235, atk: 32, def: 16, mag: 48, crit: 28, spd: 16 }, 210, 1065, 11, 5, 16),
+  makeBot('BOT-04', 'บรูโน่โล่ทอง', 'vanguard', 'reindeer_m', HAIR_COLORS[0], 2, TRIM_COLORS[3], 6,
+    { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_hammer' },
+    { maxHp: 350, atk: 38, def: 34, mag: 15, crit: 16, spd: 13 }, 235, 1135, 15, 7, 21),
+  makeBot('BOT-05', 'ซินนามอน', 'striker', 'reindeer_m', HAIR_COLORS[2], 1, TRIM_COLORS[0], 8,
+    { head: 'head_antler', outfit: 'outfit_apron', weapon: 'wpn_candygs' },
+    { maxHp: 375, atk: 62, def: 24, mag: 26, crit: 42, spd: 21 }, 290, 1240, 22, 8, 28),
+  makeBot('BOT-06', 'สโนว์เบลล์', 'cleric', 'reindeer_f', HAIR_COLORS[5], 3, TRIM_COLORS[4], 10,
+    { head: 'head_crown', outfit: 'outfit_apron', weapon: 'wpn_bellwand' },
+    { maxHp: 455, atk: 44, def: 36, mag: 54, crit: 28, spd: 19 }, 340, 1345, 29, 9, 34),
+  makeBot('BOT-07', 'เกลเชียร์', 'frost', 'reindeer_f', HAIR_COLORS[4], 2, TRIM_COLORS[1], 12,
+    { head: 'head_crown', outfit: 'outfit_yukata', weapon: 'wpn_icestaff' },
+    { maxHp: 460, atk: 58, def: 34, mag: 72, crit: 44, spd: 22 }, 395, 1480, 38, 10, 40),
+  makeBot('BOT-08', 'จอมทัพโนเอล★', 'vanguard', 'reindeer_m', HAIR_COLORS[1], 3, TRIM_COLORS[3], 15,
+    { head: 'head_crown', outfit: 'outfit_yukata', weapon: 'wpn_krampaxe' },
+    { maxHp: 620, atk: 78, def: 52, mag: 42, crit: 42, spd: 21 }, 465, 1640, 52, 8, 45)
+];
+
+function makeBot(
+  id: string,
+  name: string,
+  classId: PvpHeroProfile['classId'],
+  raceId: PvpHeroProfile['raceId'],
+  hairColor: string,
+  hairStyle: number,
+  trimColor: string,
+  level: number,
+  equipped: PvpHeroProfile['equipped'],
+  stats: PvpHeroProfile['stats'],
+  deckPower: number,
+  rating: number,
+  wins: number,
+  losses: number,
+  starsTotal: number
+): PvpHeroProfile {
+  return {
+    id,
+    name,
+    classId,
+    raceId,
+    hairColor,
+    hairStyle,
+    trimColor,
+    level,
+    equipped,
+    stats,
+    deckPower,
+    powerScore: computePowerScore(stats, deckPower, level),
+    rating,
+    wins,
+    losses,
+    starsTotal,
+    isBot: true,
+    updatedAt: '2026-12-01T00:00:00.000Z'
+  };
+}
+
+export function getSupabaseConfig(): SupabaseConfig | null {
+  const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
+  const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
+  if (envUrl && envKey) return { url: envUrl.replace(/\/+$/, ''), anonKey: envKey };
+
+  try {
+    const raw = localStorage.getItem(CUSTOM_CFG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as SupabaseConfig;
+      if (parsed.url?.startsWith('https://') && parsed.anonKey?.length > 16) {
+        return { url: parsed.url.replace(/\/+$/, ''), anonKey: parsed.anonKey.trim() };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function saveSupabaseConfig(url: string, anonKey: string): boolean {
+  const cleanUrl = url.trim().replace(/\/+$/, '');
+  const cleanKey = anonKey.trim();
+  if (!cleanUrl && !cleanKey) {
+    try {
+      localStorage.removeItem(CUSTOM_CFG_KEY);
+    } catch {
+      // ignore
+    }
+    pvpState.mode = 'local';
+    pvpState.lastSyncedAt = 0;
+    return true;
+  }
+  if (!cleanUrl.startsWith('https://') || cleanKey.length < 16) return false;
+  try {
+    localStorage.setItem(CUSTOM_CFG_KEY, JSON.stringify({ url: cleanUrl, anonKey: cleanKey }));
+  } catch {
+    return false;
+  }
+  pvpState.lastSyncedAt = 0;
+  return true;
+}
+
+function loadLocalProfiles(): PvpHeroProfile[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_HOF_KEY);
+    if (raw) {
+      const list = JSON.parse(raw) as PvpHeroProfile[];
+      if (Array.isArray(list) && list.length > 0) return list;
+    }
+  } catch {
+    // ignore
+  }
+  return SEED_RIVALS.map(b => ({ ...b, equipped: { ...b.equipped }, stats: { ...b.stats } }));
+}
+
+function persistLocalProfiles(list: PvpHeroProfile[]): void {
+  try {
+    localStorage.setItem(LOCAL_HOF_KEY, JSON.stringify(list));
+  } catch {
+    // ignore
+  }
+}
+
+function mergeAndSortHallOfFame(remoteOrLocal: PvpHeroProfile[], me: PvpHeroProfile): PvpHeroProfile[] {
+  const map = new Map<string, PvpHeroProfile>();
+  // Keep seed rivals as baseline so low/high brackets always have opponents
+  for (const bot of SEED_RIVALS) map.set(bot.id, bot);
+  for (const p of remoteOrLocal) {
+    if (p && p.id && p.name) map.set(p.id, p);
+  }
+  map.set(me.id, me);
+  return Array.from(map.values()).sort((a, b) => b.rating - a.rating || b.powerScore - a.powerScore);
+}
+
+/**
+ * Fetches Hall of Fame ONLY when needed (on-change, stale > 90s, or forced manual refresh).
+ * Zero continuous polling — saves quota & server bandwidth!
+ */
+export async function syncHallOfFame(force = false, isManual = false): Promise<PvpHeroProfile[]> {
+  const now = Date.now();
+  if (isManual && now - lastManualRefreshAt < MANUAL_COOLDOWN_MS) {
+    return pvpState.profiles;
+  }
+  if (!force && pvpState.profiles.length > 0 && now - pvpState.lastSyncedAt < CACHE_TTL_MS) {
+    // Always keep local player's own card fresh in memory without hitting network
+    const me = buildLocalPlayerProfile();
+    pvpState.profiles = mergeAndSortHallOfFame(pvpState.profiles, me);
+    return pvpState.profiles;
+  }
+
+  if (isManual) lastManualRefreshAt = now;
+  pvpState.isSyncing = true;
+  pvpState.lastError = null;
+  const me = buildLocalPlayerProfile();
+  const cfg = getSupabaseConfig();
+
+  if (cfg) {
+    try {
+      const res = await fetch(
+        `${cfg.url}/rest/v1/pvp_profiles?select=*&order=rating.desc,power_score.desc&limit=50`,
+        {
+          headers: {
+            apikey: cfg.anonKey,
+            Authorization: `Bearer ${cfg.anonKey}`
+          }
+        }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = (await res.json()) as Array<{
+        id: string;
+        name: string;
+        rating: number;
+        power_score: number;
+        wins: number;
+        losses: number;
+        stars_total: number;
+        profile_json: PvpHeroProfile;
+        updated_at: string;
+      }>;
+      const remoteProfiles: PvpHeroProfile[] = rows
+        .filter(r => r.profile_json && r.id)
+        .map(r => ({
+          ...r.profile_json,
+          id: r.id,
+          name: r.name || r.profile_json.name,
+          rating: r.rating ?? r.profile_json.rating,
+          powerScore: r.power_score ?? r.profile_json.powerScore,
+          wins: r.wins ?? r.profile_json.wins,
+          losses: r.losses ?? r.profile_json.losses,
+          starsTotal: r.stars_total ?? r.profile_json.starsTotal,
+          isBot: false,
+          updatedAt: r.updated_at || r.profile_json.updatedAt
+        }));
+      pvpState.mode = 'online';
+      pvpState.profiles = mergeAndSortHallOfFame(remoteProfiles, me);
+      pvpState.lastSyncedAt = Date.now();
+      pvpState.isSyncing = false;
+      persistLocalProfiles(pvpState.profiles);
+      return pvpState.profiles;
+    } catch (err) {
+      pvpState.mode = 'local';
+      pvpState.lastError = err instanceof Error ? err.message : 'เชื่อมต่อเซิฟเวอร์ไม่สำเร็จ';
+    }
+  }
+
+  // Fallback to local Hall of Fame + Server Rivals
+  const local = loadLocalProfiles();
+  pvpState.mode = 'local';
+  pvpState.profiles = mergeAndSortHallOfFame(local, me);
+  pvpState.lastSyncedAt = Date.now();
+  pvpState.isSyncing = false;
+  persistLocalProfiles(pvpState.profiles);
+  return pvpState.profiles;
+}
+
+/**
+ * Uploads the player's latest Hero Defense Snapshot to Supabase (if connected)
+ * and updates the cached Hall of Fame immediately.
+ */
+export async function publishMyDefenseProfile(): Promise<{ ok: boolean; online: boolean; error?: string }> {
+  const me = buildLocalPlayerProfile();
+  const cfg = getSupabaseConfig();
+  let onlineOk = false;
+  let errMsg: string | undefined;
+
+  if (cfg) {
+    try {
+      const res = await fetch(`${cfg.url}/rest/v1/pvp_profiles`, {
+        method: 'POST',
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: `Bearer ${cfg.anonKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id: me.id,
+          name: me.name,
+          rating: me.rating,
+          power_score: me.powerScore,
+          wins: me.wins,
+          losses: me.losses,
+          stars_total: me.starsTotal,
+          profile_json: me,
+          updated_at: me.updatedAt
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onlineOk = true;
+      pvpState.mode = 'online';
+    } catch (err) {
+      errMsg = err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ';
+      pvpState.lastError = errMsg;
+    }
+  }
+
+  pvpState.profiles = mergeAndSortHallOfFame(pvpState.profiles.length ? pvpState.profiles : loadLocalProfiles(), me);
+  pvpState.lastSyncedAt = Date.now();
+  persistLocalProfiles(pvpState.profiles);
+  return { ok: true, online: onlineOk, error: errMsg };
+}
+
+/**
+ * Records PvP match outcome, updates ELO rating & win/loss stats, and pushes on-change update to server!
+ */
+export function recordPvpMatchResult(
+  opponent: PvpHeroProfile,
+  didWin: boolean
+): { oldRating: number; newRating: number; delta: number; streak: number } {
+  const oldRating = typeof save.pvpRating === 'number' ? save.pvpRating : 1000;
+  const delta = calcEloDelta(oldRating, opponent.rating, didWin);
+  const newRating = Math.max(800, oldRating + delta);
+
+  save.pvpRating = newRating;
+  if (didWin) {
+    save.pvpWins = (save.pvpWins || 0) + 1;
+    save.pvpStreak = (save.pvpStreak || 0) + 1;
+  } else {
+    save.pvpLosses = (save.pvpLosses || 0) + 1;
+    save.pvpStreak = 0;
+  }
+  persistSave();
+
+  // Fire-and-forget on-change upload to server + refresh local Hall of Fame!
+  void publishMyDefenseProfile().then(() => syncHallOfFame(true));
+
+  return { oldRating, newRating, delta, streak: save.pvpStreak || 0 };
+}
+
+/**
+ * Picks up to 3 balanced opponents around the player's current ELO rating (Easy / Fair / Rival).
+ */
+export function pickMatchmakingOpponents(list: PvpHeroProfile[], myId: string, myRating: number): PvpHeroProfile[] {
+  const others = list.filter(p => p.id !== myId);
+  if (others.length <= 3) return others;
+
+  const sortedByDiff = [...others].sort((a, b) => Math.abs(a.rating - myRating) - Math.abs(b.rating - myRating));
+  const lower = others.filter(p => p.rating <= myRating).sort((a, b) => b.rating - a.rating);
+  const higher = others.filter(p => p.rating > myRating).sort((a, b) => a.rating - b.rating);
+
+  const picks: PvpHeroProfile[] = [];
+  const add = (p?: PvpHeroProfile) => {
+    if (p && !picks.some(x => x.id === p.id)) picks.push(p);
+  };
+
+  add(lower[0]); // Slightly easier / equal
+  add(higher[0]); // Fair challenger
+  add(higher[Math.min(2, higher.length - 1)] || sortedByDiff[2]); // Strong rival
+
+  for (const p of sortedByDiff) {
+    if (picks.length >= 3) break;
+    add(p);
+  }
+  return picks.sort((a, b) => a.rating - b.rating);
+}

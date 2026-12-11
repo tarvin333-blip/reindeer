@@ -177,6 +177,7 @@
         <div style="display:flex; align-items:center; gap:4px;">
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">180</span></span>
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="lbGems">3</span></span>
+          <button class="px-btn btn-berry" style="padding:4px 7px; font-size:10px;" onclick="openPvpArena()" title="ลานประลอง PvP & Hall of Fame">⚔️ PvP</button>
           <button class="px-btn" style="padding:4px 6px; font-size:10px;" onclick="startGuidedTutorial('camp', true)" title="ดูเนื้อเรื่อง & วิธีเล่นแคมป์">?</button>
           <button class="px-btn" style="padding:5px;" onclick="toggleMute()">
             <canvas id="lobbySoundIco" class="px ic-12-1x" data-icon="sound_on" width="12" height="12"></canvas>
@@ -262,6 +263,28 @@
       </div>
 
       <div id="wmStageCard" class="px-panel wm-stage-card"></div>
+    </section>
+
+    <!-- ============================================================
+         SCREEN 4C: ONLINE ASYNC PVP ARENA & HALL OF FAME
+         ============================================================ -->
+    <section id="pvpScreen" class="screen">
+      <div class="px-panel lobby-top">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="px-btn" style="padding:4px 7px; font-size:10.5px;" onclick="showScreen('lobbyScreen')">
+            <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
+            <span>แคมป์</span>
+          </button>
+          <span class="px-font" style="font-size:8px; color:var(--berry-d);">PVP ARENA</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span class="res-chip" style="color:var(--gold-d);">🏆 <span id="pvpMyElo">1000</span></span>
+          <button class="px-btn btn-gold" style="padding:4px 7px; font-size:10px;" onclick="refreshPvpHallOfFame()" title="อัปเดตอันดับล่าสุด">🔄</button>
+        </div>
+      </div>
+      <div id="pvpStatusBar" class="px-panel" style="padding:7px 9px;"></div>
+      <div id="pvpTabs" style="display:flex; gap:5px;"></div>
+      <div id="pvpBody" class="pvp-body"></div>
     </section>
 
     <!-- ============================================================

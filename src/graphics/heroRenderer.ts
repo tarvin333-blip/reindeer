@@ -14,6 +14,7 @@ export interface HeroRenderOptions {
   abStage?: number;
   bob?: boolean;
   swing?: boolean;
+  flipX?: boolean;
 }
 
 export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderOptions = {}): void {
@@ -22,6 +23,11 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
   if (!c) return;
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, 24, 24);
+  c.save();
+  if (opts.flipX) {
+    c.translate(24, 0);
+    c.scale(-1, 1);
+  }
 
   const raceId = opts.raceId || save.raceId;
   const race = RACES.find(r => r.id === raceId) || RACES[0];
@@ -327,4 +333,5 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
     px(c, shdX + 2, shdY + 2, '#faecc2', 2, 3);
     px(c, shdX + 1, shdY + 3, '#faecc2', 4, 1);
   }
+  c.restore();
 }

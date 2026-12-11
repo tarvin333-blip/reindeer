@@ -9,6 +9,8 @@ import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphic
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageSplatter } from '../graphics/splatterFx';
+import { recordPvpMatchResult } from '../online/pvpService';
+import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
 import { showScreen } from '../ui/screenManager';
@@ -23,6 +25,7 @@ import {
   battle,
   COLS,
   dropPieceInColumn,
+  getActiveStageObj,
   getComboMult,
   getDeckUnitId,
   getGameCanvas,
@@ -277,7 +280,7 @@ function updateAtbBarsOnly(): void {
 }
 
 export function updateBattleHUD(): void {
-  const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+  const sObj = getActiveStageObj();
   const cls = CLASSES[save.classId];
 
   const bPlayerName = document.getElementById('bPlayerName');
@@ -311,7 +314,29 @@ export function updateBattleHUD(): void {
   }
 
   drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
-  drawBoss24(document.getElementById('bBossCanvas') as HTMLCanvasElement | null, sObj, battle.bossStage, battle.bossFreezeTimer > 0);
+  const bossCv = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
+  if (battle.pvpOpponent) {
+    const opp = battle.pvpOpponent;
+    drawHero24(bossCv, {
+      raceId: opp.raceId,
+      classId: opp.classId,
+      hairColor: opp.hairColor,
+      hairStyle: opp.hairStyle,
+      trimColor: opp.trimColor,
+      equipped: opp.equipped,
+      abStage: battle.bossStage,
+      flipX: true
+    });
+    if (battle.bossFreezeTimer > 0 && bossCv) {
+      const ctx = bossCv.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = 'rgba(131, 168, 194, 0.45)';
+        ctx.fillRect(4, 3, 16, 19);
+      }
+    }
+  } else {
+    drawBoss24(bossCv, sObj, battle.bossStage, battle.bossFreezeTimer > 0);
+  }
 
   const m = getComboMult();
   const bTurnDmg = document.getElementById('bTurnDmg');
@@ -368,8 +393,8 @@ function syncDynamicBattleBgm(): void {
   if (!battle.active) return;
   const bossRatio = battle.bossHp / Math.max(1, battle.bossMaxHp);
   const playerRatio = battle.playerHp / Math.max(1, battle.playerMaxHp);
-  const curStage = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
-  const isHighStage = curStage.isBoss || curStage.zone >= 4;
+  const curStage = getActiveStageObj();
+  const isHighStage = !!battle.pvpOpponent || curStage.isBoss || curStage.zone >= 4;
 
   if (playerRatio <= 0.3) {
     // Player is about to die! Urgent near-death theme takes top priority!
@@ -383,10 +408,23 @@ function syncDynamicBattleBgm(): void {
   }
 }
 
+export function startPvpBattle(opponent: PvpHeroProfile): void {
+  const sObj = pvpProfileToStageDef(opponent);
+  battle.pvpOpponent = opponent;
+  battle.pvpStageObj = sObj;
+  launchBattleInternal(sObj);
+}
+
 export function startBattle(stageId: number): void {
+  battle.pvpOpponent = null;
+  battle.pvpStageObj = null;
+  const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
+  launchBattleInternal(sObj);
+}
+
+function launchBattleInternal(sObj: StageDef): void {
   ensureAudio();
   SFX.click();
-  const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
   const st = getPlayerStats();
 
   battle.active = true;
@@ -487,14 +525,19 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   const sub = document.getElementById('rfSub');
   const main = document.getElementById('rfMain');
 
-  // Preload Hero & Boss Cut-In PNGs during the READY... beat so there is ZERO lag mid-fight!
+  // Preload Hero & Opponent Cut-In PNGs during the READY... beat so there is ZERO lag mid-fight!
+  const oppCutInPath = battle.pvpOpponent
+    ? getCutInAssetPath(battle.pvpOpponent.classId, 0)
+    : getBossCutInAssetPath(sObj, 0);
   const preloadPromise = Promise.all([
     preloadSprite(getCutInAssetPath(save.classId, 0)),
-    preloadSprite(getBossCutInAssetPath(sObj, 0))
+    preloadSprite(oppCutInPath)
   ]);
 
   if (ov && sub && main) {
-    sub.textContent = `STAGE ${sObj.id} • VS ${sObj.boss}`;
+    sub.textContent = battle.pvpOpponent
+      ? `⚔️ PVP ARENA • VS ${battle.pvpOpponent.name} (ELO ${battle.pvpOpponent.rating})`
+      : `STAGE ${sObj.id} • VS ${sObj.boss}`;
     main.textContent = 'READY...';
     main.classList.remove('rf-fight');
     ov.classList.add('show');
@@ -536,17 +579,23 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
 export function handleWin(sObj: StageDef): void {
   battle.active = false;
   SFX.win();
+  const isPvp = !!battle.pvpOpponent;
+  const opp = battle.pvpOpponent;
   const hpPct = battle.playerHp / battle.playerMaxHp;
   const stars = hpPct > 0.65 ? 3 : hpPct > 0.3 ? 2 : 1;
-  save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, stars);
+  if (!isPvp) {
+    save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, stars);
+  }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
 
+  const pvpResult = isPvp && opp ? recordPvpMatchResult(opp, true) : null;
+
   const gateLv = save.facilities?.gate || 1;
   const gateMult = gateLv >= 3 ? 1.3 : gateLv === 2 ? 1.15 : 1.0;
-  const rewardCoins = Math.round(sObj.coins * gateMult);
+  const rewardCoins = isPvp ? sObj.coins + (pvpResult && pvpResult.streak >= 3 ? 35 : 0) : Math.round(sObj.coins * gateMult);
 
-  // Roll a guaranteed Boss Loot Drop so every victory feels exciting!
+  // Roll a guaranteed Loot Drop so every victory feels exciting!
   const lootPool: { label: string; apply: () => void }[] = [
     {
       label: '🎁 ดรอป: โกโก้อุ่นพาสเทล (พร้อมใช้ด่านหน้า!)',
@@ -563,9 +612,9 @@ export function handleWin(sObj: StageDef): void {
       }
     },
     {
-      label: `🎁 ดรอป: ถุงเหรียญสมบัติบอส (+${35 + sObj.id * 12}G)`,
+      label: `🎁 ดรอป: ถุงเหรียญรางวัล (+${35 + (isPvp ? (opp?.level || 1) * 8 : sObj.id * 12)}G)`,
       apply: () => {
-        save.coins += 35 + sObj.id * 12;
+        save.coins += 35 + (isPvp ? (opp?.level || 1) * 8 : sObj.id * 12);
       }
     },
     {
@@ -610,12 +659,23 @@ export function handleWin(sObj: StageDef): void {
     ).join('');
   }
   if (winTitle) {
-    winTitle.textContent = lvUp ? `★ LEVEL UP! LV.${prevLv} → LV.${save.level}` : `ชนะด่าน ${sObj.id}: ${sObj.boss}!`;
+    winTitle.textContent = isPvp && opp
+      ? `🏆 ชนะ PvP: ${opp.name}!`
+      : lvUp
+        ? `★ LEVEL UP! LV.${prevLv} → LV.${save.level}`
+        : `ชนะด่าน ${sObj.id}: ${sObj.boss}!`;
   }
   if (winRewards) {
+    const eloRow = pvpResult
+      ? `<div class="win-summary-row" style="background:rgba(223,185,110,0.22); padding:3px 6px; border-radius:2px;">
+          <span>🏆 อันดับ PvP ELO</span>
+          <b style="color:var(--sage-d);">${pvpResult.oldRating} → ${pvpResult.newRating} (+${pvpResult.delta})${pvpResult.streak >= 2 ? ` 🔥x${pvpResult.streak}` : ''}</b>
+        </div>`
+      : '';
     winRewards.innerHTML = `
+      ${eloRow}
       <div class="win-summary-row"><span>⏱️ เวลาสู้: <b>${timeTxt}</b></span><span>💥 คอมโบ: <b>${combosDone} ครั้ง</b> • HP <b>${Math.round(hpPct * 100)}%</b></span></div>
-      <div class="win-summary-row"><span>💰 เหรียญรางวัล</span><b style="color:var(--gold-d);">+${rewardCoins}G ${gateLv > 1 ? `(ประตู LV.${gateLv})` : ''}</b></div>
+      <div class="win-summary-row"><span>💰 เหรียญรางวัล</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(ประตู LV.${gateLv})` : ''}</b></div>
       <div class="win-summary-row"><span>💎 เพชรหิมะ</span><b style="color:var(--frost-d);">+${sObj.gems} เพชร</b></div>
       <div class="win-summary-row"><span>✨ ค่าประสบการณ์ (LV.${save.level})</span><b style="color:var(--sage-d);">+${sObj.xp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${xpPct}%; background-color:var(--sage);"></div></div>
@@ -629,8 +689,16 @@ export function handleWin(sObj: StageDef): void {
       `<button class="perk-btn" onclick="pickPerk('${p.id}', this)">${p.label}</button>`
     ).join('');
   }
-  if (nextBtn) nextBtn.style.display = sObj.id < STAGES.length ? 'inline-flex' : 'none';
-  if (sObj.id === FINAL_STAGE_ID) {
+  if (nextBtn) {
+    if (isPvp) {
+      nextBtn.style.display = 'inline-flex';
+      nextBtn.textContent = '🏆 กลับลาน PvP';
+    } else {
+      nextBtn.style.display = sObj.id < STAGES.length ? 'inline-flex' : 'none';
+      nextBtn.textContent = 'ด่านถัดไป';
+    }
+  }
+  if (!isPvp && sObj.id === FINAL_STAGE_ID) {
     save.clearedCampaign = true;
     persistSave();
     const totalStars = Object.values(save.stars || {}).reduce((acc, v) => acc + v, 0);
@@ -659,30 +727,59 @@ export function handleLose(reason: string): void {
   battle.active = false;
   SFX.lose();
   const loseReason = document.getElementById('loseReason');
-  if (loseReason) loseReason.textContent = reason;
+  if (battle.pvpOpponent) {
+    const res = recordPvpMatchResult(battle.pvpOpponent, false);
+    if (loseReason) {
+      loseReason.textContent = `${reason} • PvP ELO: ${res.oldRating} → ${res.newRating} (${res.delta})`;
+    }
+  } else if (loseReason) {
+    loseReason.textContent = reason;
+  }
   document.getElementById('loseModal')?.classList.add('open');
 }
 
 export function winGoLobby(): void {
   document.getElementById('winModal')?.classList.remove('open');
   document.getElementById('loseModal')?.classList.remove('open');
-  showScreen('lobbyScreen');
+  if (battle.pvpOpponent) {
+    battle.pvpOpponent = null;
+    battle.pvpStageObj = null;
+    showScreen('pvpScreen');
+  } else {
+    showScreen('lobbyScreen');
+  }
 }
 
 export function winNext(): void {
   document.getElementById('winModal')?.classList.remove('open');
-  startBattle(Math.min(STAGES.length, battle.stageId + 1));
+  if (battle.pvpOpponent) {
+    battle.pvpOpponent = null;
+    battle.pvpStageObj = null;
+    showScreen('pvpScreen');
+  } else {
+    startBattle(Math.min(STAGES.length, battle.stageId + 1));
+  }
 }
 
 export function loseRestart(): void {
   document.getElementById('loseModal')?.classList.remove('open');
-  startBattle(battle.stageId);
+  if (battle.pvpOpponent) {
+    startPvpBattle(battle.pvpOpponent);
+  } else {
+    startBattle(battle.stageId);
+  }
 }
 
 export function retreatToLobby(): void {
   if (battle.phase !== 'ACTION' && battle.phase !== 'RESOLVING') {
     battle.active = false;
-    showScreen('lobbyScreen');
+    if (battle.pvpOpponent) {
+      battle.pvpOpponent = null;
+      battle.pvpStageObj = null;
+      showScreen('pvpScreen');
+    } else {
+      showScreen('lobbyScreen');
+    }
   }
 }
 

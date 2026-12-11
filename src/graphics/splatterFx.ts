@@ -337,12 +337,15 @@ export async function playCutIn({
   const portraitImg = document.getElementById('cutinPortraitImg') as HTMLImageElement | null;
   const captionEl = strip.querySelector('.cutin-caption') as HTMLElement | null;
   const heroKey = ['striker', 'vanguard', 'frost', 'cleric'].includes(theme) ? theme : save.classId;
-  const stagePath =
-    who === 'boss' && stageObj
+  const isPvpBoss = who === 'boss' && stageObj?.id === 900 && ['striker', 'vanguard', 'frost', 'cleric'].includes(theme);
+  const stagePath = isPvpBoss
+    ? getCutInAssetPath(theme, abStage)
+    : who === 'boss' && stageObj
       ? getBossCutInAssetPath(stageObj, abStage)
       : getCutInAssetPath(heroKey, abStage);
-  const basePath =
-    who === 'boss' && stageObj
+  const basePath = isPvpBoss
+    ? getCutInAssetPath(theme, 0)
+    : who === 'boss' && stageObj
       ? getBossCutInAssetPath(stageObj, 0)
       : getCutInAssetPath(heroKey, 0);
 

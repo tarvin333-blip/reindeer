@@ -8,6 +8,7 @@ export type ScreenId =
   | 'classSelectScreen'
   | 'lobbyScreen'
   | 'worldMapScreen'
+  | 'pvpScreen'
   | 'battleScreen';
 
 const screenRenderers = new Map<ScreenId, () => void>();

@@ -114,8 +114,14 @@ export const battle = {
   turnCritBonus: 0,
   dashRush: false,
   turnCount: 0,
-  tutorialPaused: false
+  tutorialPaused: false,
+  pvpOpponent: null as import('../online/pvpTypes').PvpHeroProfile | null,
+  pvpStageObj: null as import('../data/itemsAndStages').StageDef | null
 };
+
+export function getActiveStageObj(): import('../data/itemsAndStages').StageDef {
+  return battle.pvpStageObj || STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+}
 
 export const phys = {
   cw: 320,
@@ -513,8 +519,8 @@ export function getDropRow(col: number): number {
 /**
  * Spawns mandatory enemy obstacles on the board every turn!
  */
-export function spawnTurnEnemyObstacles(stageId: number, isOpening = false): void {
-  const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
+export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): void {
+  const sObj = getActiveStageObj();
   const count = isOpening ? 2 : Math.max(1, sObj.iceDrops);
 
   for (let i = 0; i < count; i++) {

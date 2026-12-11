@@ -1,5 +1,5 @@
 import { SFX } from '../audio/sfx';
-import { STAGES, type BossIntent, type StageDef } from '../data/itemsAndStages';
+import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -12,6 +12,7 @@ import {
   canvasToAppPt,
   cellCenter,
   COLS,
+  getActiveStageObj,
   getComboMult,
   notifyHudUpdate,
   phys,
@@ -36,7 +37,7 @@ export function registerCombatCallbacks(cb: CombatCallbacks): void {
 }
 
 export function getCurrentBossIntent(): BossIntent {
-  const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+  const sObj = getActiveStageObj();
   return sObj.intents[battle.bossIntentIdx % sObj.intents.length];
 }
 
@@ -82,7 +83,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
     stageObj: sObj,
     abStage: stage,
     isSkill: false,
-    theme: who === 'boss' ? 'break_boss' : 'break_hero',
+    theme: who === 'boss' ? (battle.pvpOpponent?.classId || 'break_boss') : 'break_hero',
     title,
     sub: line
   });
@@ -110,7 +111,7 @@ export async function runPlayerAction(): Promise<void> {
   const stageEl = document.getElementById('battleStage');
   const veil = document.getElementById('dimVeil');
   const flashEl = document.getElementById('critFlash');
-  const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+  const sObj = getActiveStageObj();
 
   veil?.classList.add('active');
   stageEl?.classList.add('spotlight');
@@ -257,7 +258,7 @@ export async function runBossAction(): Promise<void> {
   const veil = document.getElementById('dimVeil');
   const pWrap = document.getElementById('bPlayerWrap');
   const bWrap = document.getElementById('bBossWrap');
-  const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+  const sObj = getActiveStageObj();
   const intent = getCurrentBossIntent();
 
   veil?.classList.add('active');

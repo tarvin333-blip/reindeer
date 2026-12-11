@@ -63,6 +63,17 @@ import {
   skipGuidedTutorial,
   startGuidedTutorial
 } from './ui/guidedTutorial';
+import {
+  applyPvpServerConfig,
+  challengePvpById,
+  openPvpArena,
+  refreshPvpHallOfFame,
+  renderPvpScreen,
+  setHofSort,
+  setPvpTab,
+  togglePvpServerConfig,
+  uploadMyPvpDefense
+} from './ui/pvpScreen';
 import { registerScreenRenderer, showScreen, toggleMute } from './ui/screenManager';
 import {
   completeIntro,
@@ -112,6 +123,14 @@ Object.assign(window, {
   openWorldMap,
   selectWorldNode,
   renderWorldMapCard,
+  openPvpArena,
+  setPvpTab,
+  setHofSort,
+  togglePvpServerConfig,
+  refreshPvpHallOfFame,
+  uploadMyPvpDefense,
+  applyPvpServerConfig,
+  challengePvpById,
   startGuidedTutorial,
   nextGuidedStep,
   skipGuidedTutorial,
@@ -143,6 +162,7 @@ registerScreenRenderer('charCreateScreen', renderCharCreate);
 registerScreenRenderer('classSelectScreen', renderClassSelect);
 registerScreenRenderer('lobbyScreen', renderLobby);
 registerScreenRenderer('worldMapScreen', renderWorldMapCard);
+registerScreenRenderer('pvpScreen', renderPvpScreen);
 
 let lastT = 0;
 

@@ -37,6 +37,11 @@ export interface SaveState {
   questStats: { wins: number; combos: number }; // tracked quest progress
   seenStoryIds?: string[]; // seen zone/boss story scenes
   clearedCampaign?: boolean; // defeated final Stage 15 boss
+  pvpId?: string; // stable unique player ID for online Hall of Fame
+  pvpRating?: number; // ELO rating (starts at 1000)
+  pvpWins?: number;
+  pvpLosses?: number;
+  pvpStreak?: number;
 }
 
 export interface CharCreateDraft {
