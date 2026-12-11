@@ -337,17 +337,26 @@ export async function playCutIn({
   const portraitImg = document.getElementById('cutinPortraitImg') as HTMLImageElement | null;
   const captionEl = strip.querySelector('.cutin-caption') as HTMLElement | null;
   const heroKey = ['striker', 'vanguard', 'frost', 'cleric'].includes(theme) ? theme : save.classId;
-  const cutinPath =
+  const stagePath =
     who === 'boss' && stageObj
-      ? getBossCutInAssetPath(stageObj.id)
-      : getCutInAssetPath(heroKey);
+      ? getBossCutInAssetPath(stageObj.id, abStage)
+      : getCutInAssetPath(heroKey, abStage);
+  const basePath =
+    who === 'boss' && stageObj
+      ? getBossCutInAssetPath(stageObj.id, 0)
+      : getCutInAssetPath(heroKey, 0);
 
   let hasPortraitPng = false;
   if (portraitImg) {
-    const loaded = getLoadedSprite(cutinPath) || (await preloadSprite(cutinPath));
+    let chosenPath = stagePath;
+    let loaded = getLoadedSprite(stagePath) || (await preloadSprite(stagePath));
+    if (!loaded && stagePath !== basePath) {
+      chosenPath = basePath;
+      loaded = getLoadedSprite(basePath) || (await preloadSprite(basePath));
+    }
     if (loaded) {
       hasPortraitPng = true;
-      portraitImg.src = cutinPath;
+      portraitImg.src = chosenPath;
       portraitImg.classList.toggle('boss-side', who === 'boss');
       captionEl?.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.remove('show');

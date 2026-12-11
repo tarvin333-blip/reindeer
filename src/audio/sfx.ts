@@ -117,67 +117,161 @@ export function syncBgmMute(): void {
   }
 }
 
-export function tone(
-  freq: number,
+let cachedNoiseBuf: AudioBuffer | null = null;
+function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (cachedNoiseBuf && cachedNoiseBuf.sampleRate === ctx.sampleRate) return cachedNoiseBuf;
+  const len = Math.floor(ctx.sampleRate * 0.45);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  cachedNoiseBuf = buf;
+  return buf;
+}
+
+function noiseBurst(
   dur: number,
-  type: OscillatorType = 'triangle',
-  vol = 0.08,
-  slideTo: number | null = null
+  vol = 0.09,
+  filterFreq = 1800,
+  filterType: BiquadFilterType = 'bandpass',
+  delay = 0
 ): void {
   if (save.muted) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
-    const osc = audioCtx.createOscillator();
+    const t0 = audioCtx.currentTime + delay;
+    const src = audioCtx.createBufferSource();
+    src.buffer = getNoiseBuffer(audioCtx);
+    const flt = audioCtx.createBiquadFilter();
+    flt.type = filterType;
+    flt.frequency.setValueAtTime(filterFreq, t0);
+    flt.Q.setValueAtTime(1.4, t0);
     const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    if (slideTo) {
-      osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
-    }
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    osc.connect(gain);
+    gain.gain.setValueAtTime(vol, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(flt);
+    flt.connect(gain);
     gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + dur);
+    src.start(t0);
+    src.stop(t0 + dur + 0.02);
   } catch {
     // ignore audio errors
   }
 }
 
+export function tone(
+  freq: number,
+  dur: number,
+  type: OscillatorType = 'triangle',
+  vol = 0.08,
+  slideTo: number | null = null,
+  delay = 0
+): void {
+  if (save.muted) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+    }
+    gain.gain.setValueAtTime(0.001, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  } catch {
+    // ignore audio errors
+  }
+}
+
+const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+
 export const SFX = {
-  click: () => tone(520, 0.045, 'triangle', 0.06, 660),
-  drop: () => tone(260, 0.075, 'triangle', 0.08, 160),
-  land: () => tone(155, 0.065, 'triangle', 0.07, 95),
-  orbArrive: (pitch = 680) => tone(pitch, 0.055, 'triangle', 0.045, pitch * 1.25),
-  windup: () => tone(210, 0.14, 'triangle', 0.05, 340),
+  click: () => {
+    tone(660, 0.045, 'sine', 0.07, 880);
+    tone(1320, 0.03, 'triangle', 0.035, 1560);
+  },
+  drop: () => {
+    tone(320, 0.085, 'sine', 0.08, 170);
+    noiseBurst(0.06, 0.035, 1400, 'highpass');
+  },
+  land: () => {
+    tone(135, 0.09, 'sine', 0.13, 52); // Deep tactile thump
+    tone(290, 0.045, 'triangle', 0.045, 160);
+    noiseBurst(0.04, 0.04, 900, 'bandpass');
+  },
+  orbArrive: (pitch = 680) => {
+    tone(pitch, 0.09, 'sine', 0.055, pitch * 1.25);
+    tone(pitch * 2, 0.07, 'triangle', 0.028, pitch * 2.2, 0.015);
+  },
+  windup: () => {
+    tone(180, 0.18, 'triangle', 0.06, 460);
+    noiseBurst(0.16, 0.045, 2200, 'bandpass');
+  },
   merge: (tier: number, combo: number) => {
-    const b = 330 + tier * 65 + Math.min(combo, 6) * 40;
-    tone(b, 0.12, 'triangle', 0.1, b * 1.45);
+    const idx = Math.min(PENTATONIC.length - 1, Math.max(0, combo - 1 + Math.floor(tier / 2)));
+    const f = PENTATONIC[idx];
+    tone(f, 0.18, 'triangle', 0.11, f * 1.03);
+    tone(f * 1.5, 0.22, 'sine', 0.07, f * 1.52, 0.03);
+    tone(f * 2, 0.16, 'sine', 0.045, f * 2.04, 0.06);
+    tone(140 + combo * 18, 0.12, 'sine', 0.09, 65);
+    noiseBurst(0.09, 0.055, 2600, 'highpass');
   },
   boom: () => {
-    tone(140, 0.26, 'square', 0.08, 55);
-    tone(460, 0.2, 'triangle', 0.07, 780);
+    tone(125, 0.34, 'sine', 0.18, 34); // Heavy 808 sub drop
+    tone(220, 0.22, 'sawtooth', 0.07, 55);
+    noiseBurst(0.28, 0.13, 620, 'lowpass');
+    noiseBurst(0.18, 0.07, 2400, 'highpass', 0.02);
+    tone(587, 0.22, 'triangle', 0.06, 880, 0.04);
   },
-  hit: (n: number) => tone(220 + n * 38, 0.1, 'square', 0.07, 110),
+  hit: (n: number) => {
+    tone(165 + n * 24, 0.13, 'sine', 0.15, 48); // Punchy body impact
+    tone(320 + n * 45, 0.08, 'sawtooth', 0.055, 110);
+    noiseBurst(0.09, 0.11, 1800 + n * 250, 'bandpass');
+  },
   crit: () => {
-    tone(175, 0.22, 'sawtooth', 0.09, 68);
-    tone(587, 0.14, 'triangle', 0.09, 988);
-    setTimeout(() => tone(880, 0.18, 'triangle', 0.08, 1318), 65);
+    // Dramatic anime CRIT! Sub-bass slam + metallic flash + golden chime!
+    tone(130, 0.32, 'sine', 0.2, 32);
+    noiseBurst(0.16, 0.14, 2800, 'bandpass');
+    tone(784, 0.16, 'triangle', 0.1, 1046.5, 0.02);
+    tone(1046.5, 0.22, 'sine', 0.09, 1567.98, 0.07);
+    tone(1567.98, 0.28, 'sine', 0.065, 2093, 0.13);
   },
-  bossHit: () => tone(145, 0.22, 'square', 0.085, 64),
+  bossHit: () => {
+    tone(110, 0.32, 'sine', 0.2, 30);
+    tone(160, 0.22, 'sawtooth', 0.09, 48);
+    noiseBurst(0.24, 0.14, 480, 'lowpass');
+  },
   armorBreak: () => {
-    tone(620, 0.1, 'square', 0.07, 260);
-    setTimeout(() => tone(240, 0.2, 'triangle', 0.09, 95), 85);
+    // Dramatic metallic plate SHATTER + power drop!
+    noiseBurst(0.26, 0.16, 3600, 'highpass');
+    noiseBurst(0.22, 0.12, 1100, 'bandpass', 0.04);
+    tone(880, 0.12, 'sawtooth', 0.075, 220);
+    tone(145, 0.36, 'sine', 0.2, 36, 0.05);
+    tone(523.25, 0.26, 'triangle', 0.08, 261.63, 0.09);
   },
   craft: () => {
-    tone(523, 0.08, 'triangle', 0.08);
-    setTimeout(() => tone(659, 0.08, 'triangle', 0.08), 75);
-    setTimeout(() => tone(784, 0.14, 'triangle', 0.09), 150);
+    tone(1046.5, 0.09, 'sine', 0.08, 1174.66);
+    tone(659.25, 0.14, 'triangle', 0.085, null, 0.07);
+    tone(783.99, 0.16, 'triangle', 0.09, null, 0.14);
+    tone(1046.5, 0.24, 'sine', 0.1, null, 0.21);
   },
-  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.16, 'triangle', 0.09), i * 105)),
-  lose: () => [330, 294, 247, 196].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.08), i * 120))
+  win: () => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      tone(f, 0.24, 'triangle', 0.1, null, i * 0.105);
+      tone(f * 1.5, 0.2, 'sine', 0.045, null, i * 0.105 + 0.02);
+    });
+  },
+  lose: () => {
+    [392.0, 349.23, 311.13, 261.63].forEach((f, i) => tone(f, 0.26, 'triangle', 0.09, f * 0.96, i * 0.14));
+  }
 };
 
 let preludeTimer: ReturnType<typeof setInterval> | null = null;

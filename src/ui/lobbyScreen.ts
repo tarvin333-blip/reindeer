@@ -200,6 +200,12 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
     const canAfford = save.coins >= f.unlockCost;
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">🔒 ${f.name}</span>
       <button class="px-btn btn-gold" style="font-size:10px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">ปลดล็อก ${f.unlockCost}G</button>`;
+  } else if (nearId === 'gate') {
+    bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}</span></span>
+      <div style="display:flex; gap:4px;">
+        <button class="px-btn btn-gold" style="font-size:10px; padding:4px 7px;" onclick="openFacilityDrawer('gate')">อัปเกรด</button>
+        <button class="px-btn btn-sage" style="font-size:10px; padding:4px 8px;" onclick="openWorldMap()">🗺️ แผนที่โลก</button>
+      </div>`;
   } else {
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}</span></span>
       <button class="px-btn btn-sage" style="font-size:10px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">เข้า ${f.name}</button>`;

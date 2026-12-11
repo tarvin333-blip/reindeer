@@ -48,11 +48,13 @@ export function getUnitAssetPath(unitId: string): string {
   return `${import.meta.env.BASE_URL}assets/units/${unitId}.png`;
 }
 
-export function getCutInAssetPath(theme: string): string {
-  return `${import.meta.env.BASE_URL}assets/cutins/${theme}.png`;
+export function getCutInAssetPath(theme: string, abStage = 0): string {
+  const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}` : '';
+  return `${import.meta.env.BASE_URL}assets/cutins/${theme}${suffix}.png`;
 }
 
-export function getBossCutInAssetPath(stageId: number): string {
+export function getBossCutInAssetPath(stageId: number, abStage = 0): string {
   const id = Math.max(1, Math.min(5, Math.round(stageId || 1)));
-  return `${import.meta.env.BASE_URL}assets/bosses/boss_${id}.png`;
+  const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}` : '';
+  return `${import.meta.env.BASE_URL}assets/bosses/boss_${id}${suffix}.png`;
 }

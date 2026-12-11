@@ -59,10 +59,23 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
   SFX.armorBreak();
   const appEl = document.getElementById('app');
   const appW = appEl ? appEl.offsetWidth : 380;
-  spawnPixelSplatter(who === 'boss' ? appW * 0.72 : appW * 0.28, 135, 3);
-  spawnStageSplatter(who === 'boss' ? 'boss' : 'hero', 4);
+  spawnPixelSplatter(who === 'boss' ? appW * 0.72 : appW * 0.28, 135, stage >= 3 ? 5 : 3);
+  spawnStageSplatter(who === 'boss' ? 'boss' : 'hero', stage >= 3 ? 6 : 4);
   const race = RACES.find(r => r.id === save.raceId) || RACES[0];
-  const line = who === 'player' ? race.lines[stage] : sObj.lines[stage];
+  const lines = who === 'player' ? race.lines : sObj.lines;
+  const line =
+    stage >= 3
+      ? who === 'boss'
+        ? 'อ๊ากก! เกราะแตกหมดไม่เหลือแล้ว!! (SECRET STAGE 4!)'
+        : 'ทะลุขีดจำกัด!! เกราะแตกทั้งหมดแล้ว!! (SECRET STAGE 4!)'
+      : lines[Math.min(lines.length - 1, stage)] || lines[0];
+
+  const title =
+    stage >= 3
+      ? '★ SECRET OVERBREAK! (STAGE 4)'
+      : stage === 2
+        ? 'ARMOR BREAK Lv.3 • เกราะล่างแตก!'
+        : 'ARMOR BREAK Lv.2 • เกราะบนแตก!';
 
   await playCutIn({
     who: who === 'boss' ? 'boss' : 'hero',
@@ -70,7 +83,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
     abStage: stage,
     isSkill: false,
     theme: who === 'boss' ? 'break_boss' : 'break_hero',
-    title: `ARMOR BREAK! Lv.${stage + 1}`,
+    title,
     sub: line
   });
 
@@ -122,11 +135,13 @@ export async function runPlayerAction(): Promise<void> {
   // Beat 2: Multi-Hit Hero Attack (ONLY if player actually earned puzzle damage!)
   const mult = getComboMult();
   const baseTotal = Math.round(battle.turnDmg * mult);
+  const comboSnapshot = battle.turnCombo;
   const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
   const pWrap = document.getElementById('bPlayerWrap');
   const bWrap = document.getElementById('bBossWrap');
   const liveCritChance = Math.min(92, battle.playerCrit + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
 
+  let anyCrit = false;
   let rem = baseTotal;
   for (let h = 1; h <= hits; h++) {
     const isFinisher = h === hits;
@@ -134,6 +149,7 @@ export async function runPlayerAction(): Promise<void> {
     rem -= rawHit;
 
     const isCrit = Math.random() * 100 < (isFinisher ? liveCritChance + 10 : liveCritChance);
+    if (isCrit) anyCrit = true;
     const isHeavy = isCrit || (isFinisher && hits >= 2);
     const finalDmg = isCrit ? Math.round(rawHit * battle.playerCritMult) : rawHit;
 
@@ -204,7 +220,11 @@ export async function runPlayerAction(): Promise<void> {
   battle.dashRush = false;
 
   const newBStage = getAbStage(battle.bossHp, battle.bossMaxHp);
-  if (battle.bossHp > 0 && newBStage > battle.bossStage) {
+  // Secret Stage 4 Overbreak unlocks when finishing the boss with a Critical Hit or Combo >= 3!
+  if (battle.bossHp <= 0 && (anyCrit || comboSnapshot >= 3)) {
+    battle.bossStage = 3;
+    await showArmorBreak('boss', 3, sObj);
+  } else if (battle.bossHp > 0 && newBStage > battle.bossStage) {
     battle.bossStage = newBStage;
     await showArmorBreak('boss', newBStage, sObj);
   } else {
@@ -277,8 +297,16 @@ export async function runBossAction(): Promise<void> {
     await sleep(180);
     if (pWrap) pWrap.className = 'fighter-slot';
 
-    const newPStage = getAbStage(battle.playerHp, battle.playerMaxHp);
-    if (battle.playerHp > 0 && newPStage > battle.playerStage) {
+    const newPStage = getAbStage(battle.playerHp, battle.bossMaxHp > 0 ? battle.playerMaxHp : 1);
+    const heroSecretTrigger =
+      battle.playerHp > 0 &&
+      battle.playerStage < 3 &&
+      intent.type === 'heavy' &&
+      battle.playerHp / Math.max(1, battle.playerMaxHp) <= 0.2;
+    if (heroSecretTrigger) {
+      battle.playerStage = 3;
+      await showArmorBreak('player', 3, sObj);
+    } else if (battle.playerHp > 0 && newPStage > battle.playerStage) {
       battle.playerStage = newPStage;
       await showArmorBreak('player', newPStage, sObj);
     }
