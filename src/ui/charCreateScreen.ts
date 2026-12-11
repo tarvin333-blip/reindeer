@@ -124,9 +124,9 @@ export function renderClassSelect(): void {
   if (classGrid) {
     classGrid.innerHTML = list.map(cls => `
       <div class="class-card ${ccDraft.classId === cls.id ? 'selected' : ''}" onclick="pickCcClass('${cls.id}')">
-        <div class="px-font class-card-top">${cls.en}</div>
         <div class="class-card-art"><canvas id="csPrev_${cls.id}" class="px sp-24-2x" width="24" height="24"></canvas></div>
-        <div class="class-card-tag">${cls.genderLabel} • ${cls.tag}</div>
+        <div class="px-font class-card-top" style="font-size:6.5px;">${cls.en}</div>
+        <div class="class-card-tag" style="font-size:9px;">${cls.genderLabel}</div>
       </div>
     `).join('');
   }
@@ -147,7 +147,7 @@ export function renderClassSelect(): void {
 
   const fullArtEl = document.getElementById('csFullArtImg') as HTMLImageElement | null;
   if (fullArtEl) {
-    fullArtEl.src = `${import.meta.env.BASE_URL}assets/cutins/${cur.id}.png`;
+    fullArtEl.src = `${import.meta.env.BASE_URL}assets/portraits/${cur.id}.png`;
   }
 
   const csName = document.getElementById('csName');
@@ -155,8 +155,8 @@ export function renderClassSelect(): void {
   const csBars = document.getElementById('csBars');
   const csSkills = document.getElementById('csSkills');
 
-  if (csName) csName.textContent = `${cur.en} — ${cur.th} (${cur.genderLabel})`;
-  if (csTag) csTag.textContent = `${cur.tag} • CRIT ${cur.baseCrit}%`;
+  if (csName) csName.textContent = `${cur.en}\n${cur.th}`;
+  if (csTag) csTag.textContent = `${cur.genderLabel} • ${cur.tag} • CRIT ${cur.baseCrit}%`;
   if (csBars) {
     csBars.innerHTML =
       segBar('HP', cur.bars.hp, 'hp') +

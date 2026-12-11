@@ -1973,37 +1973,104 @@ canvas.px {
   box-shadow: 0 0 0 1px #dfb96e, 0 2px 0 rgba(54, 45, 66, 0.65);
 }
 
-/* FULL-ART SHOWCASE ON CLASS SELECT & WORLD MAP BOSS CARDS */
-.cs-fullart-banner {
-  height: 132px !important;
+/* FULL-ART OVER-FRAME SHOWCASE ON CLASS SELECT & WORLD MAP BOSS CARDS */
+.cs-showcase-stage {
+  position: relative;
+  height: 224px;
+  margin-top: 18px;
+  flex-shrink: 0;
+  overflow: visible;
+  border: 3px solid var(--ink);
+  box-shadow: 0 4px 0 rgba(54, 45, 66, 0.25);
+  display: flex;
+  align-items: stretch;
+}
+.cs-showcase-bg {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
+  background: linear-gradient(180deg, #5e6d87 0%, #8ca4ba 60%, #c8d8e6 100%);
+  z-index: 1;
+}
+.cs-showcase-bg #lodgeCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0.72;
+}
+.cs-showcase-info {
+  position: relative;
+  z-index: 2;
+  width: 54%;
+  padding: 10px 10px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cs-role-pill {
+  align-self: flex-start;
+  background-color: rgba(67, 57, 79, 0.88);
+  color: #f5dc8c;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+}
+.cs-hero-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #f7efe2;
+  white-space: pre-line;
+  text-shadow:
+    -2px 0 #43394f,
+     2px 0 #43394f,
+     0 -2px #43394f,
+     0  2px #43394f;
 }
 .cs-full-art-img {
   position: absolute;
-  right: 4px;
-  bottom: -6px;
-  height: 142px;
+  right: -6px;
+  bottom: 0;
+  height: 252px;
   width: auto;
+  max-width: 62%;
+  object-fit: contain;
+  object-position: bottom right;
   pointer-events: none;
-  z-index: 2;
-  filter: drop-shadow(-3px 3px 0 rgba(54, 45, 66, 0.72));
+  z-index: 3;
+  filter: drop-shadow(-4px 4px 0 rgba(54, 45, 66, 0.75));
+}
+.cs-strip-4 {
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 5px !important;
+}
+.cs-strip-4 .class-card {
+  padding: 5px 3px !important;
+  gap: 2px !important;
+}
+.cs-bars-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 10px;
 }
 .wm-boss-art-box {
-  width: 74px;
-  height: 62px;
+  width: 88px;
+  height: 72px;
   flex-shrink: 0;
   background-color: #4b4059;
   border: 2px solid var(--ink);
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
 }
 .wm-boss-art-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
+  width: 112%;
+  height: 116%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(-2px 2px 0 rgba(54, 45, 66, 0.72));
 }
 .cutin-portrait-img.boss-side {
   right: auto;

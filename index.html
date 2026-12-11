@@ -114,35 +114,33 @@
     <section id="classSelectScreen" class="screen">
       <div class="px-panel top-header">
         <span class="px-font" style="font-size:9px;">CHOOSE CLASS</span>
-        <span style="font-size:11.5px; font-weight:700; color:var(--berry-d);">เลือกอาชีพกวางเรนเดียร์ (ล็อกถาวร)</span>
+        <span style="font-size:11px; font-weight:700; color:var(--berry-d);">เลือกอาชีพกวางเรนเดียร์</span>
       </div>
 
-      <div class="lodge-banner cs-fullart-banner">
-        <canvas id="lodgeCanvas" class="px" width="215" height="46"></canvas>
+      <div class="cs-showcase-stage">
+        <div class="cs-showcase-bg">
+          <canvas id="lodgeCanvas" class="px" width="215" height="46"></canvas>
+        </div>
+        <div class="cs-showcase-info">
+          <span id="csTag" class="cs-role-pill">ชาย • สายคอมโบ</span>
+          <div id="csName" class="cs-hero-title">STRIKER</div>
+          <div style="margin-top:auto;">
+            <div style="font-size:9.5px; font-weight:700; color:var(--hi); text-shadow:1px 1px 0 var(--ink); margin-bottom:2px;">ชื่อฮีโร่:</div>
+            <input id="csHeroNameInput" class="px-input" maxlength="12" value="โนเอล" style="width:128px; padding:4px 6px; font-size:12px;" />
+          </div>
+        </div>
         <img id="csFullArtImg" class="cs-full-art-img" alt="" />
-        <div class="px-font lodge-label">WINTER LODGE</div>
       </div>
 
-      <div class="px-panel" style="padding:6px 8px; display:flex; align-items:center; gap:8px;">
-        <span style="font-size:11px; font-weight:700; flex-shrink:0;">ชื่อฮีโร่:</span>
-        <input id="csHeroNameInput" class="px-input" maxlength="12" value="โนเอล" style="flex:1;" />
-      </div>
-
-      <div id="classGrid" class="class-grid"></div>
+      <div id="classGrid" class="class-grid cs-strip-4"></div>
 
       <div class="px-panel class-detail">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span id="csName" style="font-size:13.5px; font-weight:700;"></span>
-            <span id="csTag" class="px-font" style="font-size:7.5px; color:var(--berry-d);"></span>
-          </div>
-          <div id="csBars"></div>
-        </div>
+        <div id="csBars" class="cs-bars-2col"></div>
         <div id="csSkills" class="px-inset" style="padding:7px 9px; font-size:11px; line-height:1.45;"></div>
       </div>
 
       <div class="bottom-bar">
-        <button class="px-btn" style="flex:0 0 104px;" onclick="SFX.click(); showScreen('titleScreen')">
+        <button class="px-btn" style="flex:0 0 100px;" onclick="SFX.click(); showScreen('titleScreen')">
           <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
           <span>หน้าแรก</span>
         </button>
