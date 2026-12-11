@@ -45,8 +45,12 @@ export function getAbStage(hp: number, max: number): number {
   return p > 0.66 ? 0 : p > 0.33 ? 1 : 2;
 }
 
+export function hasChargedPuzzleAction(): boolean {
+  return battle.turnDmg > 0 || battle.turnHeal > 0 || battle.turnShield > 0;
+}
+
 export function triggerAttackEarly(): void {
-  if (battle.phase === 'PUZZLE' && battle.playerAtb >= 50) {
+  if (battle.phase === 'PUZZLE' && battle.playerAtb >= 50 && hasChargedPuzzleAction()) {
     void runPlayerAction();
   }
 }
@@ -81,10 +85,12 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
 }
 
 /**
- * Real-Time ATB Hero Action: fires when Player ATB hits 100% (or early at >=50%).
+ * Real-Time ATB Hero Action: fires ONLY when Player ATB >= 100% (or early >= 50%)
+ * AND the player has actually detonated puzzle blocks (dmg / heal / shield > 0)!
  */
 export async function runPlayerAction(): Promise<void> {
   if (!battle.active || battle.phase === 'ACTION' || battle.phase === 'CUTIN') return;
+  if (!hasChargedPuzzleAction()) return;
   battle.phase = 'ACTION';
   battle.playerAtb = 0;
 
@@ -113,10 +119,10 @@ export async function runPlayerAction(): Promise<void> {
     await sleep(360);
   }
 
-  // Beat 2: Multi-Hit Hero Attack
+  // Beat 2: Multi-Hit Hero Attack (ONLY if player actually earned puzzle damage!)
   const mult = getComboMult();
-  const baseTotal = Math.max(battle.playerAtk, Math.round(battle.turnDmg * mult));
-  const hits = Math.min(4, Math.max(1, battle.turnCombo));
+  const baseTotal = Math.round(battle.turnDmg * mult);
+  const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
   const pWrap = document.getElementById('bPlayerWrap');
   const bWrap = document.getElementById('bBossWrap');
   const liveCritChance = Math.min(92, battle.playerCrit + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));

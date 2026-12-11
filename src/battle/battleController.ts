@@ -11,6 +11,7 @@ import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/s
 import { showScreen } from '../ui/screenManager';
 import {
   getCurrentBossIntent,
+  hasChargedPuzzleAction,
   registerCombatCallbacks,
   runBossAction,
   runPlayerAction
@@ -39,15 +40,15 @@ let tutorialStep = -1;
 const TUTORIAL_STEPS: { title: string; body: string }[] = [
   {
     title: 'สอนเล่น (1/5): วางยูนิตสะสมพลังแบบ Real-Time',
-    body: 'หย่อนยูนิตได้เรื่อยๆ ไม่จำกัดตา! วางยูนิตชนิดเดียวกันติดกันเป็น <b>2×2</b> จะรวมเป็น <b>Power Block</b> สุดแรง'
+    body: 'หย่อนยูนิตได้เรื่อยๆ ไม่จำกัดตา! วางยูนิตชนิดเดียวกันติดกันเป็นแถวหรือ <b>2×2</b> จะรวมร่างเป็นก้อนใหญ่สุดแรง'
   },
   {
     title: 'สอนเล่น (2/5): ลูกแก้วจุดชนวน (!)',
     body: 'ถือ <b>ลูกแก้ว (!)</b> อยู่! หย่อนให้ชนยูนิตสีเดียวกันเพื่อระเบิดทั้งกลุ่ม และทำให้แถวบนร่วงเป็น <b>โดมิโน</b>!'
   },
   {
-    title: 'สอนเล่น (3/5): เกจ ATB เรียลไทม์ & แอคชั่นบอส',
-    body: 'ดูเกจวิ่งใต้หลอดเลือด! <b>เกจทองเต็ม 100% = เราโจมตีทันที</b> (หรือกด ATTACK เมื่อเกิน 50%) และดู <b>ท่าถัดไปของบอส</b> เพื่อวางแผนกัน/ฮีล/แช่แข็ง!'
+    title: 'สอนเล่น (3/5): ต้องระเบิดบล็อกถึงจะออกท่า!',
+    body: 'แม้เกจ ATB เต็ม 100% <b>ฮีโร่จะไม่ตีฟรี</b> ต้องระเบิดบล็อกสะสมพลัง (ดาบ/ฮีล/โล่) ก่อนจึงจะออกท่า! ดู <b>ท่าถัดไปของบอส</b> แล้ววางแผนได้เลย'
   },
   {
     title: 'สอนเล่น (4/5): เคลียร์สิ่งกีดขวางศัตรู',
@@ -170,21 +171,35 @@ function updateAtbBarsOnly(): void {
 
   const pPct = Math.min(100, Math.round(battle.playerAtb));
   const bPct = Math.min(100, Math.round(battle.bossAtb));
+  const hasCharge = hasChargedPuzzleAction();
 
   if (pFill) {
     pFill.style.width = `${pPct}%`;
-    pFill.style.backgroundColor = battle.playerHasteTimer > 0 ? '#dfb96e' : battle.playerSlowTimer > 0 ? '#83a8c2' : '#d9a44e';
+    pFill.style.backgroundColor =
+      pPct >= 100 && !hasCharge
+        ? '#e07b67'
+        : battle.playerHasteTimer > 0
+          ? '#dfb96e'
+          : battle.playerSlowTimer > 0
+            ? '#83a8c2'
+            : '#d9a44e';
   }
   if (bFill) {
     bFill.style.width = `${bPct}%`;
     bFill.style.backgroundColor = battle.bossFreezeTimer > 0 ? '#83a8c2' : battle.bossHp / battle.bossMaxHp < 0.35 ? '#b83d49' : '#cf7278';
   }
   if (atbLbl) {
-    const status = battle.playerHasteTimer > 0 ? '⚡HASTE' : battle.playerSlowTimer > 0 ? '❄️SLOW' : `SPD ${battle.playerSpd.toFixed(0)}`;
-    atbLbl.textContent = `ATB ${pPct}% • ${status}`;
+    if (pPct >= 100 && !hasCharge) {
+      atbLbl.textContent = 'ATB 100% • ระเบิดบล็อก!';
+      atbLbl.style.color = '#b53a46';
+    } else {
+      const status = battle.playerHasteTimer > 0 ? '⚡HASTE' : battle.playerSlowTimer > 0 ? '❄️SLOW' : `SPD ${battle.playerSpd.toFixed(0)}`;
+      atbLbl.textContent = `ATB ${pPct}% • ${status}`;
+      atbLbl.style.color = 'var(--gold-d)';
+    }
   }
   if (btnAttackNow) {
-    btnAttackNow.disabled = battle.phase !== 'PUZZLE' || battle.playerAtb < 50;
+    btnAttackNow.disabled = battle.phase !== 'PUZZLE' || battle.playerAtb < 50 || !hasCharge;
   }
 }
 
@@ -535,7 +550,7 @@ export function tickBattle(dt: number): void {
 
       updateAtbBarsOnly();
 
-      if (battle.playerAtb >= 100) {
+      if (battle.playerAtb >= 100 && hasChargedPuzzleAction()) {
         void runPlayerAction();
       } else if (battle.bossAtb >= 100) {
         void runBossAction();

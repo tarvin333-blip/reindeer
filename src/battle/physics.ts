@@ -1019,7 +1019,8 @@ export async function dropPieceInColumn(col: number): Promise<void> {
 
   battle.phase = 'PUZZLE';
   notifyHudUpdate();
-  if (battle.playerAtb >= 100 && actionTrigger) {
+  const hasCharge = battle.turnDmg > 0 || battle.turnHeal > 0 || battle.turnShield > 0;
+  if (battle.playerAtb >= 100 && hasCharge && actionTrigger) {
     actionTrigger();
   }
 }
