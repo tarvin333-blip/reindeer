@@ -116,7 +116,7 @@ export async function runPlayerAction(): Promise<void> {
       spawnFloat(`+${battle.turnShield} DEF`, false, 'dmg-shield');
     }
     notifyHudUpdate();
-    await sleep(360);
+    await sleep(560);
   }
 
   // Beat 2: Multi-Hit Hero Attack (ONLY if player actually earned puzzle damage!)
@@ -139,12 +139,12 @@ export async function runPlayerAction(): Promise<void> {
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
-    await sleep(isHeavy ? 220 : 120);
+    await sleep(isHeavy ? 320 : 190);
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'strike-p-heavy' : 'strike-p');
     battle.swing = true;
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
-    await sleep(isHeavy ? 100 : 80);
+    await sleep(isHeavy ? 140 : 105);
 
     // Apply against Boss Shield first, then Boss HP
     let leftDmg = finalDmg;
@@ -184,12 +184,12 @@ export async function runPlayerAction(): Promise<void> {
 
     battle.bossHp = Math.max(0, battle.bossHp - leftDmg);
     notifyHudUpdate();
-    await sleep(isCrit ? 220 : isHeavy ? 160 : 95);
+    await sleep(isCrit ? 420 : isHeavy ? 310 : 210);
 
     battle.swing = false;
     if (pWrap) pWrap.className = 'fighter-slot';
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: false });
-    await sleep(isHeavy ? 240 : 140);
+    await sleep(isHeavy ? 320 : 210);
     if (bWrap) bWrap.className = 'fighter-slot';
 
     if (battle.bossHp <= 0) break;

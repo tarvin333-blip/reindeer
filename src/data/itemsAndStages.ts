@@ -80,77 +80,97 @@ export const STAGES: StageDef[] = [
     id: 1,
     boss: 'ขุนพลขนมปังขิง',
     type: 'ginger',
-    hp: 240,
-    atk: 14,
-    atbSpeed: 8.2, // Gentle (~12s per boss turn)
+    hp: 1100,
+    atk: 18,
+    atbSpeed: 8.6,
     iceDrops: 1,
-    coins: 85,
+    coins: 95,
     gems: 1,
-    xp: 55,
+    xp: 65,
     lines: ['อย่ากินแขนข้า!', 'ไอซิ่งแตกหมดแล้ว!', 'กรอบเกินไปแล้วนะ!'],
     intents: [
-      { type: 'attack', label: 'ตีปกติ', value: 14 },
+      { type: 'attack', label: 'ขวานขนมปังขิง', value: 18 },
       { type: 'hazard', label: 'ปาสิ่งกีดขวาง', value: 2 },
-      { type: 'heavy',  label: 'ทุบขนมปังหนัก', value: 22 },
-      { type: 'heal',   label: 'กินไอซิ่งฮีล', value: 30 }
+      { type: 'heavy',  label: 'ทุบไอซิ่งหนัก!', value: 28 },
+      { type: 'heal',   label: 'กินไอซิ่งฟื้นเลือด', value: 95 }
     ]
   },
   {
     id: 2,
     boss: 'ราชาตุ๊กตาหิมะ',
     type: 'snowman',
-    hp: 340,
-    atk: 19,
-    atbSpeed: 10.2, // Moderate (~9.8s)
+    hp: 1750,
+    atk: 24,
+    atbSpeed: 10.4,
     iceDrops: 1,
-    coins: 125,
+    coins: 140,
     gems: 2,
-    xp: 85,
+    xp: 95,
     lines: ['หิมะนี้แข็งแกร่งนัก!', 'ผ้าพันคอหลุดแล้ว!', 'หมวกข้าปลิวไปแล้ว!'],
     intents: [
-      { type: 'attack', label: 'ปาหิมะอัด', value: 19 },
-      { type: 'shield', label: 'กางเกราะหิมะ', value: 32 },
+      { type: 'attack', label: 'กระบองน้ำแข็งฟาด', value: 24 },
+      { type: 'shield', label: 'กางเกราะหิมะหนา', value: 140 },
       { type: 'hazard', label: 'พายุน้ำแข็ง + สโลว์', value: 2 },
-      { type: 'heavy',  label: 'หิมะถล่ม!', value: 29 }
+      { type: 'heavy',  label: 'หิมะถล่มทลาย!', value: 36 }
     ]
   },
   {
     id: 3,
-    boss: 'เยติผู้เฝ้าหอคอย',
+    boss: 'จอมพลนัทแคร็กเกอร์',
     type: 'yeti',
-    hp: 460,
-    atk: 24,
-    atbSpeed: 12.2, // Brisk (~8.2s)
+    hp: 2500,
+    atk: 30,
+    atbSpeed: 12.0,
     iceDrops: 2,
-    coins: 175,
+    coins: 195,
     gems: 2,
-    xp: 120,
-    lines: ['โฮกก! หนาวจับใจ!', 'เสื้อคลุมขาดหมดแล้ว!', 'ขนฟูหมดสภาพแล้ว!'],
+    xp: 135,
+    lines: ['รับคมกระบี่ทอง!', 'กองทัพของข้าไม่ถอย!', 'เสื้อคลุมขาดหมดแล้ว!'],
     intents: [
-      { type: 'heavy',  label: 'กรงเล็บเยติ', value: 32 },
-      { type: 'hazard', label: 'คำสาป + หินน้ำแข็ง', value: 2 },
-      { type: 'heal',   label: 'คำรามฟื้นฟู', value: 55 },
-      { type: 'attack', label: 'ฟาดแขนยักษ์', value: 24 }
+      { type: 'heavy',  label: 'กระบี่ทองพิฆาต!', value: 42 },
+      { type: 'hazard', label: 'คำสาป + สไลม์เกราะ', value: 2 },
+      { type: 'shield', label: 'โล่เกียรติยศ', value: 190 },
+      { type: 'heal',   label: 'ปลุกใจกองทัพ', value: 180 },
+      { type: 'attack', label: 'แทงกระบี่เร็ว', value: 30 }
     ]
   },
   {
     id: 4,
-    boss: 'จักรพรรดิแครมปัส',
-    type: 'krampus',
-    hp: 620,
-    atk: 30,
-    atbSpeed: 14.8, // Intense late-game (~6.7s, and even faster when enraged <35% HP!)
+    boss: 'ราชินีหิมะเยือกแข็ง',
+    type: 'snowman',
+    hp: 3400,
+    atk: 36,
+    atbSpeed: 13.4,
     iceDrops: 2,
-    coins: 250,
-    gems: 4,
+    coins: 260,
+    gems: 3,
     xp: 180,
+    lines: ['จงศิโรราบต่อความหนาว!', 'มงกุฎน้ำแข็งร้าวแล้ว!', 'เจ้ากล้าดีนักนะ!'],
+    intents: [
+      { type: 'hazard', label: 'ฝนหอกน้ำแข็ง + คำสาป', value: 3 },
+      { type: 'heavy',  label: 'หอกผลึกสังหาร!', value: 50 },
+      { type: 'shield', label: 'ม่านกระจกหิมะ', value: 260 },
+      { type: 'heal',   label: 'ดูดพลังเยือกแข็ง', value: 240 }
+    ]
+  },
+  {
+    id: 5,
+    boss: 'จอมมารแครมปัส',
+    type: 'krampus',
+    hp: 4800,
+    atk: 44,
+    atbSpeed: 14.8,
+    iceDrops: 3,
+    coins: 380,
+    gems: 5,
+    xp: 260,
     lines: ['จงรับของขวัญแห่งความหนาว!', 'เกราะน้ำแข็งร้าวแล้ว!', 'เจ้าแข็งแกร่งเกินคาด!'],
     intents: [
-      { type: 'attack', label: 'ฟาดโซ่แครมปัส', value: 30 },
+      { type: 'attack', label: 'ฟาดโซ่แครมปัส', value: 44 },
       { type: 'hazard', label: 'ฝนคำสาปเยือกแข็ง', value: 3 },
-      { type: 'shield', label: 'เกราะจักรพรรดิ', value: 50 },
-      { type: 'heavy',  label: 'พิพากษาเหมันต์!', value: 44 },
-      { type: 'heal',   label: 'ดูดพลังหิมะ', value: 70 }
+      { type: 'shield', label: 'เกราะจอมมาร', value: 340 },
+      { type: 'heavy',  label: 'ค้อนเพลิงเหมันต์!', value: 62 },
+      { type: 'heal',   label: 'สูบพลังพายุหิมะ', value: 320 }
     ]
   }
 ];

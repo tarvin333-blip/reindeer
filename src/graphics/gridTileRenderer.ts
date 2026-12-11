@@ -1,4 +1,4 @@
-import { getUnitById } from '../data/units';
+import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup } from '../data/units';
 import { getLoadedSprite, getUnitAssetPath } from './assetLoader';
 import { px, shadeHex } from './pixelPrimitives';
 import { getUnitSprite16 } from './unitSpriteCatalog';
@@ -137,6 +137,7 @@ export function drawGridUnitTile(
   } = {}
 ): void {
   const u = getUnitById(unitId);
+  const colStyle = COLOR_GROUP_STYLE[getUnitColorGroup(u)];
   const fw = opts.fusedW || 1;
   const fh = opts.fusedH || 1;
   const totalW = size * fw;
@@ -150,8 +151,8 @@ export function drawGridUnitTile(
   const mult = fw * fh;
   const isPower = fw >= 2 && fh >= 2;
   const isFused = mult >= 2;
-  const rimCol = opts.overcharged ? '#dfb96e' : isPower ? '#c99b44' : isFused ? shadeHex(u.rim, 16) : u.rim;
-  const bgCol = isPower ? shadeHex(u.bg, 14) : isFused ? shadeHex(u.bg, 8) : u.bg;
+  const rimCol = opts.overcharged ? '#dfb96e' : isPower ? '#c99b44' : isFused ? shadeHex(colStyle.rim, 16) : colStyle.rim;
+  const bgCol = isPower ? shadeHex(colStyle.bg, 14) : isFused ? shadeHex(colStyle.bg, 8) : colStyle.bg;
   const hiCol = shadeHex(bgCol, 22);
 
   drawPixelRoundedTile(
@@ -197,7 +198,7 @@ export function drawGridUnitTile(
       ? opts.pulse && opts.pulse > 0.5
         ? '#faecc2'
         : '#dfb96e'
-      : shadeHex(u.accent, 24);
+      : shadeHex(colStyle.accent, 24);
     c.fillStyle = gl;
     c.fillRect(x + pad + pxStep, y + pad + pxStep, pxStep * 2, pxStep);
     c.fillRect(x + totalW - pad - pxStep * 3, y + totalH - pad - pxStep * 2, pxStep * 2, pxStep);
@@ -228,7 +229,7 @@ export function drawGridUnitTile(
 }
 
 /**
- * Draws a Crash Detonator Orb (100% pixel-art pulsing crystal star orb — triggers matching clusters!).
+ * Draws a Crash Detonator Orb (100% pixel-art pulsing crystal star orb — triggers ALL matching color-element units!).
  */
 export function drawCrashOrbTile(
   c: CanvasRenderingContext2D,
@@ -239,6 +240,7 @@ export function drawCrashOrbTile(
   tSec: number
 ): void {
   const u = getUnitById(unitId);
+  const colStyle = COLOR_GROUP_STYLE[getUnitColorGroup(u)];
   const pulse = Math.sin(tSec * 7) * 0.5 + 0.5;
   const cx = Math.round(x + size / 2);
   const cy = Math.round(y + size / 2);
@@ -249,13 +251,13 @@ export function drawCrashOrbTile(
 
   // Stepped pixel diamond / star core (100% pixel art, zero vector circles!)
   const rad = Math.round(size * 0.34);
-  c.fillStyle = u.rim;
+  c.fillStyle = colStyle.rim;
   c.fillRect(cx - rad, cy - p * 2, rad * 2, p * 4);
   c.fillRect(cx - p * 2, cy - rad, p * 4, rad * 2);
   c.fillRect(cx - rad + p, cy - rad + p, (rad - p) * 2, (rad - p) * 2);
 
   // Inner bright crystal core
-  c.fillStyle = pulse > 0.5 ? shadeHex(u.bg, 26) : u.bg;
+  c.fillStyle = pulse > 0.5 ? shadeHex(colStyle.bg, 26) : colStyle.bg;
   c.fillRect(cx - rad + p, cy - p, (rad - p) * 2, p * 2);
   c.fillRect(cx - p, cy - rad + p, p * 2, (rad - p) * 2);
   c.fillRect(cx - p * 2, cy - p * 2, p * 4, p * 4);
@@ -266,7 +268,7 @@ export function drawCrashOrbTile(
 
   // Orbiting 2px sparkle dots
   const spOff = Math.round(rad * 0.85);
-  c.fillStyle = pulse > 0.5 ? '#faecc2' : u.accent;
+  c.fillStyle = pulse > 0.5 ? '#faecc2' : colStyle.accent;
   c.fillRect(cx - spOff, cy - spOff, p, p);
   c.fillRect(cx + spOff - p, cy + spOff - p, p, p);
 

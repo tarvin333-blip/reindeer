@@ -420,24 +420,12 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     c.fillRect(Math.round(fp.x - 1), Math.round(fp.y), 2, 2);
   }
 
-  // Draw all 5 Buildings + clean pixel floating labels
+  // Draw all 5 Buildings (crisp Thai labels are rendered in HTML #campLabelsLayer so they never stretch or blur!)
   for (const f of FACILITY_LIST) {
     const lv = save.facilities[f.id] || 0;
     drawBuilding(c, f, lv, tSec);
-
-    // Floating crisp name tag (highlight when near!)
-    const isNear = campState.nearFacility === f.id;
-    c.font = '700 8px "Chakra Petch", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    const label = lv > 0 ? `${f.name} LV.${lv}` : `🔒 ${f.name} (${f.unlockCost}G)`;
-    const ly = f.y + 22;
-    c.fillStyle = isNear ? 'rgba(67, 57, 79, 0.88)' : 'rgba(67, 57, 79, 0.65)';
-    const tw = Math.min(82, label.length * 4.5 + 10);
-    c.fillRect(Math.round(f.x - tw / 2), Math.round(ly - 5), Math.round(tw), 10);
-    c.fillStyle = isNear ? '#faecc2' : '#efe6d8';
-    c.fillText(label, Math.round(f.x), Math.round(ly + 0.5));
   }
+  syncCampDomLabels();
 
   // Draw Walkable Player Reindeer Hero (Y-sorted cleanly on top!)
   const walkBob = campState.walking ? Math.floor(tSec * 9) % 2 === 1 : Math.floor(tSec * 2.2) % 2 === 1;
@@ -466,4 +454,25 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     c.fillStyle = s.s === 2 ? '#f4eee2' : '#e0ebf2';
     c.fillRect(Math.round(sx), Math.round(s.y), s.s, s.s);
   }
+}
+
+let lastCampLabelsSig = '';
+function syncCampDomLabels(): void {
+  const layer = document.getElementById('campLabelsLayer');
+  if (!layer) return;
+  const sig =
+    (campState.nearFacility || '') +
+    '|' +
+    FACILITY_LIST.map(f => `${f.id}:${save.facilities[f.id] || 0}`).join(',');
+  if (sig === lastCampLabelsSig) return;
+  lastCampLabelsSig = sig;
+
+  layer.innerHTML = FACILITY_LIST.map(f => {
+    const lv = save.facilities[f.id] || 0;
+    const isNear = campState.nearFacility === f.id;
+    const label = lv > 0 ? `${f.name} LV.${lv}` : `🔒 ${f.name} (${f.unlockCost}G)`;
+    const leftPct = ((f.x / CAMP_W) * 100).toFixed(2);
+    const topPct = (((f.y + 22) / CAMP_H) * 100).toFixed(2);
+    return `<div class="camp-label-tag ${isNear ? 'near' : ''}" style="left:${leftPct}%; top:${topPct}%;">${label}</div>`;
+  }).join('');
 }

@@ -1116,17 +1116,17 @@ canvas.px {
      2px 3px 0 rgba(67, 57, 79, 0.45);
 }
 .dmg-normal {
-  font-size: 12px;
+  font-size: 12.5px;
   color: #f7ead7;
-  animation: floatNorm 0.95s steps(8) forwards;
+  animation: floatNorm 1.65s ease-out forwards;
 }
 .dmg-heavy {
-  font-size: 15px;
+  font-size: 15.5px;
   color: #ffa594;
-  animation: floatHeavy 1.15s steps(10) forwards;
+  animation: floatHeavy 1.95s ease-out forwards;
 }
 .dmg-crit {
-  font-size: 18px;
+  font-size: 19px;
   color: #ffe380;
   text-shadow:
     -2px 0 #6e2430,
@@ -1135,27 +1135,27 @@ canvas.px {
      0  2px #6e2430,
      3px 4px 0 #43394f;
   z-index: 9;
-  animation: floatCrit 1.3s steps(10) forwards;
+  animation: floatCrit 2.25s ease-out forwards;
 }
 .dmg-heal {
-  font-size: 12px;
+  font-size: 13px;
   color: #a8e6c1;
-  animation: floatGentle 1.05s steps(8) forwards;
+  animation: floatGentle 1.75s ease-out forwards;
 }
 .dmg-shield {
-  font-size: 12px;
+  font-size: 13px;
   color: #b8e0f7;
-  animation: floatGentle 1.05s steps(8) forwards;
+  animation: floatGentle 1.75s ease-out forwards;
 }
 .dmg-magic {
-  font-size: 13px;
+  font-size: 13.5px;
   color: #dec7f7;
-  animation: floatHeavy 1.1s steps(9) forwards;
+  animation: floatHeavy 1.9s ease-out forwards;
 }
 .dmg-boss {
-  font-size: 14px;
+  font-size: 14.5px;
   color: #f58e96;
-  animation: floatHeavy 1.05s steps(8) forwards;
+  animation: floatHeavy 1.85s ease-out forwards;
 }
 
 @keyframes floatNorm {
@@ -1621,27 +1621,40 @@ canvas.px {
 }
 .tutorial-coach {
   position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
-  background-color: rgba(232, 223, 208, 0.94);
-  box-shadow: 0 -2px 0 rgba(67, 57, 79, 0.25), inset 0 2px 0 var(--hi);
-  padding: 6px 8px;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background-color: rgba(242, 234, 220, 0.97);
+  border: 3px solid var(--ink);
+  box-shadow: 0 6px 0 rgba(54, 45, 66, 0.55), inset 2px 2px 0 var(--hi);
+  padding: 10px 12px;
   display: none;
-  z-index: 6;
+  z-index: 22;
   pointer-events: auto;
 }
 .tutorial-coach.show {
   display: block;
 }
-.tut-skip-btn {
-  background-color: var(--inset);
-  color: var(--ink);
-  border: none;
-  padding: 2px 6px;
-  font-size: 9.5px;
+.tut-pointer-badge {
+  display: inline-block;
+  background-color: var(--berry-d);
+  color: #faecc2;
+  font-size: 10px;
   font-weight: 700;
-  cursor: pointer;
+  padding: 2px 7px;
+  margin-bottom: 5px;
+  animation: tutBounce 0.65s ease-in-out infinite alternate;
+}
+.tut-highlight {
+  outline: 3px solid #ffe380 !important;
+  box-shadow: 0 0 12px 3px rgba(242, 207, 114, 0.85) !important;
+  position: relative;
+  z-index: 20;
+}
+@keyframes tutBounce {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-3px); }
 }
 
 /* REAL-TIME ATB GAUGE TRACKS WITH PROGRESSIVE GLOW & WARNING PULSE */
@@ -1933,5 +1946,73 @@ canvas.px {
   height: 100%;
   background-color: #d97a8b;
 }
+
+/* CRISP NON-STRETCHED CAMP BUILDING LABELS */
+.camp-labels-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.camp-label-tag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background-color: rgba(67, 57, 79, 0.82);
+  color: #f2eadc;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 2px 7px;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(54, 45, 66, 0.45);
+}
+.camp-label-tag.near {
+  background-color: #43394f;
+  color: #ffe380;
+  box-shadow: 0 0 0 1px #dfb96e, 0 2px 0 rgba(54, 45, 66, 0.65);
+}
+
+/* FULL-ART SHOWCASE ON CLASS SELECT & WORLD MAP BOSS CARDS */
+.cs-fullart-banner {
+  height: 132px !important;
+  overflow: hidden;
+}
+.cs-full-art-img {
+  position: absolute;
+  right: 4px;
+  bottom: -6px;
+  height: 142px;
+  width: auto;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(-3px 3px 0 rgba(54, 45, 66, 0.72));
+}
+.wm-boss-art-box {
+  width: 74px;
+  height: 62px;
+  flex-shrink: 0;
+  background-color: #4b4059;
+  border: 2px solid var(--ink);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wm-boss-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+.cutin-portrait-img.boss-side {
+  right: auto;
+  left: -14px;
+}
+.cutin-caption.boss-side {
+  left: auto;
+  right: 10px;
+}
+
 
 

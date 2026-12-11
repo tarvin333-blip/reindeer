@@ -1,5 +1,23 @@
 export type UnitRarity = 'common' | 'rare' | 'epic';
 export type UnitEffectType = 'gold' | 'heal' | 'crit' | 'freeze' | 'shield' | 'skill' | 'burst';
+export type UnitColorGroup = 'crimson' | 'frost' | 'emerald' | 'gold';
+
+export const COLOR_GROUP_STYLE: Record<
+  UnitColorGroup,
+  { nameTh: string; bg: string; rim: string; accent: string; sparkle: string }
+> = {
+  crimson: { nameTh: 'แดงเพลิง', bg: '#ebb3b8', rim: '#b54c58', accent: '#f5d29c', sparkle: '#e07b67' },
+  frost:   { nameTh: 'ฟ้าหิมะ',  bg: '#a8d0eb', rim: '#47789e', accent: '#f0e2b6', sparkle: '#7eb2d4' },
+  emerald: { nameTh: 'เขียวมิ้นต์', bg: '#a9d9bc', rim: '#467d5e', accent: '#f2da9b', sparkle: '#76b08c' },
+  gold:    { nameTh: 'ทองตะวัน', bg: '#f0d899', rim: '#b38432', accent: '#e07b67', sparkle: '#e6be6a' }
+};
+
+export function getUnitColorGroup(u: UnitDef): UnitColorGroup {
+  if (u.effectType === 'crit' || u.effectType === 'burst') return 'crimson';
+  if (u.effectType === 'freeze' || u.effectType === 'shield') return 'frost';
+  if (u.effectType === 'heal') return 'emerald';
+  return 'gold';
+}
 
 export interface TierSpec {
   tier: number;

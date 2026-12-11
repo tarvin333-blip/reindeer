@@ -1,7 +1,6 @@
 import { SFX } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
 import { WORLD_H, WORLD_NODES, WORLD_W, type WorldMapNode } from '../data/worldMap';
-import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { save } from '../state/saveStore';
@@ -112,31 +111,31 @@ export function renderWorldMapCard(): void {
     </button>`;
   }).join('');
 
+  const bossArtSrc = `${import.meta.env.BASE_URL}assets/bosses/boss_${st.id}.png`;
   card.innerHTML = `
     <div class="wm-pill-row">${nodeButtons}</div>
-    <div style="display:flex; align-items:center; gap:10px; margin-top:6px;">
-      <div class="px-surface" style="padding:3px; background-color:var(--stage-slate); flex-shrink:0;">
-        <canvas id="wmBossCanvas" class="px sp-24-2x" width="24" height="24"></canvas>
+    <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+      <div class="wm-boss-art-box">
+        <img src="${bossArtSrc}" class="wm-boss-art-img" alt="${st.boss}" />
       </div>
       <div style="flex:1; min-width:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-          <span style="font-size:12.5px; font-weight:700; color:var(--ink);">ด่าน ${st.id}: ${node.regionTh}</span>
+          <span style="font-size:12px; font-weight:700; color:var(--ink);">ด่าน ${st.id}: ${node.regionTh}</span>
           <span style="display:flex; gap:2px;">${starIcons}</span>
         </div>
-        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">บอส: ${st.boss} (HP ${st.hp} • ATK ${st.atk})</div>
-        <div style="font-size:10px; color:var(--ink-muted);">อุปสรรค: ${node.hazardHint}</div>
-        <div style="font-size:10.5px; font-weight:700; color:var(--sage-d); margin-top:2px;">
+        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">บอส: ${st.boss}</div>
+        <div style="font-size:10px; color:var(--ink-muted);">HP ${st.hp} • ATK ${st.atk} • ${node.hazardHint}</div>
+        <div style="font-size:10px; font-weight:700; color:var(--sage-d); margin-top:2px;">
           รางวัล: +${rewardCoins}G ${gateLv > 1 ? `(ประตู LV.${gateLv})` : ''} • +${st.gems} เพชร • +${st.xp} XP
         </div>
       </div>
     </div>
-    <button class="px-btn btn-berry" style="width:100%; font-size:13px; padding:8px; margin-top:8px;" onclick="startBattle(${st.id})">
+    <button class="px-btn btn-berry" style="width:100%; font-size:13px; padding:8px; margin-top:7px;" onclick="startBattle(${st.id})">
       <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas>
       <span>ออกรบ! ลุยด่าน ${st.id} (${st.boss})</span>
     </button>
   `;
 
-  drawBoss24(document.getElementById('wmBossCanvas') as HTMLCanvasElement | null, st, 0, false);
   hydrateAllIcons();
 }
 

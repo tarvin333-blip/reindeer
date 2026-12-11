@@ -145,6 +145,11 @@ export function renderClassSelect(): void {
   const cur = CLASSES[ccDraft.classId] || CLASSES.striker;
   ccDraft.raceId = cur.raceId;
 
+  const fullArtEl = document.getElementById('csFullArtImg') as HTMLImageElement | null;
+  if (fullArtEl) {
+    fullArtEl.src = `${import.meta.env.BASE_URL}assets/cutins/${cur.id}.png`;
+  }
+
   const csName = document.getElementById('csName');
   const csTag = document.getElementById('csTag');
   const csBars = document.getElementById('csBars');

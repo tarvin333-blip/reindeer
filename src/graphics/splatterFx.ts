@@ -1,6 +1,6 @@
 import type { StageDef } from '../data/itemsAndStages';
 import { save } from '../state/saveStore';
-import { getCutInAssetPath, getLoadedSprite, preloadSprite } from './assetLoader';
+import { getBossCutInAssetPath, getCutInAssetPath, getLoadedSprite, preloadSprite } from './assetLoader';
 import { drawBoss24 } from './bossAndUnitRenderer';
 import { drawHero24 } from './heroRenderer';
 import { sleep } from './pixelPrimitives';
@@ -335,23 +335,31 @@ export async function playCutIn({
   drawSpeedlines(0);
 
   const portraitImg = document.getElementById('cutinPortraitImg') as HTMLImageElement | null;
+  const captionEl = strip.querySelector('.cutin-caption') as HTMLElement | null;
   const heroKey = ['striker', 'vanguard', 'frost', 'cleric'].includes(theme) ? theme : save.classId;
-  const cutinPath = getCutInAssetPath(heroKey);
+  const cutinPath =
+    who === 'boss' && stageObj
+      ? getBossCutInAssetPath(stageObj.id)
+      : getCutInAssetPath(heroKey);
 
-  if (who === 'hero' && portraitImg) {
-    // Load & display the over-frame anime Cut-In PNG facing RIGHT toward the enemy!
+  let hasPortraitPng = false;
+  if (portraitImg) {
     const loaded = getLoadedSprite(cutinPath) || (await preloadSprite(cutinPath));
     if (loaded) {
+      hasPortraitPng = true;
       portraitImg.src = cutinPath;
+      portraitImg.classList.toggle('boss-side', who === 'boss');
+      captionEl?.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.remove('show');
       void portraitImg.offsetWidth;
       portraitImg.classList.add('show');
     } else {
-      portraitImg.classList.remove('show');
+      portraitImg.classList.remove('show', 'boss-side');
+      captionEl?.classList.remove('boss-side');
     }
-  } else {
-    portraitImg?.classList.remove('show');
-    // Boss Cut-In pixel portrait on right side facing left
+  }
+
+  if (!hasPortraitPng) {
     const tmp = document.createElement('canvas');
     tmp.width = 24;
     tmp.height = 24;
@@ -368,12 +376,12 @@ export async function playCutIn({
   void strip.offsetWidth;
   ov.classList.add('active');
 
-  // Animate speedlines continuously during the 1.38s cut-in!
+  // Animate speedlines continuously during the 1.55s cut-in!
   let animFrame = 0;
   const speedTimer = setInterval(() => {
     animFrame++;
     drawSpeedlines(animFrame);
-    if (who === 'boss') {
+    if (!hasPortraitPng && who === 'boss') {
       const tmp = document.createElement('canvas');
       tmp.width = 24;
       tmp.height = 24;
@@ -386,8 +394,9 @@ export async function playCutIn({
     }
   }, 45);
 
-  await sleep(1380);
+  await sleep(1550);
   clearInterval(speedTimer);
   ov.classList.remove('active');
-  portraitImg?.classList.remove('show');
+  portraitImg?.classList.remove('show', 'boss-side');
+  captionEl?.classList.remove('boss-side');
 }

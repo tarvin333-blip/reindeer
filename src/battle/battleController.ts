@@ -37,48 +37,95 @@ import {
 
 let tutorialStep = -1;
 
-const TUTORIAL_STEPS: { title: string; body: string }[] = [
+interface TutorialStepDef {
+  pointer: string;
+  targetId?: string;
+  title: string;
+  body: string;
+}
+
+const TUTORIAL_STEPS: TutorialStepDef[] = [
   {
-    title: 'สอนเล่น (1/5): วางยูนิตสะสมพลังแบบ Real-Time',
-    body: 'หย่อนยูนิตได้เรื่อยๆ ไม่จำกัดตา! วางยูนิตชนิดเดียวกันติดกันเป็นแถวหรือ <b>2×2</b> จะรวมร่างเป็นก้อนใหญ่สุดแรง'
+    pointer: '⬇️ กระดานพัซเซิล 6×8 (หยุดเวลาชั่วคราว)',
+    targetId: 'iceArena',
+    title: 'สอนเล่น (1/5): วางยูนิตสะสมร่างใหญ่',
+    body: 'แตะคอลัมน์เพื่อหย่อนยูนิต! <b>ยูนิตชนิดเดียวกัน</b> ที่ติดกันเป็นแถวหรือ <b>2×2</b> จะรวมร่างเป็นก้อนใหญ่สุดแรง (x2 / x4 / x6)!'
   },
   {
-    title: 'สอนเล่น (2/5): ลูกแก้วจุดชนวน (!)',
-    body: 'ถือ <b>ลูกแก้ว (!)</b> อยู่! หย่อนให้ชนยูนิตสีเดียวกันเพื่อระเบิดทั้งกลุ่ม และทำให้แถวบนร่วงเป็น <b>โดมิโน</b>!'
+    pointer: '⬇️ กลยุทธ์ 4 สีธาตุ + ลูกแก้ว (!)',
+    targetId: 'heldInfoBar',
+    title: 'สอนเล่น (2/5): สีเดียวกันระเบิดพร้อมกัน!',
+    body: 'ยูนิตทุกตัวแบ่งเป็น <b>4 สีชัดเจน (แดง/ฟ้า/เขียว/ทอง)</b> — แม้ต่างชนิดกันแต่ถ้า<b>สีเดียวกัน</b> ลูกแก้ว (!) สีนั้นจะระเบิดพร้อมกันทั้งหมดเป็นโดมิโน!'
   },
   {
+    pointer: '⬆️ เกจ ATB & ท่าถัดไปของบอส',
+    targetId: 'battleStage',
     title: 'สอนเล่น (3/5): ต้องระเบิดบล็อกถึงจะออกท่า!',
-    body: 'แม้เกจ ATB เต็ม 100% <b>ฮีโร่จะไม่ตีฟรี</b> ต้องระเบิดบล็อกสะสมพลัง (ดาบ/ฮีล/โล่) ก่อนจึงจะออกท่า! ดู <b>ท่าถัดไปของบอส</b> แล้ววางแผนได้เลย'
+    body: 'เกจวิ่งแบบ Real-Time! <b>ฮีโร่จะไม่ตีฟรี</b> ต้องระเบิดบล็อกสะสมพลังก่อนถึงจะโจมตี/ฮีล/กางโล่ คอยดู<b>ท่าถัดไปของบอส</b>ด้านขวาบนเพื่อวางแผน!'
   },
   {
-    title: 'สอนเล่น (4/5): เคลียร์สิ่งกีดขวางศัตรู',
-    body: 'ระเบิดข้างๆ <b>ผลึกน้ำแข็ง</b> (+14 โล่) • <b>ระเบิดนับถอยหลัง</b> (เด้งใส่บอส!) • <b>สไลม์เกราะ</b> (+เงิน & เกจสกิล)'
+    pointer: '⬇️ สิ่งกีดขวางศัตรูบนกระดาน',
+    targetId: 'iceArena',
+    title: 'สอนเล่น (4/5): เคลียร์สิ่งกีดขวางได้โบนัส',
+    body: 'ระเบิดข้างๆ <b>น้ำแข็ง</b> (+14 โล่) • <b>ระเบิดนับถอยหลัง</b> (เด้งดาเมจใส่บอส!) • <b>สไลม์เกราะ</b> (+เงิน & เกจสกิล)'
   },
   {
+    pointer: '⬇️ ปุ่มท่าไม้ตาย SKILL & ปุ่ม ATTACK',
+    targetId: 'btnClassSkill',
     title: 'สอนเล่น (5/5): ท่าไม้ตายประจำคลาส',
-    body: 'เมื่อเกจม่วงเต็ม <b>100%</b> กดปุ่ม <b>SKILL</b> ด้านล่างเพื่อปล่อยท่าไม้ตายพลิกเกมได้เลย!'
+    body: 'เมื่อเกจม่วงเต็ม <b>100%</b> กดปุ่ม <b>SKILL</b> เพื่อปล่อยท่าไม้ตายคัตอินสุดอลังการ! พร้อมแล้วกด "เริ่มสู้เลย!" ได้เลย'
   }
 ];
 
+function clearTutorialHighlights(): void {
+  document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
+}
+
 function renderTutorialCoach(): void {
   const box = document.getElementById('tutorialCoach');
+  const ptrEl = document.getElementById('tutPointerBadge');
   const titleEl = document.getElementById('tutStepTitle');
   const bodyEl = document.getElementById('tutStepBody');
+  const okBtn = document.getElementById('tutOkBtn');
   if (!box || !titleEl || !bodyEl) return;
+
+  clearTutorialHighlights();
 
   if (tutorialStep < 0 || tutorialStep >= TUTORIAL_STEPS.length) {
     box.classList.remove('show');
+    battle.tutorialPaused = false;
     return;
   }
+
+  battle.tutorialPaused = true;
   const st = TUTORIAL_STEPS[tutorialStep];
+  if (ptrEl) ptrEl.textContent = st.pointer;
   titleEl.textContent = st.title;
   bodyEl.innerHTML = st.body;
+  if (okBtn) {
+    okBtn.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'ตกลง (เริ่มสู้เลย!)' : 'ตกลง (ถัดไป →)';
+  }
+  if (st.targetId) {
+    document.getElementById(st.targetId)?.classList.add('tut-highlight');
+  }
   box.classList.add('show');
+}
+
+export function nextBattleTutorialStep(): void {
+  SFX.click();
+  if (tutorialStep < 0) return;
+  if (tutorialStep + 1 >= TUTORIAL_STEPS.length) {
+    dismissBattleTutorial();
+  } else {
+    tutorialStep++;
+    renderTutorialCoach();
+  }
 }
 
 export function dismissBattleTutorial(): void {
   SFX.click();
   tutorialStep = -1;
+  battle.tutorialPaused = false;
   save.seenTutorial = true;
   persistSave();
   renderTutorialCoach();
@@ -86,33 +133,16 @@ export function dismissBattleTutorial(): void {
 
 export function openBattleTutorial(): void {
   SFX.click();
-  tutorialStep = tutorialStep >= 0 ? (tutorialStep + 1) % TUTORIAL_STEPS.length : 0;
+  tutorialStep = 0;
   renderTutorialCoach();
 }
 
 function handleTutorialEvent(ev: TutorialEvent): void {
   if (save.seenTutorial && tutorialStep < 0) return;
-
   if (ev === 'start') {
     tutorialStep = 0;
-  } else if (ev === 'drop') {
-    if (phys.curPiece.kind === 'crash' && tutorialStep < 1) {
-      tutorialStep = 1;
-    } else if (tutorialStep === 2) {
-      tutorialStep = 3;
-    } else if (tutorialStep === 3 && battle.dropsUsed >= 4) {
-      tutorialStep = 4;
-    }
-  } else if (ev === 'detonate') {
-    if (tutorialStep <= 1) {
-      tutorialStep = 2;
-    } else if (tutorialStep === 2) {
-      tutorialStep = 3;
-    }
-  } else if (ev === 'skill_ready') {
-    tutorialStep = 4;
+    renderTutorialCoach();
   }
-  renderTutorialCoach();
 }
 
 function updateHeldUnitBar(): void {
@@ -559,7 +589,7 @@ export function initBattleInputs(): void {
   window.addEventListener('pointerup', () => {
     if (!phys.isDown) return;
     phys.isDown = false;
-    if (!battle.active || battle.phase !== 'PUZZLE' || phys.dropCD > 0) return;
+    if (!battle.active || battle.phase !== 'PUZZLE' || battle.tutorialPaused || phys.dropCD > 0) return;
     void dropPieceInColumn(phys.hoverCol);
   });
 
@@ -577,7 +607,7 @@ export function tickBattle(dt: number): void {
   phys.shockwaves = phys.shockwaves.filter(s => s.life > 0);
 
   for (const ct of phys.canvasTexts) {
-    ct.y -= 34 * dt;
+    ct.y -= 20 * dt;
     ct.life -= dt;
   }
   phys.canvasTexts = phys.canvasTexts.filter(c => c.life > 0);
@@ -594,8 +624,8 @@ export function tickBattle(dt: number): void {
     phys.particles = phys.particles.filter(p => p.life > 0);
     stepGridAnimations(dt);
 
-    // Real-Time ATB Ticker (runs smoothly during PUZZLE phase, paused during Cut-Ins/Combat/Cascades)
-    if (battle.phase === 'PUZZLE') {
+    // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
+    if (battle.phase === 'PUZZLE' && !battle.tutorialPaused) {
       if (battle.playerHasteTimer > 0) battle.playerHasteTimer = Math.max(0, battle.playerHasteTimer - dt);
       if (battle.playerSlowTimer > 0) battle.playerSlowTimer = Math.max(0, battle.playerSlowTimer - dt);
 

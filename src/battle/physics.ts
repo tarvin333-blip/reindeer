@@ -2,7 +2,13 @@ import { SFX } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
 import { getBondPowerMult } from '../data/tavernData';
-import { DEFAULT_DECK_IDS, getUnitById, getUnitPower } from '../data/units';
+import {
+  COLOR_GROUP_STYLE,
+  DEFAULT_DECK_IDS,
+  getUnitById,
+  getUnitColorGroup,
+  getUnitPower
+} from '../data/units';
 import {
   drawCrashOrbTile,
   drawEnemyObstacleTile,
@@ -107,7 +113,8 @@ export const battle = {
   turnCombo: 0,
   turnCritBonus: 0,
   dashRush: false,
-  turnCount: 0
+  turnCount: 0,
+  tutorialPaused: false
 };
 
 export const phys = {
@@ -253,8 +260,8 @@ export function spawnCanvasText(x: number, y: number, text: string, color = '#3d
     y: Math.max(44, y),
     text,
     color,
-    life: 0.9,
-    maxLife: 0.9
+    life: 1.45,
+    maxLife: 1.45
   });
 }
 
@@ -282,7 +289,7 @@ export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'
   el.style.left = onBoss ? `${50 + Math.random() * 14}%` : `${10 + Math.random() * 14}%`;
   el.style.top = `${26 + Math.random() * 16}%`;
   layer.appendChild(el);
-  setTimeout(() => el.remove(), variant === 'dmg-crit' ? 1320 : 1120);
+  setTimeout(() => el.remove(), variant === 'dmg-crit' ? 2300 : 1950);
 }
 
 export function canvasToAppPt(cx: number, cy: number): { x: number; y: number } {
@@ -302,7 +309,7 @@ function pulseHudEl(el: HTMLElement | null): void {
   el.classList.remove('hud-pulse');
   void el.offsetWidth;
   el.classList.add('hud-pulse');
-  setTimeout(() => el.classList.remove('hud-pulse'), 210);
+  setTimeout(() => el.classList.remove('hud-pulse'), 280);
 }
 
 export function spawnFlyOrb(
@@ -326,8 +333,8 @@ export function spawnFlyOrb(
   const endX = (tRect.left - appRect.left) + tRect.width * 0.5;
   const endY = (tRect.top - appRect.top) + tRect.height * 0.5;
 
-  const ctrlX = (start.x + endX) * 0.5 + (Math.random() - 0.5) * 76;
-  const ctrlY = Math.min(start.y, endY) - 42 - Math.random() * 26;
+  const ctrlX = (start.x + endX) * 0.5 + (Math.random() - 0.5) * 70;
+  const ctrlY = Math.min(start.y, endY) - 46 - Math.random() * 22;
 
   setTimeout(() => {
     const el = document.createElement('div');
@@ -336,15 +343,26 @@ export function spawnFlyOrb(
     el.innerHTML = `<span class="fly-orb-dot" style="background-color:${bgColor};"></span><span>${label}</span>`;
     layer.appendChild(el);
 
-    const dur = 460;
+    const hoverMs = 190;
+    const flyDur = 740;
     const t0 = performance.now();
     function step(now: number): void {
-      const p = Math.min(1, (now - t0) / dur);
-      const ease = 1 - Math.pow(1 - p, 2.2);
+      const elapsed = now - t0;
+      if (elapsed < hoverMs) {
+        const hp = elapsed / hoverMs;
+        el.style.transform = `translate(${Math.round(start.x - 18)}px, ${Math.round(start.y - 10 - hp * 10)}px) scale(${(0.88 + hp * 0.28).toFixed(2)})`;
+        el.style.opacity = '1';
+        requestAnimationFrame(step);
+        return;
+      }
+      const p = Math.min(1, (elapsed - hoverMs) / flyDur);
+      const ease = 1 - Math.pow(1 - p, 2.3);
       const inv = 1 - ease;
-      const x = inv * inv * start.x + 2 * inv * ease * ctrlX + ease * ease * endX;
-      const y = inv * inv * start.y + 2 * inv * ease * ctrlY + ease * ease * endY;
-      const sc = p < 0.25 ? 0.8 + p * 1.4 : 1.15 - (p - 0.25) * 0.35;
+      const sx = start.x;
+      const sy = start.y - 10;
+      const x = inv * inv * sx + 2 * inv * ease * ctrlX + ease * ease * endX;
+      const y = inv * inv * sy + 2 * inv * ease * ctrlY + ease * ease * endY;
+      const sc = 1.16 - p * 0.28;
       el.style.transform = `translate(${Math.round(x - 18)}px, ${Math.round(y - 10)}px) scale(${sc.toFixed(2)})`;
       el.style.opacity = p > 0.88 ? ((1 - p) / 0.12).toFixed(2) : '1';
       if (p < 1) {
@@ -693,13 +711,15 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
 function executeOneDetonationWave(): boolean {
   const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const { powerCells, barCells } = findPowerBlocks();
+  const colorOfSlot = (sl: number) => getUnitColorGroup(getUnitById(getDeckUnitId(sl)));
 
-  // 1) Look for any Crash Orb touching a matching unlocked unit (or another matching Crash Orb)
-  let trigger: { r: number; c: number; slotIdx: number } | null = null;
+  // 1) Look for any Crash Orb touching a matching-COLOR unlocked unit (or matching-COLOR Crash Orb)
+  let trigger: { r: number; c: number; slotIdx: number; colorGroup: ReturnType<typeof getUnitColorGroup> } | null = null;
   for (let r = ROWS - 1; r >= 0 && !trigger; r--) {
     for (let c = 0; c < COLS && !trigger; c++) {
       const cell = phys.grid[r][c];
       if (!cell || cell.kind !== 'crash' || cell.slotIdx === undefined) continue;
+      const cg = colorOfSlot(cell.slotIdx);
       for (const [dr, dc] of dirs) {
         const nr = r + dr;
         const nc = c + dc;
@@ -707,11 +727,11 @@ function executeOneDetonationWave(): boolean {
         const nb = phys.grid[nr][nc];
         if (
           nb &&
-          ((nb.kind === 'unit' && !nb.cursed && nb.slotIdx === cell.slotIdx) ||
-            (nb.kind === 'crash' && nb.slotIdx === cell.slotIdx) ||
+          ((nb.kind === 'unit' && !nb.cursed && nb.slotIdx !== undefined && colorOfSlot(nb.slotIdx) === cg) ||
+            (nb.kind === 'crash' && nb.slotIdx !== undefined && colorOfSlot(nb.slotIdx) === cg) ||
             nb.kind === 'star_bomb')
         ) {
-          trigger = { r, c, slotIdx: cell.slotIdx };
+          trigger = { r, c, slotIdx: cell.slotIdx, colorGroup: cg };
           break;
         }
       }
@@ -724,7 +744,6 @@ function executeOneDetonationWave(): boolean {
       for (let c = 0; c < COLS; c++) {
         const cell = phys.grid[r][c];
         if (cell && cell.kind === 'star_bomb') {
-          // Star bomb detonates if touching any Crash Orb or another Star Bomb
           for (const [dr, dc] of dirs) {
             const nr = r + dr;
             const nc = c + dc;
@@ -744,7 +763,7 @@ function executeOneDetonationWave(): boolean {
     return false;
   }
 
-  // Flood-fill connected cluster of matching unlocked units + crash orbs
+  // Flood-fill connected cluster of ALL matching-COLOR unlocked units + crash orbs!
   const cluster: [number, number][] = [];
   const visited = new Set<string>();
   const queue: [number, number][] = [[trigger.r, trigger.c]];
@@ -771,7 +790,10 @@ function executeOneDetonationWave(): boolean {
       if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || visited.has(k)) continue;
       const nb = phys.grid[nr][nc];
       if (!nb) continue;
-      if ((nb.kind === 'unit' && !nb.cursed && nb.slotIdx === trigger.slotIdx) || (nb.kind === 'crash' && nb.slotIdx === trigger.slotIdx)) {
+      if (
+        (nb.kind === 'unit' && !nb.cursed && nb.slotIdx !== undefined && colorOfSlot(nb.slotIdx) === trigger.colorGroup) ||
+        (nb.kind === 'crash' && nb.slotIdx !== undefined && colorOfSlot(nb.slotIdx) === trigger.colorGroup)
+      ) {
         visited.add(k);
         queue.push([nr, nc]);
       } else if (nb.kind === 'star_bomb') {
@@ -987,13 +1009,15 @@ export async function dropPieceInColumn(col: number): Promise<void> {
         lead.impactT = Math.max(lead.impactT, joined.isPower ? 0.95 : 0.72);
       }
       const u = getUnitById(getDeckUnitId(joined.slotIdx));
-      spawnParticles(cx, cy, joined.isPower ? '#dfb96e' : u.bg, joined.isPower ? 14 : 7);
+      const sparkCol = COLOR_GROUP_STYLE[getUnitColorGroup(u)].sparkle;
+      spawnParticles(cx, cy, joined.isPower ? '#dfb96e' : sparkCol, joined.isPower ? 18 : 11);
       if (joined.isPower) {
-        spawnShockwave(cx, cy, phys.cellSize * 1.4, '#dfb96e', 3);
+        spawnShockwave(cx, cy, phys.cellSize * 1.5, '#dfb96e', 4);
         spawnCanvasText(cx, cy - 8, `POWER BLOCK x${mult}!`, '#ba954a');
       } else if (mult >= 2) {
         spawnCanvasText(cx, cy - 6, `FUSE x${mult}!`, '#5a4c69');
       }
+      await sleep(120);
     }
   }
 

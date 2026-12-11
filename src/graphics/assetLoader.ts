@@ -51,3 +51,8 @@ export function getUnitAssetPath(unitId: string): string {
 export function getCutInAssetPath(theme: string): string {
   return `${import.meta.env.BASE_URL}assets/cutins/${theme}.png`;
 }
+
+export function getBossCutInAssetPath(stageId: number): string {
+  const id = Math.max(1, Math.min(5, Math.round(stageId || 1)));
+  return `${import.meta.env.BASE_URL}assets/bosses/boss_${id}.png`;
+}
