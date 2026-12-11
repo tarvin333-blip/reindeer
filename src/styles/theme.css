@@ -105,7 +105,7 @@ canvas.px {
 
 .px-inset {
   background-color: var(--inset);
-  border: 2px solid var(--ink);
+  border: none;
   box-shadow:
     inset 2px 2px 0 0 var(--sh),
     inset -2px -2px 0 0 var(--hi);
@@ -113,7 +113,7 @@ canvas.px {
 
 .px-surface {
   background-color: var(--cream);
-  border: 2px solid var(--ink);
+  border: 1px solid rgba(67, 57, 79, 0.35);
   box-shadow:
     inset 2px 2px 0 0 var(--hi),
     inset -2px -2px 0 0 var(--sh);
@@ -949,15 +949,15 @@ canvas.px {
    SCREEN 5: BATTLE SCREEN
    ============================================================ */
 #battleScreen {
-  padding: 8px;
-  gap: 6px;
+  padding: 6px;
+  gap: 5px;
   background-color: var(--cream);
 }
 .battle-stage {
   position: relative;
-  height: 176px;
+  height: 178px;
   flex: 0 0 auto;
-  border: 3px solid var(--ink);
+  border: 2px solid rgba(67, 57, 79, 0.28);
   background-color: var(--snow-1);
   overflow: hidden;
   display: flex;
@@ -968,7 +968,7 @@ canvas.px {
 .battle-stage.spotlight {
   height: 214px;
   border-color: var(--gold-d);
-  box-shadow: 0 0 0 2px var(--gold);
+  box-shadow: inset 0 0 0 2px var(--gold);
 }
 #stageBgCanvas {
   position: absolute;
@@ -983,26 +983,26 @@ canvas.px {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
 }
 .fighter-hud {
-  width: 45%;
-  background-color: var(--cream);
-  border: 2px solid var(--ink);
-  padding: 4px 5px;
+  width: 46%;
+  background-color: rgba(232, 223, 208, 0.62);
+  border: none;
+  padding: 4px 6px;
 }
 .hp-seg-track {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   gap: 1px;
-  background-color: var(--inset);
-  border: 2px solid var(--ink);
+  background-color: rgba(67, 57, 79, 0.22);
+  border: none;
   padding: 1px;
-  margin: 2px 0;
+  margin: 3px 0;
 }
 .hp-seg {
   height: 6px;
-  background-color: var(--sh);
+  background-color: rgba(232, 223, 208, 0.45);
 }
 .hp-seg.on-p { background-color: var(--sage); }
 .hp-seg.on-b { background-color: var(--berry); }
@@ -1015,12 +1015,14 @@ canvas.px {
 }
 .ab-pip {
   width: 10px;
-  height: 6px;
-  border: 1px solid var(--ink);
+  height: 5px;
+  border: none;
   background-color: var(--gold);
+  box-shadow: inset 0 -1px 0 var(--gold-d);
 }
 .ab-pip.broken {
-  background-color: var(--inset);
+  background-color: rgba(67, 57, 79, 0.2);
+  box-shadow: none;
 }
 
 .fighters-row {
@@ -1041,9 +1043,9 @@ canvas.px {
   position: absolute;
   bottom: 96px;
   width: 136px;
-  background-color: var(--cream);
-  border: 2px solid var(--ink);
-  box-shadow: 0 2px 0 0 var(--ink);
+  background-color: rgba(232, 223, 208, 0.92);
+  border: 1px solid rgba(67, 57, 79, 0.35);
+  box-shadow: 0 2px 0 0 rgba(67, 57, 79, 0.22);
   padding: 4px 6px;
   font-size: 10px;
   font-weight: 700;
@@ -1056,14 +1058,17 @@ canvas.px {
 .cutin-banner {
   position: absolute;
   top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background-color: var(--gold);
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  box-shadow: 0 3px 0 0 var(--ink);
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  background-color: rgba(67, 57, 79, 0.78);
+  color: var(--gold-l);
+  border-top: 2px solid var(--gold);
+  border-bottom: 2px solid var(--gold);
   padding: 6px 14px;
   font-size: 11px;
+  text-align: center;
+  letter-spacing: 1px;
   display: none;
   z-index: 8;
   white-space: nowrap;
@@ -1093,71 +1098,63 @@ canvas.px {
   100% { opacity: 0; }
 }
 
-/* VARIED FLOATING COMBAT TYPOGRAPHY */
+/* CLEAN BORDERLESS FLOATING COMBAT TYPOGRAPHY (NO STIFF BOXES) */
 .float-dmg {
   position: absolute;
   font-family: 'Press Start 2P', monospace;
   pointer-events: none;
   white-space: nowrap;
   transform-origin: center;
-  text-shadow: 2px 2px 0 rgba(61, 51, 71, 0.35);
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-shadow:
+    -2px 0 #43394f,
+     2px 0 #43394f,
+     0 -2px #43394f,
+     0  2px #43394f,
+     2px 3px 0 rgba(67, 57, 79, 0.45);
 }
 .dmg-normal {
-  font-size: 11px;
-  color: #f8f4ec;
-  background-color: #e07b67;
-  border: 2px solid #b55443;
-  padding: 2px 5px;
+  font-size: 12px;
+  color: #f7ead7;
   animation: floatNorm 0.95s steps(8) forwards;
 }
 .dmg-heavy {
-  font-size: 13px;
-  color: #f8f4ec;
-  background-color: #c95d63;
-  border: 2px solid #8f3b41;
-  padding: 3px 6px;
+  font-size: 15px;
+  color: #ffa594;
   animation: floatHeavy 1.15s steps(10) forwards;
 }
 .dmg-crit {
-  font-size: 15px;
-  color: #3d3347;
-  background-color: #f6d57a;
-  border: 3px solid #d46b57;
-  box-shadow: 0 3px 0 0 #8f3b41;
-  padding: 4px 7px;
+  font-size: 18px;
+  color: #ffe380;
+  text-shadow:
+    -2px 0 #6e2430,
+     2px 0 #6e2430,
+     0 -2px #6e2430,
+     0  2px #6e2430,
+     3px 4px 0 #43394f;
   z-index: 9;
   animation: floatCrit 1.3s steps(10) forwards;
 }
 .dmg-heal {
-  font-size: 11px;
-  color: #f8f4ec;
-  background-color: #72b38e;
-  border: 2px solid #4d8565;
-  padding: 2px 5px;
+  font-size: 12px;
+  color: #a8e6c1;
   animation: floatGentle 1.05s steps(8) forwards;
 }
 .dmg-shield {
-  font-size: 11px;
-  color: #f8f4ec;
-  background-color: #75a7cc;
-  border: 2px solid #4d7b9e;
-  padding: 2px 5px;
+  font-size: 12px;
+  color: #b8e0f7;
   animation: floatGentle 1.05s steps(8) forwards;
 }
 .dmg-magic {
-  font-size: 12px;
-  color: #f8f4ec;
-  background-color: #a68bc4;
-  border: 2px solid #745b91;
-  padding: 2px 6px;
+  font-size: 13px;
+  color: #dec7f7;
   animation: floatHeavy 1.1s steps(9) forwards;
 }
 .dmg-boss {
-  font-size: 12px;
-  color: #f8f4ec;
-  background-color: #a85c62;
-  border: 2px solid #6e353b;
-  padding: 3px 5px;
+  font-size: 14px;
+  color: #f58e96;
   animation: floatHeavy 1.05s steps(8) forwards;
 }
 
@@ -1232,7 +1229,7 @@ canvas.px {
   100% { transform: translate(0, 0); }
 }
 
-/* FLYING RESOURCE ORB LAYER & GAUGE PULSE FEEDBACK */
+/* FLYING RESOURCE ORB LAYER & GAUGE PULSE FEEDBACK (BORDERLESS GLOWING ORBS) */
 #flyFxLayer {
   position: absolute;
   inset: 0;
@@ -1246,34 +1243,40 @@ canvas.px {
   top: 0;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 5px;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  border: none;
   font-family: 'Press Start 2P', monospace;
-  font-size: 8px;
+  font-size: 8.5px;
   color: #f8f4ec;
-  box-shadow: 0 2px 0 rgba(61, 51, 71, 0.35);
+  text-shadow:
+    -1px 0 #43394f,
+     1px 0 #43394f,
+     0 -1px #43394f,
+     0  1px #43394f,
+     1px 2px 0 rgba(67, 57, 79, 0.4);
   white-space: nowrap;
   will-change: transform, opacity;
 }
 .fly-orb-dot {
-  width: 7px;
-  height: 7px;
-  background-color: #f8f4ec;
+  width: 8px;
+  height: 8px;
   flex-shrink: 0;
+  box-shadow: inset 2px 2px 0 rgba(248, 244, 236, 0.55), 0 1px 0 rgba(67, 57, 79, 0.4);
 }
 .hud-stat-pill {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 4px;
-  background-color: var(--cream);
-  border: 2px solid var(--sh);
+  padding: 2px 3px;
+  background-color: transparent;
+  border: none;
   transition: transform 0.14s steps(2), background-color 0.14s;
 }
 .hud-pulse {
   transform: scale(1.24);
-  background-color: var(--gold-l) !important;
-  border-color: var(--gold-d) !important;
+  background-color: rgba(238, 213, 158, 0.65) !important;
 }
 @keyframes floatUp {
   0% { opacity: 1; transform: translateY(0); }
@@ -1293,12 +1296,14 @@ canvas.px {
 }
 
 .turn-strip {
-  padding: 5px 8px;
+  padding: 4px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   flex-shrink: 0;
+  border: none;
+  box-shadow: inset 0 2px 0 var(--hi), inset 0 -2px 0 var(--sh);
 }
 .drop-orbs {
   display: flex;
@@ -1306,13 +1311,15 @@ canvas.px {
   margin-top: 2px;
 }
 .drop-orb {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   background-color: var(--gold);
-  border: 2px solid var(--ink);
+  border: none;
+  box-shadow: inset 1px 1px 0 var(--gold-l), inset -1px -1px 0 var(--gold-d);
 }
 .drop-orb.used {
   background-color: var(--inset);
+  box-shadow: inset 1px 1px 0 var(--sh);
 }
 
 .ice-arena {
@@ -1320,11 +1327,10 @@ canvas.px {
   flex: 1;
   min-height: 170px;
   background-color: var(--stage-slate);
-  border: 4px solid var(--frost-d);
+  border: 2px solid var(--frost-d);
   box-shadow:
-    inset 3px 3px 0 0 var(--frost-l),
-    inset -3px -3px 0 0 var(--stage-slate-d),
-    0 3px 0 0 var(--ink);
+    inset 2px 2px 0 0 var(--frost-l),
+    inset -2px -2px 0 0 var(--stage-slate-d);
   overflow: hidden;
   touch-action: none;
 }
@@ -1361,15 +1367,18 @@ canvas.px {
 .guide-tip.show { display: block; }
 
 .battle-bottom {
-  padding: 6px 8px;
+  padding: 5px 8px;
   display: flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  border: none;
+  box-shadow: inset 0 2px 0 var(--hi), inset 0 -2px 0 var(--sh);
 }
 .next-box {
-  background-color: var(--cream);
-  border: 2px solid var(--ink);
+  background-color: var(--inset);
+  border: none;
+  box-shadow: inset 2px 2px 0 var(--sh), inset -1px -1px 0 var(--hi);
   padding: 2px 5px;
   display: flex;
   flex-direction: column;

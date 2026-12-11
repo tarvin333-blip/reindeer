@@ -269,9 +269,8 @@ export function spawnFlyOrb(
   setTimeout(() => {
     const el = document.createElement('div');
     el.className = 'fly-orb';
-    el.style.backgroundColor = bgColor;
-    el.style.border = `2px solid ${borderColor}`;
-    el.innerHTML = `<span class="fly-orb-dot"></span><span>${label}</span>`;
+    el.style.color = '#f8f4ec';
+    el.innerHTML = `<span class="fly-orb-dot" style="background-color:${bgColor};"></span><span>${label}</span>`;
     layer.appendChild(el);
 
     const dur = 460;
