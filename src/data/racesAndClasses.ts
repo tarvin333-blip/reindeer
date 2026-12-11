@@ -27,6 +27,7 @@ export interface ClassDef {
   bars: { hp: number; atk: number; def: number; mag: number };
   baseCrit: number;
   critMult: number;
+  baseSpd: number;
   activeName: string;
   activeDesc: string;
   passiveDesc: string;
@@ -81,12 +82,13 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     genderLabel: 'ชาย',
     en: 'STRIKER',
     th: 'เรนเดียร์สายบุก',
-    tag: 'ATK / CRIT',
+    tag: 'ATK / SPD',
     bars: { hp: 5, atk: 8, def: 4, mag: 4 },
     baseCrit: 18,
     critMult: 1.75,
+    baseSpd: 14,
     activeName: 'Dash Rush',
-    activeDesc: 'เสกยูนิตขั้น 3 ลงกล่องทันที + ดาเมจ +35% และ CRIT +25% เทิร์นนี้',
+    activeDesc: 'ได้รับระเบิดดาว 3×3 + เร่งเกจ ATB ไวขึ้น 35% + ATK +35% และ CRIT +25%',
     passiveDesc: 'ตัวคูณคอมโบ +15% และคริติคอลแรงขึ้น (1.75x) ทุกครั้งที่รวมร่างต่อเนื่อง',
     starter: { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
     comboBonus: 0.15,
@@ -103,8 +105,9 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     bars: { hp: 8, atk: 6, def: 8, mag: 3 },
     baseCrit: 8,
     critMult: 1.6,
+    baseSpd: 10,
     activeName: 'Gift Smash',
-    activeDesc: 'ทุบทำลายน้ำแข็งและยูนิตเล็ก + สร้างโล่ 30 หน่วย',
+    activeDesc: 'กวาดสิ่งกีดขวางศัตรูทั้งกระดาน + สร้างโล่ 30 หน่วย',
     passiveDesc: 'ลดดาเมจที่ได้รับจากบอสลง 20% ตลอดการต่อสู้',
     starter: { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_hammer' },
     comboBonus: 0.05,
@@ -121,8 +124,9 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     bars: { hp: 4, atk: 5, def: 4, mag: 8 },
     baseCrit: 14,
     critMult: 1.7,
+    baseSpd: 12,
     activeName: 'Frozen Time',
-    activeDesc: 'แช่แข็งบอส 1 เทิร์น (ข้ามการโจมตี) + ยิงเวทน้ำแข็งแรงมาก',
+    activeDesc: 'หยุดเกจ ATB บอส 5 วินาที + เสกลูกแก้วจุดชนวน 2 ลูก + ยิงเวทน้ำแข็งแรงมาก',
     passiveDesc: 'เกจสกิลชาร์จไวขึ้น 25% จากการรวมร่างทุกครั้ง (คริเวท 1.7x)',
     starter: { head: 'head_wizard', outfit: 'outfit_frost', weapon: 'wpn_icestaff' },
     comboBonus: 0.08,
@@ -139,9 +143,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     bars: { hp: 7, atk: 4, def: 6, mag: 7 },
     baseCrit: 10,
     critMult: 1.6,
+    baseSpd: 11,
     activeName: 'Warm Milk',
-    activeDesc: 'ฟื้นฟู HP 35% + ซ่อมชุด Armor-Break 1 ขั้น + ล้างน้ำแข็งหมดกล่อง',
-    passiveDesc: 'ทุกครั้งที่ระเบิด FEVER BLAST จะฟื้นฟู HP 8% อัตโนมัติ',
+    activeDesc: 'ฟื้นฟู HP 35% + ซ่อมชุด Armor-Break 1 ขั้น + ล้างระเบิด/คำสาปทั้งหมด',
+    passiveDesc: 'ทุกครั้งที่ทำ DOMINO x3+ จะฟื้นฟู HP 8% อัตโนมัติ',
     starter: { head: 'head_hood', outfit: 'outfit_cleric', weapon: 'wpn_bellwand' },
     comboBonus: 0.05,
     dmgReduce: 0.1,

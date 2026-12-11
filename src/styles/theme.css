@@ -1617,3 +1617,21 @@ canvas.px {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* REAL-TIME ATB GAUGE TRACKS */
+.atb-track {
+  height: 4px;
+  background-color: rgba(67, 57, 79, 0.22);
+  margin: 2px 0;
+  overflow: hidden;
+}
+.atb-fill-p {
+  height: 100%;
+  background-color: #d9a44e;
+  transition: width 0.08s linear;
+}
+.atb-fill-b {
+  height: 100%;
+  background-color: #cf7278;
+  transition: width 0.08s linear;
+}

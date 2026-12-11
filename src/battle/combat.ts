@@ -1,5 +1,5 @@
 import { SFX } from '../audio/sfx';
-import { STAGES, type StageDef } from '../data/itemsAndStages';
+import { STAGES, type BossIntent, type StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -26,7 +26,6 @@ import {
 } from './physics';
 
 export interface CombatCallbacks {
-  onBeginTurn: () => void;
   onWin: (stage: StageDef) => void;
   onLose: (reason: string) => void;
 }
@@ -36,14 +35,19 @@ export function registerCombatCallbacks(cb: CombatCallbacks): void {
   callbacks = cb;
 }
 
+export function getCurrentBossIntent(): BossIntent {
+  const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+  return sObj.intents[battle.bossIntentIdx % sObj.intents.length];
+}
+
 export function getAbStage(hp: number, max: number): number {
   const p = hp / max;
   return p > 0.66 ? 0 : p > 0.33 ? 1 : 2;
 }
 
 export function triggerAttackEarly(): void {
-  if (battle.phase === 'PUZZLE' && battle.dropsUsed > 0) {
-    void runActionPhase();
+  if (battle.phase === 'PUZZLE' && battle.playerAtb >= 50) {
+    void runPlayerAction();
   }
 }
 
@@ -72,30 +76,26 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
     bub.classList.add('show');
   }
   notifyHudUpdate();
-  await sleep(750);
+  await sleep(700);
   bub?.classList.remove('show');
 }
 
-export async function runActionPhase(): Promise<void> {
-  if (battle.phase === 'ACTION') return;
+/**
+ * Real-Time ATB Hero Action: fires when Player ATB hits 100% (or early at >=50%).
+ */
+export async function runPlayerAction(): Promise<void> {
+  if (!battle.active || battle.phase === 'ACTION' || battle.phase === 'CUTIN') return;
   battle.phase = 'ACTION';
+  battle.playerAtb = 0;
+
   const stageEl = document.getElementById('battleStage');
   const veil = document.getElementById('dimVeil');
-  const banner = document.getElementById('cutinBanner');
   const flashEl = document.getElementById('critFlash');
   const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
 
   veil?.classList.add('active');
   stageEl?.classList.add('spotlight');
   resizeBattleCanvas();
-
-  if (banner) {
-    banner.textContent = 'COMBAT PHASE!';
-    banner.classList.add('show');
-  }
-  await sleep(440);
-  banner?.classList.remove('show');
-  await sleep(160);
 
   // Beat 1: Support Buffs (Heal & Shield)
   if (battle.turnHeal > 0 || battle.turnShield > 0) {
@@ -110,10 +110,10 @@ export async function runActionPhase(): Promise<void> {
       spawnFloat(`+${battle.turnShield} DEF`, false, 'dmg-shield');
     }
     notifyHudUpdate();
-    await sleep(480);
+    await sleep(360);
   }
 
-  // Beat 2: Weighted Multi-Hit Attack Sequence
+  // Beat 2: Multi-Hit Hero Attack
   const mult = getComboMult();
   const baseTotal = Math.max(battle.playerAtk, Math.round(battle.turnDmg * mult));
   const hits = Math.min(4, Math.max(1, battle.turnCombo));
@@ -133,12 +133,20 @@ export async function runActionPhase(): Promise<void> {
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
-    await sleep(isHeavy ? 270 : 145);
+    await sleep(isHeavy ? 220 : 120);
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'strike-p-heavy' : 'strike-p');
     battle.swing = true;
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
-    await sleep(isHeavy ? 115 : 95);
+    await sleep(isHeavy ? 100 : 80);
+
+    // Apply against Boss Shield first, then Boss HP
+    let leftDmg = finalDmg;
+    if (battle.bossShield > 0) {
+      const abs = Math.min(battle.bossShield, leftDmg);
+      battle.bossShield -= abs;
+      leftDmg -= abs;
+    }
 
     const appW = document.getElementById('app')?.offsetWidth || 380;
     if (isCrit) {
@@ -150,67 +158,95 @@ export async function runActionPhase(): Promise<void> {
       }
       triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
-      spawnFloat(`CRIT! -${finalDmg}`, true, 'dmg-crit');
+      spawnFloat(leftDmg > 0 ? `CRIT! -${leftDmg}` : 'SHIELD!', true, leftDmg > 0 ? 'dmg-crit' : 'dmg-shield');
       spawnPixelSplatter(appW * 0.72, 130, 3);
       spawnStageSplatter('boss', 3);
     } else if (isHeavy) {
       SFX.boom();
       triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
-      spawnFloat(`-${finalDmg}!`, true, save.classId === 'frost' ? 'dmg-magic' : 'dmg-heavy');
+      spawnFloat(leftDmg > 0 ? `-${leftDmg}!` : 'SHIELD!', true, leftDmg > 0 ? (save.classId === 'frost' ? 'dmg-magic' : 'dmg-heavy') : 'dmg-shield');
       spawnPixelSplatter(appW * 0.72, 130, 2);
       spawnStageSplatter('boss', 2);
     } else {
       SFX.hit(h);
       triggerAppShake(false);
       if (bWrap) bWrap.className = 'fighter-slot recoil-light';
-      spawnFloat(`-${finalDmg}`, true, save.classId === 'frost' ? 'dmg-magic' : 'dmg-normal');
+      spawnFloat(leftDmg > 0 ? `-${leftDmg}` : 'SHIELD!', true, leftDmg > 0 ? (save.classId === 'frost' ? 'dmg-magic' : 'dmg-normal') : 'dmg-shield');
       spawnStageSplatter('boss', 1);
     }
 
-    battle.bossHp = Math.max(0, battle.bossHp - finalDmg);
+    battle.bossHp = Math.max(0, battle.bossHp - leftDmg);
     notifyHudUpdate();
-
-    await sleep(isCrit ? 260 : isHeavy ? 190 : 105);
+    await sleep(isCrit ? 220 : isHeavy ? 160 : 95);
 
     battle.swing = false;
     if (pWrap) pWrap.className = 'fighter-slot';
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: false });
-    await sleep(isHeavy ? 320 : 190);
+    await sleep(isHeavy ? 240 : 140);
     if (bWrap) bWrap.className = 'fighter-slot';
 
     if (battle.bossHp <= 0) break;
   }
+
+  // Reset Hero turn accumulators after unleashing
+  battle.turnDmg = 0;
+  battle.turnHeal = 0;
+  battle.turnShield = 0;
+  battle.turnCombo = 0;
+  battle.turnCritBonus = 0;
+  battle.dashRush = false;
 
   const newBStage = getAbStage(battle.bossHp, battle.bossMaxHp);
   if (battle.bossHp > 0 && newBStage > battle.bossStage) {
     battle.bossStage = newBStage;
     await showArmorBreak('boss', newBStage, sObj);
   } else {
-    await sleep(320);
+    await sleep(180);
   }
 
+  stageEl?.classList.remove('spotlight');
+  veil?.classList.remove('active');
+
   if (battle.bossHp <= 0) {
-    stageEl?.classList.remove('spotlight');
-    veil?.classList.remove('active');
     callbacks?.onWin(sObj);
     return;
   }
 
-  // Beat 3: Boss Turn + Mandatory Enemy Obstacles & Bomb Timers!
-  if (battle.bossFrozen) {
-    spawnFloat('FROZEN!', true, 'dmg-shield');
-    battle.bossFrozen = false;
-    notifyHudUpdate();
-    await sleep(620);
-  } else {
-    const bdmg = Math.max(5, Math.round(battle.bossAtk * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
-    if (bWrap) bWrap.className = 'fighter-slot windup-b';
-    SFX.windup();
-    await sleep(320);
+  battle.phase = 'PUZZLE';
+  notifyHudUpdate();
+  resizeBattleCanvas();
+}
 
+/**
+ * Real-Time ATB Boss Action: fires when Boss ATB hits 100%, executing its telegraphed Intent!
+ */
+export async function runBossAction(): Promise<void> {
+  if (!battle.active || battle.phase === 'ACTION' || battle.phase === 'CUTIN') return;
+  battle.phase = 'ACTION';
+  battle.bossAtb = 0;
+
+  const stageEl = document.getElementById('battleStage');
+  const veil = document.getElementById('dimVeil');
+  const pWrap = document.getElementById('bPlayerWrap');
+  const bWrap = document.getElementById('bBossWrap');
+  const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
+  const intent = getCurrentBossIntent();
+
+  veil?.classList.add('active');
+  stageEl?.classList.add('spotlight');
+  resizeBattleCanvas();
+
+  if (bWrap) bWrap.className = 'fighter-slot windup-b';
+  SFX.windup();
+  await sleep(280);
+
+  if (intent.type === 'attack' || intent.type === 'heavy') {
+    const rawDmg = intent.value;
+    const bdmg = Math.max(5, Math.round(rawDmg * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
     if (bWrap) bWrap.className = 'fighter-slot strike-b';
-    SFX.bossHit();
+    if (intent.type === 'heavy') SFX.boom();
+    else SFX.bossHit();
     await sleep(130);
 
     if (pWrap) pWrap.className = 'fighter-slot recoil-p';
@@ -224,36 +260,65 @@ export async function runActionPhase(): Promise<void> {
     battle.playerHp = Math.max(0, battle.playerHp - left);
     if (left > 0) {
       const appW = document.getElementById('app')?.offsetWidth || 380;
-      spawnPixelSplatter(appW * 0.28, 130, 2);
-      spawnStageSplatter('hero', 2);
+      spawnPixelSplatter(appW * 0.28, 130, intent.type === 'heavy' ? 3 : 2);
+      spawnStageSplatter('hero', intent.type === 'heavy' ? 3 : 2);
     }
     spawnFloat(left > 0 ? `-${left}` : 'BLOCK!', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
     notifyHudUpdate();
 
-    await sleep(230);
-    if (bWrap) bWrap.className = 'fighter-slot';
     await sleep(220);
+    if (bWrap) bWrap.className = 'fighter-slot';
+    await sleep(180);
     if (pWrap) pWrap.className = 'fighter-slot';
 
     const newPStage = getAbStage(battle.playerHp, battle.playerMaxHp);
     if (battle.playerHp > 0 && newPStage > battle.playerStage) {
       battle.playerStage = newPStage;
       await showArmorBreak('player', newPStage, sObj);
-    } else {
-      await sleep(260);
     }
+  } else if (intent.type === 'heal') {
+    SFX.orbArrive(780);
+    battle.bossHp = Math.min(battle.bossMaxHp, battle.bossHp + intent.value);
+    spawnFloat(`+${intent.value} HP`, true, 'dmg-heal');
+    notifyHudUpdate();
+    await sleep(360);
+    if (bWrap) bWrap.className = 'fighter-slot';
+  } else if (intent.type === 'shield') {
+    SFX.craft();
+    battle.bossShield += intent.value;
+    spawnFloat(`+${intent.value} DEF`, true, 'dmg-shield');
+    notifyHudUpdate();
+    await sleep(360);
+    if (bWrap) bWrap.className = 'fighter-slot';
+  } else if (intent.type === 'hazard') {
+    SFX.armorBreak();
+    spawnTurnEnemyObstacles(battle.stageId, false);
+    if (battle.stageId >= 2) {
+      battle.playerSlowTimer = Math.max(battle.playerSlowTimer, 4.0);
+      spawnFloat('SLOW 4s!', false, 'dmg-shield');
+    } else {
+      spawnFloat('OBSTACLES!', true, 'dmg-magic');
+    }
+    notifyHudUpdate();
+    await sleep(360);
+    if (bWrap) bWrap.className = 'fighter-slot';
   }
 
-  // Tick Timer Bombs & Spawn New Mandatory Enemy Obstacles EVERY Turn
+  // Always tick Bomb Imps and drop 1 mandatory enemy obstacle on every Boss cycle
   const bombDmg = tickEnemyBombTimers();
   if (bombDmg > 0 && battle.playerHp > 0) {
     battle.playerHp = Math.max(0, battle.playerHp - bombDmg);
     spawnFloat(`BOMB -${bombDmg}`, false, 'dmg-boss');
     notifyHudUpdate();
-    await sleep(340);
+    await sleep(280);
   }
 
-  spawnTurnEnemyObstacles(battle.stageId, false);
+  if (intent.type !== 'hazard') {
+    spawnTurnEnemyObstacles(battle.stageId, false);
+  }
+
+  // Advance Boss to next telegraphed Intent!
+  battle.bossIntentIdx = (battle.bossIntentIdx + 1) % sObj.intents.length;
 
   // Check Grid Top Row Overflow
   let overflowCount = 0;
@@ -265,19 +330,19 @@ export async function runActionPhase(): Promise<void> {
     spawnFloat('OVERFLOW -15', false, 'dmg-boss');
     for (let c = 0; c < COLS; c++) phys.grid[0][c] = null;
     notifyHudUpdate();
-    await sleep(360);
-  }
-
-  if (battle.playerHp <= 0) {
-    stageEl?.classList.remove('spotlight');
-    veil?.classList.remove('active');
-    callbacks?.onLose('HP ของคุณหมดลงแล้ว!');
-    return;
+    await sleep(280);
   }
 
   stageEl?.classList.remove('spotlight');
   veil?.classList.remove('active');
-  callbacks?.onBeginTurn();
+
+  if (battle.playerHp <= 0) {
+    callbacks?.onLose('HP ของคุณหมดลงแล้ว!');
+    return;
+  }
+
+  battle.phase = 'PUZZLE';
+  notifyHudUpdate();
   resizeBattleCanvas();
 }
 
@@ -303,9 +368,10 @@ export async function useClassSkill(): Promise<void> {
 
   if (c === 'striker') {
     battle.dashRush = true;
+    battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 7.0);
     phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', '★ STAR BOMB!', 860, 0);
-    showToast('Dash Rush! ได้รับระเบิดดาว 3×3 + ATK+35% CRIT+25%');
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', 'HASTE + ★NOVA!', 860, 0);
+    showToast('Dash Rush! เร่ง ATB +35% + ได้ระเบิดดาว 3×3 + ATK/CRIT!');
   } else if (c === 'vanguard') {
     let cnt = 0;
     for (let r = 0; r < ROWS; r++) {
@@ -337,8 +403,9 @@ export async function useClassSkill(): Promise<void> {
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
     battle.bossFrozen = true;
+    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 5.5);
+    battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0);
     battle.turnDmg += mDmg;
-    // Convert up to 2 units on board into primed Crash Orbs!
     let converted = 0;
     for (let r = ROWS - 1; r >= 0 && converted < 2; r--) {
       for (let col = 0; col < COLS && converted < 2; col++) {
@@ -349,13 +416,14 @@ export async function useClassSkill(): Promise<void> {
         }
       }
     }
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', 'FREEZE!', 640, 0);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', 'FREEZE 5.5s!', 640, 0);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `+${mDmg} MAG`, 760, 110);
-    showToast(`Frozen Time! แช่แข็งบอส + เสกลูกแก้วจุดชนวน ${converted} ลูก`);
+    showToast(`Frozen Time! หยุดเกจบอส 5.5 วิ + เสกลูกแก้ว ${converted} ลูก`);
   } else if (c === 'cleric') {
     const heal = Math.round(battle.playerMaxHp * 0.35);
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
     battle.playerStage = Math.max(0, battle.playerStage - 1);
+    battle.playerSlowTimer = 0;
     for (let r = 0; r < ROWS; r++) {
       for (let col = 0; col < COLS; col++) {
         const cell = phys.grid[r][col];
@@ -370,7 +438,7 @@ export async function useClassSkill(): Promise<void> {
     }
     applyGravity();
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `+${heal} HP`, 820, 0);
-    showToast(`Warm Milk! ฮีล +${heal} + ซ่อมชุด + ล้างระเบิด/คำสาป`);
+    showToast(`Warm Milk! ฮีล +${heal} + ซ่อมชุด + ล้างสโลว์/ระเบิด/คำสาป`);
   }
   notifyHudUpdate();
 }

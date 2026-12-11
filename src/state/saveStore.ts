@@ -45,6 +45,7 @@ export interface PlayerStats {
   mag: number;
   crit: number;
   critMult: number;
+  spd: number;
 }
 
 export const SAVE_KEY = 'xmas_merge_rpg_cozy_v4';
@@ -169,6 +170,7 @@ export function getPlayerStats(): PlayerStats {
   let def = 2 + cls.bars.def + (lv - 1);
   let mag = 4 + cls.bars.mag * 2 + (lv - 1) * 2;
   let crit = cls.baseCrit;
+  let spd = cls.baseSpd + (lv - 1) * 0.6;
 
   (['head', 'outfit', 'weapon'] as const).forEach(sl => {
     const it = ITEMS[save.equipped[sl]];
@@ -178,8 +180,9 @@ export function getPlayerStats(): PlayerStats {
       def += it.def || 0;
       mag += it.mag || 0;
       crit += it.crit || 0;
+      spd += it.spd || 0;
     }
   });
 
-  return { maxHp, atk, def, mag, crit: Math.min(85, crit), critMult: cls.critMult };
+  return { maxHp, atk, def, mag, crit: Math.min(85, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };
 }

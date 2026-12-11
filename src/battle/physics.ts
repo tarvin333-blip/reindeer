@@ -80,17 +80,25 @@ export const battle = {
   playerMag: 10,
   playerCrit: 18,
   playerCritMult: 1.75,
+  playerSpd: 14,
+  playerAtb: 0,
+  playerHasteTimer: 0,
+  playerSlowTimer: 0,
   playerShield: 0,
   playerStage: 0,
-  bossMaxHp: 210,
-  bossHp: 210,
-  bossAtk: 15,
+  bossMaxHp: 240,
+  bossHp: 240,
+  bossAtk: 14,
+  bossSpd: 8.2,
+  bossAtb: 0,
+  bossShield: 0,
   bossStage: 0,
   bossFrozen: false,
+  bossFreezeTimer: 0,
+  bossChillTimer: 0,
+  bossIntentIdx: 0,
   skillGauge: 35,
   swing: false,
-  maxDrops: 4,
-  dropsLeft: 4,
   dropsUsed: 0,
   turnDmg: 0,
   turnHeal: 0,
@@ -98,7 +106,6 @@ export const battle = {
   turnCombo: 0,
   turnCritBonus: 0,
   dashRush: false,
-  settleTimer: 0,
   turnCount: 0
 };
 
@@ -790,7 +797,9 @@ function executeOneDetonationWave(): boolean {
     }
     case 'freeze': {
       battle.bossFrozen = true;
-      spawnFlyOrb(avgX, avgY, 'bBossWrap', '#75a7cc', '#4d7b9e', 'FREEZE!', 620, 80);
+      battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 4.5);
+      battle.bossChillTimer = Math.max(battle.bossChillTimer, 5.0);
+      spawnFlyOrb(avgX, avgY, 'bBossWrap', '#75a7cc', '#4d7b9e', 'FREEZE 4.5s!', 620, 80);
       break;
     }
     case 'shield': {
@@ -812,6 +821,7 @@ function executeOneDetonationWave(): boolean {
   const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult);
   battle.turnDmg += dmg;
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
+  battle.playerAtb = Math.min(100, battle.playerAtb + 5);
 
   // Viscous pixel blood splatter on crash impact!
   const appPt = canvasToAppPt(avgX, avgY);
@@ -879,7 +889,7 @@ async function waitForFallToSettle(maxMs = 460): Promise<void> {
  * Drops the current piece into column `col` with slow-start, fast-end gravity + juicy impact bounce & Domino Cascade!
  */
 export async function dropPieceInColumn(col: number): Promise<void> {
-  if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0 || phys.dropCD > 0) return;
+  if (!battle.active || battle.phase !== 'PUZZLE' || phys.dropCD > 0) return;
   const clampedCol = Math.max(0, Math.min(COLS - 1, col));
   const row = getDropRow(clampedCol);
   if (row < 0) {
@@ -889,7 +899,7 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   }
 
   battle.phase = 'RESOLVING';
-  phys.dropCD = 0.16;
+  phys.dropCD = 0.14;
 
   const piece = phys.curPiece;
   const tiltDir = Math.random() < 0.5 ? -1 : 1;
@@ -902,18 +912,15 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   phys.grid[row][clampedCol] = newCell;
   SFX.drop();
 
-  battle.dropsLeft--;
   battle.dropsUsed++;
   phys.curPiece = phys.nxtPiece;
   phys.nxtPiece = generateNextPiece(true);
   emitTutorialEvent('drop');
   notifyHudUpdate();
 
-  // Wait until the piece actually slams down with slow-start -> fast-end gravity!
   await waitForFallToSettle(460);
-  await sleep(95);
+  await sleep(85);
 
-  // If player dropped a Star Bomb directly onto the board, detonate it right on impact!
   if (piece.kind === 'star_bomb' && phys.grid[row][clampedCol]) {
     battle.turnCombo++;
     const cleared = explodeStarBomb(row, clampedCol);
@@ -923,7 +930,6 @@ export async function dropPieceInColumn(col: number): Promise<void> {
     await sleep(220);
   }
 
-  // Animated Domino Cascade Loop!
   let safety = 0;
   while (safety < 12) {
     safety++;
@@ -939,12 +945,10 @@ export async function dropPieceInColumn(col: number): Promise<void> {
 
   if (!battle.active) return;
 
-  if (battle.dropsLeft <= 0) {
-    battle.phase = 'PUZZLE';
-    if (actionTrigger) actionTrigger();
-  } else {
-    battle.phase = 'PUZZLE';
-    notifyHudUpdate();
+  battle.phase = 'PUZZLE';
+  notifyHudUpdate();
+  if (battle.playerAtb >= 100 && actionTrigger) {
+    actionTrigger();
   }
 }
 
@@ -1050,7 +1054,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   // 1) Crisp subtle pixel checkerboard grid background
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-      const isHoverCol = battle.phase === 'PUZZLE' && battle.dropsLeft > 0 && c === phys.hoverCol;
+      const isHoverCol = battle.phase === 'PUZZLE' && c === phys.hoverCol;
       ctx.fillStyle = isHoverCol
         ? (r + c) % 2 === 0
           ? '#a9bfcf'
@@ -1073,7 +1077,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   ctx.setLineDash([]);
 
   // 2) Hovering drop piece preview at top of selected column (gentle sway + bob!)
-  if (battle.phase === 'PUZZLE' && battle.dropsLeft > 0) {
+  if (battle.phase === 'PUZZLE') {
     const hc = Math.max(0, Math.min(COLS - 1, phys.hoverCol));
     const pxX = gx + hc * cs;
     const pyY = Math.max(2, gy - cs - 2) + Math.sin(tSec * 4.5) * 1.5;

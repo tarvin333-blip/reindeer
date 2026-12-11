@@ -9,7 +9,12 @@ import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { clearStageSplatter } from '../graphics/splatterFx';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { showScreen } from '../ui/screenManager';
-import { registerCombatCallbacks, runActionPhase } from './combat';
+import {
+  getCurrentBossIntent,
+  registerCombatCallbacks,
+  runBossAction,
+  runPlayerAction
+} from './combat';
 import {
   battle,
   COLS,
@@ -29,20 +34,20 @@ import {
   type TutorialEvent
 } from './physics';
 
-let tutorialStep = -1; // -1 = inactive/dismissed, 0..4 = active coaching steps
+let tutorialStep = -1;
 
 const TUTORIAL_STEPS: { title: string; body: string }[] = [
   {
-    title: 'สอนเล่น (1/5): สะสมยูนิตเป็นก้อนใหญ่',
-    body: 'แตะคอลัมน์เพื่อหย่อน! วางยูนิตชนิดเดียวกันติดกันเป็นก้อน <b>2×2</b> จะรวมเป็น <b>Power Block</b> ที่แรงขึ้นมาก'
+    title: 'สอนเล่น (1/5): วางยูนิตสะสมพลังแบบ Real-Time',
+    body: 'หย่อนยูนิตได้เรื่อยๆ ไม่จำกัดตา! วางยูนิตชนิดเดียวกันติดกันเป็น <b>2×2</b> จะรวมเป็น <b>Power Block</b> สุดแรง'
   },
   {
     title: 'สอนเล่น (2/5): ลูกแก้วจุดชนวน (!)',
     body: 'ถือ <b>ลูกแก้ว (!)</b> อยู่! หย่อนให้ชนยูนิตสีเดียวกันเพื่อระเบิดทั้งกลุ่ม และทำให้แถวบนร่วงเป็น <b>โดมิโน</b>!'
   },
   {
-    title: 'สอนเล่น (3/5): เกจพลัง & สีลูกพลัง',
-    body: 'เยี่ยม! ลูกพลังที่ลอยขึ้นไปคือ <b>ส้ม=โจมตี • เขียว=ฮีล • ฟ้า=โล่ • ม่วง=เกจสกิล</b> หย่อนครบ 4 ลูกจะโจมตีบอสทันที'
+    title: 'สอนเล่น (3/5): เกจ ATB เรียลไทม์ & แอคชั่นบอส',
+    body: 'ดูเกจวิ่งใต้หลอดเลือด! <b>เกจทองเต็ม 100% = เราโจมตีทันที</b> (หรือกด ATTACK เมื่อเกิน 50%) และดู <b>ท่าถัดไปของบอส</b> เพื่อวางแผนกัน/ฮีล/แช่แข็ง!'
   },
   {
     title: 'สอนเล่น (4/5): เคลียร์สิ่งกีดขวางศัตรู',
@@ -94,7 +99,7 @@ function handleTutorialEvent(ev: TutorialEvent): void {
       tutorialStep = 1;
     } else if (tutorialStep === 2) {
       tutorialStep = 3;
-    } else if (tutorialStep === 3 && battle.dropsUsed >= 3) {
+    } else if (tutorialStep === 3 && battle.dropsUsed >= 4) {
       tutorialStep = 4;
     }
   } else if (ev === 'detonate') {
@@ -136,6 +141,53 @@ function updateHeldUnitBar(): void {
   }
 }
 
+function formatBossIntentBadge(): { text: string; color: string } {
+  if (battle.bossFreezeTimer > 0) {
+    return { text: `❄️ แช่แข็ง ${battle.bossFreezeTimer.toFixed(1)}วิ`, color: 'var(--frost-d)' };
+  }
+  const intent = getCurrentBossIntent();
+  const enraged = battle.bossHp / battle.bossMaxHp < 0.35;
+  const tag = enraged ? '🔥' : '';
+  switch (intent.type) {
+    case 'attack':
+      return { text: `${tag}⚔️ ${intent.label} ${intent.value}`, color: 'var(--berry-d)' };
+    case 'heavy':
+      return { text: `${tag}💥 ${intent.label} ${intent.value}!`, color: '#a32836' };
+    case 'heal':
+      return { text: `${tag}💚 ${intent.label} +${intent.value}`, color: 'var(--sage-d)' };
+    case 'shield':
+      return { text: `${tag}🛡️ ${intent.label} +${intent.value}`, color: 'var(--frost-d)' };
+    case 'hazard':
+      return { text: `${tag}❄️ ${intent.label}`, color: 'var(--lav-d)' };
+  }
+}
+
+function updateAtbBarsOnly(): void {
+  const pFill = document.getElementById('bPlayerAtbFill');
+  const bFill = document.getElementById('bBossAtbFill');
+  const atbLbl = document.getElementById('bAtbLbl');
+  const btnAttackNow = document.getElementById('btnAttackNow') as HTMLButtonElement | null;
+
+  const pPct = Math.min(100, Math.round(battle.playerAtb));
+  const bPct = Math.min(100, Math.round(battle.bossAtb));
+
+  if (pFill) {
+    pFill.style.width = `${pPct}%`;
+    pFill.style.backgroundColor = battle.playerHasteTimer > 0 ? '#dfb96e' : battle.playerSlowTimer > 0 ? '#83a8c2' : '#d9a44e';
+  }
+  if (bFill) {
+    bFill.style.width = `${bPct}%`;
+    bFill.style.backgroundColor = battle.bossFreezeTimer > 0 ? '#83a8c2' : battle.bossHp / battle.bossMaxHp < 0.35 ? '#b83d49' : '#cf7278';
+  }
+  if (atbLbl) {
+    const status = battle.playerHasteTimer > 0 ? '⚡HASTE' : battle.playerSlowTimer > 0 ? '❄️SLOW' : `SPD ${battle.playerSpd.toFixed(0)}`;
+    atbLbl.textContent = `ATB ${pPct}% • ${status}`;
+  }
+  if (btnAttackNow) {
+    btnAttackNow.disabled = battle.phase !== 'PUZZLE' || battle.playerAtb < 50;
+  }
+}
+
 export function updateBattleHUD(): void {
   const sObj = STAGES.find(s => s.id === battle.stageId) || STAGES[0];
   const cls = CLASSES[save.classId];
@@ -160,32 +212,29 @@ export function updateBattleHUD(): void {
   const bBossIntent = document.getElementById('bBossIntent');
 
   if (bBossName) bBossName.textContent = sObj.boss;
-  if (bBossHpTxt) bBossHpTxt.textContent = `${battle.bossHp}/${battle.bossMaxHp}`;
+  if (bBossHpTxt) bBossHpTxt.textContent = `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`;
   const bFilled = Math.ceil((battle.bossHp / battle.bossMaxHp) * 10);
   if (bBossHpSegs) bBossHpSegs.innerHTML = Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < bFilled ? 'on-b' : ''}"></div>`).join('');
   if (bBossAbPips) bBossAbPips.innerHTML = [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.bossStage ? 'broken' : ''}"></div>`).join('');
-  if (bBossIntent) bBossIntent.textContent = battle.bossFrozen ? 'FROZEN' : `ATK ${battle.bossAtk}`;
+  if (bBossIntent) {
+    const badge = formatBossIntentBadge();
+    bBossIntent.textContent = badge.text;
+    bBossIntent.style.color = badge.color;
+  }
 
   drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
-  drawBoss24(document.getElementById('bBossCanvas') as HTMLCanvasElement | null, sObj, battle.bossStage, battle.bossFrozen);
-
-  const bDropsLbl = document.getElementById('bDropsLbl');
-  const bDropOrbs = document.getElementById('bDropOrbs');
-  if (bDropsLbl) bDropsLbl.textContent = `DROPS ${battle.dropsLeft}/${battle.maxDrops}`;
-  if (bDropOrbs) bDropOrbs.innerHTML = Array.from({ length: battle.maxDrops }, (_, i) => `<div class="drop-orb ${i >= battle.dropsLeft ? 'used' : ''}"></div>`).join('');
+  drawBoss24(document.getElementById('bBossCanvas') as HTMLCanvasElement | null, sObj, battle.bossStage, battle.bossFreezeTimer > 0);
 
   const m = getComboMult();
   const bTurnDmg = document.getElementById('bTurnDmg');
   const bTurnHeal = document.getElementById('bTurnHeal');
   const bTurnShield = document.getElementById('bTurnShield');
   const bTurnCombo = document.getElementById('bTurnCombo');
-  const btnAttackNow = document.getElementById('btnAttackNow') as HTMLButtonElement | null;
 
   if (bTurnDmg) bTurnDmg.textContent = String(Math.round(battle.turnDmg * m));
   if (bTurnHeal) bTurnHeal.textContent = String(battle.turnHeal);
   if (bTurnShield) bTurnShield.textContent = String(battle.turnShield);
   if (bTurnCombo) bTurnCombo.textContent = `x${m.toFixed(1)}`;
-  if (btnAttackNow) btnAttackNow.disabled = battle.phase !== 'PUZZLE' || battle.dropsUsed === 0;
 
   const g = Math.round(battle.skillGauge);
   const bSkillName = document.getElementById('bSkillName');
@@ -201,6 +250,7 @@ export function updateBattleHUD(): void {
     skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;
   }
 
+  updateAtbBarsOnly();
   updateHeldUnitBar();
 
   const nextCanvas = document.getElementById('nextCanvas') as HTMLCanvasElement | null;
@@ -219,22 +269,6 @@ export function updateBattleHUD(): void {
   }
 }
 
-export function beginTurn(): void {
-  battle.phase = 'PUZZLE';
-  battle.maxDrops = 4;
-  battle.dropsLeft = 4;
-  battle.dropsUsed = 0;
-  battle.turnDmg = 0;
-  battle.turnHeal = 0;
-  battle.turnShield = 0;
-  battle.turnCombo = 0;
-  battle.turnCritBonus = 0;
-  battle.dashRush = false;
-  battle.settleTimer = 0;
-  battle.turnCount++;
-  updateBattleHUD();
-}
-
 export function startBattle(stageId: number): void {
   ensureAudio();
   SFX.click();
@@ -251,16 +285,35 @@ export function startBattle(stageId: number): void {
   battle.playerMag = st.mag;
   battle.playerCrit = st.crit;
   battle.playerCritMult = st.critMult;
+  battle.playerSpd = st.spd;
+  battle.playerAtb = 15; // Small headstart!
+  battle.playerHasteTimer = 0;
+  battle.playerSlowTimer = 0;
   battle.playerShield = 0;
   battle.playerStage = 0;
+
   battle.bossMaxHp = sObj.hp;
   battle.bossHp = sObj.hp;
   battle.bossAtk = sObj.atk;
+  battle.bossSpd = sObj.atbSpeed;
+  battle.bossAtb = 0;
+  battle.bossShield = 0;
   battle.bossStage = 0;
   battle.bossFrozen = false;
+  battle.bossFreezeTimer = 0;
+  battle.bossChillTimer = 0;
+  battle.bossIntentIdx = 0;
+
   battle.skillGauge = 35;
   battle.swing = false;
-  battle.turnCount = 0;
+  battle.dropsUsed = 0;
+  battle.turnDmg = 0;
+  battle.turnHeal = 0;
+  battle.turnShield = 0;
+  battle.turnCombo = 0;
+  battle.turnCritBonus = 0;
+  battle.dashRush = false;
+  battle.turnCount = 1;
 
   if (uiFlags.nextStagePerk) {
     const pk = PERKS.find(p => p.id === uiFlags.nextStagePerk);
@@ -275,7 +328,7 @@ export function startBattle(stageId: number): void {
     resizeBattleCanvas();
     resetGrid();
     spawnTurnEnemyObstacles(sObj.id, true);
-    beginTurn();
+    updateBattleHUD();
     if (!save.seenTutorial) {
       handleTutorialEvent('start');
     } else {
@@ -368,10 +421,9 @@ export function retreatToLobby(): void {
 
 export function initBattleInputs(): void {
   registerHudUpdater(updateBattleHUD);
-  registerActionTrigger(() => void runActionPhase());
+  registerActionTrigger(() => void runPlayerAction());
   registerTutorialHook(handleTutorialEvent);
   registerCombatCallbacks({
-    onBeginTurn: beginTurn,
     onWin: handleWin,
     onLose: handleLose
   });
@@ -387,7 +439,7 @@ export function initBattleInputs(): void {
   };
 
   canvas.addEventListener('pointerdown', e => {
-    if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0) return;
+    if (!battle.active || battle.phase !== 'PUZZLE') return;
     ensureAudio();
     phys.isDown = true;
     phys.hoverCol = getColFromEvent(e);
@@ -402,7 +454,7 @@ export function initBattleInputs(): void {
   window.addEventListener('pointerup', () => {
     if (!phys.isDown) return;
     phys.isDown = false;
-    if (!battle.active || battle.phase !== 'PUZZLE' || battle.dropsLeft <= 0 || phys.dropCD > 0) return;
+    if (!battle.active || battle.phase !== 'PUZZLE' || phys.dropCD > 0) return;
     void dropPieceInColumn(phys.hoverCol);
   });
 
@@ -436,6 +488,36 @@ export function tickBattle(dt: number): void {
     }
     phys.particles = phys.particles.filter(p => p.life > 0);
     stepGridAnimations(dt);
+
+    // Real-Time ATB Ticker (runs smoothly during PUZZLE phase, paused during Cut-Ins/Combat/Cascades)
+    if (battle.phase === 'PUZZLE') {
+      if (battle.playerHasteTimer > 0) battle.playerHasteTimer = Math.max(0, battle.playerHasteTimer - dt);
+      if (battle.playerSlowTimer > 0) battle.playerSlowTimer = Math.max(0, battle.playerSlowTimer - dt);
+
+      const pMult = (battle.playerHasteTimer > 0 ? 1.35 : 1.0) * (battle.playerSlowTimer > 0 ? 0.65 : 1.0);
+      // Gentle base pace early (~8-10s full bar depending on class/gear SPD)
+      battle.playerAtb = Math.min(100, battle.playerAtb + battle.playerSpd * 0.72 * pMult * dt);
+
+      if (battle.bossFreezeTimer > 0) {
+        battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);
+        battle.bossFrozen = battle.bossFreezeTimer > 0;
+        if (battle.bossFreezeTimer === 0) updateBattleHUD();
+      } else {
+        if (battle.bossChillTimer > 0) battle.bossChillTimer = Math.max(0, battle.bossChillTimer - dt);
+        // Late-fight enrage: when Boss HP < 35%, Boss ATB speeds up +35%!
+        const enrageMult = battle.bossHp / battle.bossMaxHp < 0.35 ? 1.35 : 1.0;
+        const chillMult = battle.bossChillTimer > 0 ? 0.65 : 1.0;
+        battle.bossAtb = Math.min(100, battle.bossAtb + battle.bossSpd * enrageMult * chillMult * dt);
+      }
+
+      updateAtbBarsOnly();
+
+      if (battle.playerAtb >= 100) {
+        void runPlayerAction();
+      } else if (battle.bossAtb >= 100) {
+        void runBossAction();
+      }
+    }
   }
   renderBattleCanvas(performance.now() / 1000);
 }
