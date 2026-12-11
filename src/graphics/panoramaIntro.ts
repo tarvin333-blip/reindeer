@@ -589,22 +589,128 @@ export function drawLodgeHeader(t: number): void {
   if (!lodgeC) return;
   const c = lodgeC.getContext('2d');
   if (!c) return;
-  const w = 215, h = 46;
+  const w = 320, h = 160;
   c.imageSmoothingEnabled = false;
-  c.fillStyle = '#dfd1bf'; c.fillRect(0, 0, w, h);
-  c.fillStyle = '#a47d63'; c.fillRect(0, 0, w, 6); c.fillRect(0, 36, w, 10);
-  c.fillRect(12, 6, 6, 30); c.fillRect(197, 6, 6, 30);
-  c.fillStyle = '#88b59b'; c.fillRect(18, 8, 179, 3);
-  for (let x = 26; x < 190; x += 20) {
-    c.fillStyle = (x % 40 === 6) ? '#d88388' : '#e6c67e';
-    c.fillRect(x, 10, 4, 2);
+
+  // Warm timber cabin walls with horizontal wood-plank shading
+  c.fillStyle = '#c8b49e';
+  c.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 10) {
+    c.fillStyle = y % 20 === 0 ? '#bda790' : '#cfbda8';
+    c.fillRect(0, y, w, 9);
+    c.fillStyle = '#a48d77';
+    c.fillRect(0, y + 9, w, 1);
   }
-  c.fillStyle = '#cbbda9'; c.fillRect(82, 12, 52, 24);
-  c.fillStyle = '#3d3347'; c.fillRect(92, 18, 32, 18);
-  const fr = Math.floor(t * 6) % 3;
-  c.fillStyle = '#d88388'; c.fillRect(98, 25 - fr, 20, 11 + fr);
-  c.fillStyle = '#e6c67e'; c.fillRect(102, 28 + (fr % 2), 12, 8 - (fr % 2));
-  c.fillStyle = '#f8f4ec'; c.fillRect(106, 31, 4, 5);
+
+  // Heavy oak ceiling beams & timber floor
+  c.fillStyle = '#7c5d48';
+  c.fillRect(0, 0, w, 14);
+  c.fillStyle = '#94725a';
+  c.fillRect(0, 12, w, 3);
+  c.fillStyle = '#6e5242';
+  c.fillRect(0, 134, w, 26);
+  c.fillStyle = '#856552';
+  for (let x = 0; x < w; x += 28) c.fillRect(x, 136, 26, 22);
+
+  // Frosted winter window on left showing starry aurora night & snow pines!
+  c.fillStyle = '#5c463b';
+  c.fillRect(14, 24, 92, 74);
+  c.fillStyle = '#4f5e7a';
+  c.fillRect(18, 28, 84, 66);
+  // Aurora inside window
+  c.fillStyle = '#7ea890';
+  for (let x = 18; x < 102; x += 4) {
+    const ay = 38 + Math.round(Math.sin(x * 0.09 + t * 1.8) * 3);
+    c.fillRect(x, ay, 4, 5);
+  }
+  c.fillStyle = '#a58fbc';
+  for (let x = 20; x < 100; x += 6) {
+    const ay = 44 + Math.round(Math.cos(x * 0.08 + t * 1.4) * 3);
+    c.fillRect(x, ay, 5, 3);
+  }
+  // Distant snow hill & pines outside window
+  c.fillStyle = '#c8d9e8';
+  c.fillRect(18, 72, 84, 22);
+  [30, 52, 84].forEach(px => {
+    c.fillStyle = '#55788c';
+    c.fillRect(px - 6, 62, 12, 12);
+    c.fillRect(px - 4, 56, 8, 8);
+    c.fillStyle = '#e6f0f7';
+    c.fillRect(px - 2, 56, 4, 3);
+  });
+  // Window mullions & snow sill
+  c.fillStyle = '#7c5d48';
+  c.fillRect(58, 28, 4, 66);
+  c.fillRect(18, 59, 84, 4);
+  c.fillStyle = '#e8dfd0';
+  c.fillRect(18, 90, 84, 4);
+
+  // Festive pine garland & twinkling fairy lights across ceiling beam
+  c.fillStyle = '#59826a';
+  c.fillRect(0, 14, w, 6);
+  c.fillStyle = '#7ea890';
+  for (let x = 4; x < w; x += 12) c.fillRect(x, 16, 8, 5);
+  for (let x = 12; x < w; x += 22) {
+    const on = Math.floor(t * 3 + x) % 2 === 0;
+    c.fillStyle = x % 44 === 12 ? (on ? '#f08a90' : '#b8545d') : on ? '#ffe380' : '#c99b44';
+    c.fillRect(x, 20, 4, 4);
+  }
+
+  // Detailed Stone Hearth & Cozy Animated Fireplace (center-left)
+  const fx = 122, fy = 46;
+  c.fillStyle = '#8b8394';
+  c.fillRect(fx, fy, 84, 88);
+  // Stone brick texture
+  for (let r = 0; r < 8; r++) {
+    for (let col = 0; col < 4; col++) {
+      const bx = fx + 3 + col * 20 + (r % 2) * 4;
+      const by = fy + 3 + r * 10;
+      c.fillStyle = (r + col) % 2 === 0 ? '#a29aa8' : '#7b7385';
+      c.fillRect(bx, by, 16, 8);
+    }
+  }
+  // Wooden mantle shelf + festive stockings
+  c.fillStyle = '#6e4e3c';
+  c.fillRect(fx - 6, fy + 20, 96, 8);
+  c.fillStyle = '#cf5d68';
+  c.fillRect(fx + 6, fy + 28, 7, 10);
+  c.fillStyle = '#7ea890';
+  c.fillRect(fx + 70, fy + 28, 7, 10);
+  c.fillStyle = '#efe6d8';
+  c.fillRect(fx + 6, fy + 28, 7, 3);
+  c.fillRect(fx + 70, fy + 28, 7, 3);
+
+  // Firebox interior + warm radial light glow + crackling layered flames
+  c.fillStyle = '#3d3347';
+  c.fillRect(fx + 14, fy + 40, 56, 48);
+  const pulse = Math.sin(t * 9) * 0.5 + 0.5;
+  c.fillStyle = `rgba(244, 194, 104, ${(0.16 + pulse * 0.1).toFixed(2)})`;
+  c.fillRect(fx - 14, fy + 26, 112, 74);
+
+  // Burning logs
+  c.fillStyle = '#6e4934';
+  c.fillRect(fx + 20, fy + 76, 44, 8);
+  c.fillStyle = '#8f5e42';
+  c.fillRect(fx + 24, fy + 72, 36, 6);
+
+  // Multi-tongue animated fire + floating embers
+  const f1 = Math.floor(t * 8) % 4;
+  const f2 = Math.floor(t * 11 + 2) % 4;
+  c.fillStyle = '#d96459';
+  c.fillRect(fx + 22, fy + 56 - f1, 40, 22 + f1);
+  c.fillRect(fx + 28, fy + 48 - f2, 26, 14 + f2);
+  c.fillStyle = '#f0a854';
+  c.fillRect(fx + 26, fy + 60 - f2, 32, 18 + f2);
+  c.fillRect(fx + 33, fy + 52 - f1, 16, 12 + f1);
+  c.fillStyle = '#faecc2';
+  c.fillRect(fx + 34, fy + 64, 16, 12);
+  // Rising glowing ember sparks
+  for (let i = 0; i < 5; i++) {
+    const ey = fy + 64 - ((Math.floor(t * 28 + i * 17) % 24));
+    const ex = fx + 26 + ((i * 11 + Math.floor(Math.sin(t * 4 + i) * 4)) % 30);
+    c.fillStyle = i % 2 === 0 ? '#ffe380' : '#f08a90';
+    c.fillRect(ex, ey, 2, 2);
+  }
 }
 
 export function drawStageBg(): void {

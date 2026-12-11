@@ -382,12 +382,45 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
   c.fillRect(42, 118, 132, 14); // Upper cross path (Cabin <-> Forge)
   c.fillRect(42, 164, 132, 14); // Lower cross path (Shop <-> Tavern)
   c.fillRect(92, 128, 30, 38);  // Central campfire plaza
+
+  // Detailed cobblestone pavers along paths
   c.fillStyle = '#dfd4c3';
   for (let i = 0; i < 6; i++) {
-    c.fillRect(102, 52 + i * 16, 10, 6);
+    c.fillRect(101, 50 + i * 16, 6, 5);
+    c.fillRect(108, 56 + i * 16, 5, 5);
+  }
+  for (let x = 48; x < 168; x += 14) {
+    c.fillRect(x, 121, 8, 4);
+    c.fillRect(x + 3, 167, 8, 4);
   }
 
-  // Decorative perimeter snow pines
+  // Cozy wooden snow-topped perimeter fence posts
+  c.fillStyle = '#7d5b45';
+  c.fillRect(6, 54, 46, 2);
+  c.fillRect(163, 54, 46, 2);
+  c.fillRect(6, 232, 82, 2);
+  c.fillRect(128, 232, 81, 2);
+  for (let fx = 8; fx <= 206; fx += 14) {
+    if (fx > 52 && fx < 162) continue;
+    c.fillStyle = '#694a38';
+    c.fillRect(fx, 51, 3, 7);
+    c.fillStyle = '#edf3f7';
+    c.fillRect(fx, 50, 3, 2);
+  }
+
+  // Warm glowing winter street lanterns along central plaza!
+  const lanPulse = Math.sin(tSec * 4) * 0.06 + 0.2;
+  const lanterns: [number, number][] = [[92, 114], [122, 114], [92, 178], [122, 178]];
+  for (const [lx, ly] of lanterns) {
+    c.fillStyle = `rgba(244, 206, 120, ${lanPulse.toFixed(2)})`;
+    c.fillRect(lx - 7, ly - 7, 15, 14);
+    c.fillStyle = '#544659';
+    c.fillRect(lx, ly - 5, 2, 10);
+    c.fillStyle = '#ffe380';
+    c.fillRect(lx - 1, ly - 6, 4, 3);
+  }
+
+  // Decorative perimeter snow pines (multi-layered)
   drawMiniPine(c, 12, 46, 18);
   drawMiniPine(c, 28, 42, 16);
   drawMiniPine(c, 186, 42, 17);

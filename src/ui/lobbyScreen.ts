@@ -310,6 +310,40 @@ export function renderLobby(): void {
   }
 
   // Render facility-specific content inside drawerBody
+  const npcInfo: Record<string, { name: string; emoji: string; line: string }> = {
+    cabin: {
+      name: 'ผู้เฒ่าเรนเดียร์',
+      emoji: '🦌',
+      line: 'จัดยูนิตสีเดียวกันลงทีม 5 ตัว จะช่วยให้ลูกแก้ว (!) ระเบิดคอมโบได้แรงขึ้นมหาศาลเลยนะ!'
+    },
+    forge: {
+      name: 'ช่างตีเหล็กเหมันต์',
+      emoji: '🔨',
+      line: lv >= 2 ? 'เตาหลอม LV.2 พร้อมแล้ว! มาตีอาวุธระดับ Epic หรืออัปเลเวลยูนิตให้แกร่งสุดๆ เลย!' : 'ยินดีต้อนรับสู่โรงตีเหล็ก! อัปเกรดโรงตีเหล็กเป็น LV.2 เพื่อปลดล็อกอาวุธระดับ Epic นะ!'
+    },
+    shop: {
+      name: 'เอลฟ์แม่ค้าร้านไอเทม',
+      emoji: '🧝‍♀️',
+      line: lv >= 2 ? 'มีของแรร์เข้าใหม่เพียบเลย! ซื้อโกโก้อุ่นหรือน้ำยาเร่ง ATB พกไว้สู้บอสสิ~' : 'โกโก้อุ่นๆ ไหมคะ? ช่วยเพิ่มเกราะ + เกจสกิลตั้งแต่เริ่มด่านเลยนะ!'
+    },
+    tavern: {
+      name: 'บาร์เทนเดอร์เรนเดียร์',
+      emoji: '🍷',
+      line: 'แวะรับเควสหาเงินฟรี หรือมอบของขวัญสานสัมพันธ์เพิ่มพลังถาวรให้ยูนิตในทีมได้ตลอดเลยจ้า ♥'
+    }
+  };
+  const npc = npcInfo[fid];
+  if (npc) {
+    drawerHeaderBar.innerHTML += `
+      <div class="px-inset" style="margin-top:4px; padding:5px 8px; display:flex; align-items:center; gap:7px; background-color:rgba(242,234,220,0.9);">
+        <span style="font-size:16px; flex-shrink:0;">${npc.emoji}</span>
+        <div style="font-size:10px; line-height:1.35;">
+          <b style="color:var(--berry-d);">${npc.name}:</b> <span>"${npc.line}"</span>
+        </div>
+      </div>
+    `;
+  }
+
   if (fid === 'cabin') {
     renderCabinContent(drawerBody);
   } else if (fid === 'forge') {

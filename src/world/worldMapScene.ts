@@ -249,48 +249,76 @@ export function tickAndRenderWorldMap(dt: number, tSec: number): void {
   }
 
   // 1) Twilight winter continent backdrop (NO #FFFFFF / #000000!)
-  c.fillStyle = '#5c6b85';
-  c.fillRect(0, 0, WORLD_W, 44);
+  c.fillStyle = '#4f5d78';
+  c.fillRect(0, 0, WORLD_W, 48);
+  // Twinkling twilight stars
+  const stars: [number, number][] = [[14, 8], [38, 14], [68, 6], [132, 9], [168, 15], [198, 7], [92, 18], [150, 5]];
+  stars.forEach(([sx, sy], i) => {
+    c.fillStyle = Math.floor(tSec * 3 + i) % 2 === 0 ? '#faecc2' : '#c2d4e6';
+    c.fillRect(sx, sy, 1, 1);
+  });
   // Soft pastel aurora ribbon at top
   c.fillStyle = '#7ea890';
-  for (let x = 0; x < WORLD_W; x += 6) {
-    const wy = 10 + Math.round(Math.sin(x * 0.05 + tSec * 1.6) * 3);
-    c.fillRect(x, wy, 5, 5);
+  for (let x = 0; x < WORLD_W; x += 5) {
+    const wy = 11 + Math.round(Math.sin(x * 0.055 + tSec * 1.6) * 3);
+    c.fillRect(x, wy, 4, 5);
   }
   c.fillStyle = '#a58fbc';
-  for (let x = 3; x < WORLD_W; x += 8) {
-    const wy = 16 + Math.round(Math.cos(x * 0.04 + tSec * 1.2) * 3);
-    c.fillRect(x, wy, 6, 3);
+  for (let x = 2; x < WORLD_W; x += 7) {
+    const wy = 17 + Math.round(Math.cos(x * 0.045 + tSec * 1.2) * 3);
+    c.fillRect(x, wy, 5, 3);
   }
 
-  // Layered snowy mountain ranges
+  // Sculpted alpine mountain peaks across the horizon
+  const peaks: [number, number, number][] = [[24, 52, 28], [66, 48, 34], [112, 46, 38], [164, 50, 32], [198, 54, 24]];
+  for (const [px, py, pw] of peaks) {
+    for (let dy = 0; dy < 22; dy++) {
+      const span = Math.round((dy / 22) * pw);
+      c.fillStyle = dy < 8 ? '#e6f0f7' : '#adc3d6';
+      c.fillRect(px - span, py - 22 + dy, span, 1);
+      c.fillStyle = dy < 8 ? '#c7dae8' : '#8da5ba';
+      c.fillRect(px, py - 22 + dy, span, 1);
+    }
+  }
+
+  // Layered snowy mountain plains & snowdrifts
   c.fillStyle = '#c4d8e8';
-  c.fillRect(0, 40, WORLD_W, WORLD_H - 40);
+  c.fillRect(0, 48, WORLD_W, WORLD_H - 48);
   c.fillStyle = '#d5e4f0';
-  c.fillRect(0, 68, WORLD_W, WORLD_H - 68);
+  c.fillRect(0, 76, WORLD_W, WORLD_H - 76);
   c.fillStyle = '#e0ebf5';
-  c.fillRect(0, 114, WORLD_W, WORLD_H - 114);
+  c.fillRect(0, 118, WORLD_W, WORLD_H - 118);
+  // Subtle curved snowdrift highlights
+  c.fillStyle = '#edf3f7';
+  c.fillRect(10, 82, 42, 4);
+  c.fillRect(118, 92, 36, 4);
+  c.fillRect(24, 134, 54, 4);
+  c.fillRect(68, 174, 62, 4);
 
-  // Frozen pastel lake near Stage 2
-  c.fillStyle = '#a2c2d9';
-  c.fillRect(126, 122, 68, 28);
-  c.fillStyle = '#bed7e8';
-  c.fillRect(134, 126, 48, 16);
+  // Glistening frozen pastel lake near Stage 2 with animated shimmer
+  c.fillStyle = '#8db4cf';
+  c.fillRect(122, 120, 74, 32);
+  c.fillStyle = '#a9cce3';
+  c.fillRect(126, 123, 66, 26);
+  c.fillStyle = '#d4e8f7';
+  const glOff = Math.round(Math.sin(tSec * 2.5) * 3);
+  c.fillRect(136 + glOff, 129, 14, 2);
+  c.fillRect(160 - glOff, 140, 18, 2);
 
-  // Decorative mini pine clusters
+  // Decorative multi-tier pine clusters
   const pines: [number, number][] = [
-    [16, 166], [24, 134], [92, 160], [190, 164], [18, 92],
-    [108, 114], [192, 92], [30, 56], [192, 48]
+    [14, 168], [22, 174], [24, 134], [92, 162], [102, 168], [190, 166], [18, 92],
+    [108, 114], [192, 92], [30, 58], [192, 50], [74, 58], [142, 48]
   ];
   for (const [px, py] of pines) {
     c.fillStyle = '#5e4c59';
     c.fillRect(px, py - 2, 2, 3);
-    c.fillStyle = '#53768a';
-    c.fillRect(px - 3, py - 6, 8, 4);
-    c.fillStyle = '#6c92a6';
-    c.fillRect(px - 2, py - 9, 6, 4);
+    c.fillStyle = '#47687a';
+    c.fillRect(px - 4, py - 6, 10, 4);
+    c.fillStyle = '#62889c';
+    c.fillRect(px - 3, py - 9, 8, 4);
     c.fillStyle = '#e6f0f7';
-    c.fillRect(px - 1, py - 9, 3, 2);
+    c.fillRect(px - 2, py - 10, 5, 2);
   }
 
   // 2) Winding dotted snowy road connecting Stages 1 -> 5

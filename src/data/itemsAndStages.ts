@@ -24,7 +24,7 @@ export interface BossIntent {
 export interface StageDef {
   id: number;
   boss: string;
-  type: 'ginger' | 'snowman' | 'yeti' | 'krampus';
+  type: 'ginger' | 'snowman' | 'nutcracker' | 'icequeen' | 'krampus';
   hp: number;
   atk: number;
   atbSpeed: number; // % of Boss ATB filled per second (gentle early, faster late!)
@@ -117,7 +117,7 @@ export const STAGES: StageDef[] = [
   {
     id: 3,
     boss: 'จอมพลนัทแคร็กเกอร์',
-    type: 'yeti',
+    type: 'nutcracker',
     hp: 2500,
     atk: 30,
     atbSpeed: 12.0,
@@ -137,7 +137,7 @@ export const STAGES: StageDef[] = [
   {
     id: 4,
     boss: 'ราชินีหิมะเยือกแข็ง',
-    type: 'snowman',
+    type: 'icequeen',
     hp: 3400,
     atk: 36,
     atbSpeed: 13.4,

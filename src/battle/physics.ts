@@ -210,8 +210,9 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
     }
   }
 
-  const mustCrash = allowCrash && phys.dropsSinceCrash >= 3 && onBoardSlots.length > 0;
-  const rollCrash = allowCrash && (mustCrash || (onBoardSlots.length >= 2 && Math.random() < 0.30));
+  // Give players generous breathing room (4-6 drops) to stack 2x2 / 3x2 Power Blocks before a Crash Orb arrives!
+  const mustCrash = allowCrash && phys.dropsSinceCrash >= 6 && onBoardSlots.length > 0;
+  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= 4 && onBoardSlots.length >= 2 && Math.random() < 0.18));
 
   if (rollCrash) {
     phys.dropsSinceCrash = 0;
