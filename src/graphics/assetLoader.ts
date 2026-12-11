@@ -45,9 +45,9 @@ export function preloadSprite(path: string): Promise<HTMLImageElement | null> {
 }
 
 export function getUnitAssetPath(styleKey: string, tier: number): string {
-  return `/assets/units/${styleKey}_t${tier}.png`;
+  return `${import.meta.env.BASE_URL}assets/units/${styleKey}_t${tier}.png`;
 }
 
 export function getCutInAssetPath(theme: string): string {
-  return `/assets/cutins/${theme}.png`;
+  return `${import.meta.env.BASE_URL}assets/cutins/${theme}.png`;
 }
