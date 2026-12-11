@@ -147,9 +147,11 @@ export function drawGridUnitTile(
   c.save();
   c.imageSmoothingEnabled = false;
 
+  const mult = fw * fh;
   const isPower = fw >= 2 && fh >= 2;
-  const rimCol = opts.overcharged ? '#dfb96e' : isPower ? '#c99b44' : u.rim;
-  const bgCol = isPower ? shadeHex(u.bg, 14) : u.bg;
+  const isFused = mult >= 2;
+  const rimCol = opts.overcharged ? '#dfb96e' : isPower ? '#c99b44' : isFused ? shadeHex(u.rim, 16) : u.rim;
+  const bgCol = isPower ? shadeHex(u.bg, 14) : isFused ? shadeHex(u.bg, 8) : u.bg;
   const hiCol = shadeHex(bgCol, 22);
 
   drawPixelRoundedTile(
@@ -164,8 +166,22 @@ export function drawGridUnitTile(
     pxStep
   );
 
-  // Draw crisp 16x16 unit pixel sprite scaled cleanly inside
-  const spriteSz = Math.max(16, Math.round(Math.min(totalW, totalH) * (isPower ? 0.78 : 0.72)));
+  // Subtle decorative inner energy bar for tall/wide fused blocks
+  if (isFused && !isPower) {
+    c.fillStyle = shadeHex(bgCol, 16);
+    if (fh > fw) {
+      c.fillRect(x + Math.round(totalW * 0.35), y + pad + pxStep * 2, Math.round(totalW * 0.3), totalH - pad * 2 - pxStep * 4);
+    } else {
+      c.fillRect(x + pad + pxStep * 2, y + Math.round(totalH * 0.35), totalW - pad * 2 - pxStep * 4, Math.round(totalH * 0.3));
+    }
+  }
+
+  // Draw crisp 16x16 unit pixel sprite scaled cleanly inside (noticeably larger when fused!)
+  const baseDim = Math.min(totalW, totalH);
+  const spriteSz = Math.max(
+    16,
+    Math.round(isPower ? baseDim * 0.80 : isFused ? baseDim * 0.86 : baseDim * 0.72)
+  );
   const sx = Math.round(x + (totalW - spriteSz) / 2);
   const sy = Math.round(y + (totalH - spriteSz) / 2);
   const png = getLoadedSprite(getUnitAssetPath(unitId));
@@ -175,17 +191,20 @@ export function drawGridUnitTile(
     c.drawImage(getUnitSprite16(unitId), sx, sy, spriteSz, spriteSz);
   }
 
-  // Power Block golden corner glints & multiplier badge
-  if (isPower) {
-    const mult = fw * fh;
-    const gl = opts.pulse && opts.pulse > 0.5 ? '#faecc2' : '#dfb96e';
+  // Fused & Power Block glints + multiplier badge (x2, x3, x4, x6, x9...)
+  if (isFused) {
+    const gl = isPower
+      ? opts.pulse && opts.pulse > 0.5
+        ? '#faecc2'
+        : '#dfb96e'
+      : shadeHex(u.accent, 24);
     c.fillStyle = gl;
     c.fillRect(x + pad + pxStep, y + pad + pxStep, pxStep * 2, pxStep);
     c.fillRect(x + totalW - pad - pxStep * 3, y + totalH - pad - pxStep * 2, pxStep * 2, pxStep);
 
-    c.fillStyle = '#43394f';
+    c.fillStyle = isPower ? '#43394f' : 'rgba(67, 57, 79, 0.88)';
     c.fillRect(x + totalW - 22, y + totalH - 13, 18, 10);
-    c.fillStyle = '#faecc2';
+    c.fillStyle = isPower ? '#ffe380' : '#faecc2';
     c.font = '700 7px "Press Start 2P", monospace';
     c.textAlign = 'center';
     c.textBaseline = 'middle';

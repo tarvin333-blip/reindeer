@@ -359,7 +359,9 @@ export function spawnFlyOrb(
 }
 
 /**
- * Finds 2x2+ Power Blocks of matching unlocked units on the grid!
+ * Finds fused Street-Fighter-Puzzle blocks on the grid:
+ * Pass 1: 2x2+ Giant Power Blocks (x4, x6, x9...)
+ * Pass 2: 1x2+ Vertical Towers & 2x1+ Horizontal Bars (x2, x3, x4...)
  */
 interface PowerBlock {
   r: number;
@@ -367,47 +369,90 @@ interface PowerBlock {
   w: number;
   h: number;
   slotIdx: number;
+  isPower: boolean; // true for 2x2+, false for 1xN / Nx1 fused bar
 }
 
-function findPowerBlocks(): { blocks: PowerBlock[]; covered: Set<string> } {
+function findPowerBlocks(): {
+  blocks: PowerBlock[];
+  covered: Set<string>;
+  powerCells: Set<string>;
+  barCells: Set<string>;
+} {
   const covered = new Set<string>();
+  const powerCells = new Set<string>();
+  const barCells = new Set<string>();
   const blocks: PowerBlock[] = [];
   const key = (r: number, c: number) => `${r},${c}`;
 
+  const canFuse = (rr: number, cc: number, sl: number) => {
+    if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS || covered.has(key(rr, cc))) return false;
+    const t = phys.grid[rr][cc];
+    return !!t && t.kind === 'unit' && !t.cursed && t.slotIdx === sl && t.animY >= -4;
+  };
+
+  // Pass 1: Largest 2x2+ Giant Power Blocks first
   for (let r = 0; r < ROWS - 1; r++) {
     for (let c = 0; c < COLS - 1; c++) {
       if (covered.has(key(r, c))) continue;
       const cell = phys.grid[r][c];
-      if (!cell || cell.kind !== 'unit' || cell.cursed || cell.slotIdx === undefined) continue;
+      if (!cell || cell.kind !== 'unit' || cell.cursed || cell.slotIdx === undefined || cell.animY < -4) continue;
       const sl = cell.slotIdx;
 
-      const isMatch = (rr: number, cc: number) => {
-        if (rr >= ROWS || cc >= COLS || covered.has(key(rr, cc))) return false;
-        const t = phys.grid[rr][cc];
-        return !!t && t.kind === 'unit' && !t.cursed && t.slotIdx === sl;
-      };
-
-      if (isMatch(r, c + 1) && isMatch(r + 1, c) && isMatch(r + 1, c + 1)) {
+      if (canFuse(r, c + 1, sl) && canFuse(r + 1, c, sl) && canFuse(r + 1, c + 1, sl)) {
         let w = 2;
         let h = 2;
-        // Expand right if a full column matches
-        while (c + w < COLS && Array.from({ length: h }, (_, dr) => isMatch(r + dr, c + w)).every(Boolean)) {
+        while (c + w < COLS && Array.from({ length: h }, (_, dr) => canFuse(r + dr, c + w, sl)).every(Boolean)) {
           w++;
         }
-        // Expand down if a full row matches
-        while (r + h < ROWS && Array.from({ length: w }, (_, dc) => isMatch(r + h, c + dc)).every(Boolean)) {
+        while (r + h < ROWS && Array.from({ length: w }, (_, dc) => canFuse(r + h, c + dc, sl)).every(Boolean)) {
           h++;
         }
-        blocks.push({ r, c, w, h, slotIdx: sl });
+        blocks.push({ r, c, w, h, slotIdx: sl, isPower: true });
         for (let dr = 0; dr < h; dr++) {
           for (let dc = 0; dc < w; dc++) {
-            covered.add(key(r + dr, c + dc));
+            const k = key(r + dr, c + dc);
+            covered.add(k);
+            powerCells.add(k);
           }
         }
       }
     }
   }
-  return { blocks, covered };
+
+  // Pass 2: Fused 1x2+ Vertical Stacks & 2x1+ Horizontal Bars
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (covered.has(key(r, c))) continue;
+      const cell = phys.grid[r][c];
+      if (!cell || cell.kind !== 'unit' || cell.cursed || cell.slotIdx === undefined || cell.animY < -4) continue;
+      const sl = cell.slotIdx;
+
+      let vLen = 1;
+      while (canFuse(r + vLen, c, sl)) vLen++;
+      let hLen = 1;
+      while (canFuse(r, c + hLen, sl)) hLen++;
+
+      if (vLen >= 2 || hLen >= 2) {
+        if (vLen >= hLen) {
+          blocks.push({ r, c, w: 1, h: vLen, slotIdx: sl, isPower: false });
+          for (let dr = 0; dr < vLen; dr++) {
+            const k = key(r + dr, c);
+            covered.add(k);
+            barCells.add(k);
+          }
+        } else {
+          blocks.push({ r, c, w: hLen, h: 1, slotIdx: sl, isPower: false });
+          for (let dc = 0; dc < hLen; dc++) {
+            const k = key(r, c + dc);
+            covered.add(k);
+            barCells.add(k);
+          }
+        }
+      }
+    }
+  }
+
+  return { blocks, covered, powerCells, barCells };
 }
 
 /**
@@ -646,7 +691,7 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
  */
 function executeOneDetonationWave(): boolean {
   const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-  const { covered: powerCells } = findPowerBlocks();
+  const { powerCells, barCells } = findPowerBlocks();
 
   // 1) Look for any Crash Orb touching a matching unlocked unit (or another matching Crash Orb)
   let trigger: { r: number; c: number; slotIdx: number } | null = null;
@@ -704,6 +749,7 @@ function executeOneDetonationWave(): boolean {
   const queue: [number, number][] = [[trigger.r, trigger.c]];
   visited.add(`${trigger.r},${trigger.c}`);
   let powerCellCount = 0;
+  let barCellCount = 0;
   let overchargedCount = 0;
   const adjacentStarBombs: [number, number][] = [];
 
@@ -712,7 +758,9 @@ function executeOneDetonationWave(): boolean {
     const cell = phys.grid[cr][cc];
     if (!cell) continue;
     cluster.push([cr, cc]);
-    if (powerCells.has(`${cr},${cc}`)) powerCellCount++;
+    const kCell = `${cr},${cc}`;
+    if (powerCells.has(kCell)) powerCellCount++;
+    else if (barCells.has(kCell)) barCellCount++;
     if (cell.overcharged) overchargedCount++;
 
     for (const [dr, dc] of dirs) {
@@ -767,8 +815,8 @@ function executeOneDetonationWave(): boolean {
     spawnCanvasText(avgX, avgY - 10, `POWER CRASH x${cluster.length}!`, '#ba954a');
   }
 
-  // Damage scaling: Unit Power * cluster size * Power Block bonus * Overcharge bonus!
-  const powerMult = 1 + powerCellCount * 0.22 + overchargedCount * 0.5;
+  // Damage scaling: Unit Power * cluster size * Power Block / Fused Bar bonus * Overcharge bonus!
+  const powerMult = 1 + powerCellCount * 0.22 + barCellCount * 0.1 + overchargedCount * 0.5;
   let dmg = Math.round(getUnitPower(unit, unitLv) * cluster.length * 0.72 * powerMult) + battle.playerAtk;
   let extraSkill = 0;
 
@@ -919,7 +967,31 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   notifyHudUpdate();
 
   await waitForFallToSettle(460);
-  await sleep(85);
+  await sleep(75);
+
+  if (piece.kind === 'unit' && phys.grid[row][clampedCol]) {
+    const { blocks } = findPowerBlocks();
+    const joined = blocks.find(
+      b => row >= b.r && row < b.r + b.h && clampedCol >= b.c && clampedCol < b.c + b.w
+    );
+    if (joined) {
+      const mult = joined.w * joined.h;
+      const cx = phys.gridX + (joined.c + joined.w / 2) * phys.cellSize;
+      const cy = phys.gridY + (joined.r + joined.h / 2) * phys.cellSize;
+      const lead = phys.grid[joined.r][joined.c];
+      if (lead) {
+        lead.impactT = Math.max(lead.impactT, joined.isPower ? 0.95 : 0.72);
+      }
+      const u = getUnitById(getDeckUnitId(joined.slotIdx));
+      spawnParticles(cx, cy, joined.isPower ? '#dfb96e' : u.bg, joined.isPower ? 14 : 7);
+      if (joined.isPower) {
+        spawnShockwave(cx, cy, phys.cellSize * 1.4, '#dfb96e', 3);
+        spawnCanvasText(cx, cy - 8, `POWER BLOCK x${mult}!`, '#ba954a');
+      } else if (mult >= 2) {
+        spawnCanvasText(cx, cy - 6, `FUSE x${mult}!`, '#5a4c69');
+      }
+    }
+  }
 
   if (piece.kind === 'star_bomb' && phys.grid[row][clampedCol]) {
     battle.turnCombo++;
