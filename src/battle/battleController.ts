@@ -307,6 +307,7 @@ export function updateBattleHUD(): void {
 
   updateAtbBarsOnly();
   updateHeldUnitBar();
+  syncDynamicBattleBgm();
 
   const nextCanvas = document.getElementById('nextCanvas') as HTMLCanvasElement | null;
   const nextCtx = nextCanvas?.getContext('2d');
@@ -321,6 +322,30 @@ export function updateBattleHUD(): void {
     } else {
       drawGridUnitTile(nextCtx, 0, 0, 32, getDeckUnitId(phys.nxtPiece.slotIdx));
     }
+  }
+}
+
+/**
+ * Dynamic Adaptive BGM:
+ * - Normal phase: calmer focused puzzle-combat music (magic_1 / battle_1)
+ * - Winning Climax (Boss HP <= 40%): crossfades into rousing hype track (battle_1 / boss_1)!
+ * - Critical Danger (Player HP <= 25% while Boss > 40%): crossfades into urgent boss_2 track!
+ */
+function syncDynamicBattleBgm(): void {
+  if (!battle.active) return;
+  const bossRatio = battle.bossHp / Math.max(1, battle.bossMaxHp);
+  const playerRatio = battle.playerHp / Math.max(1, battle.playerMaxHp);
+  const isHighStage = battle.stageId >= 4;
+
+  if (bossRatio <= 0.4) {
+    // Winning Climax! Rousing music to signal we're about to finish the boss!
+    playBgm(isHighStage ? 'boss' : 'battle', { crossfade: true, rate: 1.03 });
+  } else if (playerRatio <= 0.25) {
+    // Player in critical danger!
+    playBgm('danger', { crossfade: true, rate: 1.05 });
+  } else {
+    // Normal focused puzzle combat
+    playBgm(isHighStage ? 'battle' : 'battle_calm', { crossfade: true, rate: 1.0 });
   }
 }
 
@@ -397,7 +422,7 @@ export function startBattle(stageId: number): void {
   }
 
   clearStageSplatter();
-  playBgm(sObj.id >= 4 ? 'boss' : 'battle');
+  playBgm(sObj.id >= 4 ? 'battle' : 'battle_calm');
   showScreen('battleScreen');
   setTimeout(() => {
     resizeBattleCanvas();

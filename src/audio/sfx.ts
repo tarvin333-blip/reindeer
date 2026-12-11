@@ -2,14 +2,17 @@ import { save } from '../state/saveStore';
 
 let audioCtx: AudioContext | null = null;
 
-export type BgmTrack = 'main' | 'battle' | 'boss';
+export type BgmTrack = 'main' | 'battle_calm' | 'battle' | 'boss' | 'danger';
 
 const BGM_FILES: Record<BgmTrack, string> = {
   main: 'audio/main_1.mp3',
+  battle_calm: 'audio/magic_1.mp3',
   battle: 'audio/battle_1.mp3',
-  boss: 'audio/boss_1.mp3'
+  boss: 'audio/boss_1.mp3',
+  danger: 'audio/boss_2.mp3'
 };
 
+const TARGET_BGM_VOL = 0.28;
 let bgmAudio: HTMLAudioElement | null = null;
 let currentBgmTrack: BgmTrack | null = null;
 
@@ -26,27 +29,68 @@ export function ensureAudio(): void {
   }
 }
 
-export function playBgm(track: BgmTrack): void {
+function fadeAudioVolume(audio: HTMLAudioElement, from: number, to: number, durMs: number, stopAtEnd = false): void {
+  const t0 = performance.now();
+  audio.volume = Math.max(0, Math.min(1, from));
+  function step(now: number): void {
+    const p = Math.min(1, (now - t0) / Math.max(1, durMs));
+    audio.volume = Math.max(0, Math.min(1, from + (to - from) * p));
+    if (p < 1) {
+      requestAnimationFrame(step);
+    } else if (stopAtEnd) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: number } = {}): void {
   const src = `${import.meta.env.BASE_URL}${BGM_FILES[track]}`;
+  const rate = opts.rate ?? 1.0;
+
   if (currentBgmTrack === track && bgmAudio) {
     bgmAudio.muted = save.muted;
+    if (Math.abs(bgmAudio.playbackRate - rate) > 0.01) {
+      bgmAudio.playbackRate = rate;
+    }
     if (!save.muted && bgmAudio.paused) {
       void bgmAudio.play().catch(() => {});
     }
     return;
   }
-  stopBgm();
+
+  const prevAudio = bgmAudio;
   currentBgmTrack = track;
+
   try {
     const audio = new Audio(src);
     audio.loop = true;
-    audio.volume = 0.28;
+    audio.playbackRate = rate;
     audio.muted = save.muted;
+    audio.volume = opts.crossfade && prevAudio ? 0.01 : TARGET_BGM_VOL;
     bgmAudio = audio;
+
+    if (prevAudio) {
+      if (opts.crossfade && !save.muted) {
+        fadeAudioVolume(prevAudio, prevAudio.volume, 0, 550, true);
+      } else {
+        prevAudio.pause();
+        prevAudio.currentTime = 0;
+      }
+    }
+
     if (!save.muted) {
-      void audio.play().catch(() => {
-        // Browser autoplay policy: will resume cleanly on first user tap via ensureAudio()
-      });
+      void audio
+        .play()
+        .then(() => {
+          if (opts.crossfade && bgmAudio === audio) {
+            fadeAudioVolume(audio, 0.02, TARGET_BGM_VOL, 650, false);
+          }
+        })
+        .catch(() => {
+          // Browser autoplay policy: will resume cleanly on first user tap via ensureAudio()
+        });
     }
   } catch {
     // ignore audio errors
@@ -68,6 +112,7 @@ export function syncBgmMute(): void {
   if (save.muted) {
     bgmAudio.pause();
   } else if (currentBgmTrack) {
+    bgmAudio.volume = TARGET_BGM_VOL;
     void bgmAudio.play().catch(() => {});
   }
 }
