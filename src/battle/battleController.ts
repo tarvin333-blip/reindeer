@@ -167,31 +167,52 @@ function updateAtbBarsOnly(): void {
   const pFill = document.getElementById('bPlayerAtbFill');
   const bFill = document.getElementById('bBossAtbFill');
   const atbLbl = document.getElementById('bAtbLbl');
+  const bBossIntent = document.getElementById('bBossIntent');
   const btnAttackNow = document.getElementById('btnAttackNow') as HTMLButtonElement | null;
 
   const pPct = Math.min(100, Math.round(battle.playerAtb));
   const bPct = Math.min(100, Math.round(battle.bossAtb));
   const hasCharge = hasChargedPuzzleAction();
+  const bossDanger = bPct >= 75 && battle.bossFreezeTimer <= 0;
 
   if (pFill) {
     pFill.style.width = `${pPct}%`;
-    pFill.style.backgroundColor =
-      pPct >= 100 && !hasCharge
-        ? '#e07b67'
-        : battle.playerHasteTimer > 0
-          ? '#dfb96e'
-          : battle.playerSlowTimer > 0
-            ? '#83a8c2'
-            : '#d9a44e';
+    const isWait = pPct >= 100 && !hasCharge;
+    const isNear = pPct >= 75 && !isWait;
+    pFill.classList.toggle('atb-ready-wait', isWait);
+    pFill.classList.toggle('atb-near-p', isNear);
+    if (!isWait && !isNear) {
+      // Progressively brighten as ATB climbs from 0% -> 75%
+      const glow = 0.92 + (pPct / 100) * 0.25;
+      pFill.style.filter = `brightness(${glow.toFixed(2)})`;
+      pFill.style.backgroundColor = battle.playerHasteTimer > 0 ? '#dfb96e' : battle.playerSlowTimer > 0 ? '#83a8c2' : '#d9a44e';
+    } else {
+      pFill.style.filter = '';
+      pFill.style.backgroundColor = '';
+    }
   }
   if (bFill) {
     bFill.style.width = `${bPct}%`;
-    bFill.style.backgroundColor = battle.bossFreezeTimer > 0 ? '#83a8c2' : battle.bossHp / battle.bossMaxHp < 0.35 ? '#b83d49' : '#cf7278';
+    bFill.classList.toggle('atb-danger-b', bossDanger);
+    if (!bossDanger) {
+      const glow = 0.92 + (bPct / 100) * 0.26;
+      bFill.style.filter = `brightness(${glow.toFixed(2)})`;
+      bFill.style.backgroundColor = battle.bossFreezeTimer > 0 ? '#83a8c2' : battle.bossHp / battle.bossMaxHp < 0.35 ? '#b83d49' : '#cf7278';
+    } else {
+      bFill.style.filter = '';
+      bFill.style.backgroundColor = '';
+    }
+  }
+  if (bBossIntent) {
+    bBossIntent.classList.toggle('intent-danger', bossDanger);
   }
   if (atbLbl) {
     if (pPct >= 100 && !hasCharge) {
       atbLbl.textContent = 'ATB 100% • ระเบิดบล็อก!';
       atbLbl.style.color = '#b53a46';
+    } else if (pPct >= 80 && hasCharge) {
+      atbLbl.textContent = `⚡ ATB ${pPct}% • ใกล้พร้อม!`;
+      atbLbl.style.color = '#b57424';
     } else {
       const status = battle.playerHasteTimer > 0 ? '⚡HASTE' : battle.playerSlowTimer > 0 ? '❄️SLOW' : `SPD ${battle.playerSpd.toFixed(0)}`;
       atbLbl.textContent = `ATB ${pPct}% • ${status}`;
@@ -199,7 +220,9 @@ function updateAtbBarsOnly(): void {
     }
   }
   if (btnAttackNow) {
-    btnAttackNow.disabled = battle.phase !== 'PUZZLE' || battle.playerAtb < 50 || !hasCharge;
+    const canEarly = battle.phase === 'PUZZLE' && battle.playerAtb >= 50 && hasCharge;
+    btnAttackNow.disabled = !canEarly;
+    btnAttackNow.classList.toggle('btn-ready-pulse', canEarly);
   }
 }
 
