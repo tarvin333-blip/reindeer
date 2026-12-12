@@ -4,10 +4,12 @@ import { CLASSES } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import {
+  getFirebaseConfig,
   getSupabaseConfig,
   pickMatchmakingOpponents,
   publishMyDefenseProfile,
   pvpState,
+  saveFirebaseConfig,
   saveSupabaseConfig,
   syncHallOfFame
 } from '../online/pvpService';
@@ -49,7 +51,7 @@ export function refreshPvpHallOfFame(): void {
   SFX.click();
   void syncHallOfFame(true, true).then(() => {
     renderPvpScreen();
-    showToast(pvpState.mode === 'online' ? 'อัปเดต Hall of Fame จากเซิฟเวอร์แล้ว!' : 'อัปเดตอันดับล่าสุดแล้ว!');
+    showToast(pvpState.mode !== 'local' ? 'อัปเดต Hall of Fame จากเซิฟเวอร์แล้ว!' : 'อัปเดตอันดับล่าสุดแล้ว!');
   });
 }
 
@@ -69,20 +71,35 @@ export function uploadMyPvpDefense(): void {
 
 export function applyPvpServerConfig(): void {
   SFX.click();
+  const fbEl = document.getElementById('pvpFirebaseUrl') as HTMLInputElement | null;
   const urlEl = document.getElementById('pvpSupaUrl') as HTMLInputElement | null;
   const keyEl = document.getElementById('pvpSupaKey') as HTMLInputElement | null;
-  if (!urlEl || !keyEl) return;
-  const ok = saveSupabaseConfig(urlEl.value, keyEl.value);
-  if (!ok) {
-    showToast('กรุณากรอก Supabase URL (https://...) และ Anon Key ให้ถูกต้อง');
-    return;
+  if (fbEl) {
+    const fbOk = saveFirebaseConfig(fbEl.value);
+    if (!fbOk) {
+      showToast('Firebase URL ต้องขึ้นต้นด้วย https://...firebasedatabase.app หรือ firebaseio.com');
+      return;
+    }
+  }
+  if (urlEl && keyEl) {
+    const ok = saveSupabaseConfig(urlEl.value, keyEl.value);
+    if (!ok) {
+      showToast('กรุณากรอก Supabase URL และ Anon Key ให้ถูกต้อง (หรือปล่อยว่างถ้าใช้ Firebase)');
+      return;
+    }
   }
   showServerCfg = false;
   void publishMyDefenseProfile()
     .then(() => syncHallOfFame(true))
     .then(() => {
       renderPvpScreen();
-      showToast(pvpState.mode === 'online' ? '🟢 เชื่อมต่อเซิฟเวอร์ออนไลน์สำเร็จ!' : 'สลับกลับโหมดจำลองเซิฟเวอร์แล้ว');
+      showToast(
+        pvpState.mode === 'firebase'
+          ? '🟢 เชื่อมต่อ Firebase สำเร็จ!'
+          : pvpState.mode === 'supabase'
+            ? '🟢 เชื่อมต่อ Supabase สำเร็จ!'
+            : 'สลับกลับโหมดจำลองเซิฟเวอร์แล้ว'
+      );
     });
 }
 
@@ -131,9 +148,11 @@ export function renderPvpScreen(): void {
   const statusBar = document.getElementById('pvpStatusBar');
   if (statusBar) {
     const modeLabel =
-      pvpState.mode === 'online'
-        ? '<span style="color:var(--sage-d);">🟢 ออนไลน์ (ซิงค์เมื่อมีการเปลี่ยนแปลง)</span>'
-        : '<span style="color:var(--gold-d);">🏠 โหมดจำลองเซิฟ (พร้อมเชื่อม Supabase)</span>';
+      pvpState.mode === 'firebase'
+        ? '<span style="color:var(--sage-d);">🟢 ออนไลน์ Firebase (ซิงค์เมื่อมีเปลี่ยนแปลง)</span>'
+        : pvpState.mode === 'supabase'
+          ? '<span style="color:var(--sage-d);">🟢 ออนไลน์ Supabase (ซิงค์เมื่อมีเปลี่ยนแปลง)</span>'
+          : '<span style="color:var(--gold-d);">🏠 โหมดจำลองเซิฟ (พร้อมเชื่อม Firebase)</span>';
     statusBar.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
         <span style="font-size:10px; font-weight:700;">${modeLabel}</span>
@@ -253,6 +272,7 @@ export function renderPvpScreen(): void {
     `;
   } else {
     const cls = CLASSES[me.classId] || CLASSES.striker;
+    const fb = getFirebaseConfig();
     const cfg = getSupabaseConfig();
     avatarJobs.push({ id: 'pvpMyDefCanvas', profile: me });
     body.innerHTML = `
@@ -278,18 +298,20 @@ export function renderPvpScreen(): void {
 
       <div class="px-panel" style="padding:9px; margin-top:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:11px; font-weight:700;">🌐 ตั้งค่าเซิฟเวอร์ออนไลน์ (Supabase)</span>
+          <span style="font-size:11px; font-weight:700;">🔥 ตั้งค่าเซิฟเวอร์ออนไลน์ (Firebase / Supabase)</span>
           <button class="px-btn" style="font-size:9.5px; padding:3px 7px;" onclick="togglePvpServerConfig()">${showServerCfg ? 'ซ่อน' : 'ตั้งค่า'}</button>
         </div>
         <div style="font-size:9.5px; color:var(--ink-muted); margin-top:3px;">
-          สถานะ: <b>${cfg ? 'เชื่อมต่อแล้ว (' + cfg.url.replace('https://', '').slice(0, 26) + '...)' : 'ยังไม่ได้เชื่อม (ใช้โหมดจำลองเซิฟเวอร์)'}</b>
+          สถานะ: <b>${fb ? '🔥 Firebase (' + fb.dbUrl.replace('https://', '').slice(0, 26) + '...)' : cfg ? 'Supabase (' + cfg.url.replace('https://', '').slice(0, 24) + '...)' : 'โหมดจำลองเซิฟเวอร์'}</b>
         </div>
         ${
           showServerCfg
             ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+                <label style="font-size:9.5px; font-weight:700; color:var(--berry-d);">🔥 Firebase Realtime Database URL (แนะนำ — ใส่แค่ช่องเดียว!)</label>
+                <input id="pvpFirebaseUrl" class="px-input" placeholder="https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app" value="${fb?.dbUrl || ''}" />
+                <label style="font-size:9.5px; font-weight:700; color:var(--ink-muted); margin-top:2px;">หรือ Supabase (ถ้าไม่ใช้ Firebase)</label>
                 <input id="pvpSupaUrl" class="px-input" placeholder="https://xxxxx.supabase.co" value="${cfg?.url || ''}" />
                 <input id="pvpSupaKey" class="px-input" placeholder="Supabase Anon Public Key" value="${cfg?.anonKey || ''}" />
-                <div style="font-size:9px; color:var(--ink-muted);">* ใช้ไฟล์ <code>supabase_pvp_schema.sql</code> ใน repo รันครั้งเดียวใน Supabase SQL Editor (ปล่อยว่างเพื่อกลับโหมดจำลอง)</div>
                 <button class="px-btn btn-gold" style="width:100%; font-size:11px; padding:6px;" onclick="applyPvpServerConfig()">บันทึกและซิงค์เซิฟเวอร์</button>
               </div>`
             : ''

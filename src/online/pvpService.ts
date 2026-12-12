@@ -4,6 +4,7 @@ import { buildLocalPlayerProfile, calcEloDelta, computePowerScore, type PvpHeroP
 
 const LOCAL_HOF_KEY = 'xmas_merge_rpg_pvp_hof_v1';
 const CUSTOM_CFG_KEY = 'xmas_merge_rpg_supabase_cfg_v1';
+const CUSTOM_FB_KEY = 'xmas_merge_rpg_firebase_cfg_v1';
 const CACHE_TTL_MS = 90_000; // Refresh at most once every 90s unless a match/update happens
 const MANUAL_COOLDOWN_MS = 5_000;
 
@@ -12,8 +13,12 @@ export interface SupabaseConfig {
   anonKey: string;
 }
 
+export interface FirebaseConfig {
+  dbUrl: string; // e.g. https://my-project-default-rtdb.asia-southeast1.firebasedatabase.app
+}
+
 export interface PvpSyncState {
-  mode: 'online' | 'local';
+  mode: 'firebase' | 'supabase' | 'local';
   profiles: PvpHeroProfile[];
   lastSyncedAt: number;
   lastError: string | null;
@@ -98,6 +103,48 @@ function makeBot(
     isBot: true,
     updatedAt: '2026-12-01T00:00:00.000Z'
   };
+}
+
+export function getFirebaseConfig(): FirebaseConfig | null {
+  const envUrl = (import.meta.env.VITE_FIREBASE_DB_URL as string | undefined)?.trim();
+  if (envUrl && envUrl.startsWith('https://')) {
+    return { dbUrl: envUrl.replace(/\/+$/, '') };
+  }
+  try {
+    const raw = localStorage.getItem(CUSTOM_FB_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as FirebaseConfig;
+      if (parsed.dbUrl?.startsWith('https://')) {
+        return { dbUrl: parsed.dbUrl.replace(/\/+$/, '') };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function saveFirebaseConfig(dbUrl: string): boolean {
+  const clean = dbUrl.trim().replace(/\/+$/, '');
+  if (!clean) {
+    try {
+      localStorage.removeItem(CUSTOM_FB_KEY);
+    } catch {
+      // ignore
+    }
+    pvpState.lastSyncedAt = 0;
+    return true;
+  }
+  if (!clean.startsWith('https://') || (!clean.includes('firebaseio.com') && !clean.includes('firebasedatabase.app'))) {
+    return false;
+  }
+  try {
+    localStorage.setItem(CUSTOM_FB_KEY, JSON.stringify({ dbUrl: clean }));
+  } catch {
+    return false;
+  }
+  pvpState.lastSyncedAt = 0;
+  return true;
 }
 
 export function getSupabaseConfig(): SupabaseConfig | null {
@@ -194,8 +241,30 @@ export async function syncHallOfFame(force = false, isManual = false): Promise<P
   pvpState.isSyncing = true;
   pvpState.lastError = null;
   const me = buildLocalPlayerProfile();
-  const cfg = getSupabaseConfig();
+  const fb = getFirebaseConfig();
 
+  if (fb) {
+    try {
+      const res = await fetch(`${fb.dbUrl}/pvp_profiles.json`);
+      if (!res.ok) throw new Error(`Firebase HTTP ${res.status}`);
+      const data = (await res.json()) as Record<string, PvpHeroProfile> | null;
+      const remoteProfiles: PvpHeroProfile[] = data
+        ? Object.entries(data)
+            .filter(([, v]) => v && typeof v === 'object' && v.name)
+            .map(([k, v]) => ({ ...v, id: v.id || k, isBot: false }))
+        : [];
+      pvpState.mode = 'firebase';
+      pvpState.profiles = mergeAndSortHallOfFame(remoteProfiles, me);
+      pvpState.lastSyncedAt = Date.now();
+      pvpState.isSyncing = false;
+      persistLocalProfiles(pvpState.profiles);
+      return pvpState.profiles;
+    } catch (err) {
+      pvpState.lastError = err instanceof Error ? err.message : 'เชื่อมต่อ Firebase ไม่สำเร็จ';
+    }
+  }
+
+  const cfg = getSupabaseConfig();
   if (cfg) {
     try {
       const res = await fetch(
@@ -233,7 +302,7 @@ export async function syncHallOfFame(force = false, isManual = false): Promise<P
           isBot: false,
           updatedAt: r.updated_at || r.profile_json.updatedAt
         }));
-      pvpState.mode = 'online';
+      pvpState.mode = 'supabase';
       pvpState.profiles = mergeAndSortHallOfFame(remoteProfiles, me);
       pvpState.lastSyncedAt = Date.now();
       pvpState.isSyncing = false;
@@ -256,16 +325,31 @@ export async function syncHallOfFame(force = false, isManual = false): Promise<P
 }
 
 /**
- * Uploads the player's latest Hero Defense Snapshot to Supabase (if connected)
+ * Uploads the player's latest Hero Defense Snapshot to Firebase or Supabase (if connected)
  * and updates the cached Hall of Fame immediately.
  */
 export async function publishMyDefenseProfile(): Promise<{ ok: boolean; online: boolean; error?: string }> {
   const me = buildLocalPlayerProfile();
+  const fb = getFirebaseConfig();
   const cfg = getSupabaseConfig();
   let onlineOk = false;
   let errMsg: string | undefined;
 
-  if (cfg) {
+  if (fb) {
+    try {
+      const res = await fetch(`${fb.dbUrl}/pvp_profiles/${encodeURIComponent(me.id)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(me)
+      });
+      if (!res.ok) throw new Error(`Firebase HTTP ${res.status}`);
+      onlineOk = true;
+      pvpState.mode = 'firebase';
+    } catch (err) {
+      errMsg = err instanceof Error ? err.message : 'อัปโหลด Firebase ไม่สำเร็จ';
+      pvpState.lastError = errMsg;
+    }
+  } else if (cfg) {
     try {
       const res = await fetch(`${cfg.url}/rest/v1/pvp_profiles`, {
         method: 'POST',
@@ -289,7 +373,7 @@ export async function publishMyDefenseProfile(): Promise<{ ok: boolean; online: 
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       onlineOk = true;
-      pvpState.mode = 'online';
+      pvpState.mode = 'supabase';
     } catch (err) {
       errMsg = err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ';
       pvpState.lastError = errMsg;
