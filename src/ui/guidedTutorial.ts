@@ -7,6 +7,11 @@ export interface GuidedStep {
   targetId?: string;
   title: string;
   body: string;
+  /** Optional Visual Novel Full-Art portraits (Hero on LEFT, Boss/NPC on RIGHT) */
+  leftArt?: string;
+  rightArt?: string;
+  activeSide?: 'left' | 'right' | 'both';
+  rightFlip?: boolean;
 }
 
 const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
@@ -81,19 +86,57 @@ function renderGuidedModal(): void {
   const ttl = document.getElementById('gtTitle');
   const body = document.getElementById('gtBody');
   const okBtn = document.getElementById('gtOkBtn');
+  const vnStage = document.getElementById('gtVnStage');
+  const leftImg = document.getElementById('gtLeftArt') as HTMLImageElement | null;
+  const rightImg = document.getElementById('gtRightArt') as HTMLImageElement | null;
+  const modalBox = document.getElementById('gtModalBox');
   if (!bg || !ttl || !body) return;
 
   clearHighlights();
 
   if (activeIdx < 0 || activeIdx >= activeSteps.length) {
     bg.classList.remove('open');
+    if (vnStage) vnStage.style.display = 'none';
+    modalBox?.classList.remove('vn-box-left', 'vn-box-right');
     return;
   }
 
   const st = activeSteps[activeIdx];
+  const hasVnArt = !!(st.leftArt || st.rightArt);
+
+  if (vnStage && leftImg && rightImg) {
+    if (hasVnArt) {
+      vnStage.style.display = 'flex';
+      const active = st.activeSide || (st.rightArt && !st.leftArt ? 'right' : 'left');
+
+      if (st.leftArt) {
+        leftImg.src = st.leftArt;
+        leftImg.className = `vn-art-img vn-art-left show ${active === 'left' || active === 'both' ? 'vn-speaking' : 'vn-listening'}`;
+      } else {
+        leftImg.className = 'vn-art-img vn-art-left';
+      }
+
+      if (st.rightArt) {
+        rightImg.src = st.rightArt;
+        const flipCls = st.rightFlip ? ' vn-flip' : '';
+        rightImg.className = `vn-art-img vn-art-right show${flipCls} ${active === 'right' || active === 'both' ? 'vn-speaking' : 'vn-listening'}`;
+      } else {
+        rightImg.className = 'vn-art-img vn-art-right';
+      }
+
+      modalBox?.classList.toggle('vn-box-left', active === 'left');
+      modalBox?.classList.toggle('vn-box-right', active === 'right');
+    } else {
+      vnStage.style.display = 'none';
+      leftImg.className = 'vn-art-img vn-art-left';
+      rightImg.className = 'vn-art-img vn-art-right';
+      modalBox?.classList.remove('vn-box-left', 'vn-box-right');
+    }
+  }
+
   const elderAv = document.getElementById('gtElderAvatar');
   if (elderAv) {
-    const showElder = activeKey === 'class' || activeKey === 'camp' || (st.speaker || '').includes('ผู้เฒ่า');
+    const showElder = !hasVnArt && (activeKey === 'class' || activeKey === 'camp' || (st.speaker || '').includes('ผู้เฒ่า'));
     elderAv.style.display = showElder ? 'block' : 'none';
   }
   if (spk) {

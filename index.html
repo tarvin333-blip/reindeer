@@ -464,21 +464,27 @@
         </div>
       </div>
     </div>
-    <!-- UNIVERSAL GUIDED TUTORIAL & STORY INTRO MODAL -->
-    <div id="guidedTutModal" class="modal-bg" style="z-index:45; background-color:rgba(54,45,66,0.58);">
-      <div class="px-panel modal-box" style="text-align:left; max-width:348px;">
-        <div class="tut-elder-row">
-          <img id="gtElderAvatar" class="tut-elder-avatar" src="./assets/npcs/cabin.png" alt="ผู้เฒ่าเรนเดียร์" />
-          <div style="flex:1; min-width:0;">
-            <div id="gtPointer" class="tut-pointer-badge">⬇️ คำแนะนำ</div>
-            <div id="gtSpeaker" style="font-size:10.5px; font-weight:700; color:var(--sage-d); margin-bottom:2px;">🦌 ผู้เฒ่าเรนเดียร์</div>
-            <div id="gtTitle" style="font-size:12.5px; font-weight:700; color:var(--berry-d);">ยินดีต้อนรับ</div>
-          </div>
+    <!-- UNIVERSAL GUIDED TUTORIAL & VISUAL NOVEL FULL-ART DIALOGUE MODAL -->
+    <div id="guidedTutModal" class="modal-bg" style="z-index:45; background-color:rgba(42,35,54,0.72);">
+      <div class="vn-modal-wrap">
+        <div id="gtVnStage" class="vn-stage" style="display:none;">
+          <img id="gtLeftArt" class="vn-art-img vn-art-left" src="" alt="" />
+          <img id="gtRightArt" class="vn-art-img vn-art-right" src="" alt="" />
         </div>
-        <div id="gtBody" class="px-inset" style="padding:8px 10px; font-size:11.5px; line-height:1.5; font-weight:600;"></div>
-        <div style="display:flex; gap:6px; margin-top:2px;">
-          <button class="px-btn" style="flex:0 0 88px; font-size:10.5px;" onclick="skipGuidedTutorial()">ข้ามทั้งหมด</button>
-          <button id="gtOkBtn" class="px-btn btn-sage" style="flex:1; font-size:11.5px;" onclick="nextGuidedStep()">ถัดไป →</button>
+        <div id="gtModalBox" class="px-panel modal-box" style="text-align:left; max-width:356px; position:relative; z-index:4;">
+          <div class="tut-elder-row">
+            <img id="gtElderAvatar" class="tut-elder-avatar" src="./assets/npcs/cabin.png" alt="ผู้เฒ่าเรนเดียร์" />
+            <div style="flex:1; min-width:0;">
+              <div id="gtPointer" class="tut-pointer-badge">⬇️ คำแนะนำ</div>
+              <div id="gtSpeaker" style="font-size:11px; font-weight:700; color:var(--sage-d); margin-bottom:2px;">🦌 ผู้เฒ่าเรนเดียร์</div>
+              <div id="gtTitle" style="font-size:12.5px; font-weight:700; color:var(--berry-d);">ยินดีต้อนรับ</div>
+            </div>
+          </div>
+          <div id="gtBody" class="px-inset" style="padding:8px 10px; font-size:11.5px; line-height:1.5; font-weight:600;"></div>
+          <div style="display:flex; gap:6px; margin-top:2px;">
+            <button class="px-btn" style="flex:0 0 88px; font-size:10.5px;" onclick="skipGuidedTutorial()">ข้ามทั้งหมด</button>
+            <button id="gtOkBtn" class="px-btn btn-sage" style="flex:1; font-size:11.5px;" onclick="nextGuidedStep()">ถัดไป →</button>
+          </div>
         </div>
       </div>
     </div>

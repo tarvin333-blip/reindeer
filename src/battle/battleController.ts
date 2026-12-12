@@ -2,7 +2,7 @@ import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
 import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
-import { getEndingStory, getPostBattleStory, getPreBattleStory } from '../data/storyData';
+import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { getUnitById, getUnitColorGroup, getUnitPower } from '../data/units';
 import { getBossCutInAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
@@ -641,13 +641,24 @@ function launchBattleInternal(sObj: StageDef): void {
     resetGrid();
     spawnTurnEnemyObstacles(sObj.id, true);
     updateBattleHUD();
-    const story = getPreBattleStory(sObj.id, save.name);
-    if (story) {
-      playStorySequence(story.id, story.steps, () => {
-        if (battle.active) void runReadyFightIntro(sObj);
-      });
+    if (battle.pvpOpponent) {
+      const opp = battle.pvpOpponent;
+      playStorySequence(
+        null,
+        getPvpPreBattleStory(save.name, save.classId, opp.name, opp.classId, opp.rating),
+        () => {
+          if (battle.active) void runReadyFightIntro(sObj);
+        }
+      );
     } else {
-      void runReadyFightIntro(sObj);
+      const story = getPreBattleStory(sObj.id, save.name, save.classId);
+      if (story) {
+        playStorySequence(story.replayable ? null : story.id, story.steps, () => {
+          if (battle.active) void runReadyFightIntro(sObj);
+        });
+      } else {
+        void runReadyFightIntro(sObj);
+      }
     }
   }, 20);
 }
@@ -844,14 +855,14 @@ export function handleWin(sObj: StageDef): void {
     const totalStars = Object.values(save.stars || {}).reduce((acc, v) => acc + v, 0);
     playStorySequence(
       null,
-      getEndingStory(save.name, totalStars, save.level, save.questStats?.wins || 1),
+      getEndingStory(save.name, totalStars, save.level, save.questStats?.wins || 1, save.classId),
       () => {
         document.getElementById('winModal')?.classList.add('open');
         hydrateAllIcons();
       }
     );
   } else {
-    const postStory = !isPvp ? getPostBattleStory(sObj.id, save.name) : null;
+    const postStory = !isPvp ? getPostBattleStory(sObj.id, save.name, save.classId) : null;
     if (postStory) {
       playStorySequence(postStory.id, postStory.steps, () => {
         document.getElementById('winModal')?.classList.add('open');

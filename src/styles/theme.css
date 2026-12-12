@@ -2380,6 +2380,74 @@ canvas.px {
   height: 48px;
 }
 
+/* ===== VISUAL NOVEL FULL-ART DIALOGUE STAGE (HERO vs BOSS / NPC) ===== */
+.vn-modal-wrap {
+  width: 100%;
+  max-width: 368px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+.vn-stage {
+  width: 100%;
+  height: 196px;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+  margin-bottom: -18px;
+  z-index: 2;
+  padding: 0 2px;
+}
+.vn-art-img {
+  height: 204px;
+  width: auto;
+  max-width: 56%;
+  object-fit: contain;
+  object-position: center bottom;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, filter 0.24s ease;
+  transform-origin: center bottom;
+  display: none;
+}
+.vn-art-img.show {
+  display: block;
+}
+.vn-art-left {
+  margin-left: -10px;
+}
+.vn-art-right {
+  margin-right: -10px;
+  margin-left: auto;
+}
+.vn-art-img.vn-speaking {
+  opacity: 1;
+  z-index: 3;
+  transform: translateY(-6px) scale(1.06);
+  filter: brightness(1.05) drop-shadow(0 0 14px rgba(242, 207, 114, 0.65)) drop-shadow(3px 4px 0 rgba(42, 35, 54, 0.8));
+}
+.vn-art-img.vn-listening {
+  opacity: 0.56;
+  z-index: 1;
+  transform: translateY(6px) scale(0.9);
+  filter: brightness(0.62) saturate(0.7) drop-shadow(2px 3px 0 rgba(42, 35, 54, 0.65));
+}
+.vn-art-right.vn-flip.vn-speaking {
+  transform: translateY(-6px) scaleX(-1.06) scaleY(1.06);
+}
+.vn-art-right.vn-flip.vn-listening {
+  transform: translateY(6px) scaleX(-0.9) scaleY(0.9);
+}
+.vn-box-left {
+  border-color: var(--gold) !important;
+  box-shadow: 0 -3px 0 0 var(--gold), 4px 4px 0 0 var(--ink) !important;
+}
+.vn-box-right {
+  border-color: var(--berry) !important;
+  box-shadow: 0 -3px 0 0 var(--berry), 4px 4px 0 0 var(--ink) !important;
+}
+
 /* ===== 3-SCENE CINEMATIC STORY PROLOGUE ===== */
 .prologue-overlay {
   position: absolute;
