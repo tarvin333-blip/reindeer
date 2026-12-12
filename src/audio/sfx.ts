@@ -246,20 +246,40 @@ export type SfxSampleKey =
   | 'boss_heal'
   | 'boss_shield'
   | 'boss_hazard'
-  | 'fx_bomb_defuse';
+  | 'fx_bomb_defuse'
+  | 'splat_light'
+  | 'splat_heavy'
+  | 'cry_reindeer'
+  | 'cry_cookie'
+  | 'cry_elf_girl'
+  | 'cry_princess'
+  | 'cry_bear'
+  | 'cry_slime'
+  | 'cry_penguin'
+  | 'cry_owl'
+  | 'cry_fox'
+  | 'cry_fairy'
+  | 'cry_wood'
+  | 'cry_imp'
+  | 'cry_heavy_man';
 
 const ALL_SFX_KEYS: SfxSampleKey[] = [
   'land_unit', 'land_crash', 'land_star', 'land_ice', 'land_bomb', 'land_armor',
   'skill_striker', 'skill_vanguard', 'skill_frost', 'skill_cleric',
   'atk_striker', 'atk_vanguard', 'atk_frost', 'atk_cleric',
   'fx_heal', 'fx_shield', 'fx_freeze', 'fx_gold', 'fx_crit_buff', 'fx_skill_charge', 'fx_burst',
-  'boss_enrage', 'boss_heal', 'boss_shield', 'boss_hazard', 'fx_bomb_defuse'
+  'boss_enrage', 'boss_heal', 'boss_shield', 'boss_hazard', 'fx_bomb_defuse',
+  'splat_light', 'splat_heavy',
+  'cry_reindeer', 'cry_cookie', 'cry_elf_girl', 'cry_princess', 'cry_bear',
+  'cry_slime', 'cry_penguin', 'cry_owl', 'cry_fox', 'cry_fairy',
+  'cry_wood', 'cry_imp', 'cry_heavy_man'
 ];
 
 const sfxBuffers = new Map<SfxSampleKey, AudioBuffer>();
 const sfxLoading = new Map<SfxSampleKey, Promise<AudioBuffer | null>>();
 let sfxPackStarted = false;
 let lastLandPlayMs = 0;
+let lastSplatPlayMs = 0;
 
 async function loadSfxBuffer(key: SfxSampleKey): Promise<AudioBuffer | null> {
   const existing = sfxBuffers.get(key);
@@ -442,6 +462,49 @@ export const SFX = {
     playSfxSample('fx_bomb_defuse', 0.60, 1.0, () => {
       tone(520, 0.16, 'triangle', 0.1, 1280);
       noiseBurst(0.14, 0.09, 2600, 'highpass', 0.04);
+    });
+  },
+  splat: (intensity = 2) => {
+    const now = performance.now();
+    if (now - lastSplatPlayMs < 130) return;
+    lastSplatPlayMs = now;
+    const isHeavy = intensity >= 3;
+    const key: SfxSampleKey = isHeavy ? 'splat_heavy' : 'splat_light';
+    const vol = isHeavy ? 0.64 : 0.50;
+    const jitter = 0.92 + Math.random() * 0.16;
+    playSfxSample(key, vol, jitter, () => {
+      noiseBurst(0.14, 0.11, 1100, 'bandpass');
+      tone(220, 0.09, 'sine', 0.12, 65);
+    });
+  },
+  unitCry: (unitId: string) => {
+    // All 20 unique units mapped to bespoke burst/creature cries with individual pitch character!
+    const map: Record<string, [SfxSampleKey, number]> = {
+      stag_knight:    ['cry_reindeer', 1.00],  // กวางเรนเดียร์ร้องก้อง + เขาแตก!
+      ginger_scout:   ['cry_cookie', 1.00],    // คุกกี้กร๊อบแกร๊บแตกกระจาย
+      candy_rogue:    ['cry_cookie', 1.18],    // ลูกกวาดแตกกรุบ + เสียงใส
+      elf_barista:    ['cry_elf_girl', 1.04],  // เอลฟ์บาริสต้าร้องน่ารัก
+      mrs_claus:      ['cry_elf_girl', 0.88],  // คุณนายซานต้าเสียงอบอุ่น
+      snow_princess:  ['cry_princess', 1.00],  // เจ้าหญิงหิมะร้องใส + ผลึกน้ำแข็ง
+      star_angel:     ['cry_princess', 1.16],  // นางฟ้าดาวเหนือเสียงโซปราโนสว่าง
+      polar_guardian: ['cry_bear', 0.96],      // หมีขาวคำรามทุ้ม
+      yeti_cub:       ['cry_bear', 1.24],      // ลูกเยติร้องทุ้มปนน่ารัก
+      cocoa_slime:    ['cry_slime', 1.00],     // สไลม์โกโก้ บลุ๊บ-แผละ!
+      penguin_mage:   ['cry_penguin', 1.00],   // เพนกวิน แคว้ก-แคว้ก!
+      winter_owl:     ['cry_owl', 1.00],       // นกฮูก ฮู่ว์-ฮู่ว์!
+      ice_fox:        ['cry_fox', 1.00],       // จิ้งจอกเก้าหาง กิ๊ง-ยิป!
+      bell_fairy:     ['cry_fairy', 1.05],     // ภูตกระดิ่งทอง คิก-กริ๊ง!
+      pine_spirit:    ['cry_fairy', 0.86],     // ภูตต้นสนหิมะกังวาน
+      nutcracker:     ['cry_wood', 1.00],      // นัทแครกเกอร์ไม้ลั่น+แตรของเล่น
+      krampus_imp:    ['cry_imp', 1.00],       // อิมพ์แครมปัส กีกี๊-ฮิ่!
+      santa_brawler:  ['cry_heavy_man', 1.00], // ซานต้าสายกล้าม โฮ่-ฮ่าห์!
+      snowman_king:   ['cry_heavy_man', 0.88], // ราชาตุ๊กตาหิมะทุ้มกังวาน
+      crystal_golem:  ['cry_heavy_man', 0.74]  // โกเลมผลึกน้ำแข็งทุ้มหนัก
+    };
+    const [key, baseRate] = map[unitId] || ['cry_reindeer', 1.0];
+    const jitter = 0.96 + Math.random() * 0.08;
+    playSfxSample(key, 0.56, baseRate * jitter, () => {
+      tone(420, 0.12, 'triangle', 0.08, 220);
     });
   },
   orbArrive: (pitch = 680) => {

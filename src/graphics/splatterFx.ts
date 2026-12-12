@@ -1,3 +1,4 @@
+import { SFX } from '../audio/sfx';
 import type { StageDef } from '../data/itemsAndStages';
 import { save } from '../state/saveStore';
 import { getBossCutInAssetPath, getCutInAssetPath, getLoadedSprite, preloadSprite } from './assetLoader';
@@ -109,6 +110,7 @@ export function spawnPixelSplatter(appX: number, appY: number, intensity = 2): v
   const splatC = document.getElementById('splatterCanvas') as HTMLCanvasElement | null;
   const appEl = document.getElementById('app');
   if (!splatC || !appEl) return;
+  SFX.splat(intensity);
 
   const aw = appEl.offsetWidth || 380;
   const ah = appEl.offsetHeight || 680;

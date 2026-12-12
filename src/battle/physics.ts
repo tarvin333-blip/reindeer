@@ -703,6 +703,7 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
   spawnParticles(pt.x, pt.y, '#dfb96e', 26);
   spawnCanvasText(pt.x, pt.y - 8, '★ ★ ★', '#dfb96e');
 
+  const novaUnitIds = new Set<string>();
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
       const nr = sr + dr;
@@ -712,7 +713,9 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
       if (!cell) continue;
       const cpt = cellCenter(nr, nc);
       spawnParticles(cpt.x, cpt.y, '#e07b67', 8);
-      if (cell.kind === 'enemy' && cell.enemyType === 'bomb') {
+      if (cell.kind === 'unit' && cell.slotIdx !== undefined) {
+        novaUnitIds.add(getDeckUnitId(cell.slotIdx));
+      } else if (cell.kind === 'enemy' && cell.enemyType === 'bomb') {
         battle.turnDmg += 45;
       } else if (cell.kind === 'enemy' && cell.enemyType === 'ice') {
         battle.turnShield += 14;
@@ -723,6 +726,9 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
       cleared.push([nr, nc]);
     }
   }
+  Array.from(novaUnitIds).slice(0, 2).forEach((uid, idx) => {
+    setTimeout(() => SFX.unitCry(uid), idx * 95);
+  });
 
   const novaDmg = cleared.length * 26 + battle.playerAtk * 2;
   battle.turnDmg += novaDmg;
@@ -794,6 +800,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
 
   // Flood-fill connected cluster of ALL matching-COLOR unlocked units + crash orbs!
   const cluster: [number, number][] = [];
+  const clusterUnitIds = new Set<string>();
   const visited = new Set<string>();
   const queue: [number, number][] = [[trigger.r, trigger.c]];
   visited.add(`${trigger.r},${trigger.c}`);
@@ -807,6 +814,9 @@ async function executeOneDetonationWave(): Promise<boolean> {
     const cell = phys.grid[cr][cc];
     if (!cell) continue;
     cluster.push([cr, cc]);
+    if (cell.kind === 'unit' && cell.slotIdx !== undefined) {
+      clusterUnitIds.add(getDeckUnitId(cell.slotIdx));
+    }
     const kCell = `${cr},${cc}`;
     if (powerCells.has(kCell)) powerCellCount++;
     else if (barCells.has(kCell)) barCellCount++;
@@ -866,6 +876,12 @@ async function executeOneDetonationWave(): Promise<boolean> {
   const ringDelayMs = sortedDists.length > 5 ? 56 : 74;
   if (isGiant || chain >= 2) phys.hitStop = 0.045;
   spawnShockwave(impactPt.x, impactPt.y, phys.cellSize * (1.4 + cluster.length * 0.22), '#e8f5ff', isGiant ? 6 : 4);
+
+  // Expressive creature/character burst cries as the shattering wave starts!
+  const cryList = clusterUnitIds.size > 0 ? Array.from(clusterUnitIds) : [unitId];
+  cryList.slice(0, 2).forEach((uid, idx) => {
+    setTimeout(() => SFX.unitCry(uid), idx * 95);
+  });
 
   for (let ringIdx = 0; ringIdx < sortedDists.length; ringIdx++) {
     const ringCells = ringMap.get(sortedDists[ringIdx])!;
