@@ -1,9 +1,11 @@
 import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
+import { getUnitById } from '../data/units';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
+import { getProfileDeck } from '../online/pvpTypes';
 import { save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import {
@@ -292,6 +294,46 @@ export async function runBossAction(): Promise<void> {
   SFX.windup();
   await sleep(280);
 
+  // FAIR ASYNC PVP (PLAN A): Rival AI simulates bursting one of their actual 5 defense deck units!
+  let pvpDmgBoost = 1.0;
+  if (battle.pvpOpponent) {
+    const opp = battle.pvpOpponent;
+    const rivalDeck = getProfileDeck(opp);
+    const pickUid = rivalDeck[battle.bossIntentIdx % rivalDeck.length];
+    const u = getUnitById(pickUid);
+    const uLv = opp.deckLevels?.[pickUid] || Math.min(8, Math.max(1, Math.ceil(opp.level / 2)));
+    const comboSz = Math.min(5, 2 + Math.floor(Math.random() * 3) + (uLv >= 6 ? 1 : 0));
+
+    SFX.unitCry(u.id);
+    SFX.unitSkill(u.effectType);
+    showToast(`💥 ${opp.name} คอมโบ ${u.name} (LV.${uLv}) x${comboSz}!`);
+
+    if (u.effectType === 'heal') {
+      const hAmt = Math.round(battle.bossMaxHp * (0.045 + comboSz * 0.01));
+      battle.bossHp = Math.min(battle.bossMaxHp, battle.bossHp + hAmt);
+      spawnFloat(`♥ +${hAmt}`, true, 'dmg-heal');
+    } else if (u.effectType === 'shield') {
+      const shAmt = Math.round(battle.bossMaxHp * (0.055 + comboSz * 0.012));
+      battle.bossShield += shAmt;
+      spawnFloat(`🛡 +${shAmt}`, true, 'dmg-shield');
+    } else if (u.effectType === 'freeze') {
+      battle.playerSlowTimer = Math.max(battle.playerSlowTimer, 3.8);
+      spawnFloat('❄ SLOW!', false, 'dmg-shield');
+    } else if (u.effectType === 'crit' || u.effectType === 'burst') {
+      pvpDmgBoost = 1.2 + comboSz * 0.06;
+      spawnFloat(`⚡ x${pvpDmgBoost.toFixed(1)}`, true, 'dmg-crit');
+    } else if (u.effectType === 'skill') {
+      battle.bossAtb = Math.min(45, battle.bossAtb + 20 + comboSz * 3);
+      spawnFloat('⚡ ATB+', true, 'dmg-magic');
+    } else if (u.effectType === 'gold') {
+      // Tactical gold unit drops an extra garbage obstacle block onto player's board!
+      spawnTurnEnemyObstacles(battle.stageId, false);
+      spawnFloat('🧊 GARBAGE!', false, 'dmg-magic');
+    }
+    notifyHudUpdate();
+    await sleep(340);
+  }
+
   if (intent.type === 'attack' || intent.type === 'heavy') {
     if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
       await playCutIn({
@@ -304,7 +346,7 @@ export async function runBossAction(): Promise<void> {
         sub: sObj.boss
       });
     }
-    const rawDmg = intent.value;
+    const rawDmg = Math.round(intent.value * pvpDmgBoost);
     const bdmg = Math.max(5, Math.round(rawDmg * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
     if (bWrap) bWrap.className = 'fighter-slot strike-b';
     if (intent.type === 'heavy') SFX.boom();

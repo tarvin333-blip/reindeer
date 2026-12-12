@@ -1,6 +1,12 @@
 import { SFX } from '../audio/sfx';
 import {
   FACILITIES,
+  getForgeDiscountMult,
+  getForgeMaxUnitLv,
+  getShopDiscountMult,
+  getTavernBondXpMult,
+  getTavernRecruitDiscountMult,
+  MAX_FACILITY_LV,
   SHOP_CONSUMABLES,
   type FacilityId
 } from '../data/campFacilities';
@@ -16,7 +22,9 @@ import {
 import {
   getUnitById,
   getUnitPower,
+  getUnitRankInfo,
   getUnitUpgradeCost,
+  MAX_UNIT_LV,
   UNITS
 } from '../data/units';
 import { campState, registerCampCallbacks, walkToFacility } from '../camp/campScene';
@@ -73,7 +81,7 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   const f = FACILITIES[id];
   if (!f) return;
   const curLv = save.facilities[id] || 0;
-  if (curLv >= 3) return;
+  if (curLv >= MAX_FACILITY_LV) return;
   const cost = curLv === 0 ? f.unlockCost : f.upgradeCosts[curLv - 1];
   if (save.coins < cost) {
     showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
@@ -83,7 +91,7 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   save.facilities[id] = curLv + 1;
   SFX.craft();
   persistSave();
-  showToast(curLv === 0 ? `ปลดล็อก ${f.name} สำเร็จ!` : `อัปเกรด ${f.name} เป็น LV.${curLv + 1}!`);
+  showToast(curLv === 0 ? `ปลดล็อก ${f.name} สำเร็จ!` : `อัปเกรด ${f.name} เป็น LV.${curLv + 1}/${MAX_FACILITY_LV}!`);
   renderLobby();
 }
 
@@ -99,14 +107,18 @@ export function buyShopItem(itemId: string): void {
     showToast('ซื้อบัฟนี้เตรียมไว้แล้ว!');
     return;
   }
-  if (save.coins < item.costCoins) {
-    showToast(`เหรียญไม่พอ (ต้องการ ${item.costCoins}G)`);
+  const finalCost = Math.round(item.costCoins * getShopDiscountMult(shopLv));
+  if (save.coins < finalCost) {
+    showToast(`เหรียญไม่พอ (ต้องการ ${finalCost}G)`);
     return;
   }
-  save.coins -= item.costCoins;
+  save.coins -= finalCost;
   if (item.type === 'gem') {
     save.gems += 1;
     showToast('แลกผลึกเพชรหิมะ +1 เพชร!');
+  } else if (item.type === 'gem3') {
+    save.gems += 3;
+    showToast('เปิดหีบเพชรหิมะ +3 เพชร!');
   } else {
     save.activeBuffs.push(item.id);
     showToast(`ซื้อ ${item.name} เตรียมใช้ในด่านถัดไปแล้ว!`);
@@ -142,8 +154,7 @@ export function assignUnitToDeck(unitId: string): void {
 
 function getRecruitCost(baseCost: number): number {
   const tavLv = save.facilities.tavern || 1;
-  const mult = tavLv >= 3 ? 0.8 : tavLv === 2 ? 0.9 : 1.0;
-  return Math.round(baseCost * mult);
+  return Math.round(baseCost * getTavernRecruitDiscountMult(tavLv));
 }
 
 export function unlockUnit(unitId: string): void {
@@ -166,15 +177,19 @@ export function unlockUnit(unitId: string): void {
 export function upgradeUnit(unitId: string): void {
   if (!save.unlockedUnits.includes(unitId)) return;
   const forgeLv = save.facilities.forge || 0;
-  const maxLv = forgeLv >= 3 ? 10 : forgeLv === 2 ? 8 : 5;
+  const maxLv = getForgeMaxUnitLv(forgeLv);
   const u = getUnitById(unitId);
-  const curLv = save.unitLevels[unitId] || 1;
+  const curLv = Math.min(MAX_UNIT_LV, save.unitLevels[unitId] || 1);
   if (curLv >= maxLv) {
-    showToast(`อัปเกรดร้านตีอาวุธเพื่อปลดล็อกเลเวลเกิน LV.${maxLv}!`);
+    showToast(
+      maxLv >= MAX_UNIT_LV
+        ? `${u.name} ถึงระดับสูงสุด LV.${MAX_UNIT_LV} แล้ว!`
+        : `อัปเกรดร้านตีอาวุธเป็น LV.${forgeLv + 1} เพื่อปลดล็อก LV.${maxLv + 1}!`
+    );
     return;
   }
   const rawCost = getUnitUpgradeCost(u, curLv);
-  const cost = forgeLv >= 3 ? Math.round(rawCost * 0.85) : rawCost;
+  const cost = Math.round(rawCost * getForgeDiscountMult(forgeLv));
   if (save.coins < cost) {
     showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
     return;
@@ -183,7 +198,8 @@ export function upgradeUnit(unitId: string): void {
   save.unitLevels[unitId] = curLv + 1;
   SFX.craft();
   persistSave();
-  showToast(`อัปเกรด ${u.name} เป็น LV.${curLv + 1}!`);
+  const rk = getUnitRankInfo(curLv + 1);
+  showToast(`อัปเกรด ${u.name} → LV.${curLv + 1} ${rk.badge}!`);
   renderLobby();
 }
 
@@ -208,10 +224,14 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">🔒 ${f.name}</span>
       <button class="px-btn btn-gold" style="font-size:10px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">ปลดล็อก ${f.unlockCost}G</button>`;
   } else if (nearId === 'gate') {
-    bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}</span></span>
-      <button class="px-btn btn-sage" style="font-size:10.5px; padding:4px 10px;" onclick="openWorldMap()">🗺️ ออกสู่แผนที่โลก</button>`;
+    const canUp = lv < MAX_FACILITY_LV && save.coins >= f.upgradeCosts[lv - 1];
+    const upBtn = lv < MAX_FACILITY_LV
+      ? `<button class="px-btn btn-gold" style="font-size:9.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">อัป LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
+      : '';
+    bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
+      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:10px; padding:4px 9px;" onclick="openWorldMap()">🗺️ แผนที่โลก</button></div>`;
   } else {
-    bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}</span></span>
+    bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
       <button class="px-btn btn-sage" style="font-size:10px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">เข้า ${f.name}</button>`;
   }
 }
@@ -265,8 +285,8 @@ export function renderLobby(): void {
   drawer.classList.add('open');
 
   const f = FACILITIES[fid];
-  const lv = save.facilities[fid] || 0;
-  drawerTitle.textContent = lv > 0 ? `${f.name} (LV.${lv})` : `🔒 ${f.name}`;
+  const lv = Math.min(MAX_FACILITY_LV, save.facilities[fid] || 0);
+  drawerTitle.textContent = lv > 0 ? `${f.name} (LV.${lv}/${MAX_FACILITY_LV})` : `🔒 ${f.name}`;
 
   // If facility is LOCKED (lv === 0), show unlock panel!
   if (lv === 0) {
@@ -286,15 +306,15 @@ export function renderLobby(): void {
     return;
   }
 
-  // Facility Upgrade Strip (Lv.1 -> Lv.2 -> Lv.3)
-  if (lv < 3) {
+  // Facility Upgrade Strip (LV.1 -> LV.8 with distinct perks every level!)
+  if (lv < MAX_FACILITY_LV) {
     const upCost = f.upgradeCosts[lv - 1];
     const canUp = save.coins >= upCost;
     drawerHeaderBar.innerHTML = `
       <div class="fac-upgrade-strip">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:9.5px; font-weight:700; color:var(--sage-d);">ปัจจุบัน: ${f.levelPerks[lv - 1]}</div>
-          <div style="font-size:9.5px; color:var(--ink-muted);">LV.${lv + 1}: ${f.levelPerks[lv]}</div>
+          <div style="font-size:9.5px; font-weight:700; color:var(--sage-d);">LV.${lv}: ${f.levelPerks[lv - 1]}</div>
+          <div style="font-size:9.5px; color:var(--ink-muted);">ถัดไป LV.${lv + 1}: ${f.levelPerks[lv]}</div>
         </div>
         <button class="px-btn btn-gold" style="font-size:9.5px; padding:4px 7px; flex-shrink:0;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
           อัป LV.${lv + 1} (${upCost}G)
@@ -304,7 +324,7 @@ export function renderLobby(): void {
   } else {
     drawerHeaderBar.innerHTML = `
       <div class="fac-upgrade-strip">
-        <span style="font-size:10px; font-weight:700; color:var(--sage-d);">★ ระดับสูงสุด (LV.3): ${f.levelPerks[2]}</span>
+        <span style="font-size:10px; font-weight:700; color:var(--sage-d);">👑 ระดับสูงสุด (LV.${MAX_FACILITY_LV}): ${f.levelPerks[MAX_FACILITY_LV - 1]}</span>
       </div>
     `;
   }
@@ -565,28 +585,32 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
   } else {
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
-    const maxLv = forgeLv >= 3 ? 10 : forgeLv === 2 ? 8 : 5;
+    const maxLv = getForgeMaxUnitLv(forgeLv);
+    const discPct = Math.round((1 - getForgeDiscountMult(forgeLv)) * 100);
     container.innerHTML = subTabs +
-      `<div style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;">เพดานอัปเกรดร้าน LV.${forgeLv}: สูงสุด LV.${maxLv}${forgeLv >= 3 ? ' (ลดราคา 15%!)' : ''}</div>` +
+      `<div style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;">เพดานร้านตีอาวุธ LV.${forgeLv}/${MAX_FACILITY_LV}: อัปยูนิตได้ถึง LV.${maxLv}/${MAX_UNIT_LV}${discPct > 0 ? ` • ลดราคา ${discPct}%` : ''}${forgeLv >= 8 ? ' • พลังยูนิต +15%!' : ''}</div>` +
       `<div style="display:flex; flex-direction:column; gap:6px;">` +
       ownedUnits.map(u => {
-        const lv = save.unitLevels[u.id] || 1;
+        const lv = Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1);
+        const rk = getUnitRankInfo(lv);
+        const nextRk = getUnitRankInfo(lv + 1);
         const pwr = getUnitPower(u, lv);
         const nextPwr = getUnitPower(u, lv + 1);
         const rawCost = getUnitUpgradeCost(u, lv);
-        const cost = forgeLv >= 3 ? Math.round(rawCost * 0.85) : rawCost;
+        const cost = Math.round(rawCost * getForgeDiscountMult(forgeLv));
         const canAfford = save.coins >= cost && lv < maxLv;
+        const milestoneNote = lv < MAX_UNIT_LV && nextRk.badge !== rk.badge ? ` (${nextRk.badge} โบนัสสกิล +${nextRk.effectBonusPct}%!)` : '';
         return `<div class="list-card">
           <div class="px-surface" style="padding:3px; background-color:${u.bg}; border-color:${u.rim};">
             <canvas id="upUnit_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="font-size:11.5px; font-weight:700;">${u.name} <span class="px-font" style="font-size:7px; color:var(--berry-d);">LV.${lv}</span></div>
-            <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr}${lv < 10 ? ` → ${nextPwr}` : ' (MAX)'} • ${u.trait}</div>
-            <div style="font-size:9.5px; font-weight:700; color:var(--gold-d);">${lv >= maxLv ? (maxLv >= 10 ? 'ระดับสูงสุดแล้ว' : `🔒 อัปร้านตีอาวุธเพื่อปลดล็อก`) : `อัปเกรด ${cost} เหรียญ`}</div>
+            <div style="font-size:11.5px; font-weight:700;">${u.name} <span class="px-font" style="font-size:7px; color:var(--berry-d);">LV.${lv}/${MAX_UNIT_LV}</span> ${rk.badge ? `<span style="font-size:9.5px; color:var(--gold-d);">${rk.badge}</span>` : ''}</div>
+            <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr}${lv < MAX_UNIT_LV ? ` → ${nextPwr}` : ' (MAX)'} • ${u.trait}${rk.effectBonusPct > 0 ? ` (+${rk.effectBonusPct}%)` : ''}</div>
+            <div style="font-size:9.5px; font-weight:700; color:var(--gold-d);">${lv >= maxLv ? (maxLv >= MAX_UNIT_LV ? '👑 ระดับสูงสุดแล้ว!' : `🔒 อัปร้านตีอาวุธเป็น LV.${forgeLv + 1} เพื่อปลดล็อก`) : `อัปเกรด ${cost} เหรียญ${milestoneNote}`}</div>
           </div>
           ${lv >= maxLv
-            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">${lv >= 10 ? 'MAX' : 'CAP'}</span>`
+            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">${lv >= MAX_UNIT_LV ? 'MAX' : 'CAP'}</span>`
             : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">อัป LV</button>`}
         </div>`;
       }).join('') + `</div>`;
@@ -606,24 +630,28 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   const activeNames = save.activeBuffs
     .map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name)
     .filter(Boolean);
+  const discMult = getShopDiscountMult(shopLv);
+  const discPct = Math.round((1 - discMult) * 100);
 
   container.innerHTML = `
     <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px;">
       <b>บัฟที่เตรียมไว้สำหรับด่านถัดไป:</b> ${activeNames.length ? activeNames.join(' • ') : 'ยังไม่มี (ซื้อได้ด้านล่าง)'}
+      ${discPct > 0 ? `<div style="color:var(--sage-d); font-weight:700; margin-top:2px;">🏷️ ส่วนลดร้านค้า LV.${shopLv}: ลดราคาทั้งร้าน ${discPct}%${shopLv >= 8 ? ' + แถมโล่ +30 DEF ฟรี!' : ''}</div>` : ''}
     </div>
     <div style="display:flex; flex-direction:column; gap:6px;">
       ${SHOP_CONSUMABLES.map(item => {
         const locked = shopLv < item.minShopLv;
         const alreadyQueued = item.type === 'buff' && save.activeBuffs.includes(item.id);
-        const canBuy = !locked && !alreadyQueued && save.coins >= item.costCoins;
+        const finalCost = Math.round(item.costCoins * discMult);
+        const canBuy = !locked && !alreadyQueued && save.coins >= finalCost;
         return `<div class="list-card" style="${locked ? 'opacity:0.72;' : ''}">
           <div class="px-surface" style="padding:4px; background-color:var(--stage-slate);">
-            <canvas class="px ic-12-2x" data-icon="${item.type === 'gem' ? 'gem' : 'potion'}" width="12" height="12"></canvas>
+            <canvas class="px ic-12-2x" data-icon="${item.type === 'buff' ? 'potion' : 'gem'}" width="12" height="12"></canvas>
           </div>
           <div style="flex:1; min-width:0;">
             <div style="font-size:11.5px; font-weight:700;">${item.name}</div>
             <div style="font-size:9.5px; color:var(--ink-muted);">${item.desc}</div>
-            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${locked ? `🔒 ต้องอัปร้านค้า LV.${item.minShopLv}` : `${item.costCoins} เหรียญ`}</div>
+            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${locked ? `🔒 ต้องอัปร้านค้า LV.${item.minShopLv}` : `${finalCost} เหรียญ${discPct > 0 ? ` (ปกติ ${item.costCoins})` : ''}`}</div>
           </div>
           ${alreadyQueued
             ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">READY</span>`
@@ -673,8 +701,7 @@ export function giveBondGift(unitId: string, giftId: string): void {
     return;
   }
   const tavernLv = save.facilities.tavern || 1;
-  const xpBonus = tavernLv >= 3 ? 1.4 : tavernLv === 2 ? 1.2 : 1.0;
-  const gain = Math.round(gift.bondXp * xpBonus);
+  const gain = Math.round(gift.bondXp * getTavernBondXpMult(tavernLv));
 
   save.coins -= gift.costCoins;
   save.unitBonds[unitId] = prevXp + gain;

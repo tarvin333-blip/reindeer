@@ -1,4 +1,5 @@
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
+import { getGateRewardMults } from '../data/campFacilities';
 import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
 import { getEndingStory, getPostBattleStory, getPreBattleStory } from '../data/storyData';
@@ -551,7 +552,10 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.playerCrit = st.crit;
   battle.playerCritMult = st.critMult;
   battle.playerSpd = st.spd;
-  battle.playerAtb = 15; // Small headstart!
+  const gateMults = getGateRewardMults(save.facilities?.gate || 1);
+  const cabinLv = Math.max(1, Math.min(8, save.facilities?.cabin || 1));
+  const cabinSkillStart = [0, 0, 0, 0, 10, 15, 20, 28, 35][cabinLv] || 0;
+  battle.playerAtb = Math.min(60, 15 + gateMults.startAtb); // Gate LV.5-8 grants opening ATB headstart!
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
   battle.playerShield = 0;
@@ -573,7 +577,7 @@ function launchBattleInternal(sObj: StageDef): void {
   activeContextHint = null;
   tutorialWaitingAction = null;
 
-  battle.skillGauge = 35;
+  battle.skillGauge = Math.min(100, 35 + cabinSkillStart);
   battle.swing = false;
   battle.dropsUsed = 0;
   battle.turnDmg = 0;
@@ -592,6 +596,7 @@ function launchBattleInternal(sObj: StageDef): void {
 
   // Apply consumable buffs purchased from Camp Item Shop!
   if (save.activeBuffs.length > 0) {
+    const shopLv = save.facilities?.shop || 0;
     for (const bid of save.activeBuffs) {
       if (bid === 'buff_cocoa') {
         battle.skillGauge = Math.min(100, battle.skillGauge + 35);
@@ -599,11 +604,24 @@ function launchBattleInternal(sObj: StageDef): void {
       } else if (bid === 'buff_haste') {
         battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 8.0);
       } else if (bid === 'buff_crit') {
-        battle.playerCrit = Math.min(90, battle.playerCrit + 15);
+        battle.playerCrit = Math.min(92, battle.playerCrit + 15);
       } else if (bid === 'buff_royal') {
         battle.playerAtk = Math.round(battle.playerAtk * 1.2);
         battle.playerShield += 40;
         battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 10.0);
+      } else if (bid === 'buff_aegis') {
+        battle.playerShield += 65;
+      } else if (bid === 'buff_starfury') {
+        battle.playerAtk = Math.round(battle.playerAtk * 1.3);
+        battle.playerMag = Math.round(battle.playerMag * 1.3);
+        battle.playerCrit = Math.min(95, battle.playerCrit + 10);
+      } else if (bid === 'buff_elixir') {
+        battle.skillGauge = 100;
+        battle.playerShield += 50;
+        battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 10.0);
+      }
+      if (shopLv >= 8) {
+        battle.playerShield += 30; // Shop LV.8 Royal Market bonus!
       }
     }
     save.activeBuffs = [];
@@ -710,8 +728,12 @@ export function handleWin(sObj: StageDef): void {
   const pvpResult = isPvp && opp ? recordPvpMatchResult(opp, true) : null;
 
   const gateLv = save.facilities?.gate || 1;
-  const gateMult = gateLv >= 3 ? 1.3 : gateLv === 2 ? 1.15 : 1.0;
-  const rewardCoins = isPvp ? sObj.coins + (pvpResult && pvpResult.streak >= 3 ? 35 : 0) : Math.round(sObj.coins * gateMult);
+  const gateMults = getGateRewardMults(gateLv);
+  const tavernWinBonus = (save.facilities?.tavern || 0) >= 8 ? 25 : 0;
+  const rewardCoins = isPvp
+    ? sObj.coins + (pvpResult && pvpResult.streak >= 3 ? 35 : 0) + tavernWinBonus
+    : Math.round(sObj.coins * gateMults.coin) + tavernWinBonus;
+  const rewardXp = isPvp ? sObj.xp : Math.round(sObj.xp * gateMults.xp);
 
   // Roll a guaranteed Loot Drop so every victory feels exciting!
   const lootPool: { label: string; apply: () => void }[] = [
@@ -748,7 +770,7 @@ export function handleWin(sObj: StageDef): void {
   save.coins += rewardCoins;
   save.gems += sObj.gems;
   const prevLv = save.level;
-  save.xp += sObj.xp;
+  save.xp += rewardXp;
 
   let lvUp = false;
   while (save.xp >= xpToNext(save.level)) {
@@ -795,7 +817,7 @@ export function handleWin(sObj: StageDef): void {
       <div class="win-summary-row"><span>⏱️ เวลาสู้: <b>${timeTxt}</b></span><span>💥 คอมโบ: <b>${combosDone} ครั้ง</b> • HP <b>${Math.round(hpPct * 100)}%</b></span></div>
       <div class="win-summary-row"><span>💰 เหรียญรางวัล</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(ประตู LV.${gateLv})` : ''}</b></div>
       <div class="win-summary-row"><span>💎 เพชรหิมะ</span><b style="color:var(--frost-d);">+${sObj.gems} เพชร</b></div>
-      <div class="win-summary-row"><span>✨ ค่าประสบการณ์ (LV.${save.level})</span><b style="color:var(--sage-d);">+${sObj.xp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
+      <div class="win-summary-row"><span>✨ ค่าประสบการณ์ (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${xpPct}%; background-color:var(--sage);"></div></div>
       <div class="win-loot-pill">${loot.label}</div>
     `;

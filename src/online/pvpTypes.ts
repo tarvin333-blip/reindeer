@@ -1,6 +1,6 @@
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
-import { getUnitById, getUnitPower } from '../data/units';
+import { DEFAULT_DECK_IDS, getUnitById, getUnitPower } from '../data/units';
 import { getPlayerStats, persistSave, save } from '../state/saveStore';
 
 export interface PvpHeroProfile {
@@ -25,6 +25,8 @@ export interface PvpHeroProfile {
     crit: number;
     spd: number;
   };
+  deck?: string[];
+  deckLevels?: Record<string, number>;
   deckPower: number;
   powerScore: number;
   rating: number;
@@ -33,6 +35,11 @@ export interface PvpHeroProfile {
   starsTotal: number;
   isBot?: boolean;
   updatedAt: string;
+}
+
+export function getProfileDeck(p: PvpHeroProfile): string[] {
+  if (Array.isArray(p.deck) && p.deck.length === 5) return p.deck;
+  return DEFAULT_DECK_IDS.slice();
 }
 
 export function ensurePlayerPvpId(): string {
@@ -88,6 +95,11 @@ export function buildLocalPlayerProfile(): PvpHeroProfile {
     crit: st.crit,
     spd: st.spd
   };
+  const deck = save.deck.slice(0, 5);
+  const deckLevels: Record<string, number> = {};
+  for (const uid of deck) {
+    deckLevels[uid] = save.unitLevels?.[uid] || 1;
+  }
 
   return {
     id,
@@ -100,6 +112,8 @@ export function buildLocalPlayerProfile(): PvpHeroProfile {
     level: save.level || 1,
     equipped: { ...save.equipped },
     stats,
+    deck,
+    deckLevels,
     deckPower,
     powerScore: computePowerScore(stats, deckPower, save.level || 1),
     rating: typeof save.pvpRating === 'number' ? save.pvpRating : 1000,

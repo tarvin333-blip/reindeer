@@ -371,11 +371,24 @@ export function getUnitById(id: string): UnitDef {
   return UNIT_MAP[id] || UNITS[0];
 }
 
+export const MAX_UNIT_LV = 8;
+
+export function getUnitRankInfo(level: number): { badge: string; title: string; powerMult: number; effectBonusPct: number } {
+  const lv = Math.max(1, Math.min(MAX_UNIT_LV, level));
+  if (lv >= 8) return { badge: '👑 MAX', title: 'ตำนาน', powerMult: 1.55, effectBonusPct: 50 };
+  if (lv >= 7) return { badge: '★★★', title: 'ยอดฝีมือ', powerMult: 1.4, effectBonusPct: 38 };
+  if (lv >= 6) return { badge: '★★', title: 'ชำนาญศึก', powerMult: 1.28, effectBonusPct: 28 };
+  if (lv >= 4) return { badge: '★', title: 'ก้าวหน้า', powerMult: 1.15, effectBonusPct: 15 };
+  return { badge: '', title: 'พื้นฐาน', powerMult: 1.0, effectBonusPct: 0 };
+}
+
 export function getUnitUpgradeCost(unit: UnitDef, currentLv: number): number {
-  const rarityMult = unit.rarity === 'epic' ? 1.5 : unit.rarity === 'rare' ? 1.25 : 1.0;
-  return Math.round((45 + currentLv * 35) * rarityMult);
+  const rarityMult = unit.rarity === 'epic' ? 1.45 : unit.rarity === 'rare' ? 1.22 : 1.0;
+  return Math.round((45 + currentLv * currentLv * 18 + currentLv * 22) * rarityMult);
 }
 
 export function getUnitPower(unit: UnitDef, level: number): number {
-  return unit.baseDmg + (Math.max(1, level) - 1) * unit.dmgPerLv;
+  const lv = Math.max(1, Math.min(MAX_UNIT_LV, level));
+  const raw = unit.baseDmg + (lv - 1) * unit.dmgPerLv;
+  return Math.round(raw * getUnitRankInfo(lv).powerMult);
 }

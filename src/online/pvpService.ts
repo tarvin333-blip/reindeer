@@ -42,28 +42,36 @@ let lastManualRefreshAt = 0;
 const SEED_RIVALS: PvpHeroProfile[] = [
   makeBot('BOT-01', 'คุกกี้เรน', 'striker', 'reindeer_m', HAIR_COLORS[1], 0, TRIM_COLORS[0], 2,
     { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
-    { maxHp: 195, atk: 34, def: 12, mag: 14, crit: 26, spd: 16 }, 140, 940, 4, 5, 6),
+    { maxHp: 195, atk: 34, def: 12, mag: 14, crit: 26, spd: 16 }, 140, 940, 4, 5, 6,
+    ['ginger_scout', 'stag_knight', 'candy_rogue', 'elf_barista', 'polar_guardian'], 2),
   makeBot('BOT-02', 'มิ้นต์หิมะ', 'cleric', 'reindeer_f', HAIR_COLORS[3], 1, TRIM_COLORS[2], 3,
     { head: 'head_hood', outfit: 'outfit_cleric', weapon: 'wpn_bellwand' },
-    { maxHp: 245, atk: 24, def: 19, mag: 34, crit: 18, spd: 14 }, 165, 995, 7, 4, 10),
+    { maxHp: 245, atk: 24, def: 19, mag: 34, crit: 18, spd: 14 }, 165, 995, 7, 4, 10,
+    ['elf_barista', 'cocoa_slime', 'bell_fairy', 'polar_guardian', 'snow_princess'], 2),
   makeBot('BOT-03', 'ไอซ์ซ่า', 'frost', 'reindeer_f', HAIR_COLORS[4], 0, TRIM_COLORS[1], 5,
     { head: 'head_wizard', outfit: 'outfit_frost', weapon: 'wpn_icestaff' },
-    { maxHp: 235, atk: 32, def: 16, mag: 48, crit: 28, spd: 16 }, 210, 1065, 11, 5, 16),
+    { maxHp: 235, atk: 32, def: 16, mag: 48, crit: 28, spd: 16 }, 210, 1065, 11, 5, 16,
+    ['snow_princess', 'penguin_mage', 'winter_owl', 'ice_fox', 'snowman_king'], 3),
   makeBot('BOT-04', 'บรูโน่โล่ทอง', 'vanguard', 'reindeer_m', HAIR_COLORS[0], 2, TRIM_COLORS[3], 6,
     { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_hammer' },
-    { maxHp: 350, atk: 38, def: 34, mag: 15, crit: 16, spd: 13 }, 235, 1135, 15, 7, 21),
+    { maxHp: 350, atk: 38, def: 34, mag: 15, crit: 16, spd: 13 }, 235, 1135, 15, 7, 21,
+    ['polar_guardian', 'yeti_cub', 'pine_spirit', 'crystal_golem', 'nutcracker'], 4),
   makeBot('BOT-05', 'ซินนามอน', 'striker', 'reindeer_m', HAIR_COLORS[2], 1, TRIM_COLORS[0], 8,
     { head: 'head_antler', outfit: 'outfit_apron', weapon: 'wpn_candygs' },
-    { maxHp: 375, atk: 62, def: 24, mag: 26, crit: 42, spd: 21 }, 290, 1240, 22, 8, 28),
+    { maxHp: 375, atk: 62, def: 24, mag: 26, crit: 42, spd: 21 }, 290, 1240, 22, 8, 28,
+    ['stag_knight', 'candy_rogue', 'krampus_imp', 'nutcracker', 'santa_brawler'], 5),
   makeBot('BOT-06', 'สโนว์เบลล์', 'cleric', 'reindeer_f', HAIR_COLORS[5], 3, TRIM_COLORS[4], 10,
     { head: 'head_crown', outfit: 'outfit_apron', weapon: 'wpn_bellwand' },
-    { maxHp: 455, atk: 44, def: 36, mag: 54, crit: 28, spd: 19 }, 340, 1345, 29, 9, 34),
+    { maxHp: 455, atk: 44, def: 36, mag: 54, crit: 28, spd: 19 }, 340, 1345, 29, 9, 34,
+    ['mrs_claus', 'bell_fairy', 'star_angel', 'pine_spirit', 'crystal_golem'], 6),
   makeBot('BOT-07', 'เกลเชียร์', 'frost', 'reindeer_f', HAIR_COLORS[4], 2, TRIM_COLORS[1], 12,
     { head: 'head_crown', outfit: 'outfit_yukata', weapon: 'wpn_icestaff' },
-    { maxHp: 460, atk: 58, def: 34, mag: 72, crit: 44, spd: 22 }, 395, 1480, 38, 10, 40),
+    { maxHp: 460, atk: 58, def: 34, mag: 72, crit: 44, spd: 22 }, 395, 1480, 38, 10, 40,
+    ['ice_fox', 'snow_princess', 'snowman_king', 'crystal_golem', 'star_angel'], 7),
   makeBot('BOT-08', 'จอมทัพโนเอล★', 'vanguard', 'reindeer_m', HAIR_COLORS[1], 3, TRIM_COLORS[3], 15,
     { head: 'head_crown', outfit: 'outfit_yukata', weapon: 'wpn_krampaxe' },
-    { maxHp: 620, atk: 78, def: 52, mag: 42, crit: 42, spd: 21 }, 465, 1640, 52, 8, 45)
+    { maxHp: 620, atk: 78, def: 52, mag: 42, crit: 42, spd: 21 }, 465, 1640, 52, 8, 45,
+    ['santa_brawler', 'crystal_golem', 'krampus_imp', 'star_angel', 'mrs_claus'], 8)
 ];
 
 function makeBot(
@@ -81,8 +89,12 @@ function makeBot(
   rating: number,
   wins: number,
   losses: number,
-  starsTotal: number
+  starsTotal: number,
+  deck: string[],
+  unitLv: number
 ): PvpHeroProfile {
+  const deckLevels: Record<string, number> = {};
+  for (const uid of deck) deckLevels[uid] = unitLv;
   return {
     id,
     name,
@@ -94,6 +106,8 @@ function makeBot(
     level,
     equipped,
     stats,
+    deck,
+    deckLevels,
     deckPower,
     powerScore: computePowerScore(stats, deckPower, level),
     rating,

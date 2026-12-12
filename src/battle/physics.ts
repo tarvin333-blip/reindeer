@@ -7,7 +7,8 @@ import {
   DEFAULT_DECK_IDS,
   getUnitById,
   getUnitColorGroup,
-  getUnitPower
+  getUnitPower,
+  getUnitRankInfo
 } from '../data/units';
 import {
   drawCrashOrbTile,
@@ -913,15 +914,17 @@ async function executeOneDetonationWave(): Promise<boolean> {
     spawnCanvasText(avgX, avgY - 10, `x${cluster.length}!`, '#ba954a');
   }
 
-  // Damage scaling: Unit Power * Bond Bonus * cluster size * Power Block / Fused Bar bonus * Overcharge bonus!
+  // Damage scaling: Unit Power * Bond Bonus * Forge LV.8 Masterwork * cluster size * Power Block / Overcharge!
   const bondMult = getBondPowerMult(save.unitBonds?.[unitId] || 0);
+  const forgeMasterMult = (save.facilities?.forge || 0) >= 8 ? 1.15 : 1.0;
+  const rankEffectMult = 1 + getUnitRankInfo(unitLv).effectBonusPct / 100;
   const powerMult = 1 + powerCellCount * 0.22 + barCellCount * 0.1 + overchargedCount * 0.5;
-  let dmg = Math.round(getUnitPower(unit, unitLv) * bondMult * cluster.length * 0.72 * powerMult) + battle.playerAtk;
+  let dmg = Math.round(getUnitPower(unit, unitLv) * bondMult * forgeMasterMult * cluster.length * 0.72 * powerMult) + battle.playerAtk;
   let extraSkill = 0;
 
-  // Apply unit's unique RPG skill scaled by cluster size (with bespoke SFX per skill!)
+  // Apply unit's unique RPG skill scaled by cluster size & Unit Rank (with bespoke SFX per skill!)
   SFX.unitSkill(unit.effectType);
-  const scaleFactor = Math.min(2.6, 0.8 + cluster.length * 0.25);
+  const scaleFactor = Math.min(2.8, (0.8 + cluster.length * 0.25) * rankEffectMult);
   switch (unit.effectType) {
     case 'gold': {
       const goldGain = Math.round((unit.effectValue + (unitLv - 1) * 2) * scaleFactor);

@@ -208,14 +208,23 @@ export function xpToNext(lv: number): number {
 export function getPlayerStats(): PlayerStats {
   const cls = CLASSES[save.classId] || CLASSES.striker;
   const lv = save.level || 1;
-  const cabinLv = save.facilities?.cabin || 1;
-  const cabinHpBonus = cabinLv >= 3 ? 45 : cabinLv === 2 ? 20 : 0;
-  let maxHp = 95 + cls.bars.hp * 10 + (lv - 1) * 14 + cabinHpBonus;
-  let atk = 8 + cls.bars.atk * 2 + (lv - 1) * 3;
-  let def = 2 + cls.bars.def + (lv - 1);
-  let mag = 4 + cls.bars.mag * 2 + (lv - 1) * 2;
-  let crit = cls.baseCrit;
-  let spd = cls.baseSpd + (lv - 1) * 0.6;
+  const cabinLv = Math.max(1, Math.min(8, save.facilities?.cabin || 1));
+  const forgeLv = Math.max(0, Math.min(8, save.facilities?.forge || 0));
+  const tavernLv = Math.max(0, Math.min(8, save.facilities?.tavern || 0));
+
+  const cabinHpTable = [0, 0, 25, 55, 90, 130, 175, 225, 290];
+  const cabinDefTable = [0, 0, 0, 2, 4, 7, 10, 14, 18];
+  const cabinSpdTable = [0, 0, 0, 0, 0, 0, 1.0, 1.8, 2.5];
+  const forgeAtkTable = [0, 0, 3, 5, 8, 14, 21, 28, 38];
+  const forgeMagTable = [0, 0, 0, 0, 0, 7, 12, 18, 25];
+  const tavernCritTable = [0, 0, 0, 2, 5, 8, 11, 14, 18];
+
+  let maxHp = 95 + cls.bars.hp * 10 + (lv - 1) * 14 + cabinHpTable[cabinLv];
+  let atk = 8 + cls.bars.atk * 2 + (lv - 1) * 3 + forgeAtkTable[forgeLv];
+  let def = 2 + cls.bars.def + (lv - 1) + cabinDefTable[cabinLv];
+  let mag = 4 + cls.bars.mag * 2 + (lv - 1) * 2 + forgeMagTable[forgeLv];
+  let crit = cls.baseCrit + tavernCritTable[tavernLv];
+  let spd = cls.baseSpd + (lv - 1) * 0.6 + cabinSpdTable[cabinLv];
 
   (['head', 'outfit', 'weapon'] as const).forEach(sl => {
     const it = ITEMS[save.equipped[sl]];
@@ -229,5 +238,5 @@ export function getPlayerStats(): PlayerStats {
     }
   });
 
-  return { maxHp, atk, def, mag, crit: Math.min(85, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };
+  return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };
 }

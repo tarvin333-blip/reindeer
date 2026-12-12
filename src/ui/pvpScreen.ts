@@ -1,6 +1,7 @@
 import { SFX } from '../audio/sfx';
 import { startPvpBattle } from '../battle/battleController';
 import { CLASSES } from '../data/racesAndClasses';
+import { getUnitById } from '../data/units';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import {
@@ -13,7 +14,7 @@ import {
   saveSupabaseConfig,
   syncHallOfFame
 } from '../online/pvpService';
-import { buildLocalPlayerProfile, calcEloDelta, type PvpHeroProfile } from '../online/pvpTypes';
+import { buildLocalPlayerProfile, calcEloDelta, getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { showScreen, showToast } from './screenManager';
 
 type PvpTab = 'hof' | 'match' | 'defense';
@@ -236,7 +237,7 @@ export function renderPvpScreen(): void {
 
     body.innerHTML = `
       <div class="px-inset" style="padding:7px 9px; font-size:10.5px; line-height:1.45; margin-bottom:8px;">
-        <b>⚔️ ระบบต่อสู้ PvP ออนไลน์ (AI Ghost):</b> ท้าดวลตัวละครของผู้เล่นอื่นในเซิฟเวอร์ที่ควบคุมโดย AI ตามอาชีพและของสวมใส่จริง ชนะรับ <b>ELO + เหรียญ + เพชร</b>!
+        <b>⚔️ ระบบต่อสู้ PvP ออนไลน์ (Fair Deck AI):</b> คู่แข่งจะใช้ <b>สกิลยูนิตจริง 5 ตัวในเด็คของเจ้าของ</b> จำลองคอมโบระเบิด + ส่งบล็อกกวนใส่กระดานเรา! ชนะรับ <b>ELO + เหรียญ + เพชร</b>
       </div>
       <div style="display:flex; flex-direction:column; gap:8px;">
         ${picks
@@ -247,6 +248,9 @@ export function renderPvpScreen(): void {
             const winGain = calcEloDelta(me.rating, p.rating, true);
             const rewardCoins = 70 + p.level * 14;
             const rewardGems = p.rating >= me.rating ? 1 : 0;
+            const deckNames = getProfileDeck(p)
+              .map(uid => getUnitById(uid).name)
+              .join(' • ');
             return `<div class="px-panel" style="padding:8px; display:flex; flex-direction:column; gap:6px;">
               <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; font-weight:700;">
                 <span>${tierLabels[idx] || '⚔️ คู่แข่ง'}</span>
@@ -262,6 +266,7 @@ export function renderPvpScreen(): void {
                   <div style="font-size:10px; font-weight:700; color:var(--sage-d);">รางวัลชนะ: +${winGain} ELO • +${rewardCoins}G${rewardGems ? ' • +1 เพชร' : ''}</div>
                 </div>
               </div>
+              <div style="font-size:9px; color:var(--ink-muted); background:rgba(67,57,79,0.08); padding:3px 6px;">🎴 เด็ค: ${deckNames}</div>
               <button class="px-btn btn-berry" style="width:100%; font-size:12px; padding:7px;" onclick="challengePvpById('${p.id}')">
                 ⚔️ ท้าดวล ${p.name}!
               </button>
@@ -274,6 +279,9 @@ export function renderPvpScreen(): void {
     const cls = CLASSES[me.classId] || CLASSES.striker;
     const fb = getFirebaseConfig();
     const cfg = getSupabaseConfig();
+    const myDeckNames = getProfileDeck(me)
+      .map(uid => `${getUnitById(uid).name} (LV.${me.deckLevels?.[uid] || 1})`)
+      .join(' • ');
     avatarJobs.push({ id: 'pvpMyDefCanvas', profile: me });
     body.innerHTML = `
       <div class="px-panel" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
@@ -288,6 +296,7 @@ export function renderPvpScreen(): void {
             <div style="font-size:10.5px; font-weight:700; color:var(--gold-d); margin-top:2px;">พลังรวม: ${me.powerScore} • ELO ${me.rating}</div>
           </div>
         </div>
+        <div style="font-size:9.5px; color:var(--ink); background:rgba(67,57,79,0.08); padding:4px 6px;">🎴 <b>เด็คป้องกันของคุณ:</b> ${myDeckNames}</div>
         <div class="px-inset" style="padding:7px; font-size:10px; color:var(--ink-muted); line-height:1.45;">
           เมื่อคุณอัปเกรดของหรือยูนิตในแคมป์ กดปุ่มด้านล่างเพื่ออัปเดตตัวละครป้องกันให้ผู้เล่นคนอื่นในเซิฟเวอร์ได้ท้าดวล (ระบบจะอัปเดตให้อัตโนมัติหลังจบทุกแมตช์ PvP เช่นกัน)
         </div>
