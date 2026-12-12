@@ -106,29 +106,29 @@ function drawAlpineRange(
   cragCol: string,
   rng: () => number
 ): void {
-  let prevY = ridgeYFn(0);
   for (let x = 0; x < PANO_W; x++) {
     const topY = Math.round(ridgeYFn(x));
-    const nextY = Math.round(ridgeYFn(Math.min(PANO_W - 1, x + 1)));
-    const slope = nextY - prevY;
-    prevY = topY;
+    // Macro-slope over a 6px span gives smooth, natural sunlit/shadowed mountain faces with zero jagged stripes!
+    const leftY = ridgeYFn(Math.max(0, x - 3));
+    const rightY = ridgeYFn(Math.min(PANO_W - 1, x + 3));
+    const slope = rightY - leftY;
     const h = bottomY - topY;
     if (h <= 0) continue;
 
     for (let y = topY; y < bottomY; y++) {
       const depth = y - topY;
       const litSide = slope <= 0;
-      const ridgeRib = Math.sin(x * 0.19 + depth * 0.14) > 0.25;
+      const ridgeRib = Math.sin(x * 0.14 + depth * 0.11) > 0.35;
       let col = midCol;
 
-      if (depth < 4 + (litSide ? 5 : 1)) {
+      if (depth < 3 + (litSide ? 5 : 1)) {
         col = litSide ? litCol : snowCol;
-      } else if (litSide && (depth < 18 || ridgeRib)) {
-        col = (depth < 13 && rng() > 0.28) ? litCol : snowCol;
-      } else if (!litSide && depth > 7) {
-        col = (ridgeRib && rng() > 0.45) ? midCol : shCol;
+      } else if (litSide && (depth < 16 || ridgeRib)) {
+        col = (depth < 12 && rng() > 0.32) ? litCol : snowCol;
+      } else if (!litSide && depth > 6) {
+        col = (ridgeRib && rng() > 0.5) ? midCol : shCol;
       }
-      if (depth > 8 && depth < h - 6 && ((x * 3 + y * 5) % 19 === 0 || (depth > 14 && !litSide && rng() < 0.14))) {
+      if (depth > 9 && depth < h - 8 && ((x * 3 + y * 5) % 23 === 0 || (depth > 16 && !litSide && rng() < 0.09))) {
         col = cragCol;
       }
       c.fillStyle = col;
@@ -325,23 +325,67 @@ export function buildPanoramaCache(): void {
   drawPixelCloud(c, 146, 134, 26, 9, '#d6e2ec', '#9db8cf', '#6e8aa8', rng);
   drawPixelCloud(c, 18, 94, 20, 7, '#b5c8dc', '#7d98b8', '#597196', rng);
 
-  c.fillStyle = 'rgba(241, 233, 219, 0.14)';
-  c.fillRect(134, 20, 24, 24);
-  c.fillStyle = '#efe6d8';
-  c.fillRect(140, 26, 12, 12); c.fillRect(138, 28, 16, 8); c.fillRect(142, 24, 8, 16);
-  c.fillStyle = '#3c4a6b';
-  c.fillRect(144, 25, 10, 10); c.fillRect(146, 23, 8, 12);
+  // True circular pixel-art crescent moon with soft concentric circular moonlight halo!
+  const moonCx = 148;
+  const moonCy = 30;
+  for (let y = moonCy - 20; y <= moonCy + 20; y++) {
+    for (let x = moonCx - 20; x <= moonCx + 20; x++) {
+      if (x < 0 || x >= PANO_W || y < 0 || y >= PANO_H) continue;
+      const dx = x - moonCx;
+      const dy = y - moonCy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= 18 * 18) {
+        if (d2 <= 10.5 * 10.5) {
+          c.fillStyle = 'rgba(246, 232, 198, 0.20)';
+          c.fillRect(x, y, 1, 1);
+        } else if (d2 <= 14.5 * 14.5) {
+          c.fillStyle = 'rgba(241, 233, 219, 0.11)';
+          c.fillRect(x, y, 1, 1);
+        } else {
+          c.fillStyle = 'rgba(225, 228, 242, 0.05)';
+          c.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+  }
+  for (let y = moonCy - 9; y <= moonCy + 9; y++) {
+    for (let x = moonCx - 9; x <= moonCx + 9; x++) {
+      const dx = x - moonCx;
+      const dy = y - moonCy;
+      const inOuter = dx * dx + dy * dy <= 7.8 * 7.8;
+      // Offset inner shadow circle creates a graceful, smooth crescent!
+      const cdx = x - (moonCx + 3.4);
+      const cdy = y - (moonCy - 1.6);
+      const inCut = cdx * cdx + cdy * cdy <= 6.6 * 6.6;
+      if (inOuter && !inCut) {
+        c.fillStyle = dx < -2 ? '#faf3de' : '#f0e2be';
+        c.fillRect(x, y, 1, 1);
+      }
+    }
+  }
 
+  // Soft pastel stars across the upper night sky
+  for (let i = 0; i < 34; i++) {
+    const sx = Math.floor(rng() * (PANO_W - 6)) + 3;
+    const sy = Math.floor(rng() * 118) + 4;
+    const mdx = sx - moonCx;
+    const mdy = sy - moonCy;
+    if (mdx * mdx + mdy * mdy < 16 * 16) continue;
+    c.fillStyle = i % 3 === 0 ? '#faecc2' : i % 3 === 1 ? '#d8e5ee' : '#e8c7d4';
+    c.fillRect(sx, sy, 1, 1);
+  }
+
+  // Far alpine peaks — extended cleanly to y=390 so there is ZERO horizontal cut-off seam!
   drawAlpineRange(
     c,
     x => {
-      const pLeft  = 52 * Math.exp(-Math.pow((x - 24) / 34, 2));
-      const pMidL  = 30 * Math.exp(-Math.pow((x - 62) / 22, 2));
-      const pRight = 64 * Math.exp(-Math.pow((x - 154) / 36, 2));
-      const jag = Math.sin(x * 0.24) * 4 + Math.cos(x * 0.57) * 2.2;
+      const pLeft  = 48 * Math.exp(-Math.pow((x - 24) / 36, 2));
+      const pMidL  = 28 * Math.exp(-Math.pow((x - 62) / 24, 2));
+      const pRight = 58 * Math.exp(-Math.pow((x - 154) / 38, 2));
+      const jag = Math.sin(x * 0.2) * 2.5 + Math.cos(x * 0.45) * 1.4;
       return 252 - pLeft - pMidL - pRight + jag;
     },
-    320,
+    390,
     '#ebd3b9', '#d1e1ed', '#7b9bb8', '#4c6787', '#3f5270', rng
   );
 
@@ -363,52 +407,48 @@ export function buildPanoramaCache(): void {
 
   drawPixelCloud(c, 92, castleBaseY + 3, 32, 7, '#dce7ef', '#b8d0e0', '#8faec4', rng);
 
+  // Mid alpine ridge — extended cleanly to y=430 (deep behind Range 3!)
   drawAlpineRange(
     c,
     x => {
-      const leftSlope  = 22 * Math.exp(-Math.pow((x - 16) / 36, 2));
-      const castleCrag = 24 * Math.exp(-Math.pow((x - 90) / 42, 2));
-      const rightPeak  = 42 * Math.exp(-Math.pow((x - 150) / 30, 2));
-      const jag = Math.sin(x * 0.31) * 3.5 + Math.cos(x * 0.72) * 1.8;
-      return 280 - leftSlope - castleCrag - rightPeak + jag;
+      const leftSlope  = 22 * Math.exp(-Math.pow((x - 16) / 38, 2));
+      const castleCrag = 24 * Math.exp(-Math.pow((x - 90) / 44, 2));
+      const rightPeak  = 38 * Math.exp(-Math.pow((x - 150) / 32, 2));
+      const jag = Math.sin(x * 0.24) * 2.2 + Math.cos(x * 0.55) * 1.2;
+      return 282 - leftSlope - castleCrag - rightPeak + jag;
     },
-    345,
+    430,
     '#ece6db', '#c7dceb', '#7296b2', '#416280', '#344b66', rng
   );
 
-  for (let x = 18; x < PANO_W - 14; x += 4) {
-    if (rng() < 0.55) {
-      const cy = 276 + Math.floor(Math.sin(x * 0.08) * 12 + rng() * 14);
-      const ch = 12 + Math.floor(rng() * 18);
-      c.fillStyle = '#38526e'; c.fillRect(x, cy, 2, ch);
-      c.fillStyle = '#b4cee0'; c.fillRect(x - 1, cy - 2, 3, 3);
-    }
-  }
-
+  // Near snowy foothills — extended cleanly to y=468 (deep behind the village snow bank!)
   drawAlpineRange(
     c,
-    x => 342 + Math.sin(x * 0.035) * 18 + Math.cos(x * 0.09) * 6,
-    420,
+    x => 340 + Math.sin(x * 0.035) * 14 + Math.cos(x * 0.08) * 5,
+    468,
     '#d8e5ee', '#b2cadb', '#6d8ca8', '#4b6682', '#3c536e', rng
   );
 
   for (let x = 4; x < PANO_W - 2; x += 6) {
-    const py = Math.round(354 + Math.sin(x * 0.04) * 14 + rng() * 12);
+    const py = Math.round(354 + Math.sin(x * 0.04) * 12 + rng() * 10);
     const ph = 14 + Math.floor(rng() * 12);
     drawOrganicPine(c, x, py, ph, '#46617a', '#5f7e99', '#cbdce8', rng);
   }
 
   for (let x = 2; x < PANO_W; x += 8) {
     if (x > 46 && x < 134 && rng() < 0.35) continue;
-    const py = Math.round(396 + Math.cos(x * 0.05) * 10 + rng() * 16);
+    const py = Math.round(396 + Math.cos(x * 0.05) * 10 + rng() * 14);
     const ph = 20 + Math.floor(rng() * 16);
     drawOrganicPine(c, x, py, ph, '#364d63', '#4e6e85', '#dce6ee', rng);
   }
 
+  // Organic curving village snow bank (replaces flat horizontal line at y=424)
   for (let x = 0; x < PANO_W; x++) {
+    const hillTopY = Math.round(420 + Math.sin(x * 0.045) * 4 + Math.cos(x * 0.11) * 2);
     const shoreY = Math.round(470 + Math.sin(x * 0.055) * 4 + Math.cos(x * 0.14) * 2);
-    c.fillStyle = '#d8e4ed'; c.fillRect(x, 424, 1, shoreY - 424);
-    c.fillStyle = '#e8dfd0'; c.fillRect(x, 444, 1, shoreY - 446);
+    c.fillStyle = '#c4d8e6'; c.fillRect(x, hillTopY, 1, 3);
+    c.fillStyle = '#d8e4ed'; c.fillRect(x, hillTopY + 3, 1, shoreY - (hillTopY + 3));
+    c.fillStyle = '#e8dfd0'; c.fillRect(x, Math.max(hillTopY + 14, 444), 1, shoreY - Math.max(hillTopY + 14, 444) - 2);
     c.fillStyle = '#a3bdd1'; c.fillRect(x, shoreY - 3, 1, 3);
     c.fillStyle = '#47637d'; c.fillRect(x, shoreY, 1, 2);
   }
@@ -530,6 +570,33 @@ export function renderCinematicTitle(dt: number, tSec: number, onCompleteIntro: 
 
   c.imageSmoothingEnabled = false;
   c.drawImage(panoCache, 0, camY, PANO_W, VIEW_H, 0, 0, PANO_W, VIEW_H);
+
+  // Animated pastel winter aurora & twinkling stars in upper sky!
+  if (camY < 130) {
+    for (let x = 0; x < PANO_W; x += 3) {
+      const wave1 = Math.sin(x * 0.042 + tSec * 0.85) * 7 + Math.cos(x * 0.02 - tSec * 0.5) * 4;
+      const ay1 = Math.round(52 + wave1) - camY;
+      if (ay1 > -14 && ay1 < 125) {
+        c.fillStyle = 'rgba(138, 196, 174, 0.14)';
+        c.fillRect(x, ay1, 3, 11);
+        c.fillStyle = 'rgba(186, 158, 214, 0.12)';
+        c.fillRect(x, ay1 + 7, 3, 8);
+      }
+    }
+    const twinkleSpots: [number, number][] = [
+      [22, 18], [52, 34], [88, 14], [116, 28], [34, 62], [74, 46], [108, 56], [164, 52]
+    ];
+    twinkleSpots.forEach(([sx, sy], i) => {
+      const y = sy - camY;
+      if (y > 2 && y < 130 && Math.sin(tSec * 2.8 + i * 1.9) > 0.35) {
+        c.fillStyle = 'rgba(250, 236, 194, 0.85)';
+        c.fillRect(sx, y, 1, 1);
+        c.fillStyle = 'rgba(250, 236, 194, 0.35)';
+        c.fillRect(sx - 1, y, 3, 1);
+        c.fillRect(sx, y - 1, 1, 3);
+      }
+    });
+  }
 
   if (camY > 140) {
     for (const sm of smokePuffs) {
