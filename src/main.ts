@@ -29,7 +29,8 @@ import {
   pickCcHairStyle,
   pickCcTrim,
   renderCharCreate,
-  renderClassSelect
+  renderClassSelect,
+  stepCcClass
 } from './ui/charCreateScreen';
 import { initCampInputs, tickAndRenderCamp } from './camp/campScene';
 import {
@@ -115,6 +116,7 @@ Object.assign(window, {
   pickCcHairStyle,
   pickCcTrim,
   pickCcClass,
+  stepCcClass,
   confirmClassAndEnterLobby,
   openFacilityDrawer,
   closeFacilityDrawer,

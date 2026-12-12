@@ -507,6 +507,26 @@ export const SFX = {
       tone(420, 0.12, 'triangle', 0.08, 220);
     });
   },
+  carouselSpin: (classId: HeroClassKey) => {
+    // Soft airy carousel whoosh + each class's signature musical chime!
+    noiseBurst(0.11, 0.045, 2400, 'bandpass');
+    const chords: Record<HeroClassKey, [number, number]> = {
+      striker:  [587.33, 880.0],   // D5 -> A5 bright heroic slash chime
+      vanguard: [392.0,  587.33],  // G4 -> D5 noble shield bell
+      frost:    [783.99, 1174.66], // G5 -> D6 sparkling ice crystal
+      cleric:   [523.25, 783.99]   // C5 -> G5 warm sanctuary harp
+    };
+    const [f1, f2] = chords[classId] || chords.striker;
+    tone(f1, 0.14, 'triangle', 0.08, f1 * 1.03, 0.01);
+    tone(f2, 0.22, 'sine', 0.07, f2 * 1.02, 0.055);
+    const sampleMap: Record<HeroClassKey, SfxSampleKey> = {
+      striker: 'fx_crit_buff',
+      vanguard: 'fx_shield',
+      frost: 'fx_freeze',
+      cleric: 'fx_heal'
+    };
+    playSfxSample(sampleMap[classId], 0.28, 1.08);
+  },
   orbArrive: (pitch = 680) => {
     tone(pitch, 0.09, 'sine', 0.055, pitch * 1.25);
     tone(pitch * 2, 0.07, 'triangle', 0.028, pitch * 2.2, 0.015);

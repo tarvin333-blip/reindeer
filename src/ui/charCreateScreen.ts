@@ -111,7 +111,38 @@ export function goClassSelect(): void {
   showScreen('lobbyScreen');
 }
 
+const CLASS_ORDER: ClassId[] = ['striker', 'vanguard', 'frost', 'cleric'];
+
+const CLASS_QUOTES: Record<ClassId, string> = {
+  striker: '⚔️ "ดาบพร้อมแล้ว! มาซัดคอมโบให้หิมะปลิวกันเลย!"',
+  vanguard: '🛡️ "อยู่ข้างหลังโล่ข้าไว้... ข้าจะปกป้องเจ้าเอง!"',
+  frost: '❄️ "อยากให้แช่แข็งศัตรู... หรือแช่แข็งใจเจ้าดีล่ะ~"',
+  cleric: '🔔 "เหนื่อยไหม? พักดื่มโกโก้อุ่นๆ ก่อนลุยนะ ♥"'
+};
+
+let csSwipeBound = false;
+function ensureCarouselSwipe(): void {
+  if (csSwipeBound) return;
+  const stage = document.getElementById('csShowcaseStage');
+  if (!stage) return;
+  csSwipeBound = true;
+  let startX = 0;
+  stage.addEventListener('pointerdown', e => {
+    if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'BUTTON') return;
+    startX = e.clientX;
+  });
+  stage.addEventListener('pointerup', e => {
+    if (!startX) return;
+    const dx = e.clientX - startX;
+    startX = 0;
+    if (Math.abs(dx) >= 36) {
+      stepCcClass(dx < 0 ? 1 : -1);
+    }
+  });
+}
+
 export function renderClassSelect(): void {
+  ensureCarouselSwipe();
   const list = Object.values(CLASSES);
   const nameInp = document.getElementById('csHeroNameInput') as HTMLInputElement | null;
   if (nameInp) {
@@ -145,44 +176,83 @@ export function renderClassSelect(): void {
 
   const cur = CLASSES[ccDraft.classId] || CLASSES.striker;
   ccDraft.raceId = cur.raceId;
+  const activeIdx = Math.max(0, CLASS_ORDER.indexOf(cur.id));
 
-  const fullArtEl = document.getElementById('csFullArtImg') as HTMLImageElement | null;
-  if (fullArtEl) {
-    fullArtEl.src = `${import.meta.env.BASE_URL}assets/portraits/${cur.id}.png`;
+  // Update Showcase Theme Aura
+  const stageEl = document.getElementById('csShowcaseStage');
+  if (stageEl) {
+    stageEl.className = `cs-showcase-stage theme-${cur.id}`;
   }
+
+  // Rotate all 4 full-body heroes smoothly around the 3D Carousel Ring!
+  const slides = document.querySelectorAll<HTMLElement>('#csCarouselRing .cs-car-slide');
+  slides.forEach(el => {
+    const cid = el.dataset.cid as ClassId;
+    const idx = CLASS_ORDER.indexOf(cid);
+    const rel = (idx - activeIdx + 4) % 4; // 0 = center, 1 = right, 2 = back, 3 = left
+    el.classList.remove('pos-center', 'pos-right', 'pos-back', 'pos-left');
+    if (rel === 0) el.classList.add('pos-center');
+    else if (rel === 1) el.classList.add('pos-right');
+    else if (rel === 2) el.classList.add('pos-back');
+    else el.classList.add('pos-left');
+  });
 
   const csName = document.getElementById('csName');
   const csTag = document.getElementById('csTag');
-  const csBars = document.getElementById('csBars');
+  const csQuote = document.getElementById('csQuote');
   const csSkills = document.getElementById('csSkills');
 
-  if (csName) csName.textContent = `${cur.en}\n${cur.th}`;
-  if (csTag) csTag.textContent = `${cur.genderLabel} • ${cur.tag} • CRIT ${cur.baseCrit}%`;
-  if (csBars) {
-    csBars.innerHTML =
-      segBar('HP', cur.bars.hp, 'hp') +
-      segBar('ATK', cur.bars.atk, 'atk') +
-      segBar('DEF', cur.bars.def, 'def') +
-      segBar('MAG', cur.bars.mag, 'mag');
+  if (csName) {
+    csName.textContent = `${cur.en}\n${cur.th}`;
+    csName.classList.remove('cs-pop');
+    void csName.offsetWidth;
+    csName.classList.add('cs-pop');
   }
+  if (csTag) csTag.textContent = `${cur.genderLabel} • ${cur.tag} • CRIT ${cur.baseCrit}%`;
+  if (csQuote) {
+    csQuote.textContent = CLASS_QUOTES[cur.id];
+    csQuote.classList.remove('cs-pop');
+    void csQuote.offsetWidth;
+    csQuote.classList.add('cs-pop');
+  }
+
+  // Smoothly glide all 5 stat bars to the newly selected class's values!
+  const setSmoothBar = (key: string, pct: number, valLabel: string) => {
+    const fill = document.getElementById(`csBar_${key}`);
+    const val = document.getElementById(`csVal_${key}`);
+    if (fill) fill.style.width = `${Math.max(12, Math.min(100, pct))}%`;
+    if (val) val.textContent = valLabel;
+  };
+  setSmoothBar('hp', (cur.bars.hp / 8) * 100, `${cur.bars.hp}/8`);
+  setSmoothBar('atk', (cur.bars.atk / 8) * 100, `${cur.bars.atk}/8`);
+  setSmoothBar('def', (cur.bars.def / 8) * 100, `${cur.bars.def}/8`);
+  setSmoothBar('mag', (cur.bars.mag / 8) * 100, `${cur.bars.mag}/8`);
+  setSmoothBar('spd', Math.min(100, ((cur.baseSpd - 8) / 10) * 100), `${cur.baseSpd}`);
+
   if (csSkills) {
     csSkills.innerHTML =
-      `<div><b>⚡ Active (${cur.activeName}):</b> ${cur.activeDesc}</div>` +
-      `<div style="margin-top:4px;"><b>✨ Passive:</b> ${cur.passiveDesc}</div>`;
+      `<div class="cs-skill-pill active"><b>⚡ ท่าไม้ตาย — ${cur.activeName}:</b> ${cur.activeDesc}</div>` +
+      `<div class="cs-skill-pill passive"><b>✨ ติดตัว:</b> ${cur.passiveDesc}</div>`;
   }
 
   startGuidedTutorial('class', false);
 }
 
+export function stepCcClass(delta: number): void {
+  const curIdx = Math.max(0, CLASS_ORDER.indexOf(ccDraft.classId));
+  const nextId = CLASS_ORDER[(curIdx + delta + CLASS_ORDER.length) % CLASS_ORDER.length];
+  pickCcClass(nextId);
+}
+
 export function pickCcClass(cid: ClassId): void {
-  SFX.click();
+  SFX.carouselSpin(cid);
   ccDraft.classId = cid;
   ccDraft.raceId = CLASSES[cid].raceId;
   renderClassSelect();
 }
 
 export function confirmClassAndEnterLobby(): void {
-  SFX.craft();
+  SFX.win();
   const nameInp = document.getElementById('csHeroNameInput') as HTMLInputElement | null;
   if (nameInp && nameInp.value.trim()) ccDraft.name = nameInp.value.trim();
 

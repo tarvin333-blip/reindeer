@@ -117,26 +117,41 @@
         </div>
       </div>
 
-      <div id="csShowcaseStage" class="cs-showcase-stage">
+      <div id="csShowcaseStage" class="cs-showcase-stage theme-striker">
         <div class="cs-showcase-bg">
           <canvas id="lodgeCanvas" class="px" width="320" height="160"></canvas>
+          <div class="cs-aura-glow"></div>
         </div>
+        <button class="cs-arrow-btn left" onclick="stepCcClass(-1)" aria-label="อาชีพก่อนหน้า">◀</button>
+        <button class="cs-arrow-btn right" onclick="stepCcClass(1)" aria-label="อาชีพถัดไป">▶</button>
         <div class="cs-showcase-info">
           <span id="csTag" class="cs-role-pill">ชาย • สายคอมโบ</span>
           <div id="csName" class="cs-hero-title">STRIKER</div>
+          <div id="csQuote" class="cs-quote-bub">"ดาบคู่พร้อมแล้ว! มาซัดคอมโบกัน!"</div>
           <div style="margin-top:auto;">
-            <div style="font-size:9.5px; font-weight:700; color:var(--hi); text-shadow:1px 1px 0 var(--ink); margin-bottom:2px;">ชื่อฮีโร่:</div>
-            <input id="csHeroNameInput" class="px-input" maxlength="12" value="โนเอล" style="width:128px; padding:4px 6px; font-size:12px;" />
+            <div style="font-size:9px; font-weight:700; color:var(--hi); text-shadow:1px 1px 0 var(--ink); margin-bottom:2px;">ชื่อฮีโร่:</div>
+            <input id="csHeroNameInput" class="px-input" maxlength="12" value="โนเอล" style="width:124px; padding:3px 6px; font-size:11.5px;" />
           </div>
         </div>
-        <img id="csFullArtImg" class="cs-full-art-img" alt="" />
+        <div id="csCarouselRing" class="cs-carousel-ring">
+          <img class="cs-car-slide" data-cid="striker" src="./assets/portraits/striker.png" alt="Striker" />
+          <img class="cs-car-slide" data-cid="vanguard" src="./assets/portraits/vanguard.png" alt="Vanguard" />
+          <img class="cs-car-slide" data-cid="frost" src="./assets/portraits/frost.png" alt="Frost Mage" />
+          <img class="cs-car-slide" data-cid="cleric" src="./assets/portraits/cleric.png" alt="Cleric" />
+        </div>
       </div>
 
       <div id="classGrid" class="class-grid cs-strip-4"></div>
 
       <div id="csDetailPanel" class="px-panel class-detail">
-        <div id="csBars" class="cs-bars-2col"></div>
-        <div id="csSkills" class="px-inset" style="padding:7px 9px; font-size:11px; line-height:1.45;"></div>
+        <div id="csBars" class="cs-smooth-bars">
+          <div class="cs-sbar-row"><span class="px-font cs-sbar-lbl">HP</span><div class="cs-sbar-track"><div id="csBar_hp" class="cs-sbar-fill fill-hp"></div></div><span id="csVal_hp" class="cs-sbar-val">6/8</span></div>
+          <div class="cs-sbar-row"><span class="px-font cs-sbar-lbl">ATK</span><div class="cs-sbar-track"><div id="csBar_atk" class="cs-sbar-fill fill-atk"></div></div><span id="csVal_atk" class="cs-sbar-val">7/8</span></div>
+          <div class="cs-sbar-row"><span class="px-font cs-sbar-lbl">DEF</span><div class="cs-sbar-track"><div id="csBar_def" class="cs-sbar-fill fill-def"></div></div><span id="csVal_def" class="cs-sbar-val">4/8</span></div>
+          <div class="cs-sbar-row"><span class="px-font cs-sbar-lbl">MAG</span><div class="cs-sbar-track"><div id="csBar_mag" class="cs-sbar-fill fill-mag"></div></div><span id="csVal_mag" class="cs-sbar-val">3/8</span></div>
+          <div class="cs-sbar-row"><span class="px-font cs-sbar-lbl">SPD</span><div class="cs-sbar-track"><div id="csBar_spd" class="cs-sbar-fill fill-spd"></div></div><span id="csVal_spd" class="cs-sbar-val">15</span></div>
+        </div>
+        <div id="csSkills" class="cs-skills-card"></div>
       </div>
 
       <div class="bottom-bar">
