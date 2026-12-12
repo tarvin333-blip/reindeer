@@ -270,6 +270,17 @@ export async function runBossAction(): Promise<void> {
   await sleep(280);
 
   if (intent.type === 'attack' || intent.type === 'heavy') {
+    if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
+      await playCutIn({
+        who: 'boss',
+        stageObj: sObj,
+        abStage: battle.bossStage,
+        isSkill: true,
+        theme: battle.pvpOpponent?.classId || 'break_boss',
+        title: intent.label,
+        sub: sObj.boss
+      });
+    }
     const rawDmg = intent.value;
     const bdmg = Math.max(5, Math.round(rawDmg * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
     if (bWrap) bWrap.className = 'fighter-slot strike-b';
