@@ -1,4 +1,4 @@
-import { ensureAudio, playBgm, SFX } from '../audio/sfx';
+import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
 import { getEndingStory, getPostBattleStory, getPreBattleStory } from '../data/storyData';
@@ -648,7 +648,8 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
     : getBossCutInAssetPath(sObj, 0);
   const preloadPromise = Promise.all([
     preloadSprite(getCutInAssetPath(save.classId, 0)),
-    preloadSprite(oppCutInPath)
+    preloadSprite(oppCutInPath),
+    preloadSfxPack()
   ]);
 
   if (ov && sub && main) {

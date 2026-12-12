@@ -123,11 +123,12 @@ export async function runPlayerAction(): Promise<void> {
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + battle.turnHeal);
       battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
       spawnFloat(`♥ +${battle.turnHeal}`, false, 'dmg-heal');
-      SFX.orbArrive(780);
+      SFX.heal();
     }
     if (battle.turnShield > 0) {
       battle.playerShield += battle.turnShield;
       spawnFloat(`🛡 +${battle.turnShield}`, false, 'dmg-shield');
+      SFX.shield();
     }
     notifyHudUpdate();
     await sleep(560);
@@ -178,6 +179,7 @@ export async function runPlayerAction(): Promise<void> {
 
     const appW = document.getElementById('app')?.offsetWidth || 380;
     if (isCrit) {
+      SFX.classAttack(save.classId, h);
       SFX.crit();
       if (flashEl) {
         flashEl.classList.remove('active');
@@ -191,6 +193,7 @@ export async function runPlayerAction(): Promise<void> {
       spawnPixelSplatter(appW * 0.72, 130, 3);
       spawnStageSplatter('boss', 3);
     } else if (isHeavy) {
+      SFX.classAttack(save.classId, h);
       SFX.boom();
       triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
@@ -198,7 +201,7 @@ export async function runPlayerAction(): Promise<void> {
       spawnPixelSplatter(appW * 0.72, 130, 2);
       spawnStageSplatter('boss', 2);
     } else {
-      SFX.hit(h);
+      SFX.classAttack(save.classId, h);
       triggerAppShake(false);
       if (bWrap) bWrap.className = 'fighter-slot recoil-light';
       spawnFloat(leftDmg > 0 ? `-${leftDmg}` : '🛡', true, leftDmg > 0 ? (save.classId === 'frost' ? 'dmg-magic' : 'dmg-normal') : 'dmg-shield');
@@ -216,6 +219,7 @@ export async function runPlayerAction(): Promise<void> {
       const emergencyShield = Math.round(battle.bossMaxHp * (sObj.isBoss ? 0.2 : 0.14));
       battle.bossShield += emergencyShield;
       battle.bossSpd = Math.min(18, Math.round(battle.bossSpd * 1.24 * 10) / 10);
+      SFX.bossEnrage();
       spawnFloat(`🛡 +${emergencyShield}`, true, 'dmg-shield');
     }
 
@@ -343,21 +347,21 @@ export async function runBossAction(): Promise<void> {
       await showArmorBreak('player', newPStage, sObj);
     }
   } else if (intent.type === 'heal') {
-    SFX.orbArrive(780);
+    SFX.bossHeal();
     battle.bossHp = Math.min(battle.bossMaxHp, battle.bossHp + intent.value);
     spawnFloat(`♥ +${intent.value}`, true, 'dmg-heal');
     notifyHudUpdate();
     await sleep(360);
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'shield') {
-    SFX.craft();
+    SFX.bossShield();
     battle.bossShield += intent.value;
     spawnFloat(`🛡 +${intent.value}`, true, 'dmg-shield');
     notifyHudUpdate();
     await sleep(360);
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'hazard') {
-    SFX.armorBreak();
+    SFX.bossHazard();
     spawnTurnEnemyObstacles(battle.stageId, false);
     if (sObj.zone >= 2) {
       battle.playerSlowTimer = Math.max(battle.playerSlowTimer, 4.0);
@@ -417,10 +421,11 @@ export async function useClassSkill(): Promise<void> {
   battle.skillGauge = 0;
   battle.phase = 'CUTIN';
   notifyHudUpdate();
-  SFX.craft();
 
   const c = save.classId;
   const cls = CLASSES[c];
+  // Charge shimmer as cut-in activates, then full bespoke class ultimate SFX as skill unleashes!
+  SFX.unitSkill('skill');
 
   await playCutIn({
     who: 'hero',
@@ -431,6 +436,7 @@ export async function useClassSkill(): Promise<void> {
     sub: cls.th
   });
   battle.phase = 'PUZZLE';
+  SFX.classSkill(c);
 
   if (c === 'striker') {
     battle.dashRush = true;

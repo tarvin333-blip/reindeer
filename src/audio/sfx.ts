@@ -24,6 +24,9 @@ export function ensureAudio(): void {
   if (audioCtx && audioCtx.state === 'suspended') {
     void audioCtx.resume();
   }
+  if (audioCtx && !sfxPackStarted) {
+    void preloadSfxPack();
+  }
   if (bgmAudio && !save.muted && bgmAudio.paused && currentBgmTrack) {
     void bgmAudio.play().catch(() => {});
   }
@@ -216,19 +219,230 @@ export function tone(
 
 const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
 
+// ===== STUDIO-SYNTHESIZED WAV SFX BUFFER ENGINE (ZERO-LATENCY POLYPHONIC) =====
+export type SfxSampleKey =
+  | 'land_unit'
+  | 'land_crash'
+  | 'land_star'
+  | 'land_ice'
+  | 'land_bomb'
+  | 'land_armor'
+  | 'skill_striker'
+  | 'skill_vanguard'
+  | 'skill_frost'
+  | 'skill_cleric'
+  | 'atk_striker'
+  | 'atk_vanguard'
+  | 'atk_frost'
+  | 'atk_cleric'
+  | 'fx_heal'
+  | 'fx_shield'
+  | 'fx_freeze'
+  | 'fx_gold'
+  | 'fx_crit_buff'
+  | 'fx_skill_charge'
+  | 'fx_burst'
+  | 'boss_enrage'
+  | 'boss_heal'
+  | 'boss_shield'
+  | 'boss_hazard'
+  | 'fx_bomb_defuse';
+
+const ALL_SFX_KEYS: SfxSampleKey[] = [
+  'land_unit', 'land_crash', 'land_star', 'land_ice', 'land_bomb', 'land_armor',
+  'skill_striker', 'skill_vanguard', 'skill_frost', 'skill_cleric',
+  'atk_striker', 'atk_vanguard', 'atk_frost', 'atk_cleric',
+  'fx_heal', 'fx_shield', 'fx_freeze', 'fx_gold', 'fx_crit_buff', 'fx_skill_charge', 'fx_burst',
+  'boss_enrage', 'boss_heal', 'boss_shield', 'boss_hazard', 'fx_bomb_defuse'
+];
+
+const sfxBuffers = new Map<SfxSampleKey, AudioBuffer>();
+const sfxLoading = new Map<SfxSampleKey, Promise<AudioBuffer | null>>();
+let sfxPackStarted = false;
+let lastLandPlayMs = 0;
+
+async function loadSfxBuffer(key: SfxSampleKey): Promise<AudioBuffer | null> {
+  const existing = sfxBuffers.get(key);
+  if (existing) return existing;
+  const inflight = sfxLoading.get(key);
+  if (inflight) return inflight;
+
+  const p = (async () => {
+    try {
+      ensureAudio();
+      if (!audioCtx) return null;
+      const url = `${import.meta.env.BASE_URL}audio/sfx/${key}.wav`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const buf = await audioCtx.decodeAudioData(arr);
+      sfxBuffers.set(key, buf);
+      return buf;
+    } catch {
+      return null;
+    }
+  })();
+
+  sfxLoading.set(key, p);
+  return p;
+}
+
+export function preloadSfxPack(): Promise<void> {
+  sfxPackStarted = true;
+  return Promise.all(ALL_SFX_KEYS.map(k => loadSfxBuffer(k))).then(() => undefined);
+}
+
+function playSfxSample(
+  key: SfxSampleKey,
+  vol = 0.55,
+  rate = 1.0,
+  fallback?: () => void
+): void {
+  if (save.muted) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    if (!sfxPackStarted) {
+      void preloadSfxPack();
+    }
+    const buf = sfxBuffers.get(key);
+    if (!buf) {
+      void loadSfxBuffer(key);
+      if (fallback) fallback();
+      return;
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = Math.max(0.5, Math.min(2.0, rate));
+    const gain = audioCtx.createGain();
+    gain.gain.value = Math.max(0.01, Math.min(1.0, vol));
+    src.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(0);
+  } catch {
+    if (fallback) fallback();
+  }
+}
+
+export type BlockLandKind = 'unit' | 'crash' | 'star_bomb' | 'ice' | 'bomb' | 'armor';
+export type HeroClassKey = 'striker' | 'vanguard' | 'frost' | 'cleric';
+export type UnitSkillKey = 'gold' | 'heal' | 'crit' | 'freeze' | 'shield' | 'skill' | 'burst';
+
 export const SFX = {
   click: () => {
     tone(660, 0.045, 'sine', 0.07, 880);
     tone(1320, 0.03, 'triangle', 0.035, 1560);
   },
   drop: () => {
-    tone(320, 0.085, 'sine', 0.08, 170);
-    noiseBurst(0.06, 0.035, 1400, 'highpass');
+    tone(360, 0.085, 'sine', 0.085, 185);
+    noiseBurst(0.06, 0.04, 1500, 'highpass');
   },
-  land: () => {
-    tone(135, 0.09, 'sine', 0.13, 52); // Deep tactile thump
-    tone(290, 0.045, 'triangle', 0.045, 160);
-    noiseBurst(0.04, 0.04, 900, 'bandpass');
+  land: (kind: BlockLandKind = 'unit', intensity = 0.85) => {
+    // Soft throttle (32ms) so cascading blocks make a crisp rhythmic clack-clack instead of clipping
+    const now = performance.now();
+    if (now - lastLandPlayMs < 32 && kind === 'unit') return;
+    lastLandPlayMs = now;
+
+    const map: Record<BlockLandKind, SfxSampleKey> = {
+      unit: 'land_unit',
+      crash: 'land_crash',
+      star_bomb: 'land_star',
+      ice: 'land_ice',
+      bomb: 'land_bomb',
+      armor: 'land_armor'
+    };
+    const key = map[kind] || 'land_unit';
+    const clamped = Math.max(0.45, Math.min(1.0, intensity));
+    const jitter = 0.94 + Math.random() * 0.12;
+    const vol = (kind === 'unit' ? 0.56 : 0.64) * (0.72 + clamped * 0.28);
+    playSfxSample(key, vol, jitter * (0.94 + clamped * 0.1), () => {
+      // Audible mid-frequency wooden/ceramic thud fallback (clearly heard on phone & laptop speakers)
+      tone(240, 0.085, 'sine', 0.16, 85);
+      tone(520, 0.045, 'triangle', 0.11, 260);
+      noiseBurst(0.04, 0.08, 1200, 'bandpass');
+    });
+  },
+  classSkill: (classId: HeroClassKey) => {
+    const map: Record<HeroClassKey, SfxSampleKey> = {
+      striker: 'skill_striker',
+      vanguard: 'skill_vanguard',
+      frost: 'skill_frost',
+      cleric: 'skill_cleric'
+    };
+    playSfxSample(map[classId] || 'skill_striker', 0.72, 1.0, () => {
+      SFX.craft();
+      SFX.boom();
+    });
+  },
+  classAttack: (classId: HeroClassKey, hitIdx = 1) => {
+    const map: Record<HeroClassKey, SfxSampleKey> = {
+      striker: 'atk_striker',
+      vanguard: 'atk_vanguard',
+      frost: 'atk_frost',
+      cleric: 'atk_cleric'
+    };
+    const pitch = 0.95 + Math.min(hitIdx - 1, 4) * 0.065 + (Math.random() * 0.04 - 0.02);
+    playSfxSample(map[classId] || 'atk_striker', 0.64, pitch, () => {
+      SFX.hit(hitIdx);
+    });
+  },
+  unitSkill: (effect: UnitSkillKey) => {
+    const map: Record<UnitSkillKey, SfxSampleKey> = {
+      gold: 'fx_gold',
+      heal: 'fx_heal',
+      crit: 'fx_crit_buff',
+      freeze: 'fx_freeze',
+      shield: 'fx_shield',
+      skill: 'fx_skill_charge',
+      burst: 'fx_burst'
+    };
+    const key = map[effect];
+    const jitter = 0.97 + Math.random() * 0.06;
+    playSfxSample(key, 0.52, jitter, () => {
+      SFX.orbArrive(780);
+    });
+  },
+  heal: () => {
+    playSfxSample('fx_heal', 0.58, 1.0, () => {
+      tone(587.33, 0.16, 'triangle', 0.09, 880);
+      tone(880, 0.22, 'sine', 0.08, 1174.66, 0.07);
+    });
+  },
+  shield: () => {
+    playSfxSample('fx_shield', 0.58, 1.0, () => {
+      tone(330, 0.14, 'triangle', 0.09, 660);
+      tone(660, 0.22, 'sine', 0.08, 990, 0.05);
+    });
+  },
+  bossEnrage: () => {
+    playSfxSample('boss_enrage', 0.74, 1.0, () => {
+      tone(110, 0.42, 'sawtooth', 0.14, 220);
+      SFX.boom();
+    });
+  },
+  bossHeal: () => {
+    playSfxSample('boss_heal', 0.58, 1.0, () => {
+      tone(311, 0.22, 'triangle', 0.09, 466);
+      tone(466, 0.26, 'sine', 0.08, 622, 0.08);
+    });
+  },
+  bossShield: () => {
+    playSfxSample('boss_shield', 0.62, 1.0, () => {
+      tone(160, 0.2, 'sine', 0.15, 70);
+      tone(320, 0.24, 'triangle', 0.1, 440, 0.04);
+    });
+  },
+  bossHazard: () => {
+    playSfxSample('boss_hazard', 0.62, 1.0, () => {
+      tone(480, 0.28, 'sawtooth', 0.08, 140);
+      noiseBurst(0.22, 0.11, 1800, 'bandpass');
+    });
+  },
+  bombDefuse: () => {
+    playSfxSample('fx_bomb_defuse', 0.60, 1.0, () => {
+      tone(520, 0.16, 'triangle', 0.1, 1280);
+      noiseBurst(0.14, 0.09, 2600, 'highpass', 0.04);
+    });
   },
   orbArrive: (pitch = 680) => {
     tone(pitch, 0.09, 'sine', 0.055, pitch * 1.25);

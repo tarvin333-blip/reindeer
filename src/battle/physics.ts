@@ -548,7 +548,7 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
         pick.cursed = true;
         pick.impactT = 0.85;
         pick.tiltDir = Math.random() < 0.5 ? -1 : 1;
-        SFX.drop();
+        SFX.bossHazard();
         emitTutorialEvent('obstacle_curse');
         continue;
       }
@@ -647,6 +647,7 @@ function hitAdjacentObstacles(
         // Free cursed unit & grant Overcharge!
         neighbor.cursed = false;
         neighbor.overcharged = true;
+        SFX.heal();
         spawnParticles(pt.x, pt.y, '#dfb96e', 12);
         spawnCanvasText(pt.x, pt.y - 6, '✦ +50%', '#ba954a');
       } else if (neighbor.kind === 'enemy') {
@@ -656,11 +657,13 @@ function hitAdjacentObstacles(
           phys.grid[nr][nc] = null;
           if (neighbor.enemyType === 'ice') {
             battle.turnShield += 14;
+            SFX.shield();
             spawnParticles(pt.x, pt.y, '#83a8c2', 14);
             spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#83a8c2', '#50799c', '🛡 +14', 720, 40);
           } else if (neighbor.enemyType === 'bomb') {
             const counterDmg = 45 + battle.playerAtk;
             battle.turnDmg += counterDmg;
+            SFX.bombDefuse();
             spawnParticles(pt.x, pt.y, '#e07b67', 20);
             spawnShockwave(pt.x, pt.y, phys.cellSize * 1.5, '#dfb96e', 4);
             spawnCanvasText(pt.x, pt.y, `💥 +${counterDmg}`, '#b55443');
@@ -669,12 +672,14 @@ function hitAdjacentObstacles(
             save.coins += 18;
             const skAdd = Math.round(16 * CLASSES[save.classId].chargeMult);
             battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
+            SFX.unitSkill('gold');
             spawnParticles(pt.x, pt.y, '#a58fbc', 16);
             spawnCanvasText(pt.x, pt.y, '🪙 +18', '#ba954a');
             spawnFlyOrb(pt.x, pt.y, 'bSkillBarWrap', '#a58fbc', '#745e8c', `⚡ +${skAdd}%`, 790, 50);
           }
         } else {
           // Cracked armor slime!
+          SFX.land('armor', 1.0);
           spawnParticles(pt.x, pt.y, '#b6a7cc', 8);
           spawnCanvasText(pt.x, pt.y, '💢', '#745e8c');
         }
@@ -898,7 +903,8 @@ async function executeOneDetonationWave(): Promise<boolean> {
   let dmg = Math.round(getUnitPower(unit, unitLv) * bondMult * cluster.length * 0.72 * powerMult) + battle.playerAtk;
   let extraSkill = 0;
 
-  // Apply unit's unique RPG skill scaled by cluster size!
+  // Apply unit's unique RPG skill scaled by cluster size (with bespoke SFX per skill!)
+  SFX.unitSkill(unit.effectType);
   const scaleFactor = Math.min(2.6, 0.8 + cluster.length * 0.25);
   switch (unit.effectType) {
     case 'gold': {
@@ -1123,7 +1129,8 @@ export function stepGridAnimations(dt: number): void {
           cell.animVy = 0;
           cell.impactT = Math.max(0.55, speedRatio);
           cell.tiltDir = cell.tiltDir || (Math.random() < 0.5 ? -1 : 1);
-          SFX.land();
+          const landKind = cell.kind === 'enemy' ? (cell.enemyType || 'ice') : cell.kind;
+          SFX.land(landKind, speedRatio);
 
           // Ripple a subtle secondary squash & opposite tilt to the block directly underneath!
           if (r + 1 < ROWS && phys.grid[r + 1][c]) {
