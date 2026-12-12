@@ -377,55 +377,56 @@ export async function playCutIn({
     if (loaded) {
       hasPortraitPng = true;
       portraitImg.src = chosenPath;
+      strip.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.toggle('boss-side', who === 'boss');
+      portraitImg.classList.toggle('pvp-flip', isPvpBoss);
       captionEl?.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.remove('show', 'dir-ltr', 'dir-rtl');
       void portraitImg.offsetWidth;
       portraitImg.classList.add('show', dir > 0 ? 'dir-ltr' : 'dir-rtl');
     } else {
-      portraitImg.classList.remove('show', 'boss-side', 'dir-ltr', 'dir-rtl');
-      captionEl?.classList.remove('boss-side');
+      strip.classList.toggle('boss-side', who === 'boss');
+      portraitImg.classList.remove('show', 'boss-side', 'pvp-flip', 'dir-ltr', 'dir-rtl');
+      captionEl?.classList.toggle('boss-side', who === 'boss');
     }
   }
 
-  if (!hasPortraitPng) {
+  const drawFallbackSprite = () => {
     const tmp = document.createElement('canvas');
     tmp.width = 24;
     tmp.height = 24;
     if (who === 'boss') drawBoss24(tmp, stageObj, abStage, false);
     else drawHero24(tmp, { abStage, swing: isSkill });
+    const boxX = who === 'boss' ? 102 : 4;
     cx.fillStyle = '#43394f';
-    cx.fillRect(102, 2, 74, 70);
+    cx.fillRect(boxX, 2, 74, 70);
     cx.fillStyle = '#9eb2c0';
-    cx.fillRect(104, 4, 70, 66);
-    cx.drawImage(tmp, 103, 1, 72, 72);
+    cx.fillRect(boxX + 2, 4, 70, 66);
+    cx.drawImage(tmp, boxX + 1, 1, 72, 72);
+  };
+
+  if (!hasPortraitPng) {
+    drawFallbackSprite();
   }
 
   ov.classList.remove('active');
   void strip.offsetWidth;
   ov.classList.add('active');
 
-  // Animate speedlines continuously during the 1.55s cut-in!
+  // Animate speedlines continuously during the 2.3s cut-in so text & full-art are easy to read!
   let animFrame = 0;
   const speedTimer = setInterval(() => {
     animFrame++;
     drawSpeedlines(animFrame);
-    if (!hasPortraitPng && who === 'boss') {
-      const tmp = document.createElement('canvas');
-      tmp.width = 24;
-      tmp.height = 24;
-      drawBoss24(tmp, stageObj, abStage, false);
-      cx.fillStyle = '#43394f';
-      cx.fillRect(102, 2, 74, 70);
-      cx.fillStyle = '#9eb2c0';
-      cx.fillRect(104, 4, 70, 66);
-      cx.drawImage(tmp, 103, 1, 72, 72);
+    if (!hasPortraitPng) {
+      drawFallbackSprite();
     }
   }, 45);
 
-  await sleep(1550);
+  await sleep(2300);
   clearInterval(speedTimer);
   ov.classList.remove('active');
-  portraitImg?.classList.remove('show', 'boss-side', 'dir-ltr', 'dir-rtl');
+  strip.classList.remove('boss-side');
+  portraitImg?.classList.remove('show', 'boss-side', 'pvp-flip', 'dir-ltr', 'dir-rtl');
   captionEl?.classList.remove('boss-side');
 }

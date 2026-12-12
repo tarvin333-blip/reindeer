@@ -1438,13 +1438,22 @@ canvas.px {
   transform: translateX(-100%);
 }
 #cutinOverlay.active .cutin-strip {
-  animation: cutinSlide 1.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cutinSlide 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+#cutinOverlay.active .cutin-strip.boss-side {
+  animation: cutinSlideRTL 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @keyframes cutinSlide {
   0% { transform: translateX(-100%); }
-  14% { transform: translateX(0); }
-  84% { transform: translateX(0); }
+  10% { transform: translateX(0); }
+  88% { transform: translateX(0); }
   100% { transform: translateX(100%); }
+}
+@keyframes cutinSlideRTL {
+  0% { transform: translateX(100%); }
+  10% { transform: translateX(0); }
+  88% { transform: translateX(0); }
+  100% { transform: translateX(-100%); }
 }
 #cutinCanvas {
   width: 100%;
@@ -1467,12 +1476,12 @@ canvas.px {
 }
 .cutin-portrait-img.show {
   display: block;
-  animation: cutinHeroPop 1.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cutinHeroPop 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @keyframes cutinHeroPop {
-  0% { transform: translateX(-44px) scale(0.86); opacity: 0; }
-  16% { transform: translateX(0) scale(1.04); opacity: 1; }
-  82% { transform: translateX(10px) scale(1.0); opacity: 1; }
+  0% { transform: translateX(-44px) scale(0.88); opacity: 0; }
+  10% { transform: translateX(0) scale(1.03); opacity: 1; }
+  88% { transform: translateX(12px) scale(1.01); opacity: 1; }
   100% { transform: translateX(36px) scale(0.95); opacity: 0; }
 }
 .cutin-caption {
@@ -2279,24 +2288,42 @@ canvas.px {
   z-index: 4;
 }
 
-/* ===== DIRECTIONAL FULL-ART CUT-IN MOTION (LTR / RTL) ===== */
+/* ===== DIRECTIONAL FULL-ART CUT-IN MOTION (LTR / RTL + PVP FLIP) ===== */
 .cutin-portrait-img.show.dir-ltr {
-  animation: cutinGlideLTR 1.48s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  animation: cutinGlideLTR 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
 }
 .cutin-portrait-img.show.dir-rtl {
-  animation: cutinGlideRTL 1.48s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  animation: cutinGlideRTL 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+.cutin-portrait-img.show.pvp-flip.dir-ltr {
+  animation: cutinGlideLTRFlip 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+.cutin-portrait-img.show.pvp-flip.dir-rtl {
+  animation: cutinGlideRTLFlip 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
 }
 @keyframes cutinGlideLTR {
   0%   { transform: translateX(-48px) scale(0.9); opacity: 0; }
-  16%  { transform: translateX(-6px) scale(1.03); opacity: 1; }
-  84%  { transform: translateX(18px) scale(1.01); opacity: 1; }
+  10%  { transform: translateX(-6px) scale(1.03); opacity: 1; }
+  88%  { transform: translateX(16px) scale(1.01); opacity: 1; }
   100% { transform: translateX(46px) scale(0.96); opacity: 0; }
 }
 @keyframes cutinGlideRTL {
   0%   { transform: translateX(48px) scale(0.9); opacity: 0; }
-  16%  { transform: translateX(6px) scale(1.03); opacity: 1; }
-  84%  { transform: translateX(-18px) scale(1.01); opacity: 1; }
+  10%  { transform: translateX(6px) scale(1.03); opacity: 1; }
+  88%  { transform: translateX(-16px) scale(1.01); opacity: 1; }
   100% { transform: translateX(-46px) scale(0.96); opacity: 0; }
+}
+@keyframes cutinGlideLTRFlip {
+  0%   { transform: translateX(-48px) scaleX(-0.9) scaleY(0.9); opacity: 0; }
+  10%  { transform: translateX(-6px) scaleX(-1.03) scaleY(1.03); opacity: 1; }
+  88%  { transform: translateX(16px) scaleX(-1.01) scaleY(1.01); opacity: 1; }
+  100% { transform: translateX(46px) scaleX(-0.96) scaleY(0.96); opacity: 0; }
+}
+@keyframes cutinGlideRTLFlip {
+  0%   { transform: translateX(48px) scaleX(-0.9) scaleY(0.9); opacity: 0; }
+  10%  { transform: translateX(6px) scaleX(-1.03) scaleY(1.03); opacity: 1; }
+  88%  { transform: translateX(-16px) scaleX(-1.01) scaleY(1.01); opacity: 1; }
+  100% { transform: translateX(-46px) scaleX(-0.96) scaleY(0.96); opacity: 0; }
 }
 
 /* ===== ENLARGED WORLD MAP BOSS FULL-ART & LORE CARD ===== */
