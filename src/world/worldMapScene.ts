@@ -124,9 +124,10 @@ export function renderWorldMapCard(): void {
         </div>`
       : '';
 
-  const bossArtSrc = st.artId ? `${import.meta.env.BASE_URL}assets/bosses/boss_${st.artId}.png` : '';
-  const artHtml = bossArtSrc
-    ? `<img src="${bossArtSrc}" class="wm-boss-art-img" alt="${st.boss}" />`
+  const bossArtBase = st.artId ? `${import.meta.env.BASE_URL}assets/bosses/boss_${st.artId}.png` : '';
+  const bossStandSrc = st.artId ? `${import.meta.env.BASE_URL}assets/bosses/boss_${st.artId}_stand.png` : '';
+  const artHtml = bossStandSrc
+    ? `<img src="${bossStandSrc}" onerror="this.onerror=null;this.src='${bossArtBase}'" class="wm-boss-art-img" alt="${st.boss}" />`
     : `<canvas id="wmEnemyCanvas" class="px wm-enemy-canvas" width="24" height="24"></canvas>`;
   card.innerHTML = `
     <div class="wm-pill-row">${nodeButtons}</div>
@@ -154,7 +155,7 @@ export function renderWorldMapCard(): void {
     </button>
   `;
 
-  if (!bossArtSrc) {
+  if (!bossStandSrc) {
     drawBoss24(document.getElementById('wmEnemyCanvas') as HTMLCanvasElement | null, st, 0, false);
   }
   hydrateAllIcons();

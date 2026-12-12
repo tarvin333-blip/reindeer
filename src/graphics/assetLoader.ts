@@ -48,8 +48,8 @@ export function getUnitAssetPath(unitId: string): string {
   return `${import.meta.env.BASE_URL}assets/units/${unitId}.png`;
 }
 
-export function getCutInAssetPath(theme: string, abStage = 0): string {
-  const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}` : '';
+export function getCutInAssetPath(theme: string, abStage = 0, isAttack = false): string {
+  const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}${isAttack ? '_atk' : ''}` : '';
   return `${import.meta.env.BASE_URL}assets/cutins/${theme}${suffix}.png`;
 }
 
@@ -57,11 +57,25 @@ export function getCutInAssetPath(theme: string, abStage = 0): string {
  * Full-Art path for an enemy stage.
  * Bosses use assets/bosses/boss_{artId}.png; regular enemies look for optional
  * drop-in art at assets/enemies/{type}.png (falls back to pixel sprite if missing).
+ * For Armor-Break stages (abStage >= 1):
+ *   - Hurt / Armor-Break hit: _s{N}.png
+ *   - Attacking while damaged: _s{N}_atk.png
  */
-export function getBossCutInAssetPath(stage: { artId?: number; type: string }, abStage = 0): string {
-  const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}` : '';
+export function getBossCutInAssetPath(
+  stage: { artId?: number; type: string },
+  abStage = 0,
+  isAttack = false
+): string {
+  const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}${isAttack ? '_atk' : ''}` : '';
   if (stage.artId) {
     return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}${suffix}.png`;
   }
   return `${import.meta.env.BASE_URL}assets/enemies/${stage.type}${suffix}.png`;
+}
+
+export function getBossStandAssetPath(stage: { artId?: number; type: string }): string {
+  if (stage.artId) {
+    return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}_stand.png`;
+  }
+  return `${import.meta.env.BASE_URL}assets/enemies/${stage.type}_stand.png`;
 }

@@ -338,24 +338,32 @@ export async function playCutIn({
   const captionEl = strip.querySelector('.cutin-caption') as HTMLElement | null;
   const heroKey = ['striker', 'vanguard', 'frost', 'cleric'].includes(theme) ? theme : save.classId;
   const isPvpBoss = who === 'boss' && stageObj?.id === 900 && ['striker', 'vanguard', 'frost', 'cleric'].includes(theme);
-  const stagePath = isPvpBoss
-    ? getCutInAssetPath(theme, abStage)
-    : who === 'boss' && stageObj
-      ? getBossCutInAssetPath(stageObj, abStage)
-      : getCutInAssetPath(heroKey, abStage);
-  const basePath = isPvpBoss
-    ? getCutInAssetPath(theme, 0)
-    : who === 'boss' && stageObj
-      ? getBossCutInAssetPath(stageObj, 0)
-      : getCutInAssetPath(heroKey, 0);
+
+  // Ordered fallback chain:
+  // If attacking while damaged (isSkill && abStage >= 1): _sN_atk.png -> _sN.png -> base.png
+  // If taking armor-break hit (!isSkill && abStage >= 1): _sN.png -> base.png
+  const candidatePaths: string[] = [];
+  const resolvePath = (st: number, atk: boolean) =>
+    isPvpBoss
+      ? getCutInAssetPath(theme, st, atk)
+      : who === 'boss' && stageObj
+        ? getBossCutInAssetPath(stageObj, st, atk)
+        : getCutInAssetPath(heroKey, st, atk);
+
+  if (abStage >= 1 && isSkill) candidatePaths.push(resolvePath(abStage, true));
+  if (abStage >= 1) candidatePaths.push(resolvePath(abStage, false));
+  candidatePaths.push(resolvePath(0, false));
 
   let hasPortraitPng = false;
   if (portraitImg) {
-    let chosenPath = stagePath;
-    let loaded = getLoadedSprite(stagePath) || (await preloadSprite(stagePath));
-    if (!loaded && stagePath !== basePath) {
-      chosenPath = basePath;
-      loaded = getLoadedSprite(basePath) || (await preloadSprite(basePath));
+    let chosenPath = candidatePaths[candidatePaths.length - 1];
+    let loaded: HTMLImageElement | null = null;
+    for (const p of candidatePaths) {
+      loaded = getLoadedSprite(p) || (await preloadSprite(p));
+      if (loaded) {
+        chosenPath = p;
+        break;
+      }
     }
     if (loaded) {
       hasPortraitPng = true;
