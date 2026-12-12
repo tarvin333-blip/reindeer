@@ -1453,7 +1453,8 @@ canvas.px {
 }
 .cutin-portrait-img {
   position: absolute;
-  right: -14px;
+  left: -12px;
+  right: auto;
   top: -66px;
   height: 244px;
   width: auto;
@@ -1461,7 +1462,7 @@ canvas.px {
   pointer-events: none;
   display: none;
   z-index: 3;
-  filter: drop-shadow(-4px 5px 0 rgba(54, 45, 66, 0.85)) drop-shadow(0 0 12px rgba(242, 207, 114, 0.45));
+  filter: drop-shadow(4px 5px 0 rgba(54, 45, 66, 0.85)) drop-shadow(0 0 12px rgba(242, 207, 114, 0.45));
   transform-origin: center center;
 }
 .cutin-portrait-img.show {
@@ -1476,7 +1477,8 @@ canvas.px {
 }
 .cutin-caption {
   position: absolute;
-  left: 10px;
+  right: 10px;
+  left: auto;
   bottom: 10px;
   background-color: rgba(242, 234, 220, 0.95);
   border: 3px solid var(--ink);
@@ -2024,12 +2026,13 @@ canvas.px {
   filter: drop-shadow(-2px 2px 0 rgba(54, 45, 66, 0.72));
 }
 .cutin-portrait-img.boss-side {
-  right: auto;
-  left: -14px;
+  left: auto;
+  right: -12px;
+  filter: drop-shadow(-4px 5px 0 rgba(54, 45, 66, 0.85)) drop-shadow(0 0 12px rgba(242, 207, 114, 0.45));
 }
 .cutin-caption.boss-side {
-  left: auto;
-  right: 10px;
+  right: auto;
+  left: 10px;
 }
 
 /* ARCADE PRE-BATTLE READY... FIGHT! INTRO & RICH VICTORY SUMMARY */
