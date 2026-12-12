@@ -159,9 +159,21 @@ function getRecruitCost(baseCost: number): number {
   return Math.round(baseCost * getTavernRecruitDiscountMult(tavLv));
 }
 
+function getUnitRequiredTavernLv(u: { rarity: string; unlockCost: number }): number {
+  if (u.rarity === 'epic') return u.unlockCost > 420 ? 5 : 4;
+  if (u.rarity === 'rare') return u.unlockCost > 240 ? 3 : 2;
+  return 1;
+}
+
 export function unlockUnit(unitId: string): void {
   const u = getUnitById(unitId);
   if (save.unlockedUnits.includes(unitId)) return;
+  const tavLv = save.facilities.tavern || 0;
+  const reqLv = getUnitRequiredTavernLv(u);
+  if (tavLv < reqLv) {
+    showToast(`🔒 ต้องอัปเกรดบาร์เรนเดียร์เป็น LV.${reqLv} ก่อน!`);
+    return;
+  }
   const cost = getRecruitCost(u.unlockCost);
   if (save.coins < cost) {
     showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
@@ -172,7 +184,7 @@ export function unlockUnit(unitId: string): void {
   save.unitLevels[unitId] = 1;
   SFX.craft();
   persistSave();
-  showToast(`รับสมัคร ${u.name} เข้าทีมแล้ว!`);
+  showToast(`✨ เผยโฉมและรับสมัคร ${u.name} เข้าทีมแล้ว!`);
   renderLobby();
 }
 
@@ -388,10 +400,53 @@ export function renderLobby(): void {
   const lv = Math.min(MAX_FACILITY_LV, save.facilities[fid] || 0);
   drawerTitle.textContent = lv > 0 ? `${f.name} (LV.${lv}/${MAX_FACILITY_LV})` : `🔒 ${f.name}`;
 
-  // If facility is LOCKED (lv === 0), show unlock panel!
+  const npcInfo: Record<string, { name: string; role: string; img: string; line: string }> = {
+    cabin: {
+      name: 'ผู้เฒ่าเรนเดียร์',
+      role: 'ผู้นำเผ่ากวาง',
+      img: `${import.meta.env.BASE_URL}assets/npcs/cabin.png`,
+      line: 'จัดยูนิตสีเดียวกันลงทีม 5 ตัว จะช่วยให้ลูกแก้ว (!) ระเบิดคอมโบได้แรงขึ้นมหาศาลเลยนะ!'
+    },
+    forge: {
+      name: 'ช่างตีเหล็กเหมันต์',
+      role: 'ช่างตีอาวุธประจำหมู่บ้าน',
+      img: `${import.meta.env.BASE_URL}assets/npcs/forge.png`,
+      line: lv >= 2 ? 'เตาหลอมอัปเกรดแล้ว! มาตีอาวุธระดับแรร์หรืออัปเลเวลยูนิตให้แกร่งสุดๆ เลย!' : 'ยินดีต้อนรับสู่โรงตีเหล็ก! อัปเกรดร้านเพื่อปลดล็อกแบบแปลนลับระดับสูงนะ!'
+    },
+    shop: {
+      name: 'แม่ค้าร้านไอเทมเรนเดียร์',
+      role: 'เจ้าของร้านโกโก้ & โพชั่น',
+      img: `${import.meta.env.BASE_URL}assets/npcs/shop.png`,
+      line: lv >= 2 ? 'มีของแรร์เข้าใหม่เพียบเลย! ซื้อโกโก้อุ่นหรือน้ำยาเร่ง ATB พกไว้สู้บอสสิ~' : 'โกโก้อุ่นๆ ไหมคะ? อัปเกรดร้านค้าเพื่อปลดล็อกไอเทมลับและส่วนลดทั้งร้านนะ!'
+    },
+    tavern: {
+      name: 'บาร์เทนเดอร์เรนเดียร์',
+      role: 'เจ้าของบาร์เรนเดียร์',
+      img: `${import.meta.env.BASE_URL}assets/npcs/tavern.png`,
+      line: 'แวะรับเควสหาเงินฟรี อัปเกรดบาร์เพื่อเผยโฉมยูนิตลับ หรือมอบของขวัญสานสัมพันธ์ได้เลยจ้า ♥'
+    }
+  };
+  const npc = npcInfo[fid];
+
+  // If facility is LOCKED (lv === 0), show mystery NPC silhouette + unlock panel!
   if (lv === 0) {
     const canBuy = save.coins >= f.unlockCost;
-    drawerHeaderBar.innerHTML = '';
+    drawerHeaderBar.innerHTML = npc
+      ? `
+        <div class="shop-rpg-stage theme-${fid}">
+          <div class="shop-rpg-npc-col">
+            <img src="${npc.img}" class="shop-rpg-npc-img locked-sil" alt="???" />
+          </div>
+          <div class="shop-rpg-info-col">
+            <div class="shop-rpg-toprow">
+              <span class="shop-rpg-nameplate">🔒 ??? (เจ้าของร้าน)</span>
+              <span class="shop-currency-row">🪙 ${save.coins}G &nbsp;💎 ${save.gems}</span>
+            </div>
+            <div class="shop-rpg-bubble">"สร้าง <b>${f.name}</b> เพื่อปลดล็อกร้านค้าและพบเจ้าของร้านประจำหมู่บ้าน!"</div>
+          </div>
+        </div>
+      `
+      : '';
     drawerBody.innerHTML = `
       <div class="px-inset" style="padding:12px; text-align:center; display:flex; flex-direction:column; gap:8px;">
         <div style="font-size:13px; font-weight:700; color:var(--berry-d);">ยังไม่ได้สร้าง ${f.name}</div>
@@ -406,72 +461,48 @@ export function renderLobby(): void {
     return;
   }
 
-  // Facility Upgrade Strip (LV.1 -> LV.8 with distinct perks every level!)
+  // Build Upgrade Strip HTML
+  let upgradeBarHtml = '';
   if (lv < MAX_FACILITY_LV) {
     const upCost = f.upgradeCosts[lv - 1];
     const canUp = save.coins >= upCost;
-    drawerHeaderBar.innerHTML = `
-      <div class="fac-upgrade-strip">
+    upgradeBarHtml = `
+      <div class="shop-rpg-upgrade-bar">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:9.5px; font-weight:700; color:var(--sage-d);">LV.${lv}: ${f.levelPerks[lv - 1]}</div>
-          <div style="font-size:9.5px; color:var(--ink-muted);">ถัดไป LV.${lv + 1}: ${f.levelPerks[lv]}</div>
+          <div style="font-size:9px; font-weight:700; color:#f2cf72;">LV.${lv}: ${f.levelPerks[lv - 1]}</div>
+          <div style="font-size:8.5px; color:#dcd0e8;">ถัดไป LV.${lv + 1}: ${f.levelPerks[lv]}</div>
         </div>
-        <button class="px-btn btn-gold" style="font-size:9.5px; padding:4px 7px; flex-shrink:0;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
+        <button class="px-btn btn-gold" style="font-size:9px; padding:4px 6px; flex-shrink:0;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
           อัป LV.${lv + 1} (${upCost}G)
         </button>
       </div>
     `;
   } else {
-    drawerHeaderBar.innerHTML = `
-      <div class="fac-upgrade-strip">
-        <span style="font-size:10px; font-weight:700; color:var(--sage-d);">👑 ระดับสูงสุด (LV.${MAX_FACILITY_LV}): ${f.levelPerks[MAX_FACILITY_LV - 1]}</span>
+    upgradeBarHtml = `
+      <div class="shop-rpg-upgrade-bar">
+        <span style="font-size:9.5px; font-weight:700; color:#f2cf72;">👑 ระดับสูงสุด LV.${MAX_FACILITY_LV}: ${f.levelPerks[MAX_FACILITY_LV - 1]}</span>
       </div>
     `;
   }
 
-  // Render facility-specific content inside drawerBody
-  const npcInfo: Record<string, { name: string; role: string; img: string; line: string }> = {
-    cabin: {
-      name: 'ผู้เฒ่าเรนเดียร์',
-      role: 'ผู้นำเผ่ากวาง',
-      img: `${import.meta.env.BASE_URL}assets/npcs/cabin.png`,
-      line: 'จัดยูนิตสีเดียวกันลงทีม 5 ตัว จะช่วยให้ลูกแก้ว (!) ระเบิดคอมโบได้แรงขึ้นมหาศาลเลยนะ!'
-    },
-    forge: {
-      name: 'ช่างตีเหล็กเหมันต์',
-      role: 'ช่างตีอาวุธประจำหมู่บ้าน',
-      img: `${import.meta.env.BASE_URL}assets/npcs/forge.png`,
-      line: lv >= 2 ? 'เตาหลอม LV.2 พร้อมแล้ว! มาตีอาวุธระดับ Epic หรืออัปเลเวลยูนิตให้แกร่งสุดๆ เลย!' : 'ยินดีต้อนรับสู่โรงตีเหล็ก! อัปเกรดโรงตีเหล็กเป็น LV.2 เพื่อปลดล็อกอาวุธระดับ Epic นะ!'
-    },
-    shop: {
-      name: 'แม่ค้าร้านไอเทมเรนเดียร์',
-      role: 'เจ้าของร้านโกโก้ & โพชั่น',
-      img: `${import.meta.env.BASE_URL}assets/npcs/shop.png`,
-      line: lv >= 2 ? 'มีของแรร์เข้าใหม่เพียบเลย! ซื้อโกโก้อุ่นหรือน้ำยาเร่ง ATB พกไว้สู้บอสสิ~' : 'โกโก้อุ่นๆ ไหมคะ? ช่วยเพิ่มเกราะ + เกจสกิลตั้งแต่เริ่มด่านเลยนะ!'
-    },
-    tavern: {
-      name: 'บาร์เทนเดอร์เรนเดียร์',
-      role: 'เจ้าของบาร์เรนเดียร์',
-      img: `${import.meta.env.BASE_URL}assets/npcs/tavern.png`,
-      line: 'แวะรับเควสหาเงินฟรี หรือมอบของขวัญสานสัมพันธ์เพิ่มพลังถาวรให้ยูนิตในทีมได้ตลอดเลยจ้า ♥'
-    }
-  };
-  const npc = npcInfo[fid];
   if (npc) {
-    drawerHeaderBar.innerHTML += `
-      <div class="npc-talk-card">
-        <div class="npc-portrait-box">
-          <img src="${npc.img}" class="npc-portrait-img" alt="${npc.name}" />
+    drawerHeaderBar.innerHTML = `
+      <div class="shop-rpg-stage theme-${fid}">
+        <div class="shop-rpg-npc-col">
+          <img src="${npc.img}" class="shop-rpg-npc-img" alt="${npc.name}" />
         </div>
-        <div style="flex:1; min-width:0; font-size:10px; line-height:1.4;">
-          <div style="display:flex; align-items:center; gap:5px; margin-bottom:2px;">
-            <b style="color:var(--berry-d); font-size:11px;">${npc.name}</b>
-            <span style="font-size:8.5px; color:var(--ink-muted);">• ${npc.role}</span>
+        <div class="shop-rpg-info-col">
+          <div class="shop-rpg-toprow">
+            <span class="shop-rpg-nameplate">${npc.name}</span>
+            <span class="shop-currency-row">🪙 ${save.coins}G &nbsp;💎 ${save.gems}</span>
           </div>
-          <span>"${npc.line}"</span>
+          <div class="shop-rpg-bubble">"${npc.line}"</div>
+          ${upgradeBarHtml}
         </div>
       </div>
     `;
+  } else {
+    drawerHeaderBar.innerHTML = upgradeBarHtml;
   }
 
   if (fid === 'cabin') {
@@ -662,20 +693,36 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
 
   if (isGear) {
     const craftables = Object.values(ITEMS).filter(it => it.cost);
-    const epicIds = new Set(['head_antler', 'outfit_yukata', 'wpn_krampaxe']);
+    const reqForgeLv = (id: string) =>
+      id === 'wpn_krampaxe' ? 3 : id === 'head_antler' || id === 'outfit_yukata' ? 2 : 1;
     container.innerHTML = subTabs + `<div style="display:flex; flex-direction:column; gap:6px;">` + craftables.map(it => {
       const owned = save.inventory.includes(it.id);
-      const lockedByLv = epicIds.has(it.id) && forgeLv < 2;
+      const reqLv = reqForgeLv(it.id);
+      const lockedByLv = forgeLv < reqLv;
       const cost = it.cost!;
       const canAfford = !lockedByLv && save.coins >= cost.coins && save.gems >= cost.gems;
-      return `<div class="list-card" style="${lockedByLv ? 'opacity:0.72;' : ''}">
+      if (lockedByLv) {
+        return `<div class="list-card mystery-card">
+          <div class="px-surface mystery-icon-frame" style="padding:3px;">
+            <canvas id="crIco_${it.id}" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas>
+            <span class="mystery-q-badge">?</span>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:11.5px; font-weight:700; color:var(--ink-muted);">??? (แบบแปลนลับ • ${shortSlot[it.slot]})</div>
+            <div style="font-size:9.5px; color:var(--ink-muted);">อุปกรณ์ระดับแรร์จะเผยโฉมเมื่ออัปเกรดเตาหลอม!</div>
+            <div style="font-size:10px; font-weight:700; color:var(--berry-d);">🔒 ต้องอัปโรงตีเหล็ก LV.${reqLv} เพื่อปลดล็อก</div>
+          </div>
+          <button class="px-btn" style="font-size:9.5px; padding:5px 7px;" disabled>🔒 LV.${reqLv}</button>
+        </div>`;
+      }
+      return `<div class="list-card">
         <div class="px-surface" style="padding:3px; background-color:var(--stage-slate);">
           <canvas id="crIco_${it.id}" class="px ic-16-2x" width="16" height="16"></canvas>
         </div>
         <div style="flex:1; min-width:0;">
           <div style="font-size:11.5px; font-weight:700;">${it.name} <span style="font-size:9.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
           <div style="font-size:9.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} SPD+${it.spd || 0}</div>
-          <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${lockedByLv ? '🔒 ต้องอัปร้านตีอาวุธ LV.2' : `${cost.coins} เหรียญ • ${cost.gems} เพชร`}</div>
+          <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${cost.coins} เหรียญ • ${cost.gems} เพชร</div>
         </div>
         ${owned
           ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">OWNED</span>`
@@ -744,14 +791,28 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
         const alreadyQueued = item.type === 'buff' && save.activeBuffs.includes(item.id);
         const finalCost = Math.round(item.costCoins * discMult);
         const canBuy = !locked && !alreadyQueued && save.coins >= finalCost;
-        return `<div class="list-card" style="${locked ? 'opacity:0.72;' : ''}">
+        if (locked) {
+          return `<div class="list-card mystery-card">
+            <div class="px-surface mystery-icon-frame" style="padding:4px;">
+              <canvas class="px ic-12-2x mystery-silhouette" data-icon="${item.type === 'buff' ? 'potion' : 'gem'}" width="12" height="12"></canvas>
+              <span class="mystery-q-badge">?</span>
+            </div>
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:11.5px; font-weight:700; color:var(--ink-muted);">??? (ไอเทมลับระดับแรร์)</div>
+              <div style="font-size:9.5px; color:var(--ink-muted);">สินค้าพิเศษจะเผยโฉมเมื่ออัปเกรดร้านค้า!</div>
+              <div style="font-size:10px; font-weight:700; color:var(--berry-d);">🔒 ต้องอัปร้านค้า LV.${item.minShopLv} เพื่อเปิดขาย</div>
+            </div>
+            <button class="px-btn" style="font-size:9.5px; padding:5px 7px;" disabled>🔒 LV.${item.minShopLv}</button>
+          </div>`;
+        }
+        return `<div class="list-card">
           <div class="px-surface" style="padding:4px; background-color:var(--stage-slate);">
             <canvas class="px ic-12-2x" data-icon="${item.type === 'buff' ? 'potion' : 'gem'}" width="12" height="12"></canvas>
           </div>
           <div style="flex:1; min-width:0;">
             <div style="font-size:11.5px; font-weight:700;">${item.name}</div>
             <div style="font-size:9.5px; color:var(--ink-muted);">${item.desc}</div>
-            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${locked ? `🔒 ต้องอัปร้านค้า LV.${item.minShopLv}` : `${finalCost} เหรียญ${discPct > 0 ? ` (ปกติ ${item.costCoins})` : ''}`}</div>
+            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${finalCost} เหรียญ${discPct > 0 ? ` (ปกติ ${item.costCoins})` : ''}</div>
           </div>
           ${alreadyQueued
             ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">READY</span>`
@@ -926,24 +987,42 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     return;
   }
 
-  // Default Tab: Recruit locked units
-  const discountTxt = tavernLv >= 3 ? 'ลดค่ารับสมัคร 20%!' : tavernLv === 2 ? 'ลดค่ารับสมัคร 10%!' : 'รับสมัครยูนิตใหม่เข้าทีม';
-  const unowned = UNITS.filter(u => !save.unlockedUnits.includes(u.id));
+  // Default Tab: Recruit locked units (mystery silhouettes until Tavern reaches required LV!)
+  const discPct = Math.round((1 - getTavernRecruitDiscountMult(tavernLv)) * 100);
+  const discountTxt = discPct > 0 ? `ลดค่ารับสมัคร ${discPct}%!` : 'รับสมัครยูนิตใหม่เข้าทีม';
+  const unowned = UNITS.filter(u => !save.unlockedUnits.includes(u.id)).sort(
+    (a, b) => getUnitRequiredTavernLv(a) - getUnitRequiredTavernLv(b) || a.unlockCost - b.unlockCost
+  );
 
   container.innerHTML =
     subTabs +
     `
     <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
-      <span><b>บาร์เรนเดียร์:</b> ${discountTxt}</span>
+      <span><b>บาร์เรนเดียร์ LV.${tavernLv}:</b> ${discountTxt}</span>
       <span style="color:var(--lav-d); font-weight:700;">(${save.unlockedUnits.length}/20 ตัว)</span>
     </div>
     <div style="display:flex; flex-direction:column; gap:5px;">
       ${unowned.length === 0
         ? `<div class="px-inset" style="padding:12px; text-align:center; font-size:11px; font-weight:700; color:var(--sage-d);">★ รับสมัครยูนิตครบทั้ง 20 ชนิดแล้ว!</div>`
         : unowned.map(u => {
+            const reqLv = getUnitRequiredTavernLv(u);
+            const locked = tavernLv < reqLv;
             const cost = getRecruitCost(u.unlockCost);
-            const canBuy = save.coins >= cost;
+            const canBuy = !locked && save.coins >= cost;
             const rarityCol = u.rarity === 'epic' ? 'var(--lav-d)' : u.rarity === 'rare' ? 'var(--frost-d)' : 'var(--ink-muted)';
+            if (locked) {
+              return `<div class="list-card mystery-card" style="padding:5px 7px;">
+                <div class="px-surface mystery-icon-frame" style="padding:2px;">
+                  <canvas id="tavU_${u.id}" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas>
+                  <span class="mystery-q-badge">?</span>
+                </div>
+                <div style="flex:1; min-width:0;">
+                  <div style="font-size:11px; font-weight:700; color:var(--ink-muted);">??? (ยูนิตปริศนา) <span class="px-font" style="font-size:6px; color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
+                  <div style="font-size:9.5px; color:var(--berry-d); font-weight:700;">🔒 อัปเกรดบาร์เป็น LV.${reqLv} เพื่อปลดล็อกและเผยโฉม!</div>
+                </div>
+                <button class="px-btn" style="font-size:9px; padding:5px 7px; flex-shrink:0;" disabled>🔒 LV.${reqLv}</button>
+              </div>`;
+            }
             return `<div class="list-card" style="padding:5px 7px;">
               <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
                 <canvas id="tavU_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
