@@ -2244,3 +2244,84 @@ canvas.px {
   filter: drop-shadow(-2px 2px 0 rgba(54, 45, 66, 0.7));
   pointer-events: none;
 }
+
+/* ===== ZERO-STRETCH ASPECT STAGE BOXES & CRISP WORLD MAP HTML BADGES ===== */
+.camp-viewport,
+.wm-viewport {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #667594 0%, #43394f 100%);
+  position: relative;
+  overflow: hidden;
+}
+.aspect-stage-box {
+  position: relative;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(67, 57, 79, 0.55);
+}
+.aspect-stage-box > canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.camp-labels-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.camp-label-tag {
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: 'Chakra Petch', sans-serif;
+  border: 1.5px solid #43394f;
+  white-space: nowrap;
+}
+.wm-labels-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.wm-map-badge {
+  position: absolute;
+  transform: translate(-50%, 4px);
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  padding: 2px 5px;
+  color: #f8f2e6;
+  background-color: rgba(67, 57, 79, 0.9);
+  border: 1.5px solid #e6d8c3;
+  box-shadow: 0 2px 0 rgba(42, 34, 52, 0.65);
+  white-space: nowrap;
+  transition: transform 0.12s ease;
+}
+.wm-map-badge.boss {
+  font-size: 10px;
+  padding: 2px 6px;
+  background-color: rgba(156, 77, 84, 0.95);
+  border-color: #ffe380;
+  color: #fff6d6;
+}
+.wm-map-badge.cleared {
+  border-color: #a9c9b7;
+}
+.wm-map-badge.locked {
+  background-color: rgba(67, 57, 79, 0.68);
+  border-color: rgba(180, 190, 204, 0.6);
+  color: #cfd8e3;
+  font-size: 8.5px;
+  padding: 1px 4px;
+}
+.wm-map-badge.active {
+  background-color: #dfb96e;
+  color: #3d3347;
+  border-color: #43394f;
+  transform: translate(-50%, 2px) scale(1.12);
+  z-index: 4;
+}

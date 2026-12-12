@@ -186,8 +186,10 @@
       </div>
 
       <div id="campViewport" class="camp-viewport">
-        <canvas id="campCanvas" class="px" width="215" height="264"></canvas>
-        <div id="campLabelsLayer" class="camp-labels-layer"></div>
+        <div id="campStageBox" class="aspect-stage-box">
+          <canvas id="campCanvas" class="px" width="480" height="640"></canvas>
+          <div id="campLabelsLayer" class="camp-labels-layer"></div>
+        </div>
         <div id="campPromptBar" class="camp-prompt-bar"></div>
       </div>
 
@@ -258,8 +260,11 @@
         </div>
       </div>
 
-      <div class="wm-viewport">
-        <canvas id="worldMapCanvas" class="px" width="215" height="192"></canvas>
+      <div id="wmViewport" class="wm-viewport">
+        <div id="wmStageBox" class="aspect-stage-box">
+          <canvas id="worldMapCanvas" class="px" width="640" height="480"></canvas>
+          <div id="wmLabelsLayer" class="wm-labels-layer"></div>
+        </div>
       </div>
 
       <div id="wmStageCard" class="px-panel wm-stage-card"></div>

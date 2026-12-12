@@ -23,8 +23,8 @@ export interface ShopConsumableDef {
   type: 'buff' | 'gem';
 }
 
-export const CAMP_W = 215;
-export const CAMP_H = 264;
+export const CAMP_W = 240;
+export const CAMP_H = 320;
 
 export const FACILITIES: Record<FacilityId, FacilityDef> = {
   gate: {
@@ -32,14 +32,14 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     name: 'ประตูสู่แผนที่',
     en: 'WORLD GATE',
     desc: 'ออกเดินทางสู่ด่านต่างๆ เพื่อฟาร์มเหรียญ เพชร และ XP',
-    x: 107,
-    y: 26,
-    doorX: 107,
-    doorY: 58,
+    x: 120,
+    y: 72,
+    doorX: 120,
+    doorY: 102,
     unlockCost: 0,
     upgradeCosts: [150, 300],
     levelPerks: [
-      'เปิดเส้นทางด่าน 1–4',
+      'เปิดเส้นทางด่าน 1–15',
       'รางวัลเหรียญจากด่าน +15%',
       'รางวัลเหรียญจากด่าน +30%'
     ]
@@ -49,10 +49,10 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     name: 'กระท่อมของเรา',
     en: 'MY CABIN',
     desc: 'แต่งตัว 3 ช่อง, ปรับทรงผม/ชื่อ และจัดทีมยูนิต 5 ช่อง',
-    x: 44,
-    y: 86,
-    doorX: 44,
-    doorY: 118,
+    x: 50,
+    y: 112,
+    doorX: 68,
+    doorY: 146,
     unlockCost: 0,
     upgradeCosts: [110, 220],
     levelPerks: [
@@ -66,10 +66,10 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     name: 'ร้านตีอาวุธ',
     en: 'FORGE',
     desc: 'คราฟต์อุปกรณ์พาสเทล และอัปเกรดเลเวลยูนิตด้วยเงิน',
-    x: 170,
-    y: 86,
-    doorX: 170,
-    doorY: 118,
+    x: 187,
+    y: 112,
+    doorX: 168,
+    doorY: 146,
     unlockCost: 60,
     upgradeCosts: [140, 260],
     levelPerks: [
@@ -83,10 +83,10 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     name: 'ร้านค้าไอเทม',
     en: 'ITEM SHOP',
     desc: 'ซื้อบัฟโกโก้อุ่น น้ำยาเร่ง ATB และแลกเพชรด้วยเหรียญ',
-    x: 46,
-    y: 194,
-    doorX: 46,
-    doorY: 176,
+    x: 50,
+    y: 230,
+    doorX: 70,
+    doorY: 266,
     unlockCost: 80,
     upgradeCosts: [160, 280],
     levelPerks: [
@@ -100,10 +100,10 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     name: 'บาร์เรนเดียร์',
     en: 'TAVERN',
     desc: 'รับสมัครยูนิตใหม่จาก 20 ชนิด & เตรียมสานสัมพันธ์/เควสบาร์',
-    x: 168,
-    y: 194,
+    x: 190,
+    y: 227,
     doorX: 168,
-    doorY: 176,
+    doorY: 264,
     unlockCost: 100,
     upgradeCosts: [180, 320],
     levelPerks: [
