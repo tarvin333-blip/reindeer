@@ -27,11 +27,13 @@ import {
   MAX_UNIT_LV,
   UNITS
 } from '../data/units';
-import { campState, registerCampCallbacks, walkToFacility } from '../camp/campScene';
+import { startPvpBattle } from '../battle/battleController';
+import { campState, getCampVisitorById, registerCampCallbacks, walkToFacility } from '../camp/campScene';
 import { drawBoss24, getUnitSprite16 } from '../graphics/bossAndUnitRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
+import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { openWorldMap } from '../world/worldMapScene';
 import { segBar } from './charCreateScreen';
@@ -236,10 +238,108 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
   }
 }
 
+let activeVisitor: PvpHeroProfile | null = null;
+
+function renderVisitorModal(p: PvpHeroProfile): void {
+  const modal = document.getElementById('visitorModal');
+  const body = document.getElementById('visitorModalBody');
+  if (!modal || !body) return;
+  const cls = CLASSES[p.classId] || CLASSES.striker;
+  const friends = save.friends || [];
+  const isFriend = friends.includes(p.id);
+  const deckList = getProfileDeck(p)
+    .map(uid => `${getUnitById(uid).name} (LV.${p.deckLevels?.[uid] || 1})`)
+    .join(' • ');
+
+  body.innerHTML = `
+    <div style="display:flex; align-items:center; gap:10px; text-align:left;">
+      <div class="px-surface" style="padding:4px; background-color:var(--stage-slate);">
+        <canvas id="visitorHeroCanvas" class="px sp-24-3x" width="24" height="24"></canvas>
+      </div>
+      <div style="flex:1; min-width:0;">
+        <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+          <span style="font-size:13px; font-weight:700; color:var(--ink);">${p.name}</span>
+          ${isFriend ? '<span class="pvp-tag-me">♥ เพื่อน</span>' : ''}
+          ${p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}
+        </div>
+        <div style="font-size:10.5px; color:var(--berry-d); font-weight:700;">LV.${p.level} ${cls.en} — ${cls.th}</div>
+        <div style="font-size:10px; color:var(--gold-d); font-weight:700;">🏆 ELO ${p.rating} • พลัง ${p.powerScore}</div>
+      </div>
+    </div>
+    <div class="px-inset" style="padding:7px 9px; font-size:10.5px; text-align:left; line-height:1.5;">
+      <div><b>สเตตัส:</b> HP ${p.stats.maxHp} • ATK ${p.stats.atk} • DEF ${p.stats.def} • MAG ${p.stats.mag} • SPD ${p.stats.spd}</div>
+      <div style="margin-top:3px;"><b>สถิติ PvP:</b> ชนะ ${p.wins} / แพ้ ${p.losses} • ดาวสะสม ★${p.starsTotal}</div>
+      <div style="margin-top:3px; color:var(--ink-muted);"><b>🎴 เด็คยูนิต:</b> ${deckList}</div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="px-btn ${isFriend ? 'btn-sage' : 'btn-gold'}" style="flex:1; font-size:11px; padding:7px 6px;" onclick="toggleVisitorFriend('${p.id}')">
+        ${isFriend ? '💚 เป็นเพื่อนแล้ว (เลิก)' : '🤝 เพิ่มเพื่อน'}
+      </button>
+      <button class="px-btn btn-berry" style="flex:1; font-size:11px; padding:7px 6px;" onclick="challengeVisitorPvp('${p.id}')">
+        ⚔️ ท้าดวล PvP
+      </button>
+    </div>
+  `;
+
+  drawHero24(document.getElementById('visitorHeroCanvas') as HTMLCanvasElement | null, {
+    raceId: p.raceId,
+    classId: p.classId,
+    hairColor: p.hairColor,
+    hairStyle: p.hairStyle,
+    trimColor: p.trimColor,
+    equipped: p.equipped,
+    abStage: 0
+  });
+  modal.classList.add('open');
+}
+
+export function openVisitorModal(profileId: string): void {
+  const p = getCampVisitorById(profileId);
+  if (!p) return;
+  SFX.click();
+  activeVisitor = p;
+  renderVisitorModal(p);
+}
+
+export function closeVisitorModal(): void {
+  SFX.click();
+  activeVisitor = null;
+  document.getElementById('visitorModal')?.classList.remove('open');
+}
+
+export function toggleVisitorFriend(profileId: string): void {
+  const p = activeVisitor?.id === profileId ? activeVisitor : getCampVisitorById(profileId);
+  if (!p) return;
+  if (!Array.isArray(save.friends)) save.friends = [];
+  const idx = save.friends.indexOf(profileId);
+  if (idx >= 0) {
+    save.friends.splice(idx, 1);
+    SFX.click();
+    showToast(`ลบ ${p.name} ออกจากรายชื่อเพื่อนแล้ว`);
+  } else {
+    save.friends.push(profileId);
+    SFX.win();
+    showToast(`🤝 เพิ่ม ${p.name} เป็นเพื่อนในหมู่บ้านแล้ว!`);
+  }
+  persistSave();
+  renderVisitorModal(p);
+}
+
+export function challengeVisitorPvp(profileId: string): void {
+  const p = activeVisitor?.id === profileId ? activeVisitor : getCampVisitorById(profileId);
+  if (!p) return;
+  closeVisitorModal();
+  startPvpBattle(p);
+}
+
 export function initCampDrawerBridge(): void {
   registerCampCallbacks(
     id => openFacilityDrawer(id),
-    nearId => renderCampPrompt(nearId)
+    nearId => renderCampPrompt(nearId),
+    profile => {
+      activeVisitor = profile;
+      renderVisitorModal(profile);
+    }
   );
 }
 

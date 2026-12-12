@@ -43,6 +43,7 @@ export interface SaveState {
   pvpLosses?: number;
   pvpStreak?: number;
   seenHints?: string[]; // contextual obstacle & upgrade hints
+  friends?: string[]; // friended player/rival IDs met in Camp Village
 }
 
 export interface CharCreateDraft {

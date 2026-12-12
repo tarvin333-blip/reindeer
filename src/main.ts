@@ -35,9 +35,11 @@ import { initCampInputs, tickAndRenderCamp } from './camp/campScene';
 import {
   assignUnitToDeck,
   buyShopItem,
+  challengeVisitorPvp,
   claimTavernQuest,
   closeBondModal,
   closeFacilityDrawer,
+  closeVisitorModal,
   craftItem,
   equipItem,
   giveBondGift,
@@ -45,6 +47,7 @@ import {
   initLobbyDragAndDrop,
   onInvPointerDown,
   openFacilityDrawer,
+  openVisitorModal,
   renderLobby,
   selectDeckSlot,
   selectInv,
@@ -53,11 +56,13 @@ import {
   setCraftSubTab,
   setInvFilter,
   setTavernSubTab,
+  toggleVisitorFriend,
   unlockOrUpgradeFacility,
   unlockUnit,
   upgradeUnit,
   walkToFacility
 } from './ui/lobbyScreen';
+import { advancePrologue, skipPrologue } from './ui/prologueScreen';
 import {
   nextGuidedStep,
   skipGuidedTutorial,
@@ -101,6 +106,8 @@ Object.assign(window, {
   replayIntro,
   continueGame,
   startNewGameFlow,
+  advancePrologue,
+  skipPrologue,
   openRecustomize,
   ccGoBack,
   goClassSelect,
@@ -111,6 +118,10 @@ Object.assign(window, {
   confirmClassAndEnterLobby,
   openFacilityDrawer,
   closeFacilityDrawer,
+  openVisitorModal,
+  closeVisitorModal,
+  toggleVisitorFriend,
+  challengeVisitorPvp,
   setCabinSubTab,
   setCraftSubTab,
   setTavernSubTab,

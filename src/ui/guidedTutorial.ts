@@ -91,6 +91,11 @@ function renderGuidedModal(): void {
   }
 
   const st = activeSteps[activeIdx];
+  const elderAv = document.getElementById('gtElderAvatar');
+  if (elderAv) {
+    const showElder = activeKey === 'class' || activeKey === 'camp' || (st.speaker || '').includes('ผู้เฒ่า');
+    elderAv.style.display = showElder ? 'block' : 'none';
+  }
   if (spk) {
     spk.textContent = st.speaker || '';
     spk.style.display = st.speaker ? 'block' : 'none';

@@ -9,12 +9,25 @@ import {
 } from '../data/campFacilities';
 import { getLoadedSprite } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
+import { pvpState, syncHallOfFame } from '../online/pvpService';
+import { ensurePlayerPvpId, type PvpHeroProfile } from '../online/pvpTypes';
 import { save, uiFlags } from '../state/saveStore';
 
 interface Footprint {
   x: number;
   y: number;
   age: number;
+}
+
+interface CampVisitor {
+  profile: PvpHeroProfile;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  pauseTimer: number;
+  facingLeft: boolean;
+  walking: boolean;
 }
 
 const CAMP_BG_PATH = `${import.meta.env.BASE_URL}assets/maps/camp_bg.png`;
@@ -47,15 +60,93 @@ export const campState = {
   keys: new Set<string>()
 };
 
+let campVisitors: CampVisitor[] = [];
+let visitorSyncRequested = false;
+let visitorSourceSig = '';
+
 let onOpenFacility: ((id: FacilityId) => void) | null = null;
 let onProximityChange: ((id: FacilityId | null) => void) | null = null;
+let onInspectVisitor: ((profile: PvpHeroProfile) => void) | null = null;
 
 export function registerCampCallbacks(
   openCb: (id: FacilityId) => void,
-  proxCb: (id: FacilityId | null) => void
+  proxCb: (id: FacilityId | null) => void,
+  visitorCb?: (profile: PvpHeroProfile) => void
 ): void {
   onOpenFacility = openCb;
   onProximityChange = proxCb;
+  if (visitorCb) onInspectVisitor = visitorCb;
+}
+
+export function getCampVisitorById(profileId: string): PvpHeroProfile | null {
+  const hit = campVisitors.find(v => v.profile.id === profileId);
+  if (hit) return hit.profile;
+  return pvpState.profiles.find(p => p.id === profileId) || null;
+}
+
+function pickVisitorSpot(): { x: number; y: number } {
+  // Walkable snowy plaza spots around campfire & shops
+  const zones: [number, number, number, number][] = [
+    [68, 172, 136, 212],
+    [42, 198, 148, 224],
+    [82, 158, 114, 158],
+    [82, 158, 226, 274]
+  ];
+  const [x0, x1, y0, y1] = zones[Math.floor(Math.random() * zones.length)];
+  return {
+    x: x0 + Math.random() * (x1 - x0),
+    y: y0 + Math.random() * (y1 - y0)
+  };
+}
+
+function ensureCampVisitors(): void {
+  if (!visitorSyncRequested) {
+    visitorSyncRequested = true;
+    void syncHallOfFame(false);
+  }
+  const myId = ensurePlayerPvpId();
+  const pool = pvpState.profiles.filter(p => p.id !== myId);
+  if (pool.length === 0) return;
+
+  // Prefer real online players + friends first, then fill up to 5 strolling heroes!
+  const friends = new Set(save.friends || []);
+  const prioritized = [...pool].sort((a, b) => {
+    const scoreA = (friends.has(a.id) ? 4 : 0) + (a.isBot ? 0 : 2);
+    const scoreB = (friends.has(b.id) ? 4 : 0) + (b.isBot ? 0 : 2);
+    return scoreB - scoreA || b.rating - a.rating;
+  });
+  const chosen = prioritized.slice(0, 5);
+  const sig = chosen.map(p => `${p.id}:${p.rating}`).join(',');
+  if (sig === visitorSourceSig && campVisitors.length > 0) return;
+  visitorSourceSig = sig;
+
+  const existingById = new Map(campVisitors.map(v => [v.profile.id, v]));
+  campVisitors = chosen.map((profile, idx) => {
+    const prev = existingById.get(profile.id);
+    if (prev) {
+      prev.profile = profile;
+      return prev;
+    }
+    const startSpots: [number, number][] = [
+      [74, 166],
+      [164, 174],
+      [96, 224],
+      [148, 218],
+      [120, 146]
+    ];
+    const [sx, sy] = startSpots[idx % startSpots.length];
+    const nxt = pickVisitorSpot();
+    return {
+      profile,
+      x: sx,
+      y: sy,
+      tx: nxt.x,
+      ty: nxt.y,
+      pauseTimer: 0.8 + Math.random() * 2.4,
+      facingLeft: idx % 2 === 1,
+      walking: false
+    };
+  });
 }
 
 export function walkToFacility(id: FacilityId, autoOpen = true): void {
@@ -99,7 +190,16 @@ export function initCampInputs(): void {
     const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * CAMP_W;
     const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * CAMP_H;
 
-    // Check if user tapped directly on any building footprint
+    // 1) Check if user tapped any wandering hero in the village!
+    for (const v of campVisitors) {
+      if (Math.hypot(cx - v.x, cy - (v.y - 4)) <= 16) {
+        SFX.click();
+        if (onInspectVisitor) onInspectVisitor(v.profile);
+        return;
+      }
+    }
+
+    // 2) Check if user tapped directly on any building footprint
     for (const f of FACILITY_LIST) {
       if (Math.abs(cx - f.x) <= 34 && Math.abs(cy - f.y) <= 30) {
         walkToFacility(f.id, true);
@@ -107,7 +207,7 @@ export function initCampInputs(): void {
       }
     }
 
-    // Otherwise walk smoothly to tapped snow spot
+    // 3) Otherwise walk smoothly to tapped snow spot
     campState.targetX = Math.max(18, Math.min(CAMP_W - 18, cx));
     campState.targetY = Math.max(76, Math.min(CAMP_H - 22, cy));
     campState.walking = true;
@@ -314,26 +414,97 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
 
   // Village NPCs (all Reindeer Tribe with antlers!)
   drawCampNpcs(c, tSec);
-  syncCampDomLabels();
 
-  // Walkable Player Reindeer Hero
-  const walkBob = campState.walking ? Math.floor(tSec * 9) % 2 === 1 : Math.floor(tSec * 2.2) % 2 === 1;
-  drawHero24(campHeroTmp, { abStage: 0, bob: walkBob });
-
-  c.save();
-  const hx = Math.round(campState.px);
-  const hy = Math.round(campState.py - 14);
-  // Crisp pixel ground shadow under hero
-  c.fillStyle = 'rgba(54, 45, 66, 0.34)';
-  c.fillRect(hx - 6, hy + 21, 12, 3);
-  if (campState.facingLeft) {
-    c.translate(hx, hy);
-    c.scale(-1, 1);
-    c.drawImage(campHeroTmp, -12, 0, 24, 24);
-  } else {
-    c.drawImage(campHeroTmp, hx - 12, hy, 24, 24);
+  // Strolling Other Heroes from PvP Server / Rivals (interactive!)
+  ensureCampVisitors();
+  for (const v of campVisitors) {
+    if (v.pauseTimer > 0) {
+      v.pauseTimer -= dt;
+      v.walking = false;
+      if (v.pauseTimer <= 0) {
+        const nxt = pickVisitorSpot();
+        v.tx = nxt.x;
+        v.ty = nxt.y;
+      }
+    } else {
+      const dx = v.tx - v.x;
+      const dy = v.ty - v.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2) {
+        v.x = v.tx;
+        v.y = v.ty;
+        v.walking = false;
+        v.pauseTimer = 1.6 + Math.random() * 2.8;
+      } else {
+        const vSpd = 24;
+        v.x += (dx / dist) * Math.min(dist, vSpd * dt);
+        v.y += (dy / dist) * Math.min(dist, vSpd * dt);
+        v.walking = true;
+        if (dx < -0.15) v.facingLeft = true;
+        else if (dx > 0.15) v.facingLeft = false;
+      }
+    }
   }
-  c.restore();
+
+  // Draw all strolling visitors + player hero sorted by Y for true 2D depth!
+  const drawQueue: Array<{ y: number; draw: () => void }> = [];
+  for (const v of campVisitors) {
+    drawQueue.push({
+      y: v.y,
+      draw: () => {
+        const vBob = v.walking ? Math.floor(tSec * 7 + v.x) % 2 === 1 : Math.floor(tSec * 2 + v.y) % 2 === 1;
+        drawHero24(campHeroTmp, {
+          raceId: v.profile.raceId,
+          classId: v.profile.classId,
+          hairColor: v.profile.hairColor,
+          hairStyle: v.profile.hairStyle,
+          trimColor: v.profile.trimColor,
+          equipped: v.profile.equipped,
+          abStage: 0,
+          bob: vBob
+        });
+        c.save();
+        const vx = Math.round(v.x);
+        const vy = Math.round(v.y - 14);
+        c.fillStyle = 'rgba(54, 45, 66, 0.30)';
+        c.fillRect(vx - 5, vy + 21, 10, 2);
+        if (v.facingLeft) {
+          c.translate(vx, vy);
+          c.scale(-1, 1);
+          c.drawImage(campHeroTmp, -12, 0, 24, 24);
+        } else {
+          c.drawImage(campHeroTmp, vx - 12, vy, 24, 24);
+        }
+        c.restore();
+      }
+    });
+  }
+
+  drawQueue.push({
+    y: campState.py,
+    draw: () => {
+      const walkBob = campState.walking ? Math.floor(tSec * 9) % 2 === 1 : Math.floor(tSec * 2.2) % 2 === 1;
+      drawHero24(campHeroTmp, { abStage: 0, bob: walkBob });
+      c.save();
+      const hx = Math.round(campState.px);
+      const hy = Math.round(campState.py - 14);
+      c.fillStyle = 'rgba(54, 45, 66, 0.34)';
+      c.fillRect(hx - 6, hy + 21, 12, 3);
+      if (campState.facingLeft) {
+        c.translate(hx, hy);
+        c.scale(-1, 1);
+        c.drawImage(campHeroTmp, -12, 0, 24, 24);
+      } else {
+        c.drawImage(campHeroTmp, hx - 12, hy, 24, 24);
+      }
+      c.restore();
+    }
+  });
+
+  drawQueue.sort((a, b) => a.y - b.y);
+  drawQueue.forEach(item => item.draw());
+
+  syncCampDomLabels();
 
   // Gently falling pixel snow overlay
   for (const s of campSnow) {
@@ -350,24 +521,55 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
 }
 
 let lastCampLabelsSig = '';
+let visitorTagSyncAccum = 0;
 function syncCampDomLabels(): void {
   const layer = document.getElementById('campLabelsLayer');
   if (!layer) return;
+  const friendsKey = (save.friends || []).join(',');
   const sig =
     (campState.nearFacility || '') +
     '|' +
-    FACILITY_LIST.map(f => `${f.id}:${save.facilities[f.id] || 0}`).join(',');
-  if (sig === lastCampLabelsSig) return;
-  lastCampLabelsSig = sig;
+    FACILITY_LIST.map(f => `${f.id}:${save.facilities[f.id] || 0}`).join(',') +
+    '|' +
+    campVisitors.map(v => v.profile.id).join(',') +
+    '|' +
+    friendsKey;
 
-  layer.innerHTML = FACILITY_LIST.map(f => {
-    const lv = save.facilities[f.id] || 0;
-    const isNear = campState.nearFacility === f.id;
-    const label = lv > 0 ? `${f.name} LV.${lv}` : `🔒 ${f.name} (${f.unlockCost}G)`;
-    const leftPct = ((f.x / CAMP_W) * 100).toFixed(2);
-    const topPct = (((f.y + 24) / CAMP_H) * 100).toFixed(2);
-    return `<button class="camp-label-tag ${isNear ? 'near' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="walkToFacility('${f.id}', true)">${label}</button>`;
-  }).join('');
+  if (sig !== lastCampLabelsSig) {
+    lastCampLabelsSig = sig;
+    const friends = new Set(save.friends || []);
+    const facHtml = FACILITY_LIST.map(f => {
+      const lv = save.facilities[f.id] || 0;
+      const isNear = campState.nearFacility === f.id;
+      const label = lv > 0 ? `${f.name} LV.${lv}` : `🔒 ${f.name} (${f.unlockCost}G)`;
+      const leftPct = ((f.x / CAMP_W) * 100).toFixed(2);
+      const topPct = (((f.y + 24) / CAMP_H) * 100).toFixed(2);
+      return `<button class="camp-label-tag ${isNear ? 'near' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="walkToFacility('${f.id}', true)">${label}</button>`;
+    }).join('');
+
+    const visHtml = campVisitors.map((v, idx) => {
+      const isFriend = friends.has(v.profile.id);
+      const leftPct = ((v.x / CAMP_W) * 100).toFixed(2);
+      const topPct = (((v.y - 18) / CAMP_H) * 100).toFixed(2);
+      const shortName = v.profile.name.slice(0, 9);
+      return `<button id="visTag_${idx}" class="camp-visitor-tag ${isFriend ? 'friend' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="openVisitorModal('${v.profile.id}')">${isFriend ? '♥ ' : ''}${shortName}</button>`;
+    }).join('');
+
+    layer.innerHTML = facHtml + visHtml;
+    return;
+  }
+
+  // Smoothly update floating visitor name tag positions at ~20fps without recreating DOM!
+  visitorTagSyncAccum++;
+  if (visitorTagSyncAccum % 3 === 0) {
+    campVisitors.forEach((v, idx) => {
+      const el = document.getElementById(`visTag_${idx}`);
+      if (el) {
+        el.style.left = `${((v.x / CAMP_W) * 100).toFixed(2)}%`;
+        el.style.top = `${(((v.y - 18) / CAMP_H) * 100).toFixed(2)}%`;
+      }
+    });
+  }
 }
 
 function drawMiniNpc(

@@ -3,6 +3,7 @@ import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES } from '../data/racesAndClasses';
 import { drawFFEmblem, introState } from '../graphics/panoramaIntro';
 import { save, setCcDraft, uiFlags } from '../state/saveStore';
+import { startPrologueIntro } from './prologueScreen';
 import { showScreen, updateSoundIcons } from './screenManager';
 
 export function renderTitleScreen(): void {
@@ -74,5 +75,7 @@ export function startNewGameFlow(): void {
     trimColor: TRIM_COLORS[0],
     classId: 'striker'
   });
-  showScreen('classSelectScreen');
+  startPrologueIntro(() => {
+    showScreen('classSelectScreen');
+  });
 }
