@@ -116,7 +116,7 @@ export function buildLocalPlayerProfile(): PvpHeroProfile {
  * Each of the 4 classes has its own distinct AI fighting style!
  */
 export function pvpProfileToStageDef(opp: PvpHeroProfile): StageDef {
-  const scaledHp = Math.max(950, Math.round(opp.stats.maxHp * 4.4 + opp.deckPower * 2.1 + opp.level * 55));
+  const scaledHp = Math.max(1350, Math.round(opp.stats.maxHp * 6.0 + opp.deckPower * 2.8 + opp.level * 75));
   const baseAtk = Math.max(16, Math.round(opp.stats.atk * 0.52 + opp.stats.mag * 0.25 + opp.level * 1.2));
   const atbSpeed = Math.min(15.2, Math.max(8.4, 7.6 + opp.stats.spd * 0.28 + opp.level * 0.14));
   const zone = Math.min(5, Math.max(1, Math.ceil(opp.level / 3)));
