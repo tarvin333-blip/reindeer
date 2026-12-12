@@ -143,6 +143,7 @@ export async function runPlayerAction(): Promise<void> {
   const liveCritChance = Math.min(92, battle.playerCrit + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
 
   let anyCrit = false;
+  let triggeredEnrageThisTurn = false;
   let rem = baseTotal;
   for (let h = 1; h <= hits; h++) {
     const isFinisher = h === hits;
@@ -152,7 +153,11 @@ export async function runPlayerAction(): Promise<void> {
     const isCrit = Math.random() * 100 < (isFinisher ? liveCritChance + 10 : liveCritChance);
     if (isCrit) anyCrit = true;
     const isHeavy = isCrit || (isFinisher && hits >= 2);
-    const finalDmg = isCrit ? Math.round(rawHit * battle.playerCritMult) : rawHit;
+    const critApplied = isCrit ? Math.round(rawHit * battle.playerCritMult) : rawHit;
+    // Apply Enemy Defense (zone/boss armor + 22% extra toughness during Final 30% Enrage!)
+    const baseDefPct = Math.min(0.42, (sObj.zone - 1) * 0.065 + (sObj.isBoss ? 0.1 : 0.04));
+    const enrageDefPct = battle.bossEnraged ? 0.22 : 0;
+    const finalDmg = Math.max(8, Math.round(critApplied * (1 - baseDefPct) * (1 - enrageDefPct)));
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
@@ -200,7 +205,21 @@ export async function runPlayerAction(): Promise<void> {
       spawnStageSplatter('boss', 1);
     }
 
-    battle.bossHp = Math.max(0, battle.bossHp - leftDmg);
+    // Last Stand / 30% Enrage Gate: prevents instant 1-hit evaporation past 30% HP!
+    const enrageFloor = Math.round(battle.bossMaxHp * 0.3);
+    const wasAboveEnrage = !battle.bossEnraged && battle.bossHp > enrageFloor;
+    let nextHp = Math.max(0, battle.bossHp - leftDmg);
+    if (wasAboveEnrage && nextHp <= enrageFloor) {
+      nextHp = Math.max(1, enrageFloor);
+      battle.bossEnraged = true;
+      triggeredEnrageThisTurn = true;
+      const emergencyShield = Math.round(battle.bossMaxHp * (sObj.isBoss ? 0.2 : 0.14));
+      battle.bossShield += emergencyShield;
+      battle.bossSpd = Math.min(18, Math.round(battle.bossSpd * 1.24 * 10) / 10);
+      spawnFloat(`🛡 +${emergencyShield}`, true, 'dmg-shield');
+    }
+
+    battle.bossHp = nextHp;
     notifyHudUpdate();
     await sleep(isCrit ? 420 : isHeavy ? 310 : 210);
 
@@ -210,7 +229,7 @@ export async function runPlayerAction(): Promise<void> {
     await sleep(isHeavy ? 320 : 210);
     if (bWrap) bWrap.className = 'fighter-slot';
 
-    if (battle.bossHp <= 0) break;
+    if (battle.bossHp <= 0 || triggeredEnrageThisTurn) break;
   }
 
   // Reset Hero turn accumulators after unleashing

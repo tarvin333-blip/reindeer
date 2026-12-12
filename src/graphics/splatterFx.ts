@@ -307,7 +307,12 @@ export async function playCutIn({
   titleEl.textContent = title;
   subEl.textContent = sub;
 
-  // Draw crisp dynamic anime speedlines on #cutinCanvas behind the over-frame portrait!
+  // Direction of impact & motion:
+  // Hero Attack / Boss Hurt  -> +1 (Left to Right)
+  // Hero Hurt   / Boss Attack -> -1 (Right to Left)
+  const dir = (who === 'hero') === isSkill ? 1 : -1;
+
+  // Draw crisp dynamic anime speedlines on #cutinCanvas flowing strictly in `dir`!
   const drawSpeedlines = (frame: number) => {
     cx.fillStyle = bgD;
     cx.fillRect(0, 0, 180, 74);
@@ -319,7 +324,8 @@ export async function playCutIn({
     for (let i = 0; i < 22; i++) {
       const sy = (i * 13 + 2) % 70;
       const sw = 28 + ((i * 19) % 68);
-      const sx = ((i * 37 + frame * (14 + (i % 5) * 4)) % 240) - 60;
+      const raw = (i * 37 + dir * frame * (14 + (i % 5) * 4)) % 240;
+      const sx = ((raw + 240) % 240) - 60;
       cx.fillRect(sx, sy, sw, i % 3 === 0 ? 3 : 2);
     }
     // Bright energy streak lines
@@ -327,7 +333,8 @@ export async function playCutIn({
     for (let i = 0; i < 8; i++) {
       const sy = (i * 19 + 5) % 68;
       const sw = 18 + ((i * 23) % 44);
-      const sx = ((i * 53 + frame * 22) % 240) - 50;
+      const raw = (i * 53 + dir * frame * 22) % 240;
+      const sx = ((raw + 240) % 240) - 50;
       cx.fillRect(sx, sy, sw, 1);
     }
   };
@@ -370,11 +377,11 @@ export async function playCutIn({
       portraitImg.src = chosenPath;
       portraitImg.classList.toggle('boss-side', who === 'boss');
       captionEl?.classList.toggle('boss-side', who === 'boss');
-      portraitImg.classList.remove('show');
+      portraitImg.classList.remove('show', 'dir-ltr', 'dir-rtl');
       void portraitImg.offsetWidth;
-      portraitImg.classList.add('show');
+      portraitImg.classList.add('show', dir > 0 ? 'dir-ltr' : 'dir-rtl');
     } else {
-      portraitImg.classList.remove('show', 'boss-side');
+      portraitImg.classList.remove('show', 'boss-side', 'dir-ltr', 'dir-rtl');
       captionEl?.classList.remove('boss-side');
     }
   }
@@ -417,6 +424,6 @@ export async function playCutIn({
   await sleep(1550);
   clearInterval(speedTimer);
   ov.classList.remove('active');
-  portraitImg?.classList.remove('show', 'boss-side');
+  portraitImg?.classList.remove('show', 'boss-side', 'dir-ltr', 'dir-rtl');
   captionEl?.classList.remove('boss-side');
 }

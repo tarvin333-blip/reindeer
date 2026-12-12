@@ -96,6 +96,8 @@ export const battle = {
   bossMaxHp: 240,
   bossHp: 240,
   bossAtk: 14,
+  bossDef: 0,
+  bossEnraged: false,
   bossSpd: 8.2,
   bossAtb: 0,
   bossShield: 0,
@@ -144,7 +146,15 @@ export const phys = {
   canvasTexts: [] as CanvasText[]
 };
 
-export type TutorialEvent = 'start' | 'drop' | 'detonate' | 'skill_ready';
+export type TutorialEvent =
+  | 'start'
+  | 'drop'
+  | 'fuse'
+  | 'detonate'
+  | 'skill_ready'
+  | 'obstacle_bomb'
+  | 'obstacle_armor'
+  | 'obstacle_curse';
 
 let hudUpdater: (() => void) | null = null;
 let actionTrigger: (() => void) | null = null;
@@ -185,13 +195,14 @@ export function resizeBattleCanvas(): void {
   canvas.width = phys.cw;
   canvas.height = phys.ch;
 
-  // Reserve a small header strip at top for the hovering piece preview
-  const topPreviewH = 38;
-  const availH = Math.max(160, phys.ch - topPreviewH - 6);
+  // Reserve a full 1x cellSize strip at top so hovering preview piece matches landed block size 1:1!
   const availW = phys.cw - 12;
-  phys.cellSize = Math.max(22, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+  const availH = Math.max(180, phys.ch - 12);
+  phys.cellSize = Math.max(22, Math.floor(Math.min(availW / COLS, availH / (ROWS + 1.15))));
+  const topPreviewH = phys.cellSize + 6;
+  const gridH = phys.cellSize * ROWS;
   phys.gridX = Math.floor((phys.cw - phys.cellSize * COLS) / 2);
-  phys.gridY = Math.floor(topPreviewH + (availH - phys.cellSize * ROWS) / 2);
+  phys.gridY = Math.floor(topPreviewH + Math.max(0, (phys.ch - topPreviewH - gridH) / 2));
 }
 
 export function resetGrid(): void {
@@ -538,6 +549,7 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
         pick.impactT = 0.85;
         pick.tiltDir = Math.random() < 0.5 ? -1 : 1;
         SFX.drop();
+        emitTutorialEvent('obstacle_curse');
         continue;
       }
     }
@@ -572,6 +584,10 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
       impactT: 0,
       tiltDir: Math.random() < 0.5 ? -1 : 1
     };
+    if (!isOpening) {
+      if (enemyType === 'bomb') emitTutorialEvent('obstacle_bomb');
+      else if (enemyType === 'armor') emitTutorialEvent('obstacle_armor');
+    }
   }
 }
 
@@ -1046,6 +1062,8 @@ export async function dropPieceInColumn(col: number): Promise<void> {
       }
       const u = getUnitById(getDeckUnitId(joined.slotIdx));
       const sparkCol = COLOR_GROUP_STYLE[getUnitColorGroup(u)].sparkle;
+      SFX.fuse(mult, joined.isPower);
+      emitTutorialEvent('fuse');
       spawnParticles(cx, cy, joined.isPower ? '#dfb96e' : sparkCol, joined.isPower ? 18 : 11);
       if (joined.isPower) {
         spawnShockwave(cx, cy, phys.cellSize * 1.5, '#dfb96e', 4);
@@ -1213,13 +1231,12 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 2) Hovering drop piece preview at top of selected column (gentle sway + bob!)
+  // 2) Hovering drop piece preview at top of selected column — EXACT 1:1 size (cs) matching landed blocks!
   if (battle.phase === 'PUZZLE') {
     const hc = Math.max(0, Math.min(COLS - 1, phys.hoverCol));
     const pxX = gx + hc * cs;
-    const pyY = Math.max(2, gy - cs - 2) + Math.sin(tSec * 4.5) * 1.5;
-    const previewSz = Math.min(cs, 34);
-    const pxCenterOffset = Math.floor((cs - previewSz) / 2);
+    const pyY = Math.max(2, gy - cs - 3) + Math.sin(tSec * 4.5) * 1.5;
+    const previewSz = cs;
 
     const dropR = getDropRow(hc);
     if (dropR >= 0) {
@@ -1228,17 +1245,17 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     }
 
     ctx.save();
-    const hcx = pxX + pxCenterOffset + previewSz / 2;
+    const hcx = pxX + previewSz / 2;
     const hcy = pyY + previewSz / 2;
     ctx.translate(hcx, hcy);
-    ctx.rotate(Math.sin(tSec * 3.2) * 0.045);
+    ctx.rotate(Math.sin(tSec * 3.2) * 0.04);
     ctx.translate(-hcx, -hcy);
     if (phys.curPiece.kind === 'crash') {
-      drawCrashOrbTile(ctx, pxX + pxCenterOffset, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx), tSec);
+      drawCrashOrbTile(ctx, pxX, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx), tSec);
     } else if (phys.curPiece.kind === 'star_bomb') {
-      drawStarBombTile(ctx, pxX + pxCenterOffset, pyY, previewSz, tSec);
+      drawStarBombTile(ctx, pxX, pyY, previewSz, tSec);
     } else {
-      drawGridUnitTile(ctx, pxX + pxCenterOffset, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx));
+      drawGridUnitTile(ctx, pxX, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx));
     }
     ctx.restore();
   }

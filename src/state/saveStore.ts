@@ -42,6 +42,7 @@ export interface SaveState {
   pvpWins?: number;
   pvpLosses?: number;
   pvpStreak?: number;
+  seenHints?: string[]; // contextual obstacle & upgrade hints
 }
 
 export interface CharCreateDraft {

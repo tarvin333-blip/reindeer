@@ -2325,3 +2325,83 @@ canvas.px {
   transform: translate(-50%, 2px) scale(1.12);
   z-index: 4;
 }
+
+/* ===== DIRECTIONAL FULL-ART CUT-IN MOTION (LTR / RTL) ===== */
+.cutin-portrait-img.show.dir-ltr {
+  animation: cutinGlideLTR 1.48s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+.cutin-portrait-img.show.dir-rtl {
+  animation: cutinGlideRTL 1.48s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+@keyframes cutinGlideLTR {
+  0%   { transform: translateX(-48px) scale(0.9); opacity: 0; }
+  16%  { transform: translateX(-6px) scale(1.03); opacity: 1; }
+  84%  { transform: translateX(18px) scale(1.01); opacity: 1; }
+  100% { transform: translateX(46px) scale(0.96); opacity: 0; }
+}
+@keyframes cutinGlideRTL {
+  0%   { transform: translateX(48px) scale(0.9); opacity: 0; }
+  16%  { transform: translateX(6px) scale(1.03); opacity: 1; }
+  84%  { transform: translateX(-18px) scale(1.01); opacity: 1; }
+  100% { transform: translateX(-46px) scale(0.96); opacity: 0; }
+}
+
+/* ===== ENLARGED WORLD MAP BOSS FULL-ART & LORE CARD ===== */
+.wm-boss-art-box.is-boss {
+  width: 112px;
+  height: 102px;
+  margin-top: -14px;
+  border-color: var(--berry-d);
+  background: linear-gradient(180deg, #5e4363 0%, #3d3347 100%);
+  box-shadow: 0 3px 0 rgba(54, 45, 66, 0.55), inset 0 0 12px rgba(242, 207, 114, 0.25);
+}
+.wm-boss-art-img.is-boss {
+  width: 128%;
+  height: 132%;
+  filter: drop-shadow(-3px 3px 0 rgba(54, 45, 66, 0.82)) drop-shadow(0 0 8px rgba(242, 207, 114, 0.35));
+}
+.wm-boss-lore {
+  margin-top: 4px;
+  padding: 5px 7px;
+  background-color: rgba(242, 234, 220, 0.94);
+  border-left: 3px solid var(--berry-d);
+  font-size: 10px;
+  line-height: 1.42;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ===== HANDS-ON INTERACTIVE TUTORIAL DOCKED BANNER ===== */
+.tutorial-coach.hands-on {
+  top: auto;
+  bottom: 8px;
+  transform: none;
+  padding: 7px 10px;
+  background-color: rgba(242, 234, 220, 0.94);
+  border-color: var(--gold-d);
+  box-shadow: 0 4px 0 rgba(54, 45, 66, 0.48), 0 0 0 2px rgba(242, 207, 114, 0.6);
+}
+.tutorial-coach.hands-on #tutStepBody {
+  font-size: 10.5px !important;
+  margin-bottom: 6px !important;
+}
+.tutorial-coach.hands-on #tutOkBtn:disabled {
+  opacity: 0.92;
+  background-color: var(--gold-l);
+  color: var(--ink);
+  border-color: var(--gold-d);
+  cursor: default;
+}
+
+/* ===== CONTEXTUAL DEFEAT COACHING BOX ===== */
+.lose-coach-tip {
+  margin-top: 8px;
+  padding: 7px 9px;
+  background-color: var(--gold-l);
+  border: 2px solid var(--gold-d);
+  text-align: left;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+

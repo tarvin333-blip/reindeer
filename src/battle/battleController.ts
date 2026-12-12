@@ -1,8 +1,8 @@
 import { ensureAudio, playBgm, SFX } from '../audio/sfx';
 import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
-import { getEndingStory, getPreBattleStory } from '../data/storyData';
-import { getUnitById, getUnitPower } from '../data/units';
+import { getEndingStory, getPostBattleStory, getPreBattleStory } from '../data/storyData';
+import { getUnitById, getUnitColorGroup, getUnitPower } from '../data/units';
 import { getBossCutInAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
@@ -36,52 +36,91 @@ import {
   renderBattleCanvas,
   resetGrid,
   resizeBattleCanvas,
+  ROWS,
   spawnTurnEnemyObstacles,
   stepGridAnimations,
   type TutorialEvent
 } from './physics';
 
 let tutorialStep = -1;
+let tutorialWaitingAction: TutorialEvent | null = null;
+let activeContextHint: string | null = null;
 
 interface TutorialStepDef {
   pointer: string;
   targetId?: string;
   title: string;
   body: string;
+  requireAction?: TutorialEvent;
+  actionHint?: string;
 }
 
 const TUTORIAL_STEPS: TutorialStepDef[] = [
   {
-    pointer: '👆 วิธีบังคับ (หยุดเวลาไว้ให้แล้ว)',
+    pointer: '👆 ฝึกจริง (1/4) • หยุดเวลาไว้ให้แล้ว',
     targetId: 'iceArena',
-    title: 'สอนเล่น (1/5): เลื่อนนิ้วเลือกช่อง แล้วปล่อยมือ!',
-    body: '<b>แตะค้างแล้วเลื่อนนิ้วซ้าย–ขวา</b> บนกระดานเพื่อเล็งช่องที่ต้องการ จากนั้น <b>ปล่อยมือ</b> บล็อกจะหล่นลงไปทันที! วางยูนิตชนิดเดียวกันติดกันจะรวมร่างเป็นก้อนใหญ่ (x2 / x4)'
+    title: 'ลองลากเลือกช่อง แล้วปล่อยนิ้วเพื่อหย่อนบล็อก!',
+    body: '<b>แตะค้างแล้วเลื่อนซ้าย–ขวา</b> บนกระดาน จากนั้น <b>ปล่อยนิ้ว</b> บล็อกจะหล่นลงไปทันที! (วางยูนิตชนิดเดียวกันติดกันจะรวมร่างใหญ่ x2 / x4)',
+    requireAction: 'drop',
+    actionHint: '⬇️ ลองหย่อนบล็อกลงกระดานเลย!'
   },
   {
-    pointer: '⬇️ กลยุทธ์ 4 สีธาตุ + ลูกแก้ว (!)',
-    targetId: 'heldInfoBar',
-    title: 'สอนเล่น (2/5): สีเดียวกันระเบิดพร้อมกัน!',
-    body: 'ยูนิตทุกตัวแบ่งเป็น <b>4 สีชัดเจน (แดง/ฟ้า/เขียว/ทอง)</b> — แม้ต่างชนิดกันแต่ถ้า<b>สีเดียวกัน</b> ลูกแก้ว (!) สีนั้นจะระเบิดพร้อมกันทั้งหมดเป็นโดมิโน!'
+    pointer: '💥 ฝึกจริง (2/4) • เตรียมลูกแก้ว (!) ให้แล้ว',
+    targetId: 'iceArena',
+    title: 'หย่อนลูกแก้ว (!) ชนบล็อกสีเดียวกันเพื่อจุดชนวน!',
+    body: 'เราส่ง <b>ลูกแก้วจุดชนวน (!)</b> สีเดียวกับบล็อกเมื่อกี้ให้แล้ว ลองหย่อนให้ติดกันเพื่อ<b>ระเบิดโดมิโนและสะสมพลังโจมตี!</b>',
+    requireAction: 'detonate',
+    actionHint: '💥 หย่อนลูกแก้ว (!) ชนบล็อกสีเดียวกัน!'
   },
   {
-    pointer: '⬆️ เกจ ATB & ท่าถัดไปของบอส',
+    pointer: '⬆️ เกจ ATB & เกราะเฮือกสุดท้าย 30%',
     targetId: 'battleStage',
-    title: 'สอนเล่น (3/5): ต้องระเบิดบล็อกถึงจะออกท่า!',
-    body: 'เกจวิ่งแบบ Real-Time! <b>ฮีโร่จะไม่ตีฟรี</b> ต้องระเบิดบล็อกสะสมพลังก่อนถึงจะโจมตี/ฮีล/กางโล่ คอยดู<b>ท่าถัดไปของบอส</b>ด้านขวาบนเพื่อวางแผน!'
+    title: 'สอนเล่น (3/4): ต้องระเบิดบล็อก + ระวังโหมดคลั่ง!',
+    body: '<b>ฮีโร่จะไม่โจมตีฟรี!</b> ต้องระเบิดบล็อกสะสมพลังก่อนถึงจะออกท่า และเมื่อศัตรูเหลือเลือด <b>30%</b> จะกาง <b>🔥 โล่เฮือกสุดท้าย + เพิ่มพลังป้องกัน</b> ให้เก็บคอมโบใหญ่หรือท่าไม้ตายไว้ปิดฉาก!'
   },
   {
-    pointer: '⬇️ สิ่งกีดขวางศัตรูบนกระดาน',
-    targetId: 'iceArena',
-    title: 'สอนเล่น (4/5): เคลียร์สิ่งกีดขวางได้โบนัส',
-    body: 'ระเบิดข้างๆ <b>น้ำแข็ง</b> (+14 โล่) • <b>ระเบิดนับถอยหลัง</b> (เด้งดาเมจใส่บอส!) • <b>สไลม์เกราะ</b> (+เงิน & เกจสกิล)'
-  },
-  {
-    pointer: '⬇️ ปุ่มท่าไม้ตาย SKILL & ปุ่ม ATTACK',
+    pointer: '🏘️ ปุ่ม SKILL & อัปเกรดแคมป์',
     targetId: 'btnClassSkill',
-    title: 'สอนเล่น (5/5): ท่าไม้ตายประจำคลาส',
-    body: 'เมื่อเกจม่วงเต็ม <b>100%</b> กดปุ่ม <b>SKILL</b> เพื่อปล่อยท่าไม้ตายคัตอินสุดอลังการ! พร้อมแล้วกด "เริ่มสู้เลย!" ได้เลย'
+    title: 'สอนเล่น (4/4): ท่าไม้ตาย & เตรียมตัวก่อนลุยด่านโหด',
+    body: 'เมื่อเกจม่วงเต็ม <b>100%</b> กดปุ่ม <b>SKILL</b> ปล่อยคัตอินท่าไม้ตาย! ด่านหลังๆ ศัตรูจะอึดและตีแรงมาก อย่าลืมกลับแคมป์ไป <b>ปลดล็อกโรงตีเหล็กอัปยูนิต / ซื้อบัฟร้านค้า / จัดเด็คสีเดียวกัน</b> นะ!'
   }
 ];
+
+interface ContextHintDef {
+  pointer: string;
+  title: string;
+  body: string;
+}
+
+const CONTEXT_HINTS: Record<string, ContextHintDef> = {
+  obstacle_bomb: {
+    pointer: '⚠️ อุปสรรคใหม่บนกระดาน!',
+    title: '💣 ระวัง! บล็อกระเบิดนับถอยหลัง',
+    body: 'หากปล่อยให้ตัวเลขลดถึง 0 จะระเบิดใส่เราเจ็บมาก! <b>ให้รีบจุดชนวนบล็อกข้างๆ ระเบิดนี้</b> เพื่อปลดชนวนและ<b>สะท้อนดาเมจกลับใส่ศัตรู</b>แทน!'
+  },
+  obstacle_armor: {
+    pointer: '⚠️ อุปสรรคใหม่บนกระดาน!',
+    title: '🛡️ สไลม์เกราะ (ต้องกระแทกแตก 2 ครั้ง)',
+    body: 'สไลม์เกราะจะขวางพื้นที่กระดาน ต้อง<b>ระเบิดบล็อกข้างๆ 2 ครั้ง</b> (หรือใช้ <b>★ NOVA Bomb</b> แตกทันที) เมื่อเคลียร์ได้จะรับ <b>+18G และเกจสกิล +18%!</b>'
+  },
+  obstacle_curse: {
+    pointer: '⚠️ อุปสรรคใหม่บนกระดาน!',
+    title: '💀 กะโหลกคำสาป (หน่วงความเร็ว ATB)',
+    body: 'กะโหลกคำสาปจะทำให้เกจ ATB ของเราเดินช้าลง! รีบ<b>ระเบิดบล็อกข้างๆ</b> เพื่อล้างคำสาปและรับโบนัสเกจสกิลทันที!'
+  }
+};
+
+function findFirstBoardUnitSlot(): number {
+  for (let r = ROWS - 1; r >= 0; r--) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = phys.grid[r]?.[c];
+      if (cell && cell.kind === 'unit' && cell.slotIdx !== undefined && !cell.cursed) {
+        return cell.slotIdx;
+      }
+    }
+  }
+  return 0;
+}
 
 function clearTutorialHighlights(): void {
   document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
@@ -92,26 +131,54 @@ function renderTutorialCoach(): void {
   const ptrEl = document.getElementById('tutPointerBadge');
   const titleEl = document.getElementById('tutStepTitle');
   const bodyEl = document.getElementById('tutStepBody');
-  const okBtn = document.getElementById('tutOkBtn');
+  const okBtn = document.getElementById('tutOkBtn') as HTMLButtonElement | null;
   if (!box || !titleEl || !bodyEl) return;
 
   clearTutorialHighlights();
 
+  // Priority 1: Contextual one-time obstacle coaching popup
+  if (activeContextHint && CONTEXT_HINTS[activeContextHint]) {
+    const h = CONTEXT_HINTS[activeContextHint];
+    battle.tutorialPaused = true;
+    tutorialWaitingAction = null;
+    box.classList.remove('hands-on');
+    if (ptrEl) ptrEl.textContent = h.pointer;
+    titleEl.textContent = h.title;
+    bodyEl.innerHTML = h.body;
+    if (okBtn) {
+      okBtn.disabled = false;
+      okBtn.textContent = 'เข้าใจแล้ว! (ลุยต่อ)';
+    }
+    box.classList.add('show');
+    return;
+  }
+
+  // Priority 2: Guided hands-on Battle Tutorial steps
   if (tutorialStep < 0 || tutorialStep >= TUTORIAL_STEPS.length) {
-    box.classList.remove('show');
+    box.classList.remove('show', 'hands-on');
     battle.tutorialPaused = false;
+    tutorialWaitingAction = null;
     return;
   }
 
   battle.tutorialPaused = true;
   const st = TUTORIAL_STEPS[tutorialStep];
+  tutorialWaitingAction = st.requireAction ?? null;
+  box.classList.toggle('hands-on', !!tutorialWaitingAction);
+
   if (ptrEl) ptrEl.textContent = st.pointer;
   titleEl.textContent = st.title;
   bodyEl.innerHTML = st.body;
   if (okBtn) {
-    okBtn.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'ตกลง (เริ่มสู้เลย!)' : 'ตกลง (ถัดไป →)';
+    if (st.requireAction) {
+      okBtn.disabled = true;
+      okBtn.textContent = st.actionHint || 'ทำตามขั้นตอนก่อน...';
+    } else {
+      okBtn.disabled = false;
+      okBtn.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'ตกลง (เริ่มสู้เลย!)' : 'ตกลง (ถัดไป →)';
+    }
   }
-  if (st.targetId) {
+  if (st.targetId && !st.requireAction) {
     document.getElementById(st.targetId)?.classList.add('tut-highlight');
   }
   box.classList.add('show');
@@ -119,7 +186,12 @@ function renderTutorialCoach(): void {
 
 export function nextBattleTutorialStep(): void {
   SFX.click();
-  if (tutorialStep < 0) return;
+  if (activeContextHint) {
+    activeContextHint = null;
+    renderTutorialCoach();
+    return;
+  }
+  if (tutorialStep < 0 || tutorialWaitingAction) return;
   if (tutorialStep + 1 >= TUTORIAL_STEPS.length) {
     dismissBattleTutorial();
   } else {
@@ -130,7 +202,9 @@ export function nextBattleTutorialStep(): void {
 
 export function dismissBattleTutorial(): void {
   SFX.click();
+  activeContextHint = null;
   tutorialStep = -1;
+  tutorialWaitingAction = null;
   battle.tutorialPaused = false;
   save.seenTutorial = true;
   persistSave();
@@ -139,15 +213,54 @@ export function dismissBattleTutorial(): void {
 
 export function openBattleTutorial(): void {
   SFX.click();
+  activeContextHint = null;
   tutorialStep = 0;
   renderTutorialCoach();
 }
 
 function handleTutorialEvent(ev: TutorialEvent): void {
-  if (save.seenTutorial && tutorialStep < 0) return;
-  if (ev === 'start') {
+  // Contextual obstacle help (triggers once per obstacle type when actually encountered!)
+  if (ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse') {
+    if (!save.seenHints) save.seenHints = [];
+    if (!save.seenHints.includes(ev) && tutorialStep < 0 && !activeContextHint && battle.active) {
+      save.seenHints.push(ev);
+      persistSave();
+      activeContextHint = ev;
+      SFX.click();
+      renderTutorialCoach();
+    }
+    return;
+  }
+
+  if (ev === 'start' && !save.seenTutorial) {
     tutorialStep = 0;
     renderTutorialCoach();
+    return;
+  }
+
+  if (tutorialStep < 0 || !tutorialWaitingAction) return;
+
+  if (tutorialWaitingAction === 'drop' && ev === 'drop') {
+    // Queue a matching Crash Orb immediately so Step 2 (detonate) succeeds smoothly!
+    const matchSlot = findFirstBoardUnitSlot();
+    phys.curPiece = { kind: 'crash', slotIdx: matchSlot };
+    tutorialStep = 1;
+    SFX.orbArrive(1.25);
+    renderTutorialCoach();
+    updateBattleHUD();
+    return;
+  }
+
+  if (tutorialWaitingAction === 'detonate') {
+    if (ev === 'detonate') {
+      tutorialStep = 2;
+      SFX.orbArrive(1.45);
+      renderTutorialCoach();
+    } else if (ev === 'drop' && phys.curPiece.kind !== 'crash') {
+      // Missed the block — hand them another matching Crash Orb so they can finish the drill!
+      phys.curPiece = { kind: 'crash', slotIdx: findFirstBoardUnitSlot() };
+      updateBattleHUD();
+    }
   }
 }
 
@@ -451,10 +564,14 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.bossAtb = 0;
   battle.bossShield = 0;
   battle.bossStage = 0;
+  battle.bossDef = 0;
+  battle.bossEnraged = false;
   battle.bossFrozen = false;
   battle.bossFreezeTimer = 0;
   battle.bossChillTimer = 0;
   battle.bossIntentIdx = 0;
+  activeContextHint = null;
+  tutorialWaitingAction = null;
 
   battle.skillGauge = 35;
   battle.swing = false;
@@ -711,8 +828,16 @@ export function handleWin(sObj: StageDef): void {
       }
     );
   } else {
-    document.getElementById('winModal')?.classList.add('open');
-    hydrateAllIcons();
+    const postStory = !isPvp ? getPostBattleStory(sObj.id, save.name) : null;
+    if (postStory) {
+      playStorySequence(postStory.id, postStory.steps, () => {
+        document.getElementById('winModal')?.classList.add('open');
+        hydrateAllIcons();
+      });
+    } else {
+      document.getElementById('winModal')?.classList.add('open');
+      hydrateAllIcons();
+    }
   }
 }
 
@@ -721,6 +846,42 @@ export function pickPerk(id: string, el: HTMLElement): void {
   uiFlags.nextStagePerk = id;
   document.querySelectorAll('.perk-btn').forEach(b => b.classList.remove('picked'));
   el.classList.add('picked');
+}
+
+function buildLoseCoachTip(): string {
+  const tips: string[] = [];
+  const forgeLv = save.facilities?.forge || 0;
+  const shopLv = save.facilities?.shop || 0;
+  const tavernLv = save.facilities?.tavern || 0;
+
+  if (forgeLv === 0) {
+    tips.push('🔨 <b>ปลดล็อกโรงตีเหล็ก (Forge)</b> ในแคมป์ เพื่ออัปเกรดเลเวลยูนิตและตีบวกอาวุธ!');
+  } else {
+    const minDeckLv = Math.min(...save.deck.map(uid => save.unitLevels[uid] || 1));
+    if (minDeckLv <= 1 && save.coins >= 60) {
+      tips.push('⬆️ คุณมีเหรียญพอ! แวะ <b>โรงตีเหล็ก</b> อัปเกรดเลเวลยูนิตในเด็คให้แรงขึ้นก่อนลุยใหม่');
+    }
+  }
+
+  if (shopLv === 0 && battle.stageId >= 2) {
+    tips.push('🧪 <b>ปลดล็อกร้านค้าไอเทม</b> ในแคมป์ เพื่อซื้อโกโก้ (+เกจสกิล/โล่) และน้ำยาเร่ง ATB ก่อนเข้าสู้!');
+  } else if (shopLv > 0 && save.activeBuffs.length === 0 && save.coins >= 50) {
+    tips.push('🧪 แวะ <b>ร้านค้าไอเทม</b> ซื้อบัฟเสริมพลัง (เช่น โกโก้อุ่น / น้ำยาเร่ง ATB) ช่วยผ่านบอสได้ง่ายขึ้นเยอะ!');
+  }
+
+  const deckColors = new Set(save.deck.map(uid => getUnitColorGroup(getUnitById(uid))));
+  if (deckColors.size >= 4) {
+    tips.push('🎴 แวะ <b>กระท่อมจัดเด็ค</b> ลองเลือกยูนิต <b>สีเดียวกัน 2–3 ตัว</b> เพื่อจุดชนวนคอมโบโดมิโนระเบิดทีเดียวทั้งกระดาน!');
+  }
+
+  if (tavernLv === 0 && battle.stageId >= 3) {
+    tips.push('🍻 <b>ปลดล็อกบาร์ (Tavern)</b> เพื่อรับยูนิตใหม่ระดับสูงและสานสัมพันธ์เพิ่มค่า ATK/DEF ถาวร!');
+  }
+
+  if (tips.length === 0) {
+    tips.push('🔥 <b>เคล็ดลับผ่านช่วงเลือด 30%:</b> สะสมบล็อกก้อนใหญ่ x2/x4 และเก็บ <b>ปุ่ม SKILL 100%</b> ไว้ทะลุโล่เฮือกสุดท้ายของบอส!');
+  }
+  return `<div class="lose-coach-tip"><b>💡 คำแนะนำเตรียมตัวในแคมป์:</b><br>${tips.slice(0, 2).join('<br>')}</div>`;
 }
 
 export function handleLose(reason: string): void {
@@ -733,7 +894,7 @@ export function handleLose(reason: string): void {
       loseReason.textContent = `${reason} • PvP ELO: ${res.oldRating} → ${res.newRating} (${res.delta})`;
     }
   } else if (loseReason) {
-    loseReason.textContent = reason;
+    loseReason.innerHTML = `<div>${reason}</div>${buildLoseCoachTip()}`;
   }
   document.getElementById('loseModal')?.classList.add('open');
 }
@@ -818,7 +979,7 @@ export function initBattleInputs(): void {
   window.addEventListener('pointerup', () => {
     if (!phys.isDown) return;
     phys.isDown = false;
-    if (!battle.active || battle.phase !== 'PUZZLE' || battle.tutorialPaused || phys.dropCD > 0) return;
+    if (!battle.active || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
     void dropPieceInColumn(phys.hoverCol);
   });
 

@@ -46,6 +46,23 @@ function fadeAudioVolume(audio: HTMLAudioElement, from: number, to: number, durM
 }
 
 export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: number } = {}): void {
+  // Use our warm Cozy Western Fantasy Winter Waltz synth for Title & Camp/Town ('main')!
+  if (track === 'main') {
+    if (bgmAudio) {
+      if (opts.crossfade && !save.muted) {
+        fadeAudioVolume(bgmAudio, bgmAudio.volume, 0, 500, true);
+      } else {
+        bgmAudio.pause();
+        bgmAudio.currentTime = 0;
+      }
+      bgmAudio = null;
+    }
+    currentBgmTrack = 'main';
+    startCozyFantasyBgm();
+    return;
+  }
+
+  stopCozyFantasyBgm();
   const src = `${import.meta.env.BASE_URL}${BGM_FILES[track]}`;
   const rate = opts.rate ?? 1.0;
 
@@ -98,6 +115,7 @@ export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: num
 }
 
 export function stopBgm(): void {
+  stopCozyFantasyBgm();
   if (bgmAudio) {
     bgmAudio.pause();
     bgmAudio.currentTime = 0;
@@ -107,6 +125,11 @@ export function stopBgm(): void {
 }
 
 export function syncBgmMute(): void {
+  if (currentBgmTrack === 'main') {
+    if (save.muted) stopCozyFantasyBgm();
+    else startCozyFantasyBgm();
+    return;
+  }
   if (!bgmAudio) return;
   bgmAudio.muted = save.muted;
   if (save.muted) {
@@ -282,6 +305,20 @@ export const SFX = {
   lose: () => {
     [392.0, 349.23, 311.13, 261.63].forEach((f, i) => tone(f, 0.26, 'triangle', 0.09, f * 0.96, i * 0.14));
   },
+  fuse: (mult = 2, isPower = false) => {
+    // Juicy crystalline-magnetic power-up chime when blocks fuse into x2/x4+ Power Blocks!
+    const root = isPower ? 587.33 : 440;
+    const fifth = root * 1.498;
+    const octave = root * 2;
+    tone(root * 0.5, 0.14, 'sine', 0.11, root); // warm magnetic pull
+    tone(root, 0.18, 'triangle', 0.09, fifth, 0.02);
+    tone(fifth, 0.22, 'sine', 0.08, octave, 0.07);
+    if (isPower || mult >= 4) {
+      tone(octave, 0.3, 'sine', 0.09, octave * 1.25, 0.12);
+      tone(octave * 1.5, 0.26, 'triangle', 0.05, null, 0.15);
+      noiseBurst(0.08, 0.05, 4200, 'highpass', 0.08);
+    }
+  },
   ready: () => {
     tone(440, 0.14, 'triangle', 0.09, 523.25, 0);
     tone(587.33, 0.18, 'triangle', 0.09, 659.25, 0.12);
@@ -297,34 +334,86 @@ export const SFX = {
   }
 };
 
-let preludeTimer: ReturnType<typeof setInterval> | null = null;
-let preludeIdx = 0;
-const PRELUDE_NOTES = [261.6, 293.7, 329.6, 392.0, 523.3, 587.3, 659.3, 784.0, 1046.5, 784.0, 659.3, 587.3, 523.3, 392.0, 329.6, 293.7];
-
-export function startPrelude(): void {
-  playBgm('main');
-  stopPrelude();
-  if (save.muted) return;
-  preludeIdx = 0;
-  preludeTimer = setInterval(() => {
-    const titleEl = document.getElementById('titleScreen');
-    if (save.muted || !titleEl || !titleEl.classList.contains('active') || (bgmAudio && !bgmAudio.paused)) {
-      stopPrelude();
-      return;
-    }
-    const f = PRELUDE_NOTES[preludeIdx % PRELUDE_NOTES.length];
-    tone(f, 0.32, 'triangle', 0.045);
-    preludeIdx++;
-  }, 210);
+// ===== COZY WESTERN FANTASY WINTER WALTZ (Music-Box + Celtic Harp + Warm Pad) =====
+// Pure Final Fantasy / Ghibli / Stardew Winter Town harmony (Fmaj7 -> G6 -> Em7 -> Am7 -> Dm9 -> G7 -> Cmaj9)
+// Zero pentatonic/Eastern scale intervals!
+interface WaltzBar {
+  bass: number;
+  arp: [number, number, number, number, number, number];
+  melody: [number, number, number];
 }
 
-export function stopPrelude(): void {
-  if (preludeTimer) {
-    clearInterval(preludeTimer);
-    preludeTimer = null;
+const COZY_WALTZ_BARS: WaltzBar[] = [
+  // Bar 1: Cmaj7
+  { bass: 130.81, arp: [261.63, 329.63, 392.0, 493.88, 392.0, 329.63], melody: [659.25, 0, 783.99] },
+  // Bar 2: G/B
+  { bass: 123.47, arp: [246.94, 293.66, 392.0, 493.88, 392.0, 293.66], melody: [739.99, 659.25, 587.33] },
+  // Bar 3: Am9
+  { bass: 110.0,  arp: [220.0, 261.63, 329.63, 493.88, 329.63, 261.63], melody: [523.25, 0, 587.33] },
+  // Bar 4: Em7
+  { bass: 164.81, arp: [246.94, 293.66, 329.63, 392.0, 329.63, 293.66], melody: [659.25, 587.33, 493.88] },
+  // Bar 5: Fmaj7 (Lydian sparkle!)
+  { bass: 174.61, arp: [261.63, 329.63, 349.23, 440.0, 349.23, 329.63], melody: [523.25, 659.25, 587.33] },
+  // Bar 6: C/E
+  { bass: 164.81, arp: [261.63, 329.63, 392.0, 523.25, 392.0, 329.63], melody: [523.25, 0, 493.88] },
+  // Bar 7: Dm9
+  { bass: 146.83, arp: [220.0, 261.63, 293.66, 329.63, 293.66, 261.63], melody: [440.0, 523.25, 587.33] },
+  // Bar 8: G7sus4 -> G7
+  { bass: 196.0,  arp: [246.94, 293.66, 349.23, 392.0, 349.23, 293.66], melody: [587.33, 493.88, 392.0] }
+];
+
+let cozyBgmTimer: ReturnType<typeof setInterval> | null = null;
+let cozyStep = 0;
+
+function startCozyFantasyBgm(): void {
+  if (save.muted || cozyBgmTimer !== null) return;
+  cozyStep = 0;
+  // Gentle 3/4 winter music-box waltz (6 eighth-notes per bar, 275ms per eighth)
+  cozyBgmTimer = setInterval(() => {
+    if (save.muted || currentBgmTrack !== 'main') {
+      stopCozyFantasyBgm();
+      return;
+    }
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const bar = COZY_WALTZ_BARS[Math.floor(cozyStep / 6) % COZY_WALTZ_BARS.length];
+    const beat = cozyStep % 6;
+
+    // Warm resonant cello/harp bass on beat 1
+    if (beat === 0) {
+      tone(bar.bass, 1.35, 'sine', 0.048);
+      tone(bar.bass * 2, 0.9, 'triangle', 0.022);
+    }
+    // Delicate Celtic harp arpeggio on every eighth note
+    const harpFreq = bar.arp[beat];
+    tone(harpFreq, 0.55, 'triangle', 0.024);
+
+    // Shimmering celesta / snow music-box melody on beats 1, 3, 5
+    if (beat % 2 === 0) {
+      const melFreq = bar.melody[beat / 2];
+      if (melFreq > 0) {
+        tone(melFreq, 0.72, 'sine', 0.036);
+        tone(melFreq * 2, 0.35, 'sine', 0.012, null, 0.01); // Music-box sparkle overtone
+      }
+    }
+    cozyStep++;
+  }, 275);
+}
+
+function stopCozyFantasyBgm(): void {
+  if (cozyBgmTimer) {
+    clearInterval(cozyBgmTimer);
+    cozyBgmTimer = null;
   }
 }
 
+export function startPrelude(): void {
+  playBgm('main');
+}
+
+export function stopPrelude(): void {
+  // Handled seamlessly by playBgm / stopBgm
+}
+
 export function isPreludePlaying(): boolean {
-  return preludeTimer !== null || (bgmAudio !== null && !bgmAudio.paused);
+  return cozyBgmTimer !== null || (bgmAudio !== null && !bgmAudio.paused);
 }

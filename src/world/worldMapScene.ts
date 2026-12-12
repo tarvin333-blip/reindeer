@@ -1,5 +1,6 @@
 import { SFX } from '../audio/sfx';
 import { STAGES, ZONE_NAMES } from '../data/itemsAndStages';
+import { BOSS_LORE } from '../data/storyData';
 import { WORLD_H, WORLD_NODES, WORLD_W, type WorldMapNode } from '../data/worldMap';
 import { getLoadedSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
@@ -190,14 +191,19 @@ export function renderWorldMapCard(): void {
 
   const bossArtBase = st.artId ? `${import.meta.env.BASE_URL}assets/bosses/boss_${st.artId}.png` : '';
   const bossStandSrc = st.artId ? `${import.meta.env.BASE_URL}assets/bosses/boss_${st.artId}_stand.png` : '';
+  const bossLore = st.artId ? BOSS_LORE[st.artId] : null;
   const artHtml = bossStandSrc
-    ? `<img src="${bossStandSrc}" onerror="this.onerror=null;this.src='${bossArtBase}'" class="wm-boss-art-img" alt="${st.boss}" />`
+    ? `<img src="${bossStandSrc}" onerror="this.onerror=null;this.src='${bossArtBase}'" class="wm-boss-art-img ${st.isBoss ? 'is-boss' : ''}" alt="${st.boss}" />`
     : `<canvas id="wmEnemyCanvas" class="px wm-enemy-canvas" width="24" height="24"></canvas>`;
+
+  const loreHtml = bossLore
+    ? `<div class="wm-boss-lore"><b>📜 ${bossLore.title}:</b> ${bossLore.backstory}</div>`
+    : '';
 
   card.innerHTML = `
     <div class="wm-pill-row">${nodeButtons}</div>
-    <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
-      <div class="wm-boss-art-box">
+    <div style="display:flex; align-items:flex-end; gap:9px; margin-top:7px;">
+      <div class="wm-boss-art-box ${st.isBoss ? 'is-boss' : ''}">
         ${artHtml}
       </div>
       <div style="flex:1; min-width:0;">
@@ -206,13 +212,14 @@ export function renderWorldMapCard(): void {
           <span style="display:flex; gap:2px;">${starIcons}</span>
         </div>
         <div style="font-size:9.5px; font-weight:700; color:var(--ink-muted);">เขต ${st.zone}: ${ZONE_NAMES[st.zone]}</div>
-        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">${st.isBoss ? '👑 บอส' : 'ศัตรู'}: ${st.boss}</div>
+        <div style="font-size:11.5px; font-weight:700; color:var(--berry-d);">${st.isBoss ? '👑 บอส' : 'ศัตรู'}: ${st.boss}</div>
         <div style="font-size:10px; color:var(--ink-muted);">HP ${st.hp} • ATK ${st.atk} • ${node.hazardHint}</div>
         <div style="font-size:10px; font-weight:700; color:var(--sage-d); margin-top:2px;">
           รางวัล: +${rewardCoins}G ${gateLv > 1 ? `(ประตู LV.${gateLv})` : ''} • +${st.gems} เพชร • +${st.xp} XP
         </div>
       </div>
     </div>
+    ${loreHtml}
     ${gateBarHtml}
     <button class="px-btn btn-berry" style="width:100%; font-size:13px; padding:8px; margin-top:7px;" onclick="startBattle(${st.id})">
       <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas>
