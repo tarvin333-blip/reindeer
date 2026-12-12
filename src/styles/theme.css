@@ -2212,3 +2212,35 @@ canvas.px {
   background-color: var(--frost-l);
   color: var(--frost-d);
 }
+
+/* ===== VILLAGE NPC OVER-FRAME PORTRAIT CARD ===== */
+.npc-talk-card {
+  margin-top: 6px;
+  padding: 6px 8px 6px 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(242, 234, 220, 0.94);
+  border: 2px solid var(--ink);
+  box-shadow: inset 2px 2px 0 var(--hi), inset -2px -2px 0 var(--sh);
+}
+.npc-portrait-box {
+  width: 66px;
+  height: 70px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #5e5170 0%, #43394f 100%);
+  border: 2px solid var(--ink);
+  overflow: visible;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  position: relative;
+}
+.npc-portrait-img {
+  width: 118%;
+  height: 118%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(-2px 2px 0 rgba(54, 45, 66, 0.7));
+  pointer-events: none;
+}
