@@ -47,6 +47,7 @@ export interface SaveState {
   currentHp?: number | null; // persistent HP carried across World Map stages (null = full HP)
   mealBuff?: boolean; // warm Tavern stew buff (+12% Max HP & ATK for next stage)
   campQuestStep?: number; // mandatory Camp tutorial: 0=Deck, 1=Recruit, 2=Upgrade, 3=Done
+  claimedNpcEvents?: string[]; // completed Village NPC special ! events
 }
 
 export interface CharCreateDraft {

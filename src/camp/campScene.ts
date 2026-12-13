@@ -1,4 +1,5 @@
 import { SFX } from '../audio/sfx';
+import { getActiveEventForNpc, VILLAGE_NPCS, type VillageNpcId, type VillageNpcMeta } from '../data/campEvents';
 import {
   CAMP_H,
   CAMP_W,
@@ -27,6 +28,16 @@ interface CampVisitor {
   ty: number;
   pauseTimer: number;
   facingLeft: boolean;
+  walking: boolean;
+}
+
+interface StrollingNpc {
+  meta: VillageNpcMeta;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  pauseTimer: number;
   walking: boolean;
 }
 
@@ -64,18 +75,31 @@ let campVisitors: CampVisitor[] = [];
 let visitorSyncRequested = false;
 let visitorSourceSig = '';
 
+const strollingNpcs: StrollingNpc[] = VILLAGE_NPCS.map((meta, idx) => ({
+  meta,
+  x: meta.homeX,
+  y: meta.homeY,
+  tx: meta.homeX,
+  ty: meta.homeY,
+  pauseTimer: 1.0 + idx * 0.9,
+  walking: false
+}));
+
 let onOpenFacility: ((id: FacilityId) => void) | null = null;
 let onProximityChange: ((id: FacilityId | null) => void) | null = null;
 let onInspectVisitor: ((profile: PvpHeroProfile) => void) | null = null;
+let onInteractNpc: ((npcId: VillageNpcId) => void) | null = null;
 
 export function registerCampCallbacks(
   openCb: (id: FacilityId) => void,
   proxCb: (id: FacilityId | null) => void,
-  visitorCb?: (profile: PvpHeroProfile) => void
+  visitorCb?: (profile: PvpHeroProfile) => void,
+  npcCb?: (npcId: VillageNpcId) => void
 ): void {
   onOpenFacility = openCb;
   onProximityChange = proxCb;
   if (visitorCb) onInspectVisitor = visitorCb;
+  if (npcCb) onInteractNpc = npcCb;
 }
 
 export function getCampVisitorById(profileId: string): PvpHeroProfile | null {
@@ -190,7 +214,16 @@ export function initCampInputs(): void {
     const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * CAMP_W;
     const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * CAMP_H;
 
-    // 1) Check if user tapped any wandering hero in the village!
+    // 1) Check if user tapped any strolling Village NPC!
+    for (const n of strollingNpcs) {
+      if (Math.hypot(cx - n.x, cy - (n.y - 4)) <= 16) {
+        SFX.click();
+        if (onInteractNpc) onInteractNpc(n.meta.id);
+        return;
+      }
+    }
+
+    // 2) Check if user tapped any wandering hero in the village!
     for (const v of campVisitors) {
       if (Math.hypot(cx - v.x, cy - (v.y - 4)) <= 16) {
         SFX.click();
@@ -412,8 +445,34 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     drawBuildingStateOverlay(c, f, lv, tSec);
   }
 
-  // Village NPCs (all Reindeer Tribe with antlers!)
-  drawCampNpcs(c, tSec);
+  // Strolling Village NPCs (all 4 Reindeer Tribe NPCs stroll around their plaza & offer ! events!)
+  for (const n of strollingNpcs) {
+    if (n.pauseTimer > 0) {
+      n.pauseTimer -= dt;
+      n.walking = false;
+      if (n.pauseTimer <= 0) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 8 + Math.random() * n.meta.roamRadius;
+        n.tx = Math.max(26, Math.min(CAMP_W - 26, n.meta.homeX + Math.cos(ang) * rad));
+        n.ty = Math.max(96, Math.min(CAMP_H - 30, n.meta.homeY + Math.sin(ang) * rad));
+      }
+    } else {
+      const dx = n.tx - n.x;
+      const dy = n.ty - n.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 1.8) {
+        n.x = n.tx;
+        n.y = n.ty;
+        n.walking = false;
+        n.pauseTimer = 2.0 + Math.random() * 2.8;
+      } else {
+        const nSpd = 18;
+        n.x += (dx / dist) * Math.min(dist, nSpd * dt);
+        n.y += (dy / dist) * Math.min(dist, nSpd * dt);
+        n.walking = true;
+      }
+    }
+  }
 
   // Strolling Other Heroes from PvP Server / Rivals (interactive!)
   ensureCampVisitors();
@@ -446,8 +505,26 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     }
   }
 
-  // Draw all strolling visitors + player hero sorted by Y for true 2D depth!
+  // Draw all strolling NPCs + visitors + player hero sorted by Y for true 2D depth!
   const drawQueue: Array<{ y: number; draw: () => void }> = [];
+  for (const n of strollingNpcs) {
+    drawQueue.push({
+      y: n.y,
+      draw: () => {
+        const nBob = n.walking
+          ? Math.floor(tSec * 7 + n.x) % 2
+          : Math.floor(tSec * 2.2 + n.meta.homeX) % 2;
+        const nx = Math.round(n.x);
+        const ny = Math.round(n.y);
+        drawMiniNpc(c, nx, ny, n.meta.coat, n.meta.hair, n.meta.skin, nBob);
+        if (getActiveEventForNpc(n.meta.id, save)) {
+          const bangBob = Math.round(Math.sin(tSec * 6.5 + n.meta.homeX) * 1.6);
+          drawQuestBang(c, nx, ny - 15 + bangBob);
+        }
+      }
+    });
+  }
+
   for (const v of campVisitors) {
     drawQueue.push({
       y: v.y,
@@ -526,6 +603,7 @@ function syncCampDomLabels(): void {
   const layer = document.getElementById('campLabelsLayer');
   if (!layer) return;
   const friendsKey = (save.friends || []).join(',');
+  const npcEvKey = strollingNpcs.map(n => `${n.meta.id}:${getActiveEventForNpc(n.meta.id, save)?.id || ''}`).join(',');
   const sig =
     (campState.nearFacility || '') +
     '|' +
@@ -533,7 +611,9 @@ function syncCampDomLabels(): void {
     '|' +
     campVisitors.map(v => v.profile.id).join(',') +
     '|' +
-    friendsKey;
+    friendsKey +
+    '|' +
+    npcEvKey;
 
   if (sig !== lastCampLabelsSig) {
     lastCampLabelsSig = sig;
@@ -555,11 +635,18 @@ function syncCampDomLabels(): void {
       return `<button id="visTag_${idx}" class="camp-visitor-tag ${isFriend ? 'friend' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="openVisitorModal('${v.profile.id}')">${isFriend ? '♥ ' : ''}${shortName}</button>`;
     }).join('');
 
-    layer.innerHTML = facHtml + visHtml;
+    const npcHtml = strollingNpcs.map(n => {
+      const hasEv = !!getActiveEventForNpc(n.meta.id, save);
+      const leftPct = ((n.x / CAMP_W) * 100).toFixed(2);
+      const topPct = (((n.y - (hasEv ? 22 : 12)) / CAMP_H) * 100).toFixed(2);
+      return `<button id="npcTag_${n.meta.id}" class="camp-npc-tag ${hasEv ? 'has-quest' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="interactCampNpc('${n.meta.id}')">${hasEv ? '❗ ' : '💬 '}${n.meta.shortName}</button>`;
+    }).join('');
+
+    layer.innerHTML = facHtml + visHtml + npcHtml;
     return;
   }
 
-  // Smoothly update floating visitor name tag positions at ~20fps without recreating DOM!
+  // Smoothly update floating visitor & strolling NPC tag positions at ~20fps without recreating DOM!
   visitorTagSyncAccum++;
   if (visitorTagSyncAccum % 3 === 0) {
     campVisitors.forEach((v, idx) => {
@@ -569,7 +656,29 @@ function syncCampDomLabels(): void {
         el.style.top = `${(((v.y - 18) / CAMP_H) * 100).toFixed(2)}%`;
       }
     });
+    strollingNpcs.forEach(n => {
+      const el = document.getElementById(`npcTag_${n.meta.id}`);
+      if (el) {
+        const hasEv = el.classList.contains('has-quest');
+        el.style.left = `${((n.x / CAMP_W) * 100).toFixed(2)}%`;
+        el.style.top = `${(((n.y - (hasEv ? 22 : 12)) / CAMP_H) * 100).toFixed(2)}%`;
+      }
+    });
   }
+}
+
+function drawQuestBang(c: CanvasRenderingContext2D, x: number, y: number): void {
+  // Golden pixel exclamation mark badge (!) with dark plum outline
+  c.fillStyle = '#43394f';
+  c.fillRect(x - 3, y - 5, 7, 10);
+  c.fillStyle = '#ffd54f';
+  c.fillRect(x - 2, y - 4, 5, 8);
+  c.fillStyle = '#fff3b0';
+  c.fillRect(x - 2, y - 4, 5, 2);
+  // Crisp red-plum '!' glyph inside
+  c.fillStyle = '#8f2d38';
+  c.fillRect(x, y - 3, 1, 4);
+  c.fillRect(x, y + 2, 1, 1);
 }
 
 function drawMiniNpc(
@@ -602,23 +711,4 @@ function drawMiniNpc(
   c.fillStyle = '#9c6f4e';
   c.fillRect(x - 4, by - 8, 2, 2);
   c.fillRect(x + 3, by - 8, 2, 2);
-}
-
-function drawCampNpcs(c: CanvasRenderingContext2D, tSec: number): void {
-  const b1 = Math.floor(tSec * 2.2) % 2;
-  const b2 = Math.floor(tSec * 2.5 + 1) % 2;
-  // 1) Silver-Fox Elder warming hands beside central campfire (always present!)
-  drawMiniNpc(c, 96, 178, '#9c3f4a', '#e6e2dc', '#e5c1a3', b1);
-  // 2) Blacksmith Lady beside Forge anvil when unlocked
-  if ((save.facilities.forge || 0) > 0) {
-    drawMiniNpc(c, 158, 134, '#7d5b45', '#b85c38', '#d49d76', b2);
-  }
-  // 3) Plus-Size Shopkeeper Lady beside Item Shop when unlocked
-  if ((save.facilities.shop || 0) > 0) {
-    drawMiniNpc(c, 84, 246, '#7ea890', '#b5845a', '#f2d3be', b1);
-  }
-  // 4) Androgynous Bartender beside Reindeer Tavern when unlocked
-  if ((save.facilities.tavern || 0) > 0) {
-    drawMiniNpc(c, 154, 242, '#6b3a54', '#51416b', '#f0d4c2', b2);
-  }
 }

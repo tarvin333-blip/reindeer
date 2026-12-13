@@ -35,9 +35,10 @@ import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
+import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
 import { openWorldMap } from '../world/worldMapScene';
 import { segBar } from './charCreateScreen';
-import { startGuidedTutorial } from './guidedTutorial';
+import { playStorySequence, startGuidedTutorial } from './guidedTutorial';
 import { showToast } from './screenManager';
 
 interface DragState {
@@ -517,6 +518,42 @@ export function challengeVisitorPvp(profileId: string): void {
   startPvpBattle(p);
 }
 
+export function interactCampNpc(npcId: VillageNpcId): void {
+  const npc = VILLAGE_NPC_MAP[npcId];
+  if (!npc) return;
+  SFX.click();
+
+  const ev = getActiveEventForNpc(npcId, save);
+  if (ev) {
+    playStorySequence(null, ev.buildSteps(save.name, save.classId), () => {
+      if (!save.claimedNpcEvents) save.claimedNpcEvents = [];
+      if (!save.claimedNpcEvents.includes(ev.id)) {
+        save.claimedNpcEvents.push(ev.id);
+        ev.applyReward(save);
+        SFX.win();
+        persistSave();
+        showToast(`🎉 สำเร็จอีเวนต์ "${ev.title}": ${ev.rewardLabel}!`);
+        renderLobby();
+      }
+    });
+    return;
+  }
+
+  // Cozy village banter when no special ! event is active right now
+  const line = npc.chatLines[Math.floor(Math.random() * npc.chatLines.length)];
+  playStorySequence(null, [
+    {
+      speaker: `🦌 ${npc.name}`,
+      pointer: '💬 พูดคุยในหมู่บ้านเรนเดียร์',
+      title: `ทักทาย ${save.name}!`,
+      body: `<i>"${line}"</i>`,
+      leftArt: `./assets/portraits/${save.classId}.png`,
+      rightArt: npc.art,
+      activeSide: 'right'
+    }
+  ]);
+}
+
 export function initCampDrawerBridge(): void {
   registerCampCallbacks(
     id => openFacilityDrawer(id),
@@ -524,7 +561,8 @@ export function initCampDrawerBridge(): void {
     profile => {
       activeVisitor = profile;
       renderVisitorModal(profile);
-    }
+    },
+    npcId => interactCampNpc(npcId)
   );
 }
 
