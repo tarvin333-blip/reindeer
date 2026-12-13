@@ -325,10 +325,10 @@ export function canvasToAppPt(cx: number, cy: number): { x: number; y: number } 
 
 function pulseHudEl(el: HTMLElement | null): void {
   if (!el) return;
-  el.classList.remove('hud-pulse');
+  el.classList.remove('hud-pulse', 'hud-boing');
   void el.offsetWidth;
-  el.classList.add('hud-pulse');
-  setTimeout(() => el.classList.remove('hud-pulse'), 280);
+  el.classList.add('hud-boing');
+  setTimeout(() => el.classList.remove('hud-boing'), 540);
 }
 
 export function spawnFlyOrb(
@@ -352,48 +352,118 @@ export function spawnFlyOrb(
   const endX = (tRect.left - appRect.left) + tRect.width * 0.5;
   const endY = (tRect.top - appRect.top) + tRect.height * 0.5;
 
-  const ctrlX = (start.x + endX) * 0.5 + (Math.random() - 0.5) * 70;
-  const ctrlY = Math.min(start.y, endY) - 46 - Math.random() * 22;
-
   setTimeout(() => {
-    const el = document.createElement('div');
-    el.className = 'fly-orb';
-    el.style.color = '#f8f4ec';
-    el.innerHTML = `<span class="fly-orb-dot" style="background-color:${bgColor};"></span><span>${label}</span>`;
-    layer.appendChild(el);
+    // Phase 1: BIG, bold color-coded pop number right where the block burst!
+    const numEl = document.createElement('div');
+    numEl.className = 'burst-pop-num';
+    numEl.style.color = bgColor;
+    numEl.textContent = label;
+    layer.appendChild(numEl);
 
-    const hoverMs = 190;
-    const flyDur = 740;
-    const t0 = performance.now();
-    function step(now: number): void {
-      const elapsed = now - t0;
-      if (elapsed < hoverMs) {
-        const hp = elapsed / hoverMs;
-        el.style.transform = `translate(${Math.round(start.x - 18)}px, ${Math.round(start.y - 10 - hp * 10)}px) scale(${(0.88 + hp * 0.28).toFixed(2)})`;
-        el.style.opacity = '1';
-        requestAnimationFrame(step);
+    const popHoldMs = 340;
+    const dissolveMs = 150;
+    const tPop = performance.now();
+    let sparksSpawned = false;
+
+    function animPop(now: number): void {
+      const elap = now - tPop;
+      if (elap < popHoldMs) {
+        const p = elap / popHoldMs;
+        // Elastic pop-in bounce (0.6 -> 1.38 -> 1.15)
+        const sc = p < 0.38 ? 0.6 + (p / 0.38) * 0.78 : 1.38 - ((p - 0.38) / 0.62) * 0.22;
+        const lift = p * 18;
+        numEl.style.transform = `translate(${Math.round(start.x - 28)}px, ${Math.round(start.y - 14 - lift)}px) scale(${sc.toFixed(2)})`;
+        numEl.style.opacity = '1';
+        requestAnimationFrame(animPop);
         return;
       }
-      const p = Math.min(1, (elapsed - hoverMs) / flyDur);
-      const ease = 1 - Math.pow(1 - p, 2.3);
-      const inv = 1 - ease;
-      const sx = start.x;
-      const sy = start.y - 10;
-      const x = inv * inv * sx + 2 * inv * ease * ctrlX + ease * ease * endX;
-      const y = inv * inv * sy + 2 * inv * ease * ctrlY + ease * ease * endY;
-      const sc = 1.16 - p * 0.28;
-      el.style.transform = `translate(${Math.round(x - 18)}px, ${Math.round(y - 10)}px) scale(${sc.toFixed(2)})`;
-      el.style.opacity = p > 0.88 ? ((1 - p) / 0.12).toFixed(2) : '1';
-      if (p < 1) {
-        requestAnimationFrame(step);
+      if (!sparksSpawned) {
+        sparksSpawned = true;
+        spawnDissolvePixelStream(start.x, start.y - 18, endX, endY, bgColor, targetEl!, layer!, pitch);
+      }
+      const dp = Math.min(1, (elap - popHoldMs) / dissolveMs);
+      numEl.style.transform = `translate(${Math.round(start.x - 28)}px, ${Math.round(start.y - 32 - dp * 8)}px) scale(${(1.16 + dp * 0.24).toFixed(2)})`;
+      numEl.style.opacity = String((1 - dp).toFixed(2));
+      if (dp < 1) {
+        requestAnimationFrame(animPop);
       } else {
-        el.remove();
-        pulseHudEl(targetEl);
-        SFX.orbArrive(pitch);
+        numEl.remove();
       }
     }
-    requestAnimationFrame(step);
+    requestAnimationFrame(animPop);
   }, delayMs);
+}
+
+/**
+ * Phase 2 & 3: Dissolves the burst number into 7 crisp colored pixel sparks
+ * that scatter outward briefly, then stream into the stat tally & trigger elastic BOING!
+ */
+function spawnDissolvePixelStream(
+  sx: number,
+  sy: number,
+  ex: number,
+  ey: number,
+  color: string,
+  targetEl: HTMLElement,
+  layer: HTMLElement,
+  pitch: number
+): void {
+  const count = 7;
+  let arrived = 0;
+
+  for (let i = 0; i < count; i++) {
+    const px = document.createElement('div');
+    px.className = 'burst-px-spark';
+    px.style.backgroundColor = color;
+    px.style.boxShadow = `0 0 6px ${color}`;
+    const sz = i % 2 === 0 ? 7 : 5;
+    px.style.width = `${sz}px`;
+    px.style.height = `${sz}px`;
+    layer.appendChild(px);
+
+    const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+    const burstR = 16 + Math.random() * 18;
+    const midX = sx + Math.cos(ang) * burstR;
+    const midY = sy + Math.sin(ang) * burstR;
+    const ctrlX = (midX + ex) * 0.5 + (Math.random() - 0.5) * 65;
+    const ctrlY = Math.min(midY, ey) - 36 - Math.random() * 26;
+    const dur = 420 + i * 32;
+    const t0 = performance.now();
+
+    function stepSpark(now: number): void {
+      const p = Math.min(1, (now - t0) / dur);
+      let x: number;
+      let y: number;
+      if (p < 0.22) {
+        const bp = p / 0.22;
+        x = sx + (midX - sx) * bp;
+        y = sy + (midY - sy) * bp;
+      } else {
+        const fp = (p - 0.22) / 0.78;
+        const ease = fp * fp * (3 - 2 * fp);
+        const inv = 1 - ease;
+        x = inv * inv * midX + 2 * inv * ease * ctrlX + ease * ease * ex;
+        y = inv * inv * midY + 2 * inv * ease * ctrlY + ease * ease * ey;
+      }
+      px.style.transform = `translate(${Math.round(x - sz * 0.5)}px, ${Math.round(y - sz * 0.5)}px)`;
+      px.style.opacity = p > 0.88 ? ((1 - p) / 0.12).toFixed(2) : '1';
+
+      if (p < 1) {
+        requestAnimationFrame(stepSpark);
+      } else {
+        px.remove();
+        arrived++;
+        // Trigger elastic BOING on the first spark arriving AND a final snap on the last spark!
+        if (arrived === 1) {
+          pulseHudEl(targetEl);
+          SFX.orbArrive(pitch);
+        } else if (arrived === count) {
+          pulseHudEl(targetEl);
+        }
+      }
+    }
+    requestAnimationFrame(stepSpark);
+  }
 }
 
 /**

@@ -668,8 +668,12 @@ function launchBattleInternal(sObj: StageDef): void {
     } else {
       const story = getPreBattleStory(sObj.id, save.name, save.classId);
       if (story) {
+        playBgm('story', { crossfade: true });
         playStorySequence(story.replayable ? null : story.id, story.steps, () => {
-          if (battle.active) void runReadyFightIntro(sObj);
+          if (battle.active) {
+            playBgm(sObj.isBoss || sObj.zone >= 4 ? 'battle' : 'battle_calm', { crossfade: true });
+            void runReadyFightIntro(sObj);
+          }
         });
       } else {
         void runReadyFightIntro(sObj);

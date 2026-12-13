@@ -2,17 +2,20 @@ import { save } from '../state/saveStore';
 
 let audioCtx: AudioContext | null = null;
 
-export type BgmTrack = 'main' | 'battle_calm' | 'battle' | 'boss' | 'danger' | 'victory';
+export type BgmTrack = 'intro' | 'story' | 'main' | 'battle_calm' | 'battle' | 'boss' | 'danger' | 'victory';
 
-const BGM_FILES: Record<Exclude<BgmTrack, 'victory'>, string> = {
-  main: 'audio/main_1.mp3',
+const BGM_FILES: Record<BgmTrack, string> = {
+  intro: 'audio/bgm_intro.wav',
+  story: 'audio/bgm_story.wav',
+  main: 'audio/bgm_town.wav',
   battle_calm: 'audio/magic_1.mp3',
   battle: 'audio/battle_1.mp3',
   boss: 'audio/boss_1.mp3',
-  danger: 'audio/boss_2.mp3'
+  danger: 'audio/boss_2.mp3',
+  victory: 'audio/bgm_victory.wav'
 };
 
-const TARGET_BGM_VOL = 0.28;
+const TARGET_BGM_VOL = 0.30;
 let bgmAudio: HTMLAudioElement | null = null;
 let currentBgmTrack: BgmTrack | null = null;
 
@@ -49,25 +52,6 @@ function fadeAudioVolume(audio: HTMLAudioElement, from: number, to: number, durM
 }
 
 export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: number } = {}): void {
-  // Use our warm Cozy Western Fantasy Winter Waltz synth for Title & Camp/Town ('main')!
-  if (track === 'main' || track === 'victory') {
-    if (bgmAudio) {
-      if (opts.crossfade && !save.muted) {
-        fadeAudioVolume(bgmAudio, bgmAudio.volume, 0, 450, true);
-      } else {
-        bgmAudio.pause();
-        bgmAudio.currentTime = 0;
-      }
-      bgmAudio = null;
-    }
-    stopCozyFantasyBgm();
-    stopVictoryBgm();
-    currentBgmTrack = track;
-    if (track === 'main') startCozyFantasyBgm();
-    else startVictoryBgm();
-    return;
-  }
-
   stopCozyFantasyBgm();
   stopVictoryBgm();
   const src = `${import.meta.env.BASE_URL}${BGM_FILES[track]}`;
@@ -133,16 +117,6 @@ export function stopBgm(): void {
 }
 
 export function syncBgmMute(): void {
-  if (currentBgmTrack === 'main') {
-    if (save.muted) stopCozyFantasyBgm();
-    else startCozyFantasyBgm();
-    return;
-  }
-  if (currentBgmTrack === 'victory') {
-    if (save.muted) stopVictoryBgm();
-    else startVictoryBgm();
-    return;
-  }
   if (!bgmAudio) return;
   bgmAudio.muted = save.muted;
   if (save.muted) {
@@ -774,7 +748,7 @@ function stopVictoryBgm(): void {
 }
 
 export function startPrelude(): void {
-  playBgm('main');
+  playBgm('intro');
 }
 
 export function stopPrelude(): void {

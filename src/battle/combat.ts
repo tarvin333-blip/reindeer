@@ -2,6 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
+import { spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
@@ -119,17 +120,19 @@ export async function runPlayerAction(): Promise<void> {
   stageEl?.classList.add('spotlight');
   resizeBattleCanvas();
 
-  // Beat 1: Support Buffs (Heal & Shield) — clean symbol + color only!
+  // Beat 1: Support Buffs (Heal & Shield) — clean symbol + color + Pixel-Art VFX!
   if (battle.turnHeal > 0 || battle.turnShield > 0) {
     if (battle.turnHeal > 0) {
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + battle.turnHeal);
       battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
       spawnFloat(`♥ +${battle.turnHeal}`, false, 'dmg-heal');
+      spawnCombatVfx('hero', 'heal', 540);
       SFX.heal();
     }
     if (battle.turnShield > 0) {
       battle.playerShield += battle.turnShield;
       spawnFloat(`🛡 +${battle.turnShield}`, false, 'dmg-shield');
+      spawnCombatVfx('hero', 'shield', 540);
       SFX.shield();
     }
     notifyHudUpdate();
@@ -170,6 +173,20 @@ export async function runPlayerAction(): Promise<void> {
     battle.swing = true;
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
     await sleep(isHeavy ? 140 : 105);
+
+    // Distinct Pixel-Art Combat VFX per class & hit type (Slash / Pierce / Smash / Magic!)
+    const hitVfx: CombatVfxType =
+      save.classId === 'vanguard'
+        ? 'smash'
+        : save.classId === 'frost'
+          ? 'magic'
+          : save.classId === 'cleric'
+            ? isCrit ? 'pierce' : 'magic'
+            : isCrit || h % 2 === 0 ? 'pierce' : 'slash';
+    spawnCombatVfx('boss', hitVfx, isHeavy ? 480 : 380);
+    if (isCrit && save.classId === 'striker') {
+      spawnCombatVfx('boss', 'slash', 460);
+    }
 
     // Apply against Boss Shield first, then Boss HP
     let leftDmg = finalDmg;
@@ -222,6 +239,7 @@ export async function runPlayerAction(): Promise<void> {
       battle.bossShield += emergencyShield;
       battle.bossSpd = Math.min(18, Math.round(battle.bossSpd * 1.24 * 10) / 10);
       SFX.bossEnrage();
+      spawnCombatVfx('boss', 'shield', 560);
       spawnFloat(`🛡 +${emergencyShield}`, true, 'dmg-shield');
     }
 
@@ -354,12 +372,14 @@ export async function runBossAction(): Promise<void> {
     await sleep(130);
 
     if (pWrap) pWrap.className = 'fighter-slot recoil-p';
+    spawnCombatVfx('hero', intent.type === 'heavy' ? 'smash' : 'boss_hit', intent.type === 'heavy' ? 480 : 400);
     triggerAppShake(true);
     let left = bdmg;
     if (battle.playerShield > 0) {
       const abs = Math.min(battle.playerShield, left);
       battle.playerShield -= abs;
       left -= abs;
+      if (abs > 0) spawnCombatVfx('hero', 'shield', 380);
     }
     battle.playerHp = Math.max(0, battle.playerHp - left);
     if (left > 0) {
@@ -390,6 +410,7 @@ export async function runBossAction(): Promise<void> {
     }
   } else if (intent.type === 'heal') {
     SFX.bossHeal();
+    spawnCombatVfx('boss', 'heal', 540);
     battle.bossHp = Math.min(battle.bossMaxHp, battle.bossHp + intent.value);
     spawnFloat(`♥ +${intent.value}`, true, 'dmg-heal');
     notifyHudUpdate();
@@ -397,6 +418,7 @@ export async function runBossAction(): Promise<void> {
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'shield') {
     SFX.bossShield();
+    spawnCombatVfx('boss', 'shield', 540);
     battle.bossShield += intent.value;
     spawnFloat(`🛡 +${intent.value}`, true, 'dmg-shield');
     notifyHudUpdate();
@@ -404,6 +426,7 @@ export async function runBossAction(): Promise<void> {
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'hazard') {
     SFX.bossHazard();
+    spawnCombatVfx('hero', 'magic', 520);
     spawnTurnEnemyObstacles(battle.stageId, false);
     if (sObj.zone >= 2) {
       battle.playerSlowTimer = Math.max(battle.playerSlowTimer, 4.0);
@@ -484,6 +507,8 @@ export async function useClassSkill(): Promise<void> {
     battle.dashRush = true;
     battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 7.0);
     phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
+    spawnCombatVfx('boss', 'slash', 520);
+    spawnCombatVfx('boss', 'pierce', 560);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', 'HASTE + ★NOVA!', 860, 0);
     showToast('Dash Rush! เร่ง ATB +35% + ได้ระเบิดดาว 3×3 + ATK/CRIT!');
   } else if (c === 'vanguard') {
@@ -509,6 +534,8 @@ export async function useClassSkill(): Promise<void> {
     const smashDmg = cnt * 30 + battle.playerAtk * 2;
     battle.turnDmg += smashDmg;
     battle.turnShield += 30;
+    spawnCombatVfx('hero', 'shield', 560);
+    spawnCombatVfx('boss', 'smash', 560);
     const appPt = canvasToAppPt(phys.cw * 0.5, phys.ch * 0.5);
     spawnPixelSplatter(appPt.x, appPt.y, 3);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `+${smashDmg} ATK`, 680, 0);
@@ -520,6 +547,7 @@ export async function useClassSkill(): Promise<void> {
     battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 5.5);
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0);
     battle.turnDmg += mDmg;
+    spawnCombatVfx('boss', 'magic', 620);
     let converted = 0;
     for (let r = ROWS - 1; r >= 0 && converted < 2; r--) {
       for (let col = 0; col < COLS && converted < 2; col++) {
@@ -538,6 +566,8 @@ export async function useClassSkill(): Promise<void> {
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
     battle.playerStage = Math.max(0, battle.playerStage - 1);
     battle.playerSlowTimer = 0;
+    spawnCombatVfx('hero', 'heal', 620);
+    spawnCombatVfx('hero', 'shield', 620);
     for (let r = 0; r < ROWS; r++) {
       for (let col = 0; col < COLS; col++) {
         const cell = phys.grid[r][col];

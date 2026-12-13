@@ -2616,6 +2616,63 @@ canvas.px {
   box-shadow: 0 -3px 0 0 var(--berry), 4px 4px 0 0 var(--ink) !important;
 }
 
+/* ===== PIXEL-ART COMBAT VFX ON SPRITES ===== */
+.combat-vfx-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 12;
+}
+
+/* ===== BIG BURST POP NUMBERS, PIXEL DISSOLVE STREAM & ELASTIC BOING TALLY ===== */
+.burst-pop-num {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 22;
+  text-shadow:
+    -2px -2px 0 #362d42,
+     2px -2px 0 #362d42,
+    -2px  2px 0 #362d42,
+     2px  2px 0 #362d42,
+     0px  3px 0 #362d42;
+  will-change: transform, opacity;
+}
+.burst-px-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #362d42;
+  pointer-events: none;
+  z-index: 21;
+  will-change: transform, opacity;
+}
+.hud-boing {
+  animation: hudBoingPop 0.52s cubic-bezier(0.22, 1.4, 0.36, 1) forwards !important;
+  z-index: 10;
+  position: relative;
+}
+@keyframes hudBoingPop {
+  0%   { transform: scale(1); }
+  22%  { transform: scale(1.62) translateY(-3px); filter: brightness(1.22) drop-shadow(0 0 8px rgba(242, 207, 114, 0.9)); }
+  48%  { transform: scale(0.86) translateY(1px); }
+  72%  { transform: scale(1.22) translateY(-1px); filter: brightness(1.1); }
+  88%  { transform: scale(0.96); }
+  100% { transform: scale(1); filter: none; }
+}
+
 /* ===== 3-SCENE CINEMATIC STORY PROLOGUE ===== */
 .prologue-overlay {
   position: absolute;

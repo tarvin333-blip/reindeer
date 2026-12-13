@@ -1,4 +1,4 @@
-import { ensureAudio, SFX, startPrelude } from '../audio/sfx';
+import { ensureAudio, playBgm, SFX } from '../audio/sfx';
 
 interface PrologueSlide {
   img: string;
@@ -89,7 +89,7 @@ function renderPrologueSlide(): void {
 
 export function startPrologueIntro(onDone: () => void): void {
   ensureAudio();
-  startPrelude();
+  playBgm('story', { crossfade: true });
   onPrologueFinish = onDone;
   slideIdx = 0;
   renderPrologueSlide();
