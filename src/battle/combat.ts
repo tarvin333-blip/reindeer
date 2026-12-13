@@ -160,9 +160,9 @@ export async function runPlayerAction(): Promise<void> {
     if (isCrit) anyCrit = true;
     const isHeavy = isCrit || (isFinisher && hits >= 2);
     const critApplied = isCrit ? Math.round(rawHit * battle.playerCritMult) : rawHit;
-    // Apply Enemy Defense (zone/boss armor + 22% extra toughness during Final 30% Enrage!)
-    const baseDefPct = Math.min(0.42, (sObj.zone - 1) * 0.065 + (sObj.isBoss ? 0.1 : 0.04));
-    const enrageDefPct = battle.bossEnraged ? 0.22 : 0;
+    // Apply Enemy Defense (strong zone/boss armor + 28% extra toughness during Final 30% Enrage!)
+    const baseDefPct = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
+    const enrageDefPct = battle.bossEnraged ? 0.28 : 0;
     const finalDmg = Math.max(8, Math.round(critApplied * (1 - baseDefPct) * (1 - enrageDefPct)));
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
@@ -237,7 +237,7 @@ export async function runPlayerAction(): Promise<void> {
       triggeredEnrageThisTurn = true;
       const emergencyShield = Math.round(battle.bossMaxHp * (sObj.isBoss ? 0.2 : 0.14));
       battle.bossShield += emergencyShield;
-      battle.bossSpd = Math.min(18, Math.round(battle.bossSpd * 1.24 * 10) / 10);
+      battle.bossSpd = Math.min(32, Math.round(battle.bossSpd * 1.24 * 10) / 10);
       SFX.bossEnrage();
       spawnCombatVfx('boss', 'shield', 560);
       spawnFloat(`🛡 +${emergencyShield}`, true, 'dmg-shield');
