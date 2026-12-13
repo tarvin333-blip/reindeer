@@ -15,6 +15,7 @@ import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
 import { showScreen } from '../ui/screenManager';
+import { clearTutorialSpotlight, setTutorialSpotlight } from '../ui/tutorialSpotlight';
 import { openWorldMap, selectWorldNode } from '../world/worldMapScene';
 import {
   getCurrentBossIntent,
@@ -127,6 +128,7 @@ function findFirstBoardUnitSlot(): number {
 
 function clearTutorialHighlights(): void {
   document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
+  clearTutorialSpotlight();
 }
 
 function renderTutorialCoach(): void {
@@ -181,8 +183,11 @@ function renderTutorialCoach(): void {
       okBtn.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'ตกลง (เริ่มสู้เลย!)' : 'ตกลง (ถัดไป →)';
     }
   }
-  if (st.targetId && !st.requireAction) {
-    document.getElementById(st.targetId)?.classList.add('tut-highlight');
+  if (st.targetId) {
+    setTutorialSpotlight(st.targetId, {
+      label: st.requireAction ? '👆 ลองทำตรงนี้!' : '👀 ดูตรงนี้!',
+      scroll: false
+    });
   }
   box.classList.add('show');
 }

@@ -40,6 +40,7 @@ import { openWorldMap } from '../world/worldMapScene';
 import { segBar } from './charCreateScreen';
 import { playStorySequence, startGuidedTutorial } from './guidedTutorial';
 import { showToast } from './screenManager';
+import { clearTutorialSpotlight, setTutorialSpotlight } from './tutorialSpotlight';
 
 interface DragState {
   id: string;
@@ -105,23 +106,79 @@ function advanceCampQuest(fromStep: number): void {
     SFX.win();
     showToast('🎉 ผ่านการฝึกบังคับครบ 3 ขั้นแล้ว! ปลดล็อกหมู่บ้านและแผนที่โลกทั้งหมดเรียบร้อย!');
   }
+  uiFlags.activeDrawer = null;
   persistSave();
+}
+
+export function syncCampQuestSpotlight(): void {
+  const lobbyActive = document.getElementById('lobbyScreen')?.classList.contains('active');
+  const guidedOpen = document.getElementById('guidedTutModal')?.classList.contains('open');
+  if (!lobbyActive || guidedOpen) return;
+
+  const step = getCampQuestStep();
+  if (step >= 3) {
+    clearTutorialSpotlight();
+    return;
+  }
+
+  const reqFac = getCampQuestRequiredFacility(step);
+  if (!reqFac) {
+    clearTutorialSpotlight();
+    return;
+  }
+
+  if (!uiFlags.activeDrawer) {
+    setTutorialSpotlight(`qw_${reqFac}`, { label: '👆 แตะปุ่มนี้!' });
+    return;
+  }
+
+  if (uiFlags.activeDrawer !== reqFac) {
+    const closeBtn = document.querySelector('#campDrawer button[onclick*="closeFacilityDrawer"]') as HTMLElement | null;
+    setTutorialSpotlight(closeBtn, { label: '👆 ปิดหน้าต่างนี้ก่อน!' });
+    return;
+  }
+
+  if (step === 0) {
+    if (uiFlags.cabinSubTab !== 'deck') {
+      const tabBtn = document.querySelector('#campDrawerBody button[onclick*="setCabinSubTab(\'deck\')"]') as HTMLElement | null;
+      setTutorialSpotlight(tabBtn, { label: '👆 แตะแท็บจัดเด็ค!' });
+    } else {
+      const slotEl = document.querySelector('#campDrawerBody .deck-slot-card') as HTMLElement | null;
+      setTutorialSpotlight(slotEl, { label: '👆 แตะเลือกช่อง T1!' });
+    }
+  } else if (step === 1) {
+    if ((save.facilities.tavern || 0) === 0) {
+      const unlockBtn = document.querySelector('#campDrawer button[onclick*="unlockOrUpgradeFacility(\'tavern\')"]') as HTMLElement | null;
+      setTutorialSpotlight(unlockBtn, { label: '👆 กดสร้างบาร์!' });
+    } else if (uiFlags.tavernSubTab !== 'recruit') {
+      const tabBtn = document.querySelector('#campDrawerBody button[onclick*="setTavernSubTab(\'recruit\')"]') as HTMLElement | null;
+      setTutorialSpotlight(tabBtn, { label: '👆 แตะแท็บรับสมัคร!' });
+    } else {
+      const buyBtn = document.querySelector('#campDrawerBody button[onclick*="unlockUnit("]:not([disabled])') as HTMLElement | null;
+      setTutorialSpotlight(buyBtn, { label: '👆 กดรับสมัครยูนิต!' });
+    }
+  } else if (step === 2) {
+    if ((save.facilities.forge || 0) === 0) {
+      const unlockBtn = document.querySelector('#campDrawer button[onclick*="unlockOrUpgradeFacility(\'forge\')"]') as HTMLElement | null;
+      setTutorialSpotlight(unlockBtn, { label: '👆 กดสร้างโรงตีเหล็ก!' });
+    } else if (uiFlags.craftSubTab !== 'units') {
+      const tabBtn = document.querySelector('#campDrawerBody button[onclick*="setCraftSubTab(\'units\')"]') as HTMLElement | null;
+      setTutorialSpotlight(tabBtn, { label: '👆 แตะแท็บอัปเกรดยูนิต!' });
+    } else {
+      const upBtn = document.querySelector('#campDrawerBody button[onclick*="upgradeUnit("]:not([disabled])') as HTMLElement | null;
+      setTutorialSpotlight(upBtn, { label: '👆 กดอัป LV เลย!' });
+    }
+  }
 }
 
 function renderCampQuestBanner(): void {
   const banner = document.getElementById('campQuestBanner');
-  document.querySelectorAll('#campQuickBar .tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
   if (!banner) return;
 
   const step = getCampQuestStep();
   if (step >= 3) {
     banner.classList.remove('show');
     return;
-  }
-
-  const reqFac = getCampQuestRequiredFacility(step);
-  if (reqFac && !uiFlags.activeDrawer) {
-    document.getElementById('qw_' + reqFac)?.classList.add('tut-highlight');
   }
 
   const info =
@@ -555,6 +612,9 @@ export function interactCampNpc(npcId: VillageNpcId): void {
 }
 
 export function initCampDrawerBridge(): void {
+  window.addEventListener('guided-tut-closed', () => {
+    requestAnimationFrame(() => syncCampQuestSpotlight());
+  });
   registerCampCallbacks(
     id => openFacilityDrawer(id),
     nearId => renderCampPrompt(nearId),
@@ -604,6 +664,7 @@ export function renderLobby(): void {
   if (!fid) {
     drawer.classList.remove('open');
     startGuidedTutorial('camp', false);
+    requestAnimationFrame(() => syncCampQuestSpotlight());
     return;
   }
   drawer.classList.add('open');
@@ -730,6 +791,7 @@ export function renderLobby(): void {
   }
 
   hydrateAllIcons();
+  requestAnimationFrame(() => syncCampQuestSpotlight());
 }
 
 function renderCabinContent(container: HTMLElement): void {

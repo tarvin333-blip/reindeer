@@ -1,5 +1,6 @@
 import { SFX } from '../audio/sfx';
 import { persistSave, save } from '../state/saveStore';
+import { clearTutorialSpotlight } from './tutorialSpotlight';
 
 export interface GuidedStep {
   speaker?: string;
@@ -92,6 +93,7 @@ let activeOnDone: (() => void) | null = null;
 
 function clearHighlights(): void {
   document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
+  clearTutorialSpotlight();
 }
 
 function renderGuidedModal(): void {
@@ -113,6 +115,7 @@ function renderGuidedModal(): void {
     bg.classList.remove('open');
     if (vnStage) vnStage.style.display = 'none';
     modalBox?.classList.remove('vn-box-left', 'vn-box-right');
+    window.dispatchEvent(new Event('guided-tut-closed'));
     return;
   }
 

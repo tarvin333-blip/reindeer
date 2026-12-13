@@ -1645,7 +1645,7 @@ canvas.px {
   box-shadow: 0 5px 0 rgba(54, 45, 66, 0.52), inset 2px 2px 0 var(--hi);
   padding: 8px 10px;
   display: none;
-  z-index: 26;
+  z-index: 95;
   pointer-events: auto;
 }
 .tutorial-coach.show {
@@ -1662,10 +1662,75 @@ canvas.px {
   animation: tutBounce 0.65s ease-in-out infinite alternate;
 }
 .tut-highlight {
-  outline: 3px solid #ffe380 !important;
-  box-shadow: 0 0 12px 3px rgba(242, 207, 114, 0.85) !important;
+  outline: 3px solid #ff4757 !important;
+  box-shadow: 0 0 14px 4px rgba(255, 71, 87, 0.92), 0 0 0 2px #fff2cc !important;
   position: relative;
-  z-index: 20;
+  z-index: 84;
+  animation: tutRedPulse 0.75s ease-in-out infinite alternate;
+}
+@keyframes tutRedPulse {
+  0% {
+    outline-color: #ff4757;
+    box-shadow: 0 0 10px 2px rgba(255, 71, 87, 0.8), 0 0 0 2px #fff2cc;
+  }
+  100% {
+    outline-color: #ff7a85;
+    box-shadow: 0 0 20px 6px rgba(255, 71, 87, 1), 0 0 0 3px #ffe380;
+  }
+}
+/* Full-screen dark spotlight filter with glowing red cutout ring around target button */
+.tut-spotlight-ring {
+  position: fixed;
+  pointer-events: none;
+  display: none;
+  z-index: 82;
+  border: 3px solid #ff3b4e;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 9999px rgba(16, 11, 26, 0.72),
+    0 0 16px 4px rgba(255, 59, 78, 0.95),
+    inset 0 0 10px rgba(255, 110, 122, 0.45);
+  transition: left 0.16s ease-out, top 0.16s ease-out, width 0.16s ease-out, height 0.16s ease-out;
+  animation: tutSpotGlow 0.75s ease-in-out infinite alternate;
+}
+.tut-spotlight-ring.show {
+  display: block;
+}
+.tut-spotlight-label {
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, #ff4757 0%, #c82333 100%);
+  color: #fff9e6;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border: 1.5px solid #ffe380;
+  box-shadow: 0 2px 0 rgba(42, 16, 24, 0.8), 0 0 10px rgba(255, 71, 87, 0.85);
+  white-space: nowrap;
+  animation: tutBounce 0.6s ease-in-out infinite alternate;
+}
+.tut-spotlight-label.below {
+  top: auto;
+  bottom: -26px;
+}
+@keyframes tutSpotGlow {
+  0% {
+    border-color: #ff3b4e;
+    box-shadow:
+      0 0 0 9999px rgba(16, 11, 26, 0.72),
+      0 0 12px 3px rgba(255, 59, 78, 0.88),
+      inset 0 0 8px rgba(255, 110, 122, 0.35);
+  }
+  100% {
+    border-color: #ff8590;
+    box-shadow:
+      0 0 0 9999px rgba(16, 11, 26, 0.72),
+      0 0 24px 6px rgba(255, 59, 78, 1),
+      inset 0 0 14px rgba(255, 210, 130, 0.55);
+  }
 }
 @keyframes tutBounce {
   0% { transform: translateY(0); }
@@ -2567,7 +2632,7 @@ canvas.px {
   box-shadow: 0 3px 0 rgba(42, 35, 54, 0.65);
   color: #f9f0dd;
   flex-shrink: 0;
-  z-index: 16;
+  z-index: 95;
   position: relative;
 }
 .camp-quest-banner.show {

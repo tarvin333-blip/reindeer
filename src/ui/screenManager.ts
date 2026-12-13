@@ -1,6 +1,7 @@
 import { playBgm, SFX, startPrelude, stopPrelude, syncBgmMute } from '../audio/sfx';
 import { drawPixelIcon, hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { persistSave, save } from '../state/saveStore';
+import { clearTutorialSpotlight } from './tutorialSpotlight';
 
 export type ScreenId =
   | 'titleScreen'
@@ -61,11 +62,14 @@ export function toggleMute(): void {
 }
 
 export function showScreen(id: ScreenId): void {
+  clearTutorialSpotlight();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
   if (id !== 'titleScreen') stopPrelude();
-  if (id === 'titleScreen' || id === 'classSelectScreen' || id === 'lobbyScreen') {
+  if (id === 'titleScreen') {
+    playBgm('intro');
+  } else if (id === 'classSelectScreen' || id === 'lobbyScreen') {
     playBgm('main');
   }
 
