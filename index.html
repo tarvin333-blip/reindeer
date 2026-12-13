@@ -191,6 +191,8 @@
         </div>
       </div>
 
+      <div id="campQuestBanner" class="camp-quest-banner"></div>
+
       <div id="campViewport" class="camp-viewport">
         <div id="campStageBox" class="aspect-stage-box">
           <canvas id="campCanvas" class="px" width="480" height="640"></canvas>
@@ -377,20 +379,6 @@
         <div id="dimVeil" class="dim-veil">
           <div class="px-panel px-font" style="padding:8px 12px; font-size:9px;">COMBAT PHASE</div>
         </div>
-        <div id="tutorialCoach" class="tutorial-coach">
-          <div class="tut-elder-row">
-            <img class="tut-elder-avatar mini" src="./assets/npcs/cabin.png" alt="ผู้เฒ่าเรนเดียร์" />
-            <div style="flex:1; min-width:0;">
-              <div id="tutPointerBadge" class="tut-pointer-badge">⬇️ กระดานพัซเซิล</div>
-              <div id="tutStepTitle" style="font-size:11.5px; font-weight:700; color:var(--berry-d); margin-bottom:2px;">วิธีเล่น</div>
-            </div>
-          </div>
-          <div id="tutStepBody" style="font-size:11px; line-height:1.45; margin-bottom:8px;"></div>
-          <div style="display:flex; gap:6px;">
-            <button class="px-btn" style="flex:0 0 88px; font-size:10.5px; padding:5px 6px;" onclick="dismissBattleTutorial()">ข้ามทั้งหมด</button>
-            <button id="tutOkBtn" class="px-btn btn-sage" style="flex:1; font-size:11px; padding:5px 8px;" onclick="nextBattleTutorialStep()">ตกลง (ถัดไป →)</button>
-          </div>
-        </div>
       </div>
 
       <div class="px-panel battle-bottom">
@@ -413,6 +401,20 @@
           <span>SKILL</span>
         </button>
         <button class="px-btn" style="padding:6px 8px; font-size:11px;" onclick="retreatToLobby()">CAMP</button>
+      </div>
+      <div id="tutorialCoach" class="tutorial-coach">
+        <div class="tut-elder-row">
+          <img class="tut-elder-avatar mini" src="./assets/npcs/cabin.png" alt="ผู้เฒ่าเรนเดียร์" />
+          <div style="flex:1; min-width:0;">
+            <div id="tutPointerBadge" class="tut-pointer-badge">⬇️ กระดานพัซเซิล</div>
+            <div id="tutStepTitle" style="font-size:11.5px; font-weight:700; color:var(--berry-d); margin-bottom:2px;">วิธีเล่น</div>
+          </div>
+        </div>
+        <div id="tutStepBody" style="font-size:11px; line-height:1.45; margin-bottom:8px;"></div>
+        <div style="display:flex; gap:6px;">
+          <button class="px-btn" style="flex:0 0 88px; font-size:10.5px; padding:5px 6px;" onclick="dismissBattleTutorial()">ข้ามทั้งหมด</button>
+          <button id="tutOkBtn" class="px-btn btn-sage" style="flex:1; font-size:11px; padding:5px 8px;" onclick="nextBattleTutorialStep()">ตกลง (ถัดไป →)</button>
+        </div>
       </div>
       <div id="readyFightOverlay" class="ready-fight-overlay">
         <div id="rfSub" class="rf-sub">STAGE 1 • VS BOSS</div>

@@ -15,6 +15,7 @@ import {
   syncHallOfFame
 } from '../online/pvpService';
 import { buildLocalPlayerProfile, calcEloDelta, getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
+import { isCampQuestLocked } from './lobbyScreen';
 import { showScreen, showToast } from './screenManager';
 
 type PvpTab = 'hof' | 'match' | 'defense';
@@ -25,6 +26,11 @@ let hofSort: HofSort = 'rating';
 let showServerCfg = false;
 
 export function openPvpArena(): void {
+  if (isCampQuestLocked()) {
+    SFX.click();
+    showToast('🔒 ทำภารกิจฝึกหัดในหมู่บ้าน (จัดเด็ค → ซื้อยูนิต → อัปยูนิต) ให้ครบก่อนเข้าลาน PvP นะ!');
+    return;
+  }
   SFX.click();
   showScreen('pvpScreen');
   void syncHallOfFame(false).then(() => renderPvpScreen());

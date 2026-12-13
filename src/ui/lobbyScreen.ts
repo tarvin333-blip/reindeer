@@ -50,7 +50,128 @@ interface DragState {
 
 let dragState: DragState | null = null;
 
+export function getCampQuestStep(): number {
+  if (save.campQuestStep === undefined) {
+    const alreadyExperienced =
+      save.unlockedUnits.length > 5 &&
+      Object.values(save.unitLevels || {}).some(v => v >= 2);
+    save.campQuestStep = alreadyExperienced ? 3 : 0;
+  }
+  return save.campQuestStep;
+}
+
+export function isCampQuestLocked(): boolean {
+  return getCampQuestStep() < 3;
+}
+
+function getCampQuestRequiredFacility(step: number): FacilityId | null {
+  if (step === 0) return 'cabin';
+  if (step === 1) return 'tavern';
+  if (step === 2) return 'forge';
+  return null;
+}
+
+function getCampQuestBlockMsg(step: number): string {
+  if (step === 0) return '🔒 ภารกิจบังคับ (1/3): เข้า "กระท่อม" → จัดทีม Deck 5 ช่องก่อนนะ!';
+  if (step === 1) return '🔒 ภารกิจบังคับ (2/3): เข้า "บาร์" → รับสมัครยูนิตใหม่ 1 ตัวก่อนนะ!';
+  return '🔒 ภารกิจบังคับ (3/3): เข้า "ตีอาวุธ" → อัปเกรดยูนิต 1 ครั้งก่อนออกเดินทางนะ!';
+}
+
+function advanceCampQuest(fromStep: number): void {
+  if (getCampQuestStep() !== fromStep) return;
+  save.campQuestStep = fromStep + 1;
+  if (fromStep === 0) {
+    // Step 1 requires Tavern (140G if locked) + 1 common unit (~100G) -> ensure zero soft-lock!
+    const need = (save.facilities.tavern === 0 ? 140 : 0) + 120;
+    if (save.coins < need) {
+      const grant = need - save.coins + 20;
+      save.coins += grant;
+      showToast(`✅ จัดเด็คสำเร็จ! ผู้เฒ่ามอบทุนฝึกหัด +${grant}G — ไป "บาร์" รับสมัครยูนิตใหม่กันเลย! (2/3)`);
+    } else {
+      showToast('✅ จัดเด็คสำเร็จ! ขั้นต่อไป (2/3): ไป "บาร์" รับสมัครยูนิตใหม่ 1 ตัว!');
+    }
+  } else if (fromStep === 1) {
+    // Step 2 requires Forge (120G if locked) + 1 unit upgrade (~60G) -> ensure zero soft-lock!
+    const need = (save.facilities.forge === 0 ? 120 : 0) + 90;
+    if (save.coins < need) {
+      const grant = need - save.coins + 20;
+      save.coins += grant;
+      showToast(`✅ รับสมัครยูนิตสำเร็จ! ผู้เฒ่ามอบทุนตีเหล็ก +${grant}G — ไป "ตีอาวุธ" อัปเกรดยูนิตเลย! (3/3)`);
+    } else {
+      showToast('✅ รับสมัครยูนิตสำเร็จ! ขั้นสุดท้าย (3/3): ไป "ตีอาวุธ" อัปเกรดยูนิต 1 ครั้ง!');
+    }
+  } else if (fromStep === 2) {
+    SFX.win();
+    showToast('🎉 ผ่านการฝึกบังคับครบ 3 ขั้นแล้ว! ปลดล็อกหมู่บ้านและแผนที่โลกทั้งหมดเรียบร้อย!');
+  }
+  persistSave();
+}
+
+function renderCampQuestBanner(): void {
+  const banner = document.getElementById('campQuestBanner');
+  document.querySelectorAll('#campQuickBar .tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
+  if (!banner) return;
+
+  const step = getCampQuestStep();
+  if (step >= 3) {
+    banner.classList.remove('show');
+    return;
+  }
+
+  const reqFac = getCampQuestRequiredFacility(step);
+  if (reqFac && !uiFlags.activeDrawer) {
+    document.getElementById('qw_' + reqFac)?.classList.add('tut-highlight');
+  }
+
+  const info =
+    step === 0
+      ? {
+          tag: 'ภารกิจบังคับ 1/3 • จัดเด็ค',
+          text: uiFlags.activeDrawer === 'cabin'
+            ? uiFlags.cabinSubTab === 'deck'
+              ? 'แตะเลือกช่อง <b>T1–T5</b> หรือจัดวางยูนิตลงทีมเพื่อผ่านขั้นนี้!'
+              : 'แตะแท็บ <b>"จัดทีม Deck 5 ช่อง"</b> ด้านล่างได้เลย!'
+            : 'แตะปุ่ม <b>"กระท่อม"</b> ด้านล่าง เพื่อเข้าไปจัดเด็คยูนิต 5 ช่อง (ยังออกแมพไม่ได้จนกว่าจะทำครบ!)'
+        }
+      : step === 1
+        ? {
+            tag: 'ภารกิจบังคับ 2/3 • ซื้อยูนิตใหม่',
+            text: uiFlags.activeDrawer === 'tavern'
+              ? (save.facilities.tavern || 0) === 0
+                ? 'กดปุ่ม <b>"สร้างบาร์เรนเดียร์"</b> แล้วรับสมัครยูนิตใหม่ 1 ตัว!'
+                : 'เลือก <b>รับสมัครยูนิตใหม่</b> 1 ตัวด้านล่างเพื่อเข้าทีม!'
+              : 'แตะปุ่ม <b>"บาร์"</b> ด้านล่าง เพื่อปลดล็อกบาร์และรับสมัครยูนิตใหม่ 1 ตัว!'
+          }
+        : {
+            tag: 'ภารกิจบังคับ 3/3 • พัฒนายูนิต',
+            text: uiFlags.activeDrawer === 'forge'
+              ? (save.facilities.forge || 0) === 0
+                ? 'กดปุ่ม <b>"สร้างโรงตีเหล็ก"</b> เพื่อเปิดระบบพัฒนายูนิต!'
+                : uiFlags.craftSubTab === 'units'
+                  ? 'กดปุ่ม <b>"อัป LV"</b> พัฒนายูนิตตัวไหนก็ได้ 1 ครั้งเพื่อจบการฝึก!'
+                  : 'แตะแท็บ <b>"อัปเกรดยูนิต (ใช้เงิน)"</b> ด้านล่างได้เลย!'
+              : 'แตะปุ่ม <b>"ตีอาวุธ"</b> ด้านล่าง เพื่อเข้าไปอัปเกรดยูนิตให้แกร่งขึ้น!'
+          };
+
+  banner.innerHTML = `
+    <img class="camp-quest-elder" src="${import.meta.env.BASE_URL}assets/npcs/cabin.png" alt="ผู้เฒ่าเรนเดียร์" />
+    <div style="flex:1; min-width:0;">
+      <div style="font-size:9.5px; font-weight:700; color:var(--gold);">${info.tag}</div>
+      <div style="font-size:10.5px; line-height:1.35;">${info.text}</div>
+    </div>
+  `;
+  banner.classList.add('show');
+}
+
 export function openFacilityDrawer(id: FacilityId): void {
+  const step = getCampQuestStep();
+  const req = getCampQuestRequiredFacility(step);
+  if (req && id !== req) {
+    SFX.click();
+    showToast(getCampQuestBlockMsg(step));
+    document.getElementById('qw_' + req)?.classList.add('tut-highlight');
+    return;
+  }
   if (id === 'gate') {
     uiFlags.activeDrawer = null;
     openWorldMap();
@@ -133,6 +254,9 @@ export function buyShopItem(itemId: string): void {
 export function selectDeckSlot(slotIdx: number): void {
   SFX.click();
   uiFlags.selectedDeckSlot = Math.max(0, Math.min(4, slotIdx));
+  if (getCampQuestStep() === 0) {
+    advanceCampQuest(0);
+  }
   renderLobby();
 }
 
@@ -151,6 +275,9 @@ export function assignUnitToDeck(unitId: string): void {
   persistSave();
   const u = getUnitById(unitId);
   showToast(`ใส่ ${u.name} ลงช่อง T${targetSlot + 1} แล้ว!`);
+  if (getCampQuestStep() === 0) {
+    advanceCampQuest(0);
+  }
   renderLobby();
 }
 
@@ -185,6 +312,9 @@ export function unlockUnit(unitId: string): void {
   SFX.craft();
   persistSave();
   showToast(`✨ เผยโฉมและรับสมัคร ${u.name} เข้าทีมแล้ว!`);
+  if (getCampQuestStep() === 1) {
+    advanceCampQuest(1);
+  }
   renderLobby();
 }
 
@@ -249,6 +379,9 @@ export function upgradeUnit(unitId: string): void {
   persistSave();
   const rk = getUnitRankInfo(curLv + 1);
   showToast(`อัปเกรด ${u.name} → LV.${curLv + 1} ${rk.badge}!`);
+  if (getCampQuestStep() === 2) {
+    advanceCampQuest(2);
+  }
   renderLobby();
 }
 
@@ -373,6 +506,11 @@ export function toggleVisitorFriend(profileId: string): void {
 }
 
 export function challengeVisitorPvp(profileId: string): void {
+  if (isCampQuestLocked()) {
+    SFX.click();
+    showToast(getCampQuestBlockMsg(getCampQuestStep()));
+    return;
+  }
   const p = activeVisitor?.id === profileId ? activeVisitor : getCampVisitorById(profileId);
   if (!p) return;
   closeVisitorModal();
@@ -403,6 +541,7 @@ export function renderLobby(): void {
   if (lbCoins) lbCoins.textContent = String(save.coins);
   if (lbGems) lbGems.textContent = String(save.gems);
   drawHero24(document.getElementById('lobbyMiniCanvas') as HTMLCanvasElement | null, { abStage: 0 });
+  renderCampQuestBanner();
 
   // Update quick-walk bar badges (locked/level indicator)
   (['cabin', 'shop', 'forge', 'tavern', 'gate'] as const).forEach(fid => {

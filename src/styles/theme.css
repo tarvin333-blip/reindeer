@@ -1635,16 +1635,17 @@ canvas.px {
 }
 .tutorial-coach {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  background-color: rgba(242, 234, 220, 0.97);
+  left: 8px;
+  right: 8px;
+  top: 44px;
+  bottom: auto;
+  transform: none;
+  background-color: rgba(242, 234, 220, 0.96);
   border: 3px solid var(--ink);
-  box-shadow: 0 6px 0 rgba(54, 45, 66, 0.55), inset 2px 2px 0 var(--hi);
-  padding: 10px 12px;
+  box-shadow: 0 5px 0 rgba(54, 45, 66, 0.52), inset 2px 2px 0 var(--hi);
+  padding: 8px 10px;
   display: none;
-  z-index: 22;
+  z-index: 26;
   pointer-events: auto;
 }
 .tutorial-coach.show {
@@ -2533,19 +2534,19 @@ canvas.px {
   color: var(--ink);
 }
 
-/* ===== HANDS-ON INTERACTIVE TUTORIAL DOCKED BANNER ===== */
+/* ===== HANDS-ON INTERACTIVE TUTORIAL DOCKED BANNER (ABOVE PUZZLE BOARD!) ===== */
 .tutorial-coach.hands-on {
-  top: auto;
-  bottom: 8px;
+  top: 44px;
+  bottom: auto;
   transform: none;
-  padding: 7px 10px;
-  background-color: rgba(242, 234, 220, 0.94);
+  padding: 6px 9px;
+  background-color: rgba(242, 234, 220, 0.96);
   border-color: var(--gold-d);
-  box-shadow: 0 4px 0 rgba(54, 45, 66, 0.48), 0 0 0 2px rgba(242, 207, 114, 0.6);
+  box-shadow: 0 4px 0 rgba(54, 45, 66, 0.48), 0 0 0 2px rgba(242, 207, 114, 0.7);
 }
 .tutorial-coach.hands-on #tutStepBody {
   font-size: 10.5px !important;
-  margin-bottom: 6px !important;
+  margin-bottom: 5px !important;
 }
 .tutorial-coach.hands-on #tutOkBtn:disabled {
   opacity: 0.92;
@@ -2553,6 +2554,33 @@ canvas.px {
   color: var(--ink);
   border-color: var(--gold-d);
   cursor: default;
+}
+
+/* ===== MANDATORY INTERACTIVE CAMP ONBOARDING BANNER ===== */
+.camp-quest-banner {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: linear-gradient(90deg, #523f5e 0%, #6b4e73 100%);
+  border: 2px solid var(--gold);
+  box-shadow: 0 3px 0 rgba(42, 35, 54, 0.65);
+  color: #f9f0dd;
+  flex-shrink: 0;
+  z-index: 16;
+  position: relative;
+}
+.camp-quest-banner.show {
+  display: flex;
+}
+.camp-quest-elder {
+  width: 40px;
+  height: 48px;
+  object-fit: contain;
+  object-position: center bottom;
+  flex-shrink: 0;
+  margin: -10px 0 -4px -2px;
+  filter: drop-shadow(2px 2px 0 rgba(36, 28, 48, 0.8));
 }
 
 /* ===== CONTEXTUAL DEFEAT COACHING BOX ===== */
