@@ -509,8 +509,10 @@ export async function useClassSkill(): Promise<void> {
     phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
     spawnCombatVfx('boss', 'slash', 520);
     spawnCombatVfx('boss', 'pierce', 560);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', 'HASTE + ★NOVA!', 860, 0);
-    showToast('Dash Rush! เร่ง ATB +35% + ได้ระเบิดดาว 3×3 + ATK/CRIT!');
+    spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
+    setTimeout(() => spawnFloat('✦ CRIT +25% • ★3×3', false, 'dmg-heavy'), 220);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', '★ NOVA 3×3!', 860, 0);
+    showToast('⚡ Dash Rush! เร่ง ATB +35% • ATK +35% • CRIT +25% + ระเบิดดาว 3×3!');
   } else if (c === 'vanguard') {
     let cnt = 0;
     for (let r = 0; r < ROWS; r++) {
@@ -536,11 +538,14 @@ export async function useClassSkill(): Promise<void> {
     battle.turnShield += 30;
     spawnCombatVfx('hero', 'shield', 560);
     spawnCombatVfx('boss', 'smash', 560);
+    spawnFloat('🛡 +30', false, 'dmg-shield');
+    spawnFloat(`⚔ +${smashDmg}`, true, 'dmg-heavy');
+    if (cnt > 0) setTimeout(() => spawnFloat(`💥 CLEAR x${cnt}!`, true, 'dmg-crit'), 200);
     const appPt = canvasToAppPt(phys.cw * 0.5, phys.ch * 0.5);
     spawnPixelSplatter(appPt.x, appPt.y, 3);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `+${smashDmg} ATK`, 680, 0);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', '+30 DEF', 740, 100);
-    showToast(`Gift Smash! กวาดสิ่งกีดขวาง ${cnt} ชิ้น + โล่ 30`);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `⚔ +${smashDmg}`, 680, 0);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', '🛡 +30', 740, 100);
+    showToast(`🛡️ Gift Smash! กวาดสิ่งกีดขวาง ${cnt} ชิ้น • +${smashDmg} ATK • โล่ +30!`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
     battle.bossFrozen = true;
@@ -558,9 +563,11 @@ export async function useClassSkill(): Promise<void> {
         }
       }
     }
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', 'FREEZE 5.5s!', 640, 0);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `+${mDmg} MAG`, 760, 110);
-    showToast(`Frozen Time! หยุดเกจบอส 5.5 วิ + เสกลูกแก้ว ${converted} ลูก`);
+    spawnFloat('❄ FREEZE 5.5s!', true, 'dmg-shield');
+    setTimeout(() => spawnFloat(`✦ +${mDmg} MAG`, true, 'dmg-magic'), 200);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', '❄ 5.5s!', 640, 0);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `✦ +${mDmg}`, 760, 110);
+    showToast(`❄️ Frozen Time! แช่แข็งบอส 5.5 วิ • +${mDmg} MAG • เสกลูกแก้ว ${converted} ลูก!`);
   } else if (c === 'cleric') {
     const heal = Math.round(battle.playerMaxHp * 0.35);
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
@@ -568,6 +575,8 @@ export async function useClassSkill(): Promise<void> {
     battle.playerSlowTimer = 0;
     spawnCombatVfx('hero', 'heal', 620);
     spawnCombatVfx('hero', 'shield', 620);
+    spawnFloat(`♥ +${heal}`, false, 'dmg-heal');
+    setTimeout(() => spawnFloat('✨ CLEANSE & REPAIR!', false, 'dmg-shield'), 220);
     for (let r = 0; r < ROWS; r++) {
       for (let col = 0; col < COLS; col++) {
         const cell = phys.grid[r][col];
@@ -581,8 +590,8 @@ export async function useClassSkill(): Promise<void> {
       }
     }
     applyGravity();
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `+${heal} HP`, 820, 0);
-    showToast(`Warm Milk! ฮีล +${heal} + ซ่อมชุด + ล้างสโลว์/ระเบิด/คำสาป`);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `♥ +${heal}`, 820, 0);
+    showToast(`✨ Warm Milk! ฮีล +${heal} HP • ซ่อมเกราะ • ล้างสโลว์/ระเบิด/คำสาป!`);
   }
   notifyHudUpdate();
 }

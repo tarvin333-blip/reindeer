@@ -468,11 +468,13 @@ export function updateBattleHUD(): void {
   const bSkillName = document.getElementById('bSkillName');
   const bSkillPct = document.getElementById('bSkillPct');
   const bSkillFill = document.getElementById('bSkillFill');
+  const bSkillDesc = document.getElementById('bSkillDesc');
   const skBtn = document.getElementById('btnClassSkill') as HTMLButtonElement | null;
 
-  if (bSkillName) bSkillName.textContent = cls.activeName;
+  if (bSkillName) bSkillName.textContent = `⚡ ${cls.activeName}`;
   if (bSkillPct) bSkillPct.textContent = `${g}%`;
   if (bSkillFill) bSkillFill.style.width = `${g}%`;
+  if (bSkillDesc) bSkillDesc.textContent = cls.activeDesc;
   if (skBtn) {
     skBtn.disabled = g < 100 || battle.phase !== 'PUZZLE';
     skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;

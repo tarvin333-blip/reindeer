@@ -1048,7 +1048,7 @@ canvas.px {
   100% { opacity: 0; }
 }
 
-/* CLEAN BORDERLESS FLOATING COMBAT TYPOGRAPHY (NO STIFF BOXES) */
+/* 3D EXTRUDED ARCADE PIXEL COMBAT TYPOGRAPHY */
 .float-dmg {
   position: absolute;
   font-family: 'Press Start 2P', monospace;
@@ -1058,54 +1058,106 @@ canvas.px {
   background: transparent;
   border: none;
   padding: 0;
+  letter-spacing: 0.5px;
   text-shadow:
-    -2px 0 #43394f,
-     2px 0 #43394f,
-     0 -2px #43394f,
-     0  2px #43394f,
-     2px 3px 0 rgba(67, 57, 79, 0.45);
+    -1px -1px 0 #2e2438,
+     1px -1px 0 #2e2438,
+    -1px  1px 0 #2e2438,
+     1px  1px 0 #2e2438,
+     1px  2px 0 #594a69,
+     2px  3px 0 #433752,
+     3px  4px 0 #2e2438,
+     4px  5px 0 rgba(28, 21, 36, 0.72);
 }
 .dmg-normal {
-  font-size: 13px;
-  color: #f7ead7;
+  font-size: 14.5px;
+  color: #fff6e6;
   animation: floatNorm 2.1s ease-out forwards;
 }
 .dmg-heavy {
-  font-size: 16px;
-  color: #ffa594;
+  font-size: 17.5px;
+  color: #ffab96;
+  text-shadow:
+    -1px -1px 0 #4d1f26,
+     1px -1px 0 #4d1f26,
+    -1px  1px 0 #4d1f26,
+     1px  1px 0 #4d1f26,
+     1px  2px 0 #b84b44,
+     2px  3px 0 #8a2f32,
+     3px  4px 0 #4d1f26,
+     4px  5px 0 rgba(36, 15, 22, 0.75);
   animation: floatHeavy 2.3s ease-out forwards;
 }
 .dmg-crit {
-  font-size: 20px;
-  color: #ffe380;
+  font-size: 22px;
+  color: #fff08a;
   text-shadow:
-    -2px 0 #6e2430,
-     2px 0 #6e2430,
-     0 -2px #6e2430,
-     0  2px #6e2430,
-     0  0  10px rgba(255, 227, 128, 0.85),
-     3px 4px 0 #43394f;
+    -1px -1px 0 #591c25,
+     1px -1px 0 #591c25,
+    -1px  1px 0 #591c25,
+     1px  1px 0 #591c25,
+     1px  2px 0 #d98d2b,
+     2px  3px 0 #ad561f,
+     3px  4px 0 #732920,
+     4px  5px 0 #3d151d,
+     0px  0px 12px rgba(255, 232, 118, 0.92);
   z-index: 9;
   animation: floatCrit 2.6s ease-out forwards;
 }
 .dmg-heal {
-  font-size: 13.5px;
-  color: #9be8ba;
+  font-size: 15px;
+  color: #a6f7c6;
+  text-shadow:
+    -1px -1px 0 #1f4732,
+     1px -1px 0 #1f4732,
+    -1px  1px 0 #1f4732,
+     1px  1px 0 #1f4732,
+     1px  2px 0 #499e6e,
+     2px  3px 0 #2f704c,
+     3px  4px 0 #1f4732,
+     4px  5px 0 rgba(20, 42, 30, 0.7);
   animation: floatGentle 2.2s ease-out forwards;
 }
 .dmg-shield {
-  font-size: 13.5px;
-  color: #a8dcfa;
+  font-size: 15px;
+  color: #b5e6ff;
+  text-shadow:
+    -1px -1px 0 #1f3c54,
+     1px -1px 0 #1f3c54,
+    -1px  1px 0 #1f3c54,
+     1px  1px 0 #1f3c54,
+     1px  2px 0 #4d8ab5,
+     2px  3px 0 #316085,
+     3px  4px 0 #1f3c54,
+     4px  5px 0 rgba(18, 34, 48, 0.7);
   animation: floatGentle 2.2s ease-out forwards;
 }
 .dmg-magic {
-  font-size: 14px;
-  color: #dec7f7;
+  font-size: 16px;
+  color: #ebd6ff;
+  text-shadow:
+    -1px -1px 0 #33204a,
+     1px -1px 0 #33204a,
+    -1px  1px 0 #33204a,
+     1px  1px 0 #33204a,
+     1px  2px 0 #8a64b8,
+     2px  3px 0 #5e3d87,
+     3px  4px 0 #33204a,
+     4px  5px 0 rgba(28, 17, 42, 0.72);
   animation: floatHeavy 2.25s ease-out forwards;
 }
 .dmg-boss {
-  font-size: 15px;
-  color: #f58e96;
+  font-size: 17px;
+  color: #ff99a4;
+  text-shadow:
+    -1px -1px 0 #471622,
+     1px -1px 0 #471622,
+    -1px  1px 0 #471622,
+     1px  1px 0 #471622,
+     1px  2px 0 #b8374b,
+     2px  3px 0 #821f31,
+     3px  4px 0 #471622,
+     4px  5px 0 rgba(38, 11, 18, 0.75);
   animation: floatHeavy 2.2s ease-out forwards;
 }
 
@@ -2628,25 +2680,49 @@ canvas.px {
   z-index: 12;
 }
 
-/* ===== BIG BURST POP NUMBERS, PIXEL DISSOLVE STREAM & ELASTIC BOING TALLY ===== */
+/* ===== BIG 3D PIXEL BURST POP NUMBERS, PIXEL DISSOLVE STREAM & ELASTIC BOING TALLY ===== */
 .burst-pop-num {
   position: absolute;
   left: 0;
   top: 0;
   font-family: 'Press Start 2P', monospace;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   line-height: 1;
+  letter-spacing: 0.5px;
   white-space: nowrap;
   pointer-events: none;
   z-index: 22;
   text-shadow:
-    -2px -2px 0 #362d42,
-     2px -2px 0 #362d42,
-    -2px  2px 0 #362d42,
-     2px  2px 0 #362d42,
-     0px  3px 0 #362d42;
+    -1px -1px 0 #2e2438,
+     1px -1px 0 #2e2438,
+    -1px  1px 0 #2e2438,
+     1px  1px 0 #2e2438,
+     1px  2px 0 #4d3e5e,
+     2px  3px 0 #362d42,
+     3px  4px 0 #241c2e,
+     4px  5px 0 rgba(24, 18, 32, 0.72);
   will-change: transform, opacity;
+}
+#bTurnDmg,
+#bTurnHeal,
+#bTurnShield,
+#bTurnCombo {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10.5px;
+  text-shadow:
+    1px 1px 0 rgba(46, 36, 56, 0.65),
+    2px 2px 0 rgba(46, 36, 56, 0.35);
+}
+.battle-skill-desc {
+  font-size: 8.5px;
+  line-height: 1.25;
+  color: var(--ink-muted);
+  font-weight: 700;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .burst-px-spark {
   position: absolute;

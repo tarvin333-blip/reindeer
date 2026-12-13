@@ -632,6 +632,11 @@ function renderCabinContent(container: HTMLElement): void {
         </div>
       </div>
 
+      <div class="px-inset" style="margin-top:6px; padding:6px 8px; font-size:10px; line-height:1.45;">
+        <div><b style="color:var(--berry-d);">⚡ สกิลไม้ตาย (${cls.activeName}):</b> ${cls.activeDesc}</div>
+        <div style="margin-top:2px;"><b style="color:var(--sage-d);">★ พาสซีฟประจำอาชีพ:</b> ${cls.passiveDesc}</div>
+      </div>
+
       <div style="margin-top:6px;">
         <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">อุปกรณ์สวมใส่ 3 ช่อง (ลากไอเทมมาวางได้)</div>
         <div class="equip-3-grid">
