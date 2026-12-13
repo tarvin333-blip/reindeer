@@ -2,9 +2,9 @@ import { save } from '../state/saveStore';
 
 let audioCtx: AudioContext | null = null;
 
-export type BgmTrack = 'main' | 'battle_calm' | 'battle' | 'boss' | 'danger';
+export type BgmTrack = 'main' | 'battle_calm' | 'battle' | 'boss' | 'danger' | 'victory';
 
-const BGM_FILES: Record<BgmTrack, string> = {
+const BGM_FILES: Record<Exclude<BgmTrack, 'victory'>, string> = {
   main: 'audio/main_1.mp3',
   battle_calm: 'audio/magic_1.mp3',
   battle: 'audio/battle_1.mp3',
@@ -50,22 +50,26 @@ function fadeAudioVolume(audio: HTMLAudioElement, from: number, to: number, durM
 
 export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: number } = {}): void {
   // Use our warm Cozy Western Fantasy Winter Waltz synth for Title & Camp/Town ('main')!
-  if (track === 'main') {
+  if (track === 'main' || track === 'victory') {
     if (bgmAudio) {
       if (opts.crossfade && !save.muted) {
-        fadeAudioVolume(bgmAudio, bgmAudio.volume, 0, 500, true);
+        fadeAudioVolume(bgmAudio, bgmAudio.volume, 0, 450, true);
       } else {
         bgmAudio.pause();
         bgmAudio.currentTime = 0;
       }
       bgmAudio = null;
     }
-    currentBgmTrack = 'main';
-    startCozyFantasyBgm();
+    stopCozyFantasyBgm();
+    stopVictoryBgm();
+    currentBgmTrack = track;
+    if (track === 'main') startCozyFantasyBgm();
+    else startVictoryBgm();
     return;
   }
 
   stopCozyFantasyBgm();
+  stopVictoryBgm();
   const src = `${import.meta.env.BASE_URL}${BGM_FILES[track]}`;
   const rate = opts.rate ?? 1.0;
 
@@ -119,6 +123,7 @@ export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: num
 
 export function stopBgm(): void {
   stopCozyFantasyBgm();
+  stopVictoryBgm();
   if (bgmAudio) {
     bgmAudio.pause();
     bgmAudio.currentTime = 0;
@@ -131,6 +136,11 @@ export function syncBgmMute(): void {
   if (currentBgmTrack === 'main') {
     if (save.muted) stopCozyFantasyBgm();
     else startCozyFantasyBgm();
+    return;
+  }
+  if (currentBgmTrack === 'victory') {
+    if (save.muted) stopVictoryBgm();
+    else startVictoryBgm();
     return;
   }
   if (!bgmAudio) return;
@@ -603,17 +613,21 @@ export const SFX = {
     [392.0, 349.23, 311.13, 261.63].forEach((f, i) => tone(f, 0.26, 'triangle', 0.09, f * 0.96, i * 0.14));
   },
   fuse: (mult = 2, isPower = false) => {
-    // Juicy crystalline-magnetic power-up chime when blocks fuse into x2/x4+ Power Blocks!
-    const root = isPower ? 587.33 : 440;
-    const fifth = root * 1.498;
-    const octave = root * 2;
-    tone(root * 0.5, 0.14, 'sine', 0.11, root); // warm magnetic pull
-    tone(root, 0.18, 'triangle', 0.09, fifth, 0.02);
-    tone(fifth, 0.22, 'sine', 0.08, octave, 0.07);
-    if (isPower || mult >= 4) {
-      tone(octave, 0.3, 'sine', 0.09, octave * 1.25, 0.12);
-      tone(octave * 1.5, 0.26, 'triangle', 0.05, null, 0.15);
-      noiseBurst(0.08, 0.05, 4200, 'highpass', 0.08);
+    // Juicy elastic soap-bubble / liquid bloop-bloop-pop ("วื๊ด-บล็อบ-ป๊อป!") when blocks merge!
+    const pitchBoost = Math.min(1.65, 1 + (Math.max(2, mult) - 2) * 0.11);
+    const b1 = 230 * pitchBoost;
+    const b2 = 340 * pitchBoost;
+    const b3 = 520 * pitchBoost;
+    // Bubble 1: elastic downward dip -> quick upward liquid bloop
+    tone(b1 * 0.85, 0.085, 'sine', 0.14, b1 * 2.45, 0);
+    // Bubble 2: bouncy soap-bubble pop slightly higher
+    tone(b2 * 0.9, 0.095, 'sine', 0.12, b2 * 2.55, 0.055);
+    tone(b2 * 1.4, 0.075, 'triangle', 0.045, b2 * 2.9, 0.065);
+    // Bubble 3: sparkling upper pop for x3/x4+ Power Blocks!
+    if (isPower || mult >= 3) {
+      tone(b3, 0.11, 'sine', 0.11, b3 * 2.6, 0.11);
+      tone(b3 * 1.8, 0.09, 'sine', 0.05, b3 * 3.1, 0.13);
+      noiseBurst(0.035, 0.04, 4800, 'bandpass', 0.125); // crisp bubble pop air burst
     }
   },
   ready: () => {
@@ -703,6 +717,62 @@ function stopCozyFantasyBgm(): void {
   }
 }
 
+// ===== JOYFUL COZY JRPG VICTORY FANFARE BGM (Celebratory Brass + Sleigh Bell + Harp) =====
+const VICTORY_BARS: { bass: number; chord: [number, number, number]; mel: [number, number, number, number] }[] = [
+  // Bar 1: C major triumphant fanfare
+  { bass: 130.81, chord: [261.63, 329.63, 392.0], mel: [523.25, 659.25, 783.99, 1046.5] },
+  // Bar 2: F major warm lift
+  { bass: 174.61, chord: [349.23, 440.0, 523.25], mel: [880.0, 0, 783.99, 698.46] },
+  // Bar 3: G7 heroic stride
+  { bass: 196.0, chord: [392.0, 493.88, 587.33], mel: [783.99, 880.0, 987.77, 783.99] },
+  // Bar 4: C major sparkling resolution
+  { bass: 130.81, chord: [261.63, 329.63, 392.0], mel: [1046.5, 0, 783.99, 1046.5] }
+];
+
+let victoryBgmTimer: ReturnType<typeof setInterval> | null = null;
+let victoryStep = 0;
+
+function startVictoryBgm(): void {
+  if (save.muted || victoryBgmTimer !== null) return;
+  victoryStep = 0;
+  // Bright 4/4 celebratory march (215ms per eighth-note beat)
+  victoryBgmTimer = setInterval(() => {
+    if (save.muted || currentBgmTrack !== 'victory') {
+      stopVictoryBgm();
+      return;
+    }
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const bar = VICTORY_BARS[Math.floor(victoryStep / 8) % VICTORY_BARS.length];
+    const beat = victoryStep % 8;
+
+    // Bouncy bass on beats 0 and 4
+    if (beat === 0 || beat === 4) {
+      tone(beat === 0 ? bar.bass : bar.bass * 1.5, 0.38, 'triangle', 0.055);
+    }
+    // Festive harp chord shimmer on off-beats
+    if (beat % 2 === 1) {
+      const ch = bar.chord[(beat - 1) / 2 % 3];
+      tone(ch, 0.28, 'sine', 0.025);
+    }
+    // Triumphant brass/bell melody on quarter beats (0, 2, 4, 6)
+    if (beat % 2 === 0) {
+      const m = bar.mel[beat / 2];
+      if (m > 0) {
+        tone(m, 0.36, 'triangle', 0.048);
+        tone(m * 2, 0.22, 'sine', 0.016, null, 0.01); // celebratory bell sparkle
+      }
+    }
+    victoryStep++;
+  }, 215);
+}
+
+function stopVictoryBgm(): void {
+  if (victoryBgmTimer) {
+    clearInterval(victoryBgmTimer);
+    victoryBgmTimer = null;
+  }
+}
+
 export function startPrelude(): void {
   playBgm('main');
 }
@@ -712,5 +782,5 @@ export function stopPrelude(): void {
 }
 
 export function isPreludePlaying(): boolean {
-  return cozyBgmTimer !== null || (bgmAudio !== null && !bgmAudio.paused);
+  return cozyBgmTimer !== null || victoryBgmTimer !== null || (bgmAudio !== null && !bgmAudio.paused);
 }

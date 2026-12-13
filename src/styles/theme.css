@@ -2599,9 +2599,11 @@ canvas.px {
   transform: translateY(8px) scale(0.9);
   filter: brightness(0.55) saturate(0.65) drop-shadow(2px 4px 0 rgba(36, 28, 48, 0.7));
 }
+.vn-art-left.vn-flip.vn-speaking,
 .vn-art-right.vn-flip.vn-speaking {
   transform: translateY(-4px) scaleX(-1.06) scaleY(1.06);
 }
+.vn-art-left.vn-flip.vn-listening,
 .vn-art-right.vn-flip.vn-listening {
   transform: translateY(8px) scaleX(-0.9) scaleY(0.9);
 }

@@ -44,6 +44,8 @@ export interface SaveState {
   pvpStreak?: number;
   seenHints?: string[]; // contextual obstacle & upgrade hints
   friends?: string[]; // friended player/rival IDs met in Camp Village
+  currentHp?: number | null; // persistent HP carried across World Map stages (null = full HP)
+  mealBuff?: boolean; // warm Tavern stew buff (+12% Max HP & ATK for next stage)
 }
 
 export interface CharCreateDraft {

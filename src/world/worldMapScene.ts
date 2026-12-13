@@ -6,7 +6,7 @@ import { getLoadedSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
-import { save } from '../state/saveStore';
+import { getPlayerStats, save } from '../state/saveStore';
 import { showScreen, showToast } from '../ui/screenManager';
 
 const WORLD_BG_PATH = `${import.meta.env.BASE_URL}assets/maps/world_map_bg.png`;
@@ -200,8 +200,28 @@ export function renderWorldMapCard(): void {
     ? `<div class="wm-boss-lore"><b>📜 ${bossLore.title}:</b> ${bossLore.backstory}</div>`
     : '';
 
+  const pStats = getPlayerStats();
+  const curHp = Math.max(1, Math.min(pStats.maxHp, save.currentHp ?? pStats.maxHp));
+  const hpPct = Math.round((curHp / Math.max(1, pStats.maxHp)) * 100);
+  const hpCol = hpPct <= 35 ? '#d45a65' : hpPct <= 65 ? '#dfb96e' : '#7ea890';
+  const hpStatusNote = save.mealBuff
+    ? '🍲 บัฟสตูว์อุ่นพร้อม (+12% HP/ATK!)'
+    : hpPct < 70
+      ? '⚠️ เลือดเหลือน้อย — แวะกลับหมู่บ้านนอนพักหรือทานอาหารได้!'
+      : 'พร้อมลุยเต็มร้อย!';
+  const hpStripHtml = `
+    <div style="display:flex; align-items:center; gap:6px; margin-top:5px; padding:4px 6px; background:rgba(67,57,79,0.09); border:2px solid var(--ink);">
+      <span style="font-size:10px; font-weight:700; color:var(--berry-d); flex-shrink:0;">❤️ ${curHp}/${pStats.maxHp}</span>
+      <div style="flex:1; height:8px; background:rgba(67,57,79,0.25); border:1px solid var(--ink); overflow:hidden;">
+        <div style="width:${hpPct}%; height:100%; background:${hpCol}; transition:width 0.25s;"></div>
+      </div>
+      <span style="font-size:8.5px; font-weight:700; color:${hpPct < 70 ? 'var(--berry-d)' : 'var(--sage-d)'}; flex-shrink:0;">${hpStatusNote}</span>
+    </div>
+  `;
+
   card.innerHTML = `
     <div class="wm-pill-row">${nodeButtons}</div>
+    ${hpStripHtml}
     <div style="display:flex; align-items:flex-end; gap:9px; margin-top:7px;">
       <div class="wm-boss-art-box ${st.isBoss ? 'is-boss' : ''}">
         ${artHtml}

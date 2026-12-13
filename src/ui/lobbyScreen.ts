@@ -188,6 +188,41 @@ export function unlockUnit(unitId: string): void {
   renderLobby();
 }
 
+export function restAtCabin(): void {
+  const st = getPlayerStats();
+  const curHp = Math.max(1, Math.min(st.maxHp, save.currentHp ?? st.maxHp));
+  if (curHp >= st.maxHp) {
+    showToast('❤️ พลังชีวิตเต็ม 100% อยู่แล้ว พร้อมออกผจญภัย!');
+    return;
+  }
+  save.currentHp = st.maxHp;
+  SFX.craft();
+  persistSave();
+  showToast(`🛏️ นอนพักผ่อนในกระท่อมอย่างสบายใจ! ฟื้นฟู HP เต็ม ${st.maxHp}/${st.maxHp} แล้ว`);
+  renderLobby();
+}
+
+export function eatTavernMeal(): void {
+  const cost = 25;
+  const st = getPlayerStats();
+  const curHp = Math.max(1, Math.min(st.maxHp, save.currentHp ?? st.maxHp));
+  if (curHp >= st.maxHp && save.mealBuff) {
+    showToast('🍲 ทานสตูว์อุ่นอิ่มแล้ว! พลังชีวิตเต็ม + บัฟพร้อมใช้ในด่านหน้า');
+    return;
+  }
+  if (save.coins < cost) {
+    showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
+    return;
+  }
+  save.coins -= cost;
+  save.currentHp = st.maxHp;
+  save.mealBuff = true;
+  SFX.win();
+  persistSave();
+  showToast(`🍲 ทานสตูว์เหมันต์สุดอร่อย! เติม HP เต็ม + บัฟ +12% Max HP & ATK ด่านหน้า!`);
+  renderLobby();
+}
+
 export function upgradeUnit(unitId: string): void {
   if (!save.unlockedUnits.includes(unitId)) return;
   const forgeLv = save.facilities.forge || 0;
@@ -522,7 +557,19 @@ export function renderLobby(): void {
 
 function renderCabinContent(container: HTMLElement): void {
   const isHero = uiFlags.cabinSubTab === 'hero';
-  const subTabsHtml = `
+  const pSt = getPlayerStats();
+  const curHp = Math.max(1, Math.min(pSt.maxHp, save.currentHp ?? pSt.maxHp));
+  const needsHeal = curHp < pSt.maxHp;
+  const restBanner = `
+    <div class="list-card" style="padding:6px 8px; margin-bottom:6px; background:${needsHeal ? 'rgba(223,185,110,0.22)' : 'rgba(126,168,144,0.14)'};">
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:11px; font-weight:700; color:var(--ink);">🛏️ เตียงพักฟื้นในกระท่อม <span style="color:${needsHeal ? 'var(--berry-d)' : 'var(--sage-d)'};">(❤️ ${curHp}/${pSt.maxHp})</span></div>
+        <div style="font-size:9.5px; color:var(--ink-muted);">${needsHeal ? 'นอนพักฟื้นพลังชีวิตเต็ม 100% ฟรี!' : 'พลังชีวิตเต็ม 100% พร้อมออกเดินทางแล้ว'}</div>
+      </div>
+      <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" style="font-size:10px; padding:5px 8px; flex-shrink:0;" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()">${needsHeal ? '🛏️ นอนพัก (ฟรี)' : '✓ เต็มแล้ว'}</button>
+    </div>
+  `;
+  const subTabsHtml = restBanner + `
     <div class="inv-filter-row" style="margin-bottom:6px;">
       <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">ฮีโร่ & อุปกรณ์ 3 ช่อง</button>
       <button class="inv-filter-btn ${!isHero ? 'active' : ''}" onclick="setCabinSubTab('deck')">จัดทีม Deck 5 ช่อง</button>
@@ -896,8 +943,22 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   const claimableCount = TAVERN_QUESTS.filter(
     q => !save.claimedQuests.includes(q.id) && q.getProgress(save) >= q.target
   ).length;
+  const pSt = getPlayerStats();
+  const curHp = Math.max(1, Math.min(pSt.maxHp, save.currentHp ?? pSt.maxHp));
+  const mealReady = curHp >= pSt.maxHp && !!save.mealBuff;
+  const canBuyMeal = !mealReady && save.coins >= 25;
 
-  const subTabs = `
+  const mealBanner = `
+    <div class="list-card" style="padding:6px 8px; margin-bottom:6px; background:rgba(223,185,110,0.18);">
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">🍲 สตูว์เหมันต์อุ่นๆ ประจำบาร์ <span style="color:var(--ink-muted); font-size:9.5px;">(❤️ ${curHp}/${pSt.maxHp})</span></div>
+        <div style="font-size:9.5px; color:var(--ink-muted);">${save.mealBuff ? '✓ ทานอิ่มแล้ว! บัฟ +12% Max HP & ATK พร้อมใช้ด่านหน้า' : 'เติม HP เต็ม 100% + บัฟ +12% Max HP & ATK ด่านหน้า!'}</div>
+      </div>
+      <button class="px-btn btn-gold" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ อิ่มแล้ว' : '🍲 25G'}</button>
+    </div>
+  `;
+
+  const subTabs = mealBanner + `
     <div class="inv-filter-row" style="margin-bottom:6px;">
       <button class="inv-filter-btn ${tab === 'recruit' ? 'active' : ''}" onclick="setTavernSubTab('recruit')">รับสมัคร</button>
       <button class="inv-filter-btn ${tab === 'quests' ? 'active' : ''}" onclick="setTavernSubTab('quests')">เควส${claimableCount > 0 ? ` (${claimableCount}!)` : ''}</button>

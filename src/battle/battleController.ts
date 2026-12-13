@@ -15,6 +15,7 @@ import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
 import { showScreen } from '../ui/screenManager';
+import { openWorldMap, selectWorldNode } from '../world/worldMapScene';
 import {
   getCurrentBossIntent,
   hasChargedPuzzleAction,
@@ -541,12 +542,25 @@ function launchBattleInternal(sObj: StageDef): void {
   SFX.click();
   const st = getPlayerStats();
 
+  const isPvp = !!battle.pvpOpponent;
+  const hasMealBuff = !isPvp && !!save.mealBuff;
+  const boostedMaxHp = hasMealBuff ? Math.round(st.maxHp * 1.12) : st.maxHp;
+  const startHp = isPvp
+    ? st.maxHp
+    : hasMealBuff
+      ? boostedMaxHp
+      : Math.max(1, Math.min(boostedMaxHp, save.currentHp ?? boostedMaxHp));
+  if (hasMealBuff) {
+    save.mealBuff = false;
+    persistSave();
+  }
+
   battle.active = true;
   battle.stageId = sObj.id;
   battle.phase = 'PUZZLE';
-  battle.playerMaxHp = st.maxHp;
-  battle.playerHp = st.maxHp;
-  battle.playerAtk = st.atk;
+  battle.playerMaxHp = boostedMaxHp;
+  battle.playerHp = startHp;
+  battle.playerAtk = hasMealBuff ? Math.round(st.atk * 1.12) : st.atk;
   battle.playerDef = st.def;
   battle.playerMag = st.mag;
   battle.playerCrit = st.crit;
@@ -559,7 +573,8 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
   battle.playerShield = 0;
-  battle.playerStage = 0;
+  const hpRatioStart = battle.playerHp / Math.max(1, battle.playerMaxHp);
+  battle.playerStage = hpRatioStart <= 0.25 ? 3 : hpRatioStart <= 0.55 ? 2 : hpRatioStart <= 0.8 ? 1 : 0;
 
   battle.bossMaxHp = sObj.hp;
   battle.bossHp = sObj.hp;
@@ -726,12 +741,14 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
 export function handleWin(sObj: StageDef): void {
   battle.active = false;
   SFX.win();
+  playBgm('victory', { crossfade: true });
   const isPvp = !!battle.pvpOpponent;
   const opp = battle.pvpOpponent;
   const hpPct = battle.playerHp / battle.playerMaxHp;
   const stars = hpPct > 0.65 ? 3 : hpPct > 0.3 ? 2 : 1;
   if (!isPvp) {
     save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, stars);
+    save.currentHp = Math.max(1, Math.round(battle.playerHp));
   }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
@@ -825,7 +842,8 @@ export function handleWin(sObj: StageDef): void {
       : '';
     winRewards.innerHTML = `
       ${eloRow}
-      <div class="win-summary-row"><span>⏱️ เวลาสู้: <b>${timeTxt}</b></span><span>💥 คอมโบ: <b>${combosDone} ครั้ง</b> • HP <b>${Math.round(hpPct * 100)}%</b></span></div>
+      <div class="win-summary-row"><span>⏱️ เวลาสู้: <b>${timeTxt}</b></span><span>💥 คอมโบ: <b>${combosDone} ครั้ง</b> • ❤️ <b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></span></div>
+      ${!isPvp ? `<div style="font-size:9.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ เลือดคงเหลือจะติดไปด่านหน้า! แวะกลับหมู่บ้านนอนพักหรือกินอาหารได้' : '❤️ เลือดคงเหลือจะถูกยกยอดไปด่านถัดไปบนเวิลด์แมพ'}</div>` : ''}
       <div class="win-summary-row"><span>💰 เหรียญรางวัล</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(ประตู LV.${gateLv})` : ''}</b></div>
       <div class="win-summary-row"><span>💎 เพชรหิมะ</span><b style="color:var(--frost-d);">+${sObj.gems} เพชร</b></div>
       <div class="win-summary-row"><span>✨ ค่าประสบการณ์ (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
@@ -841,12 +859,11 @@ export function handleWin(sObj: StageDef): void {
     ).join('');
   }
   if (nextBtn) {
+    nextBtn.style.display = 'inline-flex';
     if (isPvp) {
-      nextBtn.style.display = 'inline-flex';
       nextBtn.textContent = '🏆 กลับลาน PvP';
     } else {
-      nextBtn.style.display = sObj.id < STAGES.length ? 'inline-flex' : 'none';
-      nextBtn.textContent = 'ด่านถัดไป';
+      nextBtn.textContent = '🗺️ กลับแผนที่โลก';
     }
   }
   if (!isPvp && sObj.id === FINAL_STAGE_ID) {
@@ -927,8 +944,12 @@ export function handleLose(reason: string): void {
     if (loseReason) {
       loseReason.textContent = `${reason} • PvP ELO: ${res.oldRating} → ${res.newRating} (${res.delta})`;
     }
-  } else if (loseReason) {
-    loseReason.innerHTML = `<div>${reason}</div>${buildLoseCoachTip()}`;
+  } else {
+    save.currentHp = null; // Revive with full HP when retrying or returning to Camp after defeat
+    persistSave();
+    if (loseReason) {
+      loseReason.innerHTML = `<div>${reason}</div>${buildLoseCoachTip()}`;
+    }
   }
   document.getElementById('loseModal')?.classList.add('open');
 }
@@ -952,7 +973,9 @@ export function winNext(): void {
     battle.pvpStageObj = null;
     showScreen('pvpScreen');
   } else {
-    startBattle(Math.min(STAGES.length, battle.stageId + 1));
+    const nextStageId = Math.min(STAGES.length, battle.stageId + 1);
+    openWorldMap();
+    selectWorldNode(nextStageId);
   }
 }
 

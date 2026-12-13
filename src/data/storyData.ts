@@ -269,6 +269,7 @@ export function getPvpPreBattleStory(
 ): GuidedStep[] {
   const heroArt = heroStandArt(heroClass);
   const rivalArt = heroStandArt(rivalClass);
+  const rivalNeedsFlip = rivalClass === 'cleric';
   return [
     {
       speaker: `⚔️ ${rivalName} (ELO ${rivalRating})`,
@@ -278,7 +279,7 @@ export function getPvpPreBattleStory(
       leftArt: heroArt,
       rightArt: rivalArt,
       activeSide: 'right',
-      rightFlip: true
+      rightFlip: rivalNeedsFlip
     },
     {
       speaker: `🦌 ${heroName}`,
@@ -288,7 +289,7 @@ export function getPvpPreBattleStory(
       leftArt: heroArt,
       rightArt: rivalArt,
       activeSide: 'left',
-      rightFlip: true
+      rightFlip: rivalNeedsFlip
     }
   ];
 }

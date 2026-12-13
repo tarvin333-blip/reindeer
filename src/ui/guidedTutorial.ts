@@ -11,6 +11,7 @@ export interface GuidedStep {
   leftArt?: string;
   rightArt?: string;
   activeSide?: 'left' | 'right' | 'both';
+  leftFlip?: boolean;
   rightFlip?: boolean;
 }
 
@@ -125,7 +126,9 @@ function renderGuidedModal(): void {
 
       if (st.leftArt) {
         leftImg.src = st.leftArt;
-        leftImg.className = `vn-art-img vn-art-left show ${active === 'left' || active === 'both' ? 'vn-speaking' : 'vn-listening'}`;
+        const shouldFlip = st.leftFlip ?? (st.leftArt.includes('/portraits/') && !st.leftArt.includes('cleric'));
+        const leftFlipCls = shouldFlip ? ' vn-flip' : '';
+        leftImg.className = `vn-art-img vn-art-left show${leftFlipCls} ${active === 'left' || active === 'both' ? 'vn-speaking' : 'vn-listening'}`;
       } else {
         leftImg.className = 'vn-art-img vn-art-left';
       }
