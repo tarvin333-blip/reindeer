@@ -5,14 +5,14 @@ let audioCtx: AudioContext | null = null;
 export type BgmTrack = 'intro' | 'story' | 'main' | 'battle_calm' | 'battle' | 'boss' | 'danger' | 'victory';
 
 const BGM_FILES: Record<BgmTrack, string> = {
-  intro: 'audio/bgm_intro.wav',
-  story: 'audio/bgm_story.wav',
-  main: 'audio/bgm_town.wav',
+  intro: 'audio/bgm_intro.mp3',
+  story: 'audio/bgm_story.mp3',
+  main: 'audio/bgm_town.mp3',
   battle_calm: 'audio/magic_1.mp3',
   battle: 'audio/battle_1.mp3',
   boss: 'audio/boss_1.mp3',
   danger: 'audio/boss_2.mp3',
-  victory: 'audio/bgm_victory.wav'
+  victory: 'audio/bgm_victory.mp3'
 };
 
 const TARGET_BGM_VOL = 0.30;
