@@ -41,6 +41,10 @@ export interface GridCell {
 export interface QueuePiece {
   kind: 'unit' | 'crash' | 'star_bomb';
   slotIdx: number;
+  /** Optional 2nd attached block (Puyo Puyo / Puzzle Fighter 2-block pair!) */
+  partner?: { kind: 'unit' | 'crash'; slotIdx: number };
+  /** Partner orientation relative to primary: 0=Right, 1=Bottom, 2=Left, 3=Top */
+  rot?: 0 | 1 | 2 | 3;
 }
 
 export interface Particle {
@@ -228,6 +232,18 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
     }
   }
 
+  const pickUnitSlot = (): number => {
+    const r = Math.random();
+    return r < 0.24 ? 0 : r < 0.46 ? 1 : r < 0.68 ? 2 : r < 0.86 ? 3 : 4;
+  };
+
+  // Paired 2-block chance increases with stage progression (65% in Stage 1 -> 90% in late stages/PvP!)
+  const sObj = getActiveStageObj();
+  const pairChance = !save.seenTutorial && battle.dropsUsed < 2
+    ? 0
+    : Math.min(0.9, 0.65 + Math.max(0, (sObj.zone || 1) - 1) * 0.07);
+  const isPair = Math.random() < pairChance;
+
   // Give players generous breathing room (4-6 drops) to stack 2x2 / 3x2 Power Blocks before a Crash Orb arrives!
   const mustCrash = allowCrash && phys.dropsSinceCrash >= 6 && onBoardSlots.length > 0;
   const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= 4 && onBoardSlots.length >= 2 && Math.random() < 0.18));
@@ -235,14 +251,107 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
   if (rollCrash) {
     phys.dropsSinceCrash = 0;
     const slotIdx = onBoardSlots[Math.floor(Math.random() * onBoardSlots.length)];
+    if (isPair) {
+      return {
+        kind: 'crash',
+        slotIdx,
+        partner: { kind: 'unit', slotIdx: pickUnitSlot() },
+        rot: 0
+      };
+    }
     return { kind: 'crash', slotIdx };
   }
 
   phys.dropsSinceCrash++;
-  // Favor slots 0..3 slightly more often so players can build 2x2 Power Blocks reliably, while still using all 5 slots!
-  const r = Math.random();
-  const slotIdx = r < 0.24 ? 0 : r < 0.46 ? 1 : r < 0.68 ? 2 : r < 0.86 ? 3 : 4;
+  const slotIdx = pickUnitSlot();
+  if (isPair) {
+    // Pair with a second unit block (strategic mix of different or matching colors!)
+    const partnerSlot = pickUnitSlot();
+    return {
+      kind: 'unit',
+      slotIdx,
+      partner: { kind: 'unit', slotIdx: partnerSlot },
+      rot: 0
+    };
+  }
   return { kind: 'unit', slotIdx };
+}
+
+/**
+ * Rotates the currently held 2-block pair 90° clockwise (Right -> Bottom -> Left -> Top).
+ */
+export function rotateCurrentPiece(): void {
+  if (!battle.active || battle.phase !== 'PUZZLE') return;
+  if (!phys.curPiece.partner) return;
+  const curRot = phys.curPiece.rot ?? 0;
+  phys.curPiece.rot = ((curRot + 1) % 4) as 0 | 1 | 2 | 3;
+  SFX.click();
+  notifyHudUpdate();
+}
+
+export interface PairCellSpec {
+  col: number;
+  kind: 'unit' | 'crash' | 'star_bomb';
+  slotIdx: number;
+  /** Offset in hover preview cells: dx in [-1..1], dy in [-1..1] */
+  dx: number;
+  dy: number;
+  /** For vertical pairs in the same column, order=0 lands on the bottom row, order=1 stacks above it */
+  stackOrder: 0 | 1;
+}
+
+/**
+ * Resolves exact clamped column(s) & stack order for single or 2-block paired pieces.
+ */
+export function resolvePairPlacement(rawCol: number, piece: QueuePiece): { baseCol: number; cells: PairCellSpec[] } {
+  const base = Math.max(0, Math.min(COLS - 1, rawCol));
+  if (!piece.partner) {
+    return {
+      baseCol: base,
+      cells: [{ col: base, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 }]
+    };
+  }
+  const rot = piece.rot ?? 0;
+  if (rot === 0) {
+    // Partner on RIGHT
+    const c1 = Math.min(COLS - 2, base);
+    return {
+      baseCol: c1,
+      cells: [
+        { col: c1, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 },
+        { col: c1 + 1, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: 1, dy: 0, stackOrder: 0 }
+      ]
+    };
+  }
+  if (rot === 2) {
+    // Partner on LEFT
+    const c1 = Math.max(1, base);
+    return {
+      baseCol: c1,
+      cells: [
+        { col: c1, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 },
+        { col: c1 - 1, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: -1, dy: 0, stackOrder: 0 }
+      ]
+    };
+  }
+  if (rot === 1) {
+    // Partner on BOTTOM (partner lands first, primary stacks above)
+    return {
+      baseCol: base,
+      cells: [
+        { col: base, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: 0, dy: 1, stackOrder: 0 },
+        { col: base, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 1 }
+      ]
+    };
+  }
+  // rot === 3: Partner on TOP (primary lands first, partner stacks above)
+  return {
+    baseCol: base,
+    cells: [
+      { col: base, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 },
+      { col: base, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: 0, dy: -1, stackOrder: 1 }
+    ]
+  };
 }
 
 export function cellCenter(r: number, c: number): { x: number; y: number } {
@@ -1111,26 +1220,36 @@ async function waitForFallToSettle(maxMs = 460): Promise<void> {
  */
 export async function dropPieceInColumn(col: number): Promise<void> {
   if (!battle.active || battle.phase !== 'PUZZLE' || phys.dropCD > 0) return;
-  const clampedCol = Math.max(0, Math.min(COLS - 1, col));
-  const row = getDropRow(clampedCol);
-  if (row < 0) {
-    SFX.lose();
-    spawnCanvasText(phys.cw / 2, phys.gridY + 20, 'FULL!', '#b53a46');
-    return;
+  const piece = phys.curPiece;
+  const { cells } = resolvePairPlacement(col, piece);
+
+  // Pre-validate every cell has an open landing row
+  const targets: { row: number; col: number; kind: 'unit' | 'crash' | 'star_bomb'; slotIdx: number }[] = [];
+  const usedRowsByCol: Record<number, number> = {};
+  for (const spec of cells) {
+    const baseRow = usedRowsByCol[spec.col] !== undefined ? usedRowsByCol[spec.col] - 1 : getDropRow(spec.col);
+    if (baseRow < 0) {
+      SFX.lose();
+      spawnCanvasText(phys.cw / 2, phys.gridY + 20, 'FULL!', '#b53a46');
+      return;
+    }
+    usedRowsByCol[spec.col] = baseRow;
+    targets.push({ row: baseRow, col: spec.col, kind: spec.kind, slotIdx: spec.slotIdx });
   }
 
   battle.phase = 'RESOLVING';
   phys.dropCD = 0.14;
 
-  const piece = phys.curPiece;
-  const tiltDir = Math.random() < 0.5 ? -1 : 1;
-  const startY = -(row + 1.15) * phys.cellSize;
-  const newCell: GridCell =
-    piece.kind === 'star_bomb'
-      ? { id: phys.nextUid++, kind: 'star_bomb', animY: startY, animVy: 55, impactT: 0, tiltDir }
-      : { id: phys.nextUid++, kind: piece.kind, slotIdx: piece.slotIdx, animY: startY, animVy: 55, impactT: 0, tiltDir };
-
-  phys.grid[row][clampedCol] = newCell;
+  for (let i = 0; i < targets.length; i++) {
+    const t = targets[i];
+    const tiltDir = Math.random() < 0.5 ? -1 : 1;
+    const startY = -(t.row + 1.15 + i * 0.15) * phys.cellSize;
+    const newCell: GridCell =
+      t.kind === 'star_bomb'
+        ? { id: phys.nextUid++, kind: 'star_bomb', animY: startY, animVy: 55, impactT: 0, tiltDir }
+        : { id: phys.nextUid++, kind: t.kind, slotIdx: t.slotIdx, animY: startY, animVy: 55, impactT: 0, tiltDir };
+    phys.grid[t.row][t.col] = newCell;
+  }
   SFX.drop();
 
   battle.dropsUsed++;
@@ -1142,41 +1261,51 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   await waitForFallToSettle(460);
   await sleep(75);
 
-  if (piece.kind === 'unit' && phys.grid[row][clampedCol]) {
-    const { blocks } = findPowerBlocks();
+  // Check Power Block fusion for all landed unit cells (deduplicated per fused block)
+  const { blocks } = findPowerBlocks();
+  const seenBlocks = new Set<string>();
+  let anyFused = false;
+  for (const t of targets) {
+    if (t.kind !== 'unit' || !phys.grid[t.row][t.col]) continue;
     const joined = blocks.find(
-      b => row >= b.r && row < b.r + b.h && clampedCol >= b.c && clampedCol < b.c + b.w
+      b => t.row >= b.r && t.row < b.r + b.h && t.col >= b.c && t.col < b.c + b.w
     );
-    if (joined) {
-      const mult = joined.w * joined.h;
-      const cx = phys.gridX + (joined.c + joined.w / 2) * phys.cellSize;
-      const cy = phys.gridY + (joined.r + joined.h / 2) * phys.cellSize;
-      const lead = phys.grid[joined.r][joined.c];
-      if (lead) {
-        lead.impactT = Math.max(lead.impactT, joined.isPower ? 0.95 : 0.72);
-      }
-      const u = getUnitById(getDeckUnitId(joined.slotIdx));
-      const sparkCol = COLOR_GROUP_STYLE[getUnitColorGroup(u)].sparkle;
-      SFX.fuse(mult, joined.isPower);
-      emitTutorialEvent('fuse');
-      spawnParticles(cx, cy, joined.isPower ? '#dfb96e' : sparkCol, joined.isPower ? 18 : 11);
-      if (joined.isPower) {
-        spawnShockwave(cx, cy, phys.cellSize * 1.5, '#dfb96e', 4);
-        spawnCanvasText(cx, cy - 8, `x${mult}!`, '#ba954a');
-      } else if (mult >= 2) {
-        spawnCanvasText(cx, cy - 6, `x${mult}`, '#5a4c69');
-      }
-      await sleep(120);
+    if (!joined) continue;
+    const key = `${joined.r},${joined.c},${joined.w},${joined.h}`;
+    if (seenBlocks.has(key)) continue;
+    seenBlocks.add(key);
+    anyFused = true;
+
+    const mult = joined.w * joined.h;
+    const cx = phys.gridX + (joined.c + joined.w / 2) * phys.cellSize;
+    const cy = phys.gridY + (joined.r + joined.h / 2) * phys.cellSize;
+    const lead = phys.grid[joined.r][joined.c];
+    if (lead) {
+      lead.impactT = Math.max(lead.impactT, joined.isPower ? 0.95 : 0.72);
+    }
+    const u = getUnitById(getDeckUnitId(joined.slotIdx));
+    const sparkCol = COLOR_GROUP_STYLE[getUnitColorGroup(u)].sparkle;
+    SFX.fuse(mult, joined.isPower);
+    emitTutorialEvent('fuse');
+    spawnParticles(cx, cy, joined.isPower ? '#dfb96e' : sparkCol, joined.isPower ? 18 : 11);
+    if (joined.isPower) {
+      spawnShockwave(cx, cy, phys.cellSize * 1.5, '#dfb96e', 4);
+      spawnCanvasText(cx, cy - 8, `x${mult}!`, '#ba954a');
+    } else if (mult >= 2) {
+      spawnCanvasText(cx, cy - 6, `x${mult}`, '#5a4c69');
     }
   }
+  if (anyFused) await sleep(120);
 
-  if (piece.kind === 'star_bomb' && phys.grid[row][clampedCol]) {
-    battle.turnCombo++;
-    const cleared = explodeStarBomb(row, clampedCol);
-    hitAdjacentObstacles(cleared, true);
-    emitTutorialEvent('detonate');
-    notifyHudUpdate();
-    await sleep(220);
+  for (const t of targets) {
+    if (t.kind === 'star_bomb' && phys.grid[t.row][t.col]) {
+      battle.turnCombo++;
+      const cleared = explodeStarBomb(t.row, t.col);
+      hitAdjacentObstacles(cleared, true);
+      emitTutorialEvent('detonate');
+      notifyHudUpdate();
+      await sleep(220);
+    }
   }
 
   let safety = 0;
@@ -1330,30 +1459,64 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   // 2) Hovering drop piece preview at top of selected column — EXACT 1:1 size (cs) matching landed blocks!
   if (battle.phase === 'PUZZLE') {
     const hc = Math.max(0, Math.min(COLS - 1, phys.hoverCol));
-    const pxX = gx + hc * cs;
-    const pyY = Math.max(2, gy - cs - 3) + Math.sin(tSec * 4.5) * 1.5;
+    const { cells: hoverCells } = resolvePairPlacement(hc, phys.curPiece);
     const previewSz = cs;
+    const isVertPair = hoverCells.length === 2 && hoverCells[0].col === hoverCells[1].col;
 
-    const dropR = getDropRow(hc);
-    if (dropR >= 0) {
-      ctx.fillStyle = 'rgba(245, 225, 168, 0.24)';
-      ctx.fillRect(pxX + 2, gy + dropR * cs + 2, cs - 4, cs - 4);
+    // Highlight landing ghost cells for each block in the pair!
+    const usedGhostRows: Record<number, number> = {};
+    for (const spec of hoverCells) {
+      const gRow = usedGhostRows[spec.col] !== undefined ? usedGhostRows[spec.col] - 1 : getDropRow(spec.col);
+      if (gRow >= 0) {
+        usedGhostRows[spec.col] = gRow;
+        ctx.fillStyle = 'rgba(245, 225, 168, 0.28)';
+        ctx.fillRect(gx + spec.col * cs + 2, gy + gRow * cs + 2, cs - 4, cs - 4);
+        ctx.strokeStyle = 'rgba(242, 207, 114, 0.72)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(gx + spec.col * cs + 2.5, gy + gRow * cs + 2.5, cs - 5, cs - 5);
+      }
     }
 
-    ctx.save();
-    const hcx = pxX + previewSz / 2;
-    const hcy = pyY + previewSz / 2;
-    ctx.translate(hcx, hcy);
-    ctx.rotate(Math.sin(tSec * 3.2) * 0.04);
-    ctx.translate(-hcx, -hcy);
-    if (phys.curPiece.kind === 'crash') {
-      drawCrashOrbTile(ctx, pxX, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx), tSec);
-    } else if (phys.curPiece.kind === 'star_bomb') {
-      drawStarBombTile(ctx, pxX, pyY, previewSz, tSec);
-    } else {
-      drawGridUnitTile(ctx, pxX, pyY, previewSz, getDeckUnitId(phys.curPiece.slotIdx));
+    // Draw hover preview piece(s) in the top drop rail (for vertical pair, scale slightly to 0.72x stacked so both fit crisply!)
+    const drawSz = isVertPair ? Math.round(previewSz * 0.62) : previewSz;
+    const baseY = gy - previewSz - 4;
+    for (const spec of hoverCells) {
+      const drawX = isVertPair
+        ? gx + spec.col * cs + Math.round((cs - drawSz) / 2)
+        : gx + spec.col * cs;
+      const drawY = isVertPair
+        ? spec.stackOrder === 0
+          ? gy - drawSz - 2
+          : gy - drawSz * 2 - 3
+        : baseY;
+
+      ctx.save();
+      const hcx = drawX + drawSz / 2;
+      const hcy = drawY + drawSz / 2;
+      ctx.translate(hcx, hcy);
+      ctx.rotate(Math.sin(tSec * 3.2) * 0.035);
+      ctx.translate(-hcx, -hcy);
+      if (spec.kind === 'crash') {
+        drawCrashOrbTile(ctx, drawX, drawY, drawSz, getDeckUnitId(spec.slotIdx), tSec);
+      } else if (spec.kind === 'star_bomb') {
+        drawStarBombTile(ctx, drawX, drawY, drawSz, tSec);
+      } else {
+        drawGridUnitTile(ctx, drawX, drawY, drawSz, getDeckUnitId(spec.slotIdx));
+      }
+      ctx.restore();
     }
-    ctx.restore();
+
+    // Subtle golden pixel link emblem between the 2 paired blocks
+    if (hoverCells.length === 2) {
+      const lx = isVertPair
+        ? gx + hoverCells[0].col * cs + cs / 2
+        : gx + ((hoverCells[0].col + hoverCells[1].col + 1) / 2) * cs;
+      const ly = isVertPair ? gy - drawSz - 2.5 : baseY + previewSz / 2;
+      ctx.fillStyle = '#43394f';
+      ctx.fillRect(Math.round(lx - 4), Math.round(ly - 4), 8, 8);
+      ctx.fillStyle = '#f2cf72';
+      ctx.fillRect(Math.round(lx - 2.5), Math.round(ly - 2.5), 5, 5);
+    }
   }
 
   // 3) Draw Power Blocks (fused 2x2+ units) with impact squash/tilt

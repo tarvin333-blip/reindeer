@@ -34,6 +34,7 @@ import {
   phys,
   registerActionTrigger,
   registerHudUpdater,
+  rotateCurrentPiece,
   registerTutorialHook,
   renderBattleCanvas,
   resetGrid,
@@ -484,18 +485,36 @@ export function updateBattleHUD(): void {
   updateHeldUnitBar();
   syncDynamicBattleBgm();
 
+  const rotBtn = document.getElementById('btnRotatePiece');
+  if (rotBtn) {
+    rotBtn.style.display = battle.active && battle.phase === 'PUZZLE' && !!phys.curPiece.partner ? 'inline-flex' : 'none';
+  }
+
   const nextCanvas = document.getElementById('nextCanvas') as HTMLCanvasElement | null;
   const nextCtx = nextCanvas?.getContext('2d');
   if (nextCtx) {
     nextCtx.imageSmoothingEnabled = false;
     nextCtx.clearRect(0, 0, 32, 32);
     const tSec = performance.now() / 1000;
-    if (phys.nxtPiece.kind === 'crash') {
-      drawCrashOrbTile(nextCtx, 0, 0, 32, getDeckUnitId(phys.nxtPiece.slotIdx), tSec);
-    } else if (phys.nxtPiece.kind === 'star_bomb') {
+    const np = phys.nxtPiece;
+    if (np.partner) {
+      // Draw both halves of the upcoming 2-block pair side-by-side!
+      if (np.kind === 'crash') {
+        drawCrashOrbTile(nextCtx, 0, 8, 16, getDeckUnitId(np.slotIdx), tSec);
+      } else {
+        drawGridUnitTile(nextCtx, 0, 8, 16, getDeckUnitId(np.slotIdx));
+      }
+      if (np.partner.kind === 'crash') {
+        drawCrashOrbTile(nextCtx, 16, 8, 16, getDeckUnitId(np.partner.slotIdx), tSec);
+      } else {
+        drawGridUnitTile(nextCtx, 16, 8, 16, getDeckUnitId(np.partner.slotIdx));
+      }
+    } else if (np.kind === 'crash') {
+      drawCrashOrbTile(nextCtx, 0, 0, 32, getDeckUnitId(np.slotIdx), tSec);
+    } else if (np.kind === 'star_bomb') {
       drawStarBombTile(nextCtx, 0, 0, 32, tSec);
     } else {
-      drawGridUnitTile(nextCtx, 0, 0, 32, getDeckUnitId(phys.nxtPiece.slotIdx));
+      drawGridUnitTile(nextCtx, 0, 0, 32, getDeckUnitId(np.slotIdx));
     }
   }
 }
@@ -1044,6 +1063,16 @@ export function initBattleInputs(): void {
     phys.isDown = false;
     if (!battle.active || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
     void dropPieceInColumn(phys.hoverCol);
+  });
+
+  window.addEventListener('keydown', e => {
+    if (!battle.active || battle.phase !== 'PUZZLE') return;
+    if (e.key === 'r' || e.key === 'R' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+      if (phys.curPiece.partner) {
+        e.preventDefault();
+        rotateCurrentPiece();
+      }
+    }
   });
 
   window.addEventListener('resize', () => {

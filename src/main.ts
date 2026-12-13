@@ -15,6 +15,7 @@ import {
   winNext
 } from './battle/battleController';
 import { triggerAttackEarly, useClassSkill } from './battle/combat';
+import { rotateCurrentPiece } from './battle/physics';
 import { drawHero24 } from './graphics/heroRenderer';
 import { drawLodgeHeader, drawStageBg, renderCinematicTitle } from './graphics/panoramaIntro';
 import { updateAndDrawSplatter } from './graphics/splatterFx';
@@ -167,6 +168,7 @@ Object.assign(window, {
   dismissBattleTutorial,
   triggerAttackEarly,
   useClassSkill,
+  rotateCurrentPiece,
   retreatToLobby,
   pickPerk,
   winGoLobby,

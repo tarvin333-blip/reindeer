@@ -2582,6 +2582,19 @@ canvas.px {
   margin: -10px 0 -4px -2px;
   filter: drop-shadow(2px 2px 0 rgba(36, 28, 48, 0.8));
 }
+.rotate-float-btn {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 9;
+  padding: 4px 8px !important;
+  font-size: 10px !important;
+  opacity: 0.92;
+  box-shadow: 0 2px 0 0 var(--ink) !important;
+}
+.rotate-float-btn:active {
+  transform: scale(0.92);
+}
 
 /* ===== CONTEXTUAL DEFEAT COACHING BOX ===== */
 .lose-coach-tip {
