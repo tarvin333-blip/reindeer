@@ -1840,7 +1840,8 @@ canvas.px {
   display: flex;
   flex-direction: column;
 }
-#campCanvas {
+#campCanvas,
+#exploreCanvas {
   width: 100%;
   height: 100%;
   display: block;

@@ -48,6 +48,15 @@ export interface SaveState {
   mealBuff?: boolean; // warm Tavern stew buff (+12% Max HP & ATK for next stage)
   campQuestStep?: number; // mandatory Camp tutorial: 0=Deck, 1=Recruit, 2=Upgrade, 3=Done
   claimedNpcEvents?: string[]; // completed Village NPC special ! events
+  loot?: Record<string, number>; // exploration materials, sold at the Item Shop
+  expedition?: ExpeditionSave | null; // current wilds expedition (resumable from a warp point)
+}
+
+export interface ExpeditionSave {
+  seed: number;
+  zone: number;
+  warp: number; // -1 = village gate, otherwise warp-point index
+  used: number[]; // consumed chest / event ids
 }
 
 export interface CharCreateDraft {
@@ -223,6 +232,7 @@ export function loadSave(): void {
   if (!save.unitBonds || typeof save.unitBonds !== 'object') save.unitBonds = {};
   if (!Array.isArray(save.claimedQuests)) save.claimedQuests = [];
   if (!save.questStats || typeof save.questStats !== 'object') save.questStats = { wins: 0, combos: 0 };
+  if (!save.loot || typeof save.loot !== 'object') save.loot = {};
 }
 
 export function persistSave(): void {

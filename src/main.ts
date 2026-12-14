@@ -8,6 +8,7 @@ import {
   initBattleInputs,
   loseRestart,
   deathWakeUp,
+  handleWin,
   nextBattleTutorialStep,
   openBattleTutorial,
   pickPerk,
@@ -18,6 +19,7 @@ import {
   winNext
 } from './battle/battleController';
 import { triggerAttackEarly, useClassSkill } from './battle/combat';
+import { battle } from './battle/physics';
 import { drawHero24 } from './graphics/heroRenderer';
 import { drawLodgeHeader, drawStageBg, renderCinematicTitle } from './graphics/panoramaIntro';
 import { updateAndDrawSplatter } from './graphics/splatterFx';
@@ -39,6 +41,8 @@ import { initCampInputs, tickAndRenderCamp } from './camp/campScene';
 import {
   assignUnitToDeck,
   buyShopItem,
+  sellLoot,
+  sellAllLoot,
   challengeVisitorPvp,
   claimTavernQuest,
   closeBondModal,
@@ -106,6 +110,7 @@ import {
 import { runLoading } from './ui/loadingScreen';
 import { startTutorialLayerWatcher } from './ui/tutorialSpotlight';
 import { initPixelIcons } from './ui/pixelIcons';
+import { exploreDebug, exploreGoHome, exploreHomeClick, initExploreInputs, renderExploreScreen, startExploration, tickAndRenderExplore } from './explore/exploreScene';
 import { openCloudModal, closeCloudModal, cloudBackupClick, cloudRestoreClick } from './online/cloudSave';
 import {
   initWorldMapInputs,
@@ -116,6 +121,12 @@ import {
 } from './world/worldMapScene';
 
 Object.assign(window, {
+  __battleDbg: () => battle,
+  __forceWin: () => handleWin(battle.pvpStageObj!),
+  exploreDebug,
+  startExploration,
+  exploreGoHome,
+  exploreHomeClick,
   openCloudModal,
   closeCloudModal,
   cloudBackupClick,
@@ -156,6 +167,8 @@ Object.assign(window, {
   closeBondModal,
   unlockOrUpgradeFacility,
   buyShopItem,
+  sellLoot,
+  sellAllLoot,
   walkToFacility,
   openWorldMap,
   selectWorldNode,
@@ -203,6 +216,7 @@ registerScreenRenderer('classSelectScreen', renderClassSelect);
 registerScreenRenderer('lobbyScreen', renderLobby);
 registerScreenRenderer('worldMapScreen', renderWorldMapCard);
 registerScreenRenderer('pvpScreen', renderPvpScreen);
+registerScreenRenderer('exploreScreen', renderExploreScreen);
 
 let lastT = 0;
 
@@ -227,6 +241,9 @@ function loop(ts: number): void {
       });
     }
   }
+  if (document.getElementById('exploreScreen')?.classList.contains('active')) {
+    tickAndRenderExplore(dt, tSec);
+  }
   if (document.getElementById('worldMapScreen')?.classList.contains('active')) {
     tickAndRenderWorldMap(dt, tSec);
   }
@@ -240,6 +257,7 @@ function bootstrap(): void {
   loadSave();
   drawStageBg();
   initPixelIcons();
+  initExploreInputs();
   initCampInputs();
   initCampDrawerBridge();
   initWorldMapInputs();

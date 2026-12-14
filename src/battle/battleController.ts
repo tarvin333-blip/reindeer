@@ -1,5 +1,6 @@
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
+import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
 import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
 import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
@@ -601,12 +602,103 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
 
 export function startPvpBattle(opponent: PvpHeroProfile): void {
   const sObj = pvpProfileToStageDef(opponent);
+  encounter.active = false;
+  const lb2 = document.getElementById('btnWinLobby');
+  if (lb2) lb2.textContent = 'BACK TO CAMP';
   battle.pvpOpponent = opponent;
   battle.pvpStageObj = sObj;
   preloadAndLaunchBattle(sObj);
 }
 
+/** Wilds random-encounter context (battle launched from the free-roam exploration map). */
+export const encounter = {
+  active: false,
+  elite: false,
+  onReturn: null as null | ((won: boolean, home?: boolean) => void)
+};
+
+export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void): void {
+  battle.pvpOpponent = null;
+  battle.pvpStageObj = stage;
+  encounter.active = true;
+  encounter.elite = elite;
+  encounter.onReturn = onReturn;
+  preloadAndLaunchBattle(stage);
+}
+
+function finishEncounter(won: boolean, home = false): void {
+  const cb = encounter.onReturn;
+  encounter.active = false;
+  encounter.onReturn = null;
+  battle.pvpStageObj = null;
+  cb?.(won, home);
+}
+
+function handleEncounterWin(sObj: StageDef): void {
+  battle.active = false;
+  SFX.win();
+  playBgm('victory', { crossfade: true });
+  save.currentHp = Math.max(1, Math.round(battle.playerHp));
+  if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
+  save.questStats.wins++;
+  const gateMults = getGateRewardMults(save.facilities?.gate || 1);
+  const rewardCoins = Math.round(sObj.coins * gateMults.coin);
+  const rewardXp = Math.round(sObj.xp * gateMults.xp);
+  const drops: string[] = [];
+  const nDrops = encounter.elite ? 3 : 1 + (Math.random() < 0.4 ? 1 : 0);
+  if (!save.loot) save.loot = {};
+  for (let i = 0; i < nDrops; i++) {
+    const d = rollLoot(sObj.zone, encounter.elite ? 0.25 : 0.05);
+    save.loot[d.id] = (save.loot[d.id] || 0) + 1;
+    drops.push(`${d.icon} ${d.name}`);
+  }
+  save.coins += rewardCoins;
+  save.gems += sObj.gems;
+  const prevLv = save.level;
+  save.xp += rewardXp;
+  while (save.xp >= xpToNext(save.level)) {
+    save.xp -= xpToNext(save.level);
+    save.level++;
+  }
+  persistSave();
+
+  const hpPct = battle.playerHp / battle.playerMaxHp;
+  const winStars = document.getElementById('winStars');
+  const winTitle = document.getElementById('winTitle');
+  const winRewards = document.getElementById('winRewards');
+  const winPerks = document.getElementById('winPerks');
+  const nextBtn = document.getElementById('btnWinNext');
+  if (winStars) winStars.innerHTML = '';
+  if (winTitle) {
+    winTitle.textContent = save.level > prevLv ? `★ LEVEL UP! LV.${prevLv} → LV.${save.level}` : `VICTORY: ${sObj.boss}!`;
+  }
+  if (winRewards) {
+    winRewards.innerHTML = `
+      <div class="win-summary-row"><span>❤️ HP LEFT</span><b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></div>
+      <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire / warp point or head home to rest' : 'Remaining HP carries over while you explore'}</div>
+      <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}G</b></div>
+      <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
+      <div class="win-loot-pill">🎒 LOOT: ${drops.join(' • ')}</div>`;
+  }
+  if (winPerks) winPerks.innerHTML = '';
+  const perkWrap = document.getElementById('winPerkWrap');
+  if (perkWrap) perkWrap.style.display = 'none';
+  uiFlags.nextStagePerk = null;
+  if (nextBtn) {
+    nextBtn.style.display = 'inline-flex';
+    nextBtn.textContent = '🧭 KEEP EXPLORING';
+  }
+  const lobbyBtn = document.getElementById('btnWinLobby');
+  if (lobbyBtn) lobbyBtn.textContent = '🏠 GO HOME';
+  document.getElementById('winModal')?.classList.add('open');
+  hydrateAllIcons();
+  void LOOT_BY_ID;
+}
+
 export function startBattle(stageId: number): void {
+  encounter.active = false;
+  const lb = document.getElementById('btnWinLobby');
+  if (lb) lb.textContent = 'BACK TO CAMP';
   battle.pvpOpponent = null;
   battle.pvpStageObj = null;
   const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
@@ -821,6 +913,12 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
 }
 
 export function handleWin(sObj: StageDef): void {
+  const perkWrap0 = document.getElementById('winPerkWrap');
+  if (perkWrap0) perkWrap0.style.display = '';
+  if (encounter.active && !battle.pvpOpponent) {
+    handleEncounterWin(sObj);
+    return;
+  }
   battle.active = false;
   SFX.win();
   playBgm('victory', { crossfade: true });
@@ -1018,18 +1116,17 @@ function buildLoseCoachTip(): string {
 }
 
 /**
- * Death penalty (PvE only): lose 25% of current-level XP progress (never de-levels)
- * and 15% of carried coins. Stages 1-3 are halved so new players are not crushed.
+ * Death penalty (PvE only): lose 25% of current-level XP progress (never de-levels).
+ * Coins, loot and gear are always kept. Stage 1-3 and Zone 1 wilds are halved so new players are not crushed.
  */
 function applyDeathPenalty(): { xpLost: number; coinsLost: number } {
-  const soft = battle.stageId <= 3 ? 0.5 : 1;
+  const soft = battle.stageId <= 3 || (encounter.active && battle.pvpStageObj?.zone === 1) ? 0.5 : 1;
   const xpLost = Math.floor(save.xp * 0.25 * soft);
-  const coinsLost = Math.floor(save.coins * 0.15 * soft);
   save.xp = Math.max(0, save.xp - xpLost);
-  save.coins = Math.max(0, save.coins - coinsLost);
   save.currentHp = null; // wake up fully healed
+  if (encounter.active) save.expedition = null; // the expedition ends when you fall
   persistSave();
-  return { xpLost, coinsLost };
+  return { xpLost, coinsLost: 0 };
 }
 
 function playDeathScene(): void {
@@ -1038,9 +1135,9 @@ function playDeathScene(): void {
   const { xpLost, coinsLost } = applyDeathPenalty();
   const lossEl = document.getElementById('deathLoss');
   if (lossEl) {
-    lossEl.textContent = xpLost + coinsLost === 0
+    lossEl.textContent = xpLost === 0
       ? 'Mercy of the winter: nothing was lost.'
-      : `XP  -${xpLost}\nCOINS  -${coinsLost}`;
+      : `XP  -${xpLost}\nYour coins and loot are safe.`;
   }
   ov.classList.remove('fade', 'show-title', 'show-sub', 'show-loss', 'show-btn');
   ov.classList.add('open');
@@ -1053,6 +1150,8 @@ function playDeathScene(): void {
 }
 
 export function deathWakeUp(): void {
+  encounter.active = false;
+  encounter.onReturn = null;
   document.getElementById('deathOverlay')?.classList.remove('open', 'fade', 'show-title', 'show-sub', 'show-loss', 'show-btn');
   battle.pvpOpponent = null;
   battle.pvpStageObj = null;
@@ -1093,6 +1192,10 @@ export function handleLose(reason: string): void {
 export function winGoLobby(): void {
   document.getElementById('winModal')?.classList.remove('open');
   document.getElementById('loseModal')?.classList.remove('open');
+  if (encounter.active) {
+    finishEncounter(true, true);
+    return;
+  }
   if (battle.pvpOpponent) {
     battle.pvpOpponent = null;
     battle.pvpStageObj = null;
@@ -1104,6 +1207,10 @@ export function winGoLobby(): void {
 
 export function winNext(): void {
   document.getElementById('winModal')?.classList.remove('open');
+  if (encounter.active) {
+    finishEncounter(true);
+    return;
+  }
   if (battle.pvpOpponent) {
     battle.pvpOpponent = null;
     battle.pvpStageObj = null;
@@ -1127,6 +1234,10 @@ export function loseRestart(): void {
 export function retreatToLobby(): void {
   if (battle.phase !== 'ACTION' && battle.phase !== 'RESOLVING') {
     battle.active = false;
+    if (encounter.active) {
+      finishEncounter(false);
+      return;
+    }
     if (battle.pvpOpponent) {
       battle.pvpOpponent = null;
       battle.pvpStageObj = null;

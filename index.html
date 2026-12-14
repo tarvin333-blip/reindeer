@@ -283,6 +283,33 @@
     </section>
 
     <!-- ============================================================
+         SCREEN 4B-2: THE WILDS — FREE-ROAM ROGUELIKE EXPLORATION
+         ============================================================ -->
+    <section id="exploreScreen" class="screen">
+      <div class="px-panel lobby-top">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="px-btn" style="padding:4px 7px; font-size:13.7px;" onclick="exploreHomeClick()">
+            <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
+            <span>HOME</span>
+          </button>
+          <span id="exZone" class="px-font" style="font-size:7px; color:var(--ink);">THE WILDS</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span class="res-chip" style="min-width:74px; position:relative;">❤️ <span id="exHp">0/0</span></span>
+          <span class="res-chip">🎒 <span id="exLoot">0</span></span>
+          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="exCoins">0</span></span>
+        </div>
+      </div>
+      <div id="exHpBar" style="height:5px; background:#3d3347;"><div id="exHpFill" style="height:100%; width:100%; background:#e0546a;"></div></div>
+      <div id="exViewport" class="camp-viewport">
+        <div id="exStageBox" class="aspect-stage-box">
+          <canvas id="exploreCanvas" class="px" width="480" height="640"></canvas>
+        </div>
+        <div class="camp-prompt-bar"><span style="font-size:14px;">Tap / drag to walk • touch a monster to fight • ? = events • WARP = checkpoint</span></div>
+      </div>
+    </section>
+
+    <!-- ============================================================
          SCREEN 4C: ONLINE ASYNC PVP ARENA & HALL OF FAME
          ============================================================ -->
     <section id="pvpScreen" class="screen">
@@ -434,12 +461,12 @@
         <div id="winStars" style="display:flex; justify-content:center; gap:8px;"></div>
         <div id="winTitle" class="px-font" style="font-size:12px; color:var(--sage-d);">VICTORY!</div>
         <div id="winRewards" class="px-inset" style="padding:7px; font-size:15px; font-weight:700;"></div>
-        <div style="text-align:left;">
+        <div id="winPerkWrap" style="text-align:left;">
           <div style="font-size:13.7px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">PICK A BUFF FOR THE NEXT STAGE (Roguelike):</div>
           <div id="winPerks" style="display:flex; flex-direction:column; gap:5px;"></div>
         </div>
         <div style="display:flex; gap:6px;">
-          <button class="px-btn" style="flex:1;" onclick="winGoLobby()">BACK TO CAMP</button>
+          <button id="btnWinLobby" class="px-btn" style="flex:1;" onclick="winGoLobby()">BACK TO CAMP</button>
           <button id="btnWinNext" class="px-btn btn-sage" style="flex:1;" onclick="winNext()">NEXT STAGE</button>
         </div>
       </div>
@@ -530,6 +557,15 @@
           <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="closeVisitorModal()">✕ CLOSE</button>
         </div>
         <div id="visitorModalBody" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+
+    <!-- WILDS EVENT / WARP MODAL -->
+    <div id="exploreModal" class="modal-bg" style="z-index:45;">
+      <div class="px-panel modal-box" style="max-width:340px;">
+        <div id="exploreModalTitle" style="font-size:19px; font-weight:700; color:var(--sage-d);"></div>
+        <div id="exploreModalBody" class="px-inset" style="padding:9px 10px; font-size:15.5px; line-height:1.45; text-align:left;"></div>
+        <div id="exploreModalBtns" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
     </div>
 

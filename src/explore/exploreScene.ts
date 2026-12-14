@@ -1,0 +1,880 @@
+/**
+ * Free-roam "Wilds" exploration (Final-Fantasy style visible monsters, roguelike procedural maps).
+ * - A fresh map is generated every time you leave the village (seeded, so warp points can resume it).
+ * - Visible monsters wander and chase; touching one starts a puzzle battle. New ones keep spawning.
+ * - Chests, events and an elite guard reward loot that is sold at the Item Shop.
+ * - Warp points are checkpoints: leave, sell, and later resume the same map from that warp.
+ * - Death: lose XP only (coins, loot and gear are kept) and the expedition ends.
+ */
+import { playBgm, SFX } from '../audio/sfx';
+import { encounter, startEncounterBattle } from '../battle/battleController';
+import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
+import { STAGES, type MinionType } from '../data/itemsAndStages';
+import { drawHero24 } from '../graphics/heroRenderer';
+import { drawMinion24 } from '../graphics/minionSprites';
+import { getPlayerStats, persistSave, save } from '../state/saveStore';
+import { showScreen, showToast } from '../ui/screenManager';
+
+const T = 16;
+const MW = 40;
+const MH = 56;
+const WW = MW * T;
+const WH = MH * T;
+const VW = 240;
+const VH = 320;
+const HERO_SPEED = 66;
+
+interface Monster {
+  id: number;
+  type: MinionType;
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  tx: number;
+  ty: number;
+  wanderT: number;
+  elite: boolean;
+  dead: boolean;
+  chasing: boolean;
+  face: number;
+}
+interface Chest { id: number; x: number; y: number; opened: boolean }
+interface EventPoi { id: number; x: number; y: number; kind: string; done: boolean; armed: boolean }
+interface Warp { idx: number; x: number; y: number; armed: boolean }
+
+interface ExploreState {
+  seed: number;
+  zone: number;
+  kind: Uint8Array; // 0 free, 1 tree, 2 pond
+  dist: Int16Array;
+  base: HTMLCanvasElement;
+  hx: number;
+  hy: number;
+  path: { x: number; y: number }[];
+  face: number;
+  walking: boolean;
+  monsters: Monster[];
+  chests: Chest[];
+  events: EventPoi[];
+  warps: Warp[];
+  gate: { x: number; y: number; armed: boolean };
+  paused: boolean;
+  grace: number;
+  spawnT: number;
+  nextMonsterId: number;
+  reachable: number[]; // flat tile indices reachable from the gate
+  keys: Set<string>;
+}
+
+let ex: ExploreState | null = null;
+const heroA = document.createElement('canvas');
+const heroB = document.createElement('canvas');
+heroA.width = heroB.width = heroA.height = heroB.height = 24;
+let heroSig = '';
+const minionCache = new Map<string, HTMLCanvasElement>();
+
+function mulberry32(a: number): () => number {
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function getExplorationZone(): number {
+  let best = 1;
+  for (let id = 1; id <= STAGES.length; id++) {
+    if (id === 1 || (save.stars[id - 1] || 0) > 0) best = id;
+  }
+  return Math.max(1, Math.min(5, STAGES.find(s => s.id === best)?.zone || 1));
+}
+
+// ───────────────────────── map generation ─────────────────────────
+function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
+
+function generate(seed: number, zone: number): ExploreState {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const st = tryGenerate(seed + attempt * 7919, zone);
+    if (st) return st;
+  }
+  return tryGenerate(seed, zone, true)!;
+}
+
+function tryGenerate(seed: number, zone: number, force = false): ExploreState | null {
+  const rnd = mulberry32(seed);
+  const kind = new Uint8Array(MW * MH);
+  const sx = MW >> 1;
+  const sy = MH - 5;
+  for (let x = 0; x < MW; x++) { kind[tileIdx(x, 0)] = 1; kind[tileIdx(x, MH - 1)] = 1; }
+  for (let y = 0; y < MH; y++) { kind[tileIdx(0, y)] = 1; kind[tileIdx(MW - 1, y)] = 1; }
+  for (let b = 0; b < 46; b++) {
+    const cx = 2 + Math.floor(rnd() * (MW - 4));
+    const cy = 2 + Math.floor(rnd() * (MH - 4));
+    const r = 1 + Math.floor(rnd() * 3) + (rnd() < 0.2 ? 1 : 0);
+    const k = rnd() < 0.28 ? 2 : 1;
+    for (let y = cy - r; y <= cy + r; y++) {
+      for (let x = cx - r; x <= cx + r; x++) {
+        if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) continue;
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r + rnd() * 2) kind[tileIdx(x, y)] = k;
+      }
+    }
+  }
+  for (let y = sy - 4; y <= sy + 3; y++) for (let x = sx - 5; x <= sx + 5; x++) if (y > 0 && y < MH - 1 && x > 0 && x < MW - 1) kind[tileIdx(x, y)] = 0;
+
+  // BFS from the gate
+  const dist = new Int16Array(MW * MH).fill(-1);
+  const q: number[] = [tileIdx(sx, sy)];
+  dist[q[0]] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const cur = q[i];
+    const cx = cur % MW;
+    const cy = (cur / MW) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+      const ni = tileIdx(nx, ny);
+      if (kind[ni] !== 0 || dist[ni] >= 0) continue;
+      dist[ni] = dist[cur] + 1;
+      q.push(ni);
+    }
+  }
+  const freeCount = kind.reduce((a, k) => a + (k === 0 ? 1 : 0), 0);
+  if (!force && q.length < freeCount * 0.9) return null;
+  // seal unreachable pockets so nothing spawns inside them
+  for (let i = 0; i < kind.length; i++) if (kind[i] === 0 && dist[i] < 0) kind[i] = 1;
+
+  let maxD = 0;
+  for (const i of q) maxD = Math.max(maxD, dist[i]);
+  const used: { x: number; y: number }[] = [{ x: sx * T + 8, y: sy * T + 8 }];
+  const pick = (minD: number, maxDist: number, sep: number): { x: number; y: number } | null => {
+    for (let tries = 0; tries < 400; tries++) {
+      const idx = q[Math.floor(rnd() * q.length)];
+      const d = dist[idx];
+      if (d < minD || d > maxDist) continue;
+      const px = (idx % MW) * T + 8;
+      const py = ((idx / MW) | 0) * T + 8;
+      if (used.some(u => Math.hypot(u.x - px, u.y - py) < sep)) continue;
+      used.push({ x: px, y: py });
+      return { x: px, y: py };
+    }
+    return null;
+  };
+
+  const st: ExploreState = {
+    seed, zone, kind, dist,
+    base: document.createElement('canvas'),
+    hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
+    monsters: [], chests: [], events: [], warps: [],
+    gate: { x: sx * T + 8, y: sy * T + 8, armed: false },
+    paused: false, grace: 1.5, spawnT: 10, nextMonsterId: 1, reachable: q, keys: new Set()
+  };
+  // warps at ~1/3 and ~2/3 of the way
+  for (let i = 0; i < 2; i++) {
+    const p = pick(Math.floor(maxD * (0.3 + i * 0.32)), Math.floor(maxD * (0.42 + i * 0.32)), 90);
+    if (p) st.warps.push({ idx: i, x: p.x, y: p.y, armed: true });
+  }
+  for (let i = 0; i < 6; i++) {
+    const p = pick(14, maxD, 48);
+    if (p) st.chests.push({ id: i, x: p.x, y: p.y, opened: false });
+  }
+  const kinds = ['merchant', 'traveler', 'campfire', 'altar', 'well'];
+  for (let i = 0; i < 3; i++) {
+    const p = pick(16, maxD, 60);
+    if (p) st.events.push({ id: 100 + i, x: p.x, y: p.y, kind: kinds[Math.floor(rnd() * kinds.length)], done: false, armed: true });
+  }
+  // far-end elite guard + initial monsters
+  const far = pick(Math.floor(maxD * 0.85), maxD, 20);
+  const types = ZONE_MONSTERS[zone] || ZONE_MONSTERS[1];
+  if (far) st.monsters.push(newMonster(st, types[0], far.x, far.y, true));
+  for (let i = 0; i < 11; i++) {
+    const p = pick(12, maxD, 40);
+    if (p) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], p.x, p.y, false));
+  }
+  renderBase(st, rnd);
+  return st;
+}
+
+function newMonster(st: ExploreState, type: MinionType, x: number, y: number, elite: boolean): Monster {
+  return { id: st.nextMonsterId++, type, x, y, hx: x, hy: y, tx: x, ty: y, wanderT: Math.random() * 2, elite, dead: false, chasing: false, face: -1 };
+}
+
+function renderBase(st: ExploreState, rnd: () => number): void {
+  const bm = BIOMES[st.zone] || BIOMES[1];
+  const cv = st.base;
+  cv.width = WW;
+  cv.height = WH;
+  const c = cv.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+  for (let ty = 0; ty < MH; ty++) {
+    for (let tx = 0; tx < MW; tx++) {
+      c.fillStyle = bm.ground[(tx + ty) & 1];
+      c.fillRect(tx * T, ty * T, T, T);
+      if (rnd() < 0.18) {
+        c.fillStyle = bm.speck;
+        c.fillRect(tx * T + Math.floor(rnd() * 13), ty * T + Math.floor(rnd() * 13), 2, 1);
+      }
+      if (rnd() < 0.04) {
+        c.fillStyle = bm.treeLight;
+        c.fillRect(tx * T + Math.floor(rnd() * 12), ty * T + Math.floor(rnd() * 12), 2, 2);
+      }
+    }
+  }
+  // gate pad
+  const gx = (MW >> 1) * T;
+  const gy = (MH - 5) * T;
+  c.fillStyle = 'rgba(61,51,71,0.14)';
+  c.fillRect(gx - 16, gy - 8, 48, 32);
+  for (let ty = 0; ty < MH; ty++) {
+    for (let tx = 0; tx < MW; tx++) {
+      const k = st.kind[tileIdx(tx, ty)];
+      const x = tx * T;
+      const y = ty * T;
+      if (k === 1) drawTree(c, x, y, bm.treeDark, bm.treeLight, bm.snow, (tx * 7 + ty * 13) % 3);
+      else if (k === 2) {
+        c.fillStyle = bm.pond;
+        c.fillRect(x, y, T, T);
+        c.fillStyle = bm.pondHi;
+        c.fillRect(x + 2, y + 3, 5, 1);
+        c.fillRect(x + 9, y + 9, 4, 1);
+        c.fillStyle = 'rgba(61,51,71,0.25)';
+        c.fillRect(x, y + T - 1, T, 1);
+      }
+    }
+  }
+}
+
+function drawTree(c: CanvasRenderingContext2D, x: number, y: number, dark: string, light: string, snow: string, v: number): void {
+  c.fillStyle = 'rgba(61,51,71,0.22)';
+  c.fillRect(x + 3, y + 13, 11, 3);
+  c.fillStyle = '#6a4a38';
+  c.fillRect(x + 7, y + 11, 3, 4);
+  c.fillStyle = dark;
+  c.fillRect(x + 2, y + 8, 12, 4);
+  c.fillRect(x + 3, y + 5, 10, 3);
+  c.fillRect(x + 5, y + 2 + (v === 1 ? 1 : 0), 6, 3);
+  c.fillStyle = light;
+  c.fillRect(x + 3, y + 8, 3, 2);
+  c.fillRect(x + 5, y + 5, 3, 2);
+  c.fillStyle = snow;
+  c.fillRect(x + 6, y + 2 + (v === 1 ? 1 : 0), 3, 1);
+  c.fillRect(x + 9, y + 6, 3, 1);
+  c.fillRect(x + 4, y + 9, 2, 1);
+}
+
+// ───────────────────────── helpers ─────────────────────────
+function isFreePx(st: ExploreState, x: number, y: number): boolean {
+  const tx = Math.floor(x / T);
+  const ty = Math.floor(y / T);
+  if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return false;
+  return st.kind[tileIdx(tx, ty)] === 0;
+}
+
+function canStand(st: ExploreState, x: number, y: number): boolean {
+  return isFreePx(st, x - 4, y) && isFreePx(st, x + 4, y) && isFreePx(st, x - 4, y - 3) && isFreePx(st, x + 4, y - 3);
+}
+
+function findPath(st: ExploreState, fx: number, fy: number, wx: number, wy: number): { x: number; y: number }[] {
+  const sx = Math.floor(fx / T);
+  const sy = Math.floor(fy / T);
+  let tx = Math.max(0, Math.min(MW - 1, Math.floor(wx / T)));
+  let ty = Math.max(0, Math.min(MH - 1, Math.floor(wy / T)));
+  if (st.kind[tileIdx(tx, ty)] !== 0) {
+    let best = -1;
+    let bd = 1e9;
+    for (let r = 1; r <= 4 && best < 0; r++) {
+      for (let y = ty - r; y <= ty + r; y++) {
+        for (let x = tx - r; x <= tx + r; x++) {
+          if (x < 0 || y < 0 || x >= MW || y >= MH || st.kind[tileIdx(x, y)] !== 0) continue;
+          const d = Math.hypot(x - tx, y - ty);
+          if (d < bd) { bd = d; best = tileIdx(x, y); }
+        }
+      }
+    }
+    if (best < 0) return [];
+    tx = best % MW;
+    ty = (best / MW) | 0;
+  }
+  const prev = new Int32Array(MW * MH).fill(-2);
+  const start = tileIdx(sx, sy);
+  const goal = tileIdx(tx, ty);
+  prev[start] = -1;
+  const q = [start];
+  for (let i = 0; i < q.length && prev[goal] === -2; i++) {
+    const cur = q[i];
+    const cx = cur % MW;
+    const cy = (cur / MW) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+      const ni = tileIdx(nx, ny);
+      if (prev[ni] !== -2 || st.kind[ni] !== 0) continue;
+      prev[ni] = cur;
+      q.push(ni);
+    }
+  }
+  if (prev[goal] === -2) return [];
+  const out: { x: number; y: number }[] = [];
+  for (let cur = goal; cur !== start && cur >= 0; cur = prev[cur]) out.push({ x: (cur % MW) * T + 8, y: ((cur / MW) | 0) * T + 8 });
+  out.reverse();
+  // final leg goes to the exact tapped pixel when it is on the same free tile
+  if (Math.floor(wx / T) === tx && Math.floor(wy / T) === ty) out.push({ x: wx, y: wy });
+  return out;
+}
+
+function maxHp(): number { return getPlayerStats().maxHp; }
+function curHp(): number { return Math.min(maxHp(), save.currentHp ?? maxHp()); }
+function healPct(p: number): number {
+  const before = curHp();
+  const after = Math.min(maxHp(), Math.round(before + maxHp() * p));
+  save.currentHp = after;
+  persistSave();
+  return after - before;
+}
+function addLoot(id: string, n = 1): void {
+  if (!save.loot) save.loot = {};
+  save.loot[id] = (save.loot[id] || 0) + n;
+}
+function lootCount(): number {
+  return Object.values(save.loot || {}).reduce((a, n) => a + n, 0);
+}
+
+function persistExpedition(warp?: number): void {
+  if (!ex) return;
+  const used: number[] = [];
+  ex.chests.forEach(ch => { if (ch.opened) used.push(ch.id); });
+  ex.events.forEach(ev => { if (ev.done) used.push(ev.id); });
+  const prevWarp = save.expedition?.warp ?? -1;
+  const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
+  save.expedition = { seed: ex.seed, zone: ex.zone, warp: warp ?? prevWarp, used: [...used, ...prevUsed] };
+  persistSave();
+}
+
+// ───────────────────────── modal ─────────────────────────
+interface ModalBtn { label: string; cls?: string; fn?: () => void }
+function showModal(title: string, body: string, buttons: ModalBtn[]): void {
+  if (ex) ex.paused = true;
+  const m = document.getElementById('exploreModal');
+  const t = document.getElementById('exploreModalTitle');
+  const b = document.getElementById('exploreModalBody');
+  const bt = document.getElementById('exploreModalBtns');
+  if (!m || !t || !b || !bt) return;
+  t.textContent = title;
+  b.innerHTML = body;
+  bt.innerHTML = '';
+  buttons.forEach(btn => {
+    const el = document.createElement('button');
+    el.className = `px-btn ${btn.cls || ''}`;
+    el.style.width = '100%';
+    el.textContent = btn.label;
+    el.onclick = () => {
+      SFX.click();
+      closeModal();
+      btn.fn?.();
+    };
+    bt.appendChild(el);
+  });
+  m.classList.add('open');
+}
+function closeModal(): void {
+  document.getElementById('exploreModal')?.classList.remove('open');
+  if (ex) ex.paused = false;
+}
+
+// ───────────────────────── entry / exit ─────────────────────────
+export function startExploration(fresh: boolean): void {
+  SFX.click();
+  const zone = getExplorationZone();
+  const exp = save.expedition;
+  if (!fresh && exp) {
+    ex = generate(exp.seed, exp.zone);
+    for (const ch of ex.chests) ch.opened = exp.used.includes(ch.id);
+    for (const ev of ex.events) ev.done = exp.used.includes(ev.id);
+    if (exp.warp >= 0) {
+      const w = ex.warps.find(x => x.idx === exp.warp);
+      if (w) { ex.hx = w.x; ex.hy = w.y + 10; w.armed = false; }
+    }
+    showToast(exp.warp >= 0 ? 'Resumed at your last warp point' : 'Expedition resumed');
+  } else {
+    const seed = Math.floor(Math.random() * 1e9);
+    ex = generate(seed, zone);
+    save.expedition = { seed: ex.seed, zone, warp: -1, used: [] };
+    persistSave();
+  }
+  ex.grace = 2;
+  showScreen('exploreScreen');
+  playBgm('main');
+  if (!save.seenHints) save.seenHints = [];
+  if (!save.seenHints.includes('explore_tut')) {
+    save.seenHints.push('explore_tut');
+    persistSave();
+    showModal('🧭 WELCOME TO THE WILDS', [
+      '• <b>Tap or drag</b> to walk. Every trip is a brand-new map.',
+      '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
+      '• 📦 chests, <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
+      '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
+      '• HP carries over between fights. If you fall you lose some XP — never your coins, loot or gear.'
+    ].join('<br>'), [{ label: 'LET\'S GO!', cls: 'btn-sage' }]);
+  }
+}
+
+export function hasExpedition(): boolean { return !!save.expedition; }
+export function expeditionZone(): number { return save.expedition?.zone || getExplorationZone(); }
+
+export function exploreGoHome(): void {
+  closeModal();
+  ex = null;
+  encounter.active = false;
+  showScreen('lobbyScreen');
+}
+
+export function exploreHomeClick(): void {
+  if (!ex) { showScreen('lobbyScreen'); return; }
+  showModal('Return to the village?', 'Your loot, coins and HP stay with you. You can resume this map from your last warp point (or the gate) from the Village Gate.', [
+    { label: '🏠 GO HOME', cls: 'btn-sage', fn: exploreGoHome },
+    { label: 'KEEP EXPLORING' }
+  ]);
+}
+
+function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
+  return (won, home) => {
+    if (!ex) { showScreen('lobbyScreen'); return; }
+    if (won) {
+      m.dead = true;
+      if (m.elite) addLoot('star_frag', 1);
+      persistExpedition();
+    } else {
+      // fled: shove the monster away and give a grace period
+      const a = Math.atan2(m.y - ex.hy, m.x - ex.hx);
+      const nx = m.x + Math.cos(a) * 50;
+      const ny = m.y + Math.sin(a) * 50;
+      if (isFreePx(ex, nx, ny)) { m.x = nx; m.y = ny; }
+      m.chasing = false;
+    }
+    ex.grace = 2.2;
+    ex.paused = false;
+    if (home) { exploreGoHome(); return; }
+    showScreen('exploreScreen');
+    playBgm('main');
+  };
+}
+
+function engage(m: Monster): void {
+  if (!ex) return;
+  ex.paused = true;
+  ex.walking = false;
+  ex.path = [];
+  SFX.click();
+  const stage = makeEncounterStage(ex.zone, m.elite);
+  startEncounterBattle(stage, m.elite, onEncounterReturn(m));
+}
+
+// ───────────────────────── rewards / events ─────────────────────────
+function openChest(ch: Chest): void {
+  if (!ex) return;
+  ch.opened = true;
+  const z = ex.zone;
+  const coins = 30 * z + Math.floor(Math.random() * 25 * z);
+  save.coins += coins;
+  const items: string[] = [];
+  const n = 1 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const d = rollLoot(z, 0.12);
+    addLoot(d.id);
+    items.push(`${d.icon} ${d.name}`);
+  }
+  let extra = '';
+  if (Math.random() < 0.2) {
+    if (!save.activeBuffs.includes('buff_cocoa')) { save.activeBuffs.push('buff_cocoa'); extra = '<br>☕ Warm Cocoa (buff ready for your next fight)'; }
+  }
+  persistExpedition();
+  SFX.click();
+  showModal('📦 TREASURE CHEST', `<b style="color:var(--gold-d);">+${coins}G</b><br>${items.join('<br>')}${extra}`, [{ label: 'NICE!', cls: 'btn-gold' }]);
+}
+
+function runEvent(ev: EventPoi): void {
+  if (!ex) return;
+  const z = ex.zone;
+  const finish = (): void => { ev.done = true; persistExpedition(); };
+  const leave: ModalBtn = { label: 'LEAVE', fn: () => { ev.armed = false; } };
+  switch (ev.kind) {
+    case 'merchant':
+      showModal('🧳 WANDERING MERCHANT', 'A bundled-up trader offers a steaming mug of cocoa. "Restores a third of your health, friend!"', [
+        { label: `BUY COCOA (${40 + z * 10}G) +35% HP`, cls: 'btn-gold', fn: () => {
+          const cost = 40 + z * 10;
+          if (save.coins < cost) { showToast('Not enough coins'); ev.armed = false; return; }
+          save.coins -= cost;
+          showToast(`+${healPct(0.35)} HP`);
+          finish();
+        } }, leave
+      ]);
+      break;
+    case 'traveler':
+      showModal('🥶 FROZEN TRAVELER', 'A traveler is half-buried in snow, shivering beside a heavy pack.', [
+        { label: 'WARM THEM UP (+XP)', cls: 'btn-sage', fn: () => { const xp = 25 * z; save.xp += xp; showToast(`They thank you! +${xp} XP`); finish(); } },
+        { label: 'RUMMAGE THROUGH THE PACK (loot, -8% HP)', fn: () => {
+          save.currentHp = Math.max(1, curHp() - Math.round(maxHp() * 0.08));
+          const d = rollLoot(z, 0.15); addLoot(d.id, 2); addLoot(rollLoot(z).id);
+          showToast(`Grabbed ${d.icon} ${d.name} x2 and more...`); finish();
+        } }, leave
+      ]);
+      break;
+    case 'campfire':
+      showModal('🔥 WARM CAMPFIRE', 'A crackling fire in the snow. You can rest here and recover.', [
+        { label: 'REST (+40% HP)', cls: 'btn-sage', fn: () => { showToast(`+${healPct(0.4)} HP`); finish(); } }, leave
+      ]);
+      break;
+    case 'altar':
+      showModal('🗿 CURSED ALTAR', 'A dark altar hums with Krampus magic. Offer your strength... or pray for luck?', [
+        { label: `OFFER 12% HP → +${70 * z}G`, fn: () => {
+          save.currentHp = Math.max(1, curHp() - Math.round(maxHp() * 0.12));
+          save.coins += 70 * z; showToast(`The altar pays +${70 * z}G`); finish();
+        } },
+        { label: 'PRAY (rare loot... or ambush!)', cls: 'btn-berry', fn: () => {
+          finish();
+          if (Math.random() < 0.5) { const d = rollLoot(z, 1); addLoot(d.id); showToast(`The altar gifts ${d.icon} ${d.name}!`); }
+          else {
+            showToast('An ambush!');
+            const m = newMonster(ex!, (ZONE_MONSTERS[z] || ZONE_MONSTERS[1])[0], ev.x, ev.y + 12, false);
+            ex!.monsters.push(m);
+            engage(m);
+          }
+        } }, leave
+      ]);
+      break;
+    default:
+      showModal('⛲ FROZEN WELL', 'An old well, iced over. People say a coin tossed in brings luck.', [
+        { label: 'TOSS 20G', fn: () => {
+          if (save.coins < 20) { showToast('Not enough coins'); ev.armed = false; return; }
+          save.coins -= 20;
+          if (Math.random() < 0.5) { save.gems += 1; showToast('A gem glimmers up! +1 gem'); }
+          else showToast('Nothing happens...');
+          finish();
+        } }, leave
+      ]);
+  }
+}
+
+function warpModal(w: Warp): void {
+  if (!ex) return;
+  persistExpedition(w.idx);
+  const healKey = 200 + w.idx;
+  const healed = save.expedition?.used.includes(healKey);
+  let note = 'Checkpoint saved. You can return here from the Village Gate.';
+  if (!healed) {
+    const h = healPct(0.4);
+    save.expedition?.used.push(healKey);
+    persistSave();
+    note += `<br><b style="color:var(--sage-d);">The warp stone restores ${h} HP.</b>`;
+  }
+  showModal('🌀 WARP STONE', note, [
+    { label: '🏠 RETURN TO VILLAGE (sell loot!)', cls: 'btn-sage', fn: exploreGoHome },
+    { label: 'KEEP EXPLORING' }
+  ]);
+}
+
+function gateModal(): void {
+  showModal('🏠 VILLAGE GATE', 'Head back to the village? Your loot is safe. You can resume this map later.', [
+    { label: 'GO HOME', cls: 'btn-sage', fn: exploreGoHome },
+    { label: 'STAY' }
+  ]);
+}
+
+// ───────────────────────── input ─────────────────────────
+function camPos(st: ExploreState): { cx: number; cy: number } {
+  return { cx: Math.max(0, Math.min(WW - VW, st.hx - VW / 2)), cy: Math.max(0, Math.min(WH - VH, st.hy - VH / 2 - 10)) };
+}
+
+let pointerDown = false;
+let lastTargetTile = -1;
+let fitW = 0;
+let fitH = 0;
+
+function fitBox(): void {
+  const vp = document.getElementById('exViewport');
+  const box = document.getElementById('exStageBox');
+  if (!vp || !box) return;
+  const vw = vp.clientWidth;
+  const vh = vp.clientHeight;
+  if (vw <= 0 || vh <= 0 || (vw === fitW && vh === fitH)) return;
+  fitW = vw;
+  fitH = vh;
+  const scale = Math.min(vw / VW, vh / VH);
+  box.style.width = `${Math.floor(VW * scale)}px`;
+  box.style.height = `${Math.floor(VH * scale)}px`;
+}
+
+function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
+  if (!ex || ex.paused) return;
+  const r = canvas.getBoundingClientRect();
+  const { cx, cy } = camPos(ex);
+  const wx = cx + ((e.clientX - r.left) / Math.max(1, r.width)) * VW;
+  const wy = cy + ((e.clientY - r.top) / Math.max(1, r.height)) * VH;
+  const ti = tileIdx(Math.max(0, Math.min(MW - 1, Math.floor(wx / T))), Math.max(0, Math.min(MH - 1, Math.floor(wy / T))));
+  if (ti === lastTargetTile) return;
+  lastTargetTile = ti;
+  ex.path = findPath(ex, ex.hx, ex.hy, wx, wy);
+  ex.walking = ex.path.length > 0;
+}
+
+export function initExploreInputs(): void {
+  const canvas = document.getElementById('exploreCanvas') as HTMLCanvasElement | null;
+  if (!canvas) return;
+  window.addEventListener('resize', () => { fitW = 0; fitBox(); });
+  canvas.addEventListener('pointerdown', e => { pointerDown = true; lastTargetTile = -1; pointerToWalk(e, canvas); });
+  canvas.addEventListener('pointermove', e => { if (pointerDown) pointerToWalk(e, canvas); });
+  window.addEventListener('pointerup', () => { pointerDown = false; });
+  window.addEventListener('keydown', e => {
+    if (!document.getElementById('exploreScreen')?.classList.contains('active') || !ex) return;
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { ex.keys.add(k); ex.path = []; }
+  });
+  window.addEventListener('keyup', e => { ex?.keys.delete(e.key.toLowerCase()); });
+}
+
+export function renderExploreScreen(): void {
+  fitW = 0;
+  fitBox();
+  if (!ex) startExploration(false);
+}
+
+// ───────────────────────── tick / render ─────────────────────────
+function moveEntity(st: ExploreState, o: { x: number; y: number }, dx: number, dy: number): boolean {
+  let moved = false;
+  if (dx !== 0 && canStand(st, o.x + dx, o.y)) { o.x += dx; moved = true; }
+  if (dy !== 0 && canStand(st, o.x, o.y + dy)) { o.y += dy; moved = true; }
+  return moved;
+}
+
+function updateHud(): void {
+  const hp = curHp();
+  const mx = maxHp();
+  const set = (id: string, v: string): void => { const el = document.getElementById(id); if (el && el.textContent !== v) el.textContent = v; };
+  set('exHp', `${hp}/${mx}`);
+  set('exCoins', String(save.coins));
+  set('exLoot', String(lootCount()));
+  set('exZone', (BIOMES[ex?.zone || 1] || BIOMES[1]).name);
+  const bar = document.getElementById('exHpFill');
+  if (bar) bar.style.width = `${Math.max(0, Math.min(100, (hp / mx) * 100))}%`;
+}
+
+function tick(st: ExploreState, dt: number): void {
+  st.grace = Math.max(0, st.grace - dt);
+  // hero movement
+  let dx = 0;
+  let dy = 0;
+  if (st.keys.size) {
+    if (st.keys.has('w') || st.keys.has('arrowup')) dy -= 1;
+    if (st.keys.has('s') || st.keys.has('arrowdown')) dy += 1;
+    if (st.keys.has('a') || st.keys.has('arrowleft')) dx -= 1;
+    if (st.keys.has('d') || st.keys.has('arrowright')) dx += 1;
+    const l = Math.hypot(dx, dy) || 1;
+    st.walking = dx !== 0 || dy !== 0;
+    moveEntity(st, { get x() { return st.hx; }, set x(v) { st.hx = v; }, get y() { return st.hy; }, set y(v) { st.hy = v; } }, (dx / l) * HERO_SPEED * dt, (dy / l) * HERO_SPEED * dt);
+    if (dx !== 0) st.face = dx < 0 ? -1 : 1;
+  } else if (st.path.length) {
+    const p = st.path[0];
+    const d = Math.hypot(p.x - st.hx, p.y - st.hy);
+    const step = HERO_SPEED * dt;
+    if (d <= step) { st.hx = p.x; st.hy = p.y; st.path.shift(); }
+    else { st.hx += ((p.x - st.hx) / d) * step; st.hy += ((p.y - st.hy) / d) * step; if (Math.abs(p.x - st.hx) > 0.5) st.face = p.x < st.hx ? -1 : 1; }
+    st.walking = true;
+  } else st.walking = false;
+
+  // monsters
+  for (const m of st.monsters) {
+    if (m.dead) continue;
+    const dh = Math.hypot(st.hx - m.x, st.hy - m.y);
+    const aggro = m.elite ? 96 : 66;
+    m.chasing = st.grace <= 0 && dh < aggro;
+    if (m.chasing) {
+      const sp = (m.elite ? 44 : 36) * dt;
+      moveEntity(st, m, ((st.hx - m.x) / dh) * sp, ((st.hy - m.y) / dh) * sp);
+      m.face = st.hx < m.x ? -1 : 1;
+    } else {
+      m.wanderT -= dt;
+      if (m.wanderT <= 0) {
+        m.wanderT = 1.5 + Math.random() * 2.5;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 38;
+        m.tx = m.hx + Math.cos(a) * r;
+        m.ty = m.hy + Math.sin(a) * r;
+      }
+      const d = Math.hypot(m.tx - m.x, m.ty - m.y);
+      if (d > 2) { const sp = 14 * dt; moveEntity(st, m, ((m.tx - m.x) / d) * sp, ((m.ty - m.y) / d) * sp); m.face = m.tx < m.x ? -1 : 1; }
+    }
+    if (st.grace <= 0 && !st.paused && dh < (m.elite ? 14 : 11)) { engage(m); return; }
+  }
+  st.monsters = st.monsters.filter(m => !m.dead);
+
+  // continuous spawning
+  st.spawnT -= dt;
+  const alive = st.monsters.filter(m => !m.elite).length;
+  if (st.spawnT <= 0) {
+    st.spawnT = 12 + Math.random() * 6;
+    if (alive < 10) {
+      for (let tries = 0; tries < 30; tries++) {
+        const idx = st.reachable[Math.floor(Math.random() * st.reachable.length)];
+        const px = (idx % MW) * T + 8;
+        const py = ((idx / MW) | 0) * T + 8;
+        if (Math.hypot(px - st.hx, py - st.hy) < 160 || Math.hypot(px - st.gate.x, py - st.gate.y) < 110) continue;
+        const types = ZONE_MONSTERS[st.zone] || ZONE_MONSTERS[1];
+        st.monsters.push(newMonster(st, types[Math.floor(Math.random() * types.length)], px, py, false));
+        break;
+      }
+    }
+  }
+
+  // points of interest
+  if (!st.paused) {
+    for (const ch of st.chests) if (!ch.opened && Math.hypot(ch.x - st.hx, ch.y - st.hy) < 13) { openChest(ch); return; }
+    for (const ev of st.events) {
+      const d = Math.hypot(ev.x - st.hx, ev.y - st.hy);
+      if (d > 30) ev.armed = true;
+      if (!ev.done && ev.armed && d < 14) { ev.armed = false; runEvent(ev); return; }
+    }
+    for (const w of st.warps) {
+      const d = Math.hypot(w.x - st.hx, w.y - st.hy);
+      if (d > 34) w.armed = true;
+      if (w.armed && d < 14) { w.armed = false; warpModal(w); return; }
+    }
+    const gd = Math.hypot(st.gate.x - st.hx, st.gate.y - st.hy);
+    if (gd > 36) st.gate.armed = true;
+    if (st.gate.armed && gd < 14) { st.gate.armed = false; gateModal(); }
+  }
+}
+
+function minionSprite(type: MinionType): HTMLCanvasElement {
+  let c = minionCache.get(type);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 24;
+    const g = c.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    drawMinion24(g, type, 0);
+    minionCache.set(type, c);
+  }
+  return c;
+}
+
+function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
+  c.font = '11px "Jersey 15", monospace';
+  c.textAlign = 'center';
+  c.fillStyle = '#3d3347';
+  c.fillText(text, x + 1, y + 1);
+  c.fillStyle = color;
+  c.fillText(text, x, y);
+}
+
+export function tickAndRenderExplore(dt: number, tSec: number): void {
+  const canvas = document.getElementById('exploreCanvas') as HTMLCanvasElement | null;
+  if (!canvas || !ex) return;
+  fitBox();
+  const st = ex;
+  if (!st.paused && !encounter.active) tick(st, dt);
+  if (ex !== st) return;
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.imageSmoothingEnabled = false;
+  const { cx, cy } = camPos(st);
+  const camX = Math.round(cx);
+  const camY = Math.round(cy);
+  c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
+
+  const q: { y: number; draw: () => void }[] = [];
+  // gate arch
+  q.push({ y: st.gate.y - 40, draw: () => {
+    const x = Math.round(st.gate.x - camX);
+    const y = Math.round(st.gate.y - camY);
+    c.fillStyle = '#6a4a38'; c.fillRect(x - 18, y - 18, 5, 26); c.fillRect(x + 13, y - 18, 5, 26);
+    c.fillStyle = '#8a6448'; c.fillRect(x - 20, y - 22, 40, 6);
+    c.fillStyle = '#f4f9fc'; c.fillRect(x - 20, y - 24, 40, 2);
+    drawText(c, 'VILLAGE', x, y - 28, '#fffaf0');
+  } });
+  for (const w of st.warps) {
+    q.push({ y: w.y - 30, draw: () => {
+      const x = Math.round(w.x - camX);
+      const y = Math.round(w.y - camY);
+      const pulse = 0.5 + 0.5 * Math.sin(tSec * 3 + w.idx);
+      c.fillStyle = `rgba(127,224,232,${0.25 + pulse * 0.3})`;
+      c.fillRect(x - 11, y - 3, 22, 8);
+      c.fillStyle = '#7fe0e8'; c.fillRect(x - 8, y - 2, 16, 6);
+      c.fillStyle = '#fffaf0'; c.fillRect(x - 5, y - 1, 10, 4);
+      c.fillStyle = '#3d3347'; c.fillRect(x - 1, y - 14, 2, 12);
+      c.fillStyle = '#b8f0f4'; c.fillRect(x - 3, y - 20 - Math.round(pulse * 2), 6, 6);
+      drawText(c, 'WARP', x, y - 26 - Math.round(pulse * 2), '#b8f0f4');
+    } });
+  }
+  for (const ch of st.chests) {
+    q.push({ y: ch.y, draw: () => {
+      const x = Math.round(ch.x - camX);
+      const y = Math.round(ch.y - camY);
+      c.fillStyle = 'rgba(61,51,71,0.3)'; c.fillRect(x - 7, y + 3, 14, 3);
+      c.fillStyle = '#3d3347'; c.fillRect(x - 7, y - 7, 14, 11);
+      c.fillStyle = ch.opened ? '#8a7a6a' : '#b0703c'; c.fillRect(x - 6, y - 6, 12, 9);
+      c.fillStyle = ch.opened ? '#6a5a4a' : '#8a5428'; c.fillRect(x - 6, y - 6, 12, 3);
+      if (!ch.opened) { c.fillStyle = '#f6c94a'; c.fillRect(x - 1, y - 4, 2, 4); }
+    } });
+  }
+  for (const ev of st.events) {
+    if (ev.done) continue;
+    q.push({ y: ev.y, draw: () => {
+      const x = Math.round(ev.x - camX);
+      const y = Math.round(ev.y - camY);
+      const bob = Math.round(Math.sin(tSec * 3 + ev.id) * 1.5);
+      c.fillStyle = 'rgba(61,51,71,0.3)'; c.fillRect(x - 5, y + 3, 10, 3);
+      c.fillStyle = '#3d3347'; c.fillRect(x - 5, y - 9 + bob, 10, 12);
+      c.fillStyle = '#e0a93a'; c.fillRect(x - 4, y - 8 + bob, 8, 10);
+      drawText(c, '?', x, y - 11 + bob, '#fffaf0');
+    } });
+  }
+  for (const m of st.monsters) {
+    q.push({ y: m.y, draw: () => {
+      const sp = minionSprite(m.type);
+      const sc = m.elite ? 1.35 : 1;
+      const w = 24 * sc;
+      const x = Math.round(m.x - camX);
+      const y = Math.round(m.y - camY);
+      const bob = Math.round(Math.sin(tSec * (m.chasing ? 10 : 3) + m.id) * 1);
+      c.fillStyle = m.elite ? 'rgba(224,80,58,0.45)' : 'rgba(54,45,66,0.32)';
+      c.fillRect(x - Math.round(w / 3), y + 1, Math.round((w * 2) / 3), 3);
+      c.save();
+      c.translate(x, y - Math.round(w) + 6 + bob);
+      // sprites face LEFT; flip when the hero is to the right
+      if (m.face > 0) { c.scale(-1, 1); c.drawImage(sp, -w / 2, 0, w, w); }
+      else c.drawImage(sp, -w / 2, 0, w, w);
+      c.restore();
+      if (m.chasing) drawText(c, '!', x, y - Math.round(w) - 1, '#e0503a');
+      if (m.elite) drawText(c, 'ELITE', x, y - Math.round(w) - 1 - (m.chasing ? 9 : 0), '#f6c94a');
+    } });
+  }
+  q.push({ y: st.hy, draw: () => {
+    const sig = `${save.raceId}|${save.classId}|${save.hairColor}|${save.hairStyle}|${save.trimColor}|${save.equipped.head}|${save.equipped.outfit}|${save.equipped.weapon}`;
+    if (sig !== heroSig) { heroSig = sig; drawHero24(heroA, { abStage: 0, bob: false }); drawHero24(heroB, { abStage: 0, bob: true }); }
+    const sp = (st.walking ? Math.floor(tSec * 9) % 2 === 1 : Math.floor(tSec * 2.2) % 2 === 1) ? heroB : heroA;
+    const x = Math.round(st.hx - camX);
+    const y = Math.round(st.hy - camY) - 14;
+    c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(x - 6, y + 21, 12, 3);
+    c.save();
+    c.translate(x, y);
+    if (st.face < 0) { c.scale(-1, 1); c.drawImage(sp, -12, 0, 24, 24); } else c.drawImage(sp, -12, 0, 24, 24);
+    c.restore();
+  } });
+  q.sort((a, b) => a.y - b.y).forEach(o => o.draw());
+
+  // soft vignette for atmosphere
+  const g = c.createRadialGradient(VW / 2, VH / 2, VH * 0.35, VW / 2, VH / 2, VH * 0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(30,20,45,0.32)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, VW, VH);
+  updateHud();
+}
+
+/** Test hook: exposes the live exploration state (read/write) for automated checks. */
+export function exploreDebug(): ExploreState | null { return ex; }

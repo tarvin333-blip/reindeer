@@ -10,6 +10,7 @@ export type ScreenId =
   | 'classSelectScreen'
   | 'lobbyScreen'
   | 'worldMapScreen'
+  | 'exploreScreen'
   | 'pvpScreen'
   | 'battleScreen';
 

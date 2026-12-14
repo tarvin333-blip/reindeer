@@ -11,6 +11,7 @@ import {
   type FacilityId
 } from '../data/campFacilities';
 import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
+import { LOOT_BY_ID } from '../data/exploreData';
 import { CLASSES } from '../data/racesAndClasses';
 import {
   BOND_GIFTS,
@@ -37,6 +38,7 @@ import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
 import { openWorldMap } from '../world/worldMapScene';
+import { expeditionZone, getExplorationZone, hasExpedition } from '../explore/exploreScene';
 import { segBar } from './charCreateScreen';
 import { playStorySequence, startGuidedTutorial } from './guidedTutorial';
 import { showToast } from './screenManager';
@@ -273,6 +275,35 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   SFX.craft();
   persistSave();
   showToast(curLv === 0 ? `${f.name} unlocked!` : `${f.name} upgraded to LV.${curLv + 1}/${MAX_FACILITY_LV}!`);
+  renderLobby();
+}
+
+function sellLootInternal(id: string): number {
+  const n = save.loot?.[id] || 0;
+  const d = LOOT_BY_ID[id];
+  if (!n || !d || !save.loot) return 0;
+  const gold = Math.round(d.price * (1 + 0.05 * (save.facilities.shop || 0))) * n;
+  save.coins += gold;
+  delete save.loot[id];
+  return gold;
+}
+
+export function sellLoot(id: string): void {
+  const gold = sellLootInternal(id);
+  if (!gold) return;
+  SFX.click();
+  persistSave();
+  showToast(`Sold for +${gold}G`);
+  renderLobby();
+}
+
+export function sellAllLoot(): void {
+  let total = 0;
+  for (const id of Object.keys(save.loot || {})) total += sellLootInternal(id);
+  if (!total) return;
+  SFX.click();
+  persistSave();
+  showToast(`Sold all loot for +${total}G!`);
   renderLobby();
 }
 
@@ -1072,7 +1103,26 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   const discMult = getShopDiscountMult(shopLv);
   const discPct = Math.round((1 - discMult) * 100);
 
+  const lootMult = 1 + 0.05 * shopLv;
+  const lootEntries = Object.entries(save.loot || {}).filter(([id, n]) => n > 0 && LOOT_BY_ID[id]);
+  const lootTotal = lootEntries.reduce((a, [id, n]) => a + Math.round(LOOT_BY_ID[id].price * lootMult) * n, 0);
+  const lootHtml = lootEntries.length === 0
+    ? `<div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px; color:var(--ink-muted);">🎒 <b>SELL LOOT:</b> nothing to sell yet — explore the wilds to collect materials!</div>`
+    : `<div class="px-inset" style="padding:6px 8px; margin-bottom:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <b style="font-size:14px;">🎒 SELL LOOT${shopLv > 0 ? ` <span style="color:var(--sage-d);">(+${Math.round((lootMult - 1) * 100)}% shop bonus)</span>` : ''}</b>
+          <button class="px-btn btn-gold" style="font-size:13px; padding:4px 8px;" onclick="sellAllLoot()">SELL ALL +${lootTotal}G</button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:5px;">
+          ${lootEntries.map(([id, n]) => {
+            const d = LOOT_BY_ID[id];
+            return `<button class="px-btn" style="font-size:12.5px; padding:3px 6px;" onclick="sellLoot('${id}')" title="Sell all ${d.name}">${d.icon} ${d.name} x${n} • ${Math.round(d.price * lootMult) * n}G</button>`;
+          }).join('')}
+        </div>
+      </div>`;
+
   container.innerHTML = `
+    ${lootHtml}
     <div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px;">
       <b>Buffs ready for the next stage:</b> ${activeNames.length ? activeNames.join(' • ') : 'None yet (buy below)'}
       ${discPct > 0 ? `<div style="color:var(--sage-d); font-weight:700; margin-top:2px;">🏷️ Shop LV.${shopLv} discount: ${discPct}% off everything${shopLv >= 8 ? ' + free +30 DEF shield!' : ''}</div>` : ''}
@@ -1357,6 +1407,10 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 function renderGateContent(container: HTMLElement, gateLv: number): void {
   const bonusPct = gateLv >= 3 ? 30 : gateLv === 2 ? 15 : 0;
   container.innerHTML = `
+    ${hasExpedition()
+      ? `<button class="px-btn btn-gold" style="width:100%; font-size:16px; padding:8px; margin-bottom:6px;" onclick="closeFacilityDrawer(); startExploration(false)">🧭 CONTINUE EXPEDITION (Zone ${expeditionZone()})</button>
+         <button class="px-btn" style="width:100%; font-size:14.5px; padding:6px; margin-bottom:8px;" onclick="closeFacilityDrawer(); startExploration(true)">🌲 START A NEW EXPEDITION</button>`
+      : `<button class="px-btn btn-gold" style="width:100%; font-size:16px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); startExploration(true)">🧭 EXPLORE THE WILDS (Zone ${getExplorationZone()})</button>`}
     <button class="px-btn btn-sage" style="width:100%; font-size:16px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); openWorldMap()">
       <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
       <span>🗺️ OPEN SNOW WORLD MAP</span>
