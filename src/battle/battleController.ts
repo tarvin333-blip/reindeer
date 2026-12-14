@@ -343,8 +343,55 @@ function updateSkillChips(): void {
   }).join('');
 }
 
+let sideSig = '';
+let sideW = -1;
+/** Info cards in the margins beside the grid: buffs / combo (left), auto-skills + next enemy move (right). */
+function updateSidePanels(): void {
+  const L = document.getElementById('sideL');
+  const R = document.getElementById('sideR');
+  const cv = document.getElementById('gameCanvas');
+  if (!L || !R || !cv) return;
+  const rect = cv.getBoundingClientRect();
+  const w = Math.floor((phys.gridX / Math.max(1, phys.cw)) * rect.width) - 5;
+  if (w !== sideW) {
+    sideW = w;
+    L.style.width = R.style.width = `${Math.max(0, w)}px`;
+    L.style.display = R.style.display = w >= 24 ? 'flex' : 'none';
+    sideSig = '';
+  }
+  if (w < 24) return;
+  const act = SKILLS[save.classId].filter(d => d.kind === 'active' && skillLevel(d.id) > 0);
+  const intent = getCurrentBossIntent();
+  const sig = [
+    battle.turnCombo, Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
+    Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
+    act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active
+  ].join('|');
+  if (sig === sideSig) return;
+  sideSig = sig;
+  const card = (top: string, big: string, extra = '', cls = ''): string => `<div class="side-card ${cls}"><small>${top}</small>${big}${extra}</div>`;
+  const left: string[] = [];
+  left.push(card('COMBO', battle.turnCombo > 0 ? `x${getComboMult().toFixed(1)}` : '-'));
+  if (battle.playerHasteTimer > 0) left.push(card('HASTE', `⚡${Math.ceil(battle.playerHasteTimer)}s`));
+  if (battle.playerSlowTimer > 0) left.push(card('SLOW', `❄${Math.ceil(battle.playerSlowTimer)}s`, '', 'danger'));
+  if (battle.playerShield > 0) left.push(card('SHIELD', `🛡${battle.playerShield}`));
+  if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`));
+  else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`));
+  L.innerHTML = left.join('');
+  const right: string[] = [];
+  const danger = battle.bossAtb >= 75 && battle.bossFreezeTimer <= 0;
+  const ic = intent.type === 'attack' ? '⚔️' : intent.type === 'heavy' ? '💥' : intent.type === 'heal' ? '💚' : intent.type === 'shield' ? '🛡️' : '❄️';
+  right.push(card('NEXT', ic, `<small style="font-size:10px; color:inherit;">${intent.type === 'attack' || intent.type === 'heavy' || intent.type === 'heal' || intent.type === 'shield' ? intent.value : intent.label}</small>`, danger ? 'danger' : ''));
+  act.forEach(d => {
+    const c = Math.min(d.need!, Math.floor(battle.skillCtr[d.id] || 0));
+    right.push(card(d.icon, `${c}/${d.need}`, `<div class="sbar"><i style="width:${(c / d.need!) * 100}%; background:${CHIP_COL[d.color!]};"></i></div>`));
+  });
+  R.innerHTML = right.join('');
+}
+
 function updateAtbBarsOnly(): void {
   updateSkillChips();
+  updateSidePanels();
   const pFill = document.getElementById('bPlayerAtbFill');
   const bFill = document.getElementById('bBossAtbFill');
   const atbLbl = document.getElementById('bAtbLbl');

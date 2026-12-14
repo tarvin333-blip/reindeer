@@ -3460,3 +3460,13 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .shop-rpg-npc-img.cabin-hero-art { max-width: 150px; height: 168px; bottom: -8px; }
 .win-pose { display:block; margin:-4px auto 2px; max-height:190px; width:auto; object-fit:contain; filter: drop-shadow(0 3px 0 rgba(54,45,66,0.35)); }
 .aspect-stage-box > canvas.ex-mini { position:absolute; right:4px; top:4px; width:70px !important; height:98px !important; border:2px solid var(--ink); background:#1b1526; image-rendering:pixelated; opacity:0.92; pointer-events:none; z-index:5; }
+
+/* Battle side info panels (live in the empty margins beside the 6-column grid) */
+.side-panel { position:absolute; top:3px; display:flex; flex-direction:column; gap:3px; pointer-events:none; z-index:3; overflow:hidden; font-weight:700; line-height:1.05; }
+.side-l { left:2px; } .side-r { right:2px; }
+.side-card { background:rgba(249,243,227,0.88); border:2px solid var(--ink); padding:2px 3px; font-size:11px; color:var(--ink); text-align:center; box-shadow: 0 2px 0 rgba(54,45,66,0.4); }
+.side-card small { display:block; font-size:9px; letter-spacing:0.3px; color:var(--ink-muted); }
+.side-card .sbar { height:3px; background:#bfb4a2; margin-top:2px; }
+.side-card .sbar > i { display:block; height:100%; }
+.side-card.danger { background:rgba(240,200,204,0.92); border-color:#a32836; }
+.side-card { font-size:10px; padding:2px 1px; letter-spacing:-0.3px; } .side-card small { font-size:8px; letter-spacing:0; }
