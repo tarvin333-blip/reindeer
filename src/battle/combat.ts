@@ -25,6 +25,7 @@ import {
   spawnFlyOrb,
   spawnParticles,
   spawnTurnEnemyObstacles,
+  swapCurrentPair,
   tickEnemyBombTimers,
   triggerAppShake
 } from './physics';
@@ -53,10 +54,10 @@ export function hasChargedPuzzleAction(): boolean {
   return battle.turnDmg > 0 || battle.turnHeal > 0 || battle.turnShield > 0;
 }
 
+/** Instant pair swap button (replaces the old "attack early" button). */
 export function triggerAttackEarly(): void {
-  if (battle.phase === 'PUZZLE' && battle.playerAtb >= 50 && hasChargedPuzzleAction()) {
-    void runPlayerAction();
-  }
+  swapCurrentPair();
+  notifyHudUpdate();
 }
 
 export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj: StageDef): Promise<void> {
@@ -114,6 +115,7 @@ export async function runPlayerAction(): Promise<void> {
   if (!hasChargedPuzzleAction()) return;
   battle.phase = 'ACTION';
   battle.playerAtb = 0;
+  battle.atkCharge = 0;
 
   const stageEl = document.getElementById('battleStage');
   const veil = document.getElementById('dimVeil');

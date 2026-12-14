@@ -45,10 +45,10 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Stage coins +15% • XP +10%',
       'Stage coins +30% • XP +20%',
       'Coins +45% • XP +30% • Better gem drop chance!',
-      'Coins +60% • XP +45% • Start fights with ATB +8%',
-      'Coins +80% • XP +60% • Start fights with ATB +14%',
-      'Coins +100% • XP +80% • Start fights with ATB +20%',
-      '★ Winter Dimension Gate: Coins x2.25 • XP x2 • Start fights with ATB +28%'
+      'Coins +60% • XP +45% • Start fights with strike charge +8%',
+      'Coins +80% • XP +60% • Start fights with strike charge +14%',
+      'Coins +100% • XP +80% • Start fights with strike charge +20%',
+      '★ Winter Dimension Gate: Coins x2.25 • XP x2 • Start fights with strike charge +28%'
     ]
   },
   cabin: {
@@ -107,7 +107,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     unlockCost: 80,
     upgradeCosts: [140, 250, 410, 610, 880, 1220, 1700],
     levelPerks: [
-      'Sells Warm Cocoa & ATB Haste Potion',
+      'Sells Warm Cocoa & Strike Haste Potion',
       'Adds Crit Tonic & Gem Exchange (x1)',
       'Unlocks Golden Reindeer Blessing',
       'Shop prices -10% • Unlocks Snow Crystal Shield (+65 DEF)',
@@ -193,8 +193,8 @@ export const SHOP_CONSUMABLES: ShopConsumableDef[] = [
   },
   {
     id: 'buff_haste',
-    name: 'ATB Haste Potion',
-    desc: 'Start the next stage with HASTE (+35% ATB) for 8 seconds',
+    name: 'Strike Haste Potion',
+    desc: 'Start the next stage with HASTE (+35% strike charge speed) for 8 seconds',
     costCoins: 55,
     minShopLv: 1,
     type: 'buff'

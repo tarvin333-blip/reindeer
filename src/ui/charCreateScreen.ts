@@ -1,6 +1,6 @@
 import { SFX } from '../audio/sfx';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
-import { CLASSES, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
+import { CLASSES, describeNormalAttack, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { ccDraft, DEFAULT_SAVE, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
 import { startGuidedTutorial } from './guidedTutorial';
@@ -231,6 +231,7 @@ export function renderClassSelect(): void {
 
   if (csSkills) {
     csSkills.innerHTML =
+      `<div class="cs-skill-pill"><b>⚔ NORMAL ATTACK:</b> ${describeNormalAttack(cur.id)}</div>` +
       `<div class="cs-skill-pill active"><b>⚡ ULTIMATE — ${cur.activeName}:</b> ${cur.activeDesc}</div>` +
       `<div class="cs-skill-pill passive"><b>✨ PASSIVE:</b> ${cur.passiveDesc}</div>`;
   }

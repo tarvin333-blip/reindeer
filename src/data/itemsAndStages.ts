@@ -312,6 +312,6 @@ export function getStage(id: number): StageDef {
 
 export const PERKS: PerkDef[] = [
   { id: 'atk_up',  label: '⚔️ ATK +20% next stage',     apply: b => { b.playerAtk = Math.round(b.playerAtk * 1.2); } },
-  { id: 'spd_up',  label: '⚡ ATB gauge speed +25% next stage', apply: b => { b.playerSpd = Math.round(b.playerSpd * 1.25); } },
+  { id: 'spd_up',  label: '⚡ Strike charge speed +25% next stage', apply: b => { b.playerSpd = Math.round(b.playerSpd * 1.25); } },
   { id: 'shield',  label: '🛡️ Start the stage with a 45-point shield', apply: b => { b.playerShield += 45; } }
 ];

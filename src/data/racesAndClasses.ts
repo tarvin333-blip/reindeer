@@ -35,6 +35,10 @@ export interface ClassDef {
   comboBonus: number;
   dmgReduce: number;
   chargeMult: number;
+  /** Normal attack: break `atkNeed` blocks of `atkColor` to strike (other colors count 1/3) */
+  atkColor: 'crimson' | 'frost' | 'emerald' | 'gold';
+  atkNeed: number;
+  atkStyle: string;
 }
 
 export const HAIR_STYLES: Record<RaceId, HairStyleOption[]> = {
@@ -88,12 +92,15 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     critMult: 1.75,
     baseSpd: 14,
     activeName: 'Dash Rush',
-    activeDesc: 'Grants a 3×3 Star Blast + ATB gauge +35% faster + ATK +35% and CRIT +25%',
+    activeDesc: 'Grants a 3×3 Star Blast + strike charge +35% faster + ATK +35% and CRIT +25%',
     passiveDesc: 'Combo multiplier +15% and stronger crits (1.75x) on every chained fusion',
     starter: { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
     comboBonus: 0.15,
     dmgReduce: 0,
-    chargeMult: 1.05
+    chargeMult: 1.05,
+    atkColor: 'gold',
+    atkNeed: 4,
+    atkStyle: 'SPEED'
   },
   vanguard: {
     id: 'vanguard',
@@ -112,7 +119,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     starter: { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_hammer' },
     comboBonus: 0.05,
     dmgReduce: 0.2,
-    chargeMult: 1.0
+    chargeMult: 1.0,
+    atkColor: 'crimson',
+    atkNeed: 6,
+    atkStyle: 'PHYSICAL'
   },
   frost: {
     id: 'frost',
@@ -131,7 +141,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     starter: { head: 'head_wizard', outfit: 'outfit_frost', weapon: 'wpn_icestaff' },
     comboBonus: 0.08,
     dmgReduce: 0.05,
-    chargeMult: 1.25
+    chargeMult: 1.25,
+    atkColor: 'frost',
+    atkNeed: 5,
+    atkStyle: 'MAGIC'
   },
   cleric: {
     id: 'cleric',
@@ -150,7 +163,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     starter: { head: 'head_hood', outfit: 'outfit_cleric', weapon: 'wpn_bellwand' },
     comboBonus: 0.05,
     dmgReduce: 0.1,
-    chargeMult: 1.15
+    chargeMult: 1.15,
+    atkColor: 'emerald',
+    atkNeed: 5,
+    atkStyle: 'HOLY MAGIC'
   }
 };
 
@@ -161,4 +177,16 @@ export function isFemaleClass(classId?: ClassId | null): boolean {
 export function politeEnd(classId?: ClassId | null, question = false): string {
   if (isFemaleClass(classId)) return '';
   return '';
+}
+
+export const COLOR_GROUP_LABEL: Record<string, string> = {
+  crimson: 'RED',
+  frost: 'BLUE',
+  emerald: 'GREEN',
+  gold: 'GOLD'
+};
+
+export function describeNormalAttack(classId: ClassId): string {
+  const c = CLASSES[classId];
+  return `${c.atkStyle} STRIKE: break ${c.atkNeed} ${COLOR_GROUP_LABEL[c.atkColor]} blocks (other colors count 1/3)`;
 }

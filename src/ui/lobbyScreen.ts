@@ -12,7 +12,7 @@ import {
 } from '../data/campFacilities';
 import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
 import { LOOT_BY_ID } from '../data/exploreData';
-import { CLASSES } from '../data/racesAndClasses';
+import { CLASSES, describeNormalAttack } from '../data/racesAndClasses';
 import {
   BOND_GIFTS,
   BOND_THRESHOLDS,
@@ -721,7 +721,7 @@ export function renderLobby(): void {
       name: 'Reindeer Shopkeeper',
       role: 'Cocoa & Potion Seller',
       img: `${import.meta.env.BASE_URL}assets/npcs/shop.png`,
-      line: lv >= 2 ? 'Lots of new rare goods! Grab warm cocoa or an ATB potion for the boss fight~' : 'Some warm cocoa? Upgrade the shop to unlock secret items and shop-wide discounts!'
+      line: lv >= 2 ? 'Lots of new rare goods! Grab warm cocoa or a strike haste potion for the boss fight~' : 'Some warm cocoa? Upgrade the shop to unlock secret items and shop-wide discounts!'
     },
     tavern: {
       name: 'Reindeer Bartender',
@@ -904,6 +904,7 @@ function renderCabinContent(container: HTMLElement): void {
       </div>
 
       <div class="px-inset" style="margin-top:6px; padding:6px 8px; font-size:13px; line-height:1.45;">
+        <div style="margin-bottom:2px;"><b style="color:var(--gold-d);">⚔ NORMAL ATTACK:</b> ${describeNormalAttack(save.classId)}</div>
         <div><b style="color:var(--berry-d);">⚡ ULTIMATE (${cls.activeName}):</b> ${cls.activeDesc}</div>
         <div style="margin-top:2px;"><b style="color:var(--sage-d);">★ CLASS PASSIVE:</b> ${cls.passiveDesc}</div>
       </div>

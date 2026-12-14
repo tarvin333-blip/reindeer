@@ -2,7 +2,7 @@ import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
 import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
 import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
-import { CLASSES } from '../data/racesAndClasses';
+import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { getUnitById, getUnitColorGroup, getUnitPower } from '../data/units';
 import { getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
@@ -67,7 +67,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '👆 HANDS-ON (1/4) • Time is paused',
     targetId: 'iceArena',
     title: 'Drag to pick a column, then release to drop the block!',
-    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop the block! (Same units side by side fuse into big x2 / x4 blocks)',
+    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop the block! Two blocks falling together? Tap <b>⇄ SWAP</b> to flip them instantly. (Same units side by side fuse into big x2 / x4 blocks)',
     requireAction: 'drop',
     actionHint: '⬇️ Try dropping a block on the board!'
   },
@@ -80,10 +80,10 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     actionHint: '💥 Drop the Orb (!) next to a same-color block!'
   },
   {
-    pointer: '⬆️ ATB gauge & Last-Stand shield at 30%',
+    pointer: '⬆️ STRIKE counter & Last-Stand shield at 30%',
     targetId: 'battleStage',
     title: 'TUTORIAL (3/4): Blast blocks + beware of Rage mode!',
-    body: '<b>Your hero never attacks for free!</b> Blast blocks to charge power first. When an enemy drops to <b>30%</b> HP it raises a <b>🔥 Last-Stand shield + extra defense</b> — save a big combo or your ultimate to finish it!'
+    body: '<b>Your hero strikes when you break enough blocks of your CLASS COLOR</b> — watch the <b>STRIKE counter</b> under the HP bars (other colors count 1/3). Break blocks to build damage, then the strike releases it! When an enemy drops to <b>30%</b> HP it raises a <b>🔥 Last-Stand shield + extra defense</b> — save a big combo or your ultimate to finish it!'
   },
   {
     pointer: '🏘️ SKILL button & camp upgrades',
@@ -112,8 +112,8 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   },
   obstacle_curse: {
     pointer: '⚠️ New board hazard!',
-    title: '💀 Cursed Skull (slows ATB)',
-    body: 'Cursed Skulls slow down your ATB gauge! <b>Blast the blocks next to them</b> to lift the curse and gain a skill-gauge bonus right away!'
+    title: '💀 Cursed Skull (slows your strike charge)',
+    body: 'Cursed Skulls slow how fast your STRIKE counter charges! <b>Blast the blocks next to them</b> to lift the curse and gain a skill-gauge bonus right away!'
   }
 };
 
@@ -336,54 +336,20 @@ function updateAtbBarsOnly(): void {
   const hasCharge = hasChargedPuzzleAction();
   const bossDanger = bPct >= 75 && battle.bossFreezeTimer <= 0;
 
-  if (pFill) {
+  if (pFill && atbLbl) {
     pFill.style.width = `${pPct}%`;
-    const isWait = pPct >= 100 && !hasCharge;
-    const isNear = pPct >= 75 && !isWait;
-    pFill.classList.toggle('atb-ready-wait', isWait);
+    const cls = CLASSES[save.classId];
+    const isNear = pPct >= 75;
+    pFill.classList.toggle('atb-ready-wait', false);
     pFill.classList.toggle('atb-near-p', isNear);
-    if (!isWait && !isNear) {
-      // Progressively brighten as ATB climbs from 0% -> 75%
-      const glow = 0.92 + (pPct / 100) * 0.25;
-      pFill.style.filter = `brightness(${glow.toFixed(2)})`;
-      pFill.style.backgroundColor = battle.playerHasteTimer > 0 ? '#dfb96e' : battle.playerSlowTimer > 0 ? '#83a8c2' : '#d9a44e';
-    } else {
-      pFill.style.filter = '';
-      pFill.style.backgroundColor = '';
-    }
-  }
-  if (bFill) {
-    bFill.style.width = `${bPct}%`;
-    bFill.classList.toggle('atb-danger-b', bossDanger);
-    if (!bossDanger) {
-      const glow = 0.92 + (bPct / 100) * 0.26;
-      bFill.style.filter = `brightness(${glow.toFixed(2)})`;
-      bFill.style.backgroundColor = battle.bossFreezeTimer > 0 ? '#83a8c2' : battle.bossHp / battle.bossMaxHp < 0.35 ? '#b83d49' : '#cf7278';
-    } else {
-      bFill.style.filter = '';
-      bFill.style.backgroundColor = '';
-    }
-  }
-  if (bBossIntent) {
-    bBossIntent.classList.toggle('intent-danger', bossDanger);
-  }
-  if (atbLbl) {
-    if (pPct >= 100 && !hasCharge) {
-      atbLbl.textContent = 'ATB 100% • BLAST BLOCKS!';
-      atbLbl.style.color = '#b53a46';
-    } else if (pPct >= 80 && hasCharge) {
-      atbLbl.textContent = `⚡ ATB ${pPct}% • Almost ready!`;
-      atbLbl.style.color = '#b57424';
-    } else {
-      const status = battle.playerHasteTimer > 0 ? '⚡HASTE' : battle.playerSlowTimer > 0 ? '❄️SLOW' : `SPD ${battle.playerSpd.toFixed(0)}`;
-      atbLbl.textContent = `ATB ${pPct}% • ${status}`;
-      atbLbl.style.color = 'var(--gold-d)';
-    }
+    const status = battle.playerHasteTimer > 0 ? ' ⚡HASTE' : battle.playerSlowTimer > 0 ? ' ❄️SLOW' : '';
+    atbLbl.textContent = `STRIKE ${Math.min(cls.atkNeed, Math.floor(battle.atkCharge))}/${cls.atkNeed} ${COLOR_GROUP_LABEL[cls.atkColor]}${status}`;
+    atbLbl.style.color = isNear ? 'var(--gold-d)' : '#b57424';
   }
   if (btnAttackNow) {
-    const canEarly = battle.phase === 'PUZZLE' && battle.playerAtb >= 50 && hasCharge;
-    btnAttackNow.disabled = !canEarly;
-    btnAttackNow.classList.toggle('btn-ready-pulse', canEarly);
+    const canSwap = battle.phase === 'PUZZLE' && !!phys.curPiece.partner && phys.curPiece.kind !== 'star_bomb';
+    btnAttackNow.disabled = !canSwap;
+    btnAttackNow.classList.toggle('btn-ready-pulse', canSwap);
   }
 
   // Peripheral screen-edge status vignette (priority: Critical HP > Low HP > Slow/Frost > Haste)
@@ -737,7 +703,9 @@ function launchBattleInternal(sObj: StageDef): void {
   const gateMults = getGateRewardMults(save.facilities?.gate || 1);
   const cabinLv = Math.max(1, Math.min(8, save.facilities?.cabin || 1));
   const cabinSkillStart = [0, 0, 0, 0, 10, 15, 20, 28, 35][cabinLv] || 0;
-  battle.playerAtb = Math.min(60, 15 + gateMults.startAtb); // Gate LV.5-8 grants opening ATB headstart!
+  // Gate LV.5-8 grants an opening head start on the normal-attack charge
+  battle.playerAtb = Math.min(60, gateMults.startAtb);
+  battle.atkCharge = (battle.playerAtb / 100) * CLASSES[save.classId].atkNeed;
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
   battle.playerShield = 0;
@@ -1095,9 +1063,9 @@ function buildLoseCoachTip(): string {
   }
 
   if (shopLv === 0 && battle.stageId >= 2) {
-    tips.push('🧪 <b>Unlock the Item Shop</b> in camp to buy cocoa (+skill gauge/shield) and ATB potions before a fight!');
+    tips.push('🧪 <b>Unlock the Item Shop</b> in camp to buy cocoa (+skill gauge/shield) and strike haste potions before a fight!');
   } else if (shopLv > 0 && save.activeBuffs.length === 0 && save.coins >= 50) {
-    tips.push('🧪 Visit the <b>Item Shop</b> for power buffs (warm cocoa / ATB potion) — bosses get much easier!');
+    tips.push('🧪 Visit the <b>Item Shop</b> for power buffs (warm cocoa / haste potion) — bosses get much easier!');
   }
 
   const deckColors = new Set(save.deck.map(uid => getUnitColorGroup(getUnitById(uid))));
@@ -1329,8 +1297,7 @@ export function tickBattle(dt: number): void {
       if (battle.playerSlowTimer > 0) battle.playerSlowTimer = Math.max(0, battle.playerSlowTimer - dt);
 
       const pMult = (battle.playerHasteTimer > 0 ? 1.35 : 1.0) * (battle.playerSlowTimer > 0 ? 0.65 : 1.0);
-      // Gentle base pace early (~8-10s full bar depending on class/gear SPD)
-      battle.playerAtb = Math.min(100, battle.playerAtb + battle.playerSpd * 0.72 * pMult * dt);
+      void pMult; // player strikes are charged by breaking blocks now, not by time
 
       if (battle.bossFreezeTimer > 0) {
         battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);

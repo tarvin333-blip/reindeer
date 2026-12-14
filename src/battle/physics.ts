@@ -93,6 +93,7 @@ export const battle = {
   playerCritMult: 1.75,
   playerSpd: 14,
   playerAtb: 0,
+  atkCharge: 0,
   playerHasteTimer: 0,
   playerSlowTimer: 0,
   playerShield: 0,
@@ -238,8 +239,19 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
   }
 
   const pickUnitSlot = (): number => {
-    const r = Math.random();
-    return r < 0.24 ? 0 : r < 0.46 ? 1 : r < 0.68 ? 2 : r < 0.86 ? 3 : 4;
+    // Slots holding the class's attack color drop twice as often so the normal attack never starves
+    const want = CLASSES[save.classId].atkColor;
+    const base = [24, 22, 22, 18, 14];
+    const w = base.map((b, i) => {
+      const u = getUnitById(save.deck[i]);
+      return u && getUnitColorGroup(u) === want ? b * 2 : b;
+    });
+    let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < w.length; i++) {
+      r -= w[i];
+      if (r <= 0) return i;
+    }
+    return 4;
   };
 
   // Paired 2-block chance increases with stage progression (65% in Stage 1 -> 90% in late stages/PvP!)
@@ -287,18 +299,19 @@ export const PAIR_SWAP_INTERVAL = 0.9;
  * Advances the rhythmic left <-> right swap for 2-block paired pieces while hovering.
  * Stops automatically the instant the player drops the piece (phase leaves PUZZLE).
  */
-export function tickPairAutoSwap(dt: number, canSwap: boolean): void {
+export function tickPairAutoSwap(dt: number, _canSwap: boolean): void {
+  // No more waiting: the pair only swaps when the player taps SWAP (see swapCurrentPair).
   if (phys.pairSwapPulse > 0) {
     phys.pairSwapPulse = Math.max(0, phys.pairSwapPulse - dt * 4.6);
   }
+  phys.pairSwapTimer = 0;
+}
+
+/** Instantly swap the two blocks of the hovering pair (mobile-friendly, zero wait). */
+export function swapCurrentPair(): boolean {
   const piece = phys.curPiece;
-  if (!canSwap || !piece.partner || piece.kind === 'star_bomb') {
-    phys.pairSwapTimer = 0;
-    return;
-  }
-  phys.pairSwapTimer += dt;
-  if (phys.pairSwapTimer >= PAIR_SWAP_INTERVAL) {
-    phys.pairSwapTimer -= PAIR_SWAP_INTERVAL;
+  if (battle.phase !== 'PUZZLE' || !piece.partner || piece.kind === 'star_bomb') return false;
+  {
     const prevKind = piece.kind;
     const prevSlot = piece.slotIdx;
     piece.kind = piece.partner.kind;
@@ -307,6 +320,8 @@ export function tickPairAutoSwap(dt: number, canSwap: boolean): void {
     piece.partner.slotIdx = prevSlot;
     phys.pairSwapPulse = 1.0;
     notifyHudUpdate();
+    SFX.click();
+    return true;
   }
 }
 
@@ -1144,7 +1159,15 @@ async function executeOneDetonationWave(): Promise<boolean> {
   const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult);
   battle.turnDmg += dmg;
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
-  battle.playerAtb = Math.min(100, battle.playerAtb + 5);
+  // Normal attack charge: class color counts 1 per block, other colors 1/3. Speed stat, Haste and Slow scale it.
+  {
+    const cls = CLASSES[save.classId];
+    const spdMult = Math.max(0.6, Math.min(2, battle.playerSpd / 14));
+    const timeMult = (battle.playerHasteTimer > 0 ? 1.35 : 1) * (battle.playerSlowTimer > 0 ? 0.65 : 1);
+    const per = getUnitColorGroup(unit) === cls.atkColor ? 1 : 1 / 3;
+    battle.atkCharge += cluster.length * per * spdMult * timeMult;
+    battle.playerAtb = Math.min(100, (battle.atkCharge / cls.atkNeed) * 100);
+  }
 
   // Viscous pixel blood splatter + flying bone/meat debris on crash impact!
   // Big readable damage number FIRST, then gore/blood a beat later so nothing hides it
