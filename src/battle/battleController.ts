@@ -9,6 +9,7 @@ import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
+import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { clearStageSplatter } from '../graphics/splatterFx';
 import { recordPvpMatchResult } from '../online/pvpService';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
@@ -36,7 +37,6 @@ import {
   phys,
   registerActionTrigger,
   registerHudUpdater,
-  rotateCurrentPiece,
   registerTutorialHook,
   renderBattleCanvas,
   resetGrid,
@@ -44,6 +44,7 @@ import {
   ROWS,
   spawnTurnEnemyObstacles,
   stepGridAnimations,
+  tickPairAutoSwap,
   type TutorialEvent
 } from './physics';
 
@@ -492,11 +493,6 @@ export function updateBattleHUD(): void {
   updateHeldUnitBar();
   syncDynamicBattleBgm();
 
-  const rotBtn = document.getElementById('btnRotatePiece');
-  if (rotBtn) {
-    rotBtn.style.display = battle.active && battle.phase === 'PUZZLE' && !!phys.curPiece.partner ? 'inline-flex' : 'none';
-  }
-
   const nextCanvas = document.getElementById('nextCanvas') as HTMLCanvasElement | null;
   const nextCtx = nextCanvas?.getContext('2d');
   if (nextCtx) {
@@ -552,8 +548,11 @@ function syncDynamicBattleBgm(): void {
 }
 
 function preloadAndLaunchBattle(sObj: StageDef): void {
+  const base = import.meta.env.BASE_URL;
   const cls = save.classId || 'striker';
   const imgs: string[] = [
+    `${base}assets/portraits/${cls}.png`,
+    `${base}assets/npcs/cabin.png`,
     getCutInAssetPath(cls, 0, false),
     getCutInAssetPath(cls, 1, false),
     getCutInAssetPath(cls, 1, true),
@@ -571,18 +570,23 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     );
   }
   const aud = sObj.isBoss
-    ? ['audio/boss_1.mp3', 'audio/boss_2.mp3', 'audio/bgm_victory.mp3']
-    : ['audio/magic_1.mp3', 'audio/battle_1.mp3', 'audio/bgm_victory.mp3'];
+    ? ['audio/bgm_story.mp3', 'audio/boss_1.mp3', 'audio/boss_2.mp3', 'audio/bgm_victory.mp3']
+    : ['audio/bgm_story.mp3', 'audio/magic_1.mp3', 'audio/battle_1.mp3', 'audio/bgm_victory.mp3'];
 
+  clearStageVfx();
   runLoading(
     {
       label: `กำลังเตรียมด่าน ${sObj.id}: ${sObj.boss}...`,
       images: imgs,
       audio: aud,
       sfxPack: true,
-      minMs: 650
+      minMs: 700,
+      forceShow: true
     },
-    () => launchBattleInternal(sObj)
+    () => {
+      warmUpStageVfx();
+      launchBattleInternal(sObj);
+    }
   );
 }
 
@@ -773,9 +777,11 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
     SFX.ready();
   }
 
-  // Wait for both preload (capped at 750ms) and the READY dramatic beat
-  await Promise.race([preloadPromise, sleep(750)]);
-  await sleep(550);
+  // Wait for both preload and a clear ~1.8s READY... beat so players see READY -> FIGHT!
+  await Promise.all([
+    Promise.race([preloadPromise, sleep(1400)]),
+    sleep(1800)
+  ]);
 
   if (!battle.active) {
     ov?.classList.remove('show');
@@ -792,7 +798,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
     SFX.fight();
   }
 
-  await sleep(520);
+  await sleep(1100);
   ov?.classList.remove('show');
   if (!battle.active) return;
 
@@ -1107,16 +1113,6 @@ export function initBattleInputs(): void {
     void dropPieceInColumn(phys.hoverCol);
   });
 
-  window.addEventListener('keydown', e => {
-    if (!battle.active || battle.phase !== 'PUZZLE') return;
-    if (e.key === 'r' || e.key === 'R' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
-      if (phys.curPiece.partner) {
-        e.preventDefault();
-        rotateCurrentPiece();
-      }
-    }
-  });
-
   window.addEventListener('resize', () => {
     if (battle.active) resizeBattleCanvas();
   });
@@ -1147,6 +1143,10 @@ export function tickBattle(dt: number): void {
     }
     phys.particles = phys.particles.filter(p => p.life > 0);
     stepGridAnimations(dt);
+
+    // Rhythmic left <-> right auto-swap for 2-block paired pieces while hovering
+    const canSwapPair = battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction);
+    tickPairAutoSwap(dt, canSwapPair);
 
     // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
     if (battle.phase === 'PUZZLE' && !battle.tutorialPaused) {

@@ -10,7 +10,8 @@
 
 let activeTarget: HTMLElement | null = null;
 let ringEl: HTMLDivElement | null = null;
-let rafId = 0;
+let syncTimerId = 0;
+let lastRectSig = '';
 
 function ensureRingEl(): HTMLDivElement {
   if (!ringEl) {
@@ -31,34 +32,37 @@ function positionRing(): void {
   }
   const r = activeTarget.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) {
-    ringEl.classList.remove('show');
+    if (ringEl.classList.contains('show')) ringEl.classList.remove('show');
+    lastRectSig = '';
     return;
   }
   const pad = 5;
-  ringEl.style.left = `${Math.round(r.left - pad)}px`;
-  ringEl.style.top = `${Math.round(r.top - pad)}px`;
-  ringEl.style.width = `${Math.round(r.width + pad * 2)}px`;
-  ringEl.style.height = `${Math.round(r.height + pad * 2)}px`;
+  const l = Math.round(r.left - pad);
+  const t = Math.round(r.top - pad);
+  const w = Math.round(r.width + pad * 2);
+  const h = Math.round(r.height + pad * 2);
+  const sig = `${l},${t},${w},${h}`;
 
-  // Place "👆 กดตรงนี้!" pill below if target is near the top, and keep within left/right edges
-  const label = ringEl.firstElementChild as HTMLElement | null;
-  if (label) {
-    const placeBelow = r.top < 64;
-    label.classList.toggle('below', placeBelow);
-    const centerX = r.left + r.width / 2;
-    label.classList.toggle('align-right', centerX > window.innerWidth - 76);
-    label.classList.toggle('align-left', centerX < 76);
-  }
-  ringEl.classList.add('show');
-}
+  if (sig !== lastRectSig) {
+    lastRectSig = sig;
+    ringEl.style.left = `${l}px`;
+    ringEl.style.top = `${t}px`;
+    ringEl.style.width = `${w}px`;
+    ringEl.style.height = `${h}px`;
 
-function syncLoop(): void {
-  if (!activeTarget) {
-    rafId = 0;
-    return;
+    // Place "👆 กดตรงนี้!" pill below if target is near the top, and keep within left/right edges
+    const label = ringEl.firstElementChild as HTMLElement | null;
+    if (label) {
+      const placeBelow = r.top < 64;
+      label.classList.toggle('below', placeBelow);
+      const centerX = r.left + r.width / 2;
+      label.classList.toggle('align-right', centerX > window.innerWidth - 76);
+      label.classList.toggle('align-left', centerX < 76);
+    }
   }
-  positionRing();
-  rafId = requestAnimationFrame(syncLoop);
+  if (!ringEl.classList.contains('show')) {
+    ringEl.classList.add('show');
+  }
 }
 
 export function setTutorialSpotlight(target: HTMLElement | string | null, opts?: { label?: string; scroll?: boolean }): void {
@@ -71,6 +75,7 @@ export function setTutorialSpotlight(target: HTMLElement | string | null, opts?:
     activeTarget.classList.remove('tut-highlight');
   }
   activeTarget = el;
+  lastRectSig = '';
   el.classList.add('tut-highlight');
 
   const ring = ensureRingEl();
@@ -88,8 +93,8 @@ export function setTutorialSpotlight(target: HTMLElement | string | null, opts?:
   }
 
   positionRing();
-  if (!rafId) {
-    rafId = requestAnimationFrame(syncLoop);
+  if (!syncTimerId) {
+    syncTimerId = window.setInterval(positionRing, 180);
   }
 }
 
@@ -98,12 +103,13 @@ export function clearTutorialSpotlight(): void {
     activeTarget.classList.remove('tut-highlight');
     activeTarget = null;
   }
+  lastRectSig = '';
   if (ringEl) {
     ringEl.classList.remove('show');
   }
-  if (rafId) {
-    cancelAnimationFrame(rafId);
-    rafId = 0;
+  if (syncTimerId) {
+    clearInterval(syncTimerId);
+    syncTimerId = 0;
   }
 }
 

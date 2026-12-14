@@ -41,10 +41,8 @@ export interface GridCell {
 export interface QueuePiece {
   kind: 'unit' | 'crash' | 'star_bomb';
   slotIdx: number;
-  /** Optional 2nd attached block (Puyo Puyo / Puzzle Fighter 2-block pair!) */
+  /** Optional 2nd attached block (side-by-side 2-block pair that rhythmically swaps left <-> right!) */
   partner?: { kind: 'unit' | 'crash'; slotIdx: number };
-  /** Partner orientation relative to primary: 0=Right, 1=Bottom, 2=Left, 3=Top */
-  rot?: 0 | 1 | 2 | 3;
 }
 
 export interface Particle {
@@ -141,6 +139,8 @@ export const phys = {
   dropCD: 0,
   hitStop: 0,
   canvasShake: 0,
+  pairSwapTimer: 0,
+  pairSwapPulse: 0,
   nextUid: 1,
   dropsSinceCrash: 0,
   grid: Array.from({ length: ROWS }, () => Array<GridCell | null>(COLS).fill(null)),
@@ -216,6 +216,8 @@ export function resetGrid(): void {
   phys.shockwaves = [];
   phys.canvasTexts = [];
   phys.dropsSinceCrash = 0;
+  phys.pairSwapTimer = 0;
+  phys.pairSwapPulse = 0;
   phys.curPiece = generateNextPiece(false);
   phys.nxtPiece = generateNextPiece(false);
 }
@@ -255,8 +257,7 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
       return {
         kind: 'crash',
         slotIdx,
-        partner: { kind: 'unit', slotIdx: pickUnitSlot() },
-        rot: 0
+        partner: { kind: 'unit', slotIdx: pickUnitSlot() }
       };
     }
     return { kind: 'crash', slotIdx };
@@ -270,23 +271,40 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
     return {
       kind: 'unit',
       slotIdx,
-      partner: { kind: 'unit', slotIdx: partnerSlot },
-      rot: 0
+      partner: { kind: 'unit', slotIdx: partnerSlot }
     };
   }
   return { kind: 'unit', slotIdx };
 }
 
+/** Rhythmic beat interval (seconds) for swapping the 2 blocks in a paired piece */
+export const PAIR_SWAP_INTERVAL = 0.9;
+
 /**
- * Rotates the currently held 2-block pair 90° clockwise (Right -> Bottom -> Left -> Top).
+ * Advances the rhythmic left <-> right swap for 2-block paired pieces while hovering.
+ * Stops automatically the instant the player drops the piece (phase leaves PUZZLE).
  */
-export function rotateCurrentPiece(): void {
-  if (!battle.active || battle.phase !== 'PUZZLE') return;
-  if (!phys.curPiece.partner) return;
-  const curRot = phys.curPiece.rot ?? 0;
-  phys.curPiece.rot = ((curRot + 1) % 4) as 0 | 1 | 2 | 3;
-  SFX.click();
-  notifyHudUpdate();
+export function tickPairAutoSwap(dt: number, canSwap: boolean): void {
+  if (phys.pairSwapPulse > 0) {
+    phys.pairSwapPulse = Math.max(0, phys.pairSwapPulse - dt * 4.6);
+  }
+  const piece = phys.curPiece;
+  if (!canSwap || !piece.partner || piece.kind === 'star_bomb') {
+    phys.pairSwapTimer = 0;
+    return;
+  }
+  phys.pairSwapTimer += dt;
+  if (phys.pairSwapTimer >= PAIR_SWAP_INTERVAL) {
+    phys.pairSwapTimer -= PAIR_SWAP_INTERVAL;
+    const prevKind = piece.kind;
+    const prevSlot = piece.slotIdx;
+    piece.kind = piece.partner.kind;
+    piece.slotIdx = piece.partner.slotIdx;
+    piece.partner.kind = prevKind;
+    piece.partner.slotIdx = prevSlot;
+    phys.pairSwapPulse = 1.0;
+    notifyHudUpdate();
+  }
 }
 
 export interface PairCellSpec {
@@ -301,7 +319,7 @@ export interface PairCellSpec {
 }
 
 /**
- * Resolves exact clamped column(s) & stack order for single or 2-block paired pieces.
+ * Resolves exact clamped column(s) for single or side-by-side 2-block paired pieces.
  */
 export function resolvePairPlacement(rawCol: number, piece: QueuePiece): { baseCol: number; cells: PairCellSpec[] } {
   const base = Math.max(0, Math.min(COLS - 1, rawCol));
@@ -311,45 +329,12 @@ export function resolvePairPlacement(rawCol: number, piece: QueuePiece): { baseC
       cells: [{ col: base, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 }]
     };
   }
-  const rot = piece.rot ?? 0;
-  if (rot === 0) {
-    // Partner on RIGHT
-    const c1 = Math.min(COLS - 2, base);
-    return {
-      baseCol: c1,
-      cells: [
-        { col: c1, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 },
-        { col: c1 + 1, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: 1, dy: 0, stackOrder: 0 }
-      ]
-    };
-  }
-  if (rot === 2) {
-    // Partner on LEFT
-    const c1 = Math.max(1, base);
-    return {
-      baseCol: c1,
-      cells: [
-        { col: c1, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 },
-        { col: c1 - 1, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: -1, dy: 0, stackOrder: 0 }
-      ]
-    };
-  }
-  if (rot === 1) {
-    // Partner on BOTTOM (partner lands first, primary stacks above)
-    return {
-      baseCol: base,
-      cells: [
-        { col: base, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: 0, dy: 1, stackOrder: 0 },
-        { col: base, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 1 }
-      ]
-    };
-  }
-  // rot === 3: Partner on TOP (primary lands first, partner stacks above)
+  const c1 = Math.min(COLS - 2, base);
   return {
-    baseCol: base,
+    baseCol: c1,
     cells: [
-      { col: base, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 },
-      { col: base, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: 0, dy: -1, stackOrder: 1 }
+      { col: c1, kind: piece.kind, slotIdx: piece.slotIdx, dx: 0, dy: 0, stackOrder: 0 },
+      { col: c1 + 1, kind: piece.partner.kind, slotIdx: piece.partner.slotIdx, dx: 1, dy: 0, stackOrder: 0 }
     ]
   };
 }
@@ -1253,6 +1238,8 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   SFX.drop();
 
   battle.dropsUsed++;
+  phys.pairSwapTimer = 0;
+  phys.pairSwapPulse = 0;
   phys.curPiece = phys.nxtPiece;
   phys.nxtPiece = generateNextPiece(true);
   emitTutorialEvent('drop');
@@ -1461,7 +1448,6 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     const hc = Math.max(0, Math.min(COLS - 1, phys.hoverCol));
     const { cells: hoverCells } = resolvePairPlacement(hc, phys.curPiece);
     const previewSz = cs;
-    const isVertPair = hoverCells.length === 2 && hoverCells[0].col === hoverCells[1].col;
 
     // Highlight landing ghost cells for each block in the pair!
     const usedGhostRows: Record<number, number> = {};
@@ -1477,23 +1463,22 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       }
     }
 
-    // Draw hover preview piece(s) in the top drop rail (for vertical pair, scale slightly to 0.72x stacked so both fit crisply!)
-    const drawSz = isVertPair ? Math.round(previewSz * 0.62) : previewSz;
+    // Draw hover preview piece(s) in the top drop rail
+    const drawSz = previewSz;
     const baseY = gy - previewSz - 4;
-    for (const spec of hoverCells) {
-      const drawX = isVertPair
-        ? gx + spec.col * cs + Math.round((cs - drawSz) / 2)
-        : gx + spec.col * cs;
-      const drawY = isVertPair
-        ? spec.stackOrder === 0
-          ? gy - drawSz - 2
-          : gy - drawSz * 2 - 3
-        : baseY;
+    const swapPop = phys.pairSwapPulse;
+    for (let si = 0; si < hoverCells.length; si++) {
+      const spec = hoverCells[si];
+      const drawX = gx + spec.col * cs;
+      const arcHop = hoverCells.length === 2 ? Math.sin(swapPop * Math.PI) * (si === 0 ? -5 : 3) : 0;
+      const drawY = baseY + arcHop;
 
       ctx.save();
       const hcx = drawX + drawSz / 2;
       const hcy = drawY + drawSz / 2;
       ctx.translate(hcx, hcy);
+      const popScale = hoverCells.length === 2 ? 1 + Math.sin(swapPop * Math.PI) * 0.1 : 1;
+      ctx.scale(popScale, popScale);
       ctx.rotate(Math.sin(tSec * 3.2) * 0.035);
       ctx.translate(-hcx, -hcy);
       if (spec.kind === 'crash') {
@@ -1506,16 +1491,30 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       ctx.restore();
     }
 
-    // Subtle golden pixel link emblem between the 2 paired blocks
+    // Rhythmic swap badge + beat progress bar between the 2 paired blocks
     if (hoverCells.length === 2) {
-      const lx = isVertPair
-        ? gx + hoverCells[0].col * cs + cs / 2
-        : gx + ((hoverCells[0].col + hoverCells[1].col + 1) / 2) * cs;
-      const ly = isVertPair ? gy - drawSz - 2.5 : baseY + previewSz / 2;
+      const lx = gx + ((hoverCells[0].col + hoverCells[1].col + 1) / 2) * cs;
+      const ly = baseY + previewSz / 2;
+      const beatFrac = Math.min(1, phys.pairSwapTimer / PAIR_SWAP_INTERVAL);
+      // Small pixel swap emblem
       ctx.fillStyle = '#43394f';
-      ctx.fillRect(Math.round(lx - 4), Math.round(ly - 4), 8, 8);
-      ctx.fillStyle = '#f2cf72';
-      ctx.fillRect(Math.round(lx - 2.5), Math.round(ly - 2.5), 5, 5);
+      ctx.fillRect(Math.round(lx - 7), Math.round(ly - 6), 14, 12);
+      ctx.fillStyle = swapPop > 0.25 ? '#fff3c4' : '#f2cf72';
+      ctx.fillRect(Math.round(lx - 6), Math.round(ly - 5), 12, 10);
+      ctx.fillStyle = '#43394f';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⇄', lx, ly + 0.5);
+
+      // Tiny rhythm countdown bar below the badge so player can time the drop!
+      const barW = 24;
+      const bx0 = Math.round(lx - barW / 2);
+      const by0 = Math.round(baseY + previewSz - 3);
+      ctx.fillStyle = 'rgba(42, 35, 54, 0.85)';
+      ctx.fillRect(bx0 - 1, by0 - 1, barW + 2, 4);
+      ctx.fillStyle = beatFrac > 0.78 ? '#ff7a85' : '#f2cf72';
+      ctx.fillRect(bx0, by0, Math.max(1, Math.round(barW * beatFrac)), 2);
     }
   }
 

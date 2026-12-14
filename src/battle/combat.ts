@@ -507,8 +507,7 @@ export async function useClassSkill(): Promise<void> {
     battle.dashRush = true;
     battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 7.0);
     phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
-    spawnCombatVfx('boss', 'slash', 520);
-    spawnCombatVfx('boss', 'pierce', 560);
+    spawnCombatVfx('boss', 'striker_skill', 1050);
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
     setTimeout(() => spawnFloat('✦ CRIT +25% • ★3×3', false, 'dmg-heavy'), 220);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', '★ NOVA 3×3!', 860, 0);
@@ -536,8 +535,7 @@ export async function useClassSkill(): Promise<void> {
     const smashDmg = cnt * 30 + battle.playerAtk * 2;
     battle.turnDmg += smashDmg;
     battle.turnShield += 30;
-    spawnCombatVfx('hero', 'shield', 560);
-    spawnCombatVfx('boss', 'smash', 560);
+    spawnCombatVfx('boss', 'vanguard_skill', 1100);
     spawnFloat('🛡 +30', false, 'dmg-shield');
     spawnFloat(`⚔ +${smashDmg}`, true, 'dmg-heavy');
     if (cnt > 0) setTimeout(() => spawnFloat(`💥 CLEAR x${cnt}!`, true, 'dmg-crit'), 200);
@@ -552,7 +550,7 @@ export async function useClassSkill(): Promise<void> {
     battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 5.5);
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0);
     battle.turnDmg += mDmg;
-    spawnCombatVfx('boss', 'magic', 620);
+    spawnCombatVfx('boss', 'frost_skill', 1250);
     let converted = 0;
     for (let r = ROWS - 1; r >= 0 && converted < 2; r--) {
       for (let col = 0; col < COLS && converted < 2; col++) {
@@ -573,8 +571,7 @@ export async function useClassSkill(): Promise<void> {
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
     battle.playerStage = Math.max(0, battle.playerStage - 1);
     battle.playerSlowTimer = 0;
-    spawnCombatVfx('hero', 'heal', 620);
-    spawnCombatVfx('hero', 'shield', 620);
+    spawnCombatVfx('hero', 'cleric_skill', 1300);
     spawnFloat(`♥ +${heal}`, false, 'dmg-heal');
     setTimeout(() => spawnFloat('✨ CLEANSE & REPAIR!', false, 'dmg-shield'), 220);
     for (let r = 0; r < ROWS; r++) {

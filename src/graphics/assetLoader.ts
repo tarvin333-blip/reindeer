@@ -37,8 +37,15 @@ export function preloadSprite(path: string): Promise<HTMLImageElement | null> {
   return new Promise(resolve => {
     const img = new Image();
     img.onload = () => {
-      imageCache.set(path, img);
-      resolve(img);
+      const done = (): void => {
+        imageCache.set(path, img);
+        resolve(img);
+      };
+      if (typeof img.decode === 'function') {
+        img.decode().then(done, done);
+      } else {
+        done();
+      }
     };
     img.onerror = () => {
       imageCache.set(path, null);
