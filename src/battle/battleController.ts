@@ -50,7 +50,8 @@ import {
   spawnTurnEnemyObstacles,
   stepGridAnimations,
   tickPairAutoSwap,
-  type TutorialEvent
+  type TutorialEvent,
+  swapCurrentPair
 } from './physics';
 
 let tutorialStep = -1;
@@ -71,7 +72,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '👆 HANDS-ON (1/4) • Time is paused',
     targetId: 'iceArena',
     title: 'Drag to pick a column, then release to drop the block!',
-    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop the block! Two blocks falling together? Tap <b>⇄ SWAP</b> to flip them instantly. (Same units side by side fuse into big x2 / x4 blocks)',
+    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop the block! Two blocks falling together? <b>Tap the pair</b> above the board (or <b>flick up</b>) to flip them instantly — the ⇄ SWAP button works too. (Same units side by side fuse into big x2 / x4 blocks)',
     requireAction: 'drop',
     actionHint: '⬇️ Try dropping a block on the board!'
   },
@@ -717,6 +718,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.active = true;
   battle.stageId = sObj.id;
   battle.phase = 'PUZZLE';
+  battle.bossActing = false;
   battle.playerMaxHp = boostedMaxHp;
   battle.playerHp = startHp;
   battle.playerAtk = hasMealBuff ? Math.round(st.atk * 1.12) : st.atk;
@@ -1278,9 +1280,27 @@ export function initBattleInputs(): void {
     return Math.max(0, Math.min(COLS - 1, col));
   };
 
+  const canvasY = (e: PointerEvent): number => {
+    const r = canvas.getBoundingClientRect();
+    return ((e.clientY - r.top) / Math.max(1, r.height)) * phys.ch;
+  };
+  let downY = 0;
+  let downT = 0;
+  const trySwap = (): void => {
+    if (battle.tutorialPaused && !tutorialWaitingAction) return;
+    if (swapCurrentPair()) updateBattleHUD();
+  };
+
   canvas.addEventListener('pointerdown', e => {
     if (!battle.active || battle.phase !== 'PUZZLE') return;
     ensureAudio();
+    // Tapping the waiting pair (the strip above the grid) swaps it instead of dropping.
+    if (canvasY(e) < phys.gridY) {
+      trySwap();
+      return;
+    }
+    downY = e.clientY;
+    downT = performance.now();
     phys.isDown = true;
     phys.hoverCol = getColFromEvent(e);
   });
@@ -1291,10 +1311,15 @@ export function initBattleInputs(): void {
     }
   });
 
-  window.addEventListener('pointerup', () => {
+  window.addEventListener('pointerup', e => {
     if (!phys.isDown) return;
     phys.isDown = false;
     if (!battle.active || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
+    // Quick upward flick anywhere on the board = swap the pair.
+    if (downY - e.clientY > 28 && performance.now() - downT < 450) {
+      trySwap();
+      return;
+    }
     void dropPieceInColumn(phys.hoverCol);
   });
 
@@ -1335,7 +1360,8 @@ export function tickBattle(dt: number): void {
     tickPairAutoSwap(dt, canSwapPair);
 
     // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
-    if (battle.phase === 'PUZZLE' && !battle.tutorialPaused) {
+    const atbLive = battle.phase !== 'CUTIN' && !battle.tutorialPaused;
+    if (atbLive) {
       if (battle.playerHasteTimer > 0) battle.playerHasteTimer = Math.max(0, battle.playerHasteTimer - dt);
       if (battle.playerSlowTimer > 0) battle.playerSlowTimer = Math.max(0, battle.playerSlowTimer - dt);
 
@@ -1346,7 +1372,7 @@ export function tickBattle(dt: number): void {
         battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);
         battle.bossFrozen = battle.bossFreezeTimer > 0;
         if (battle.bossFreezeTimer === 0) updateBattleHUD();
-      } else {
+      } else if (!battle.bossActing) {
         if (battle.bossChillTimer > 0) battle.bossChillTimer = Math.max(0, battle.bossChillTimer - dt);
         // Late-fight enrage: when Boss HP < 35%, Boss ATB speeds up +35%!
         const enrageMult = battle.bossHp / battle.bossMaxHp < 0.35 ? 1.35 : 1.0;
@@ -1356,9 +1382,10 @@ export function tickBattle(dt: number): void {
 
       updateAtbBarsOnly();
 
-      if (battle.playerAtb >= 100 && hasChargedPuzzleAction()) {
+      if (battle.phase === 'PUZZLE' && battle.playerAtb >= 100 && hasChargedPuzzleAction()) {
         void runPlayerAction();
-      } else if (battle.bossAtb >= 100) {
+      }
+      if (battle.bossAtb >= 100 && !battle.bossActing) {
         void runBossAction();
       }
     }

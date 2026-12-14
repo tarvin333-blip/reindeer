@@ -115,7 +115,7 @@ import {
 import { runLoading } from './ui/loadingScreen';
 import { startTutorialLayerWatcher } from './ui/tutorialSpotlight';
 import { initPixelIcons } from './ui/pixelIcons';
-import { exploreDebug, exploreGoHome, exploreHomeClick, initExploreInputs, renderExploreScreen, startExploration, tickAndRenderExplore } from './explore/exploreScene';
+import { exploreDebug, exploreGoHome, exploreHomeClick, hasExpedition, initExploreInputs, renderExploreScreen, startExploration, tickAndRenderExplore } from './explore/exploreScene';
 import { openCloudModal, closeCloudModal, cloudBackupClick, cloudRestoreClick } from './online/cloudSave';
 import {
   initWorldMapInputs,
@@ -131,6 +131,7 @@ Object.assign(window, {
   __forceWin: () => handleWin(battle.pvpStageObj!),
   exploreDebug,
   startExploration,
+  hasExpeditionSave: hasExpedition,
   exploreGoHome,
   exploreHomeClick,
   openCloudModal,

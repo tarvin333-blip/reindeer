@@ -85,6 +85,8 @@ export const battle = {
   active: false,
   stageId: 1,
   phase: 'PUZZLE' as BattlePhase,
+  /** enemy attacks run alongside the puzzle — no phase change */
+  bossActing: false,
   playerMaxHp: 150,
   playerHp: 150,
   playerAtk: 20,

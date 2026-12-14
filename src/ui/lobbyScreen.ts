@@ -40,7 +40,9 @@ import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/s
 import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
 import { openWorldMap } from '../world/worldMapScene';
 import { expeditionZone, getExplorationZone, hasExpedition } from '../explore/exploreScene';
-import { segBar } from './charCreateScreen';
+import { CLASS_QUOTES, segBar } from './charCreateScreen';
+import { getCutInAssetPath } from '../graphics/assetLoader';
+import { isAdultMode } from '../state/saveStore';
 import { playStorySequence, startGuidedTutorial } from './guidedTutorial';
 import { showToast } from './screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from './tutorialSpotlight';
@@ -231,11 +233,6 @@ export function openFacilityDrawer(id: FacilityId): void {
     SFX.click();
     showToast(getCampQuestBlockMsg(step));
     document.getElementById('qw_' + req)?.classList.add('tut-highlight');
-    return;
-  }
-  if (id === 'gate') {
-    uiFlags.activeDrawer = null;
-    openWorldMap();
     return;
   }
   SFX.click();
@@ -581,6 +578,14 @@ export function setAbPreview(st: number): void {
   uiFlags.lobbyAbPreview = st;
   [0, 1, 2].forEach(i => document.getElementById('abBtn' + i)?.classList.toggle('active', i === st));
   drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: uiFlags.lobbyAbPreview });
+  const art = document.getElementById('cabinHeroArt') as HTMLImageElement | null;
+  if (art) art.src = cabinHeroArt();
+}
+
+/** Full-body art of the player's own hero for the Cabin header (armor-break preview in 18+ mode). */
+function cabinHeroArt(): string {
+  const ab = isAdultMode() ? uiFlags.lobbyAbPreview : 0;
+  return ab > 0 ? getCutInAssetPath(save.classId, ab, false) : `${import.meta.env.BASE_URL}assets/portraits/${save.classId}.png`;
 }
 
 export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacility): void {
@@ -602,7 +607,7 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
       ? `<button class="px-btn btn-gold" style="font-size:12.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
       : '';
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
-      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:13px; padding:4px 9px;" onclick="openWorldMap()">🗺️ WORLD MAP</button></div>`;
+      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:13px; padding:4px 9px;" onclick="startExploration(!hasExpeditionSave())">🧭 EXPLORE</button><button class="px-btn" style="font-size:12px; padding:4px 7px;" onclick="openWorldMap()">🗺️ MAP</button></div>`;
   } else {
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
       <button class="px-btn btn-sage" style="font-size:13px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">ENTER ${f.name}</button>`;
@@ -808,10 +813,10 @@ export function renderLobby(): void {
 
   const npcInfo: Record<string, { name: string; role: string; img: string; line: string }> = {
     cabin: {
-      name: 'Reindeer Elder',
-      role: 'Leader of the Reindeer Tribe',
-      img: `${import.meta.env.BASE_URL}assets/npcs/cabin.png`,
-      line: 'Put units of the same color in your 5-unit team and your Crash Orbs (!) will chain far bigger combos!'
+      name: save.name || 'Noel',
+      role: CLASSES[save.classId]?.en || 'Hero',
+      img: cabinHeroArt(),
+      line: (CLASS_QUOTES[save.classId] || 'Home sweet cabin.').replace(/^\W*"|"$/g, '')
     },
     forge: {
       name: 'Winter Blacksmith',
@@ -896,7 +901,7 @@ export function renderLobby(): void {
     drawerHeaderBar.innerHTML = `
       <div class="shop-rpg-stage theme-${fid}">
         <div class="shop-rpg-npc-col">
-          <img src="${npc.img}" class="shop-rpg-npc-img" alt="${npc.name}" />
+          <img ${fid === 'cabin' ? 'id="cabinHeroArt" ' : ''}src="${npc.img}" class="shop-rpg-npc-img${fid === 'cabin' ? ' cabin-hero-art' : ''}" alt="${npc.name}" />
         </div>
         <div class="shop-rpg-info-col">
           <div class="shop-rpg-toprow">

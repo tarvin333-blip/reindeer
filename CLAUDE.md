@@ -72,3 +72,6 @@ npm run build        # Production build (dist/)
 - **Hidden classes:** `CLASS_UNLOCKS` in `saveStore.ts` (global localStorage key, survives new games). Locked classes show as a black silhouette in class select. Archer ("Wandering Archer", art in `public/assets/archer/*.webp`, cut-ins `cutins/archer*.png`) unlocks by holding 10,000 coins (`save.peakCoins`). Frost Scythe ("Winter Reaper", art in `public/assets/scythe/`) unlocks when Cabin+Forge+Tavern levels sum to 20.
 
 - **Sprite VFX:** `src/graphics/spriteFx.ts` plays sprite-sheet effects (`public/assets/vfx/*.png`, from the user's loy-krathong repo) on `#stageSpriteFxCanvas` (480×240). `SPRITE_FX` maps a `CombatVfxType` to sprites; `replace:true` skips the old procedural drawing in `combatVfx.ts`.
+- **Enemy attacks never pause the board:** `runBossAction` uses `battle.bossActing` (not `phase`), the ATB ticks in every phase except `CUTIN`. Only cut-ins pause the puzzle.
+- **Pair swap:** tap the pair strip above the grid, flick up on the board, or the SWAP button.
+- **Cabin header** shows the player's own hero art (portrait / armor-break cut-in), not the Elder. **Village Gate** opens the drawer (EXPLORE THE WILDS first; world map second).

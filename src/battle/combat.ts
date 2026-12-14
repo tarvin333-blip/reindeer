@@ -84,6 +84,8 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
         : 'ARMOR BREAK Lv.2 • Upper armor broken!';
 
   if (isAdultMode()) {
+    const pausePuzzle = battle.phase === 'PUZZLE';
+    if (pausePuzzle) battle.phase = 'CUTIN';
     await playCutIn({
       who: who === 'boss' ? 'boss' : 'hero',
       stageObj: sObj,
@@ -93,6 +95,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
       title,
       sub: line
     });
+    if (pausePuzzle && battle.phase === 'CUTIN') battle.phase = 'PUZZLE';
   } else {
     await sleep(220);
   }
@@ -321,9 +324,17 @@ export async function runPlayerAction(): Promise<void> {
  * Real-Time ATB Boss Action: fires when Boss ATB hits 100%, executing its telegraphed Intent!
  */
 export async function runBossAction(): Promise<void> {
-  if (!battle.active || battle.phase === 'ACTION' || battle.phase === 'CUTIN') return;
-  battle.phase = 'ACTION';
+  if (!battle.active || battle.bossActing || battle.phase === 'CUTIN') return;
+  battle.bossActing = true;
   battle.bossAtb = 0;
+  try {
+    await bossActionBody();
+  } finally {
+    battle.bossActing = false;
+  }
+}
+
+async function bossActionBody(): Promise<void> {
 
   const stageEl = document.getElementById('battleStage');
   const veil = document.getElementById('dimVeil');
@@ -332,9 +343,8 @@ export async function runBossAction(): Promise<void> {
   const sObj = getActiveStageObj();
   const intent = getCurrentBossIntent();
 
-  veil?.classList.add('active');
-  stageEl?.classList.add('spotlight');
-  resizeBattleCanvas();
+  void veil;
+  void stageEl;
 
   if (bWrap) bWrap.className = 'fighter-slot windup-b';
   SFX.windup();
@@ -382,6 +392,8 @@ export async function runBossAction(): Promise<void> {
 
   if (intent.type === 'attack' || intent.type === 'heavy') {
     if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
+      const pausePuzzle = battle.phase === 'PUZZLE';
+      if (pausePuzzle) battle.phase = 'CUTIN';
       await playCutIn({
         who: 'boss',
         stageObj: sObj,
@@ -391,6 +403,7 @@ export async function runBossAction(): Promise<void> {
         title: intent.label,
         sub: sObj.boss
       });
+      if (pausePuzzle && battle.phase === 'CUTIN') battle.phase = 'PUZZLE';
     }
     const rawDmg = Math.round(intent.value * pvpDmgBoost);
     const bdmg = Math.max(5, Math.round(rawDmg * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
@@ -501,17 +514,12 @@ export async function runBossAction(): Promise<void> {
     await sleep(280);
   }
 
-  stageEl?.classList.remove('spotlight');
-  veil?.classList.remove('active');
-
+  if (!battle.active) return;
   if (battle.playerHp <= 0) {
     callbacks?.onLose('Your HP has run out!');
     return;
   }
-
-  battle.phase = 'PUZZLE';
   notifyHudUpdate();
-  resizeBattleCanvas();
 }
 
 export async function useClassSkill(): Promise<void> {

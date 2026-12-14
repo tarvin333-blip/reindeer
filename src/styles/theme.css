@@ -3457,3 +3457,4 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .class-card.locked .class-card-tag { color: var(--ink-muted); }
 .class-card.locked { background-color: #3e3550; }
 .stage-vfx-canvas.sprite-fx { z-index: 15; }
+.shop-rpg-npc-img.cabin-hero-art { max-width: 150px; height: 168px; bottom: -8px; }

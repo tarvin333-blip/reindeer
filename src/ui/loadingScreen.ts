@@ -5,7 +5,8 @@ import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
   'Merge same-colored blocks into 2×2 to spark combos and charge your attack!',
-  'Two blocks falling together? Tap SWAP to flip them instantly, then drop!',
+  'Two blocks falling together? Tap the pair itself (or flick up on the board) to flip them instantly!',
+  'Monsters attack the moment their gauge fills: the board never pauses, so keep dropping!',
   'Your hero strikes when you break enough blocks of your class color. Watch the STRIKE counter!',
   'Level up to earn Skill Points. Spend them in Cabin > SKILLS to unlock auto-casting skills!',
   'A Crash Orb [!] on the board blasts every same-colored block around it!',

@@ -113,7 +113,7 @@ export function goClassSelect(): void {
 
 const CLASS_ORDER: ClassId[] = ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'];
 
-const CLASS_QUOTES: Record<ClassId, string> = {
+export const CLASS_QUOTES: Record<ClassId, string> = {
   striker: '⚔️ "Blade ready! Let\'s combo till the snow flies!"',
   vanguard: '🛡️ "Stay behind my shield... I will protect you!"',
   frost: '❄️ "Shall I freeze the enemy... or freeze your heart~?"',
