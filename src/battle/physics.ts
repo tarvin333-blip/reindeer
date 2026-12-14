@@ -18,7 +18,7 @@ import {
   type EnemyObstacleType
 } from '../graphics/gridTileRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
-import { spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
+import { spawnGoreDebrisBurst, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { save } from '../state/saveStore';
 
 export type BattlePhase = 'PUZZLE' | 'RESOLVING' | 'ACTION' | 'CUTIN';
@@ -899,6 +899,7 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
   battle.turnDmg += novaDmg;
   const appPt = canvasToAppPt(pt.x, pt.y);
   spawnPixelSplatter(appPt.x, appPt.y, 4);
+  spawnGoreDebrisBurst(appPt.x, appPt.y, Math.max(4, cleared.length));
   spawnStageSplatter('boss', 2);
   spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#dfb96e', '#ad8942', `★ +${novaDmg}`, 860, 0);
   return cleared;
@@ -1138,9 +1139,10 @@ async function executeOneDetonationWave(): Promise<boolean> {
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
   battle.playerAtb = Math.min(100, battle.playerAtb + 5);
 
-  // Viscous pixel blood splatter on crash impact!
+  // Viscous pixel blood splatter + flying bone/meat debris on crash impact!
   const appPt = canvasToAppPt(avgX, avgY);
   spawnPixelSplatter(appPt.x, appPt.y, Math.min(4, 1 + Math.floor(cluster.length / 2) + (chain >= 2 ? 1 : 0)));
+  spawnGoreDebrisBurst(appPt.x, appPt.y, cluster.length);
   if (isGiant || chain >= 2) spawnStageSplatter('boss', Math.min(3, chain));
 
   spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dmg}`, 650, 0);

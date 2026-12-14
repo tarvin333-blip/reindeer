@@ -2748,6 +2748,14 @@ canvas.px {
 }
 
 /* ===== PIXEL-ART COMBAT VFX ON SPRITES ===== */
+.gore-debris-fly {
+  position: absolute;
+  pointer-events: none;
+  image-rendering: pixelated;
+  object-fit: contain;
+  filter: drop-shadow(2px 3px 0 rgba(36, 28, 48, 0.72));
+  will-change: transform, opacity;
+}
 .stage-vfx-canvas {
   position: absolute;
   inset: 0;

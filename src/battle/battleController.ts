@@ -10,7 +10,7 @@ import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphic
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
-import { clearStageSplatter } from '../graphics/splatterFx';
+import { clearStageSplatter, GORE_SPRITE_PATHS } from '../graphics/splatterFx';
 import { recordPvpMatchResult } from '../online/pvpService';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
@@ -562,7 +562,8 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       getCutInAssetPath(cls, 2, false),
       getCutInAssetPath(cls, 2, true),
       getCutInAssetPath(cls, 3, false),
-      getCutInAssetPath(cls, 3, true)
+      getCutInAssetPath(cls, 3, true),
+      ...GORE_SPRITE_PATHS
     );
   }
   if (sObj.artId) {
@@ -578,8 +579,8 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     }
   }
   const aud = sObj.isBoss
-    ? ['audio/bgm_story.mp3', 'audio/boss_1.mp3', 'audio/boss_2.mp3', 'audio/bgm_victory.mp3']
-    : ['audio/bgm_story.mp3', 'audio/magic_1.mp3', 'audio/battle_1.mp3', 'audio/bgm_victory.mp3'];
+    ? ['audio/bgm_story.mp3', 'audio/boss_1.mp3', 'audio/boss_2.mp3', 'audio/bgm_victory.mp3', 'audio/bgm_intro.mp3']
+    : ['audio/bgm_story.mp3', 'audio/magic_1.mp3', 'audio/battle_1.mp3', 'audio/bgm_victory.mp3', 'audio/bgm_intro.mp3'];
 
   clearStageVfx();
   runLoading(
@@ -1019,6 +1020,7 @@ function buildLoseCoachTip(): string {
 export function handleLose(reason: string): void {
   battle.active = false;
   SFX.lose();
+  playBgm('intro', { crossfade: true });
   const loseReason = document.getElementById('loseReason');
   if (battle.pvpOpponent) {
     const res = recordPvpMatchResult(battle.pvpOpponent, false);
@@ -1029,7 +1031,13 @@ export function handleLose(reason: string): void {
     save.currentHp = null; // Revive with full HP when retrying or returning to Camp after defeat
     persistSave();
     if (loseReason) {
-      loseReason.innerHTML = `<div>${reason}</div>${buildLoseCoachTip()}`;
+      loseReason.innerHTML = `
+        <div style="color:var(--berry-d); margin-bottom:4px;">${reason}</div>
+        ${buildLoseCoachTip()}
+        <div style="margin-top:6px; font-size:10.5px; color:var(--ink-muted); line-height:1.45; text-align:left;">
+          <b>แนวทางลุยต่อ:</b> กลับแคมป์เพื่อ <b>ตีอาวุธ/อัปเกรดยูนิต</b> หรือ <b>ซื้อบัฟโกโก้/โล่เอจิส</b> แล้วค่อยกลับมาท้าสู้ใหม่ได้เลย (HP ฟื้นเต็ม 100% แล้ว)
+        </div>
+      `;
     }
   }
   document.getElementById('loseModal')?.classList.add('open');

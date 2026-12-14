@@ -102,11 +102,21 @@ function makeDrop(
   };
 }
 
+export const GORE_SPRITE_PATHS = [
+  `${import.meta.env.BASE_URL}assets/gore/skull.png`,
+  `${import.meta.env.BASE_URL}assets/gore/bone.png`,
+  `${import.meta.env.BASE_URL}assets/gore/meat_1.png`,
+  `${import.meta.env.BASE_URL}assets/gore/meat_2.png`,
+  `${import.meta.env.BASE_URL}assets/gore/meat_3.png`
+];
+
 /**
  * Spawns viscous blood splatter on BOTH center screen (fades fast, 2-3s)
  * and surrounding UI borders/HUD (lingers 5-8s, fades staggered).
+ * Disabled automatically when 18+ mode is off.
  */
 export function spawnPixelSplatter(appX: number, appY: number, intensity = 2): void {
+  if (!isAdultMode()) return;
   const splatC = document.getElementById('splatterCanvas') as HTMLCanvasElement | null;
   const appEl = document.getElementById('app');
   if (!splatC || !appEl) return;
@@ -152,6 +162,7 @@ export function spawnPixelSplatter(appX: number, appY: number, intensity = 2): v
  * Lingers 5-8s and oozes down with thick teardrop physics.
  */
 export function spawnStageSplatter(target: 'hero' | 'boss' | 'both', intensity = 2): void {
+  if (!isAdultMode()) return;
   const sc = document.getElementById('stageSplatterCanvas') as HTMLCanvasElement | null;
   if (!sc) return;
 
@@ -171,6 +182,56 @@ export function spawnStageSplatter(target: 'hero' | 'boss' | 'both', intensity =
     }
   }
   if (stageDrops.length > 160) stageDrops = stageDrops.slice(-160);
+}
+
+/**
+ * Spawns pixel-art bones, skulls, and cartoon meat chunks from shattered blocks
+ * that fly outward, spin, and zoom toward the camera as if bursting onto the screen!
+ */
+export function spawnGoreDebrisBurst(appX: number, appY: number, blockCount = 4): void {
+  if (!isAdultMode()) return;
+  const layer = document.getElementById('flyFxLayer');
+  if (!layer) return;
+
+  const isBig = blockCount >= 4;
+  const count = isBig ? Math.min(9, 4 + Math.floor(blockCount * 0.6)) : 2;
+
+  for (let i = 0; i < count; i++) {
+    const isHeroChunk = isBig && i === 0;
+    const src = isHeroChunk
+      ? GORE_SPRITE_PATHS[Math.random() < 0.5 ? 0 : 2]
+      : GORE_SPRITE_PATHS[Math.floor(Math.random() * GORE_SPRITE_PATHS.length)];
+
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = '';
+    img.className = 'gore-debris-fly';
+    const baseSize = isHeroChunk ? 48 : 34 + Math.floor(Math.random() * 12);
+    img.style.width = `${baseSize}px`;
+    img.style.height = `${baseSize}px`;
+    img.style.left = `${Math.round(appX - baseSize / 2)}px`;
+    img.style.top = `${Math.round(appY - baseSize / 2)}px`;
+    layer.appendChild(img);
+
+    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
+    const dist = isHeroChunk ? 24 + Math.random() * 34 : 75 + Math.random() * 135;
+    const dx = Math.cos(ang) * dist;
+    const dy = Math.sin(ang) * dist - (isHeroChunk ? 12 : 20);
+    const spin = (Math.random() < 0.5 ? -1 : 1) * (isHeroChunk ? 24 + Math.random() * 28 : 200 + Math.random() * 260);
+    const endScale = isHeroChunk ? 2.75 : 1.55 + Math.random() * 0.95;
+    const dur = isHeroChunk ? 820 : 620 + Math.floor(Math.random() * 240);
+
+    const anim = img.animate(
+      [
+        { transform: 'translate(0px, 0px) scale(0.32) rotate(0deg)', opacity: 0.95 },
+        { transform: `translate(${Math.round(dx * 0.55)}px, ${Math.round(dy * 0.55)}px) scale(${(endScale * 0.78).toFixed(2)}) rotate(${Math.round(spin * 0.5)}deg)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(${endScale.toFixed(2)}) rotate(${Math.round(spin)}deg)`, opacity: 0 }
+      ],
+      { duration: dur, easing: 'cubic-bezier(0.18, 0.88, 0.32, 1)', fill: 'forwards' }
+    );
+    anim.onfinish = () => img.remove();
+    window.setTimeout(() => img.remove(), dur + 100);
+  }
 }
 
 function stepAndDrawLayer(
