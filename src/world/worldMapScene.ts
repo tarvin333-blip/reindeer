@@ -199,9 +199,9 @@ export function renderWorldMapCard(): void {
   const gateUpgradeCost = gateLv === 1 ? 120 : gateLv === 2 ? 260 : 0;
   const gateBarHtml =
     gateLv < 3
-      ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:5px; padding-top:4px; border-top:1px dashed rgba(67,57,79,0.25); font-size:9.5px;">
+      ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:5px; padding-top:4px; border-top:1px dashed rgba(67,57,79,0.25); font-size:12.5px;">
           <span style="color:var(--ink-muted); font-weight:700;">Town Gate LV.${gateLv} (coin bonus +${gateLv === 2 ? 15 : 0}% → +${gateLv === 1 ? 15 : 30}%)</span>
-          <button class="px-btn btn-gold" style="font-size:9px; padding:3px 6px;" ${save.coins >= gateUpgradeCost ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate'); renderWorldMapCard()">UPGRADE LV.${gateLv + 1} (${gateUpgradeCost}G)</button>
+          <button class="px-btn btn-gold" style="font-size:11.5px; padding:3px 6px;" ${save.coins >= gateUpgradeCost ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate'); renderWorldMapCard()">UPGRADE LV.${gateLv + 1} (${gateUpgradeCost}G)</button>
         </div>`
       : '';
 
@@ -227,11 +227,11 @@ export function renderWorldMapCard(): void {
       : 'Fully ready to fight!';
   const hpStripHtml = `
     <div style="display:flex; align-items:center; gap:6px; margin-top:5px; padding:4px 6px; background:rgba(67,57,79,0.09); border:2px solid var(--ink);">
-      <span style="font-size:10px; font-weight:700; color:var(--berry-d); flex-shrink:0;">❤️ ${curHp}/${pStats.maxHp}</span>
+      <span style="font-size:13px; font-weight:700; color:var(--berry-d); flex-shrink:0;">❤️ ${curHp}/${pStats.maxHp}</span>
       <div style="flex:1; height:8px; background:rgba(67,57,79,0.25); border:1px solid var(--ink); overflow:hidden;">
         <div style="width:${hpPct}%; height:100%; background:${hpCol}; transition:width 0.25s;"></div>
       </div>
-      <span style="font-size:8.5px; font-weight:700; color:${hpPct < 70 ? 'var(--berry-d)' : 'var(--sage-d)'}; flex-shrink:0;">${hpStatusNote}</span>
+      <span style="font-size:11px; font-weight:700; color:${hpPct < 70 ? 'var(--berry-d)' : 'var(--sage-d)'}; flex-shrink:0;">${hpStatusNote}</span>
     </div>
   `;
 
@@ -244,20 +244,20 @@ export function renderWorldMapCard(): void {
       </div>
       <div style="flex:1; min-width:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-          <span style="font-size:12px; font-weight:700; color:var(--ink);">STAGE ${st.id}: ${node.regionTh}</span>
+          <span style="font-size:15.5px; font-weight:700; color:var(--ink);">STAGE ${st.id}: ${node.regionTh}</span>
           <span style="display:flex; gap:2px;">${starIcons}</span>
         </div>
-        <div style="font-size:9.5px; font-weight:700; color:var(--ink-muted);">ZONE ${st.zone}: ${ZONE_NAMES[st.zone]}</div>
-        <div style="font-size:11.5px; font-weight:700; color:var(--berry-d);">${st.isBoss ? '👑 BOSS' : 'ENEMY'}: ${st.boss}</div>
-        <div style="font-size:10px; color:var(--ink-muted);">HP ${st.hp} • ATK ${st.atk} • ${node.hazardHint}</div>
-        <div style="font-size:10px; font-weight:700; color:var(--sage-d); margin-top:2px;">
+        <div style="font-size:12.5px; font-weight:700; color:var(--ink-muted);">ZONE ${st.zone}: ${ZONE_NAMES[st.zone]}</div>
+        <div style="font-size:15px; font-weight:700; color:var(--berry-d);">${st.isBoss ? '👑 BOSS' : 'ENEMY'}: ${st.boss}</div>
+        <div style="font-size:13px; color:var(--ink-muted);">HP ${st.hp} • ATK ${st.atk} • ${node.hazardHint}</div>
+        <div style="font-size:13px; font-weight:700; color:var(--sage-d); margin-top:2px;">
           REWARD: +${rewardCoins}G ${gateLv > 1 ? `(Gate LV.${gateLv})` : ''} • +${st.gems} gems • +${st.xp} XP
         </div>
       </div>
     </div>
     ${loreHtml}
     ${gateBarHtml}
-    <button class="px-btn btn-berry" style="width:100%; font-size:13px; padding:8px; margin-top:7px;" onclick="startBattle(${st.id})">
+    <button class="px-btn btn-berry" style="width:100%; font-size:17px; padding:8px; margin-top:7px;" onclick="startBattle(${st.id})">
       <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas>
       <span>FIGHT! Stage ${st.id} (${st.boss})</span>
     </button>

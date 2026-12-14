@@ -158,7 +158,7 @@ export function renderClassSelect(): void {
       <div class="class-card ${ccDraft.classId === cls.id ? 'selected' : ''}" onclick="pickCcClass('${cls.id}')">
         <div class="class-card-art"><canvas id="csPrev_${cls.id}" class="px sp-24-2x" width="24" height="24"></canvas></div>
         <div class="px-font class-card-top" style="font-size:6.5px;">${cls.en}</div>
-        <div class="class-card-tag" style="font-size:9px;">${cls.genderLabel}</div>
+        <div class="class-card-tag" style="font-size:11.5px;">${cls.genderLabel}</div>
       </div>
     `).join('');
   }

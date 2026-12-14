@@ -214,8 +214,8 @@ function renderCampQuestBanner(): void {
   banner.innerHTML = `
     <img class="camp-quest-elder" src="${import.meta.env.BASE_URL}assets/npcs/cabin.png" alt="Reindeer Elder" />
     <div style="flex:1; min-width:0;">
-      <div style="font-size:9.5px; font-weight:700; color:var(--gold);">${info.tag}</div>
-      <div style="font-size:10.5px; line-height:1.35;">${info.text}</div>
+      <div style="font-size:12.5px; font-weight:700; color:var(--gold);">${info.tag}</div>
+      <div style="font-size:13.5px; line-height:1.35;">${info.text}</div>
     </div>
   `;
   banner.classList.add('show');
@@ -454,25 +454,25 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
   const bar = document.getElementById('campPromptBar');
   if (!bar) return;
   if (!nearId) {
-    bar.innerHTML = `<span style="font-size:10.5px; color:var(--ink-muted); font-weight:700;">Tap the snow to walk • Tap a building or the bar below to enter</span>`;
+    bar.innerHTML = `<span style="font-size:13.5px; color:var(--ink-muted); font-weight:700;">Tap the snow to walk • Tap a building or the bar below to enter</span>`;
     return;
   }
   const f = FACILITIES[nearId];
   const lv = save.facilities[nearId] || 0;
   if (lv === 0) {
     const canAfford = save.coins >= f.unlockCost;
-    bar.innerHTML = `<span style="font-size:11px; font-weight:700;">🔒 ${f.name}</span>
-      <button class="px-btn btn-gold" style="font-size:10px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">UNLOCK ${f.unlockCost}G</button>`;
+    bar.innerHTML = `<span style="font-size:14.5px; font-weight:700;">🔒 ${f.name}</span>
+      <button class="px-btn btn-gold" style="font-size:13px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">UNLOCK ${f.unlockCost}G</button>`;
   } else if (nearId === 'gate') {
     const canUp = lv < MAX_FACILITY_LV && save.coins >= f.upgradeCosts[lv - 1];
     const upBtn = lv < MAX_FACILITY_LV
-      ? `<button class="px-btn btn-gold" style="font-size:9.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
+      ? `<button class="px-btn btn-gold" style="font-size:12.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
       : '';
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
-      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:10px; padding:4px 9px;" onclick="openWorldMap()">🗺️ WORLD MAP</button></div>`;
+      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:13px; padding:4px 9px;" onclick="openWorldMap()">🗺️ WORLD MAP</button></div>`;
   } else {
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
-      <button class="px-btn btn-sage" style="font-size:10px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">ENTER ${f.name}</button>`;
+      <button class="px-btn btn-sage" style="font-size:13px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">ENTER ${f.name}</button>`;
   }
 }
 
@@ -496,24 +496,24 @@ function renderVisitorModal(p: PvpHeroProfile): void {
       </div>
       <div style="flex:1; min-width:0;">
         <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-          <span style="font-size:13px; font-weight:700; color:var(--ink);">${p.name}</span>
+          <span style="font-size:17px; font-weight:700; color:var(--ink);">${p.name}</span>
           ${isFriend ? '<span class="pvp-tag-me">♥ FRIEND</span>' : ''}
           ${p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}
         </div>
-        <div style="font-size:10.5px; color:var(--berry-d); font-weight:700;">LV.${p.level} ${cls.en} — ${cls.th}</div>
-        <div style="font-size:10px; color:var(--gold-d); font-weight:700;">🏆 ELO ${p.rating} • POWER ${p.powerScore}</div>
+        <div style="font-size:13.5px; color:var(--berry-d); font-weight:700;">LV.${p.level} ${cls.en} — ${cls.th}</div>
+        <div style="font-size:13px; color:var(--gold-d); font-weight:700;">🏆 ELO ${p.rating} • POWER ${p.powerScore}</div>
       </div>
     </div>
-    <div class="px-inset" style="padding:7px 9px; font-size:10.5px; text-align:left; line-height:1.5;">
+    <div class="px-inset" style="padding:7px 9px; font-size:13.5px; text-align:left; line-height:1.5;">
       <div><b>STATS:</b> HP ${p.stats.maxHp} • ATK ${p.stats.atk} • DEF ${p.stats.def} • MAG ${p.stats.mag} • SPD ${p.stats.spd}</div>
       <div style="margin-top:3px;"><b>PvP RECORD:</b> WINS ${p.wins} / LOSSES ${p.losses} • STARS ★${p.starsTotal}</div>
       <div style="margin-top:3px; color:var(--ink-muted);"><b>🎴 UNIT DECK:</b> ${deckList}</div>
     </div>
     <div style="display:flex; gap:6px;">
-      <button class="px-btn ${isFriend ? 'btn-sage' : 'btn-gold'}" style="flex:1; font-size:11px; padding:7px 6px;" onclick="toggleVisitorFriend('${p.id}')">
+      <button class="px-btn ${isFriend ? 'btn-sage' : 'btn-gold'}" style="flex:1; font-size:14.5px; padding:7px 6px;" onclick="toggleVisitorFriend('${p.id}')">
         ${isFriend ? '💚 FRIEND (REMOVE)' : '🤝 ADD FRIEND'}
       </button>
-      <button class="px-btn btn-berry" style="flex:1; font-size:11px; padding:7px 6px;" onclick="challengeVisitorPvp('${p.id}')">
+      <button class="px-btn btn-berry" style="flex:1; font-size:14.5px; padding:7px 6px;" onclick="challengeVisitorPvp('${p.id}')">
         ⚔️ PvP CHALLENGE
       </button>
     </div>
@@ -715,16 +715,16 @@ export function renderLobby(): void {
               <span class="shop-rpg-nameplate">🔒 ??? (Owner)</span>
               <span class="shop-currency-row">🪙 ${save.coins}G &nbsp;💎 ${save.gems}</span>
             </div>
-            <div class="shop-rpg-bubble">"Build the <b>${f.name}</b> to unlock the shop and meet the village owner!"</div>
+            <div class="shop-rpg-bubble">"Build the <b>${f.name}</b> to unlock its services and meet the owner!"</div>
           </div>
         </div>
       `
       : '';
     drawerBody.innerHTML = `
       <div class="px-inset" style="padding:12px; text-align:center; display:flex; flex-direction:column; gap:8px;">
-        <div style="font-size:13px; font-weight:700; color:var(--berry-d);">${f.name} NOT BUILT YET</div>
-        <div style="font-size:11px; color:var(--ink);">${f.desc}</div>
-        <div style="font-size:10.5px; color:var(--sage-d); font-weight:700;">LV.1: ${f.levelPerks[0]}</div>
+        <div style="font-size:17px; font-weight:700; color:var(--berry-d);">${f.name} NOT BUILT YET</div>
+        <div style="font-size:14.5px; color:var(--ink);">${f.desc}</div>
+        <div style="font-size:13.5px; color:var(--sage-d); font-weight:700;">LV.1: ${f.levelPerks[0]}</div>
         <button class="px-btn btn-gold" style="margin-top:4px;" ${canBuy ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
           BUILD ${f.name} (${f.unlockCost} coins)
         </button>
@@ -743,10 +743,10 @@ export function renderLobby(): void {
     upgradeBarHtml = `
       <div class="shop-rpg-upgrade-bar">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:9px; font-weight:700; color:#f2cf72;">LV.${lv}: ${f.levelPerks[lv - 1]}</div>
-          <div style="font-size:8.5px; color:#dcd0e8;">NEXT LV.${lv + 1}: ${f.levelPerks[lv]}</div>
+          <div style="font-size:11.5px; font-weight:700; color:#f2cf72;">LV.${lv}: ${f.levelPerks[lv - 1]}</div>
+          <div style="font-size:11px; color:#dcd0e8;">NEXT LV.${lv + 1}: ${f.levelPerks[lv]}</div>
         </div>
-        <button class="px-btn btn-gold" style="font-size:9px; padding:4px 6px; flex-shrink:0;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
+        <button class="px-btn btn-gold" style="font-size:11.5px; padding:4px 6px; flex-shrink:0;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
           LEVEL UP LV.${lv + 1} (${upCost}G)
         </button>
       </div>
@@ -754,7 +754,7 @@ export function renderLobby(): void {
   } else {
     upgradeBarHtml = `
       <div class="shop-rpg-upgrade-bar">
-        <span style="font-size:9.5px; font-weight:700; color:#f2cf72;">👑 MAX LEVEL LV.${MAX_FACILITY_LV}: ${f.levelPerks[MAX_FACILITY_LV - 1]}</span>
+        <span style="font-size:12.5px; font-weight:700; color:#f2cf72;">👑 MAX LEVEL LV.${MAX_FACILITY_LV}: ${f.levelPerks[MAX_FACILITY_LV - 1]}</span>
       </div>
     `;
   }
@@ -803,10 +803,10 @@ function renderCabinContent(container: HTMLElement): void {
   const restBanner = `
     <div class="list-card" style="padding:6px 8px; margin-bottom:6px; background:${needsHeal ? 'rgba(223,185,110,0.22)' : 'rgba(126,168,144,0.14)'};">
       <div style="flex:1; min-width:0;">
-        <div style="font-size:11px; font-weight:700; color:var(--ink);">🛏️ Recovery bed in the cabin <span style="color:${needsHeal ? 'var(--berry-d)' : 'var(--sage-d)'};">(❤️ ${curHp}/${pSt.maxHp})</span></div>
-        <div style="font-size:9.5px; color:var(--ink-muted);">${needsHeal ? 'Rest for free and restore HP to 100%!' : 'HP is 100% — ready to set out'}</div>
+        <div style="font-size:14.5px; font-weight:700; color:var(--ink);">🛏️ Recovery bed in the cabin <span style="color:${needsHeal ? 'var(--berry-d)' : 'var(--sage-d)'};">(❤️ ${curHp}/${pSt.maxHp})</span></div>
+        <div style="font-size:12.5px; color:var(--ink-muted);">${needsHeal ? 'Rest for free and restore HP to 100%!' : 'HP is 100% — ready to set out'}</div>
       </div>
-      <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" style="font-size:10px; padding:5px 8px; flex-shrink:0;" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()">${needsHeal ? '🛏️ REST (FREE)' : '✓ FULL'}</button>
+      <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" style="font-size:13px; padding:5px 8px; flex-shrink:0;" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()">${needsHeal ? '🛏️ REST (FREE)' : '✓ FULL'}</button>
     </div>
   `;
   const subTabsHtml = restBanner + `
@@ -852,7 +852,7 @@ function renderCabinContent(container: HTMLElement): void {
       <div class="hero-top">
         <div class="hero-box">
           <canvas id="lobbyHeroCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
-          <div style="font-size:8.5px; font-weight:700; color:var(--hi); background:var(--ink); padding:1px 4px;">ARMOR BREAK</div>
+          <div style="font-size:11px; font-weight:700; color:var(--hi); background:var(--ink); padding:1px 4px;">ARMOR BREAK</div>
           <div class="ab-row">
             <button id="abBtn0" class="ab-btn ${uiFlags.lobbyAbPreview === 0 ? 'active' : ''}" onclick="setAbPreview(0)">1</button>
             <button id="abBtn1" class="ab-btn ${uiFlags.lobbyAbPreview === 1 ? 'active' : ''}" onclick="setAbPreview(1)">2</button>
@@ -861,24 +861,24 @@ function renderCabinContent(container: HTMLElement): void {
         </div>
         <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; min-width:0;">
           <div>
-            <div style="font-size:12px; font-weight:700;">${save.name} — ${cls.th} (${cls.genderLabel})</div>
-            <div style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;">LV.${save.level} • XP ${save.xp}/${xpToNext(save.level)} • SPD ${st.spd}</div>
+            <div style="font-size:15.5px; font-weight:700;">${save.name} — ${cls.th} (${cls.genderLabel})</div>
+            <div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">LV.${save.level} • XP ${save.xp}/${xpToNext(save.level)} • SPD ${st.spd}</div>
             ${segBar('HP', toPip(st.maxHp, 360), 'hp')}
             ${segBar('ATK', toPip(st.atk, 70), 'atk')}
             ${segBar('DEF', toPip(st.def, 36), 'def')}
             ${segBar('MAG', toPip(st.mag, 55), 'mag')}
           </div>
-          <button class="px-btn" style="font-size:10px; padding:4px 6px; margin-top:4px;" onclick="openRecustomize()">CUSTOMIZE HAIR/NAME</button>
+          <button class="px-btn" style="font-size:13px; padding:4px 6px; margin-top:4px;" onclick="openRecustomize()">CUSTOMIZE HAIR/NAME</button>
         </div>
       </div>
 
-      <div class="px-inset" style="margin-top:6px; padding:6px 8px; font-size:10px; line-height:1.45;">
+      <div class="px-inset" style="margin-top:6px; padding:6px 8px; font-size:13px; line-height:1.45;">
         <div><b style="color:var(--berry-d);">⚡ ULTIMATE (${cls.activeName}):</b> ${cls.activeDesc}</div>
         <div style="margin-top:2px;"><b style="color:var(--sage-d);">★ CLASS PASSIVE:</b> ${cls.passiveDesc}</div>
       </div>
 
       <div style="margin-top:6px;">
-        <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">EQUIPPED GEAR — 3 SLOTS (drag items in)</div>
+        <div style="font-size:13.5px; font-weight:700; margin-bottom:4px;">EQUIPPED GEAR — 3 SLOTS (drag items in)</div>
         <div class="equip-3-grid">
           ${(['head', 'weapon', 'outfit'] as const).map(sl => {
             const it = ITEMS[save.equipped[sl]];
@@ -899,7 +899,7 @@ function renderCabinContent(container: HTMLElement): void {
           <button class="inv-filter-btn ${uiFlags.invFilter === 'outfit' ? 'active' : ''}" onclick="setInvFilter('outfit')">BODY</button>
         </div>
         <div class="inv-grid">${cells.join('')}</div>
-        <div class="px-inset" style="margin-top:5px; padding:6px 8px; font-size:10.5px; display:flex; justify-content:space-between; align-items:center; gap:6px;">${invInfoHtml}</div>
+        <div class="px-inset" style="margin-top:5px; padding:6px 8px; font-size:13.5px; display:flex; justify-content:space-between; align-items:center; gap:6px;">${invInfoHtml}</div>
       </div>
     `;
 
@@ -914,7 +914,7 @@ function renderCabinContent(container: HTMLElement): void {
     // Cabin Deck Builder (5-slot active deck from unlocked units)
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
     container.innerHTML = subTabsHtml + `
-      <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">5-unit team (tap a slot T1–T5, then pick a unit below)</div>
+      <div style="font-size:13.5px; font-weight:700; margin-bottom:4px;">5-unit team (tap a slot T1–T5, then pick a unit below)</div>
       <div class="active-deck-grid">
         ${save.deck.map((uid, idx) => {
           const u = getUnitById(uid);
@@ -925,12 +925,12 @@ function renderCabinContent(container: HTMLElement): void {
             <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
               <canvas id="dkSlot_${idx}" class="px ic-16-2x" width="16" height="16"></canvas>
             </div>
-            <span style="font-size:9px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${u.name}</span>
+            <span style="font-size:11.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${u.name}</span>
             <span class="px-font" style="font-size:6px; color:var(--sage-d);">LV.${lv}</span>
           </div>`;
         }).join('')}
       </div>
-      <div style="font-size:10px; font-weight:700; color:var(--ink-muted); margin:6px 0 4px;">Owned units (${ownedUnits.length}/20 • recruit more at the Reindeer Tavern)</div>
+      <div style="font-size:13px; font-weight:700; color:var(--ink-muted); margin:6px 0 4px;">Owned units (${ownedUnits.length}/20 • recruit more at the Reindeer Tavern)</div>
       <div style="display:flex; flex-direction:column; gap:5px;">
         ${ownedUnits.map(u => {
           const inDeckIdx = save.deck.indexOf(u.id);
@@ -941,12 +941,12 @@ function renderCabinContent(container: HTMLElement): void {
               <canvas id="dkRos_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
             </div>
             <div style="flex:1; min-width:0;">
-              <div style="font-size:11px; font-weight:700;">${u.name} <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span></div>
-              <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr} (LV.${lv}) • ${u.trait}</div>
+              <div style="font-size:14.5px; font-weight:700;">${u.name} <span style="font-size:11px; color:var(--ink-muted);">(${u.gender})</span></div>
+              <div style="font-size:12.5px; color:var(--ink-muted);">DMG ${pwr} (LV.${lv}) • ${u.trait}</div>
             </div>
             ${inDeckIdx !== -1
               ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">T${inDeckIdx + 1} IN</span>`
-              : `<button class="px-btn btn-sage" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" onclick="assignUnitToDeck('${u.id}')">SET T${uiFlags.selectedDeckSlot + 1}</button>`}
+              : `<button class="px-btn btn-sage" style="font-size:12.5px; padding:5px 7px; flex-shrink:0;" onclick="assignUnitToDeck('${u.id}')">SET T${uiFlags.selectedDeckSlot + 1}</button>`}
           </div>`;
         }).join('')}
       </div>
@@ -1000,11 +1000,11 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
             <span class="mystery-q-badge">?</span>
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="font-size:11.5px; font-weight:700; color:var(--ink-muted);">??? (Secret blueprint • ${shortSlot[it.slot]})</div>
-            <div style="font-size:9.5px; color:var(--ink-muted);">Rare gear is revealed when you upgrade the furnace!</div>
-            <div style="font-size:10px; font-weight:700; color:var(--berry-d);">🔒 Upgrade the Forge to LV.${reqLv} to unlock</div>
+            <div style="font-size:15px; font-weight:700; color:var(--ink-muted);">??? (Secret blueprint • ${shortSlot[it.slot]})</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Rare gear is revealed when you upgrade the furnace!</div>
+            <div style="font-size:13px; font-weight:700; color:var(--berry-d);">🔒 Upgrade the Forge to LV.${reqLv} to unlock</div>
           </div>
-          <button class="px-btn" style="font-size:9.5px; padding:5px 7px;" disabled>🔒 LV.${reqLv}</button>
+          <button class="px-btn" style="font-size:12.5px; padding:5px 7px;" disabled>🔒 LV.${reqLv}</button>
         </div>`;
       }
       return `<div class="list-card">
@@ -1012,13 +1012,13 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
           <canvas id="crIco_${it.id}" class="px ic-16-2x" width="16" height="16"></canvas>
         </div>
         <div style="flex:1; min-width:0;">
-          <div style="font-size:11.5px; font-weight:700;">${it.name} <span style="font-size:9.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
-          <div style="font-size:9.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} SPD+${it.spd || 0}</div>
-          <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${cost.coins} coins • ${cost.gems} gems</div>
+          <div style="font-size:15px; font-weight:700;">${it.name} <span style="font-size:12.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
+          <div style="font-size:12.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} SPD+${it.spd || 0}</div>
+          <div style="font-size:13px; font-weight:700; color:var(--gold-d);">${cost.coins} coins • ${cost.gems} gems</div>
         </div>
         ${owned
           ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">OWNED</span>`
-          : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}
+          : `<button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}
       </div>`;
     }).join('') + `</div>`;
     craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
@@ -1027,7 +1027,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const maxLv = getForgeMaxUnitLv(forgeLv);
     const discPct = Math.round((1 - getForgeDiscountMult(forgeLv)) * 100);
     container.innerHTML = subTabs +
-      `<div style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;">Forge LV.${forgeLv}/${MAX_FACILITY_LV}: units can reach LV.${maxLv}/${MAX_UNIT_LV}${discPct > 0 ? ` • ${discPct}% off` : ''}${forgeLv >= 8 ? ' • Unit power +15%!' : ''}</div>` +
+      `<div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">Forge LV.${forgeLv}/${MAX_FACILITY_LV}: units can reach LV.${maxLv}/${MAX_UNIT_LV}${discPct > 0 ? ` • ${discPct}% off` : ''}${forgeLv >= 8 ? ' • Unit power +15%!' : ''}</div>` +
       `<div style="display:flex; flex-direction:column; gap:6px;">` +
       ownedUnits.map(u => {
         const lv = Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1);
@@ -1045,12 +1045,12 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
           </div>
           <div style="flex:1; min-width:0;">
             <div style="font-size:11.5px; font-weight:700;">${u.name} <span class="px-font" style="font-size:7px; color:var(--berry-d);">LV.${lv}/${MAX_UNIT_LV}</span> ${rk.badge ? `<span style="font-size:9.5px; color:var(--gold-d);">${rk.badge}</span>` : ''}</div>
-            <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr}${lv < MAX_UNIT_LV ? ` → ${nextPwr}` : ' (MAX)'} • ${u.trait}${rk.effectBonusPct > 0 ? ` (+${rk.effectBonusPct}%)` : ''}</div>
-            <div style="font-size:9.5px; font-weight:700; color:var(--gold-d);">${lv >= maxLv ? (maxLv >= MAX_UNIT_LV ? '👑 MAX LEVEL!' : `🔒 Upgrade the Forge to LV.${forgeLv + 1} to unlock`) : `Upgrade ${cost} coins${milestoneNote}`}</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">DMG ${pwr}${lv < MAX_UNIT_LV ? ` → ${nextPwr}` : ' (MAX)'} • ${u.trait}${rk.effectBonusPct > 0 ? ` (+${rk.effectBonusPct}%)` : ''}</div>
+            <div style="font-size:12.5px; font-weight:700; color:var(--gold-d);">${lv >= maxLv ? (maxLv >= MAX_UNIT_LV ? '👑 MAX LEVEL!' : `🔒 Upgrade the Forge to LV.${forgeLv + 1} to unlock`) : `Upgrade ${cost} coins${milestoneNote}`}</div>
           </div>
           ${lv >= maxLv
             ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">${lv >= MAX_UNIT_LV ? 'MAX' : 'CAP'}</span>`
-            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">LV UP</button>`}
+            : `<button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">LV UP</button>`}
         </div>`;
       }).join('') + `</div>`;
     ownedUnits.forEach(u => {
@@ -1073,7 +1073,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   const discPct = Math.round((1 - discMult) * 100);
 
   container.innerHTML = `
-    <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px;">
+    <div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px;">
       <b>Buffs ready for the next stage:</b> ${activeNames.length ? activeNames.join(' • ') : 'None yet (buy below)'}
       ${discPct > 0 ? `<div style="color:var(--sage-d); font-weight:700; margin-top:2px;">🏷️ Shop LV.${shopLv} discount: ${discPct}% off everything${shopLv >= 8 ? ' + free +30 DEF shield!' : ''}</div>` : ''}
     </div>
@@ -1090,11 +1090,11 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
               <span class="mystery-q-badge">?</span>
             </div>
             <div style="flex:1; min-width:0;">
-              <div style="font-size:11.5px; font-weight:700; color:var(--ink-muted);">??? (Rare secret item)</div>
-              <div style="font-size:9.5px; color:var(--ink-muted);">Special goods are revealed when you upgrade the shop!</div>
-              <div style="font-size:10px; font-weight:700; color:var(--berry-d);">🔒 Upgrade the Shop to LV.${item.minShopLv} to unlock</div>
+              <div style="font-size:15px; font-weight:700; color:var(--ink-muted);">??? (Rare secret item)</div>
+              <div style="font-size:12.5px; color:var(--ink-muted);">Special goods are revealed when you upgrade the shop!</div>
+              <div style="font-size:13px; font-weight:700; color:var(--berry-d);">🔒 Upgrade the Shop to LV.${item.minShopLv} to unlock</div>
             </div>
-            <button class="px-btn" style="font-size:9.5px; padding:5px 7px;" disabled>🔒 LV.${item.minShopLv}</button>
+            <button class="px-btn" style="font-size:12.5px; padding:5px 7px;" disabled>🔒 LV.${item.minShopLv}</button>
           </div>`;
         }
         return `<div class="list-card">
@@ -1102,13 +1102,13 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
             <canvas class="px ic-12-2x" data-icon="${item.type === 'buff' ? 'potion' : 'gem'}" width="12" height="12"></canvas>
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="font-size:11.5px; font-weight:700;">${item.name}</div>
-            <div style="font-size:9.5px; color:var(--ink-muted);">${item.desc}</div>
-            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${finalCost} coins${discPct > 0 ? ` (was ${item.costCoins})` : ''}</div>
+            <div style="font-size:15px; font-weight:700;">${item.name}</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">${item.desc}</div>
+            <div style="font-size:13px; font-weight:700; color:var(--gold-d);">${finalCost} coins${discPct > 0 ? ` (was ${item.costCoins})` : ''}</div>
           </div>
           ${alreadyQueued
             ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">READY</span>`
-            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canBuy ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">BUY</button>`}
+            : `<button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${canBuy ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">BUY</button>`}
         </div>`;
       }).join('')}
     </div>
@@ -1196,10 +1196,10 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   const mealBanner = `
     <div class="list-card" style="padding:6px 8px; margin-bottom:6px; background:rgba(223,185,110,0.18);">
       <div style="flex:1; min-width:0;">
-        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">🍲 Tavern's warm winter stew <span style="color:var(--ink-muted); font-size:9.5px;">(❤️ ${curHp}/${pSt.maxHp})</span></div>
-        <div style="font-size:9.5px; color:var(--ink-muted);">${save.mealBuff ? '✓ Full belly! +12% Max HP & ATK buff ready for the next stage' : 'Restore HP to 100% + a +12% Max HP & ATK buff for the next stage!'}</div>
+        <div style="font-size:14.5px; font-weight:700; color:var(--berry-d);">🍲 Tavern's warm winter stew <span style="color:var(--ink-muted); font-size:12.5px;">(❤️ ${curHp}/${pSt.maxHp})</span></div>
+        <div style="font-size:12.5px; color:var(--ink-muted);">${save.mealBuff ? '✓ Full belly! +12% Max HP & ATK buff ready for the next stage' : 'Restore HP to 100% + a +12% Max HP & ATK buff for the next stage!'}</div>
       </div>
-      <button class="px-btn btn-gold" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ FULL' : '🍲 25G'}</button>
+      <button class="px-btn btn-gold" style="font-size:12.5px; padding:5px 7px; flex-shrink:0;" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ FULL' : '🍲 25G'}</button>
     </div>
   `;
 
@@ -1222,15 +1222,15 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
           const pct = Math.round((prog / q.target) * 100);
           return `<div class="list-card" style="padding:6px 8px;">
             <div style="flex:1; min-width:0;">
-              <div style="font-size:11.5px; font-weight:700; color:${claimed ? 'var(--ink-muted)' : 'var(--ink)'};">${q.title}</div>
-              <div style="font-size:10px; color:var(--ink-muted);">${q.desc} (${prog}/${q.target})</div>
+              <div style="font-size:15px; font-weight:700; color:${claimed ? 'var(--ink-muted)' : 'var(--ink)'};">${q.title}</div>
+              <div style="font-size:13px; color:var(--ink-muted);">${q.desc} (${prog}/${q.target})</div>
               <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%; background-color:${claimed ? 'var(--sage)' : 'var(--gold)'};"></div></div>
-              <div style="font-size:9.5px; font-weight:700; color:var(--sage-d); margin-top:2px;">Reward: +${q.rewardCoins}G • +${q.rewardGems} gems</div>
+              <div style="font-size:12.5px; font-weight:700; color:var(--sage-d); margin-top:2px;">Reward: +${q.rewardCoins}G • +${q.rewardGems} gems</div>
             </div>
             ${
               claimed
                 ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">DONE</span>`
-                : `<button class="px-btn ${ready ? 'btn-gold' : ''}" style="font-size:10px; padding:5px 8px; flex-shrink:0;" ${ready ? '' : 'disabled'} onclick="claimTavernQuest('${q.id}')">${ready ? 'CLAIM!' : `${prog}/${q.target}`}</button>`
+                : `<button class="px-btn ${ready ? 'btn-gold' : ''}" style="font-size:13px; padding:5px 8px; flex-shrink:0;" ${ready ? '' : 'disabled'} onclick="claimTavernQuest('${q.id}')">${ready ? 'CLAIM!' : `${prog}/${q.target}`}</button>`
             }
           </div>`;
         }).join('')}
@@ -1243,7 +1243,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     const bonusTxt = tavernLv >= 3 ? 'Tavern LV.3: Bond XP +40%!' : tavernLv === 2 ? 'Tavern LV.2: Bond XP +20%!' : 'Gifts add hearts (+6% power per level!)';
     container.innerHTML =
       subTabs +
-      `<div class="px-inset" style="padding:5px 8px; font-size:10px; font-weight:700; color:var(--berry-d); margin-bottom:6px;">♥ ${bonusTxt}</div>` +
+      `<div class="px-inset" style="padding:5px 8px; font-size:13px; font-weight:700; color:var(--berry-d); margin-bottom:6px;">♥ ${bonusTxt}</div>` +
       `<div style="display:flex; flex-direction:column; gap:6px;">
         ${owned.map(u => {
           const xp = save.unitBonds[u.id] || 0;
@@ -1260,20 +1260,20 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
               </div>
               <div style="flex:1; min-width:0;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <span style="font-size:11px; font-weight:700;">${u.name} <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span></span>
-                  <span style="font-size:10px; color:var(--berry-d); font-weight:700;">${hearts}</span>
+                  <span style="font-size:14.5px; font-weight:700;">${u.name} <span style="font-size:11px; color:var(--ink-muted);">(${u.gender})</span></span>
+                  <span style="font-size:13px; color:var(--berry-d); font-weight:700;">${hearts}</span>
                 </div>
-                <div style="font-size:9.5px; color:var(--sage-d); font-weight:700;">Bond LV.${blv}${powerBonusPct > 0 ? ` • permanent power +${powerBonusPct}%` : ''}</div>
+                <div style="font-size:12.5px; color:var(--sage-d); font-weight:700;">Bond LV.${blv}${powerBonusPct > 0 ? ` • permanent power +${powerBonusPct}%` : ''}</div>
                 <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%;"></div></div>
               </div>
             </div>
             ${
               blv >= 5
-                ? `<div style="font-size:9.5px; color:var(--berry-d); font-weight:700; text-align:center;">★ Bond maxed at LV.5! (+24% permanent combat power)</div>`
+                ? `<div style="font-size:12.5px; color:var(--berry-d); font-weight:700; text-align:center;">★ Bond maxed at LV.5! (+24% permanent combat power)</div>`
                 : `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px;">
                     ${BOND_GIFTS.map(g => {
                       const can = save.coins >= g.costCoins;
-                      return `<button class="px-btn" style="font-size:9px; padding:4px 3px;" ${can ? '' : 'disabled'} onclick="giveBondGift('${u.id}','${g.id}')">${g.name.slice(0, 8)}.. (${g.costCoins}G)</button>`;
+                      return `<button class="px-btn" style="font-size:11.5px; padding:4px 3px;" ${can ? '' : 'disabled'} onclick="giveBondGift('${u.id}','${g.id}')">${g.name.slice(0, 8)}.. (${g.costCoins}G)</button>`;
                     }).join('')}
                   </div>`
             }
@@ -1303,13 +1303,13 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   container.innerHTML =
     subTabs +
     `
-    <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+    <div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
       <span><b>Reindeer Tavern LV.${tavernLv}:</b> ${discountTxt}</span>
       <span style="color:var(--lav-d); font-weight:700;">(${save.unlockedUnits.length}/20 units)</span>
     </div>
     <div style="display:flex; flex-direction:column; gap:5px;">
       ${unowned.length === 0
-        ? `<div class="px-inset" style="padding:12px; text-align:center; font-size:11px; font-weight:700; color:var(--sage-d);">★ All 20 unit types recruited!</div>`
+        ? `<div class="px-inset" style="padding:12px; text-align:center; font-size:14.5px; font-weight:700; color:var(--sage-d);">★ All 20 unit types recruited!</div>`
         : unowned.map(u => {
             const reqLv = getUnitRequiredTavernLv(u);
             const locked = tavernLv < reqLv;
@@ -1324,9 +1324,9 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
                 </div>
                 <div style="flex:1; min-width:0;">
                   <div style="font-size:11px; font-weight:700; color:var(--ink-muted);">??? (Mystery unit) <span class="px-font" style="font-size:6px; color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
-                  <div style="font-size:9.5px; color:var(--berry-d); font-weight:700;">🔒 Upgrade the Tavern to LV.${reqLv} to reveal!</div>
+                  <div style="font-size:12.5px; color:var(--berry-d); font-weight:700;">🔒 Upgrade the Tavern to LV.${reqLv} to reveal!</div>
                 </div>
-                <button class="px-btn" style="font-size:9px; padding:5px 7px; flex-shrink:0;" disabled>🔒 LV.${reqLv}</button>
+                <button class="px-btn" style="font-size:11.5px; padding:5px 7px; flex-shrink:0;" disabled>🔒 LV.${reqLv}</button>
               </div>`;
             }
             return `<div class="list-card" style="padding:5px 7px;">
@@ -1335,9 +1335,9 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
               </div>
               <div style="flex:1; min-width:0;">
                 <div style="font-size:11px; font-weight:700;">${u.name} <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span> <span class="px-font" style="font-size:6px; color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
-                <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${u.baseDmg} • ${u.trait}</div>
+                <div style="font-size:12.5px; color:var(--ink-muted);">DMG ${u.baseDmg} • ${u.trait}</div>
               </div>
-              <button class="px-btn btn-gold" style="font-size:9.5px; padding:5px 8px; flex-shrink:0;" ${canBuy ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">${cost}G</button>
+              <button class="px-btn btn-gold" style="font-size:12.5px; padding:5px 8px; flex-shrink:0;" ${canBuy ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">${cost}G</button>
             </div>`;
           }).join('')}
     </div>
@@ -1357,11 +1357,11 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 function renderGateContent(container: HTMLElement, gateLv: number): void {
   const bonusPct = gateLv >= 3 ? 30 : gateLv === 2 ? 15 : 0;
   container.innerHTML = `
-    <button class="px-btn btn-sage" style="width:100%; font-size:12.5px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); openWorldMap()">
+    <button class="px-btn btn-sage" style="width:100%; font-size:16px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); openWorldMap()">
       <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
       <span>🗺️ OPEN SNOW WORLD MAP</span>
     </button>
-    <div style="font-size:10.5px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
+    <div style="font-size:13.5px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
       Or pick a quick stage below${bonusPct > 0 ? ` (coin bonus +${bonusPct}%!)` : ''}
     </div>
     <div style="display:flex; flex-direction:column; gap:6px;">
@@ -1379,10 +1379,10 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
               <span class="px-font" style="font-size:7.5px; color:${s.isBoss ? 'var(--berry-d)' : 'var(--ink-muted)'};">${s.isBoss ? '👑 ' : ''}STAGE ${s.id}</span>
               <span style="display:inline-flex; gap:2px;">${starsHtml}</span>
             </div>
-            <div style="font-size:12px; font-weight:700;">${s.boss}</div>
-            <div style="font-size:10px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${rewardCoins}G${s.gems > 0 ? ` +${s.gems} gems` : ''}</div>
+            <div style="font-size:15.5px; font-weight:700;">${s.boss}</div>
+            <div style="font-size:13px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${rewardCoins}G${s.gems > 0 ? ` +${s.gems} gems` : ''}</div>
           </div>
-          <button class="px-btn ${s.isBoss ? 'btn-berry' : 'btn-sage'}" style="font-size:10.5px; padding:6px 9px;" ${unlocked ? '' : 'disabled'} onclick="closeFacilityDrawer(); startBattle(${s.id})">${unlocked ? 'GO!' : '🔒'}</button>
+          <button class="px-btn ${s.isBoss ? 'btn-berry' : 'btn-sage'}" style="font-size:13.5px; padding:6px 9px;" ${unlocked ? '' : 'disabled'} onclick="closeFacilityDrawer(); startBattle(${s.id})">${unlocked ? 'GO!' : '🔒'}</button>
         </div>`;
       }).join('')}
     </div>

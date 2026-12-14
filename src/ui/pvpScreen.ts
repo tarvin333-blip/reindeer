@@ -162,10 +162,10 @@ export function renderPvpScreen(): void {
           : '<span style="color:var(--gold-d);">🏠 SIMULATED SERVER (ready for Firebase)</span>';
     statusBar.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-        <span style="font-size:10px; font-weight:700;">${modeLabel}</span>
-        <span style="font-size:9.5px; color:var(--ink-muted);">UPDATED: ${pvpState.isSyncing ? 'syncing...' : formatSyncTime(pvpState.lastSyncedAt)}</span>
+        <span style="font-size:13px; font-weight:700;">${modeLabel}</span>
+        <span style="font-size:12.5px; color:var(--ink-muted);">UPDATED: ${pvpState.isSyncing ? 'syncing...' : formatSyncTime(pvpState.lastSyncedAt)}</span>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:10.5px; font-weight:700;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:13.5px; font-weight:700;">
         <span>YOUR RANK: <b style="color:var(--berry-d);">#${myRank || 1}</b> • POWER <b>${me.powerScore}</b></span>
         <span>WINS <b style="color:var(--sage-d);">${me.wins}</b> / LOSSES <b style="color:var(--berry-d);">${me.losses}</b></span>
       </div>
@@ -175,9 +175,9 @@ export function renderPvpScreen(): void {
   const tabsEl = document.getElementById('pvpTabs');
   if (tabsEl) {
     tabsEl.innerHTML = `
-      <button class="px-btn ${activeTab === 'hof' ? 'btn-gold' : ''}" style="flex:1; font-size:10.5px; padding:6px 4px;" onclick="setPvpTab('hof')">🏆 Hall of Fame</button>
-      <button class="px-btn ${activeTab === 'match' ? 'btn-berry' : ''}" style="flex:1; font-size:10.5px; padding:6px 4px;" onclick="setPvpTab('match')">⚔️ MATCHMAKING</button>
-      <button class="px-btn ${activeTab === 'defense' ? 'btn-sage' : ''}" style="flex:1; font-size:10.5px; padding:6px 4px;" onclick="setPvpTab('defense')">🪪 DEFENSE TEAM</button>
+      <button class="px-btn ${activeTab === 'hof' ? 'btn-gold' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('hof')">🏆 Hall of Fame</button>
+      <button class="px-btn ${activeTab === 'match' ? 'btn-berry' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('match')">⚔️ MATCHMAKING</button>
+      <button class="px-btn ${activeTab === 'defense' ? 'btn-sage' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('defense')">🪪 DEFENSE TEAM</button>
     `;
   }
 
@@ -194,10 +194,10 @@ export function renderPvpScreen(): void {
 
     body.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px;">
-        <span style="font-size:10.5px; font-weight:700; color:var(--ink-muted);">HALL OF FAME (${displayList.length} players)</span>
+        <span style="font-size:13.5px; font-weight:700; color:var(--ink-muted);">HALL OF FAME (${displayList.length} players)</span>
         <div style="display:flex; gap:4px;">
-          <button class="px-btn ${hofSort === 'rating' ? 'btn-gold' : ''}" style="font-size:9.5px; padding:3px 6px;" onclick="setHofSort('rating')">SORT: ELO</button>
-          <button class="px-btn ${hofSort === 'power' ? 'btn-gold' : ''}" style="font-size:9.5px; padding:3px 6px;" onclick="setHofSort('power')">SORT: POWER</button>
+          <button class="px-btn ${hofSort === 'rating' ? 'btn-gold' : ''}" style="font-size:12.5px; padding:3px 6px;" onclick="setHofSort('rating')">SORT: ELO</button>
+          <button class="px-btn ${hofSort === 'power' ? 'btn-gold' : ''}" style="font-size:12.5px; padding:3px 6px;" onclick="setHofSort('power')">SORT: POWER</button>
         </div>
       </div>
       <div style="display:flex; flex-direction:column; gap:6px;">
@@ -218,18 +218,18 @@ export function renderPvpScreen(): void {
               </div>
               <div style="flex:1; min-width:0;">
                 <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                  <span style="font-size:11.5px; font-weight:700; color:var(--ink);">${p.name}</span>
+                  <span style="font-size:15px; font-weight:700; color:var(--ink);">${p.name}</span>
                   ${isMe ? '<span class="pvp-tag-me">YOU</span>' : p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}
                 </div>
-                <div style="font-size:9.5px; color:var(--ink-muted);">LV.${p.level} ${cls.en} • POWER ${p.powerScore} • ★${p.starsTotal}</div>
-                <div style="font-size:10px; font-weight:700; color:var(--gold-d);">🏆 ELO ${p.rating} <span style="color:var(--ink-muted); font-weight:600;">(${p.wins}W-${p.losses}L)</span></div>
+                <div style="font-size:12.5px; color:var(--ink-muted);">LV.${p.level} ${cls.en} • POWER ${p.powerScore} • ★${p.starsTotal}</div>
+                <div style="font-size:13px; font-weight:700; color:var(--gold-d);">🏆 ELO ${p.rating} <span style="color:var(--ink-muted); font-weight:600;">(${p.wins}W-${p.losses}L)</span></div>
               </div>
               ${
                 isMe
-                  ? `<span style="font-size:10px; font-weight:700; color:var(--sage-d); padding:0 4px;">RANK ${rank}</span>`
-                  : `<button class="px-btn btn-berry" style="font-size:10px; padding:5px 8px; flex-direction:column; gap:1px;" onclick="challengePvpById('${p.id}')">
+                  ? `<span style="font-size:13px; font-weight:700; color:var(--sage-d); padding:0 4px;">RANK ${rank}</span>`
+                  : `<button class="px-btn btn-berry" style="font-size:13px; padding:5px 8px; flex-direction:column; gap:1px;" onclick="challengePvpById('${p.id}')">
                       <span>⚔️ CHALLENGE</span>
-                      <span style="font-size:8.5px; opacity:0.9;">+${winGain} ELO</span>
+                      <span style="font-size:11px; opacity:0.9;">+${winGain} ELO</span>
                     </button>`
               }
             </div>`;
@@ -242,7 +242,7 @@ export function renderPvpScreen(): void {
     const tierLabels = ['🟢 Similar rival', '🟡 Close match', '🔴 Elite challenger'];
 
     body.innerHTML = `
-      <div class="px-inset" style="padding:7px 9px; font-size:10.5px; line-height:1.45; margin-bottom:8px;">
+      <div class="px-inset" style="padding:7px 9px; font-size:13.5px; line-height:1.45; margin-bottom:8px;">
         <b>⚔️ Online PvP (Fair Deck AI):</b> Rivals use the <b>real skills of the 5 units in their owner\'s deck</b> to simulate blast combos + send nuisance blocks to your board! Win to earn <b>ELO + coins + gems</b>
       </div>
       <div style="display:flex; flex-direction:column; gap:8px;">
@@ -258,7 +258,7 @@ export function renderPvpScreen(): void {
               .map(uid => getUnitById(uid).name)
               .join(' • ');
             return `<div class="px-panel" style="padding:8px; display:flex; flex-direction:column; gap:6px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; font-weight:700;">
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:700;">
                 <span>${tierLabels[idx] || '⚔️ Rival'}</span>
                 <span style="color:var(--gold-d);">🏆 ELO ${p.rating}</span>
               </div>
@@ -267,13 +267,13 @@ export function renderPvpScreen(): void {
                   <canvas id="${cid}" class="px sp-24-2x" width="24" height="24"></canvas>
                 </div>
                 <div style="flex:1; min-width:0;">
-                  <div style="font-size:12.5px; font-weight:700;">${p.name} ${p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}</div>
-                  <div style="font-size:10px; color:var(--ink-muted);">LV.${p.level} ${cls.th} • POWER ${p.powerScore}</div>
-                  <div style="font-size:10px; font-weight:700; color:var(--sage-d);">WIN REWARD: +${winGain} ELO • +${rewardCoins}G${rewardGems ? ' • +1 gem' : ''}</div>
+                  <div style="font-size:16px; font-weight:700;">${p.name} ${p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}</div>
+                  <div style="font-size:13px; color:var(--ink-muted);">LV.${p.level} ${cls.th} • POWER ${p.powerScore}</div>
+                  <div style="font-size:13px; font-weight:700; color:var(--sage-d);">WIN REWARD: +${winGain} ELO • +${rewardCoins}G${rewardGems ? ' • +1 gem' : ''}</div>
                 </div>
               </div>
-              <div style="font-size:9px; color:var(--ink-muted); background:rgba(67,57,79,0.08); padding:3px 6px;">🎴 DECK: ${deckNames}</div>
-              <button class="px-btn btn-berry" style="width:100%; font-size:12px; padding:7px;" onclick="challengePvpById('${p.id}')">
+              <div style="font-size:11.5px; color:var(--ink-muted); background:rgba(67,57,79,0.08); padding:3px 6px;">🎴 DECK: ${deckNames}</div>
+              <button class="px-btn btn-berry" style="width:100%; font-size:15.5px; padding:7px;" onclick="challengePvpById('${p.id}')">
                 ⚔️ CHALLENGE ${p.name}!
               </button>
             </div>`;
@@ -296,38 +296,38 @@ export function renderPvpScreen(): void {
             <canvas id="pvpMyDefCanvas" class="px sp-24-3x" width="24" height="24"></canvas>
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="font-size:13px; font-weight:700;">${me.name} (LV.${me.level})</div>
-            <div style="font-size:10.5px; color:var(--berry-d); font-weight:700;">${cls.en} — ${cls.th}</div>
-            <div style="font-size:10px; color:var(--ink-muted);">HP ${me.stats.maxHp} • ATK ${me.stats.atk} • DEF ${me.stats.def} • SPD ${me.stats.spd}</div>
-            <div style="font-size:10.5px; font-weight:700; color:var(--gold-d); margin-top:2px;">TOTAL POWER: ${me.powerScore} • ELO ${me.rating}</div>
+            <div style="font-size:17px; font-weight:700;">${me.name} (LV.${me.level})</div>
+            <div style="font-size:13.5px; color:var(--berry-d); font-weight:700;">${cls.en} — ${cls.th}</div>
+            <div style="font-size:13px; color:var(--ink-muted);">HP ${me.stats.maxHp} • ATK ${me.stats.atk} • DEF ${me.stats.def} • SPD ${me.stats.spd}</div>
+            <div style="font-size:13.5px; font-weight:700; color:var(--gold-d); margin-top:2px;">TOTAL POWER: ${me.powerScore} • ELO ${me.rating}</div>
           </div>
         </div>
-        <div style="font-size:9.5px; color:var(--ink); background:rgba(67,57,79,0.08); padding:4px 6px;">🎴 <b>YOUR DEFENSE DECK:</b> ${myDeckNames}</div>
-        <div class="px-inset" style="padding:7px; font-size:10px; color:var(--ink-muted); line-height:1.45;">
+        <div style="font-size:12.5px; color:var(--ink); background:rgba(67,57,79,0.08); padding:4px 6px;">🎴 <b>YOUR DEFENSE DECK:</b> ${myDeckNames}</div>
+        <div class="px-inset" style="padding:7px; font-size:13px; color:var(--ink-muted); line-height:1.45;">
           After upgrading gear or units in camp, press the button below to update your defender so other players on the server can challenge it (it also updates automatically after every PvP match).
         </div>
-        <button class="px-btn btn-sage" style="width:100%; font-size:12px; padding:8px;" onclick="uploadMyPvpDefense()">
+        <button class="px-btn btn-sage" style="width:100%; font-size:15.5px; padding:8px;" onclick="uploadMyPvpDefense()">
           ☁️ UPLOAD DEFENDER TO SERVER
         </button>
       </div>
 
       <div class="px-panel" style="padding:9px; margin-top:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:11px; font-weight:700;">🔥 ONLINE SERVER SETUP (Firebase / Supabase)</span>
-          <button class="px-btn" style="font-size:9.5px; padding:3px 7px;" onclick="togglePvpServerConfig()">${showServerCfg ? 'HIDE' : 'SETUP'}</button>
+          <span style="font-size:14.5px; font-weight:700;">🔥 ONLINE SERVER SETUP (Firebase / Supabase)</span>
+          <button class="px-btn" style="font-size:12.5px; padding:3px 7px;" onclick="togglePvpServerConfig()">${showServerCfg ? 'HIDE' : 'SETUP'}</button>
         </div>
-        <div style="font-size:9.5px; color:var(--ink-muted); margin-top:3px;">
+        <div style="font-size:12.5px; color:var(--ink-muted); margin-top:3px;">
           STATUS: <b>${fb ? '🔥 Firebase (' + fb.dbUrl.replace('https://', '').slice(0, 26) + '...)' : cfg ? 'Supabase (' + cfg.url.replace('https://', '').slice(0, 24) + '...)' : 'Simulated server mode'}</b>
         </div>
         ${
           showServerCfg
             ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
-                <label style="font-size:9.5px; font-weight:700; color:var(--berry-d);">🔥 Firebase Realtime Database URL (recommended — just one field!)</label>
+                <label style="font-size:12.5px; font-weight:700; color:var(--berry-d);">🔥 Firebase Realtime Database URL (recommended — just one field!)</label>
                 <input id="pvpFirebaseUrl" class="px-input" placeholder="https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app" value="${fb?.dbUrl || ''}" />
-                <label style="font-size:9.5px; font-weight:700; color:var(--ink-muted); margin-top:2px;">or Supabase (if not using Firebase)</label>
+                <label style="font-size:12.5px; font-weight:700; color:var(--ink-muted); margin-top:2px;">or Supabase (if not using Firebase)</label>
                 <input id="pvpSupaUrl" class="px-input" placeholder="https://xxxxx.supabase.co" value="${cfg?.url || ''}" />
                 <input id="pvpSupaKey" class="px-input" placeholder="Supabase Anon Public Key" value="${cfg?.anonKey || ''}" />
-                <button class="px-btn btn-gold" style="width:100%; font-size:11px; padding:6px;" onclick="applyPvpServerConfig()">SAVE & SYNC SERVER</button>
+                <button class="px-btn btn-gold" style="width:100%; font-size:14.5px; padding:6px;" onclick="applyPvpServerConfig()">SAVE & SYNC SERVER</button>
               </div>`
             : ''
         }

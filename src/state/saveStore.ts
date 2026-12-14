@@ -172,6 +172,7 @@ export function loadSave(): void {
     if (raw) {
       const parsed = JSON.parse(raw);
       save = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SAVE)), parsed);
+      if (save.name === 'โนเอล') save.name = 'Noel';
     }
   } catch {
     // ignore storage errors

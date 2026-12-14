@@ -1,4 +1,4 @@
-import { politeEnd, type ClassId } from '../data/racesAndClasses';
+import type { ClassId } from '../data/racesAndClasses';
 import type { GuidedStep } from '../ui/guidedTutorial';
 
 export interface BossLoreInfo {
@@ -11,29 +11,29 @@ export interface BossLoreInfo {
  */
 export const BOSS_LORE: Record<number, BossLoreInfo> = {
   1: {
-    title: 'อดีตหัวหน้าพ่อครัวขนมปังของหมู่บ้าน',
+    title: 'The village\'s former head baker',
     backstory:
-      'เคยเป็นเชฟขนมปังขิงมือหนึ่งประจำเทศกาล ก่อนถูกมนตร์ดำของแครมปัสกลืนกินจนบ้าคลั่ง เขายึดโกดังเสบียงและปิดทางออกหมู่บ้านเรนเดียร์ทั้งหมด เราต้องโค่นเขาเพื่อเปิดเส้นทางและชิงเสบียงคืน!'
+      'Once the festival\'s finest gingerbread chef, he was consumed by Krampus\'s dark magic and driven mad. He seized the supply depot and sealed every exit from Reindeer Village. We must defeat him to open the road and take our supplies back!'
   },
   2: {
-    title: 'วิญญาณพายุหิมะโบราณแห่งทะเลสาบเหนือ',
+    title: 'Ancient blizzard spirit of the Northern Lake',
     backstory:
-      'ตุ๊กตาหิมะยักษ์ที่ตื่นขึ้นจากพายุคำสาปของแครมปัส มันแช่แข็งทะเลสาบจนชาวบ้านจับปลาไม่ได้ และเสกลมหนาวสโลว์แช่แข็งผู้บุกรุกทุกคนที่คิดจะข้ามไปหอคอยนัทแคร็กเกอร์!'
+      'A giant snowman awakened by Krampus\'s cursed storm. It froze the lake so villagers can\'t fish, and its freezing winds slow every intruder who tries to cross toward the Nutcracker Tower!'
   },
   3: {
-    title: 'แม่ทัพตุ๊กตาไม้ผู้ภักดีต่อคำสาป',
+    title: 'Wooden general loyal to the curse',
     backstory:
-      'อดีตนายทหารองครักษ์แห่งปราสาทของเล่น ถูกคำสาปเปลี่ยนให้เชื่อว่าเผ่ากวางเรนเดียร์คือศัตรู เขาบัญชากองทัพไขลานและสไลม์เกราะตั้งด่านขวางทางสู่ปราสาทเจ้าหญิงหิมะ!'
+      'A former royal guard of the Toy Castle, twisted by the curse into believing the reindeer tribe is the enemy. He commands wind-up troops and armored slimes who block the road to the Snow Princess\'s castle!'
   },
   4: {
-    title: 'เจ้าหญิงพันธมิตรผู้ถูกแช่แข็งหัวใจ',
+    title: 'Allied princess with a frozen heart',
     backstory:
-      'ครั้งหนึ่งนางเคยเป็นสหายของเผ่ากวางเรนเดียร์ แต่แครมปัสได้ฝังผลึกน้ำแข็งดำลงในมงกุฎของนาง ทำให้หัวใจเย็นชาและสร้างม่านกระจกปิดกั้นทางขึ้นยอดเขา ต้องทำลายคำสาปเพื่อช่วยนางให้ได้สติ!'
+      'She was once a friend of the reindeer tribe, but Krampus embedded a black ice crystal in her crown, chilling her heart and raising a glass curtain that blocks the mountain path. Break the curse to bring her back to her senses!'
   },
   5: {
-    title: 'จอมมารเหมันต์ผู้ขโมยแสงดาวคริสต์มาส',
+    title: 'Winter Demon Lord who stole the Christmas Star',
     backstory:
-      'ต้นตอของความมืดมิดทั้งหมด! แครมปัสชิง "ดวงดาวแห่งความอบอุ่น" ขึ้นไปบนยอดเขาเพื่อสาปดินแดนหิมะให้อยู่ในรัตติกาลนิรันดร์ ศึกตัดสินชะตาของทั้ง 5 ดินแดนอยู่ที่นี่แล้ว!'
+      'The source of all the darkness! Krampus snatched the "Star of Warmth" to the mountaintop to curse the snowlands with eternal night. The battle that decides the fate of all 5 realms is here!'
   }
 };
 
@@ -57,10 +57,10 @@ export function getPreBattleStory(
         id: 'zone_1',
         steps: [
           {
-            speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-            pointer: '❄️ บทที่ 1 — หมู่บ้านขนมปังขิง',
-            title: 'รอยเท้าของกองทัพขนมหวาน',
-            body: `<i>"${heroName}... กองลาดตระเวนขนมปังขิงของแครมปัสยึดทางออกหมู่บ้านไว้แล้ว ฝ่าพวกมันไปจนถึงขุนพลขนมปังขิงให้ได้!"</i>`,
+            speaker: '🦌 Reindeer Elder',
+            pointer: '❄️ Chapter 1 — Gingerbread Village',
+            title: 'Footprints of the Candy Army',
+            body: `<i>"${heroName}... Krampus's gingerbread patrols have seized the village exits. Fight through them all the way to the Gingerbread Marshal!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/npcs/cabin.png',
             activeSide: 'right'
@@ -73,19 +73,19 @@ export function getPreBattleStory(
         replayable: true,
         steps: [
           {
-            speaker: '🍪 ขุนพลขนมปังขิง',
-            pointer: '👑 เผชิญหน้าบอสเขต 1 (1/2)',
-            title: 'ขุนพลขนมปังขิงขวางทาง!',
-            body: `<i>"ฮ่าๆๆ! แค่กวางน้อยตัวเดียวกล้ามาทวงเสบียงคืนงั้นรึ? ขนมปังของข้าอบด้วยไฟแค้นของท่านแครมปัส!"</i>`,
+            speaker: '🍪 Gingerbread Marshal',
+            pointer: '👑 Zone 1 Boss Showdown (1/2)',
+            title: 'The Gingerbread Marshal blocks the way!',
+            body: `<i>"Hahaha! One little reindeer dares to take back the supplies? My bread was baked in the fires of Lord Krampus's wrath!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_1_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '⚔️ เตรียมพร้อมสู้ศึก (2/2)',
-            title: 'ปลดปล่อยหมู่บ้านขนมปังขิง!',
-            body: `<i>"ได้สติสักทีเถอะหัวหน้าเชฟ! ถ้าคุยกันดีๆ ไม่รู้เรื่อง ข้าจะทุบเกราะไอซิ่งของเจ้าให้แตกเดี๋ยวนี้แหละ!"</i>`,
+            pointer: '⚔️ Ready for battle (2/2)',
+            title: 'Free the Gingerbread Village!',
+            body: `<i>"Come to your senses, Chef! If words won't work, I'll smash your icing armor to bits right now!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_1_stand.png',
             activeSide: 'left'
@@ -97,10 +97,10 @@ export function getPreBattleStory(
         id: 'zone_2',
         steps: [
           {
-            speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-            pointer: '❄️ บทที่ 2 — ลานหิมะเยือกแข็ง',
-            title: 'พายุหิมะแห่งแดนเหนือ',
-            body: `<i>"เยี่ยมมาก ${heroName}! แต่พ้นหมู่บ้านไปแล้วศัตรูจะโหดและอึดขึ้นมาก อย่าลืมแวะอัปเลเวลยูนิตที่โรงตีเหล็กและพกโกโก้อุ่นจากร้านค้าติดตัวด้วยนะ!"</i>`,
+            speaker: '🦌 Reindeer Elder',
+            pointer: '❄️ Chapter 2 — Frozen Snowfield',
+            title: 'Blizzard of the North',
+            body: `<i>"Well done, ${heroName}! But beyond the village the enemies get far tougher. Stop by the Forge to level up your units and carry some warm cocoa from the shop!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/npcs/cabin.png',
             activeSide: 'right'
@@ -113,19 +113,19 @@ export function getPreBattleStory(
         replayable: true,
         steps: [
           {
-            speaker: '⛄ ราชาตุ๊กตาหิมะ',
-            pointer: '👑 เผชิญหน้าบอสเขต 2 (1/2)',
-            title: 'ราชาตุ๊กตาหิมะตื่นขึ้น!',
-            body: `<i>"ผู้บุกรุกลานหิมะเยือกแข็ง... ภายใต้พายุหิมะของข้า ขาของเจ้าจะแข็งจนก้าวไม่ออก!"</i>`,
+            speaker: '⛄ Snowman King',
+            pointer: '👑 Zone 2 Boss Showdown (1/2)',
+            title: 'The Snowman King awakens!',
+            body: `<i>"Intruder in the frozen snowfield... in my blizzard your legs will freeze solid!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_2_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '⚔️ เตรียมพร้อมสู้ศึก (2/2)',
-            title: 'ฝ่าพายุหิมะเยือกแข็ง!',
-            body: `<i>"ความหนาวแค่นี้หยุดเลือดนักรบเรนเดียร์ไม่ได้หรอก! เตรียมรับคอมโบระเบิดน้ำแข็งของข้าได้เลย!"</i>`,
+            pointer: '⚔️ Ready for battle (2/2)',
+            title: 'Through the freezing storm!',
+            body: `<i>"A little cold can't stop a reindeer warrior's blood! Brace for my ice-burst combo!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_2_stand.png',
             activeSide: 'left'
@@ -137,10 +137,10 @@ export function getPreBattleStory(
         id: 'zone_3',
         steps: [
           {
-            speaker: '🔨 ช่างตีเหล็กเหมันต์',
-            pointer: '🏰 บทที่ 3 — หอคอยนัทแคร็กเกอร์',
-            title: 'ป้อมปราการกองทัพของเล่น',
-            body: `<i>"ระวังตัวด้วย ${heroName}! ในหอคอยนี้มีทั้งสไลม์เกราะ 2 ชั้นและโซ่คำสาป — แวะมาตีอาวุธระดับแรร์ที่ร้านฉันก่อนลุยบอสจะช่วยได้เยอะเลย!"</i>`,
+            speaker: '🔨 Winter Blacksmith',
+            pointer: '🏰 Chapter 3 — Nutcracker Tower',
+            title: 'Fortress of the Toy Army',
+            body: `<i>"Careful, ${heroName}! This tower has double-armored slimes and cursed chains — forge some rare gear at my shop before the boss fight and it'll help a lot!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/npcs/forge.png',
             activeSide: 'right'
@@ -153,19 +153,19 @@ export function getPreBattleStory(
         replayable: true,
         steps: [
           {
-            speaker: '💂 จอมพลนัทแคร็กเกอร์',
-            pointer: '👑 เผชิญหน้าบอสเขต 3 (1/2)',
-            title: 'เกียรติยศแห่งกระบี่ทอง',
-            body: `<i>"ฝ่ากองพันของข้ามาได้ถึงนี่ นับว่าไม่ธรรมดา! ในนามแห่งหอคอยนัทแคร็กเกอร์ ข้าจะไม่ยอมให้กบฏอย่างเจ้าผ่านไป!"</i>`,
+            speaker: '💂 Marshal Nutcracker',
+            pointer: '👑 Zone 3 Boss Showdown (1/2)',
+            title: 'Honor of the Golden Saber',
+            body: `<i>"To fight through my battalions and reach me — impressive! In the name of the Nutcracker Tower, I will not let a rebel like you pass!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_3_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '⚔️ เตรียมพร้อมสู้ศึก (2/2)',
-            title: 'พิสูจน์ศักดิ์ศรีนักรบ!',
-            body: `<i>"ท่านถูกคำสาปของแครมปัสหลอกอยู่! เข้ามาเลยจอมพล ข้าจะใช้พลังทั้งหมดปลุกท่านให้ตื่นเอง!"</i>`,
+            pointer: '⚔️ Ready for battle (2/2)',
+            title: 'Prove your warrior\'s pride!',
+            body: `<i>"Krampus's curse is deceiving you! Come, Marshal — I'll use all my strength to wake you up!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_3_stand.png',
             activeSide: 'left'
@@ -177,10 +177,10 @@ export function getPreBattleStory(
         id: 'zone_4',
         steps: [
           {
-            speaker: '🍷 บาร์เทนเดอร์เรนเดียร์',
-            pointer: '💎 บทที่ 4 — ปราสาทเจ้าหญิงหิมะ',
-            title: 'โถงกระจกแห่งแสงจันทร์',
-            body: `<i>"เจ้ามาถึงปราสาทเจ้าหญิงหิมะแล้ว ${heroName}... นางเคยเป็นพันธมิตรของเผ่ากวาง ก่อนถูกแครมปัสแช่แข็งหัวใจ ช่วยปลดปล่อยนางด้วยนะ!"</i>`,
+            speaker: '🍷 Reindeer Bartender',
+            pointer: '💎 Chapter 4 — Snow Princess Castle',
+            title: 'Hall of Moonlit Mirrors',
+            body: `<i>"You've reached the Snow Princess's castle, ${heroName}... She was once an ally of the reindeer tribe before Krampus froze her heart. Please set her free!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/npcs/tavern.png',
             activeSide: 'right'
@@ -193,19 +193,19 @@ export function getPreBattleStory(
         replayable: true,
         steps: [
           {
-            speaker: '❄️ ราชินีหิมะเยือกแข็ง',
-            pointer: '👑 เผชิญหน้าบอสเขต 4 (1/2)',
-            title: 'หอกผลึกแห่งความโดดเดี่ยว',
-            body: `<i>"ความอบอุ่นเป็นเพียงภาพลวงตา... เจ้ากล้าก้าวเท้าเข้ามาในโถงกระจกของข้า จงกลายเป็นผลึกน้ำแข็งชั่วนิรันดร์เถอะ!"</i>`,
+            speaker: '❄️ Frost Queen',
+            pointer: '👑 Zone 4 Boss Showdown (1/2)',
+            title: 'Crystal Spear of Solitude',
+            body: `<i>"Warmth is only an illusion... you dare step into my hall of mirrors? Become ice crystal for all eternity!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_4_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '⚔️ เตรียมพร้อมสู้ศึก (2/2)',
-            title: 'ทำลายมงกุฎคำสาป!',
-            body: `<i>"มงกุฎนั่นกำลังกลืนกินหัวใจของท่านอยู่! ข้าจะทุบผลึกคำสาปนั่นให้แตกแล้วพาท่านกลับมาให้ได้!"</i>`,
+            pointer: '⚔️ Ready for battle (2/2)',
+            title: 'Break the cursed crown!',
+            body: `<i>"That crown is devouring your heart! I'll shatter the cursed crystal and bring you back!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_4_stand.png',
             activeSide: 'left'
@@ -217,10 +217,10 @@ export function getPreBattleStory(
         id: 'zone_5',
         steps: [
           {
-            speaker: '❄️ ราชินีหิมะเยือกแข็ง (ได้สติ)',
-            pointer: '🔥 บทสุดท้าย — ยอดเขาแครมปัส',
-            title: 'เส้นทางสู่บัลลังก์จอมมาร',
-            body: `<i>"ขอบคุณที่ปลดคำสาปให้ข้า ${heroName}... เบื้องหน้าคือยอดเขาแครมปัส ศัตรูที่นี่แข็งแกร่งที่สุด เตรียมตัวให้พร้อมที่สุดแล้วนำแสงดาวคืนมา!"</i>`,
+            speaker: '❄️ Frost Queen (Freed)',
+            pointer: '🔥 Final Chapter — Krampus Peak',
+            title: 'The Road to the Demon Throne',
+            body: `<i>"Thank you for lifting my curse, ${heroName}... Ahead lies Krampus Peak, home of the strongest foes. Prepare yourself fully, and bring back the starlight!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_4_stand.png',
             activeSide: 'right'
@@ -233,19 +233,19 @@ export function getPreBattleStory(
         replayable: true,
         steps: [
           {
-            speaker: '😈 จอมมารแครมปัส',
-            pointer: '👑 ศึกตัดสินสุดท้าย — ด่าน 15 (1/2)',
-            title: 'บัลลังก์แห่งพายุเหมันต์!',
-            body: `<i>"ในที่สุดก็ปีนขึ้นมาถึงยอดเขาจนได้นะ นักรบกวางเรนเดียร์! คืนคริสต์มาสนี้จะไม่มีเสียงหัวเราะอีกต่อไป จงรับของขวัญแห่งความหนาวเหน็บจากค้อนของข้า!"</i>`,
+            speaker: '😈 Demon Lord Krampus',
+            pointer: '👑 Final Showdown — Stage 15 (1/2)',
+            title: 'Throne of the Winter Storm!',
+            body: `<i>"So you finally climbed all the way up, reindeer warrior! There will be no more laughter this Christmas Eve. Receive the gift of bitter cold from my hammer!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_5_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '⚔️ ศึกชี้ชะตา (2/2)',
-            title: 'เพื่อหมู่บ้านและคืนคริสต์มาส!',
-            body: `<i>"ความมืดของเจ้าจบลงตรงนี้แหละแครมปัส! ด้วยพลังของพ้องเพื่อนเผ่ากวางทั้งหมด ข้าจะชิงแสงดาวคริสต์มาสกลับคืนมา!"</i>`,
+            pointer: '⚔️ The Deciding Battle (2/2)',
+            title: 'For the village and for Christmas!',
+            body: `<i>"Your darkness ends here, Krampus! With the strength of my whole reindeer tribe, I'll take back the Christmas Star!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_5_stand.png',
             activeSide: 'left'
@@ -273,9 +273,9 @@ export function getPvpPreBattleStory(
   return [
     {
       speaker: `⚔️ ${rivalName} (ELO ${rivalRating})`,
-      pointer: '🏆 ท้าดวล PvP Arena (1/2)',
-      title: 'คู่ปรับรับคำท้าแล้ว!',
-      body: `<i>"เด็ค 5 ยูนิตของข้าพร้อมแล้ว ${heroName}! มาดูกันว่าใครจะเป็นยอดนักรบแห่งลานประลองเหมันต์!"</i>`,
+      pointer: '🏆 PvP Arena Challenge (1/2)',
+      title: 'Your rival accepts the challenge!',
+      body: `<i>"My 5-unit deck is ready, ${heroName}! Let's see who is the champion of the Winter Arena!"</i>`,
       leftArt: heroArt,
       rightArt: rivalArt,
       activeSide: 'right',
@@ -283,9 +283,9 @@ export function getPvpPreBattleStory(
     },
     {
       speaker: `🦌 ${heroName}`,
-      pointer: '🔥 พร้อมประลองฝีมือ! (2/2)',
-      title: 'จัดเต็มได้เลย!',
-      body: `<i>"ได้เลย ${rivalName}! ระวังคอมโบระเบิดบล็อกของข้าให้ดีล่ะ!"</i>`,
+      pointer: '🔥 Ready to duel! (2/2)',
+      title: 'Bring it on!',
+      body: `<i>"You're on, ${rivalName}! Watch out for my block-burst combos!"</i>`,
       leftArt: heroArt,
       rightArt: rivalArt,
       activeSide: 'left',
@@ -310,19 +310,19 @@ export function getPostBattleStory(
         id: 'post_boss_3_v2',
         steps: [
           {
-            speaker: '🍪 ขุนพลขนมปังขิง (ได้สติ)',
-            pointer: '🎉 หลังจบศึกเขต 1 (1/2)',
-            title: 'คำสาปไอซิ่งสลายไปแล้ว!',
-            body: `<i>"อุ๊ย... หัวข้าโล่งขึ้นเยอะเลย! ขอบใจนะ ${heroName} ที่ช่วยอัดข้าจนได้สติ เอาเสบียงกับสมบัติพวกนี้กลับไปพัฒนาแคมป์ได้เลย ทางไปลานหิมะเหนือเปิดแล้ว!"</i>`,
+            speaker: '🍪 Gingerbread Marshal (Freed)',
+            pointer: '🎉 After Zone 1 (1/2)',
+            title: 'The icing curse is broken!',
+            body: `<i>"Oh... my head feels so much clearer! Thanks, ${heroName}, for knocking some sense into me. Take these supplies and treasures back to upgrade your camp — the road to the Northern Snowfield is open!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_1_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '✨ ภารกิจเขต 1 สำเร็จ! (2/2)',
-            title: 'พักฟื้นแล้วมุ่งหน้าต่อ!',
-            body: `<i>"ดีใจที่ได้สติกลับมา${politeEnd(classId)}หัวหน้าเชฟ! ฝากดูแลหมู่บ้านด้วยนะ ข้าจะรีบมุ่งหน้าไปลานหิมะเหนือต่อทันที!"</i>`,
+            pointer: '✨ Zone 1 Complete! (2/2)',
+            title: 'Rest up, then push on!',
+            body: `<i>"Glad you're yourself again, Chef! Take care of the village — I'm heading straight to the Northern Snowfield!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_1_stand.png',
             activeSide: 'left'
@@ -334,19 +334,19 @@ export function getPostBattleStory(
         id: 'post_boss_6_v2',
         steps: [
           {
-            speaker: '⛄ ราชาตุ๊กตาหิมะ (สงบลง)',
-            pointer: '🎉 หลังจบศึกเขต 2 (1/2)',
-            title: 'พายุหิมะหยุดพัดแล้ว!',
-            body: `<i>"โฮ่... พลังของเจ้าอบอุ่นจนละลายคำสาปในใจข้าได้จริง... จงมุ่งหน้าสู่หอคอยนัทแคร็กเกอร์เถิด ${heroName} แม่ทัพของเล่นกำลังรอท้าทายเจ้าอยู่!"</i>`,
+            speaker: '⛄ Snowman King (Calmed)',
+            pointer: '🎉 After Zone 2 (1/2)',
+            title: 'The blizzard has stopped!',
+            body: `<i>"Ho... your power was warm enough to melt the curse in my heart... Head for the Nutcracker Tower, ${heroName}. The toy general awaits your challenge!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_2_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '✨ ภารกิจเขต 2 สำเร็จ! (2/2)',
-            title: 'สู่หอคอยนัทแคร็กเกอร์!',
-            body: `<i>"ขอบคุณท่านราชาตุ๊กตาหิมะ! ข้าจะไปปลุกแม่ทัพของเล่นให้ได้สติเหมือนกัน!"</i>`,
+            pointer: '✨ Zone 2 Complete! (2/2)',
+            title: 'To the Nutcracker Tower!',
+            body: `<i>"Thank you, Snowman King! I'll go wake the toy general up too!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_2_stand.png',
             activeSide: 'left'
@@ -358,19 +358,19 @@ export function getPostBattleStory(
         id: 'post_boss_9_v2',
         steps: [
           {
-            speaker: '💂 จอมพลนัทแคร็กเกอร์ (คำนับ)',
-            pointer: '🎉 หลังจบศึกเขต 3 (1/2)',
-            title: 'เกียรติยศกลับคืนสู่หอคอย!',
-            body: `<i>"ฝีมือและจิตใจของเจ้าน่านับถือยิ่งนัก ${heroName}! ข้าจะให้กองทหารช่วยคุ้มกันหมู่บ้านเรนเดียร์ไว้ให้ ส่วนเจ้าจงรีบไปช่วยราชินีหิมะที่ปราสาทผลึกเถิด!"</i>`,
+            speaker: '💂 Marshal Nutcracker (Bowing)',
+            pointer: '🎉 After Zone 3 (1/2)',
+            title: 'Honor returns to the Tower!',
+            body: `<i>"Your skill and spirit are truly admirable, ${heroName}! My troops will guard Reindeer Village. Now hurry to the crystal castle and save the Frost Queen!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_3_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '✨ ภารกิจเขต 3 สำเร็จ! (2/2)',
-            title: 'มุ่งหน้าสู่ปราสาทเจ้าหญิงหิมะ!',
-            body: `<i>"ฝากหมู่บ้านไว้กับท่านด้วยนะท่านจอมพล ข้าจะรีบไปช่วยราชินีหิมะเดี๋ยวนี้!"</i>`,
+            pointer: '✨ Zone 3 Complete! (2/2)',
+            title: 'Onward to the Snow Princess Castle!',
+            body: `<i>"I leave the village in your hands, Marshal. I'm off to rescue the Frost Queen now!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_3_stand.png',
             activeSide: 'left'
@@ -382,19 +382,19 @@ export function getPostBattleStory(
         id: 'post_boss_12_v2',
         steps: [
           {
-            speaker: '❄️ ราชินีหิมะเยือกแข็ง (หลุดพ้นคำสาป)',
-            pointer: '🎉 หลังจบศึกเขต 4 (1/2)',
-            title: 'น้ำแข็งในหัวใจละลายแล้ว!',
-            body: `<i>"มงกุฎคำสาปแตกแล้ว... ขอบคุณมากนะ ${heroName} ข้าขอเปิดสะพานน้ำแข็งสู่ยอดเขาแครมปัสให้เจ้า... ฝากหยุดจอมมารด้วยนะ!"</i>`,
+            speaker: '❄️ Frost Queen (Curse Lifted)',
+            pointer: '🎉 After Zone 4 (1/2)',
+            title: 'The ice in her heart has melted!',
+            body: `<i>"The cursed crown is shattered... thank you, ${heroName}. I'll open the ice bridge to Krampus Peak for you... please stop the Demon Lord!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_4_stand.png',
             activeSide: 'right'
           },
           {
             speaker: `🦌 ${heroName}`,
-            pointer: '🔥 เปิดเส้นทางสู่ยอดเขาแครมปัส! (2/2)',
-            title: 'ศึกสุดท้ายกำลังรออยู่!',
-            body: `<i>"พักผ่อนเถอะ${politeEnd(classId)}องค์ราชินี! ที่เหลือปล่อยให้เป็นหน้าที่ของข้ากับเผ่าเรนเดียร์เอง!"</i>`,
+            pointer: '🔥 The road to Krampus Peak opens! (2/2)',
+            title: 'The final battle awaits!',
+            body: `<i>"Rest now, Your Majesty! Leave the rest to me and the reindeer tribe!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_4_stand.png',
             activeSide: 'left'
@@ -416,28 +416,28 @@ export function getEndingStory(
   const heroArt = heroStandArt(classId);
   return [
     {
-      speaker: '😈 จอมมารแครมปัส',
-      pointer: '✨ บทส่งท้าย (1/3)',
-      title: 'พายุเหมันต์สลายลงแล้ว!',
-      body: `<i>"อึก... พลังแห่งสายสัมพันธ์ของเผ่ากวางเรนเดียร์แข็งแกร่งถึงเพียงนี้เชียวรึ... คืนคริสต์มาสนี้ ข้ายอมแพ้ให้เจ้าแล้ว ${heroName}..."</i>`,
+      speaker: '😈 Demon Lord Krampus',
+      pointer: '✨ Epilogue (1/3)',
+      title: 'The winter storm has faded!',
+      body: `<i>"Ugh... the bonds of the reindeer tribe are this strong...? This Christmas Eve, I yield to you, ${heroName}..."</i>`,
       leftArt: heroArt,
       rightArt: './assets/bosses/boss_5_stand.png',
       activeSide: 'right'
     },
     {
-      speaker: '🦌 ผู้เฒ่าเรนเดียร์ & ชาวหมู่บ้าน',
-      pointer: '🎄 ฉากจบแห่งความอบอุ่น (2/3)',
-      title: 'แสงดาวคริสต์มาสส่องสว่างอีกครั้ง!',
-      body: `เมื่อจอมมารแครมปัสพ่ายแพ้ พายุหิมะมืดมิดก็จางหายไป แสงออโรร่าพาสเทลกลับมาส่องสว่างเหนือหมู่บ้านเรนเดียร์ เสียงระฆังและกลิ่นโกโก้อุ่นอบอวลไปทั่วทั้ง 5 ดินแดน!`,
+      speaker: '🦌 Reindeer Elder & Villagers',
+      pointer: '🎄 A Warm Ending (2/3)',
+      title: 'The Christmas Star shines once more!',
+      body: `With Krampus defeated, the dark blizzard fades away. Pastel auroras light up the sky above Reindeer Village once more, and the sound of bells and the smell of warm cocoa fill all 5 realms!`,
       leftArt: heroArt,
       rightArt: './assets/npcs/cabin.png',
       activeSide: 'both'
     },
     {
       speaker: '🏆 XMAS MERGE RPG — THE END',
-      pointer: '🌟 บันทึกเกียรติยศผู้กอบกู้ (3/3)',
-      title: `ขอแสดงความยินดี ท่านผู้กล้า ${heroName}!`,
-      body: `<b>• ระดับฮีโร่:</b> LV.${level}<br><b>• ดาวสะสมทั้งหมด:</b> ${totalStars} / 45 ★<br><b>• ชัยชนะรวม:</b> ${wins} ครั้ง<br><br>ขอบคุณที่ร่วมผจญภัย! คุณยังสามารถกลับแคมป์ไปเก็บดาวให้ครบ 45 ดวง อัปเกรดยูนิต และท้าดวล PvP ออนไลน์ต่อได้เสมอ ❤️`,
+      pointer: '🌟 Hall of Fame (3/3)',
+      title: `Congratulations, brave ${heroName}!`,
+      body: `<b>• Hero level:</b> LV.${level}<br><b>• Total stars:</b> ${totalStars} / 45 ★<br><b>• Total wins:</b> ${wins}<br><br>Thanks for playing! You can always return to camp to collect all 45 stars, upgrade your units, and keep dueling online in PvP ❤️`,
       leftArt: heroArt,
       activeSide: 'left'
     }

@@ -925,7 +925,7 @@ export function handleWin(sObj: StageDef): void {
     winRewards.innerHTML = `
       ${eloRow}
       <div class="win-summary-row"><span>⏱️ TIME: <b>${timeTxt}</b></span><span>💥 COMBOS: <b>${combosDone}</b> • ❤️ <b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></span></div>
-      ${!isPvp ? `<div style="font-size:9.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage on the world map'}</div>` : ''}
+      ${!isPvp ? `<div style="font-size:12.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage on the world map'}</div>` : ''}
       <div class="win-summary-row"><span>💰 COIN REWARD</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(Gate LV.${gateLv})` : ''}</b></div>
       <div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${sObj.gems} gems</b></div>
       <div class="win-summary-row"><span>✨ EXPERIENCE (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
@@ -1081,7 +1081,7 @@ export function handleLose(reason: string): void {
       loseReason.innerHTML = `
         <div style="color:var(--berry-d); margin-bottom:4px;">${reason}</div>
         ${buildLoseCoachTip()}
-        <div style="margin-top:6px; font-size:10.5px; color:var(--ink-muted); line-height:1.45; text-align:left;">
+        <div style="margin-top:6px; font-size:13.5px; color:var(--ink-muted); line-height:1.45; text-align:left;">
           <b>Next steps:</b> return to camp to <b>forge weapons / upgrade units</b> or <b>buy cocoa / aegis buffs</b>, then challenge again (HP fully restored)
         </div>
       `;
