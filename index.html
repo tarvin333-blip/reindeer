@@ -50,6 +50,7 @@
             <span>REPLAY INTRO</span>
           </button>
         </div>
+        <button class="px-btn btn-frost" style="font-size:14.3px; padding:6px 8px;" onclick="openCloudModal()">☁️ CLOUD SAVE (RECOVERY CODE)</button>
         <button id="titleAdultBtn" class="px-btn" style="font-size:14.3px; padding:6px 8px;" onclick="toggleAdultMode()">
           🛡️ 18+ MODE: OFF (SAFE)
         </button>
@@ -529,6 +530,25 @@
           <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="closeVisitorModal()">✕ CLOSE</button>
         </div>
         <div id="visitorModalBody" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+
+    <!-- CLOUD SAVE (RECOVERY CODE) -->
+    <div id="cloudModal" class="modal-bg" style="z-index:60;" onclick="if(event.target===this) closeCloudModal()">
+      <div class="px-panel modal-box" style="max-width:344px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:17px; font-weight:700; color:var(--sage-d);">☁️ CLOUD SAVE</span>
+          <button class="px-btn" style="font-size:15px; padding:3px 7px;" onclick="closeCloudModal()">✕ CLOSE</button>
+        </div>
+        <div class="px-inset" style="padding:10px; text-align:center;">
+          <div style="font-size:14px; color:var(--ink-muted);">YOUR RECOVERY CODE</div>
+          <div id="cloudCode" style="font-size:30px; letter-spacing:4px; font-weight:700; user-select:text;">—</div>
+        </div>
+        <button class="px-btn btn-gold" style="width:100%;" onclick="cloudBackupClick()">⬆ BACK UP NOW</button>
+        <div style="font-size:15px; font-weight:700; margin-top:4px;">Restore on another device</div>
+        <input id="cloudInput" maxlength="12" placeholder="ENTER 8-CHARACTER CODE" autocapitalize="characters" autocomplete="off" style="width:100%; padding:8px; font-family:inherit; font-size:20px; letter-spacing:3px; text-align:center; text-transform:uppercase; border:3px solid var(--ink); background:var(--cream); user-select:text;">
+        <button class="px-btn btn-sage" style="width:100%;" onclick="cloudRestoreClick()">⬇ RESTORE</button>
+        <div id="cloudMsg" style="font-size:14.5px; text-align:center; min-height:20px;"></div>
       </div>
     </div>
 
