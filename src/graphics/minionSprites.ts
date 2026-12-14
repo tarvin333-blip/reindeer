@@ -34,9 +34,12 @@ export function drawMinion24(c: CanvasRenderingContext2D, type: MinionType, abSt
       px(c, 6, 9 + squish, j, 13, 11 - squish);
       px(c, 8, 7 + squish, j, 9, 3);
       px(c, 9, 8 + squish, jL, 4, 3); px(c, 7, 11 + squish, jL, 2, 2);
-      px(c, 9, 13, eye, 2, 2); px(c, 15, 13, eye, 2, 2);
-      px(c, 10, 13, '#f2ede4', 1, 1); px(c, 16, 13, '#f2ede4', 1, 1);
-      px(c, 12, 16, jD, 3, 1); // mouth
+      // face turned toward the hero (left side of the stage)
+      px(c, 6, 13, eye, 2, 2); px(c, 11, 13, eye, 2, 2);
+      px(c, 6, 13, '#f2ede4', 1, 1); px(c, 11, 13, '#f2ede4', 1, 1);
+      px(c, 8, 16, jD, 3, 1); // mouth
+      px(c, 4, 15, jD, 1, 2); // cheek bulge toward the hero
+      px(c, 15, 9 + squish, jL, 3, 2); // back-side highlight
       if (abStage < 1) { px(c, 13, 18, '#dfb96e', 3, 2); px(c, 12, 18, '#7ea890', 1, 2); px(c, 16, 18, '#7ea890', 1, 2); } // candy core
       // drips
       px(c, 6, 20, jD, 2, 1); px(c, 17, 20, jD, 2, 1);
