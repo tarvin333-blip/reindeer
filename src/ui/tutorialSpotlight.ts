@@ -27,7 +27,7 @@ function ensureElements(): HTMLDivElement {
     ringEl = document.createElement('div');
     ringEl.id = 'tutSpotlightRing';
     ringEl.className = 'tut-spotlight-ring';
-    ringEl.innerHTML = '<div class="tut-spotlight-label">👆 กดตรงนี้!</div>';
+    ringEl.innerHTML = '<div class="tut-spotlight-label">👆 TAP HERE!</div>';
     document.body.appendChild(ringEl);
   }
   return ringEl;
@@ -82,7 +82,7 @@ function positionRing(): void {
       shades[3].style.cssText = `left:${right}px;top:${t}px;width:${Math.max(0, vw - right)}px;height:${Math.max(0, bottom - t)}px;`;
     }
 
-    // Place "👆 กดตรงนี้!" pill below if target is near the top, and keep within left/right edges
+    // Place "👆 TAP HERE!" pill below if target is near the top, and keep within left/right edges
     const label = ringEl.firstElementChild as HTMLElement | null;
     if (label) {
       const placeBelow = r.top < 64;
@@ -114,7 +114,7 @@ export function setTutorialSpotlight(target: HTMLElement | string | null, opts?:
   const ring = ensureElements();
   const label = ring.firstElementChild as HTMLElement | null;
   if (label) {
-    label.textContent = opts?.label ?? '👆 กดตรงนี้!';
+    label.textContent = opts?.label ?? '👆 TAP HERE!';
   }
 
   if (opts?.scroll !== false) {

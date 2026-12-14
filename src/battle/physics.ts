@@ -1519,7 +1519,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       ctx.fillStyle = swapPop > 0.25 ? '#fff3c4' : '#f2cf72';
       ctx.fillRect(Math.round(lx - 6), Math.round(ly - 5), 12, 10);
       ctx.fillStyle = '#43394f';
-      ctx.font = 'bold 9px monospace';
+      ctx.font = '14px "Jersey 15", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('⇄', lx, ly + 0.5);
@@ -1616,7 +1616,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     ctx.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz);
   }
   for (const ct of phys.canvasTexts) {
-    ctx.font = `700 ${ct.size ?? 11}px "Press Start 2P", monospace`;
+    ctx.font = `${Math.round((ct.size ?? 11) * 1.5)}px "Jersey 15", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#43394f';

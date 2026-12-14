@@ -70,16 +70,16 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
   const line =
     stage >= 3
       ? who === 'boss'
-        ? 'อ๊ากก! เกราะแตกหมดไม่เหลือแล้ว!! (SECRET STAGE 4!)'
-        : 'ทะลุขีดจำกัด!! เกราะแตกทั้งหมดแล้ว!! (SECRET STAGE 4!)'
+        ? 'Aaagh! My armor is completely gone!! (SECRET STAGE 4!)'
+        : 'Beyond my limits!! All armor shattered!! (SECRET STAGE 4!)'
       : lines[Math.min(lines.length - 1, stage)] || lines[0];
 
   const title =
     stage >= 3
       ? '★ SECRET OVERBREAK! (STAGE 4)'
       : stage === 2
-        ? 'ARMOR BREAK Lv.3 • เกราะล่างแตก!'
-        : 'ARMOR BREAK Lv.2 • เกราะบนแตก!';
+        ? 'ARMOR BREAK Lv.3 • Lower armor broken!'
+        : 'ARMOR BREAK Lv.2 • Upper armor broken!';
 
   if (isAdultMode()) {
     await playCutIn({
@@ -328,7 +328,7 @@ export async function runBossAction(): Promise<void> {
 
     SFX.unitCry(u.id);
     SFX.unitSkill(u.effectType);
-    showToast(`💥 ${opp.name} คอมโบ ${u.name} (LV.${uLv}) x${comboSz}!`);
+    showToast(`💥 ${opp.name} combos ${u.name} (LV.${uLv}) x${comboSz}!`);
 
     if (u.effectType === 'heal') {
       const hAmt = Math.round(battle.bossMaxHp * (0.045 + comboSz * 0.01));
@@ -476,7 +476,7 @@ export async function runBossAction(): Promise<void> {
   veil?.classList.remove('active');
 
   if (battle.playerHp <= 0) {
-    callbacks?.onLose('HP ของคุณหมดลงแล้ว!');
+    callbacks?.onLose('Your HP has run out!');
     return;
   }
 
@@ -515,7 +515,7 @@ export async function useClassSkill(): Promise<void> {
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
     setTimeout(() => spawnFloat('✦ CRIT +25% • ★3×3', false, 'dmg-heavy'), 220);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', '★ NOVA 3×3!', 860, 0);
-    showToast('⚡ Dash Rush! เร่ง ATB +35% • ATK +35% • CRIT +25% + ระเบิดดาว 3×3!');
+    showToast('⚡ Dash Rush! ATB +35% • ATK +35% • CRIT +25% + 3×3 Star Blast!');
   } else if (c === 'vanguard') {
     let cnt = 0;
     for (let r = 0; r < ROWS; r++) {
@@ -547,7 +547,7 @@ export async function useClassSkill(): Promise<void> {
     spawnPixelSplatter(appPt.x, appPt.y, 3);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `⚔ +${smashDmg}`, 680, 0);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', '🛡 +30', 740, 100);
-    showToast(`🛡️ Gift Smash! กวาดสิ่งกีดขวาง ${cnt} ชิ้น • +${smashDmg} ATK • โล่ +30!`);
+    showToast(`🛡️ Gift Smash! Cleared ${cnt} obstacles • +${smashDmg} ATK • Shield +30!`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
     battle.bossFrozen = true;
@@ -569,7 +569,7 @@ export async function useClassSkill(): Promise<void> {
     setTimeout(() => spawnFloat(`✦ +${mDmg} MAG`, true, 'dmg-magic'), 200);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', '❄ 5.5s!', 640, 0);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `✦ +${mDmg}`, 760, 110);
-    showToast(`❄️ Frozen Time! แช่แข็งบอส 5.5 วิ • +${mDmg} MAG • เสกลูกแก้ว ${converted} ลูก!`);
+    showToast(`❄️ Frozen Time! Boss frozen 5.5s • +${mDmg} MAG • Conjured ${converted} Orbs!`);
   } else if (c === 'cleric') {
     const heal = Math.round(battle.playerMaxHp * 0.35);
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
@@ -592,7 +592,7 @@ export async function useClassSkill(): Promise<void> {
     }
     applyGravity();
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `♥ +${heal}`, 820, 0);
-    showToast(`✨ Warm Milk! ฮีล +${heal} HP • ซ่อมเกราะ • ล้างสโลว์/ระเบิด/คำสาป!`);
+    showToast(`✨ Warm Milk! Heal +${heal} HP • Armor repaired • Cleared slow/bombs/curses!`);
   }
   notifyHudUpdate();
 }

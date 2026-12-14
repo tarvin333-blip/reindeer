@@ -11,5 +11,9 @@
   "devDependencies": {
     "typescript": "^5.7.2",
     "vite": "^6.0.5"
+  },
+  "dependencies": {
+    "@fontsource/jersey-15": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1"
   }
 }

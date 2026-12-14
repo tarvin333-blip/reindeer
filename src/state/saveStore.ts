@@ -107,7 +107,7 @@ export const DEFAULT_FACILITIES: Record<FacilityId, number> = {
 
 export const DEFAULT_SAVE: SaveState = {
   hasSave: false,
-  name: 'โนเอล',
+  name: 'Noel',
   raceId: 'reindeer_m',
   hairColor: HAIR_COLORS[0],
   hairStyle: 0,
@@ -137,7 +137,7 @@ export const DEFAULT_SAVE: SaveState = {
 export let save: SaveState = JSON.parse(JSON.stringify(DEFAULT_SAVE));
 
 export const ccDraft: CharCreateDraft = {
-  name: 'โนเอล',
+  name: 'Noel',
   raceId: 'reindeer_m',
   hairColor: HAIR_COLORS[0],
   hairStyle: 0,

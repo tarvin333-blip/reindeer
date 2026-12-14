@@ -68,7 +68,7 @@ export function startNewGameFlow(): void {
   SFX.click();
   uiFlags.isRecustomize = false;
   setCcDraft({
-    name: 'โนเอล',
+    name: 'Noel',
     raceId: 'reindeer_m',
     hairColor: HAIR_COLORS[0],
     hairStyle: 0,

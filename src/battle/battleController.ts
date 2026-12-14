@@ -63,32 +63,32 @@ interface TutorialStepDef {
 
 const TUTORIAL_STEPS: TutorialStepDef[] = [
   {
-    pointer: '👆 ฝึกจริง (1/4) • หยุดเวลาไว้ให้แล้ว',
+    pointer: '👆 HANDS-ON (1/4) • Time is paused',
     targetId: 'iceArena',
-    title: 'ลองลากเลือกช่อง แล้วปล่อยนิ้วเพื่อหย่อนบล็อก!',
-    body: '<b>แตะค้างแล้วเลื่อนซ้าย–ขวา</b> บนกระดาน จากนั้น <b>ปล่อยนิ้ว</b> บล็อกจะหล่นลงไปทันที! (วางยูนิตชนิดเดียวกันติดกันจะรวมร่างใหญ่ x2 / x4)',
+    title: 'Drag to pick a column, then release to drop the block!',
+    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop the block! (Same units side by side fuse into big x2 / x4 blocks)',
     requireAction: 'drop',
-    actionHint: '⬇️ ลองหย่อนบล็อกลงกระดานเลย!'
+    actionHint: '⬇️ Try dropping a block on the board!'
   },
   {
-    pointer: '💥 ฝึกจริง (2/4) • เตรียมลูกแก้ว (!) ให้แล้ว',
+    pointer: '💥 HANDS-ON (2/4) • Crash Orb (!) ready',
     targetId: 'iceArena',
-    title: 'หย่อนลูกแก้ว (!) ชนบล็อกสีเดียวกันเพื่อจุดชนวน!',
-    body: 'เราส่ง <b>ลูกแก้วจุดชนวน (!)</b> สีเดียวกับบล็อกเมื่อกี้ให้แล้ว ลองหย่อนให้ติดกันเพื่อ<b>ระเบิดโดมิโนและสะสมพลังโจมตี!</b>',
+    title: 'Drop the Orb (!) next to a same-color block to detonate!',
+    body: 'We gave you a <b>Crash Orb (!)</b> in the same color as that block. Drop it right next to it to <b>trigger a domino blast and charge your attack!</b>',
     requireAction: 'detonate',
-    actionHint: '💥 หย่อนลูกแก้ว (!) ชนบล็อกสีเดียวกัน!'
+    actionHint: '💥 Drop the Orb (!) next to a same-color block!'
   },
   {
-    pointer: '⬆️ เกจ ATB & เกราะเฮือกสุดท้าย 30%',
+    pointer: '⬆️ ATB gauge & Last-Stand shield at 30%',
     targetId: 'battleStage',
-    title: 'สอนเล่น (3/4): ต้องระเบิดบล็อก + ระวังโหมดคลั่ง!',
-    body: '<b>ฮีโร่จะไม่โจมตีฟรี!</b> ต้องระเบิดบล็อกสะสมพลังก่อนถึงจะออกท่า และเมื่อศัตรูเหลือเลือด <b>30%</b> จะกาง <b>🔥 โล่เฮือกสุดท้าย + เพิ่มพลังป้องกัน</b> ให้เก็บคอมโบใหญ่หรือท่าไม้ตายไว้ปิดฉาก!'
+    title: 'TUTORIAL (3/4): Blast blocks + beware of Rage mode!',
+    body: '<b>Your hero never attacks for free!</b> Blast blocks to charge power first. When an enemy drops to <b>30%</b> HP it raises a <b>🔥 Last-Stand shield + extra defense</b> — save a big combo or your ultimate to finish it!'
   },
   {
-    pointer: '🏘️ ปุ่ม SKILL & อัปเกรดแคมป์',
+    pointer: '🏘️ SKILL button & camp upgrades',
     targetId: 'btnClassSkill',
-    title: 'สอนเล่น (4/4): ท่าไม้ตาย & เตรียมตัวก่อนลุยด่านโหด',
-    body: 'เมื่อเกจม่วงเต็ม <b>100%</b> กดปุ่ม <b>SKILL</b> ปล่อยคัตอินท่าไม้ตาย! ด่านหลังๆ ศัตรูจะอึดและตีแรงมาก อย่าลืมกลับแคมป์ไป <b>ปลดล็อกโรงตีเหล็กอัปยูนิต / ซื้อบัฟร้านค้า / จัดเด็คสีเดียวกัน</b> นะ!'
+    title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
+    body: 'When the purple gauge hits <b>100%</b>, press <b>SKILL</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>!'
   }
 ];
 
@@ -100,19 +100,19 @@ interface ContextHintDef {
 
 const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   obstacle_bomb: {
-    pointer: '⚠️ อุปสรรคใหม่บนกระดาน!',
-    title: '💣 ระวัง! บล็อกระเบิดนับถอยหลัง',
-    body: 'หากปล่อยให้ตัวเลขลดถึง 0 จะระเบิดใส่เราเจ็บมาก! <b>ให้รีบจุดชนวนบล็อกข้างๆ ระเบิดนี้</b> เพื่อปลดชนวนและ<b>สะท้อนดาเมจกลับใส่ศัตรู</b>แทน!'
+    pointer: '⚠️ New board hazard!',
+    title: '💣 WATCH OUT! Countdown Bomb',
+    body: 'If the number reaches 0 it explodes on you for heavy damage! <b>Quickly detonate the blocks next to this bomb</b> to defuse it and <b>reflect the damage onto the enemy</b> instead!'
   },
   obstacle_armor: {
-    pointer: '⚠️ อุปสรรคใหม่บนกระดาน!',
-    title: '🛡️ สไลม์เกราะ (ต้องกระแทกแตก 2 ครั้ง)',
-    body: 'สไลม์เกราะจะขวางพื้นที่กระดาน ต้อง<b>ระเบิดบล็อกข้างๆ 2 ครั้ง</b> (หรือใช้ <b>★ NOVA Bomb</b> แตกทันที) เมื่อเคลียร์ได้จะรับ <b>+18G และเกจสกิล +18%!</b>'
+    pointer: '⚠️ New board hazard!',
+    title: '🛡️ Armor Slime (takes 2 hits to break)',
+    body: 'Armor Slimes block board space. <b>Blast the blocks next to them 2 times</b> (or use a <b>★ NOVA Bomb</b> to shatter instantly). Clearing one gives <b>+18G and +18% skill gauge!</b>'
   },
   obstacle_curse: {
-    pointer: '⚠️ อุปสรรคใหม่บนกระดาน!',
-    title: '💀 กะโหลกคำสาป (หน่วงความเร็ว ATB)',
-    body: 'กะโหลกคำสาปจะทำให้เกจ ATB ของเราเดินช้าลง! รีบ<b>ระเบิดบล็อกข้างๆ</b> เพื่อล้างคำสาปและรับโบนัสเกจสกิลทันที!'
+    pointer: '⚠️ New board hazard!',
+    title: '💀 Cursed Skull (slows ATB)',
+    body: 'Cursed Skulls slow down your ATB gauge! <b>Blast the blocks next to them</b> to lift the curse and gain a skill-gauge bonus right away!'
   }
 };
 
@@ -154,7 +154,7 @@ function renderTutorialCoach(): void {
     bodyEl.innerHTML = h.body;
     if (okBtn) {
       okBtn.disabled = false;
-      okBtn.textContent = 'เข้าใจแล้ว! (ลุยต่อ)';
+      okBtn.textContent = 'GOT IT! (CONTINUE)';
     }
     box.classList.add('show');
     return;
@@ -180,15 +180,15 @@ function renderTutorialCoach(): void {
   if (okBtn) {
     if (st.requireAction) {
       okBtn.disabled = true;
-      okBtn.textContent = st.actionHint || 'ทำตามขั้นตอนก่อน...';
+      okBtn.textContent = st.actionHint || 'Follow the step first...';
     } else {
       okBtn.disabled = false;
-      okBtn.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'ตกลง (เริ่มสู้เลย!)' : 'ตกลง (ถัดไป →)';
+      okBtn.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'OK (START FIGHTING!)' : 'OK (NEXT →)';
     }
   }
   if (st.targetId) {
     setTutorialSpotlight(st.targetId, {
-      label: st.requireAction ? '👆 ลองทำตรงนี้!' : '👀 ดูตรงนี้!',
+      label: st.requireAction ? '👆 TRY IT HERE!' : '👀 LOOK HERE!',
       scroll: false
     });
   }
@@ -284,13 +284,13 @@ function updateHeldUnitBar(): void {
   if (p.kind === 'star_bomb') {
     badge.textContent = '★ NOVA';
     badge.className = 'held-badge star';
-    txt.textContent = 'ระเบิดดาว 3×3 • กวาดสิ่งกีดขวาง + ดาเมจมหาศาล!';
+    txt.textContent = 'Star Blast 3×3 • Clears obstacles + massive damage!';
   } else if (p.kind === 'crash') {
     const uid = getDeckUnitId(p.slotIdx);
     const u = getUnitById(uid);
-    badge.textContent = 'จุดชนวน!';
+    badge.textContent = 'DETONATE!';
     badge.className = 'held-badge crash';
-    txt.textContent = `${u.name} • หย่อนชนสีเดียวกันเพื่อระเบิดทั้งกลุ่ม!`;
+    txt.textContent = `${u.name} • Drop next to a same-color block to blast the whole group!`;
   } else {
     const uid = getDeckUnitId(p.slotIdx);
     const u = getUnitById(uid);
@@ -304,7 +304,7 @@ function updateHeldUnitBar(): void {
 
 function formatBossIntentBadge(): { text: string; color: string } {
   if (battle.bossFreezeTimer > 0) {
-    return { text: `❄️ แช่แข็ง ${battle.bossFreezeTimer.toFixed(1)}วิ`, color: 'var(--frost-d)' };
+    return { text: `❄️ FROZEN ${battle.bossFreezeTimer.toFixed(1)}s`, color: 'var(--frost-d)' };
   }
   const intent = getCurrentBossIntent();
   const enraged = battle.bossHp / battle.bossMaxHp < 0.35;
@@ -368,10 +368,10 @@ function updateAtbBarsOnly(): void {
   }
   if (atbLbl) {
     if (pPct >= 100 && !hasCharge) {
-      atbLbl.textContent = 'ATB 100% • ระเบิดบล็อก!';
+      atbLbl.textContent = 'ATB 100% • BLAST BLOCKS!';
       atbLbl.style.color = '#b53a46';
     } else if (pPct >= 80 && hasCharge) {
-      atbLbl.textContent = `⚡ ATB ${pPct}% • ใกล้พร้อม!`;
+      atbLbl.textContent = `⚡ ATB ${pPct}% • Almost ready!`;
       atbLbl.style.color = '#b57424';
     } else {
       const status = battle.playerHasteTimer > 0 ? '⚡HASTE' : battle.playerSlowTimer > 0 ? '❄️SLOW' : `SPD ${battle.playerSpd.toFixed(0)}`;
@@ -585,7 +585,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   clearStageVfx();
   runLoading(
     {
-      label: `กำลังเตรียมด่าน ${sObj.id}: ${sObj.boss}...`,
+      label: `PREPARING STAGE ${sObj.id}: ${sObj.boss}...`,
       images: imgs,
       audio: aud,
       sfxPack: true,
@@ -848,27 +848,27 @@ export function handleWin(sObj: StageDef): void {
   // Roll a guaranteed Loot Drop so every victory feels exciting!
   const lootPool: { label: string; apply: () => void }[] = [
     {
-      label: '🎁 ดรอป: โกโก้อุ่นพาสเทล (พร้อมใช้ด่านหน้า!)',
+      label: '🎁 DROP: Pastel Warm Cocoa (ready for next stage!)',
       apply: () => {
         if (!save.activeBuffs.includes('buff_cocoa')) save.activeBuffs.push('buff_cocoa');
         else save.coins += 35;
       }
     },
     {
-      label: '🎁 ดรอป: น้ำยาเร่ง ATB (พร้อมใช้ด่านหน้า!)',
+      label: '🎁 DROP: ATB Haste Potion (ready for next stage!)',
       apply: () => {
         if (!save.activeBuffs.includes('buff_haste')) save.activeBuffs.push('buff_haste');
         else save.coins += 45;
       }
     },
     {
-      label: `🎁 ดรอป: ถุงเหรียญรางวัล (+${35 + (isPvp ? (opp?.level || 1) * 8 : sObj.id * 12)}G)`,
+      label: `🎁 DROP: Coin Pouch (+${35 + (isPvp ? (opp?.level || 1) * 8 : sObj.id * 12)}G)`,
       apply: () => {
         save.coins += 35 + (isPvp ? (opp?.level || 1) * 8 : sObj.id * 12);
       }
     },
     {
-      label: '🎁 ดรอป: ผลึกเพชรหิมะบริสุทธิ์ (+1 เพชร)',
+      label: '🎁 DROP: Pure Snow Gem (+1 gem)',
       apply: () => {
         save.gems += 1;
       }
@@ -893,7 +893,7 @@ export function handleWin(sObj: StageDef): void {
   const elapsedSec = Math.max(1, Math.round((performance.now() - battleStartTime) / 1000));
   const mins = Math.floor(elapsedSec / 60);
   const secs = elapsedSec % 60;
-  const timeTxt = mins > 0 ? `${mins}น. ${secs}วิ` : `${secs} วินาที`;
+  const timeTxt = mins > 0 ? `${mins}m ${secs}s` : `${secs} sec`;
   const combosDone = Math.max(0, (save.questStats?.combos || 0) - battleCombosStart);
   const xpPct = Math.min(100, Math.round((save.xp / xpToNext(save.level)) * 100));
 
@@ -910,25 +910,25 @@ export function handleWin(sObj: StageDef): void {
   }
   if (winTitle) {
     winTitle.textContent = isPvp && opp
-      ? `🏆 ชนะ PvP: ${opp.name}!`
+      ? `🏆 PvP VICTORY: ${opp.name}!`
       : lvUp
         ? `★ LEVEL UP! LV.${prevLv} → LV.${save.level}`
-        : `ชนะด่าน ${sObj.id}: ${sObj.boss}!`;
+        : `STAGE ${sObj.id} CLEARED: ${sObj.boss}!`;
   }
   if (winRewards) {
     const eloRow = pvpResult
       ? `<div class="win-summary-row" style="background:rgba(223,185,110,0.22); padding:3px 6px; border-radius:2px;">
-          <span>🏆 อันดับ PvP ELO</span>
+          <span>🏆 PvP ELO RANK</span>
           <b style="color:var(--sage-d);">${pvpResult.oldRating} → ${pvpResult.newRating} (+${pvpResult.delta})${pvpResult.streak >= 2 ? ` 🔥x${pvpResult.streak}` : ''}</b>
         </div>`
       : '';
     winRewards.innerHTML = `
       ${eloRow}
-      <div class="win-summary-row"><span>⏱️ เวลาสู้: <b>${timeTxt}</b></span><span>💥 คอมโบ: <b>${combosDone} ครั้ง</b> • ❤️ <b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></span></div>
-      ${!isPvp ? `<div style="font-size:9.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ เลือดคงเหลือจะติดไปด่านหน้า! แวะกลับหมู่บ้านนอนพักหรือกินอาหารได้' : '❤️ เลือดคงเหลือจะถูกยกยอดไปด่านถัดไปบนเวิลด์แมพ'}</div>` : ''}
-      <div class="win-summary-row"><span>💰 เหรียญรางวัล</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(ประตู LV.${gateLv})` : ''}</b></div>
-      <div class="win-summary-row"><span>💎 เพชรหิมะ</span><b style="color:var(--frost-d);">+${sObj.gems} เพชร</b></div>
-      <div class="win-summary-row"><span>✨ ค่าประสบการณ์ (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
+      <div class="win-summary-row"><span>⏱️ TIME: <b>${timeTxt}</b></span><span>💥 COMBOS: <b>${combosDone}</b> • ❤️ <b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></span></div>
+      ${!isPvp ? `<div style="font-size:9.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage on the world map'}</div>` : ''}
+      <div class="win-summary-row"><span>💰 COIN REWARD</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(Gate LV.${gateLv})` : ''}</b></div>
+      <div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${sObj.gems} gems</b></div>
+      <div class="win-summary-row"><span>✨ EXPERIENCE (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${xpPct}%; background-color:var(--sage);"></div></div>
       <div class="win-loot-pill">${loot.label}</div>
     `;
@@ -943,9 +943,9 @@ export function handleWin(sObj: StageDef): void {
   if (nextBtn) {
     nextBtn.style.display = 'inline-flex';
     if (isPvp) {
-      nextBtn.textContent = '🏆 กลับลาน PvP';
+      nextBtn.textContent = '🏆 BACK TO PvP ARENA';
     } else {
-      nextBtn.textContent = '🗺️ กลับแผนที่โลก';
+      nextBtn.textContent = '🗺️ BACK TO WORLD MAP';
     }
   }
   if (!isPvp && sObj.id === FINAL_STAGE_ID) {
@@ -988,33 +988,33 @@ function buildLoseCoachTip(): string {
   const tavernLv = save.facilities?.tavern || 0;
 
   if (forgeLv === 0) {
-    tips.push('🔨 <b>ปลดล็อกโรงตีเหล็ก (Forge)</b> ในแคมป์ เพื่ออัปเกรดเลเวลยูนิตและตีบวกอาวุธ!');
+    tips.push('🔨 <b>Unlock the Forge</b> in camp to upgrade unit levels and enhance weapons!');
   } else {
     const minDeckLv = Math.min(...save.deck.map(uid => save.unitLevels[uid] || 1));
     if (minDeckLv <= 1 && save.coins >= 60) {
-      tips.push('⬆️ คุณมีเหรียญพอ! แวะ <b>โรงตีเหล็ก</b> อัปเกรดเลเวลยูนิตในเด็คให้แรงขึ้นก่อนลุยใหม่');
+      tips.push('⬆️ You have enough coins! Visit the <b>Forge</b> and level up your deck units before trying again');
     }
   }
 
   if (shopLv === 0 && battle.stageId >= 2) {
-    tips.push('🧪 <b>ปลดล็อกร้านค้าไอเทม</b> ในแคมป์ เพื่อซื้อโกโก้ (+เกจสกิล/โล่) และน้ำยาเร่ง ATB ก่อนเข้าสู้!');
+    tips.push('🧪 <b>Unlock the Item Shop</b> in camp to buy cocoa (+skill gauge/shield) and ATB potions before a fight!');
   } else if (shopLv > 0 && save.activeBuffs.length === 0 && save.coins >= 50) {
-    tips.push('🧪 แวะ <b>ร้านค้าไอเทม</b> ซื้อบัฟเสริมพลัง (เช่น โกโก้อุ่น / น้ำยาเร่ง ATB) ช่วยผ่านบอสได้ง่ายขึ้นเยอะ!');
+    tips.push('🧪 Visit the <b>Item Shop</b> for power buffs (warm cocoa / ATB potion) — bosses get much easier!');
   }
 
   const deckColors = new Set(save.deck.map(uid => getUnitColorGroup(getUnitById(uid))));
   if (deckColors.size >= 4) {
-    tips.push('🎴 แวะ <b>กระท่อมจัดเด็ค</b> ลองเลือกยูนิต <b>สีเดียวกัน 2–3 ตัว</b> เพื่อจุดชนวนคอมโบโดมิโนระเบิดทีเดียวทั้งกระดาน!');
+    tips.push('🎴 Visit the <b>Cabin</b> and pick <b>2–3 units of the same color</b> to chain domino blasts across the whole board!');
   }
 
   if (tavernLv === 0 && battle.stageId >= 3) {
-    tips.push('🍻 <b>ปลดล็อกบาร์ (Tavern)</b> เพื่อรับยูนิตใหม่ระดับสูงและสานสัมพันธ์เพิ่มค่า ATK/DEF ถาวร!');
+    tips.push('🍻 <b>Unlock the Tavern</b> to recruit high-tier units and build bonds for permanent ATK/DEF!');
   }
 
   if (tips.length === 0) {
-    tips.push('🔥 <b>เคล็ดลับผ่านช่วงเลือด 30%:</b> สะสมบล็อกก้อนใหญ่ x2/x4 และเก็บ <b>ปุ่ม SKILL 100%</b> ไว้ทะลุโล่เฮือกสุดท้ายของบอส!');
+    tips.push('🔥 <b>Tip for the 30% HP phase:</b> build big x2/x4 blocks and keep your <b>SKILL at 100%</b> to break the boss's Last-Stand shield!');
   }
-  return `<div class="lose-coach-tip"><b>💡 คำแนะนำเตรียมตัวในแคมป์:</b><br>${tips.slice(0, 2).join('<br>')}</div>`;
+  return `<div class="lose-coach-tip"><b>💡 CAMP PREP TIPS:</b><br>${tips.slice(0, 2).join('<br>')}</div>`;
 }
 
 /**
@@ -1082,7 +1082,7 @@ export function handleLose(reason: string): void {
         <div style="color:var(--berry-d); margin-bottom:4px;">${reason}</div>
         ${buildLoseCoachTip()}
         <div style="margin-top:6px; font-size:10.5px; color:var(--ink-muted); line-height:1.45; text-align:left;">
-          <b>แนวทางลุยต่อ:</b> กลับแคมป์เพื่อ <b>ตีอาวุธ/อัปเกรดยูนิต</b> หรือ <b>ซื้อบัฟโกโก้/โล่เอจิส</b> แล้วค่อยกลับมาท้าสู้ใหม่ได้เลย (HP ฟื้นเต็ม 100% แล้ว)
+          <b>Next steps:</b> return to camp to <b>forge weapons / upgrade units</b> or <b>buy cocoa / aegis buffs</b>, then challenge again (HP fully restored)
         </div>
       `;
     }

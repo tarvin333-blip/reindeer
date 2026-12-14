@@ -4,14 +4,14 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
-  'รวมบล็อกสีเดียวกันให้ครบ 2×2 เพื่อจุดประกายคอมโบและชาร์จพลังโจมตี!',
-  'บล็อกคู่จะสลับตำแหน่งซ้าย-ขวาเป็นจังหวะ รอจังหวะที่ใช่แล้วปล่อยลงกระดานได้เลย!',
-  'ลูกแก้ว [!] ที่โผล่บนกระดานจะระเบิดบล็อกสีเดียวกันรอบข้างทั้งหมด!',
-  'HP ที่เหลือหลังจบด่านจะคงอยู่ต่อเนื่อง — แวะพักที่กระท่อม (ฟรี!) หรือกินอาหารที่บาร์ได้',
-  'เดินคุยกับ NPC ที่มีเครื่องหมาย [!] ในหมู่บ้านเพื่อรับอีเวนต์พิเศษและของขวัญ!',
-  'สังเกตเกจ ATB ของบอสให้ดี เมื่อเต็มบอสจะโจมตี — รีบกดสกิลหรือสร้างโล่ป้องกัน!',
-  'อัปเกรดยูนิตและอาวุธในโรงตีเหล็ก & บาร์ ช่วยเพิ่มค่าพลังเริ่มต้นมหาศาล',
-  'คอมโบ DOMINO ต่อเนื่องหลายขั้นจะคูณพลังโจมตีและชาร์จสกิลไวขึ้น!'
+  'Merge same-colored blocks into 2×2 to spark combos and charge your attack!',
+  'Paired blocks swap left and right in rhythm. Wait for the right beat, then drop them!',
+  'A Crash Orb [!] on the board blasts every same-colored block around it!',
+  'Your HP carries over between stages. Rest at the cabin (free!) or eat at the tavern.',
+  'Talk to villagers marked [!] for special events and gifts!',
+  'Watch the boss ATB gauge. When it fills, the boss attacks, so use a skill or raise a shield!',
+  'Upgrading units and weapons at the Forge & Tavern greatly boosts your starting power.',
+  'Long DOMINO chains multiply your damage and charge your skill faster!'
 ];
 
 const preloadedAudio = new Set<string>();
@@ -199,7 +199,7 @@ export function runLoading(opts: LoadingOptions, onDone: () => void): void {
     return;
   }
 
-  if (labelEl) labelEl.textContent = opts.label || 'กำลังโหลดทรัพยากร...';
+  if (labelEl) labelEl.textContent = opts.label || 'LOADING ASSETS...';
   if (tipEl) tipEl.textContent = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
   if (barFill) barFill.style.width = '8%';
   if (pctEl) pctEl.textContent = '8%';

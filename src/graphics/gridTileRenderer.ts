@@ -206,7 +206,7 @@ export function drawGridUnitTile(
     c.fillStyle = isPower ? '#43394f' : 'rgba(67, 57, 79, 0.88)';
     c.fillRect(x + totalW - 22, y + totalH - 13, 18, 10);
     c.fillStyle = isPower ? '#ffe380' : '#faecc2';
-    c.font = '700 7px "Press Start 2P", monospace';
+    c.font = '12px "Jersey 15", monospace';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(`x${mult}`, x + totalW - 13, y + totalH - 8);
@@ -276,7 +276,7 @@ export function drawCrashOrbTile(
   c.fillStyle = '#43394f';
   c.fillRect(x + size - 11, y + size - 11, 9, 9);
   c.fillStyle = '#ffe380';
-  c.font = '700 7px "Press Start 2P", monospace';
+  c.font = '12px "Jersey 15", monospace';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillText('!', x + size - 6.5, y + size - 6);
@@ -339,7 +339,7 @@ export function drawEnemyObstacleTile(
     c.fillStyle = timer <= 1 ? '#b53a46' : '#43394f';
     c.fillRect(x + size - 13, y + size - 12, 11, 10);
     c.fillStyle = '#faecc2';
-    c.font = '700 8px "Press Start 2P", monospace';
+    c.font = '13px "Jersey 15", monospace';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(String(timer), x + size - 7.5, y + size - 6.5);

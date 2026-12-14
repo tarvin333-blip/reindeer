@@ -10,23 +10,23 @@ interface PrologueSlide {
 const PROLOGUE_SLIDES: PrologueSlide[] = [
   {
     img: `${import.meta.env.BASE_URL}assets/story/intro_1.jpg`,
-    tag: 'บทที่ 1 • หมู่บ้านหิมะเหมันต์',
-    text: 'ณ ดินแดนหิมะเหมันต์อันเงียบสงบ... หมู่บ้านเผ่ากวางเรนเดียร์เคยอยู่ร่วมกันอย่างอบอุ่นใต้แสงออโรร่า ทุกค่ำคืนเต็มไปด้วยเสียงหัวเราะและกลิ่นโกโก้ร้อน...'
+    tag: 'CHAPTER 1 • The Winter Village',
+    text: 'In a quiet land of endless winter... the Reindeer Tribe once lived warmly together under the aurora. Every night was full of laughter and the smell of hot cocoa...'
   },
   {
     img: `${import.meta.env.BASE_URL}assets/story/intro_2.jpg`,
-    tag: 'บทที่ 2 • คืนแห่งพายุปีศาจ',
-    text: 'แต่แล้วคืนหนึ่ง... กองทัพปีศาจของจอมมารแครมปัสและราชินีน้ำแข็งก็ได้บุกเข้ามารุกราน แช่แข็งหุบเขาและช่วงชิงแสงดาวแห่งคริสต์มาสไปจนสิ้น!'
+    tag: 'CHAPTER 2 • The Night of the Demon Storm',
+    text: 'But one night... the demon army of Krampus and the Ice Queen invaded, froze the valley, and stole every last star of Christmas light!'
   },
   {
     img: `${import.meta.env.BASE_URL}assets/story/intro_3.jpg`,
-    tag: 'บทที่ 3 • คำทำนาย 4 ผู้กล้า',
-    text: 'ความหวังสุดท้ายของเผ่ากวางเรนเดียร์ จึงถูกฝากไว้กับ 4 ผู้กล้าแห่งเหมันต์ ที่จะออกเดินทางฝ่าพายุหิมะเพื่อทวงคืนแสงสว่างกลับคืนสู่หมู่บ้าน...'
+    tag: 'CHAPTER 3 • The Prophecy of Four Heroes',
+    text: 'The tribe\'s last hope rests with four heroes of winter, who will march through the blizzard to bring light back to the village...'
   },
   {
     img: `${import.meta.env.BASE_URL}assets/story/intro_3.jpg`,
-    tag: '✨ ชะตาแห่งผู้กล้า',
-    text: 'และผู้กล้าที่จะกอบกู้ดินแดนเหมันต์คนนั้น... ก็คือเจ้า!',
+    tag: '✨ THE HERO\'S FATE',
+    text: 'And the hero who will save the frozen land... is YOU!',
     isReveal: true
   }
 ];
@@ -70,7 +70,7 @@ function renderPrologueSlide(): void {
   txtEl.classList.toggle('reveal-line', !!sl.isReveal);
   txtEl.textContent = '';
   if (nextBtn) {
-    nextBtn.textContent = sl.isReveal ? '✨ เลือกผู้กล้าของคุณ! →' : 'แตะเพื่อไปต่อ →';
+    nextBtn.textContent = sl.isReveal ? '✨ CHOOSE YOUR HERO! →' : 'TAP TO CONTINUE →';
   }
 
   charIdx = 0;

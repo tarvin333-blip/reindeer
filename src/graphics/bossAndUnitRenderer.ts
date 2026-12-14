@@ -209,7 +209,7 @@ export function drawUnitToken(
     c.fillStyle = isSuper ? '#a37b36' : u.rim;
     c.fillRect(bx - 5, by - 5, 10, 10);
     c.fillStyle = '#efe6d8';
-    c.font = '700 8px "Press Start 2P", monospace';
+    c.font = '13px "Jersey 15", monospace';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(isSuper ? '★' : String(tier), bx + 0.5, by + 0.5);
   }

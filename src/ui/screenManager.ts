@@ -33,14 +33,14 @@ export function updateAdultModeButtons(): void {
   const on = isAdultMode();
   const tBtn = document.getElementById('titleAdultBtn');
   if (tBtn) {
-    tBtn.textContent = on ? '🔞 โหมด 18+: เปิด (คัตอินเต็มรูปแบบ)' : '🛡️ โหมด 18+: ปิด (ปลอดภัย)';
+    tBtn.textContent = on ? '🔞 18+ MODE: ON (full cut-ins)' : '🛡️ 18+ MODE: OFF (SAFE)';
     tBtn.className = `px-btn ${on ? 'btn-berry' : ''}`;
   }
   const lBtn = document.getElementById('lobbyAdultBtn');
   if (lBtn) {
     lBtn.textContent = on ? '18+' : 'SFW';
     lBtn.className = `px-btn ${on ? 'btn-berry' : ''}`;
-    lBtn.title = on ? 'โหมด 18+ เปิดอยู่ (คลิกเพื่อปิด)' : 'โหมด 18+ ปิดอยู่ (คลิกเพื่อเปิด)';
+    lBtn.title = on ? '18+ mode is ON (click to turn off)' : '18+ mode is OFF (click to turn on)';
   }
 }
 
@@ -49,7 +49,7 @@ export function toggleAdultMode(): void {
   const next = !isAdultMode();
   setAdultMode(next);
   updateAdultModeButtons();
-  showToast(next ? '🔞 เปิดโหมด 18+ แล้ว (แสดงคัตอิน Armor-Break)' : '🛡️ ปิดโหมด 18+ แล้ว (ซ่อนคัตอินโป๊เปลือยทั้งหมด)');
+  showToast(next ? '🔞 18+ mode ON (Armor-Break cut-ins shown)' : '🛡️ 18+ mode OFF (all revealing cut-ins hidden)');
 }
 
 export function openAgeGateIfNeeded(): void {
@@ -63,7 +63,7 @@ export function selectAdultModeGate(enabled: boolean): void {
   setAdultMode(enabled);
   updateAdultModeButtons();
   document.getElementById('ageGateModal')?.classList.remove('open');
-  showToast(enabled ? '🔞 เปิดโหมด 18+ แล้ว (เปลี่ยนได้ตลอดที่หน้าแรก/แคมป์)' : '🛡️ เข้าเล่นโหมดปกติ (ปิดคัตอิน 18+ ทั้งหมด)');
+  showToast(enabled ? '🔞 18+ mode ON (changeable any time on the title screen/camp)' : '🛡️ Normal mode (18+ cut-ins OFF)');
 }
 
 export function updateSoundIcons(): void {
@@ -80,7 +80,7 @@ export function updateSoundIcons(): void {
     drawPixelIcon(lIco, icon);
   }
   if (tTxt) {
-    tTxt.textContent = save.muted ? 'เสียง: ปิด' : 'เสียง: เปิด';
+    tTxt.textContent = save.muted ? 'SOUND: OFF' : 'SOUND: ON';
   }
 }
 
@@ -121,7 +121,7 @@ export function enterLobbyWithPreload(onEntered?: () => void): void {
   const base = import.meta.env.BASE_URL;
   runLoading(
     {
-      label: 'กำลังเตรียมหมู่บ้านเรนเดียร์...',
+      label: 'PREPARING REINDEER VILLAGE...',
       images: [
         `${base}assets/maps/camp_bg.png`,
         `${base}assets/npcs/cabin.png`,

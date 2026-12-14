@@ -1,3 +1,5 @@
+import '@fontsource/jersey-15/latin-400.css';
+import '@fontsource/press-start-2p/latin-400.css';
 import './styles/theme.css';
 
 import { SFX, startPrelude } from './audio/sfx';
@@ -240,7 +242,7 @@ function bootstrap(): void {
   const base = import.meta.env.BASE_URL;
   runLoading(
     {
-      label: 'กำลังโหลดหมู่บ้านเรนเดียร์...',
+      label: 'LOADING REINDEER VILLAGE...',
       images: [
         `${base}assets/logo.png`,
         `${base}assets/maps/camp_bg.png`,
