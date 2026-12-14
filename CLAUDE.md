@@ -42,6 +42,15 @@
 
 ---
 
+## 2b. Systems added after the handoff (read before changing gameplay)
+- **All in-game text is English** (no language toggle). UI font = Jersey 15 (clear digits), headings Press Start 2P. Emoji in the DOM are auto-swapped for pixel icons by `src/ui/pixelIcons.ts`.
+- **Combat (no ATB wait):** the hero's normal strike fires when the player breaks `atkNeed` blocks of the class color (`ClassDef.atkColor/atkNeed` in `racesAndClasses.ts`; other colors count 1/3). Pair blocks no longer auto-swap: the **SWAP** button (`swapCurrentPair`) flips them instantly. Enemies still use timed ATB.
+- **Skills (`src/data/skills.ts`):** skill points = hero level - spent. Per class 3 ACTIVE auto skills (fire when N blocks of a color are broken, `onBlocksBroken` in `combat.ts`) + 3 PASSIVE (applied in `getPlayerStats` / physics). The class ultimate (SKILL button) is separate. UI: Cabin > SKILLS.
+- **Wilds exploration (`src/explore/exploreScene.ts`):** free-roam procedural maps, visible chasing monsters, chests, events, warp checkpoints (resume from Village Gate), loot sold in the Item Shop. Battles launch via `startEncounterBattle` (`encounter` state in `battleController.ts`). Death = lose XP only; coins/loot/gear are kept.
+- **Cloud save:** recovery code stored at Firebase `/saves/{code}` (`src/online/cloudSave.ts`). Requires matching Firebase rules.
+- **Rule:** whenever gameplay changes, update the tutorial/hint text (`TUTORIAL_STEPS`, `CONTEXT_HINTS`, loading tips) in the same change.
+- Merging to `main` is allowed after each finished piece of work (user instruction).
+
 ## 3. Useful Commands
 ```bash
 npm install

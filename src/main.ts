@@ -18,7 +18,7 @@ import {
   winGoLobby,
   winNext
 } from './battle/battleController';
-import { triggerAttackEarly, useClassSkill } from './battle/combat';
+import { onBlocksBroken, triggerAttackEarly, useClassSkill } from './battle/combat';
 import { battle } from './battle/physics';
 import { drawHero24 } from './graphics/heroRenderer';
 import { drawLodgeHeader, drawStageBg, renderCinematicTitle } from './graphics/panoramaIntro';
@@ -44,6 +44,8 @@ import {
   sellLoot,
   sellAllLoot,
   selectGridItem,
+  upgradeSkillClick,
+  respecSkillsClick,
   challengeVisitorPvp,
   claimTavernQuest,
   closeBondModal,
@@ -123,6 +125,7 @@ import {
 
 Object.assign(window, {
   __battleDbg: () => battle,
+  __blocksBroken: onBlocksBroken,
   __forceWin: () => handleWin(battle.pvpStageObj!),
   exploreDebug,
   startExploration,
@@ -171,6 +174,8 @@ Object.assign(window, {
   sellLoot,
   sellAllLoot,
   selectGridItem,
+  upgradeSkillClick,
+  respecSkillsClick,
   walkToFacility,
   openWorldMap,
   selectWorldNode,

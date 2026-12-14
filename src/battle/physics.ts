@@ -1,6 +1,7 @@
 import { SFX } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
+import { passiveBonus } from '../data/skills';
 import { getBondPowerMult } from '../data/tavernData';
 import {
   COLOR_GROUP_STYLE,
@@ -94,6 +95,7 @@ export const battle = {
   playerSpd: 14,
   playerAtb: 0,
   atkCharge: 0,
+  skillCtr: {} as Record<string, number>,
   playerHasteTimer: 0,
   playerSlowTimer: 0,
   playerShield: 0,
@@ -171,6 +173,10 @@ let tutorialHook: ((ev: TutorialEvent) => void) | null = null;
 
 export function registerHudUpdater(fn: () => void): void {
   hudUpdater = fn;
+}
+let blocksBrokenHook: ((group: string, count: number) => void) | null = null;
+export function registerBlocksBrokenHook(fn: (group: string, count: number) => void): void {
+  blocksBrokenHook = fn;
 }
 export function registerActionTrigger(fn: () => void): void {
   actionTrigger = fn;
@@ -1156,17 +1162,18 @@ async function executeOneDetonationWave(): Promise<boolean> {
     }
   }
 
-  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult);
+  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult * (1 + passiveBonus(save.classId, 'gauge') / 100));
   battle.turnDmg += dmg;
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
   // Normal attack charge: class color counts 1 per block, other colors 1/3. Speed stat, Haste and Slow scale it.
   {
     const cls = CLASSES[save.classId];
     const spdMult = Math.max(0.6, Math.min(2, battle.playerSpd / 14));
-    const timeMult = (battle.playerHasteTimer > 0 ? 1.35 : 1) * (battle.playerSlowTimer > 0 ? 0.65 : 1);
+    const timeMult = (battle.playerHasteTimer > 0 ? 1.35 : 1) * (battle.playerSlowTimer > 0 ? 0.65 : 1) * (1 + passiveBonus(save.classId, 'charge') / 100);
     const per = getUnitColorGroup(unit) === cls.atkColor ? 1 : 1 / 3;
     battle.atkCharge += cluster.length * per * spdMult * timeMult;
     battle.playerAtb = Math.min(100, (battle.atkCharge / cls.atkNeed) * 100);
+    blocksBrokenHook?.(getUnitColorGroup(unit), cluster.length);
   }
 
   // Viscous pixel blood splatter + flying bone/meat debris on crash impact!

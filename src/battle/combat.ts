@@ -3,6 +3,7 @@ import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { activeValue, SKILLS, skillLevel, type SkillDef } from '../data/skills';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
@@ -508,12 +509,21 @@ export async function useClassSkill(): Promise<void> {
   });
   battle.phase = 'PUZZLE';
   SFX.classSkill(c);
+  triggerAppShake(true);
+  {
+    const flashEl = document.getElementById('critFlash');
+    if (flashEl) {
+      flashEl.classList.remove('active');
+      void flashEl.offsetWidth;
+      flashEl.classList.add('active');
+    }
+  }
 
   if (c === 'striker') {
     battle.dashRush = true;
     battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 7.0);
     phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
-    spawnCombatVfx('boss', 'striker_skill', 1050);
+    spawnCombatVfx('boss', 'striker_skill', 2000);
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
     setTimeout(() => spawnFloat('✦ CRIT +25% • ★3×3', false, 'dmg-heavy'), 220);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', '★ NOVA 3×3!', 860, 0);
@@ -541,7 +551,7 @@ export async function useClassSkill(): Promise<void> {
     const smashDmg = cnt * 30 + battle.playerAtk * 2;
     battle.turnDmg += smashDmg;
     battle.turnShield += 30;
-    spawnCombatVfx('boss', 'vanguard_skill', 1100);
+    spawnCombatVfx('boss', 'vanguard_skill', 2100);
     spawnFloat('🛡 +30', false, 'dmg-shield');
     spawnFloat(`⚔ +${smashDmg}`, true, 'dmg-heavy');
     if (cnt > 0) setTimeout(() => spawnFloat(`💥 CLEAR x${cnt}!`, true, 'dmg-crit'), 200);
@@ -556,7 +566,7 @@ export async function useClassSkill(): Promise<void> {
     battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 5.5);
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0);
     battle.turnDmg += mDmg;
-    spawnCombatVfx('boss', 'frost_skill', 1250);
+    spawnCombatVfx('boss', 'frost_skill', 2300);
     let converted = 0;
     for (let r = ROWS - 1; r >= 0 && converted < 2; r--) {
       for (let col = 0; col < COLS && converted < 2; col++) {
@@ -577,7 +587,7 @@ export async function useClassSkill(): Promise<void> {
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
     battle.playerStage = Math.max(0, battle.playerStage - 1);
     battle.playerSlowTimer = 0;
-    spawnCombatVfx('hero', 'cleric_skill', 1300);
+    spawnCombatVfx('hero', 'cleric_skill', 2400);
     spawnFloat(`♥ +${heal}`, false, 'dmg-heal');
     setTimeout(() => spawnFloat('✨ CLEANSE & REPAIR!', false, 'dmg-shield'), 220);
     for (let r = 0; r < ROWS; r++) {
@@ -595,6 +605,94 @@ export async function useClassSkill(): Promise<void> {
     applyGravity();
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `♥ +${heal}`, 820, 0);
     showToast(`✨ Warm Milk! Heal +${heal} HP • Armor repaired • Cleared slow/bombs/curses!`);
+  }
+  notifyHudUpdate();
+}
+
+// ───────────────────────── Auto-triggered class skills (skill tree) ─────────────────────────
+/** Damage from an auto skill: hits shield first, never kills outright and never skips the 30% Last-Stand gate. */
+function applyAutoSkillDamage(raw: number): number {
+  const sObj = getActiveStageObj();
+  const baseDefPct = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
+  let left = Math.max(6, Math.round(raw * (1 - baseDefPct)));
+  const dealt = left;
+  if (battle.bossShield > 0) {
+    const abs = Math.min(battle.bossShield, left);
+    battle.bossShield -= abs;
+    left -= abs;
+  }
+  const floor = battle.bossEnraged ? 1 : Math.round(battle.bossMaxHp * 0.3) + 1;
+  battle.bossHp = Math.max(Math.min(battle.bossHp, floor), battle.bossHp - left);
+  return dealt;
+}
+
+async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
+  if (!battle.active) return;
+  const val = activeValue(d, lv);
+  const bWrap = document.getElementById('bBossWrap');
+  spawnFloat(`${d.name}!`, false, 'dmg-magic');
+  switch (d.effect) {
+    case 'dmg':
+    case 'heavy':
+    case 'chill': {
+      const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 8 * lv);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
+      SFX.boom();
+      triggerAppShake(d.effect === 'heavy');
+      if (bWrap) {
+        bWrap.className = 'fighter-slot recoil-heavy';
+        window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
+      }
+      window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), 260);
+      if (d.effect === 'chill') battle.bossChillTimer = Math.max(battle.bossChillTimer, 5);
+      break;
+    }
+    case 'heal': {
+      const amt = Math.round(battle.playerMaxHp * (val / 100));
+      battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + amt);
+      battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100);
+      SFX.heal();
+      window.setTimeout(() => spawnFloat(`♥ +${amt}`, false, 'dmg-heal'), 200);
+      break;
+    }
+    case 'shield': {
+      battle.playerShield += Math.round(val);
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100);
+      SFX.shield();
+      window.setTimeout(() => spawnFloat(`🛡 +${Math.round(val)}`, false, 'dmg-shield'), 200);
+      break;
+    }
+    case 'haste': {
+      battle.playerHasteTimer = Math.max(battle.playerHasteTimer, val);
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100);
+      SFX.heal();
+      break;
+    }
+    case 'freeze': {
+      battle.bossFrozen = true;
+      battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, val);
+      battle.bossChillTimer = Math.max(battle.bossChillTimer, val + 1);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
+      SFX.boom();
+      break;
+    }
+  }
+  notifyHudUpdate();
+}
+
+/** Called by the block-detonation code: advances every unlocked auto skill that listens to this color. */
+export function onBlocksBroken(group: string, count: number): void {
+  if (!battle.active) return;
+  for (const d of SKILLS[save.classId]) {
+    if (d.kind !== 'active' || d.color !== group || !d.need) continue;
+    const lv = skillLevel(d.id);
+    if (!lv) continue;
+    battle.skillCtr[d.id] = (battle.skillCtr[d.id] || 0) + count;
+    while (battle.skillCtr[d.id] >= d.need) {
+      battle.skillCtr[d.id] -= d.need;
+      void fireAutoSkill(d, lv);
+    }
   }
   notifyHudUpdate();
 }

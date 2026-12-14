@@ -5,11 +5,13 @@ import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
   'Merge same-colored blocks into 2×2 to spark combos and charge your attack!',
-  'Paired blocks swap left and right in rhythm. Wait for the right beat, then drop them!',
+  'Two blocks falling together? Tap SWAP to flip them instantly, then drop!',
+  'Your hero strikes when you break enough blocks of your class color. Watch the STRIKE counter!',
+  'Level up to earn Skill Points. Spend them in Cabin > SKILLS to unlock auto-casting skills!',
   'A Crash Orb [!] on the board blasts every same-colored block around it!',
   'Your HP carries over between stages. Rest at the cabin (free!) or eat at the tavern.',
   'Talk to villagers marked [!] for special events and gifts!',
-  'Watch the boss ATB gauge. When it fills, the boss attacks, so use a skill or raise a shield!',
+  'Watch the boss gauge. When it fills, the boss attacks, so use your ultimate or raise a shield!',
   'Upgrading units and weapons at the Forge & Tavern greatly boosts your starting power.',
   'Long DOMINO chains multiply your damage and charge your skill faster!'
 ];

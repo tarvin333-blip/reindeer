@@ -15,7 +15,14 @@ export type CombatVfxType =
   | 'frost_skill'
   | 'cleric_skill'
   | 'striker_skill'
-  | 'vanguard_skill';
+  | 'vanguard_skill'
+  | 'skill_slash'
+  | 'skill_ice'
+  | 'skill_holy'
+  | 'skill_quake'
+  | 'skill_haste'
+  | 'skill_ward'
+  | 'skill_freeze';
 
 interface ActiveVfx {
   target: 'hero' | 'boss';
@@ -127,6 +134,27 @@ function tickVfx(now: number): void {
         break;
       case 'shield':
         drawPixelShield(cx, tx, ty, clampedP);
+        break;
+      case 'skill_slash':
+        drawSkillSlash(cx, tx, ty, clampedP);
+        break;
+      case 'skill_ice':
+        drawSkillIce(cx, tx, clampedP);
+        break;
+      case 'skill_holy':
+        drawSkillHoly(cx, tx, clampedP);
+        break;
+      case 'skill_quake':
+        drawSkillQuake(cx, tx, clampedP);
+        break;
+      case 'skill_haste':
+        drawSkillHaste(cx, tx, ty, clampedP);
+        break;
+      case 'skill_ward':
+        drawSkillWard(cx, tx, ty, clampedP);
+        break;
+      case 'skill_freeze':
+        drawSkillFreeze(cx, tx, ty, clampedP);
         break;
     }
     cx.restore();
@@ -502,4 +530,144 @@ function drawPixelShield(cx: CanvasRenderingContext2D, tx: number, ty: number, p
   px(cx, tx - 5, ty - 7, 10, 10, '#f9f3e3');
   px(cx, tx - 3, ty + 3, 6, 3, '#f9f3e3');
   px(cx, tx - 1, ty + 6, 2, 2, '#f9f3e3');
+}
+
+
+// ───────────────────────── Auto-skill VFX (bigger and longer than normal hits) ─────────────────────────
+function fadeOut(p: number, from = 0.7): number {
+  return p < from ? 1 : Math.max(0, (1 - p) / (1 - from));
+}
+
+/** Flurry of five criss-crossing diagonal slashes with a bright impact flash. */
+function drawSkillSlash(cx: CanvasRenderingContext2D, tx: number, ty: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.6);
+  for (let i = 0; i < 5; i++) {
+    const st = i * 0.11;
+    const k = Math.max(0, Math.min(1, (p - st) / 0.28));
+    if (k <= 0) continue;
+    const len = Math.round(46 * k);
+    const dir = i % 2 === 0 ? 1 : -1;
+    const ox = tx + (i - 2) * 6;
+    const oy = ty - 6 + (i % 3) * 5;
+    for (let j = 0; j < len; j++) {
+      const x = ox - dir * (len / 2) + dir * j;
+      const y = oy - (len / 2) + j;
+      px(cx, x, y, 3, 3, '#3d3347');
+      px(cx, x, y, 2, 2, j % 4 === 0 ? '#fffbe6' : '#f6d96a');
+    }
+  }
+  if (p > 0.2 && p < 0.55) {
+    cx.globalAlpha = 0.5 * (1 - Math.abs(p - 0.37) / 0.18);
+    px(cx, tx - 22, ty - 22, 44, 44, '#fffbe6');
+  }
+}
+
+/** Ice lance: a big crystal lance crashes in, then shards burst outward. */
+function drawSkillIce(cx: CanvasRenderingContext2D, tx: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.72);
+  const k = Math.min(1, p / 0.3);
+  const lx = HERO_X + 14 + (tx - HERO_X - 14) * k;
+  if (p < 0.34) {
+    for (let i = 0; i < 28; i++) {
+      px(cx, lx - 28 + i, CENTER_Y - 3 + (i < 20 ? 0 : -((i - 20) >> 1)), 1, 6, i > 22 ? '#ffffff' : i > 12 ? '#b9eeff' : '#73ccf5');
+    }
+  } else {
+    drawIceCrystalPillar(cx, tx - 16, GROUND_Y, 52, 6, Math.min(1, (p - 0.3) / 0.25));
+    drawIceCrystalPillar(cx, tx + 4, GROUND_Y, 66, 8, Math.min(1, (p - 0.34) / 0.25));
+    drawIceCrystalPillar(cx, tx + 22, GROUND_Y, 44, 6, Math.min(1, (p - 0.38) / 0.25));
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const d = 8 + (p - 0.3) * 60;
+      px(cx, tx + Math.cos(a) * d, CENTER_Y + Math.sin(a) * d * 0.7, 2, 2, i % 2 ? '#ffffff' : '#9fe0ff');
+    }
+  }
+}
+
+/** Holy pillar of light with rising sparkles (used for both heals and smite). */
+function drawSkillHoly(cx: CanvasRenderingContext2D, tx: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.62);
+  const w = Math.round(18 * Math.sin(Math.min(1, p / 0.25) * Math.PI / 2));
+  px(cx, tx - w - 3, 0, (w + 3) * 2, GROUND_Y, 'rgba(255,244,190,0.28)');
+  px(cx, tx - w, 0, w * 2, GROUND_Y, 'rgba(255,248,214,0.55)');
+  px(cx, tx - (w >> 1), 0, w, GROUND_Y, '#fffbe8');
+  px(cx, tx - w - 6, GROUND_Y - 3, (w + 6) * 2, 4, '#f6d96a');
+  for (let i = 0; i < 10; i++) {
+    const y = GROUND_Y - ((p * 90 + i * 17) % 100);
+    const x = tx + Math.sin(i * 2.3 + p * 6) * 22;
+    drawPixelPlus(cx, x, y, i % 3 === 0 ? 3 : 2);
+  }
+}
+
+/** Ground-shaking slam: shock ring, dust and flying rocks. */
+function drawSkillQuake(cx: CanvasRenderingContext2D, tx: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.6);
+  const r = Math.round(10 + p * 62);
+  for (let x = -r; x <= r; x += 2) {
+    const y = Math.round(Math.sqrt(Math.max(0, r * r - x * x)) * 0.22);
+    px(cx, tx + x, GROUND_Y - y, 2, 2, x % 6 === 0 ? '#fffbe6' : '#e8c27a');
+  }
+  const hammerY = p < 0.2 ? 20 + p * 380 : GROUND_Y - 6;
+  if (p < 0.36) {
+    px(cx, tx - 5, hammerY - 36, 10, 36, '#6a4a38');
+    px(cx, tx - 15, hammerY - 48, 30, 16, '#3d3347');
+    px(cx, tx - 13, hammerY - 46, 26, 12, '#b8c4d0');
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI;
+    const d = p * 56 + (i % 3) * 5;
+    px(cx, tx + Math.cos(a) * d * 1.1, GROUND_Y - Math.sin(a) * d * 0.9 + p * p * 40, 3, 3, i % 2 ? '#8a7a6a' : '#c8b8a0');
+  }
+  if (p > 0.18 && p < 0.4) {
+    cx.globalAlpha = 0.45;
+    px(cx, 0, 0, W, H, '#fffbe6');
+  }
+}
+
+/** Speed lines and afterimage streaks around the hero. */
+function drawSkillHaste(cx: CanvasRenderingContext2D, tx: number, ty: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.5);
+  for (let i = 0; i < 16; i++) {
+    const y = ty - 26 + ((i * 11) % 52);
+    const len = 14 + (i % 4) * 8;
+    const x = tx - 40 + ((p * 160 + i * 23) % 100);
+    px(cx, x, y, len, 1, i % 2 ? '#fffbe6' : '#f6a34a');
+  }
+  const r = Math.round(12 + p * 20);
+  for (let a = 0; a < 24; a++) {
+    const ang = (a / 24) * Math.PI * 2 + p * 5;
+    px(cx, tx + Math.cos(ang) * r, ty + Math.sin(ang) * r * 0.8, 2, 2, '#f6d03a');
+  }
+}
+
+/** Rotating shield rings that lock into a glowing dome. */
+function drawSkillWard(cx: CanvasRenderingContext2D, tx: number, ty: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.6);
+  for (let ring = 0; ring < 3; ring++) {
+    const r = 16 + ring * 6 + Math.round(Math.sin(p * 6 + ring) * 2);
+    for (let a = 0; a < 40; a++) {
+      const ang = (a / 40) * Math.PI * 2 + p * (ring % 2 ? -4 : 4);
+      if (a % 3 === 0) continue;
+      px(cx, tx + Math.cos(ang) * r, ty + Math.sin(ang) * r * 0.9, 2, 2, ring === 1 ? '#ffffff' : '#7fc8f0');
+    }
+  }
+  cx.globalAlpha = 0.18 * fadeOut(p, 0.6);
+  px(cx, tx - 22, ty - 22, 44, 44, '#bfe6ff');
+}
+
+/** Frozen shell: snowflakes swirl and an ice block locks around the boss. */
+function drawSkillFreeze(cx: CanvasRenderingContext2D, tx: number, ty: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.75);
+  const k = Math.min(1, p / 0.35);
+  const w = Math.round(26 * k);
+  const h = Math.round(46 * k);
+  px(cx, tx - w, ty - h + 10, w * 2, h * 2 - 10, 'rgba(160,220,255,0.35)');
+  px(cx, tx - w, ty - h + 10, w * 2, 3, '#e6f9ff');
+  px(cx, tx - w, ty + h - 3, w * 2, 3, '#4d7b9e');
+  px(cx, tx - w, ty - h + 10, 3, h * 2 - 10, '#9fe0ff');
+  px(cx, tx + w - 3, ty - h + 10, 3, h * 2 - 10, '#73ccf5');
+  for (let i = 0; i < 18; i++) {
+    const ang = (i / 18) * Math.PI * 2 + p * 4;
+    const rr = 30 + (i % 3) * 8 - p * 14;
+    px(cx, tx + Math.cos(ang) * rr, ty + Math.sin(ang) * rr * 0.8, 2, 2, '#ffffff');
+  }
 }

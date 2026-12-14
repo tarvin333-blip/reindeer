@@ -1,0 +1,107 @@
+import type { ClassId, } from './racesAndClasses';
+import { save } from '../state/saveStore';
+
+export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
+export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill';
+export type PassiveStat = 'atk' | 'crit' | 'maxhp' | 'def' | 'charge' | 'gauge';
+
+export interface SkillDef {
+  id: string;
+  kind: 'active' | 'passive';
+  name: string;
+  icon: string; // emoji (auto converted to pixel icon where available)
+  desc: string; // short description with {v} placeholder for the current-level value
+  // active
+  color?: SkillColor;
+  need?: number; // blocks of `color` that trigger it automatically
+  effect?: ActiveEffect;
+  base?: number;
+  perLv?: number;
+  vfx?: 'skill_slash' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze';
+  // passive
+  stat?: PassiveStat;
+  perLvStat?: number; // value gained per level
+}
+
+export const MAX_SKILL_LV = 5;
+
+export const SKILLS: Record<ClassId, SkillDef[]> = {
+  striker: [
+    { id: 'st_flurry', kind: 'active', name: 'Flurry Slash', icon: '⚔️', color: 'gold', need: 6, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_slash', desc: 'Every 6 GOLD blocks: a flurry of slashes for {v}% ATK damage.' },
+    { id: 'st_adrenaline', kind: 'active', name: 'Adrenaline Rush', icon: '⚡', color: 'crimson', need: 7, effect: 'haste', base: 4, perLv: 1, vfx: 'skill_haste', desc: 'Every 7 RED blocks: HASTE for {v}s (strike charge +35%).' },
+    { id: 'st_veil', kind: 'active', name: 'Wind Veil', icon: '🛡️', color: 'frost', need: 8, effect: 'shield', base: 30, perLv: 15, vfx: 'skill_ward', desc: 'Every 8 BLUE blocks: gain a {v} point shield.' },
+    { id: 'st_edge', kind: 'passive', name: 'Keen Edge', icon: '⚔️', stat: 'atk', perLvStat: 4, desc: 'ATK +{v}%.' },
+    { id: 'st_lucky', kind: 'passive', name: 'Lucky Strike', icon: '🔥', stat: 'crit', perLvStat: 3, desc: 'CRIT chance +{v}.' },
+    { id: 'st_hands', kind: 'passive', name: 'Quick Hands', icon: '⚡', stat: 'charge', perLvStat: 8, desc: 'Strike charges {v}% faster.' }
+  ],
+  vanguard: [
+    { id: 'va_slam', kind: 'active', name: 'Hammer Slam', icon: '💥', color: 'crimson', need: 7, effect: 'heavy', base: 2.0, perLv: 0.6, vfx: 'skill_quake', desc: 'Every 7 RED blocks: a ground-shaking slam for {v}% ATK damage.' },
+    { id: 'va_bulwark', kind: 'active', name: 'Bulwark', icon: '🛡️', color: 'frost', need: 6, effect: 'shield', base: 45, perLv: 22, vfx: 'skill_ward', desc: 'Every 6 BLUE blocks: gain a {v} point shield.' },
+    { id: 'va_rest', kind: 'active', name: 'Battle Rest', icon: '❤️', color: 'emerald', need: 8, effect: 'heal', base: 5, perLv: 2, vfx: 'skill_holy', desc: 'Every 8 GREEN blocks: restore {v}% max HP.' },
+    { id: 'va_hide', kind: 'passive', name: 'Iron Hide', icon: '🛡️', stat: 'def', perLvStat: 6, desc: 'DEF +{v}%.' },
+    { id: 'va_vital', kind: 'passive', name: 'Vitality', icon: '❤️', stat: 'maxhp', perLvStat: 5, desc: 'Max HP +{v}%.' },
+    { id: 'va_heavy', kind: 'passive', name: 'Heavy Hands', icon: '⚔️', stat: 'atk', perLvStat: 4, desc: 'ATK +{v}%.' }
+  ],
+  frost: [
+    { id: 'fr_lance', kind: 'active', name: 'Ice Lance', icon: '❄️', color: 'frost', need: 6, effect: 'chill', base: 1.5, perLv: 0.5, vfx: 'skill_ice', desc: 'Every 6 BLUE blocks: an ice lance for {v}% ATK damage that chills the enemy.' },
+    { id: 'fr_freeze', kind: 'active', name: 'Deep Freeze', icon: '❄️', color: 'gold', need: 9, effect: 'freeze', base: 2, perLv: 0.5, vfx: 'skill_freeze', desc: 'Every 9 GOLD blocks: freeze the enemy for {v}s.' },
+    { id: 'fr_aurora', kind: 'active', name: 'Aurora Ward', icon: '🛡️', color: 'emerald', need: 8, effect: 'shield', base: 35, perLv: 18, vfx: 'skill_ward', desc: 'Every 8 GREEN blocks: gain a {v} point shield.' },
+    { id: 'fr_bite', kind: 'passive', name: 'Frostbite', icon: '❄️', stat: 'atk', perLvStat: 4, desc: 'ATK +{v}%.' },
+    { id: 'fr_flow', kind: 'passive', name: 'Arcane Flow', icon: '✨', stat: 'gauge', perLvStat: 10, desc: 'Ultimate gauge charges {v}% faster.' },
+    { id: 'fr_focus', kind: 'passive', name: 'Glacial Focus', icon: '🔥', stat: 'crit', perLvStat: 3, desc: 'CRIT chance +{v}.' }
+  ],
+  cleric: [
+    { id: 'cl_light', kind: 'active', name: 'Holy Light', icon: '✨', color: 'emerald', need: 6, effect: 'heal', base: 6, perLv: 2.5, vfx: 'skill_holy', desc: 'Every 6 GREEN blocks: restore {v}% max HP.' },
+    { id: 'cl_smite', kind: 'active', name: 'Smite', icon: '⚡', color: 'gold', need: 7, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_holy', desc: 'Every 7 GOLD blocks: a pillar of light for {v}% ATK damage.' },
+    { id: 'cl_ward', kind: 'active', name: 'Blessed Ward', icon: '🛡️', color: 'frost', need: 8, effect: 'shield', base: 35, perLv: 18, vfx: 'skill_ward', desc: 'Every 8 BLUE blocks: gain a {v} point shield.' },
+    { id: 'cl_devotion', kind: 'passive', name: 'Devotion', icon: '❤️', stat: 'maxhp', perLvStat: 5, desc: 'Max HP +{v}%.' },
+    { id: 'cl_grace', kind: 'passive', name: 'Grace', icon: '✨', stat: 'charge', perLvStat: 8, desc: 'Strike charges {v}% faster.' },
+    { id: 'cl_radiance', kind: 'passive', name: 'Radiance', icon: '⚔️', stat: 'atk', perLvStat: 4, desc: 'ATK +{v}%.' }
+  ]
+};
+
+export function skillLevel(id: string): number {
+  return save.skills?.[id] || 0;
+}
+
+export function activeValue(def: SkillDef, lv: number): number {
+  const v = (def.base || 0) + (def.perLv || 0) * (lv - 1);
+  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' ? Math.round(v * 100) : Math.round(v * 10) / 10;
+}
+
+export function skillValueText(def: SkillDef, lv: number): string {
+  const l = Math.max(1, lv);
+  const v = def.kind === 'active' ? activeValue(def, l) : (def.perLvStat || 0) * l;
+  return def.desc.replace('{v}', String(v));
+}
+
+export function passiveBonus(classId: ClassId, stat: PassiveStat): number {
+  let total = 0;
+  for (const d of SKILLS[classId]) {
+    if (d.kind === 'passive' && d.stat === stat) total += (d.perLvStat || 0) * skillLevel(d.id);
+  }
+  return total;
+}
+
+export function spentSkillPoints(): number {
+  return Object.values(save.skills || {}).reduce((a, n) => a + n, 0);
+}
+
+/** Skill points available: 1 per hero level (level 1 starts with 1) minus points spent. */
+export function availableSkillPoints(): number {
+  return Math.max(0, save.level - spentSkillPoints());
+}
+
+export function upgradeSkill(id: string): boolean {
+  const def = SKILLS[save.classId].find(d => d.id === id);
+  if (!def) return false;
+  const lv = skillLevel(id);
+  if (lv >= MAX_SKILL_LV || availableSkillPoints() < 1) return false;
+  if (!save.skills) save.skills = {};
+  save.skills[id] = lv + 1;
+  return true;
+}
+
+export function respecSkills(): void {
+  save.skills = {};
+}

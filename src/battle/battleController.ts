@@ -3,6 +3,7 @@ import { getGateRewardMults } from '../data/campFacilities';
 import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
 import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
 import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
+import { SKILLS, skillLevel } from '../data/skills';
 import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { getUnitById, getUnitColorGroup, getUnitPower } from '../data/units';
 import { getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
@@ -25,6 +26,7 @@ import {
   hasChargedPuzzleAction,
   registerCombatCallbacks,
   runBossAction,
+  onBlocksBroken,
   runPlayerAction
 } from './combat';
 import {
@@ -37,6 +39,7 @@ import {
   getGameCanvas,
   phys,
   registerActionTrigger,
+  registerBlocksBrokenHook,
   registerHudUpdater,
   registerTutorialHook,
   renderBattleCanvas,
@@ -324,7 +327,24 @@ function formatBossIntentBadge(): { text: string; color: string } {
   }
 }
 
+const CHIP_COL: Record<string, string> = { crimson: '#e0546a', frost: '#6d9fd0', emerald: '#58b868', gold: '#e0a93a' };
+let chipSig = '';
+function updateSkillChips(): void {
+  const el = document.getElementById('skillChips');
+  if (!el) return;
+  const act = SKILLS[save.classId].filter(d => d.kind === 'active' && skillLevel(d.id) > 0);
+  const sig = act.map(d => `${d.id}:${Math.floor(battle.skillCtr[d.id] || 0)}`).join('|') + battle.active;
+  if (sig === chipSig) return;
+  chipSig = sig;
+  el.style.display = act.length ? 'flex' : 'none';
+  el.innerHTML = act.map(d => {
+    const c = Math.min(d.need!, Math.floor(battle.skillCtr[d.id] || 0));
+    return `<span style="background:var(--cream); border:2px solid ${CHIP_COL[d.color!]}; padding:0 4px; font-weight:700;">${d.icon} ${d.name} <span style="color:${CHIP_COL[d.color!]};">${c}/${d.need}</span></span>`;
+  }).join('');
+}
+
 function updateAtbBarsOnly(): void {
+  updateSkillChips();
   const pFill = document.getElementById('bPlayerAtbFill');
   const bFill = document.getElementById('bBossAtbFill');
   const atbLbl = document.getElementById('bAtbLbl');
@@ -644,7 +664,8 @@ function handleEncounterWin(sObj: StageDef): void {
       <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire / warp point or head home to rest' : 'Remaining HP carries over while you explore'}</div>
       <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}G</b></div>
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
-      <div class="win-loot-pill">🎒 LOOT: ${drops.join(' • ')}</div>`;
+      <div class="win-loot-pill">🎒 LOOT: ${drops.join(' • ')}</div>
+      ${save.level > prevLv ? `<div class="win-loot-pill" style="background:#f4e7c9;">🌟 +${save.level - prevLv} SKILL POINT${save.level - prevLv > 1 ? 'S' : ''}! Spend it in Cabin → SKILLS</div>` : ''}`;
   }
   if (winPerks) winPerks.innerHTML = '';
   const perkWrap = document.getElementById('winPerkWrap');
@@ -706,6 +727,7 @@ function launchBattleInternal(sObj: StageDef): void {
   // Gate LV.5-8 grants an opening head start on the normal-attack charge
   battle.playerAtb = Math.min(60, gateMults.startAtb);
   battle.atkCharge = (battle.playerAtb / 100) * CLASSES[save.classId].atkNeed;
+  battle.skillCtr = {};
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
   battle.playerShield = 0;
@@ -997,6 +1019,7 @@ export function handleWin(sObj: StageDef): void {
       <div class="win-summary-row"><span>✨ EXPERIENCE (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${xpPct}%; background-color:var(--sage);"></div></div>
       <div class="win-loot-pill">${loot.label}</div>
+      ${lvUp ? `<div class="win-loot-pill" style="background:#f4e7c9;">🌟 +${save.level - prevLv} SKILL POINT${save.level - prevLv > 1 ? 'S' : ''}! Spend it in Cabin → SKILLS</div>` : ''}
     `;
   }
 
@@ -1219,6 +1242,7 @@ export function retreatToLobby(): void {
 export function initBattleInputs(): void {
   registerHudUpdater(updateBattleHUD);
   registerActionTrigger(() => void runPlayerAction());
+  registerBlocksBrokenHook(onBlocksBroken);
   registerTutorialHook(handleTutorialEvent);
   registerCombatCallbacks({
     onWin: handleWin,

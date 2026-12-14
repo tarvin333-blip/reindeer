@@ -1,3 +1,4 @@
+import { passiveBonus } from '../data/skills';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { ITEMS } from '../data/itemsAndStages';
@@ -48,6 +49,7 @@ export interface SaveState {
   mealBuff?: boolean; // warm Tavern stew buff (+12% Max HP & ATK for next stage)
   campQuestStep?: number; // mandatory Camp tutorial: 0=Deck, 1=Recruit, 2=Upgrade, 3=Done
   claimedNpcEvents?: string[]; // completed Village NPC special ! events
+  skills?: Record<string, number>; // skill id -> level (1..5); skill points = hero level - spent
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
   expedition?: ExpeditionSave | null; // current wilds expedition (resumable from a warp point)
 }
@@ -160,7 +162,7 @@ export const uiFlags = {
   invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
   selectedInvId: null as string | null,
   selectedDeckSlot: 0,
-  cabinSubTab: 'hero' as 'hero' | 'deck',
+  cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills',
   craftSubTab: 'gear' as 'gear' | 'units',
   tavernSubTab: 'recruit' as 'recruit' | 'quests' | 'bond',
   activeDrawer: null as FacilityId | null,
@@ -233,6 +235,7 @@ export function loadSave(): void {
   if (!Array.isArray(save.claimedQuests)) save.claimedQuests = [];
   if (!save.questStats || typeof save.questStats !== 'object') save.questStats = { wins: 0, combos: 0 };
   if (!save.loot || typeof save.loot !== 'object') save.loot = {};
+  if (!save.skills || typeof save.skills !== 'object') save.skills = {};
 }
 
 export function persistSave(): void {
@@ -279,6 +282,12 @@ export function getPlayerStats(): PlayerStats {
       spd += it.spd || 0;
     }
   });
+
+  // Skill-tree passives
+  maxHp = Math.round(maxHp * (1 + passiveBonus(save.classId, 'maxhp') / 100));
+  atk = Math.round(atk * (1 + passiveBonus(save.classId, 'atk') / 100));
+  def = Math.round(def * (1 + passiveBonus(save.classId, 'def') / 100));
+  crit += passiveBonus(save.classId, 'crit');
 
   return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };
 }

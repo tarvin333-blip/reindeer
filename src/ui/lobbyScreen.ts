@@ -12,6 +12,7 @@ import {
 } from '../data/campFacilities';
 import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
 import { LOOT_BY_ID } from '../data/exploreData';
+import { activeValue, availableSkillPoints, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillValueText, upgradeSkill } from '../data/skills';
 import { CLASSES, describeNormalAttack } from '../data/racesAndClasses';
 import {
   BOND_GIFTS,
@@ -248,7 +249,7 @@ export function closeFacilityDrawer(): void {
   renderLobby();
 }
 
-export function setCabinSubTab(sub: 'hero' | 'deck'): void {
+export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills'): void {
   SFX.click();
   uiFlags.cabinSubTab = sub;
   renderLobby();
@@ -288,6 +289,7 @@ interface GridEntry {
   badge?: string;
   locked?: boolean;
   dataIcon?: string; // pixel icon name for hydrateAllIcons()
+  emoji?: string; // emoji shown in the tile (auto converted to a pixel icon)
   draw?: (c: HTMLCanvasElement) => void;
 }
 const gridSel: Record<string, string> = {};
@@ -303,7 +305,9 @@ function gridHtml(kind: string, entries: GridEntry[], selId: string): string {
   return `<div class="slot-grid">${entries.map(e => `
     <button class="slot-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''}" onclick="selectGridItem('${kind}','${e.id}')">
       <span class="slot-ico" style="${e.bg ? `background-color:${e.bg};` : ''}${e.rim ? `border-color:${e.rim};` : ''}">
-        ${e.dataIcon
+        ${e.emoji
+          ? `<span style="font-size:26px; line-height:32px; width:32px; text-align:center; display:block;">${e.emoji}</span>`
+          : e.dataIcon
           ? `<canvas class="px ic-12-2x" data-icon="${e.dataIcon}" width="12" height="12"></canvas>`
           : `<canvas id="gtl_${kind}_${e.id}" class="px ic-16-2x" width="16" height="16"></canvas>`}
         ${e.locked ? '<span class="slot-lock">🔒</span>' : ''}
@@ -322,6 +326,58 @@ function drawGrid(kind: string, entries: GridEntry[]): void {
       e.draw(el);
     }
   });
+}
+
+function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
+  const defs = SKILLS[save.classId];
+  const sel = pickSel('skill', defs);
+  const sp = availableSkillPoints();
+  const entries: GridEntry[] = defs.map(d => ({
+    id: d.id, label: d.name, emoji: d.icon,
+    bg: d.kind === 'active' ? '#e8c9a0' : '#bcd4c4',
+    badge: skillLevel(d.id) > 0 ? `${skillLevel(d.id)}` : undefined
+  }));
+  const lv = skillLevel(sel.id);
+  const pips = Array.from({ length: MAX_SKILL_LV }, (_, i) => `<span style="display:inline-block; width:12px; height:12px; margin-right:3px; border:2px solid var(--ink); background:${i < lv ? 'var(--gold)' : 'var(--cream)'};"></span>`).join('');
+  const isActive = sel.kind === 'active';
+  const nextTxt = lv < MAX_SKILL_LV ? skillValueText(sel, lv + 1) : '';
+  const color = sel.color ? ({ crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' } as Record<string, string>)[sel.color] : '';
+  container.innerHTML = subTabsHtml + `
+    <div class="px-inset" style="padding:6px 8px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+      <b style="font-size:15px;">🌟 SKILL POINTS: <span style="color:${sp > 0 ? 'var(--berry-d)' : 'var(--ink)'};">${sp}</span></b>
+      <span style="font-size:12.5px; color:var(--ink-muted);">+1 per hero level</span>
+    </div>
+    <div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;"><b>ACTIVE</b> skills fire <b>automatically</b> when you break enough blocks of their color. <b>PASSIVE</b> skills are always on. Your ULTIMATE (SKILL button) stays as the big finisher.</div>
+    ${gridHtml('skill', entries, sel.id)}
+    <div class="list-card" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:4px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <b style="font-size:16px;">${sel.name}</b>
+        <span class="px-font" style="font-size:7px; color:${isActive ? 'var(--berry-d)' : 'var(--sage-d)'};">${isActive ? `AUTO • ${sel.need} ${color}` : 'PASSIVE'}</span>
+      </div>
+      <div>${pips} <span style="font-size:13px; color:var(--ink-muted);">LV.${lv}/${MAX_SKILL_LV}</span></div>
+      <div style="font-size:14px;">${lv > 0 ? `<b>Now:</b> ${skillValueText(sel, lv)}` : `<b>Locked.</b> ${skillValueText(sel, 1)}`}</div>
+      ${nextTxt && lv > 0 ? `<div style="font-size:13px; color:var(--sage-d);"><b>Next:</b> ${nextTxt}</div>` : ''}
+      <div style="display:flex; gap:6px;">
+        <button class="px-btn btn-gold" style="flex:1;" ${lv >= MAX_SKILL_LV || sp < 1 ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv === 0 ? 'UNLOCK (1 SP)' : lv >= MAX_SKILL_LV ? 'MAX LEVEL' : 'LEVEL UP (1 SP)'}</button>
+        <button class="px-btn" style="font-size:13px;" onclick="respecSkillsClick()">RESET ALL</button>
+      </div>
+    </div>`;
+  void activeValue;
+  drawGrid('skill', entries);
+}
+
+export function upgradeSkillClick(id: string): void {
+  if (!upgradeSkill(id)) return;
+  SFX.click();
+  persistSave();
+  renderLobby();
+}
+
+export function respecSkillsClick(): void {
+  if (!confirm('Reset all skills and refund every skill point?')) return;
+  respecSkills();
+  persistSave();
+  renderLobby();
 }
 
 function sellLootInternal(id: string): number {
@@ -874,6 +930,7 @@ export function renderLobby(): void {
 
 function renderCabinContent(container: HTMLElement): void {
   const isHero = uiFlags.cabinSubTab === 'hero';
+  const isSkills = uiFlags.cabinSubTab === 'skills';
   const pSt = getPlayerStats();
   const curHp = Math.max(1, Math.min(pSt.maxHp, save.currentHp ?? pSt.maxHp));
   const needsHeal = curHp < pSt.maxHp;
@@ -888,8 +945,9 @@ function renderCabinContent(container: HTMLElement): void {
   `;
   const subTabsHtml = restBanner + `
     <div class="inv-filter-row" style="margin-bottom:6px;">
-      <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">HERO & 3 GEAR SLOTS</button>
-      <button class="inv-filter-btn ${!isHero ? 'active' : ''}" onclick="setCabinSubTab('deck')">5-SLOT DECK</button>
+      <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">HERO & GEAR</button>
+      <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'deck' ? 'active' : ''}" onclick="setCabinSubTab('deck')">DECK</button>
+      <button class="inv-filter-btn ${isSkills ? 'active' : ''}" onclick="setCabinSubTab('skills')">SKILLS${availableSkillPoints() > 0 ? ` (${availableSkillPoints()} SP!)` : ''}</button>
     </div>
   `;
 
@@ -988,6 +1046,8 @@ function renderCabinContent(container: HTMLElement): void {
     filteredInv.forEach((id, i) =>
       drawItemIcon16(document.getElementById('invIco_' + i) as HTMLCanvasElement | null, id)
     );
+  } else if (isSkills) {
+    renderSkillsPanel(container, subTabsHtml);
   } else {
     // Cabin Deck Builder (5-slot active deck from unlocked units)
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
