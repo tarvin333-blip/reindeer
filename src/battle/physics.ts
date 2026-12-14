@@ -74,6 +74,7 @@ export interface CanvasText {
   color: string;
   life: number;
   maxLife: number;
+  size?: number;
 }
 
 export const COLS = 6;
@@ -148,7 +149,9 @@ export const phys = {
   nxtPiece: { kind: 'unit', slotIdx: 1 } as QueuePiece,
   particles: [] as Particle[],
   shockwaves: [] as Shockwave[],
-  canvasTexts: [] as CanvasText[]
+  canvasTexts: [] as CanvasText[],
+  flash: 0, // white impact flash (0..1) drawn over the grid
+  flashRect: null as { x: number; y: number; r: number } | null
 };
 
 export type TutorialEvent =
@@ -367,14 +370,15 @@ export function spawnShockwave(x: number, y: number, maxR: number, color = '#e6c
   phys.shockwaves.push({ x, y, r: 6, maxR, color, lw, life: 0.28, maxLife: 0.28 });
 }
 
-export function spawnCanvasText(x: number, y: number, text: string, color = '#3d3347'): void {
+export function spawnCanvasText(x: number, y: number, text: string, color = '#3d3347', size = 11, life = 1.9): void {
   phys.canvasTexts.push({
     x: Math.max(58, Math.min(phys.cw - 58, x)),
     y: Math.max(44, y),
     text,
     color,
-    life: 1.9,
-    maxLife: 1.9
+    life,
+    maxLife: life,
+    size
   });
 }
 
@@ -1040,7 +1044,10 @@ async function executeOneDetonationWave(): Promise<boolean> {
   const impactPt = cellCenter(trigger.r, trigger.c);
   // Epic ripple-outward ice-shatter explosion starting from the exact impact point!
   const ringDelayMs = sortedDists.length > 5 ? 56 : 74;
-  if (isGiant || chain >= 2) phys.hitStop = 0.045;
+  // Anticipation: short freeze + white flash at the impact point so the eye lands on the blast first
+  phys.hitStop = isGiant || chain >= 2 ? 0.07 : 0.05;
+  phys.flash = 1;
+  phys.flashRect = { x: impactPt.x, y: impactPt.y, r: phys.cellSize * (2.2 + Math.min(3, cluster.length * 0.35)) };
   spawnShockwave(impactPt.x, impactPt.y, phys.cellSize * (1.4 + cluster.length * 0.22), '#e8f5ff', isGiant ? 6 : 4);
 
   // Expressive creature/character burst cries as the shattering wave starts!
@@ -1140,10 +1147,18 @@ async function executeOneDetonationWave(): Promise<boolean> {
   battle.playerAtb = Math.min(100, battle.playerAtb + 5);
 
   // Viscous pixel blood splatter + flying bone/meat debris on crash impact!
+  // Big readable damage number FIRST, then gore/blood a beat later so nothing hides it
+  spawnCanvasText(avgX, avgY - 26, `-${dmg}`, '#e8604c', isGiant || chain >= 2 ? 18 : 15, 1.1);
   const appPt = canvasToAppPt(avgX, avgY);
-  spawnPixelSplatter(appPt.x, appPt.y, Math.min(4, 1 + Math.floor(cluster.length / 2) + (chain >= 2 ? 1 : 0)));
-  spawnGoreDebrisBurst(appPt.x, appPt.y, cluster.length);
-  if (isGiant || chain >= 2) spawnStageSplatter('boss', Math.min(3, chain));
+  const goreIntensity = Math.min(4, 1 + Math.floor(cluster.length / 2) + (chain >= 2 ? 1 : 0));
+  const goreCount = cluster.length;
+  const goreBig = isGiant || chain >= 2;
+  const goreChain = chain;
+  window.setTimeout(() => {
+    spawnPixelSplatter(appPt.x, appPt.y, goreIntensity);
+    spawnGoreDebrisBurst(appPt.x, appPt.y, goreCount);
+    if (goreBig) spawnStageSplatter('boss', Math.min(3, goreChain));
+  }, 190);
 
   spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dmg}`, 650, 0);
   spawnFlyOrb(avgX, avgY, 'bSkillBarWrap', '#a68bc4', '#745b91', `⚡ +${skillGain}%`, 790, 90);
@@ -1579,7 +1594,15 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     }
   }
 
-  // 5) Shockwaves, Pixel Particles, and Borderless Floating Canvas Texts
+  // 5) Impact flash (radial white burst at the blast point), shockwaves, particles, floating texts
+  if (phys.flash > 0.02 && phys.flashRect) {
+    const f = phys.flashRect;
+    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+    g.addColorStop(0, `rgba(255,255,255,${Math.min(0.95, phys.flash)})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
+  }
   for (const sw of phys.shockwaves) {
     const pr = 1 - sw.life / sw.maxLife;
     ctx.strokeStyle = sw.color;
@@ -1593,7 +1616,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     ctx.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz);
   }
   for (const ct of phys.canvasTexts) {
-    ctx.font = '700 11px "Press Start 2P", monospace';
+    ctx.font = `700 ${ct.size ?? 11}px "Press Start 2P", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#43394f';

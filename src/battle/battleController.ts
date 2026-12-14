@@ -1139,6 +1139,7 @@ export function tickBattle(dt: number): void {
   if (phys.dropCD > 0) phys.dropCD -= dt;
   if (phys.canvasShake > 0) phys.canvasShake *= Math.pow(0.015, dt);
 
+  if (phys.flash > 0) phys.flash = Math.max(0, phys.flash - dt * 5.5);
   for (const sw of phys.shockwaves) sw.life -= dt;
   phys.shockwaves = phys.shockwaves.filter(s => s.life > 0);
 

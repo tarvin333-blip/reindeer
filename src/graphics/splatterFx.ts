@@ -63,10 +63,10 @@ function makeDrop(
   // UI edges & stage/characters linger longer (5-8s) and fade unevenly.
   const hold =
     zone === 'screen'
-      ? 1.7 + Math.random() * 1.4
+      ? 0.9 + Math.random() * 0.9
       : zone === 'ui'
-        ? 4.8 + Math.random() * 3.1
-        : 5.2 + Math.random() * 3.0;
+        ? 2.6 + Math.random() * 1.8
+        : 3.2 + Math.random() * 2.2;
 
   const fade =
     zone === 'screen'
