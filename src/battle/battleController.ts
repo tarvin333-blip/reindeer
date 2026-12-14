@@ -366,6 +366,20 @@ function updateAtbBarsOnly(): void {
     atbLbl.style.color = isNear ? 'var(--gold-d)' : '#b57424';
   }
 
+  if (bFill) {
+    bFill.style.width = `${bPct}%`;
+    bFill.classList.toggle('atb-danger-b', bossDanger);
+    if (!bossDanger) {
+      const glow = 0.92 + (bPct / 100) * 0.26;
+      bFill.style.filter = `brightness(${glow.toFixed(2)})`;
+      bFill.style.backgroundColor = battle.bossFreezeTimer > 0 ? '#83a8c2' : battle.bossHp / battle.bossMaxHp < 0.35 ? '#b83d49' : '#cf7278';
+    } else {
+      bFill.style.filter = '';
+      bFill.style.backgroundColor = '';
+    }
+  }
+  bBossIntent?.classList.toggle('intent-danger', bossDanger);
+
   // Peripheral screen-edge status vignette (priority: Critical HP > Low HP > Slow/Frost > Haste)
   const vig = document.getElementById('battleStatusVignette');
   if (vig) {
