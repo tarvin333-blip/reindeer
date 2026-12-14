@@ -3442,3 +3442,7 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
   background: linear-gradient(to bottom, rgba(0,0,0,0.15), rgba(0,0,0,0.85) 70%);
 }
 .death-overlay.has-art .death-inner { position: relative; margin-top: 40%; }
+
+.death-hero { position: absolute; left: 50%; top: 4%; transform: translateX(-50%); height: 52%; width: auto; z-index: 1; opacity: 0; transition: opacity 2.4s ease-in 1s; image-rendering: auto; }
+.death-overlay.fade .death-hero { opacity: 1; }
+.death-overlay.has-art .death-inner { z-index: 2; }

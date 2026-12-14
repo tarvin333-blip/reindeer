@@ -1133,6 +1133,20 @@ function playDeathScene(): void {
   }
   ov.classList.remove('fade', 'show-title', 'show-sub', 'show-loss', 'show-btn');
   ov.classList.toggle('has-art', isAdultMode());
+  const hero = document.getElementById('deathHero') as HTMLImageElement | null;
+  if (hero) {
+    const poses: Record<string, [string, string]> = {
+      archer: ['archer/back_3', 'archer/crouch_3'],
+      scythe: ['scythe/down_3', 'scythe/sit_3']
+    };
+    const p = isAdultMode() ? poses[save.classId || ''] : undefined;
+    if (p) {
+      const b = import.meta.env.BASE_URL;
+      hero.src = `${b}assets/${p[0]}.webp`;
+      hero.style.display = 'block';
+      window.setTimeout(() => { hero.src = `${b}assets/${p[1]}.webp`; }, 3500);
+    } else hero.style.display = 'none';
+  }
   ov.classList.add('open');
   void ov.offsetWidth; // restart transitions
   ov.classList.add('fade');
