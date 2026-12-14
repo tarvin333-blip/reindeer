@@ -2670,9 +2670,17 @@ canvas.px {
   pointer-events: none;
 }
 .tut-elder-avatar.mini {
-  width: 62px;
-  height: 78px;
-  margin: -22px 0 -6px -4px;
+  /* Bust-up crop of the full-body die-cut so the Elder's face stays readable inside the coach box */
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  object-fit: cover;
+  object-position: 50% 6%;
+  border-radius: 8px;
+  background: #e9dcc6;
+  border: 2px solid #3d3347;
+  box-shadow: 2px 2px 0 rgba(42, 35, 54, 0.45);
+  filter: none;
 }
 
 /* ===== JRPG VISUAL NOVEL LARGE DIE-CUT DIALOGUE STAGE ===== */
