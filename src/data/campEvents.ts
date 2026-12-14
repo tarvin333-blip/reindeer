@@ -32,8 +32,8 @@ export interface CampNpcEvent {
 export const VILLAGE_NPCS: VillageNpcMeta[] = [
   {
     id: 'elder',
-    name: 'ผู้เฒ่าเรนเดียร์',
-    shortName: 'ผู้เฒ่า',
+    name: 'Reindeer Elder',
+    shortName: 'Elder',
     art: './assets/npcs/cabin.png',
     coat: '#9c3f4a',
     hair: '#e6e2dc',
@@ -42,15 +42,15 @@ export const VILLAGE_NPCS: VillageNpcMeta[] = [
     homeY: 182,
     roamRadius: 28,
     chatLines: [
-      'อากาศคืนนี้หนาวจับใจเลยนะ... อย่าลืมแวะนอนพักในกระท่อมฟรีทุกครั้งที่เลือดลดล่ะ!',
-      'ถ้าจับคู่บล็อกสีเดียวกันให้ใหญ่เป็น 2×2 ก่อนแล้วค่อยหยอดลูกแก้ว (!) ดาเมจจะพุ่งแรงมหาศาลเลย!',
-      'เห็นผู้กล้าจากต่างแดนเดินเล่นในหมู่บ้านเราไหม? ลองแตะคุยหรือแอดเพื่อนไว้ท้าดวลได้นะ!'
+      'The night is bitterly cold... remember to rest in the cabin for free whenever your HP runs low!',
+      'Fuse same-colored blocks into a 2×2 first, then drop a Crash Orb (!) — the damage is enormous!',
+      'Seen the heroes from faraway lands strolling our village? Tap them to chat, or add them as friends to challenge later!'
     ]
   },
   {
     id: 'forge',
-    name: 'ช่างตีเหล็กเหมันต์',
-    shortName: 'ช่างตีเหล็ก',
+    name: 'Winter Blacksmith',
+    shortName: 'Smith',
     art: './assets/npcs/forge.png',
     coat: '#7d5b45',
     hair: '#b85c38',
@@ -59,14 +59,14 @@ export const VILLAGE_NPCS: VillageNpcMeta[] = [
     homeY: 146,
     roamRadius: 26,
     chatLines: [
-      'เสียงค้อนตีเหล็กกับลมหนาวนี่เข้ากันสุดๆ! แวะมาอัปเลเวลยูนิตบ่อยๆ นะ จะได้ตีบอสเข้าแรงๆ!',
-      'ถ้ายูนิตไหนถึง LV.3 / LV.5 / LV.7 สกิลพิเศษของตัวนั้นจะแรงขึ้นอีกเป็นขั้นๆ เลยล่ะ!'
+      'The hammer and the cold wind go so well together! Drop by often to level up your units and hit bosses harder!',
+      'When a unit reaches LV.3 / LV.5 / LV.7, its special skill grows stronger step by step!'
     ]
   },
   {
     id: 'shop',
-    name: 'แม่ค้าร้านไอเทม',
-    shortName: 'แม่ค้า',
+    name: 'Shopkeeper',
+    shortName: 'Shopkeeper',
     art: './assets/npcs/shop.png',
     coat: '#7ea890',
     hair: '#b5845a',
@@ -75,14 +75,14 @@ export const VILLAGE_NPCS: VillageNpcMeta[] = [
     homeY: 236,
     roamRadius: 26,
     chatLines: [
-      'โกโก้อุ่นๆ หอมกรุ่นเพิ่งต้มเสร็จใหม่ๆ เลยจ้า~ พกไปสู้บอสช่วยกางโล่ตั้งแต่เริ่มเกมเลยนะ!',
-      'ยิ่งอัปเกรดร้านค้าเลเวลสูง ยิ่งได้ส่วนลดทั้งร้าน แถมปลดล็อกไอเทมลับสุดแรร์ด้วยนะ!'
+      'Fresh, fragrant warm cocoa, just brewed~ Take it into a boss fight for a shield from the very start!',
+      'The higher you upgrade the shop, the bigger the discounts — and you unlock super rare secret items too!'
     ]
   },
   {
     id: 'tavern',
-    name: 'บาร์เทนเดอร์เรนเดียร์',
-    shortName: 'บาร์เทนเดอร์',
+    name: 'Reindeer Bartender',
+    shortName: 'Bartender',
     art: './assets/npcs/tavern.png',
     coat: '#6b3a54',
     hair: '#51416b',
@@ -91,8 +91,8 @@ export const VILLAGE_NPCS: VillageNpcMeta[] = [
     homeY: 234,
     roamRadius: 28,
     chatLines: [
-      'คืนนี้รับสตูว์เหมันต์อุ่นๆ สักชามไหมจ๊ะ? เติมเลือดเต็ม 100% แถมได้บัฟ +12% Max HP & ATK ด่านหน้าด้วย!',
-      'อย่าลืมมอบของขวัญให้ยูนิตตัวโปรดในบาร์นะ ยิ่งหัวใจเยอะ ยิ่งโจมตีแรงถาวรเลย ♥'
+      'How about a bowl of warm winter stew tonight? Restores HP to 100% plus a +12% Max HP & ATK buff for the next stage!',
+      'Don\'t forget to give gifts to your favorite units at the tavern. The more hearts, the stronger your permanent attack ♥'
     ]
   }
 ];
@@ -105,29 +105,29 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
   {
     id: 'ev_elder_welcome',
     npcId: 'elder',
-    title: 'ของขวัญอวยพรจากผู้เฒ่า',
+    title: 'The Elder\'s Blessing Gift',
     minWins: 0,
     buildSteps: (heroName, classId) => [
       {
-        speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-        pointer: '❗ อีเวนต์พิเศษในหมู่บ้าน (1/2)',
-        title: 'ถุงเหรียญแห่งแสงดาว',
-        body: `<i>"อ้าว ${heroName}! กำลังเดินตรวจหมู่บ้านอยู่พอดีเลย ข้าเก็บถุงเหรียญทองและผลึกเพชรหิมะไว้ให้เจ้า เอาไปใช้พัฒนาแคมป์หรือซื้อบัฟสู้บอสนะ!"</i>`,
+        speaker: '🦌 Reindeer Elder',
+        pointer: '❗ Special village event (1/2)',
+        title: 'Pouch of Starlight',
+        body: `<i>"Ah, ${heroName}! Just in time — I was patrolling the village. I saved a pouch of gold coins and a snow gem for you. Use them to upgrade camp or buy boss-fight buffs!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/cabin.png',
         activeSide: 'right'
       },
       {
         speaker: `🦌 ${heroName}`,
-        pointer: '🎁 รับของขวัญพิเศษ (2/2)',
-        title: `ขอบคุณ${politeEnd(classId)}ผู้เฒ่า!`,
-        body: `<i>"ขอบคุณมาก${politeEnd(classId)}ผู้เฒ่า! ข้าจะใช้พลังนี้ปกป้องหมู่บ้านเรนเดียร์ให้สุดกำลังเลย!"</i>`,
+        pointer: '🎁 Claim your special gift (2/2)',
+        title: `Thank you, Elder!`,
+        body: `<i>"Thank you so much, Elder! I will use this strength to protect the Reindeer Village with everything I have!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/cabin.png',
         activeSide: 'left'
       }
     ],
-    rewardLabel: '+80G • +1 เพชรหิมะ',
+    rewardLabel: '+80G • +1 Snow Gem',
     applyReward: s => {
       s.coins += 80;
       s.gems += 1;
@@ -136,29 +136,29 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
   {
     id: 'ev_shop_cocoa',
     npcId: 'shop',
-    title: 'ชิมโกโก้อุ่นสูตรลับ!',
+    title: 'Taste the Secret Cocoa!',
     minWins: 0,
     buildSteps: (heroName, classId) => [
       {
-        speaker: '☕ แม่ค้าร้านไอเทม',
-        pointer: '❗ อีเวนต์พิเศษในหมู่บ้าน (1/2)',
-        title: 'ชิมโกโก้อุ่นสูตรใหม่ฟรีจ้า~',
-        body: `<i>"นี่ๆ ${heroName}! ฉันเพิ่งคิดสูตรโกโก้มาร์ชเมลโล่พาสเทลใหม่เสร็จสดๆ ร้อนๆ ลองชิมฟรีสักแก้วสิ แถมห่อบัฟโกโก้อุ่นให้พกไปลุยด่านหน้าด้วยนะ!"</i>`,
+        speaker: '☕ Shopkeeper',
+        pointer: '❗ Special village event (1/2)',
+        title: 'Free taste of the new cocoa recipe~',
+        body: `<i>"Hey, ${heroName}! I just finished a brand-new pastel marshmallow cocoa recipe, piping hot. Try a free cup — and I'll pack a warm cocoa buff for your next stage too!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/shop.png',
         activeSide: 'right'
       },
       {
         speaker: `🦌 ${heroName}`,
-        pointer: '🎁 รับบัฟฟรี! (2/2)',
-        title: 'หอมหวานอุ่นไปทั้งตัวเลย!',
-        body: `<i>"อร่อยสุดยอดเลย${politeEnd(classId)}! รู้สึกมีแรงฮึดพร้อมออกไปปราบกองทัพปิศาจแล้ว!"</i>`,
+        pointer: '🎁 Free buff! (2/2)',
+        title: 'Sweet and warm all over!',
+        body: `<i>"Absolutely delicious! I feel energized and ready to take on the demon army!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/shop.png',
         activeSide: 'left'
       }
     ],
-    rewardLabel: 'ฟรี! บัฟโกโก้อุ่นด่านหน้า + เติม HP เต็ม',
+    rewardLabel: 'FREE! Warm Cocoa buff for next stage + full HP',
     applyReward: s => {
       if (!s.activeBuffs.includes('buff_cocoa')) s.activeBuffs.push('buff_cocoa');
       else s.coins += 65;
@@ -168,29 +168,29 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
   {
     id: 'ev_tavern_stew',
     npcId: 'tavern',
-    title: 'สตูว์เหมันต์รอบดึก & ข่าวลือ',
+    title: 'Late-Night Winter Stew & Rumors',
     minWins: 1,
     buildSteps: (heroName, classId) => [
       {
-        speaker: '🍷 บาร์เทนเดอร์เรนเดียร์',
-        pointer: '❗ อีเวนต์พิเศษในบาร์ (1/2)',
-        title: 'เลี้ยงสตูว์เหมันต์ + เพิ่มสายสัมพันธ์!',
-        body: `<i>"กลับมาอย่างปลอดภัยแล้วสินะ ${heroName}~ คืนนี้ฉันเลี้ยงสตูว์เหมันต์ร้อนๆ ฟรี 1 ชาม แถมเหล่ายูนิตในทีมดูปลื้มเจ้ามากขึ้นด้วยนะ ♥"</i>`,
+        speaker: '🍷 Reindeer Bartender',
+        pointer: '❗ Special tavern event (1/2)',
+        title: 'Winter stew on the house + stronger bonds!',
+        body: `<i>"Back safe and sound, ${heroName}~ Tonight's hot winter stew is on me, one bowl free. And your team of units seems to adore you even more now ♥"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/tavern.png',
         activeSide: 'right'
       },
       {
         speaker: `🦌 ${heroName}`,
-        pointer: '♥ พลังมิตรภาพเพิ่มขึ้น! (2/2)',
-        title: 'อบอุ่นใจสุดๆ!',
-        body: `<i>"ขอบคุณมาก${politeEnd(classId)}! ได้กำลังใจจากทุกคนแบบนี้ ศึกหน้าไม่มีทางแพ้แน่นอน!"</i>`,
+        pointer: '♥ Friendship power up! (2/2)',
+        title: 'So heartwarming!',
+        body: `<i>"Thank you so much! With everyone cheering me on, I can't possibly lose the next fight!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/tavern.png',
         activeSide: 'left'
       }
     ],
-    rewardLabel: 'ฟรี! บัฟสตูว์ +12% HP/ATK • +35 Bond XP ทุกตัวในเด็ค',
+    rewardLabel: 'FREE! Stew buff +12% HP/ATK • +35 Bond XP to every unit in your deck',
     applyReward: s => {
       s.mealBuff = true;
       s.currentHp = null;
@@ -202,29 +202,29 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
   {
     id: 'ev_forge_gift',
     npcId: 'forge',
-    title: 'ลับคมอาวุธ & เศษแร่ทองคำ',
+    title: 'Weapon Sharpening & Gold Ore Scraps',
     minWins: 2,
     buildSteps: (heroName, classId) => [
       {
-        speaker: '🔨 ช่างตีเหล็กเหมันต์',
-        pointer: '❗ อีเวนต์พิเศษโรงตีเหล็ก (1/2)',
-        title: 'แร่ดาวตกและโล่เอจิสพิเศษ!',
-        body: `<i>"เฮ้ ${heroName}! เมื่อกี้ฉันขุดเจอเศษแร่ดาวตกหลังเตาหลอม เอานี่ไปขายได้เงินก้อนโต แถมฉันตีโล่เอจิสเสริมเกราะให้พกไปด่านหน้าด้วย!"</i>`,
+        speaker: '🔨 Winter Blacksmith',
+        pointer: '❗ Special forge event (1/2)',
+        title: 'Meteor Ore and a Special Aegis Shield!',
+        body: `<i>"Hey, ${heroName}! I just dug up some meteor ore scraps behind the furnace — sell them for a fat sum. I also forged you a reinforced Aegis shield for the next stage!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/forge.png',
         activeSide: 'right'
       },
       {
         speaker: `🦌 ${heroName}`,
-        pointer: '🎁 รับรางวัลช่างตีเหล็ก! (2/2)',
-        title: `ฝีมือสุดยอดเลย${politeEnd(classId)}!`,
-        body: `<i>"เกราะเงาวับแข็งแกร่งมาก${politeEnd(classId)}! ขอบคุณช่างตีเหล็กมากเลย!"</i>`,
+        pointer: '🎁 Claim the blacksmith\'s reward! (2/2)',
+        title: `Superb craftsmanship!`,
+        body: `<i>"The armor is gleaming and so sturdy! Thank you so much, blacksmith!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/forge.png',
         activeSide: 'left'
       }
     ],
-    rewardLabel: '+110G • ฟรี! บัฟโล่เอจิส (ด่านหน้า)',
+    rewardLabel: '+110G • FREE! Aegis Shield buff (next stage)',
     applyReward: s => {
       s.coins += 110;
       if (!s.activeBuffs.includes('buff_aegis')) s.activeBuffs.push('buff_aegis');
@@ -233,29 +233,29 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
   {
     id: 'ev_elder_relic',
     npcId: 'elder',
-    title: 'คำทำนายแห่งยอดเขาแครมปัส',
+    title: 'Prophecy of Krampus Peak',
     minWins: 4,
     buildSteps: (heroName, classId) => [
       {
-        speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-        pointer: '❗ อีเวนต์เนื้อเรื่องลับ (1/2)',
-        title: 'แสงดาวกำลังตอบรับเจ้าแล้ว',
-        body: `<i>"${heroName}... เจ้าเอาชนะศัตรูมาได้หลายด่านแล้ว ข้าขอมอบเพชรหิมะโบราณของตระกูล 2 เม็ด กับเหรียญสนับสนุนให้เจ้าเตรียมพร้อมพิชิตบอสใหญ่!"</i>`,
+        speaker: '🦌 Reindeer Elder',
+        pointer: '❗ Secret story event (1/2)',
+        title: 'The starlight is answering you',
+        body: `<i>"${heroName}... you have defeated foes across many stages. Take these two ancient snow gems of my family, along with supporting coins, to prepare for the great boss!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/cabin.png',
         activeSide: 'right'
       },
       {
         speaker: `🦌 ${heroName}`,
-        pointer: '💎 รับเพชรหิมะโบราณ! (2/2)',
-        title: 'จะนำแสงดาวกลับมาให้ได้!',
-        body: `<i>"ข้าสัญญา${politeEnd(classId)}ผู้เฒ่า! ไม่ว่าจอมมารแครมปัสจะแกร่งแค่ไหน ข้าจะโค่นมันให้ได้!"</i>`,
+        pointer: '💎 Claim the ancient snow gems! (2/2)',
+        title: 'I will bring the starlight back!',
+        body: `<i>"I promise, Elder! No matter how mighty Demon Lord Krampus is, I will bring him down!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/cabin.png',
         activeSide: 'left'
       }
     ],
-    rewardLabel: '+150G • +2 เพชรหิมะ',
+    rewardLabel: '+150G • +2 Snow Gems',
     applyReward: s => {
       s.coins += 150;
       s.gems += 2;

@@ -28,7 +28,7 @@ let showServerCfg = false;
 export function openPvpArena(): void {
   if (isCampQuestLocked()) {
     SFX.click();
-    showToast('🔒 ทำภารกิจฝึกหัดในหมู่บ้าน (จัดเด็ค → ซื้อยูนิต → อัปยูนิต) ให้ครบก่อนเข้าลาน PvP นะ!');
+    showToast('🔒 Finish the village training quests (set deck → buy a unit → upgrade a unit) before entering the PvP arena!');
     return;
   }
   SFX.click();
@@ -58,7 +58,7 @@ export function refreshPvpHallOfFame(): void {
   SFX.click();
   void syncHallOfFame(true, true).then(() => {
     renderPvpScreen();
-    showToast(pvpState.mode !== 'local' ? 'อัปเดต Hall of Fame จากเซิฟเวอร์แล้ว!' : 'อัปเดตอันดับล่าสุดแล้ว!');
+    showToast(pvpState.mode !== 'local' ? 'Hall of Fame updated from the server!' : 'Rankings refreshed!');
   });
 }
 
@@ -67,11 +67,11 @@ export function uploadMyPvpDefense(): void {
   void publishMyDefenseProfile().then(res => {
     renderPvpScreen();
     if (res.online) {
-      showToast('☁️ อัปโหลดตัวละครขึ้นเซิฟเวอร์สำเร็จ!');
+      showToast('☁️ Character uploaded to the server!');
     } else if (res.error) {
-      showToast(`บันทึกในเครื่องแล้ว (เซิฟเวอร์: ${res.error})`);
+      showToast(`Saved locally (server: ${res.error})`);
     } else {
-      showToast('อัปเดตทีมป้องกันใน Hall of Fame แล้ว!');
+      showToast('Defense team updated in the Hall of Fame!');
     }
   });
 }
@@ -84,14 +84,14 @@ export function applyPvpServerConfig(): void {
   if (fbEl) {
     const fbOk = saveFirebaseConfig(fbEl.value);
     if (!fbOk) {
-      showToast('Firebase URL ต้องขึ้นต้นด้วย https://...firebasedatabase.app หรือ firebaseio.com');
+      showToast('Firebase URL must start with https://...firebasedatabase.app or firebaseio.com');
       return;
     }
   }
   if (urlEl && keyEl) {
     const ok = saveSupabaseConfig(urlEl.value, keyEl.value);
     if (!ok) {
-      showToast('กรุณากรอก Supabase URL และ Anon Key ให้ถูกต้อง (หรือปล่อยว่างถ้าใช้ Firebase)');
+      showToast('Please enter a valid Supabase URL and Anon Key (or leave blank if using Firebase)');
       return;
     }
   }
@@ -102,10 +102,10 @@ export function applyPvpServerConfig(): void {
       renderPvpScreen();
       showToast(
         pvpState.mode === 'firebase'
-          ? '🟢 เชื่อมต่อ Firebase สำเร็จ!'
+          ? '🟢 Connected to Firebase!'
           : pvpState.mode === 'supabase'
-            ? '🟢 เชื่อมต่อ Supabase สำเร็จ!'
-            : 'สลับกลับโหมดจำลองเซิฟเวอร์แล้ว'
+            ? '🟢 Connected to Supabase!'
+            : 'Switched back to simulated server mode'
       );
     });
 }
@@ -115,19 +115,19 @@ export function challengePvpById(profileId: string): void {
   if (!opp) return;
   const me = buildLocalPlayerProfile();
   if (opp.id === me.id) {
-    showToast('ไม่สามารถท้าดวลตัวเองได้!');
+    showToast('You cannot challenge yourself!');
     return;
   }
   startPvpBattle(opp);
 }
 
 function formatSyncTime(ts: number): string {
-  if (!ts) return 'ยังไม่ซิงค์';
+  if (!ts) return 'Not synced yet';
   const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  if (sec < 5) return 'เมื่อสักครู่';
-  if (sec < 60) return `${sec} วิที่แล้ว`;
+  if (sec < 5) return 'just now';
+  if (sec < 60) return `${sec}s ago`;
   const min = Math.floor(sec / 60);
-  return `${min} นาทีที่แล้ว`;
+  return `${min} min ago`;
 }
 
 function renderAvatarLater(canvasId: string, p: PvpHeroProfile, flip = false): void {
@@ -156,18 +156,18 @@ export function renderPvpScreen(): void {
   if (statusBar) {
     const modeLabel =
       pvpState.mode === 'firebase'
-        ? '<span style="color:var(--sage-d);">🟢 ออนไลน์ Firebase (ซิงค์เมื่อมีเปลี่ยนแปลง)</span>'
+        ? '<span style="color:var(--sage-d);">🟢 ONLINE Firebase (syncs on change)</span>'
         : pvpState.mode === 'supabase'
-          ? '<span style="color:var(--sage-d);">🟢 ออนไลน์ Supabase (ซิงค์เมื่อมีเปลี่ยนแปลง)</span>'
-          : '<span style="color:var(--gold-d);">🏠 โหมดจำลองเซิฟ (พร้อมเชื่อม Firebase)</span>';
+          ? '<span style="color:var(--sage-d);">🟢 ONLINE Supabase (syncs on change)</span>'
+          : '<span style="color:var(--gold-d);">🏠 SIMULATED SERVER (ready for Firebase)</span>';
     statusBar.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
         <span style="font-size:10px; font-weight:700;">${modeLabel}</span>
-        <span style="font-size:9.5px; color:var(--ink-muted);">อัปเดต: ${pvpState.isSyncing ? 'กำลังซิงค์...' : formatSyncTime(pvpState.lastSyncedAt)}</span>
+        <span style="font-size:9.5px; color:var(--ink-muted);">UPDATED: ${pvpState.isSyncing ? 'syncing...' : formatSyncTime(pvpState.lastSyncedAt)}</span>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:10.5px; font-weight:700;">
-        <span>อันดับของคุณ: <b style="color:var(--berry-d);">#${myRank || 1}</b> • พลัง <b>${me.powerScore}</b></span>
-        <span>ชนะ <b style="color:var(--sage-d);">${me.wins}</b> / แพ้ <b style="color:var(--berry-d);">${me.losses}</b></span>
+        <span>YOUR RANK: <b style="color:var(--berry-d);">#${myRank || 1}</b> • POWER <b>${me.powerScore}</b></span>
+        <span>WINS <b style="color:var(--sage-d);">${me.wins}</b> / LOSSES <b style="color:var(--berry-d);">${me.losses}</b></span>
       </div>
     `;
   }
@@ -176,8 +176,8 @@ export function renderPvpScreen(): void {
   if (tabsEl) {
     tabsEl.innerHTML = `
       <button class="px-btn ${activeTab === 'hof' ? 'btn-gold' : ''}" style="flex:1; font-size:10.5px; padding:6px 4px;" onclick="setPvpTab('hof')">🏆 Hall of Fame</button>
-      <button class="px-btn ${activeTab === 'match' ? 'btn-berry' : ''}" style="flex:1; font-size:10.5px; padding:6px 4px;" onclick="setPvpTab('match')">⚔️ จับคู่ท้าดวล</button>
-      <button class="px-btn ${activeTab === 'defense' ? 'btn-sage' : ''}" style="flex:1; font-size:10.5px; padding:6px 4px;" onclick="setPvpTab('defense')">🪪 ทีมป้องกัน</button>
+      <button class="px-btn ${activeTab === 'match' ? 'btn-berry' : ''}" style="flex:1; font-size:10.5px; padding:6px 4px;" onclick="setPvpTab('match')">⚔️ MATCHMAKING</button>
+      <button class="px-btn ${activeTab === 'defense' ? 'btn-sage' : ''}" style="flex:1; font-size:10.5px; padding:6px 4px;" onclick="setPvpTab('defense')">🪪 DEFENSE TEAM</button>
     `;
   }
 
@@ -194,10 +194,10 @@ export function renderPvpScreen(): void {
 
     body.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px;">
-        <span style="font-size:10.5px; font-weight:700; color:var(--ink-muted);">ทำเนียบยอดนักรบ (${displayList.length} คน)</span>
+        <span style="font-size:10.5px; font-weight:700; color:var(--ink-muted);">HALL OF FAME (${displayList.length} players)</span>
         <div style="display:flex; gap:4px;">
-          <button class="px-btn ${hofSort === 'rating' ? 'btn-gold' : ''}" style="font-size:9.5px; padding:3px 6px;" onclick="setHofSort('rating')">เรียง ELO</button>
-          <button class="px-btn ${hofSort === 'power' ? 'btn-gold' : ''}" style="font-size:9.5px; padding:3px 6px;" onclick="setHofSort('power')">เรียงพลัง</button>
+          <button class="px-btn ${hofSort === 'rating' ? 'btn-gold' : ''}" style="font-size:9.5px; padding:3px 6px;" onclick="setHofSort('rating')">SORT: ELO</button>
+          <button class="px-btn ${hofSort === 'power' ? 'btn-gold' : ''}" style="font-size:9.5px; padding:3px 6px;" onclick="setHofSort('power')">SORT: POWER</button>
         </div>
       </div>
       <div style="display:flex; flex-direction:column; gap:6px;">
@@ -221,14 +221,14 @@ export function renderPvpScreen(): void {
                   <span style="font-size:11.5px; font-weight:700; color:var(--ink);">${p.name}</span>
                   ${isMe ? '<span class="pvp-tag-me">YOU</span>' : p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}
                 </div>
-                <div style="font-size:9.5px; color:var(--ink-muted);">LV.${p.level} ${cls.en} • พลัง ${p.powerScore} • ★${p.starsTotal}</div>
+                <div style="font-size:9.5px; color:var(--ink-muted);">LV.${p.level} ${cls.en} • POWER ${p.powerScore} • ★${p.starsTotal}</div>
                 <div style="font-size:10px; font-weight:700; color:var(--gold-d);">🏆 ELO ${p.rating} <span style="color:var(--ink-muted); font-weight:600;">(${p.wins}W-${p.losses}L)</span></div>
               </div>
               ${
                 isMe
-                  ? `<span style="font-size:10px; font-weight:700; color:var(--sage-d); padding:0 4px;">อันดับ ${rank}</span>`
+                  ? `<span style="font-size:10px; font-weight:700; color:var(--sage-d); padding:0 4px;">RANK ${rank}</span>`
                   : `<button class="px-btn btn-berry" style="font-size:10px; padding:5px 8px; flex-direction:column; gap:1px;" onclick="challengePvpById('${p.id}')">
-                      <span>⚔️ ท้าดวล</span>
+                      <span>⚔️ CHALLENGE</span>
                       <span style="font-size:8.5px; opacity:0.9;">+${winGain} ELO</span>
                     </button>`
               }
@@ -239,11 +239,11 @@ export function renderPvpScreen(): void {
     `;
   } else if (activeTab === 'match') {
     const picks = pickMatchmakingOpponents(list, me.id, me.rating);
-    const tierLabels = ['🟢 คู่แข่งใกล้เคียง', '🟡 คู่ปรับสูสี', '🔴 ยอดฝีมือท้าทาย'];
+    const tierLabels = ['🟢 Similar rival', '🟡 Close match', '🔴 Elite challenger'];
 
     body.innerHTML = `
       <div class="px-inset" style="padding:7px 9px; font-size:10.5px; line-height:1.45; margin-bottom:8px;">
-        <b>⚔️ ระบบต่อสู้ PvP ออนไลน์ (Fair Deck AI):</b> คู่แข่งจะใช้ <b>สกิลยูนิตจริง 5 ตัวในเด็คของเจ้าของ</b> จำลองคอมโบระเบิด + ส่งบล็อกกวนใส่กระดานเรา! ชนะรับ <b>ELO + เหรียญ + เพชร</b>
+        <b>⚔️ Online PvP (Fair Deck AI):</b> Rivals use the <b>real skills of the 5 units in their owner\'s deck</b> to simulate blast combos + send nuisance blocks to your board! Win to earn <b>ELO + coins + gems</b>
       </div>
       <div style="display:flex; flex-direction:column; gap:8px;">
         ${picks
@@ -259,7 +259,7 @@ export function renderPvpScreen(): void {
               .join(' • ');
             return `<div class="px-panel" style="padding:8px; display:flex; flex-direction:column; gap:6px;">
               <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; font-weight:700;">
-                <span>${tierLabels[idx] || '⚔️ คู่แข่ง'}</span>
+                <span>${tierLabels[idx] || '⚔️ Rival'}</span>
                 <span style="color:var(--gold-d);">🏆 ELO ${p.rating}</span>
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
@@ -268,13 +268,13 @@ export function renderPvpScreen(): void {
                 </div>
                 <div style="flex:1; min-width:0;">
                   <div style="font-size:12.5px; font-weight:700;">${p.name} ${p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}</div>
-                  <div style="font-size:10px; color:var(--ink-muted);">LV.${p.level} ${cls.th} • พลัง ${p.powerScore}</div>
-                  <div style="font-size:10px; font-weight:700; color:var(--sage-d);">รางวัลชนะ: +${winGain} ELO • +${rewardCoins}G${rewardGems ? ' • +1 เพชร' : ''}</div>
+                  <div style="font-size:10px; color:var(--ink-muted);">LV.${p.level} ${cls.th} • POWER ${p.powerScore}</div>
+                  <div style="font-size:10px; font-weight:700; color:var(--sage-d);">WIN REWARD: +${winGain} ELO • +${rewardCoins}G${rewardGems ? ' • +1 gem' : ''}</div>
                 </div>
               </div>
-              <div style="font-size:9px; color:var(--ink-muted); background:rgba(67,57,79,0.08); padding:3px 6px;">🎴 เด็ค: ${deckNames}</div>
+              <div style="font-size:9px; color:var(--ink-muted); background:rgba(67,57,79,0.08); padding:3px 6px;">🎴 DECK: ${deckNames}</div>
               <button class="px-btn btn-berry" style="width:100%; font-size:12px; padding:7px;" onclick="challengePvpById('${p.id}')">
-                ⚔️ ท้าดวล ${p.name}!
+                ⚔️ CHALLENGE ${p.name}!
               </button>
             </div>`;
           })
@@ -299,35 +299,35 @@ export function renderPvpScreen(): void {
             <div style="font-size:13px; font-weight:700;">${me.name} (LV.${me.level})</div>
             <div style="font-size:10.5px; color:var(--berry-d); font-weight:700;">${cls.en} — ${cls.th}</div>
             <div style="font-size:10px; color:var(--ink-muted);">HP ${me.stats.maxHp} • ATK ${me.stats.atk} • DEF ${me.stats.def} • SPD ${me.stats.spd}</div>
-            <div style="font-size:10.5px; font-weight:700; color:var(--gold-d); margin-top:2px;">พลังรวม: ${me.powerScore} • ELO ${me.rating}</div>
+            <div style="font-size:10.5px; font-weight:700; color:var(--gold-d); margin-top:2px;">TOTAL POWER: ${me.powerScore} • ELO ${me.rating}</div>
           </div>
         </div>
-        <div style="font-size:9.5px; color:var(--ink); background:rgba(67,57,79,0.08); padding:4px 6px;">🎴 <b>เด็คป้องกันของคุณ:</b> ${myDeckNames}</div>
+        <div style="font-size:9.5px; color:var(--ink); background:rgba(67,57,79,0.08); padding:4px 6px;">🎴 <b>YOUR DEFENSE DECK:</b> ${myDeckNames}</div>
         <div class="px-inset" style="padding:7px; font-size:10px; color:var(--ink-muted); line-height:1.45;">
-          เมื่อคุณอัปเกรดของหรือยูนิตในแคมป์ กดปุ่มด้านล่างเพื่ออัปเดตตัวละครป้องกันให้ผู้เล่นคนอื่นในเซิฟเวอร์ได้ท้าดวล (ระบบจะอัปเดตให้อัตโนมัติหลังจบทุกแมตช์ PvP เช่นกัน)
+          After upgrading gear or units in camp, press the button below to update your defender so other players on the server can challenge it (it also updates automatically after every PvP match).
         </div>
         <button class="px-btn btn-sage" style="width:100%; font-size:12px; padding:8px;" onclick="uploadMyPvpDefense()">
-          ☁️ อัปโหลดตัวละครป้องกันขึ้นเซิฟเวอร์
+          ☁️ UPLOAD DEFENDER TO SERVER
         </button>
       </div>
 
       <div class="px-panel" style="padding:9px; margin-top:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:11px; font-weight:700;">🔥 ตั้งค่าเซิฟเวอร์ออนไลน์ (Firebase / Supabase)</span>
-          <button class="px-btn" style="font-size:9.5px; padding:3px 7px;" onclick="togglePvpServerConfig()">${showServerCfg ? 'ซ่อน' : 'ตั้งค่า'}</button>
+          <span style="font-size:11px; font-weight:700;">🔥 ONLINE SERVER SETUP (Firebase / Supabase)</span>
+          <button class="px-btn" style="font-size:9.5px; padding:3px 7px;" onclick="togglePvpServerConfig()">${showServerCfg ? 'HIDE' : 'SETUP'}</button>
         </div>
         <div style="font-size:9.5px; color:var(--ink-muted); margin-top:3px;">
-          สถานะ: <b>${fb ? '🔥 Firebase (' + fb.dbUrl.replace('https://', '').slice(0, 26) + '...)' : cfg ? 'Supabase (' + cfg.url.replace('https://', '').slice(0, 24) + '...)' : 'โหมดจำลองเซิฟเวอร์'}</b>
+          STATUS: <b>${fb ? '🔥 Firebase (' + fb.dbUrl.replace('https://', '').slice(0, 26) + '...)' : cfg ? 'Supabase (' + cfg.url.replace('https://', '').slice(0, 24) + '...)' : 'Simulated server mode'}</b>
         </div>
         ${
           showServerCfg
             ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
-                <label style="font-size:9.5px; font-weight:700; color:var(--berry-d);">🔥 Firebase Realtime Database URL (แนะนำ — ใส่แค่ช่องเดียว!)</label>
+                <label style="font-size:9.5px; font-weight:700; color:var(--berry-d);">🔥 Firebase Realtime Database URL (recommended — just one field!)</label>
                 <input id="pvpFirebaseUrl" class="px-input" placeholder="https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app" value="${fb?.dbUrl || ''}" />
-                <label style="font-size:9.5px; font-weight:700; color:var(--ink-muted); margin-top:2px;">หรือ Supabase (ถ้าไม่ใช้ Firebase)</label>
+                <label style="font-size:9.5px; font-weight:700; color:var(--ink-muted); margin-top:2px;">or Supabase (if not using Firebase)</label>
                 <input id="pvpSupaUrl" class="px-input" placeholder="https://xxxxx.supabase.co" value="${cfg?.url || ''}" />
                 <input id="pvpSupaKey" class="px-input" placeholder="Supabase Anon Public Key" value="${cfg?.anonKey || ''}" />
-                <button class="px-btn btn-gold" style="width:100%; font-size:11px; padding:6px;" onclick="applyPvpServerConfig()">บันทึกและซิงค์เซิฟเวอร์</button>
+                <button class="px-btn btn-gold" style="width:100%; font-size:11px; padding:6px;" onclick="applyPvpServerConfig()">SAVE & SYNC SERVER</button>
               </div>`
             : ''
         }

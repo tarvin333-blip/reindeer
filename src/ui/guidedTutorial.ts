@@ -18,29 +18,29 @@ export interface GuidedStep {
 
 const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
   {
-    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-    pointer: '⬆️ เวทีแสดงตัวละคร & ตั้งชื่อฮีโร่',
+    speaker: '🦌 Reindeer Elder',
+    pointer: '⬆️ Character stage & hero name',
     targetId: 'csShowcaseStage',
-    title: 'เลือกฮีโร่เผ่ากวางเรนเดียร์ของคุณ (1/3)',
-    body: 'ยินดีต้อนรับสู่ <b>Xmas Merge RPG!</b> ด้านบนคือหน้าตาฮีโร่ของคุณ สามารถตั้งชื่อฮีโร่ที่ต้องการในช่องซ้ายล่างได้เลย',
+    title: 'Choose your Reindeer Tribe hero (1/3)',
+    body: 'Welcome to <b>Xmas Merge RPG!</b> Above is your hero\'s look. You can type any hero name you like in the box at the lower left.',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   },
   {
-    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-    pointer: '⬇️ เลือก 1 จาก 4 อาชีพประจำเผ่า',
+    speaker: '🦌 Reindeer Elder',
+    pointer: '⬇️ Pick 1 of 4 tribe classes',
     targetId: 'classGrid',
-    title: 'จุดเด่นของแต่ละอาชีพ (2/3)',
-    body: '<b>Striker</b> ตีไวคอมโบแรง • <b>Vanguard</b> ถือโล่ถึกสุด • <b>Frost Mage</b> แช่แข็งบอส • <b>Cleric</b> ฮีลและกางโล่ (แต่ละอาชีพมีสกิลและท่าไม้ตายต่างกัน!)',
+    title: 'Strengths of each class (2/3)',
+    body: '<b>Striker</b> hits fast with strong combos • <b>Vanguard</b> is the toughest shield-bearer • <b>Frost Mage</b> freezes bosses • <b>Cleric</b> heals and raises shields (every class has different skills and ultimates!)',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   },
   {
-    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-    pointer: '⬇️ ค่าสถานะ & สกิลประจำอาชีพ',
+    speaker: '🦌 Reindeer Elder',
+    pointer: '⬇️ Stats & class skills',
     targetId: 'csDetailPanel',
-    title: 'ทำความรู้จักค่าสถานะ (3/3)',
-    body: '<b>HP</b> = พลังชีวิต • <b>ATK</b> = ดาเมจโจมตี • <b>DEF</b> = ลดดาเมจบอส • <b>MAG</b> = พลังเวทและฮีล พร้อมแล้วกด <b>ยืนยันเข้าแคมป์</b> ได้เลย!',
+    title: 'Learn the stats (3/3)',
+    body: '<b>HP</b> = health • <b>ATK</b> = attack damage • <b>DEF</b> = reduces boss damage • <b>MAG</b> = magic and healing power. When ready, press <b>ENTER CAMP</b>!',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   }
@@ -48,38 +48,38 @@ const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
 
 const CAMP_STORY_STEPS: GuidedStep[] = [
   {
-    speaker: '📜 บทนำ — ผู้เฒ่าเรนเดียร์แห่งหมู่บ้านเหมันต์',
-    pointer: '❄️ เนื้อเรื่องเปิดฉาก',
+    speaker: '📜 PROLOGUE — The Reindeer Elder of the Winter Village',
+    pointer: '❄️ Story begins',
     targetId: 'campViewport',
-    title: 'หมู่บ้านเรนเดียร์กำลังถูกรุกราน! (1/4)',
-    body: '<i>"ค่ำคืนเหมันต์อันสงบสุขถูกทำลายลง... กองทัพปิศาจของจอมมารแครมปัสเข้ายึดครองดินแดนหิมะทั้ง 5 แห่ง! เจ้าในฐานะนักรบแห่งเผ่ากวางเรนเดียร์ จงฟื้นฟูหมู่บ้านและออกเดินทางปราบพวกมันให้จงได้!"</i>',
+    title: 'The Reindeer Village is under attack! (1/4)',
+    body: '<i>"The peaceful winter night has been shattered... Krampus\' demon army has seized all 5 snowlands! As a warrior of the Reindeer Tribe, rebuild the village and set out to defeat them!"</i>',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   },
   {
-    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-    pointer: '⬆️ ฉากแคมป์หิมะ 2D & เหล่า NPC',
+    speaker: '🦌 Reindeer Elder',
+    pointer: '⬆️ 2D snow camp & NPCs',
     targetId: 'campViewport',
-    title: 'เดินสำรวจหมู่บ้านได้อย่างอิสระ (2/4)',
-    body: 'แตะที่พื้นหิมะเพื่อเดินเล่นรอบกองไฟ (หรือใช้ปุ่ม WASD) เหล่า <b>NPC ชาวบ้านและพ่อค้า</b> จะค่อยๆ กลับมาประจำร้านเมื่อคุณปลดล็อกอาคารต่างๆ!',
+    title: 'Explore the village freely (2/4)',
+    body: 'Tap the snow to stroll around the campfire (or use WASD). <b>Villagers and merchants</b> return to their posts as you unlock buildings!',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   },
   {
-    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-    pointer: '⬇️ แถบอาคารสำคัญในหมู่บ้าน',
+    speaker: '🦌 Reindeer Elder',
+    pointer: '⬇️ Village building bar',
     targetId: 'campQuickBar',
-    title: 'ฟาร์มเงินปลดล็อก & อัปเกรดแคมป์ (3/4)',
-    body: '<b>กระท่อม</b> (ใส่ของ/จัดทีม 5 ตัว) • <b>ร้านค้า</b> (ซื้อบัฟ) • <b>ตีอาวุธ</b> (คราฟต์/อัปเวลยูนิต) • <b>บาร์</b> (รับสมัคร/ทำเควส/สานสัมพันธ์ ♥)',
+    title: 'Farm coins to unlock & upgrade camp (3/4)',
+    body: '<b>Cabin</b> (equip gear / build a 5-unit team) • <b>Shop</b> (buy buffs) • <b>Forge</b> (craft / level up units) • <b>Tavern</b> (recruit / quests / bonds ♥)',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   },
   {
-    speaker: '🦌 ผู้เฒ่าเรนเดียร์',
-    pointer: '⬇️ ประตูสู่นอกหมู่บ้าน (World Map)',
+    speaker: '🦌 Reindeer Elder',
+    pointer: '⬇️ Gate to the outside (World Map)',
     targetId: 'qw_gate',
-    title: 'พร้อมออกเดินทางปราบปิศาจ! (4/4)',
-    body: 'เมื่อจัดทีมพร้อมแล้ว แตะปุ่ม <b>ออกแมพ</b> (หรือเดินไปที่ประตูด้านบน) เพื่อเข้าสู่ <b>แผนที่โลกหิมะ</b> และเริ่มภารกิจด่านแรกได้เลย!',
+    title: 'Ready to hunt demons! (4/4)',
+    body: 'When your team is ready, tap <b>MAP</b> (or walk to the gate at the top) to enter the <b>Snow World Map</b> and begin your first stage!',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   }
@@ -156,7 +156,7 @@ function renderGuidedModal(): void {
 
   const elderAv = document.getElementById('gtElderAvatar');
   if (elderAv) {
-    const showElder = !hasVnArt && (activeKey === 'class' || activeKey === 'camp' || (st.speaker || '').includes('ผู้เฒ่า'));
+    const showElder = !hasVnArt && (activeKey === 'class' || activeKey === 'camp' || (st.speaker || '').includes('Elder'));
     elderAv.style.display = showElder ? 'block' : 'none';
   }
   if (spk) {
@@ -168,7 +168,7 @@ function renderGuidedModal(): void {
   body.innerHTML = st.body;
   if (okBtn) {
     const isLast = activeIdx === activeSteps.length - 1;
-    okBtn.textContent = isLast ? (activeKey === 'story' ? 'ลุยเลย! ⚔️' : 'ตกลง (เข้าใจแล้ว!)') : 'ถัดไป →';
+    okBtn.textContent = isLast ? (activeKey === 'story' ? 'LET\'S GO! ⚔️' : 'OK (GOT IT!)') : 'NEXT →';
   }
   if (st.targetId) {
     document.getElementById(st.targetId)?.classList.add('tut-highlight');
