@@ -3459,3 +3459,4 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .stage-vfx-canvas.sprite-fx { z-index: 15; }
 .shop-rpg-npc-img.cabin-hero-art { max-width: 150px; height: 168px; bottom: -8px; }
 .win-pose { display:block; margin:-4px auto 2px; max-height:190px; width:auto; object-fit:contain; filter: drop-shadow(0 3px 0 rgba(54,45,66,0.35)); }
+.aspect-stage-box > canvas.ex-mini { position:absolute; right:4px; top:4px; width:70px !important; height:98px !important; border:2px solid var(--ink); background:#1b1526; image-rendering:pixelated; opacity:0.92; pointer-events:none; z-index:5; }

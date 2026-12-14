@@ -38,7 +38,7 @@ import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
-import { expeditionZone, getExplorationZone, hasExpedition } from '../explore/exploreScene';
+import { expeditionZone, hasExpedition, isZoneCleared, isZoneUnlocked, zoneBossStage } from '../explore/exploreScene';
 import { CLASS_QUOTES, segBar } from './charCreateScreen';
 import { getCutInAssetPath } from '../graphics/assetLoader';
 import { isAdultMode } from '../state/saveStore';
@@ -606,7 +606,7 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
       ? `<button class="px-btn btn-gold" style="font-size:12.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
       : '';
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
-      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:13px; padding:4px 9px;" onclick="startExploration(!hasExpeditionSave())">🧭 EXPLORE</button></div>`;
+      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:13px; padding:4px 9px;" onclick="openFacilityDrawer('gate')">🗺️ WORLD MAP</button></div>`;
   } else {
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
       <button class="px-btn btn-sage" style="font-size:13px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">ENTER ${f.name}</button>`;
@@ -1539,39 +1539,37 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 
 function renderGateContent(container: HTMLElement, gateLv: number): void {
   const bonusPct = gateLv >= 3 ? 30 : gateLv === 2 ? 15 : 0;
+  const names = ['COOKIE MEADOW', 'FROST FIELD', 'TOY WORKSHOP WOODS', 'CRYSTAL HOLLOW', 'ASHEN PEAK'];
+  const cards = [1, 2, 3, 4, 5].map(z => {
+    const boss = zoneBossStage(z);
+    const open = isZoneUnlocked(z);
+    const cleared = isZoneCleared(z);
+    const resume = hasExpedition() && expeditionZone() === z;
+    return `<div class="list-card" style="${open ? '' : 'opacity:0.55;'}">
+      <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
+        <canvas id="dgBoss_${boss.id}" class="px sp-24-2x" width="24" height="24"></canvas>
+      </div>
+      <div style="flex:1; min-width:0;">
+        <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : 'var(--berry-d)'};">ZONE ${z}${cleared ? ' • CLEARED ✔' : ''}</div>
+        <div style="font-size:15.5px; font-weight:700;">${names[z - 1]}</div>
+        <div style="font-size:13px; color:var(--ink-muted);">${open ? `Boss: 👑 ${boss.boss} (HP ${boss.hp})` : `🔒 Beat the Zone ${z - 1} boss to open`}</div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        ${open ? `<button class="px-btn ${resume ? 'btn-gold' : 'btn-sage'}" style="font-size:13px; padding:5px 8px;" onclick="closeFacilityDrawer(); startExploration(${resume ? 'false' : 'true'}, ${z})">${resume ? 'CONTINUE' : 'EXPLORE'}</button>
+        ${resume ? `<button class="px-btn" style="font-size:12px; padding:3px 6px;" onclick="closeFacilityDrawer(); startExploration(true, ${z})">NEW MAP</button>` : ''}` : '<button class="px-btn" disabled>🔒</button>'}
+      </div>
+    </div>`;
+  }).join('');
   container.innerHTML = `
-    ${hasExpedition()
-      ? `<button class="px-btn btn-gold" style="width:100%; font-size:16px; padding:8px; margin-bottom:6px;" onclick="closeFacilityDrawer(); startExploration(false)">🧭 CONTINUE EXPEDITION (Zone ${expeditionZone()})</button>
-         <button class="px-btn" style="width:100%; font-size:14.5px; padding:6px; margin-bottom:8px;" onclick="closeFacilityDrawer(); startExploration(true)">🌲 START A NEW EXPEDITION</button>`
-      : `<button class="px-btn btn-gold" style="width:100%; font-size:16px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); startExploration(true)">🧭 EXPLORE THE WILDS (Zone ${getExplorationZone()})</button>`}
-
-    <div style="font-size:13.5px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
-      Boss challenges${bonusPct > 0 ? ` (coin bonus +${bonusPct}%!)` : ''}
+    <div style="font-size:14px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
+      🗺️ WORLD MAP — each zone has its own monsters and a guardian boss hiding in a far-away room. Find it to open the next zone!${bonusPct > 0 ? ` (reward bonus +${bonusPct}%)` : ''}
     </div>
-    <div style="display:flex; flex-direction:column; gap:6px;">
-      ${STAGES.map(s => {
-        const unlocked = s.id === 1 || (save.stars[s.id - 1] || 0) > 0;
-        const stCount = save.stars[s.id] || 0;
-        const starsHtml = [1, 2, 3].map(n => `<canvas class="px ic-12-1x" data-icon="${n <= stCount ? 'star' : 'star_empty'}" width="12" height="12"></canvas>`).join('');
-        const rewardCoins = Math.round(s.coins * (1 + bonusPct / 100));
-        return `<div class="list-card" style="${unlocked ? '' : 'opacity:0.55;'}">
-          <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
-            <canvas id="dgBoss_${s.id}" class="px sp-24-2x" width="24" height="24"></canvas>
-          </div>
-          <div style="flex:1; min-width:0;">
-            <div style="display:flex; align-items:center; gap:4px;">
-              <span class="px-font" style="font-size:7.5px; color:${s.isBoss ? 'var(--berry-d)' : 'var(--ink-muted)'};">${s.isBoss ? '👑 ' : ''}STAGE ${s.id}</span>
-              <span style="display:inline-flex; gap:2px;">${starsHtml}</span>
-            </div>
-            <div style="font-size:15.5px; font-weight:700;">${s.boss}</div>
-            <div style="font-size:13px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${rewardCoins}G${s.gems > 0 ? ` +${s.gems} gems` : ''}</div>
-          </div>
-          <button class="px-btn ${s.isBoss ? 'btn-berry' : 'btn-sage'}" style="font-size:13.5px; padding:6px 9px;" ${unlocked ? '' : 'disabled'} onclick="closeFacilityDrawer(); startBattle(${s.id})">${unlocked ? 'GO!' : '🔒'}</button>
-        </div>`;
-      }).join('')}
-    </div>
+    <div style="display:flex; flex-direction:column; gap:6px;">${cards}</div>
   `;
-  STAGES.forEach(s => drawBoss24(document.getElementById('dgBoss_' + s.id) as HTMLCanvasElement | null, s, 0, false));
+  [1, 2, 3, 4, 5].forEach(z => {
+    const boss = zoneBossStage(z);
+    drawBoss24(document.getElementById('dgBoss_' + boss.id) as HTMLCanvasElement | null, boss, 0, false);
+  });
 }
 
 export function setInvFilter(f: 'all' | EquipSlot): void {

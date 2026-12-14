@@ -58,7 +58,8 @@ export interface ExpeditionSave {
   seed: number;
   zone: number;
   warp: number; // -1 = village gate, otherwise warp-point index
-  used: number[]; // consumed chest / event ids
+  used: number[]; // consumed chest / event ids (300 = zone boss beaten)
+  fog?: string; // explored-tile bitmap (hex)
 }
 
 export interface CharCreateDraft {

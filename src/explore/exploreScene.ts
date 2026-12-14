@@ -9,20 +9,22 @@
 import { playBgm, SFX } from '../audio/sfx';
 import { encounter, startEncounterBattle } from '../battle/battleController';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
-import { STAGES, type MinionType } from '../data/itemsAndStages';
+import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawMinion24 } from '../graphics/minionSprites';
+import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { getPlayerStats, persistSave, save } from '../state/saveStore';
 import { showScreen, showToast } from '../ui/screenManager';
 
 const T = 16;
-const MW = 40;
-const MH = 56;
+const MW = 64;
+const MH = 90;
 const WW = MW * T;
 const WH = MH * T;
 const VW = 240;
 const VH = 320;
-const HERO_SPEED = 66;
+const HERO_SPEED = 78;
+const FOG_R = 7;
 
 interface Monster {
   id: number;
@@ -38,6 +40,8 @@ interface Monster {
   dead: boolean;
   chasing: boolean;
   face: number;
+  boss?: boolean;
+  armed?: boolean;
 }
 interface Chest { id: number; x: number; y: number; opened: boolean }
 interface EventPoi { id: number; x: number; y: number; kind: string; done: boolean; armed: boolean }
@@ -65,6 +69,12 @@ interface ExploreState {
   nextMonsterId: number;
   reachable: number[]; // flat tile indices reachable from the gate
   keys: Set<string>;
+  explored: Uint8Array; // fog of war: 1 = seen
+  bossRoom: { cx: number; cy: number }; // tile coords of the boss room centre
+  bossDead: boolean;
+  mini: HTMLCanvasElement;
+  miniImg: ImageData | null;
+  miniDirty: boolean;
 }
 
 let ex: ExploreState | null = null;
@@ -83,12 +93,30 @@ function mulberry32(a: number): () => number {
   };
 }
 
+export function zoneBossStage(zone: number): StageDef {
+  return STAGES.find(s => s.isBoss && s.zone === zone) || STAGES[STAGES.length - 1];
+}
+export function isZoneCleared(zone: number): boolean { return (save.stars[zoneBossStage(zone).id] || 0) > 0; }
+export function isZoneUnlocked(zone: number): boolean { return zone <= 1 || isZoneCleared(zone - 1); }
 export function getExplorationZone(): number {
   let best = 1;
-  for (let id = 1; id <= STAGES.length; id++) {
-    if (id === 1 || (save.stars[id - 1] || 0) > 0) best = id;
+  for (let z = 1; z <= 5; z++) if (isZoneUnlocked(z)) best = z;
+  return best;
+}
+export const ZONE_COUNT = 5;
+
+function encodeFog(a: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < a.length; i += 4) {
+    out += ((a[i] ? 8 : 0) | (a[i + 1] ? 4 : 0) | (a[i + 2] ? 2 : 0) | (a[i + 3] ? 1 : 0)).toString(16);
   }
-  return Math.max(1, Math.min(5, STAGES.find(s => s.id === best)?.zone || 1));
+  return out;
+}
+function decodeFog(str: string, a: Uint8Array): void {
+  for (let i = 0; i < str.length && i * 4 < a.length; i++) {
+    const v = parseInt(str[i], 16) || 0;
+    a[i * 4] = v & 8 ? 1 : 0; a[i * 4 + 1] = v & 4 ? 1 : 0; a[i * 4 + 2] = v & 2 ? 1 : 0; a[i * 4 + 3] = v & 1 ? 1 : 0;
+  }
 }
 
 // ───────────────────────── map generation ─────────────────────────
@@ -109,7 +137,8 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
   const sy = MH - 5;
   for (let x = 0; x < MW; x++) { kind[tileIdx(x, 0)] = 1; kind[tileIdx(x, MH - 1)] = 1; }
   for (let y = 0; y < MH; y++) { kind[tileIdx(0, y)] = 1; kind[tileIdx(MW - 1, y)] = 1; }
-  for (let b = 0; b < 46; b++) {
+  const blobN = Math.round((46 * MW * MH) / (40 * 56));
+  for (let b = 0; b < blobN; b++) {
     const cx = 2 + Math.floor(rnd() * (MW - 4));
     const cy = 2 + Math.floor(rnd() * (MH - 4));
     const r = 1 + Math.floor(rnd() * 3) + (rnd() < 0.2 ? 1 : 0);
@@ -120,6 +149,29 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
         if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r + rnd() * 2) kind[tileIdx(x, y)] = k;
       }
     }
+  }
+  // boss room (far north) + a winding 3-wide trail from the gate so it is always reachable
+  const bx = MW >> 1;
+  const by = 9;
+  const carve = (x: number, y: number, r: number): void => {
+    for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) {
+      if (xx > 1 && yy > 1 && xx < MW - 2 && yy < MH - 2) kind[tileIdx(xx, yy)] = 0;
+    }
+  };
+  for (let y = by - 5; y <= by + 5; y++) for (let x = bx - 8; x <= bx + 8; x++) if (x > 1 && y > 1 && x < MW - 2 && y < MH - 2) kind[tileIdx(x, y)] = 0;
+  {
+    let tx = sx;
+    let ty = sy;
+    let guard = 0;
+    while (ty > by + 5 && guard++ < 4000) {
+      carve(tx, ty, 1);
+      const r = rnd();
+      if (r < 0.5) ty--;
+      else if (r < 0.8) tx += tx < bx ? 1 : -1;
+      else tx += rnd() < 0.5 ? 1 : -1;
+      tx = Math.max(3, Math.min(MW - 4, tx));
+    }
+    while (tx !== bx) { carve(tx, ty, 1); tx += tx < bx ? 1 : -1; }
   }
   for (let y = sy - 4; y <= sy + 3; y++) for (let x = sx - 5; x <= sx + 5; x++) if (y > 0 && y < MH - 1 && x > 0 && x < MW - 1) kind[tileIdx(x, y)] = 0;
 
@@ -148,7 +200,7 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
 
   let maxD = 0;
   for (const i of q) maxD = Math.max(maxD, dist[i]);
-  const used: { x: number; y: number }[] = [{ x: sx * T + 8, y: sy * T + 8 }];
+  const used: { x: number; y: number }[] = [{ x: sx * T + 8, y: sy * T + 8 }, { x: bx * T + 8, y: by * T + 8 }];
   const pick = (minD: number, maxDist: number, sep: number): { x: number; y: number } | null => {
     for (let tries = 0; tries < 400; tries++) {
       const idx = q[Math.floor(rnd() * q.length)];
@@ -156,6 +208,7 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
       if (d < minD || d > maxDist) continue;
       const px = (idx % MW) * T + 8;
       const py = ((idx / MW) | 0) * T + 8;
+      if (Math.abs(px - (bx * T + 8)) < 10 * T && Math.abs(py - (by * T + 8)) < 7 * T) continue; // keep the boss room clean
       if (used.some(u => Math.hypot(u.x - px, u.y - py) < sep)) continue;
       used.push({ x: px, y: py });
       return { x: px, y: py };
@@ -169,27 +222,34 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
     gate: { x: sx * T + 8, y: sy * T + 8, armed: false },
-    paused: false, grace: 1.5, spawnT: 10, nextMonsterId: 1, reachable: q, keys: new Set()
+    paused: false, grace: 1.5, spawnT: 10, nextMonsterId: 1, reachable: q, keys: new Set(),
+    explored: new Uint8Array(MW * MH), bossRoom: { cx: bx, cy: by }, bossDead: false,
+    mini: document.createElement('canvas'), miniImg: null, miniDirty: true
   };
+  const bossType = zoneBossStage(zone);
+  const bm = newMonster(st, ZONE_MONSTERS[zone]?.[0] || 'cookie', bx * T + 8, (by - 1) * T + 8, false);
+  bm.boss = true; bm.armed = true; bm.face = 1;
+  void bossType;
+  st.monsters.push(bm);
   // warps at ~1/3 and ~2/3 of the way
-  for (let i = 0; i < 2; i++) {
-    const p = pick(Math.floor(maxD * (0.3 + i * 0.32)), Math.floor(maxD * (0.42 + i * 0.32)), 90);
+  for (let i = 0; i < 4; i++) {
+    const p = pick(Math.floor(maxD * (0.14 + i * 0.2)), Math.floor(maxD * (0.26 + i * 0.2)), 110);
     if (p) st.warps.push({ idx: i, x: p.x, y: p.y, armed: true });
   }
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 14; i++) {
     const p = pick(14, maxD, 48);
     if (p) st.chests.push({ id: i, x: p.x, y: p.y, opened: false });
   }
   const kinds = ['merchant', 'traveler', 'campfire', 'altar', 'well'];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     const p = pick(16, maxD, 60);
     if (p) st.events.push({ id: 100 + i, x: p.x, y: p.y, kind: kinds[Math.floor(rnd() * kinds.length)], done: false, armed: true });
   }
   // far-end elite guard + initial monsters
-  const far = pick(Math.floor(maxD * 0.85), maxD, 20);
+  const far = pick(Math.floor(maxD * 0.6), maxD, 20);
   const types = ZONE_MONSTERS[zone] || ZONE_MONSTERS[1];
   if (far) st.monsters.push(newMonster(st, types[0], far.x, far.y, true));
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 30; i++) {
     const p = pick(12, maxD, 40);
     if (p) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], p.x, p.y, false));
   }
@@ -221,6 +281,16 @@ function renderBase(st: ExploreState, rnd: () => number): void {
         c.fillRect(tx * T + Math.floor(rnd() * 12), ty * T + Math.floor(rnd() * 12), 2, 2);
       }
     }
+  }
+  // boss room: dark crimson floor + glyph
+  {
+    const bx = MW >> 1, by = 9;
+    c.fillStyle = 'rgba(90,30,60,0.22)';
+    c.fillRect((bx - 8) * T, (by - 5) * T, 17 * T, 11 * T);
+    c.fillStyle = 'rgba(214,82,94,0.35)';
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; c.fillRect(bx * T + 8 + Math.cos(a) * 62 - 2, by * T + 8 + Math.sin(a) * 40 - 2, 4, 4); }
+    c.fillStyle = 'rgba(214,82,94,0.28)';
+    c.fillRect(bx * T - 20, by * T + 4, 56, 4);
   }
   // gate pad
   const gx = (MW >> 1) * T;
@@ -349,7 +419,8 @@ function persistExpedition(warp?: number): void {
   ex.events.forEach(ev => { if (ev.done) used.push(ev.id); });
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
-  save.expedition = { seed: ex.seed, zone: ex.zone, warp: warp ?? prevWarp, used: [...used, ...prevUsed] };
+  if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
+  save.expedition = { seed: ex.seed, zone: ex.zone, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -385,14 +456,17 @@ function closeModal(): void {
 }
 
 // ───────────────────────── entry / exit ─────────────────────────
-export function startExploration(fresh: boolean): void {
+export function startExploration(fresh: boolean, zoneArg?: number): void {
   SFX.click();
-  const zone = getExplorationZone();
+  let zone = zoneArg || getExplorationZone();
+  if (!isZoneUnlocked(zone)) zone = getExplorationZone();
   const exp = save.expedition;
   if (!fresh && exp) {
     ex = generate(exp.seed, exp.zone);
     for (const ch of ex.chests) ch.opened = exp.used.includes(ch.id);
     for (const ev of ex.events) ev.done = exp.used.includes(ev.id);
+    if (exp.fog) decodeFog(exp.fog, ex.explored);
+    if (exp.used.includes(300)) { ex.bossDead = true; ex.monsters = ex.monsters.filter(mm => !mm.boss); }
     if (exp.warp >= 0) {
       const w = ex.warps.find(x => x.idx === exp.warp);
       if (w) { ex.hx = w.x; ex.hy = w.y + 10; w.armed = false; }
@@ -405,6 +479,7 @@ export function startExploration(fresh: boolean): void {
     persistSave();
   }
   ex.grace = 2;
+  reveal(ex);
   showScreen('exploreScreen');
   playBgm('main');
   if (!save.seenHints) save.seenHints = [];
@@ -412,7 +487,8 @@ export function startExploration(fresh: boolean): void {
     save.seenHints.push('explore_tut');
     persistSave();
     showModal('🧭 WELCOME TO THE WILDS', [
-      '• <b>Tap or drag</b> to walk. Every trip is a brand-new map.',
+      '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
+      '• 💀 A <b>zone boss</b> waits in a boss room far to the north. Find it and win to unlock the next zone!',
       '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
       '• 📦 chests, <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
@@ -445,7 +521,15 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
     if (won) {
       m.dead = true;
       if (m.elite) addLoot('star_frag', 1);
-      persistExpedition();
+      if (m.boss) {
+        ex.bossDead = true;
+        addLoot('star_frag', 2);
+        const nz = ex.zone + 1;
+        persistExpedition();
+        window.setTimeout(() => showModal('🏆 ZONE CLEARED!', nz <= ZONE_COUNT
+          ? `The guardian falls! <b>${(BIOMES[nz] || BIOMES[1]).name}</b> is now open — pick it on the <b>World Map</b> at the Village Gate.`
+          : 'The last guardian falls! The whole winter is yours, hero.', [{ label: 'AWESOME!', cls: 'btn-gold' }]), 350);
+      } else persistExpedition();
     } else {
       // fled: shove the monster away and give a grace period
       const a = Math.atan2(m.y - ex.hy, m.x - ex.hx);
@@ -661,8 +745,43 @@ function updateHud(): void {
   if (bar) bar.style.width = `${Math.max(0, Math.min(100, (hp / mx) * 100))}%`;
 }
 
+/** Fog of war: reveal a disc around the hero. */
+function reveal(st: ExploreState): void {
+  const hx = Math.floor(st.hx / T);
+  const hy = Math.floor(st.hy / T);
+  for (let y = hy - FOG_R; y <= hy + FOG_R; y++) {
+    for (let x = hx - FOG_R; x <= hx + FOG_R; x++) {
+      if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
+      if ((x - hx) ** 2 + (y - hy) ** 2 > FOG_R * FOG_R + 2) continue;
+      const i = tileIdx(x, y);
+      if (!st.explored[i]) { st.explored[i] = 1; st.miniDirty = true; }
+    }
+  }
+}
+
+function bossModal(m: Monster): void {
+  if (!ex) return;
+  const bs = zoneBossStage(ex.zone);
+  void m;
+  showModal(`💀 ZONE BOSS: ${bs.boss}`, `The guardian of <b>${(BIOMES[ex.zone] || BIOMES[1]).name}</b> blocks the way.<br>HP ${bs.hp} • ATK ${bs.atk}<br>Beat it to unlock the next zone. HP carries over — heal at a warp stone first if you are hurt!`, [
+    { label: '⚔️ FIGHT THE BOSS', cls: 'btn-berry', fn: () => engageBoss() },
+    { label: 'NOT YET' }
+  ]);
+}
+
+function engageBoss(): void {
+  if (!ex) return;
+  const boss = ex.monsters.find(x => x.boss);
+  if (!boss) return;
+  ex.paused = true;
+  ex.walking = false;
+  ex.path = [];
+  startEncounterBattle(zoneBossStage(ex.zone), true, onEncounterReturn(boss));
+}
+
 function tick(st: ExploreState, dt: number): void {
   st.grace = Math.max(0, st.grace - dt);
+  reveal(st);
   // hero movement
   let dx = 0;
   let dy = 0;
@@ -688,6 +807,11 @@ function tick(st: ExploreState, dt: number): void {
   for (const m of st.monsters) {
     if (m.dead) continue;
     const dh = Math.hypot(st.hx - m.x, st.hy - m.y);
+    if (m.boss) {
+      if (dh > 80) m.armed = true;
+      if (m.armed && !st.paused && st.grace <= 0 && dh < 52) { m.armed = false; bossModal(m); return; }
+      continue;
+    }
     const aggro = m.elite ? 96 : 66;
     m.chasing = st.grace <= 0 && dh < aggro;
     if (m.chasing) {
@@ -712,15 +836,16 @@ function tick(st: ExploreState, dt: number): void {
 
   // continuous spawning
   st.spawnT -= dt;
-  const alive = st.monsters.filter(m => !m.elite).length;
+  const alive = st.monsters.filter(m => !m.elite && !m.boss).length;
   if (st.spawnT <= 0) {
-    st.spawnT = 12 + Math.random() * 6;
-    if (alive < 10) {
+    st.spawnT = 9 + Math.random() * 6;
+    if (alive < 24) {
       for (let tries = 0; tries < 30; tries++) {
         const idx = st.reachable[Math.floor(Math.random() * st.reachable.length)];
         const px = (idx % MW) * T + 8;
         const py = ((idx / MW) | 0) * T + 8;
         if (Math.hypot(px - st.hx, py - st.hy) < 160 || Math.hypot(px - st.gate.x, py - st.gate.y) < 110) continue;
+        if (Math.abs(px - (st.bossRoom.cx * T + 8)) < 10 * T && Math.abs(py - (st.bossRoom.cy * T + 8)) < 7 * T) continue;
         const types = ZONE_MONSTERS[st.zone] || ZONE_MONSTERS[1];
         st.monsters.push(newMonster(st, types[Math.floor(Math.random() * types.length)], px, py, false));
         break;
@@ -745,6 +870,19 @@ function tick(st: ExploreState, dt: number): void {
     if (gd > 36) st.gate.armed = true;
     if (st.gate.armed && gd < 14) { st.gate.armed = false; gateModal(); }
   }
+}
+
+const bossCache = new Map<number, HTMLCanvasElement>();
+function bossSprite(zone: number): HTMLCanvasElement {
+  let c = bossCache.get(zone);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 24;
+    drawBoss24(c, zoneBossStage(zone), 0, false);
+    bossCache.set(zone, c);
+  }
+  return c;
 }
 
 function minionSprite(type: MinionType): HTMLCanvasElement {
@@ -835,13 +973,13 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   }
   for (const m of st.monsters) {
     q.push({ y: m.y, draw: () => {
-      const sp = minionSprite(m.type);
-      const sc = m.elite ? 1.35 : 1;
+      const sp = m.boss ? bossSprite(st.zone) : minionSprite(m.type);
+      const sc = m.boss ? 2.1 : m.elite ? 1.35 : 1;
       const w = 24 * sc;
       const x = Math.round(m.x - camX);
       const y = Math.round(m.y - camY);
       const bob = Math.round(Math.sin(tSec * (m.chasing ? 10 : 3) + m.id) * 1);
-      c.fillStyle = m.elite ? 'rgba(224,80,58,0.45)' : 'rgba(54,45,66,0.32)';
+      c.fillStyle = m.elite || m.boss ? 'rgba(224,80,58,0.45)' : 'rgba(54,45,66,0.32)';
       c.fillRect(x - Math.round(w / 3), y + 1, Math.round((w * 2) / 3), 3);
       c.save();
       c.translate(x, y - Math.round(w) + 6 + bob);
@@ -850,7 +988,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       else c.drawImage(sp, -w / 2, 0, w, w);
       c.restore();
       if (m.chasing) drawText(c, '!', x, y - Math.round(w) - 1, '#e0503a');
-      if (m.elite) drawText(c, 'ELITE', x, y - Math.round(w) - 1 - (m.chasing ? 9 : 0), '#f6c94a');
+      if (m.boss) drawText(c, '💀 BOSS', x, y - Math.round(w) - 1, '#ff7a86');
+      else if (m.elite) drawText(c, 'ELITE', x, y - Math.round(w) - 1 - (m.chasing ? 9 : 0), '#f6c94a');
     } });
   }
   q.push({ y: st.hy, draw: () => {
@@ -867,6 +1006,26 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   } });
   q.sort((a, b) => a.y - b.y).forEach(o => o.draw());
 
+  // fog of war
+  {
+    const x0 = Math.max(0, Math.floor(camX / T));
+    const y0 = Math.max(0, Math.floor(camY / T));
+    const x1 = Math.min(MW - 1, Math.ceil((camX + VW) / T));
+    const y1 = Math.min(MH - 1, Math.ceil((camY + VH) / T));
+    const unseen = (x: number, y: number): boolean => x < 0 || y < 0 || x >= MW || y >= MH || !st.explored[tileIdx(x, y)];
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        const px0 = tx * T - camX;
+        const py0 = ty * T - camY;
+        if (unseen(tx, ty)) { c.fillStyle = '#1b1526'; c.fillRect(px0, py0, T, T); }
+        else if (unseen(tx - 1, ty) || unseen(tx + 1, ty) || unseen(tx, ty - 1) || unseen(tx, ty + 1)) {
+          c.fillStyle = 'rgba(27,21,38,0.5)'; c.fillRect(px0, py0, T, T);
+        }
+      }
+    }
+  }
+  drawMinimap(st, tSec);
+
   // soft vignette for atmosphere
   const g = c.createRadialGradient(VW / 2, VH / 2, VH * 0.35, VW / 2, VH / 2, VH * 0.75);
   g.addColorStop(0, 'rgba(0,0,0,0)');
@@ -874,6 +1033,38 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   c.fillStyle = g;
   c.fillRect(0, 0, VW, VH);
   updateHud();
+}
+
+function drawMinimap(st: ExploreState, tSec: number): void {
+  const cv = document.getElementById('exMini') as HTMLCanvasElement | null;
+  if (!cv) return;
+  const m = cv.getContext('2d');
+  if (!m) return;
+  if (st.miniDirty || !st.miniImg) {
+    const img = m.createImageData(MW, MH);
+    const bm = BIOMES[st.zone] || BIOMES[1];
+    const hex = (h: string): number[] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const col = { free: hex(bm.ground[0]), tree: hex(bm.treeDark), pond: hex(bm.pond) };
+    for (let i = 0; i < MW * MH; i++) {
+      const o = i * 4;
+      if (!st.explored[i]) { img.data[o] = 20; img.data[o + 1] = 14; img.data[o + 2] = 30; img.data[o + 3] = 200; continue; }
+      const k = st.kind[i];
+      const cc = k === 1 ? col.tree : k === 2 ? col.pond : col.free;
+      img.data[o] = cc[0]; img.data[o + 1] = cc[1]; img.data[o + 2] = cc[2]; img.data[o + 3] = 255;
+    }
+    st.miniImg = img;
+    st.miniDirty = false;
+  }
+  if (cv.width !== MW) { cv.width = MW; cv.height = MH; }
+  m.putImageData(st.miniImg, 0, 0);
+  const seen = (x: number, y: number): boolean => !!st.explored[tileIdx(Math.floor(x / T), Math.floor(y / T))];
+  const dot = (x: number, y: number, col: string, r = 1): void => { m.fillStyle = col; m.fillRect(Math.floor(x / T) - r, Math.floor(y / T) - r, r * 2 + 1, r * 2 + 1); };
+  dot(st.gate.x, st.gate.y, '#f6c94a', 1);
+  for (const w of st.warps) if (seen(w.x, w.y)) dot(w.x, w.y, '#7fe0e8');
+  for (const ch of st.chests) if (!ch.opened && seen(ch.x, ch.y)) dot(ch.x, ch.y, '#e0a93a', 0);
+  if (!st.bossDead && seen(st.bossRoom.cx * T, st.bossRoom.cy * T)) dot(st.bossRoom.cx * T, st.bossRoom.cy * T, '#ff3a55', 2);
+  if (Math.floor(tSec * 3) % 2 === 0) dot(st.hx, st.hy, '#ffffff', 1);
+  else dot(st.hx, st.hy, '#e0546a', 1);
 }
 
 /** Test hook: exposes the live exploration state (read/write) for automated checks. */

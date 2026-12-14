@@ -636,6 +636,11 @@ function handleEncounterWin(sObj: StageDef): void {
   SFX.win();
   playBgm('victory', { crossfade: true });
   save.currentHp = Math.max(1, Math.round(battle.playerHp));
+  if (sObj.isBoss) {
+    const hp = battle.playerHp / battle.playerMaxHp;
+    save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, hp > 0.65 ? 3 : hp > 0.3 ? 2 : 1);
+    if (sObj.id === FINAL_STAGE_ID) save.clearedCampaign = true;
+  }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
   const gateMults = getGateRewardMults(save.facilities?.gate || 1);
@@ -1356,6 +1361,13 @@ export function tickBattle(dt: number): void {
     tickPairAutoSwap(dt, canSwapPair);
 
     // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
+    // Blocks piled above the dashed line = instant defeat.
+    if (battle.phase === 'PUZZLE' && !battle.bossActing && !battle.tutorialPaused && phys.grid[0].some(cell => cell && cell.animY >= 0)) {
+      battle.playerHp = 0;
+      updateBattleHUD();
+      handleLose('The blocks piled over the line!');
+      return;
+    }
     const atbLive = battle.phase !== 'CUTIN' && !battle.tutorialPaused;
     if (atbLive) {
       if (battle.playerHasteTimer > 0) battle.playerHasteTimer = Math.max(0, battle.playerHasteTimer - dt);

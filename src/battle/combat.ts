@@ -496,19 +496,6 @@ async function bossActionBody(): Promise<void> {
   // Advance Boss to next telegraphed Intent!
   battle.bossIntentIdx = (battle.bossIntentIdx + 1) % sObj.intents.length;
 
-  // Check Grid Top Row Overflow
-  let overflowCount = 0;
-  for (let c = 0; c < COLS; c++) {
-    if (phys.grid[0][c]) overflowCount++;
-  }
-  if (overflowCount >= 2 && battle.playerHp > 0) {
-    battle.playerHp = Math.max(0, battle.playerHp - 15);
-    spawnFloat('OVERFLOW -15', false, 'dmg-boss');
-    for (let c = 0; c < COLS; c++) phys.grid[0][c] = null;
-    notifyHudUpdate();
-    await sleep(280);
-  }
-
   if (!battle.active) return;
   if (battle.playerHp <= 0) {
     callbacks?.onLose('Your HP has run out!');
