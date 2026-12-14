@@ -20,7 +20,11 @@ const SHEETS: Record<string, SheetMeta> = {
   holyhand: { w: 76, h: 109, n: 16, fps: 12 },
   heavenlight: { w: 211, h: 564, n: 32, fps: 24 },
   barrier: { w: 104, h: 112, n: 24, fps: 18 },
-  barrier2: { w: 128, h: 128, n: 16, fps: 16 }
+  barrier2: { w: 128, h: 128, n: 16, fps: 16 },
+  moonbeam: { w: 240, h: 96, n: 16, fps: 20 },
+  meteor: { w: 118, h: 119, n: 12, fps: 16 },
+  stormslash: { w: 55, h: 58, n: 6, fps: 12 },
+  moonlight: { w: 96, h: 112, n: 16, fps: 14 }
 };
 
 /** One sprite in an effect. Positions are in 240×120 stage units. */
@@ -91,6 +95,45 @@ export const SPRITE_FX: Partial<Record<CombatVfxType, { replace: boolean; specs:
       { sheet: 'frost', w: 84, delay: 650 },
       { sheet: 'crystalbreak', w: 56, delay: 950, dx: -16 },
       { sheet: 'crystalbreak', w: 56, delay: 1100, dx: 18 }
+    ]
+  },
+  skill_arrow: {
+    replace: true,
+    specs: [
+      { sheet: 'moonbeam', w: 150, at: 'hero', dx: 62, dy: -4, speed: 1.3 },
+      { sheet: 'crit', w: 62, delay: 260 }
+    ]
+  },
+  archer_skill: {
+    replace: true,
+    specs: [
+      { sheet: 'meteor', w: 84, dx: -22, dy: -14 },
+      { sheet: 'meteor', w: 84, dx: 10, dy: -20, delay: 160 },
+      { sheet: 'meteor', w: 84, dx: -4, dy: -4, delay: 320 },
+      { sheet: 'meteor', w: 84, dx: 24, dy: -8, delay: 480 },
+      { sheet: 'meteor', w: 84, dx: -18, dy: 2, delay: 640 },
+      { sheet: 'meteor', w: 84, dx: 14, dy: -16, delay: 800 },
+      { sheet: 'moonbeam', w: 150, at: 'hero', dx: 62, dy: -4, delay: 1000, speed: 1.3 },
+      { sheet: 'crit', w: 84, delay: 1250 },
+      { sheet: 'impact', w: 84, delay: 1350 }
+    ]
+  },
+  skill_scythe: {
+    replace: true,
+    specs: [
+      { sheet: 'stormslash', w: 70, dx: -4 },
+      { sheet: 'crystalbreak', w: 46, delay: 280 }
+    ]
+  },
+  scythe_skill: {
+    replace: false,
+    specs: [
+      { sheet: 'stormslash', w: 96, dx: -6 },
+      { sheet: 'stormslash', w: 96, flip: true, dx: 6, dy: 4, delay: 380 },
+      { sheet: 'frost', w: 92, delay: 760 },
+      { sheet: 'crystalbreak', w: 54, dx: -18, delay: 1000 },
+      { sheet: 'crystalbreak', w: 54, dx: 18, delay: 1120 },
+      { sheet: 'moonlight', w: 58, anchor: 'ground', at: 'hero', delay: 900 }
     ]
   },
   cleric_skill: {
