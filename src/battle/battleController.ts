@@ -1012,7 +1012,7 @@ function buildLoseCoachTip(): string {
   }
 
   if (tips.length === 0) {
-    tips.push('🔥 <b>Tip for the 30% HP phase:</b> build big x2/x4 blocks and keep your <b>SKILL at 100%</b> to break the boss's Last-Stand shield!');
+    tips.push('🔥 <b>Tip for the 30% HP phase:</b> build big x2/x4 blocks and keep your <b>SKILL at 100%</b> to break the boss\'s Last-Stand shield!');
   }
   return `<div class="lose-coach-tip"><b>💡 CAMP PREP TIPS:</b><br>${tips.slice(0, 2).join('<br>')}</div>`;
 }

@@ -35,13 +35,13 @@ export function renderCharCreate(): void {
   if (nameInp) {
     nameInp.value = ccDraft.name;
     nameInp.oninput = () => {
-      ccDraft.name = nameInp.value.trim() || 'โนเอล';
+      ccDraft.name = nameInp.value.trim() || 'Noel';
     };
   }
 
   const nextTxt = document.getElementById('btnCcNextTxt');
   if (nextTxt) {
-    nextTxt.textContent = 'บันทึกและกลับแคมป์';
+    nextTxt.textContent = 'SAVE & RETURN TO CAMP';
   }
 
   drawHero24(document.getElementById('ccPreviewCanvas') as HTMLCanvasElement | null, {
@@ -101,23 +101,23 @@ export function goClassSelect(): void {
   SFX.click();
   const nameInp = document.getElementById('heroNameInput') as HTMLInputElement | null;
   const nm = nameInp ? nameInp.value.trim() : '';
-  ccDraft.name = nm || 'โนเอล';
+  ccDraft.name = nm || 'Noel';
   save.name = ccDraft.name;
   save.hairColor = ccDraft.hairColor;
   save.hairStyle = ccDraft.hairStyle;
   save.trimColor = ccDraft.trimColor;
   persistSave();
-  showToast('บันทึกการปรับแต่งตัวละครแล้ว!');
+  showToast('Character customization saved!');
   showScreen('lobbyScreen');
 }
 
 const CLASS_ORDER: ClassId[] = ['striker', 'vanguard', 'frost', 'cleric'];
 
 const CLASS_QUOTES: Record<ClassId, string> = {
-  striker: '⚔️ "ดาบพร้อมแล้ว! มาซัดคอมโบให้หิมะปลิวกันเลย!"',
-  vanguard: '🛡️ "อยู่ข้างหลังโล่ข้าไว้... ข้าจะปกป้องเจ้าเอง!"',
-  frost: '❄️ "อยากให้แช่แข็งศัตรู... หรือแช่แข็งใจเจ้าดีล่ะ~"',
-  cleric: '🔔 "เหนื่อยไหม? พักดื่มโกโก้อุ่นๆ ก่อนลุยนะ ♥"'
+  striker: '⚔️ "Blade ready! Let\'s combo till the snow flies!"',
+  vanguard: '🛡️ "Stay behind my shield... I will protect you!"',
+  frost: '❄️ "Shall I freeze the enemy... or freeze your heart~?"',
+  cleric: '🔔 "Tired? Have some warm cocoa before the fight ♥"'
 };
 
 let csSwipeBound = false;
@@ -148,7 +148,7 @@ export function renderClassSelect(): void {
   if (nameInp) {
     nameInp.value = ccDraft.name;
     nameInp.oninput = () => {
-      ccDraft.name = nameInp.value.trim() || 'โนเอล';
+      ccDraft.name = nameInp.value.trim() || 'Noel';
     };
   }
 
@@ -231,8 +231,8 @@ export function renderClassSelect(): void {
 
   if (csSkills) {
     csSkills.innerHTML =
-      `<div class="cs-skill-pill active"><b>⚡ ท่าไม้ตาย — ${cur.activeName}:</b> ${cur.activeDesc}</div>` +
-      `<div class="cs-skill-pill passive"><b>✨ ติดตัว:</b> ${cur.passiveDesc}</div>`;
+      `<div class="cs-skill-pill active"><b>⚡ ULTIMATE — ${cur.activeName}:</b> ${cur.activeDesc}</div>` +
+      `<div class="cs-skill-pill passive"><b>✨ PASSIVE:</b> ${cur.passiveDesc}</div>`;
   }
 
   startGuidedTutorial('class', false);
@@ -274,6 +274,6 @@ export function confirmClassAndEnterLobby(): void {
   uiFlags.lobbyAbPreview = 0;
   persistSave();
   enterLobbyWithPreload(() => {
-    showToast(`ยินดีต้อนรับ ${save.name} (${cls.th})!`);
+    showToast(`Welcome, ${save.name} (${cls.th})!`);
   });
 }

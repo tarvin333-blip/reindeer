@@ -37,32 +37,32 @@ export function getBondPowerMult(xp: number): number {
 export const BOND_GIFTS: BondGiftDef[] = [
   {
     id: 'gift_cocoa',
-    name: 'ช็อกโกแลตร้อนอุ่นใจ',
+    name: 'Cozy Hot Chocolate',
     costCoins: 25,
     bondXp: 25,
-    desc: 'นั่งจิบโกโก้ข้างเตาผิง เพิ่มสายสัมพันธ์ +25 XP'
+    desc: 'Sip cocoa by the fireplace. Bond +25 XP'
   },
   {
     id: 'gift_wine',
-    name: 'ไวน์ผลไม้ฤดูหนาว',
+    name: 'Winter Fruit Wine',
     costCoins: 55,
     bondXp: 60,
-    desc: 'ชนแก้วใต้แสงเทียนในบาร์ เพิ่มสายสัมพันธ์ +60 XP'
+    desc: 'Clink glasses by candlelight in the tavern. Bond +60 XP'
   },
   {
     id: 'gift_ribbon',
-    name: 'ริบบิ้นดาวคริสต์มาส',
+    name: 'Christmas Star Ribbon',
     costCoins: 110,
     bondXp: 130,
-    desc: 'ของขวัญสุดพิเศษ เพิ่มสายสัมพันธ์ +130 XP'
+    desc: 'A very special gift. Bond +130 XP'
   }
 ];
 
 export const TAVERN_QUESTS: TavernQuestDef[] = [
   {
     id: 'q_clear_s1',
-    title: 'ปราบขุนพลขนมปังขิง',
-    desc: 'เอาชนะบอสเขต 1 ด่าน 3 (หมู่บ้านขนมปังขิง) ให้สำเร็จ',
+    title: 'Defeat the Gingerbread General',
+    desc: 'Beat the Zone 1 boss on Stage 3 (Gingerbread Village)',
     target: 1,
     rewardCoins: 110,
     rewardGems: 1,
@@ -70,8 +70,8 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   },
   {
     id: 'q_combos_8',
-    title: 'ปรมาจารย์โดมิโน',
-    desc: 'ระเบิดคอมโบในฉากต่อสู้สะสมครบ 8 ครั้ง',
+    title: 'Domino Grandmaster',
+    desc: 'Trigger 8 combo blasts in battle',
     target: 8,
     rewardCoins: 110,
     rewardGems: 1,
@@ -79,8 +79,8 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   },
   {
     id: 'q_wins_3',
-    title: 'นักล่าแห่งเหมันต์',
-    desc: 'ชนะการต่อสู้สะสมครบ 3 ครั้ง (ด่านไหนก็ได้)',
+    title: 'Winter Hunter',
+    desc: 'Win 3 battles (any stage)',
     target: 3,
     rewardCoins: 140,
     rewardGems: 2,
@@ -88,8 +88,8 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   },
   {
     id: 'q_build_3',
-    title: 'ผู้พัฒนาแคมป์หิมะ',
-    desc: 'ปลดล็อกอาคารในแคมป์ครบ 4 แห่ง',
+    title: 'Snow Camp Builder',
+    desc: 'Unlock 4 buildings in camp',
     target: 4,
     rewardCoins: 160,
     rewardGems: 2,
@@ -97,8 +97,8 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   },
   {
     id: 'q_bond_lv2',
-    title: 'ค่ำคืนแรกในบาร์เรนเดียร์',
-    desc: 'สานสัมพันธ์กับยูนิตใดก็ได้จนถึงระดับหัวใจ LV.2',
+    title: 'First Night at the Reindeer Tavern',
+    desc: 'Raise any unit\'s bond to Heart LV.2',
     target: 1,
     rewardCoins: 120,
     rewardGems: 2,
@@ -106,8 +106,8 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   },
   {
     id: 'q_clear_z3',
-    title: 'ผู้พิชิตหอคอยนัทแคร็กเกอร์',
-    desc: 'เอาชนะบอสเขต 3 ด่าน 9 (จอมพลนัทแคร็กเกอร์)',
+    title: 'Conqueror of Nutcracker Tower',
+    desc: 'Beat the Zone 3 boss on Stage 9 (Marshal Nutcracker)',
     target: 1,
     rewardCoins: 240,
     rewardGems: 3,
@@ -115,8 +115,8 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   },
   {
     id: 'q_stars_15',
-    title: 'ตำนานแดนหิมะ',
-    desc: 'สะสมดาวจากแผนที่โลกครบ 15 ดวง',
+    title: 'Legend of the Snowlands',
+    desc: 'Collect 15 stars on the world map',
     target: 15,
     rewardCoins: 280,
     rewardGems: 4,
@@ -124,8 +124,8 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   },
   {
     id: 'q_clear_krampus',
-    title: 'ผู้กอบกู้คืนคริสต์มาส',
-    desc: 'โค่นจอมมารแครมปัสในด่าน 15 สำเร็จ!',
+    title: 'Savior of Christmas',
+    desc: 'Defeat Demon Lord Krampus on Stage 15!',
     target: 1,
     rewardCoins: 500,
     rewardGems: 6,
@@ -137,23 +137,23 @@ export function getBondEventLine(unitName: string, bondLv: number): { title: str
   if (bondLv >= 5) {
     return {
       title: `♥ MAX BOND (LV.5) — ${unitName}`,
-      text: `"คืนนี้หิมะตกหนักนะ... ขอบคุณที่อยู่ข้างๆ กันมาตลอด พลังทั้งหมดของฉันเป็นของนายคนเดียวแล้วล่ะ!" (+24% พลังต่อสู้ถาวร!)`
+      text: `"The snow is falling hard tonight... thank you for always being by my side. All my power belongs to you now!" (+24% permanent battle power!)`
     };
   }
   if (bondLv === 4) {
     return {
-      title: `♥ สายสัมพันธ์ลึกซึ้ง (LV.4) — ${unitName}`,
-      text: `"หน้าแดงเพราะไวน์อุ่นๆ หรอกนะ ไม่ใช่เพราะนายมองใกล้เกินไปสักหน่อย... เอ้า ดื่มอีกแก้วสิ!" (+18% พลังต่อสู้ถาวร)`
+      title: `♥ Deep Bond (LV.4) — ${unitName}`,
+      text: `"I'm only flushed from the warm wine, not because you're looking so close... Here, have another cup!" (+18% permanent battle power)`
     };
   }
   if (bondLv === 3) {
     return {
-      title: `♥ คู่หูรู้ใจ (LV.3) — ${unitName}`,
-      text: `"เวลาออกรบกับนายทีไร ฉันรู้สึกอุ่นใจทุกทีเลยนะ ไว้จบศึกนี้เรามานั่งดื่มกันสองต่อสองอีกนะ!" (+12% พลังต่อสู้ถาวร)`
+      title: `♥ Trusted Partner (LV.3) — ${unitName}`,
+      text: `"Every time I fight beside you, I feel safe. Once this war ends, let's drink together again, just the two of us!" (+12% permanent battle power)`
     };
   }
   return {
-    title: `♥ เริ่มสนิทกันแล้ว (LV.2) — ${unitName}`,
-    text: `"ของขวัญนี่ให้ฉันเหรอ? ขอบใจนะ! งั้นศึกหน้าฉันจะทุ่มพลังช่วยนายเต็มที่เลย!" (+6% พลังต่อสู้ถาวร)`
+    title: `♥ Getting Close (LV.2) — ${unitName}`,
+    text: `"This gift is for me? Thanks! Then I'll give my all to help you in the next fight!" (+6% permanent battle power)`
   };
 }

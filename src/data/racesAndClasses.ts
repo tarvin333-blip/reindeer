@@ -39,16 +39,16 @@ export interface ClassDef {
 
 export const HAIR_STYLES: Record<RaceId, HairStyleOption[]> = {
   reindeer_m: [
-    { id: 'tuft',   name: 'จุกขนหน้าผาก' },
-    { id: 'swept',  name: 'ปาดข้างเท่ๆ' },
-    { id: 'shaggy', name: 'ผมเซอร์รอบเขา' },
-    { id: 'crest',  name: 'แผงคอตั้ง' }
+    { id: 'tuft',   name: 'Forelock Tuft' },
+    { id: 'swept',  name: 'Cool Side Sweep' },
+    { id: 'shaggy', name: 'Shaggy Antler Mane' },
+    { id: 'crest',  name: 'Standing Crest' }
   ],
   reindeer_f: [
-    { id: 'wavy',   name: 'ลอนยาวพริ้ว' },
-    { id: 'buns',   name: 'ดังโงะคู่' },
-    { id: 'hime',   name: 'หน้าม้าฮิเมะ' },
-    { id: 'braid',  name: 'เปียข้างน่ารัก' }
+    { id: 'wavy',   name: 'Flowing Waves' },
+    { id: 'buns',   name: 'Double Buns' },
+    { id: 'hime',   name: 'Hime Bangs' },
+    { id: 'braid',  name: 'Cute Side Braid' }
   ]
 };
 
@@ -56,22 +56,22 @@ export const RACES: RaceDef[] = [
   {
     id: 'reindeer_m',
     en: 'REINDEER M',
-    th: 'กวางเรนเดียร์ (ชาย)',
+    th: 'Reindeer (Male)',
     skin: '#d9b18f',
     female: false,
     antlers: true,
-    desc: 'หนุ่มเผ่ากวางไหล่กว้าง ช่วงล่างเพรียวคล่องตัว พร้อมเขากวางสูงสง่า',
-    lines: ['เขากวางพร้อมชน!', 'โอ๊ย ผ้าคลุมหลุดแล้ว!', 'พลังเรนเดียร์ตื่นแล้ว!']
+    desc: 'A broad-shouldered young stag of the tribe, lean and agile, crowned with proud antlers',
+    lines: ['Antlers ready to charge!', 'Ouch, my cloak came off!', 'Reindeer power awakened!']
   },
   {
     id: 'reindeer_f',
     en: 'REINDEER F',
-    th: 'กวางเรนเดียร์ (หญิง)',
+    th: 'Reindeer (Female)',
     skin: '#e3bfa0',
     female: true,
     antlers: true,
-    desc: 'สาวเผ่ากวางช่วงล่างเพรียวบาง มีหูกวางและเขากวางเรียวยาวแสนสง่า',
-    lines: ['ลุยกันเลย!', 'ว้าย ชุดเริ่มขาดแล้ว!', 'จะสู้ให้สุดแรงเลย!']
+    desc: 'A slender young doe of the tribe with graceful ears and long elegant antlers',
+    lines: ['Let\'s go!', 'Eek, my outfit is tearing!', 'I\'ll fight with all my strength!']
   }
 ];
 
@@ -79,17 +79,17 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   striker: {
     id: 'striker',
     raceId: 'reindeer_m',
-    genderLabel: 'ชาย',
+    genderLabel: 'Male',
     en: 'STRIKER',
-    th: 'เรนเดียร์สายบุก',
+    th: 'Assault Reindeer',
     tag: 'ATK / SPD',
     bars: { hp: 5, atk: 8, def: 4, mag: 4 },
     baseCrit: 18,
     critMult: 1.75,
     baseSpd: 14,
     activeName: 'Dash Rush',
-    activeDesc: 'ได้รับระเบิดดาว 3×3 + เร่งเกจ ATB ไวขึ้น 35% + ATK +35% และ CRIT +25%',
-    passiveDesc: 'ตัวคูณคอมโบ +15% และคริติคอลแรงขึ้น (1.75x) ทุกครั้งที่รวมร่างต่อเนื่อง',
+    activeDesc: 'Grants a 3×3 Star Blast + ATB gauge +35% faster + ATK +35% and CRIT +25%',
+    passiveDesc: 'Combo multiplier +15% and stronger crits (1.75x) on every chained fusion',
     starter: { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
     comboBonus: 0.15,
     dmgReduce: 0,
@@ -98,17 +98,17 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   vanguard: {
     id: 'vanguard',
     raceId: 'reindeer_m',
-    genderLabel: 'ชาย',
+    genderLabel: 'Male',
     en: 'VANGUARD',
-    th: 'อัศวินซานต้า',
+    th: 'Santa Knight',
     tag: 'HP / DEF',
     bars: { hp: 8, atk: 6, def: 8, mag: 3 },
     baseCrit: 8,
     critMult: 1.6,
     baseSpd: 10,
     activeName: 'Gift Smash',
-    activeDesc: 'กวาดสิ่งกีดขวางศัตรูทั้งกระดาน + สร้างโล่ 30 หน่วย',
-    passiveDesc: 'ลดดาเมจที่ได้รับจากบอสลง 20% ตลอดการต่อสู้',
+    activeDesc: 'Sweeps every enemy obstacle off the board + creates a 30-point shield',
+    passiveDesc: 'Reduces damage taken from bosses by 20% for the whole fight',
     starter: { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_hammer' },
     comboBonus: 0.05,
     dmgReduce: 0.2,
@@ -117,17 +117,17 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   frost: {
     id: 'frost',
     raceId: 'reindeer_f',
-    genderLabel: 'หญิง',
+    genderLabel: 'Female',
     en: 'FROST MAGE',
-    th: 'จอมเวทหิมะ',
+    th: 'Snow Mage',
     tag: 'MAG / CTRL',
     bars: { hp: 4, atk: 5, def: 4, mag: 8 },
     baseCrit: 14,
     critMult: 1.7,
     baseSpd: 12,
     activeName: 'Frozen Time',
-    activeDesc: 'หยุดเกจ ATB บอส 5 วินาที + เสกลูกแก้วจุดชนวน 2 ลูก + ยิงเวทน้ำแข็งแรงมาก',
-    passiveDesc: 'เกจสกิลชาร์จไวขึ้น 25% จากการรวมร่างทุกครั้ง (คริเวท 1.7x)',
+    activeDesc: 'Freezes the boss ATB gauge for 5 seconds + conjures 2 Crash Orbs + fires a powerful ice spell',
+    passiveDesc: 'Skill gauge charges 25% faster on every fusion (crit 1.7x)',
     starter: { head: 'head_wizard', outfit: 'outfit_frost', weapon: 'wpn_icestaff' },
     comboBonus: 0.08,
     dmgReduce: 0.05,
@@ -136,17 +136,17 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   cleric: {
     id: 'cleric',
     raceId: 'reindeer_f',
-    genderLabel: 'หญิง',
+    genderLabel: 'Female',
     en: 'CLERIC',
-    th: 'เอลฟ์บาริสต้า',
+    th: 'Barista Elf',
     tag: 'HEAL / SUP',
     bars: { hp: 7, atk: 4, def: 6, mag: 7 },
     baseCrit: 10,
     critMult: 1.6,
     baseSpd: 11,
     activeName: 'Warm Milk',
-    activeDesc: 'ฟื้นฟู HP 35% + ซ่อมชุด Armor-Break 1 ขั้น + ล้างระเบิด/คำสาปทั้งหมด',
-    passiveDesc: 'ทุกครั้งที่ทำ DOMINO x3+ จะฟื้นฟู HP 8% อัตโนมัติ',
+    activeDesc: 'Restores 35% HP + repairs 1 Armor-Break stage + clears all bombs/curses',
+    passiveDesc: 'Every DOMINO x3+ automatically restores 8% HP',
     starter: { head: 'head_hood', outfit: 'outfit_cleric', weapon: 'wpn_bellwand' },
     comboBonus: 0.05,
     dmgReduce: 0.1,
@@ -155,10 +155,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 };
 
 export function isFemaleClass(classId?: ClassId | null): boolean {
-  return !!classId && CLASSES[classId]?.genderLabel === 'หญิง';
+  return !!classId && CLASSES[classId]?.genderLabel === 'Female';
 }
 
 export function politeEnd(classId?: ClassId | null, question = false): string {
-  if (isFemaleClass(classId)) return question ? 'คะ' : 'ค่ะ';
-  return 'ครับ';
+  if (isFemaleClass(classId)) return '';
+  return '';
 }

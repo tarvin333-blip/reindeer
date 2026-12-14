@@ -69,7 +69,7 @@ export function openWorldMap(): void {
   const base = import.meta.env.BASE_URL;
   runLoading(
     {
-      label: 'กำลังเปิดแผนที่โลก...',
+      label: 'OPENING WORLD MAP...',
       images: [
         WORLD_BG_PATH,
         `${base}assets/bosses/boss_1_stand.png`,
@@ -89,7 +89,7 @@ export function selectWorldNode(stageId: number): void {
   if (!node) return;
   if (!isStageUnlocked(stageId)) {
     SFX.click();
-    showToast(`ผ่านด่าน ${stageId - 1} ก่อนเพื่อปลดล็อก ${node.regionTh}!`);
+    showToast(`Clear stage ${stageId - 1} first to unlock ${node.regionTh}!`);
     return;
   }
   SFX.click();
@@ -200,8 +200,8 @@ export function renderWorldMapCard(): void {
   const gateBarHtml =
     gateLv < 3
       ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:5px; padding-top:4px; border-top:1px dashed rgba(67,57,79,0.25); font-size:9.5px;">
-          <span style="color:var(--ink-muted); font-weight:700;">ประตูเมือง LV.${gateLv} (โบนัสเหรียญ +${gateLv === 2 ? 15 : 0}% → +${gateLv === 1 ? 15 : 30}%)</span>
-          <button class="px-btn btn-gold" style="font-size:9px; padding:3px 6px;" ${save.coins >= gateUpgradeCost ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate'); renderWorldMapCard()">อัป LV.${gateLv + 1} (${gateUpgradeCost}G)</button>
+          <span style="color:var(--ink-muted); font-weight:700;">Town Gate LV.${gateLv} (coin bonus +${gateLv === 2 ? 15 : 0}% → +${gateLv === 1 ? 15 : 30}%)</span>
+          <button class="px-btn btn-gold" style="font-size:9px; padding:3px 6px;" ${save.coins >= gateUpgradeCost ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate'); renderWorldMapCard()">UPGRADE LV.${gateLv + 1} (${gateUpgradeCost}G)</button>
         </div>`
       : '';
 
@@ -221,10 +221,10 @@ export function renderWorldMapCard(): void {
   const hpPct = Math.round((curHp / Math.max(1, pStats.maxHp)) * 100);
   const hpCol = hpPct <= 35 ? '#d45a65' : hpPct <= 65 ? '#dfb96e' : '#7ea890';
   const hpStatusNote = save.mealBuff
-    ? '🍲 บัฟสตูว์อุ่นพร้อม (+12% HP/ATK!)'
+    ? '🍲 Warm Stew buff ready (+12% HP/ATK!)'
     : hpPct < 70
-      ? '⚠️ เลือดเหลือน้อย — แวะกลับหมู่บ้านนอนพักหรือทานอาหารได้!'
-      : 'พร้อมลุยเต็มร้อย!';
+      ? '⚠️ Low HP — rest at the village or eat a meal!'
+      : 'Fully ready to fight!';
   const hpStripHtml = `
     <div style="display:flex; align-items:center; gap:6px; margin-top:5px; padding:4px 6px; background:rgba(67,57,79,0.09); border:2px solid var(--ink);">
       <span style="font-size:10px; font-weight:700; color:var(--berry-d); flex-shrink:0;">❤️ ${curHp}/${pStats.maxHp}</span>
@@ -244,14 +244,14 @@ export function renderWorldMapCard(): void {
       </div>
       <div style="flex:1; min-width:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-          <span style="font-size:12px; font-weight:700; color:var(--ink);">ด่าน ${st.id}: ${node.regionTh}</span>
+          <span style="font-size:12px; font-weight:700; color:var(--ink);">STAGE ${st.id}: ${node.regionTh}</span>
           <span style="display:flex; gap:2px;">${starIcons}</span>
         </div>
-        <div style="font-size:9.5px; font-weight:700; color:var(--ink-muted);">เขต ${st.zone}: ${ZONE_NAMES[st.zone]}</div>
-        <div style="font-size:11.5px; font-weight:700; color:var(--berry-d);">${st.isBoss ? '👑 บอส' : 'ศัตรู'}: ${st.boss}</div>
+        <div style="font-size:9.5px; font-weight:700; color:var(--ink-muted);">ZONE ${st.zone}: ${ZONE_NAMES[st.zone]}</div>
+        <div style="font-size:11.5px; font-weight:700; color:var(--berry-d);">${st.isBoss ? '👑 BOSS' : 'ENEMY'}: ${st.boss}</div>
         <div style="font-size:10px; color:var(--ink-muted);">HP ${st.hp} • ATK ${st.atk} • ${node.hazardHint}</div>
         <div style="font-size:10px; font-weight:700; color:var(--sage-d); margin-top:2px;">
-          รางวัล: +${rewardCoins}G ${gateLv > 1 ? `(ประตู LV.${gateLv})` : ''} • +${st.gems} เพชร • +${st.xp} XP
+          REWARD: +${rewardCoins}G ${gateLv > 1 ? `(Gate LV.${gateLv})` : ''} • +${st.gems} gems • +${st.xp} XP
         </div>
       </div>
     </div>
@@ -259,7 +259,7 @@ export function renderWorldMapCard(): void {
     ${gateBarHtml}
     <button class="px-btn btn-berry" style="width:100%; font-size:13px; padding:8px; margin-top:7px;" onclick="startBattle(${st.id})">
       <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas>
-      <span>ออกรบ! ลุยด่าน ${st.id} (${st.boss})</span>
+      <span>FIGHT! Stage ${st.id} (${st.boss})</span>
     </button>
   `;
 

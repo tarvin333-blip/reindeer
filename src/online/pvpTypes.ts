@@ -103,7 +103,7 @@ export function buildLocalPlayerProfile(): PvpHeroProfile {
 
   return {
     id,
-    name: save.name || 'โนเอล',
+    name: save.name || 'Noel',
     classId: save.classId,
     raceId: CLASSES[save.classId]?.raceId || 'reindeer_m',
     hairColor: save.hairColor,
@@ -141,40 +141,40 @@ export function pvpProfileToStageDef(opp: PvpHeroProfile): StageDef {
   switch (opp.classId) {
     case 'vanguard':
       intents = [
-        { type: 'shield', label: 'โล่ปราการเหมันต์', value: Math.round(scaledHp * 0.09) },
-        { type: 'attack', label: 'ฟาดค้อนศึกพาสเทล', value: baseAtk },
-        { type: 'hazard', label: 'โยนสิ่งกีดขวางสนาม', value: 2 },
-        { type: 'heavy', label: 'Gift Smash ทุบหนัก!', value: Math.round(baseAtk * 1.45) }
+        { type: 'shield', label: 'Winter Bastion Shield', value: Math.round(scaledHp * 0.09) },
+        { type: 'attack', label: 'Pastel War Hammer Swing', value: baseAtk },
+        { type: 'hazard', label: 'Hurl Arena Obstacles', value: 2 },
+        { type: 'heavy', label: 'Gift Smash Heavy Hit!', value: Math.round(baseAtk * 1.45) }
       ];
-      lines = ['เกราะข้าไม่สะเทือนหรอก!', 'โห... โล่เริ่มร้าวแล้ว!', 'ฝีมือไม่เบาเลยนี่!'];
+      lines = ['My armor won\'t budge!', 'Whoa... my shield is cracking!', 'Not bad at all!'];
       break;
     case 'frost':
       intents = [
-        { type: 'hazard', label: 'พายุหิมะ + สโลว์', value: 2 },
-        { type: 'attack', label: 'ศรผลึกน้ำแข็ง', value: Math.round(baseAtk * 1.05) },
-        { type: 'shield', label: 'ม่านกระจกน้ำแข็ง', value: Math.round(scaledHp * 0.08) },
-        { type: 'heavy', label: 'Frozen Time ระเบิดเวท!', value: Math.round(baseAtk * 1.5) }
+        { type: 'hazard', label: 'Blizzard + Slow', value: 2 },
+        { type: 'attack', label: 'Ice Crystal Arrow', value: Math.round(baseAtk * 1.05) },
+        { type: 'shield', label: 'Ice Glass Veil', value: Math.round(scaledHp * 0.08) },
+        { type: 'heavy', label: 'Frozen Time Spell Burst!', value: Math.round(baseAtk * 1.5) }
       ];
-      lines = ['จงแข็งค้างไปซะ!', 'ชุดคลุมข้าขาดหมดแล้ว!', 'เวทของเจ้าร้อนแรงจริง!'];
+      lines = ['Freeze solid!', 'My robe is in tatters!', 'Your magic is scorching!'];
       break;
     case 'cleric':
       intents = [
-        { type: 'attack', label: 'ฟาดคทากระดิ่งดาว', value: Math.round(baseAtk * 0.92) },
-        { type: 'heal', label: 'Warm Milk ฟื้นพลัง', value: Math.round(scaledHp * 0.085) },
-        { type: 'shield', label: 'พรคุ้มครองแห่งบาริสต้า', value: Math.round(scaledHp * 0.08) },
-        { type: 'heavy', label: 'ระฆังศักดิ์สิทธิ์!', value: Math.round(baseAtk * 1.38) }
+        { type: 'attack', label: 'Star Bell Wand Strike', value: Math.round(baseAtk * 0.92) },
+        { type: 'heal', label: 'Warm Milk Recovery', value: Math.round(scaledHp * 0.085) },
+        { type: 'shield', label: 'Barista\'s Protective Blessing', value: Math.round(scaledHp * 0.08) },
+        { type: 'heavy', label: 'Sacred Bell!', value: Math.round(baseAtk * 1.38) }
       ];
-      lines = ['รับโกโก้อุ่นๆ ไปก่อนนะ!', 'ว้าย ชุดบาริสต้าขาดแล้ว!', 'ไม่ยอมแพ้ง่ายๆ หรอก!'];
+      lines = ['Have some warm cocoa first!', 'Eek, my barista outfit tore!', 'I won\'t give up easily!'];
       break;
     case 'striker':
     default:
       intents = [
-        { type: 'attack', label: 'ฟันดาบเร็วเรนเดียร์', value: Math.round(baseAtk * 1.05) },
-        { type: 'attack', label: 'คอมโบพุ่งแทง', value: Math.round(baseAtk * 1.15) },
-        { type: 'hazard', label: 'เขวี้ยงระเบิดดาว', value: 2 },
-        { type: 'heavy', label: 'Dash Rush ฟันเต็มแรง!', value: Math.round(baseAtk * 1.55) }
+        { type: 'attack', label: 'Reindeer Quick Slash', value: Math.round(baseAtk * 1.05) },
+        { type: 'attack', label: 'Dash Thrust Combo', value: Math.round(baseAtk * 1.15) },
+        { type: 'hazard', label: 'Star Bomb Toss', value: 2 },
+        { type: 'heavy', label: 'Dash Rush Full-Power Slash!', value: Math.round(baseAtk * 1.55) }
       ];
-      lines = ['ตามความเร็วข้าทันไหม!', 'โอ๊ย เกราะแตกแล้ว!', 'มาตัดสินกันในดาบนี้!'];
+      lines = ['Can you keep up with my speed?!', 'Ouch, my armor broke!', 'Let\'s settle this with swords!'];
       break;
   }
 
