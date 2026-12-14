@@ -6,7 +6,24 @@ import { px } from './pixelPrimitives';
  * All face LEFT toward the hero. abStage 0..3 = progressive damage (cracks / lost gear).
  * Strict palette rule: no pure #FFFFFF / #000000.
  */
+/** Rows [from,to) whose pixels get nudged left so a front-facing sprite reads as turned toward the hero. */
+const TURN_HEAD: Partial<Record<string, [number, number]>> = {
+  cookie: [2, 10], snowimp: [0, 14], snowman: [0, 10], toysoldier: [0, 11],
+  nutcracker: [0, 10], crystalgolem: [1, 11], icequeen: [0, 10],
+  coalimp: [0, 10], shadowelf: [0, 12]
+};
+
 export function drawMinion24(c: CanvasRenderingContext2D, type: MinionType, abStage = 0): void {
+  const turn = TURN_HEAD[type];
+  drawMinionRaw(c, type, abStage);
+  if (!turn) return;
+  const [y0, y1] = turn;
+  const img = c.getImageData(0, y0, 24, y1 - y0);
+  c.clearRect(0, y0, 24, y1 - y0);
+  c.putImageData(img, -1, y0);
+}
+
+function drawMinionRaw(c: CanvasRenderingContext2D, type: MinionType, abStage = 0): void {
   const eye = '#43394f';
   switch (type) {
     case 'cookie': {
