@@ -278,6 +278,52 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   renderLobby();
 }
 
+
+// ───────── Slot-grid inventory view (icons first, tap for details) ─────────
+interface GridEntry {
+  id: string;
+  label: string;
+  bg?: string;
+  rim?: string;
+  badge?: string;
+  locked?: boolean;
+  dataIcon?: string; // pixel icon name for hydrateAllIcons()
+  draw?: (c: HTMLCanvasElement) => void;
+}
+const gridSel: Record<string, string> = {};
+function pickSel<T extends { id: string }>(kind: string, list: T[]): T {
+  return list.find(x => x.id === gridSel[kind]) || list[0];
+}
+export function selectGridItem(kind: string, id: string): void {
+  SFX.click();
+  gridSel[kind] = id;
+  renderLobby();
+}
+function gridHtml(kind: string, entries: GridEntry[], selId: string): string {
+  return `<div class="slot-grid">${entries.map(e => `
+    <button class="slot-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''}" onclick="selectGridItem('${kind}','${e.id}')">
+      <span class="slot-ico" style="${e.bg ? `background-color:${e.bg};` : ''}${e.rim ? `border-color:${e.rim};` : ''}">
+        ${e.dataIcon
+          ? `<canvas class="px ic-12-2x" data-icon="${e.dataIcon}" width="12" height="12"></canvas>`
+          : `<canvas id="gtl_${kind}_${e.id}" class="px ic-16-2x" width="16" height="16"></canvas>`}
+        ${e.locked ? '<span class="slot-lock">🔒</span>' : ''}
+        ${e.badge ? `<span class="slot-badge">${e.badge}</span>` : ''}
+      </span>
+      <span class="slot-name">${e.locked ? '???' : e.label}</span>
+    </button>`).join('')}</div>`;
+}
+function drawGrid(kind: string, entries: GridEntry[]): void {
+  entries.forEach(e => {
+    if (!e.draw) return;
+    const el = document.getElementById(`gtl_${kind}_${e.id}`) as HTMLCanvasElement | null;
+    if (el) {
+      const c = el.getContext('2d');
+      if (c) { c.imageSmoothingEnabled = false; c.clearRect(0, 0, 16, 16); }
+      e.draw(el);
+    }
+  });
+}
+
 function sellLootInternal(id: string): number {
   const n = save.loot?.[id] || 0;
   const d = LOOT_BY_ID[id];
@@ -945,6 +991,11 @@ function renderCabinContent(container: HTMLElement): void {
   } else {
     // Cabin Deck Builder (5-slot active deck from unlocked units)
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
+    const rosSel = pickSel('roster', ownedUnits);
+    const rosEntries: GridEntry[] = ownedUnits.map(u => {
+      const di = save.deck.indexOf(u.id);
+      return { id: u.id, label: u.name, bg: u.bg, rim: u.rim, badge: di !== -1 ? `T${di + 1}` : undefined, draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); } };
+    });
     container.innerHTML = subTabsHtml + `
       <div style="font-size:13.5px; font-weight:700; margin-bottom:4px;">5-unit team (tap a slot T1–T5, then pick a unit below)</div>
       <div class="active-deck-grid">
@@ -963,8 +1014,9 @@ function renderCabinContent(container: HTMLElement): void {
         }).join('')}
       </div>
       <div style="font-size:13px; font-weight:700; color:var(--ink-muted); margin:6px 0 4px;">Owned units (${ownedUnits.length}/20 • recruit more at the Reindeer Tavern)</div>
-      <div style="display:flex; flex-direction:column; gap:5px;">
-        ${ownedUnits.map(u => {
+      ${gridHtml('roster', rosEntries, rosSel.id)}
+      <div style="display:flex; flex-direction:column; gap:5px; margin-top:6px;">
+        ${[rosSel].map(u => {
           const inDeckIdx = save.deck.indexOf(u.id);
           const lv = save.unitLevels[u.id] || 1;
           const pwr = getUnitPower(u, lv);
@@ -993,6 +1045,7 @@ function renderCabinContent(container: HTMLElement): void {
         c.drawImage(getUnitSprite16(uid), 0, 0);
       }
     });
+    drawGrid('roster', rosEntries);
     ownedUnits.forEach(u => {
       const el = document.getElementById('dkRos_' + u.id) as HTMLCanvasElement | null;
       if (el) {
@@ -1019,7 +1072,13 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const craftables = Object.values(ITEMS).filter(it => it.cost);
     const reqForgeLv = (id: string) =>
       id === 'wpn_krampaxe' ? 3 : id === 'head_antler' || id === 'outfit_yukata' ? 2 : 1;
-    container.innerHTML = subTabs + `<div style="display:flex; flex-direction:column; gap:6px;">` + craftables.map(it => {
+    const gearSel = pickSel('gear', craftables);
+    const gearEntries: GridEntry[] = craftables.map(it => ({
+      id: it.id, label: it.name, locked: forgeLv < reqForgeLv(it.id),
+      badge: save.inventory.includes(it.id) ? '✓' : undefined,
+      draw: el => drawItemIcon16(el, it.id)
+    }));
+    container.innerHTML = subTabs + gridHtml('gear', gearEntries, gearSel.id) + `<div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">` + [gearSel].map(it => {
       const owned = save.inventory.includes(it.id);
       const reqLv = reqForgeLv(it.id);
       const lockedByLv = forgeLv < reqLv;
@@ -1054,14 +1113,21 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
       </div>`;
     }).join('') + `</div>`;
     craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
+    drawGrid('gear', gearEntries);
   } else {
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
     const maxLv = getForgeMaxUnitLv(forgeLv);
     const discPct = Math.round((1 - getForgeDiscountMult(forgeLv)) * 100);
+    const upSel = pickSel('upunit', ownedUnits);
+    const upEntries: GridEntry[] = ownedUnits.map(u => ({
+      id: u.id, label: u.name, bg: u.bg, rim: u.rim, badge: `${Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1)}`,
+      draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); }
+    }));
     container.innerHTML = subTabs +
       `<div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">Forge LV.${forgeLv}/${MAX_FACILITY_LV}: units can reach LV.${maxLv}/${MAX_UNIT_LV}${discPct > 0 ? ` • ${discPct}% off` : ''}${forgeLv >= 8 ? ' • Unit power +15%!' : ''}</div>` +
-      `<div style="display:flex; flex-direction:column; gap:6px;">` +
-      ownedUnits.map(u => {
+      gridHtml('upunit', upEntries, upSel.id) +
+      `<div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">` +
+      [upSel].map(u => {
         const lv = Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1);
         const rk = getUnitRankInfo(lv);
         const nextRk = getUnitRankInfo(lv + 1);
@@ -1085,6 +1151,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
             : `<button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">LV UP</button>`}
         </div>`;
       }).join('') + `</div>`;
+    drawGrid('upunit', upEntries);
     ownedUnits.forEach(u => {
       const el = document.getElementById('upUnit_' + u.id) as HTMLCanvasElement | null;
       if (el) {
@@ -1128,8 +1195,9 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       <b>Buffs ready for the next stage:</b> ${activeNames.length ? activeNames.join(' • ') : 'None yet (buy below)'}
       ${discPct > 0 ? `<div style="color:var(--sage-d); font-weight:700; margin-top:2px;">🏷️ Shop LV.${shopLv} discount: ${discPct}% off everything${shopLv >= 8 ? ' + free +30 DEF shield!' : ''}</div>` : ''}
     </div>
-    <div style="display:flex; flex-direction:column; gap:6px;">
-      ${SHOP_CONSUMABLES.map(item => {
+    ${gridHtml('shop', SHOP_CONSUMABLES.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: i.type === 'buff' ? 'potion' : 'gem', badge: i.type === 'buff' && save.activeBuffs.includes(i.id) ? '✓' : undefined })), pickSel('shop', SHOP_CONSUMABLES).id)}
+    <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
+      ${[pickSel('shop', SHOP_CONSUMABLES)].map(item => {
         const locked = shopLv < item.minShopLv;
         const alreadyQueued = item.type === 'buff' && save.activeBuffs.includes(item.id);
         const finalCost = Math.round(item.costCoins * discMult);

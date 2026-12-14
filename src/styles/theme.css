@@ -3363,3 +3363,61 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
   background-size: contain;
   image-rendering: pixelated;
 }
+
+/* Slot-grid inventory view (icons first, tap for details) */
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.slot-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px 3px;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid rgba(67, 57, 79, 0.45);
+  box-shadow: inset 2px 2px 0 0 var(--hi), inset -2px -2px 0 0 var(--sh);
+  cursor: pointer;
+  min-width: 0;
+}
+.slot-tile.sel {
+  border-color: var(--berry-d);
+  background: #f4e7c9;
+  box-shadow: inset 2px 2px 0 0 var(--hi), inset -2px -2px 0 0 var(--sh), 0 0 0 2px var(--gold);
+}
+.slot-tile.locked { opacity: 0.6; }
+.slot-ico {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  background-color: var(--stage-slate);
+  border: 2px solid var(--ink);
+}
+.slot-name {
+  font-size: 13px;
+  line-height: 1.05;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slot-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 14px;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 14px;
+  text-align: center;
+  color: var(--cream);
+  background: var(--sage-d);
+  border: 1px solid var(--ink);
+}
+.slot-lock { position: absolute; left: -3px; top: -3px; font-size: 12px; }
