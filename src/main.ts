@@ -105,6 +105,7 @@ import {
 } from './ui/titleScreen';
 import { runLoading } from './ui/loadingScreen';
 import { startTutorialLayerWatcher } from './ui/tutorialSpotlight';
+import { initPixelIcons } from './ui/pixelIcons';
 import {
   initWorldMapInputs,
   openWorldMap,
@@ -233,6 +234,7 @@ function loop(ts: number): void {
 function bootstrap(): void {
   loadSave();
   drawStageBg();
+  initPixelIcons();
   initCampInputs();
   initCampDrawerBridge();
   initWorldMapInputs();

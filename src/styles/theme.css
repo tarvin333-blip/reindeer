@@ -3349,3 +3349,16 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 @media (prefers-reduced-motion: reduce) {
   .death-overlay.fade { transition: none; }
 }
+
+/* Pixel-art icons (replace emoji, see src/ui/pixelIcons.ts) */
+.pxi {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.14em;
+  margin: 0 0.08em;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  image-rendering: pixelated;
+}
