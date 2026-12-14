@@ -421,7 +421,7 @@ export async function playCutIn({
         : getCutInAssetPath(heroKey, st, atk);
 
   const effectiveAb = isAdultMode() ? abStage : 0;
-  if (effectiveAb >= 1 && isSkill) candidatePaths.push(resolvePath(effectiveAb, true));
+  if (isSkill) candidatePaths.push(resolvePath(effectiveAb, true));
   if (effectiveAb >= 1) candidatePaths.push(resolvePath(effectiveAb, false));
   candidatePaths.push(resolvePath(0, false));
 

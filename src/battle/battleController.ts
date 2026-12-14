@@ -540,7 +540,8 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   const imgs: string[] = [
     `${base}assets/portraits/${cls}.png`,
     `${base}assets/npcs/cabin.png`,
-    getCutInAssetPath(cls, 0, false)
+    getCutInAssetPath(cls, 0, false),
+    getCutInAssetPath(cls, 0, true)
   ];
   if (isAdultMode()) {
     imgs.push(

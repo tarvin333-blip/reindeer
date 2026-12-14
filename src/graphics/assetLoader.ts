@@ -60,7 +60,7 @@ export function getUnitAssetPath(unitId: string): string {
 }
 
 export function getCutInAssetPath(theme: string, abStage = 0, isAttack = false): string {
-  const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}${isAttack ? '_atk' : ''}` : '';
+  const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}${isAttack ? '_atk' : ''}` : (isAttack ? '_atk' : '');
   return `${import.meta.env.BASE_URL}assets/cutins/${theme}${suffix}.png`;
 }
 
