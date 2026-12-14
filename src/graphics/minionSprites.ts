@@ -6,21 +6,20 @@ import { px } from './pixelPrimitives';
  * All face LEFT toward the hero. abStage 0..3 = progressive damage (cracks / lost gear).
  * Strict palette rule: no pure #FFFFFF / #000000.
  */
-/** Rows [from,to) whose pixels get nudged left so a front-facing sprite reads as turned toward the hero. */
-const TURN_HEAD: Partial<Record<string, [number, number]>> = {
-  cookie: [2, 10], snowimp: [0, 14], snowman: [0, 10], toysoldier: [0, 11],
-  nutcracker: [0, 10], crystalgolem: [1, 11], icequeen: [0, 10],
-  coalimp: [0, 10], shadowelf: [0, 12]
-};
+/** Sprites drawn facing right that need mirroring so they face the hero (left). */
+const MIRROR: ReadonlySet<string> = new Set(['candyslime']);
 
 export function drawMinion24(c: CanvasRenderingContext2D, type: MinionType, abStage = 0): void {
-  const turn = TURN_HEAD[type];
   drawMinionRaw(c, type, abStage);
-  if (!turn) return;
-  const [y0, y1] = turn;
-  const img = c.getImageData(0, y0, 24, y1 - y0);
-  c.clearRect(0, y0, 24, y1 - y0);
-  c.putImageData(img, -1, y0);
+  if (!MIRROR.has(type)) return;
+  const img = c.getImageData(0, 0, 24, 24);
+  const out = c.createImageData(24, 24);
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+    const a = (y * 24 + x) * 4;
+    const b = (y * 24 + (23 - x)) * 4;
+    for (let k = 0; k < 4; k++) out.data[b + k] = img.data[a + k];
+  }
+  c.putImageData(out, 0, 0);
 }
 
 function drawMinionRaw(c: CanvasRenderingContext2D, type: MinionType, abStage = 0): void {
@@ -51,12 +50,9 @@ function drawMinionRaw(c: CanvasRenderingContext2D, type: MinionType, abStage = 
       px(c, 6, 9 + squish, j, 13, 11 - squish);
       px(c, 8, 7 + squish, j, 9, 3);
       px(c, 9, 8 + squish, jL, 4, 3); px(c, 7, 11 + squish, jL, 2, 2);
-      // face turned toward the hero (left side of the stage)
-      px(c, 6, 13, eye, 2, 2); px(c, 11, 13, eye, 2, 2);
-      px(c, 6, 13, '#f2ede4', 1, 1); px(c, 11, 13, '#f2ede4', 1, 1);
-      px(c, 8, 16, jD, 3, 1); // mouth
-      px(c, 4, 15, jD, 1, 2); // cheek bulge toward the hero
-      px(c, 15, 9 + squish, jL, 3, 2); // back-side highlight
+      px(c, 9, 13, eye, 2, 2); px(c, 15, 13, eye, 2, 2);
+      px(c, 10, 13, '#f2ede4', 1, 1); px(c, 16, 13, '#f2ede4', 1, 1);
+      px(c, 12, 16, jD, 3, 1); // mouth
       if (abStage < 1) { px(c, 13, 18, '#dfb96e', 3, 2); px(c, 12, 18, '#7ea890', 1, 2); px(c, 16, 18, '#7ea890', 1, 2); } // candy core
       // drips
       px(c, 6, 20, jD, 2, 1); px(c, 17, 20, jD, 2, 1);
