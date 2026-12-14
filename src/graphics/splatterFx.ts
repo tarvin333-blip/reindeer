@@ -1,6 +1,6 @@
 import { SFX } from '../audio/sfx';
 import type { StageDef } from '../data/itemsAndStages';
-import { save } from '../state/saveStore';
+import { isAdultMode, save } from '../state/saveStore';
 import { getBossCutInAssetPath, getCutInAssetPath, getLoadedSprite, preloadSprite } from './assetLoader';
 import { drawBoss24 } from './bossAndUnitRenderer';
 import { drawHero24 } from './heroRenderer';
@@ -359,8 +359,9 @@ export async function playCutIn({
         ? getBossCutInAssetPath(stageObj, st, atk)
         : getCutInAssetPath(heroKey, st, atk);
 
-  if (abStage >= 1 && isSkill) candidatePaths.push(resolvePath(abStage, true));
-  if (abStage >= 1) candidatePaths.push(resolvePath(abStage, false));
+  const effectiveAb = isAdultMode() ? abStage : 0;
+  if (effectiveAb >= 1 && isSkill) candidatePaths.push(resolvePath(effectiveAb, true));
+  if (effectiveAb >= 1) candidatePaths.push(resolvePath(effectiveAb, false));
   candidatePaths.push(resolvePath(0, false));
 
   let hasPortraitPng = false;

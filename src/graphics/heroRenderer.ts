@@ -1,6 +1,6 @@
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { HAIR_STYLES, RACES, type ClassId, type RaceId } from '../data/racesAndClasses';
-import { save } from '../state/saveStore';
+import { isAdultMode, save } from '../state/saveStore';
 import { px, shadeHex } from './pixelPrimitives';
 
 export interface HeroRenderOptions {
@@ -41,7 +41,7 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
   const eq = opts.equipped || save.equipped;
   const naked = !!opts.naked;
   const hasHat = !naked && eq && !!eq.head;
-  const ab = opts.abStage || 0;
+  const ab = isAdultMode() ? (opts.abStage || 0) : 0;
   const dy = opts.bob ? 1 : 0;
   const swing = !!opts.swing;
 

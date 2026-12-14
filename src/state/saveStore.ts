@@ -70,6 +70,32 @@ export interface PlayerStats {
 }
 
 export const SAVE_KEY = 'xmas_merge_rpg_cozy_v4';
+const ADULT_MODE_KEY = 'xmas_merge_adult_mode_v1';
+
+export function hasChosenAdultMode(): boolean {
+  try {
+    const v = localStorage.getItem(ADULT_MODE_KEY);
+    return v === '1' || v === '0';
+  } catch {
+    return false;
+  }
+}
+
+export function isAdultMode(): boolean {
+  try {
+    return localStorage.getItem(ADULT_MODE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setAdultMode(enabled: boolean): void {
+  try {
+    localStorage.setItem(ADULT_MODE_KEY, enabled ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const DEFAULT_FACILITIES: Record<FacilityId, number> = {
   cabin: 1,

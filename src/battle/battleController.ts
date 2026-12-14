@@ -13,7 +13,7 @@ import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { clearStageSplatter } from '../graphics/splatterFx';
 import { recordPvpMatchResult } from '../online/pvpService';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
-import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
+import { getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
 import { runLoading } from '../ui/loadingScreen';
 import { showScreen } from '../ui/screenManager';
@@ -553,21 +553,29 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   const imgs: string[] = [
     `${base}assets/portraits/${cls}.png`,
     `${base}assets/npcs/cabin.png`,
-    getCutInAssetPath(cls, 0, false),
-    getCutInAssetPath(cls, 1, false),
-    getCutInAssetPath(cls, 1, true),
-    getCutInAssetPath(cls, 2, false),
-    getCutInAssetPath(cls, 2, true),
-    getCutInAssetPath(cls, 3, false),
-    getCutInAssetPath(cls, 3, true)
+    getCutInAssetPath(cls, 0, false)
   ];
+  if (isAdultMode()) {
+    imgs.push(
+      getCutInAssetPath(cls, 1, false),
+      getCutInAssetPath(cls, 1, true),
+      getCutInAssetPath(cls, 2, false),
+      getCutInAssetPath(cls, 2, true),
+      getCutInAssetPath(cls, 3, false),
+      getCutInAssetPath(cls, 3, true)
+    );
+  }
   if (sObj.artId) {
     imgs.push(
       getBossStandAssetPath(sObj),
-      getBossCutInAssetPath(sObj, 0, false),
-      getBossCutInAssetPath(sObj, 1, false),
-      getBossCutInAssetPath(sObj, 1, true)
+      getBossCutInAssetPath(sObj, 0, false)
     );
+    if (isAdultMode()) {
+      imgs.push(
+        getBossCutInAssetPath(sObj, 1, false),
+        getBossCutInAssetPath(sObj, 1, true)
+      );
+    }
   }
   const aud = sObj.isBoss
     ? ['audio/bgm_story.mp3', 'audio/boss_1.mp3', 'audio/boss_2.mp3', 'audio/bgm_victory.mp3']

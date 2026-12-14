@@ -7,7 +7,7 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { getProfileDeck } from '../online/pvpTypes';
-import { save } from '../state/saveStore';
+import { isAdultMode, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import {
   applyGravity,
@@ -81,15 +81,19 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
         ? 'ARMOR BREAK Lv.3 • เกราะล่างแตก!'
         : 'ARMOR BREAK Lv.2 • เกราะบนแตก!';
 
-  await playCutIn({
-    who: who === 'boss' ? 'boss' : 'hero',
-    stageObj: sObj,
-    abStage: stage,
-    isSkill: false,
-    theme: who === 'boss' ? (battle.pvpOpponent?.classId || 'break_boss') : 'break_hero',
-    title,
-    sub: line
-  });
+  if (isAdultMode()) {
+    await playCutIn({
+      who: who === 'boss' ? 'boss' : 'hero',
+      stageObj: sObj,
+      abStage: stage,
+      isSkill: false,
+      theme: who === 'boss' ? (battle.pvpOpponent?.classId || 'break_boss') : 'break_hero',
+      title,
+      sub: line
+    });
+  } else {
+    await sleep(220);
+  }
 
   const bub = document.getElementById(who === 'player' ? 'bPlayerBubble' : 'bBossBubble');
   if (bub) {

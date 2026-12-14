@@ -1,6 +1,6 @@
 import { playBgm, SFX, startPrelude, stopPrelude, syncBgmMute } from '../audio/sfx';
 import { drawPixelIcon, hydrateAllIcons } from '../graphics/pixelPrimitives';
-import { persistSave, save } from '../state/saveStore';
+import { hasChosenAdultMode, isAdultMode, persistSave, save, setAdultMode } from '../state/saveStore';
 import { clearTutorialSpotlight } from './tutorialSpotlight';
 
 export type ScreenId =
@@ -26,6 +26,43 @@ export function showToast(msg: string): void {
   t.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+export function updateAdultModeButtons(): void {
+  const on = isAdultMode();
+  const tBtn = document.getElementById('titleAdultBtn');
+  if (tBtn) {
+    tBtn.textContent = on ? '🔞 โหมด 18+: เปิด (คัตอินเต็มรูปแบบ)' : '🛡️ โหมด 18+: ปิด (ปลอดภัย)';
+    tBtn.className = `px-btn ${on ? 'btn-berry' : ''}`;
+  }
+  const lBtn = document.getElementById('lobbyAdultBtn');
+  if (lBtn) {
+    lBtn.textContent = on ? '18+' : 'SFW';
+    lBtn.className = `px-btn ${on ? 'btn-berry' : ''}`;
+    lBtn.title = on ? 'โหมด 18+ เปิดอยู่ (คลิกเพื่อปิด)' : 'โหมด 18+ ปิดอยู่ (คลิกเพื่อเปิด)';
+  }
+}
+
+export function toggleAdultMode(): void {
+  SFX.click();
+  const next = !isAdultMode();
+  setAdultMode(next);
+  updateAdultModeButtons();
+  showToast(next ? '🔞 เปิดโหมด 18+ แล้ว (แสดงคัตอิน Armor-Break)' : '🛡️ ปิดโหมด 18+ แล้ว (ซ่อนคัตอินโป๊เปลือยทั้งหมด)');
+}
+
+export function openAgeGateIfNeeded(): void {
+  updateAdultModeButtons();
+  if (hasChosenAdultMode()) return;
+  document.getElementById('ageGateModal')?.classList.add('open');
+}
+
+export function selectAdultModeGate(enabled: boolean): void {
+  SFX.click();
+  setAdultMode(enabled);
+  updateAdultModeButtons();
+  document.getElementById('ageGateModal')?.classList.remove('open');
+  showToast(enabled ? '🔞 เปิดโหมด 18+ แล้ว (เปลี่ยนได้ตลอดที่หน้าแรก/แคมป์)' : '🛡️ เข้าเล่นโหมดปกติ (ปิดคัตอิน 18+ ทั้งหมด)');
 }
 
 export function updateSoundIcons(): void {
@@ -75,5 +112,6 @@ export function showScreen(id: ScreenId): void {
 
   const renderFn = screenRenderers.get(id);
   if (renderFn) renderFn();
+  updateAdultModeButtons();
   hydrateAllIcons();
 }

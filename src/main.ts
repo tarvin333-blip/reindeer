@@ -83,7 +83,14 @@ import {
   togglePvpServerConfig,
   uploadMyPvpDefense
 } from './ui/pvpScreen';
-import { registerScreenRenderer, showScreen, toggleMute } from './ui/screenManager';
+import {
+  openAgeGateIfNeeded,
+  registerScreenRenderer,
+  selectAdultModeGate,
+  showScreen,
+  toggleAdultMode,
+  toggleMute
+} from './ui/screenManager';
 import {
   completeIntro,
   continueGame,
@@ -107,6 +114,8 @@ Object.assign(window, {
   SFX,
   showScreen,
   toggleMute,
+  toggleAdultMode,
+  selectAdultModeGate,
   handleTitleTap,
   skipIntro,
   replayIntro,
@@ -252,6 +261,7 @@ function bootstrap(): void {
     () => {
       showScreen('titleScreen');
       startPrelude();
+      openAgeGateIfNeeded();
     }
   );
   requestAnimationFrame(loop);

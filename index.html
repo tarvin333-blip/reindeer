@@ -51,6 +51,9 @@
             <span>ดูอินโทรซ้ำ</span>
           </button>
         </div>
+        <button id="titleAdultBtn" class="px-btn" style="font-size:11px; padding:6px 8px;" onclick="toggleAdultMode()">
+          🛡️ โหมด 18+: ปิด (ปลอดภัย)
+        </button>
       </div>
     </section>
 
@@ -184,6 +187,7 @@
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">180</span></span>
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="lbGems">3</span></span>
           <button class="px-btn btn-berry" style="padding:4px 7px; font-size:10px;" onclick="openPvpArena()" title="ลานประลอง PvP & Hall of Fame">⚔️ PvP</button>
+          <button id="lobbyAdultBtn" class="px-btn" style="padding:4px 6px; font-size:9.5px;" onclick="toggleAdultMode()" title="เปิด/ปิดโหมด 18+ (คัตอินชุดขาด)">SFW</button>
           <button class="px-btn" style="padding:4px 6px; font-size:10px;" onclick="startGuidedTutorial('camp', true)" title="ดูเนื้อเรื่อง & วิธีเล่นแคมป์">?</button>
           <button class="px-btn" style="padding:5px;" onclick="toggleMute()">
             <canvas id="lobbySoundIco" class="px ic-12-1x" data-icon="sound_on" width="12" height="12"></canvas>
@@ -515,6 +519,27 @@
           <button class="px-btn" style="font-size:10px; padding:3px 7px;" onclick="closeVisitorModal()">✕ ปิด</button>
         </div>
         <div id="visitorModalBody" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+
+    <!-- PRE-GAME 18+ CONTENT MODE GATE -->
+    <div id="ageGateModal" class="modal-bg" style="z-index:140; background-color:rgba(24,18,34,0.88);">
+      <div class="px-panel modal-box" style="max-width:348px; text-align:center;">
+        <div class="px-font" style="font-size:10px; color:var(--berry-d); letter-spacing:1px;">CONTENT MODE</div>
+        <div style="font-size:15px; font-weight:800; color:var(--ink);">เลือกโหมดเนื้อหาของเกม</div>
+        <div class="px-inset" style="padding:9px 10px; font-size:11.5px; line-height:1.5; text-align:left;">
+          เกมนี้มีระบบคัตอิน <b>Armor-Break (18+)</b> ที่อาจมีภาพวาบหวิว/โป๊เปลือย<br />
+          • หากเลือก <b>ปิดโหมด 18+</b> จะปิดคัตอินชุดขาดทั้งหมดและแสดงเฉพาะภาพปกติ<br />
+          • คุณสามารถเปลี่ยนเปิด/ปิดได้ตลอดเวลาที่หน้าแรกหรือในหมู่บ้าน
+        </div>
+        <div style="display:flex; flex-direction:column; gap:7px; margin-top:4px;">
+          <button class="px-btn btn-sage" style="width:100%; padding:9px; font-size:12px;" onclick="selectAdultModeGate(false)">
+            🛡️ โหมดปกติ (ปิดคัตอิน 18+ ทั้งหมด)
+          </button>
+          <button class="px-btn btn-berry" style="width:100%; padding:9px; font-size:12px;" onclick="selectAdultModeGate(true)">
+            🔞 เปิดโหมด 18+ (ยืนยันอายุ 18 ปีขึ้นไป)
+          </button>
+        </div>
       </div>
     </div>
 
