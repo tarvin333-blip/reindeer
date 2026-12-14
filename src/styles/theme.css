@@ -3456,3 +3456,4 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .class-card.locked .class-card-art canvas { filter: brightness(0) drop-shadow(0 0 2px rgba(150,120,200,0.6)); }
 .class-card.locked .class-card-tag { color: var(--ink-muted); }
 .class-card.locked { background-color: #3e3550; }
+.stage-vfx-canvas.sprite-fx { z-index: 15; }

@@ -42,6 +42,8 @@ const BOSS_X = 182;
 const CENTER_Y = 74;
 const GROUND_Y = 104;
 
+import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
+
 let activeEffects: ActiveVfx[] = [];
 let rafId = 0;
 
@@ -60,6 +62,7 @@ export function warmUpStageVfx(): void {
 }
 
 export function clearStageVfx(): void {
+  clearSpriteFx();
   activeEffects = [];
   if (rafId) {
     cancelAnimationFrame(rafId);
@@ -74,6 +77,7 @@ export function spawnCombatVfx(
   type: CombatVfxType,
   durationMs = 520
 ): void {
+  if (spawnSpriteFx(target, type)) return;
   activeEffects.push({
     target,
     type,

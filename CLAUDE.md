@@ -70,3 +70,5 @@ npm run build        # Production build (dist/)
 - **Patch number:** `src/version.ts` `PATCH` is shown bottom-right in-game with the git hash. Bump `PATCH` on every merge to `main`.
 - **Death art:** `public/assets/death_hands.webp` (bloody hands on a ledge) is the YOU DIED background, 18+ mode only (`.death-overlay.has-art`).
 - **Hidden classes:** `CLASS_UNLOCKS` in `saveStore.ts` (global localStorage key, survives new games). Locked classes show as a black silhouette in class select. Archer ("Wandering Archer", art in `public/assets/archer/*.webp`, cut-ins `cutins/archer*.png`) unlocks by holding 10,000 coins (`save.peakCoins`). Frost Scythe ("Winter Reaper", art in `public/assets/scythe/`) unlocks when Cabin+Forge+Tavern levels sum to 20.
+
+- **Sprite VFX:** `src/graphics/spriteFx.ts` plays sprite-sheet effects (`public/assets/vfx/*.png`, from the user's loy-krathong repo) on `#stageSpriteFxCanvas` (480×240). `SPRITE_FX` maps a `CombatVfxType` to sprites; `replace:true` skips the old procedural drawing in `combatVfx.ts`.

@@ -12,6 +12,7 @@ import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphic
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
+import { preloadSpriteFx, spriteFxPaths } from '../graphics/spriteFx';
 import { clearStageSplatter, GORE_SPRITE_PATHS } from '../graphics/splatterFx';
 import { recordPvpMatchResult } from '../online/pvpService';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
@@ -541,8 +542,10 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     `${base}assets/portraits/${cls}.png`,
     `${base}assets/npcs/cabin.png`,
     getCutInAssetPath(cls, 0, false),
-    getCutInAssetPath(cls, 0, true)
+    getCutInAssetPath(cls, 0, true),
+    ...spriteFxPaths()
   ];
+  preloadSpriteFx();
   if (isAdultMode()) {
     imgs.push(
       getCutInAssetPath(cls, 1, false),
