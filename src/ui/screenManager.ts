@@ -1,6 +1,7 @@
 import { playBgm, SFX, startPrelude, stopPrelude, syncBgmMute } from '../audio/sfx';
 import { drawPixelIcon, hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { hasChosenAdultMode, isAdultMode, persistSave, save, setAdultMode } from '../state/saveStore';
+import { runLoading } from './loadingScreen';
 import { clearTutorialSpotlight } from './tutorialSpotlight';
 
 export type ScreenId =
@@ -114,4 +115,28 @@ export function showScreen(id: ScreenId): void {
   if (renderFn) renderFn();
   updateAdultModeButtons();
   hydrateAllIcons();
+}
+
+export function enterLobbyWithPreload(onEntered?: () => void): void {
+  const base = import.meta.env.BASE_URL;
+  runLoading(
+    {
+      label: 'กำลังเตรียมหมู่บ้านเรนเดียร์...',
+      images: [
+        `${base}assets/maps/camp_bg.png`,
+        `${base}assets/npcs/cabin.png`,
+        `${base}assets/npcs/shop.png`,
+        `${base}assets/npcs/forge.png`,
+        `${base}assets/npcs/tavern.png`,
+        `${base}assets/portraits/${save.classId || 'striker'}.png`
+      ],
+      audio: ['audio/bgm_town.mp3'],
+      sfxPack: true,
+      minMs: 500
+    },
+    () => {
+      showScreen('lobbyScreen');
+      if (onEntered) onEntered();
+    }
+  );
 }

@@ -1,19 +1,28 @@
 /**
- * Full-screen dark spotlight filter + glowing red pulsing ring around the exact
+ * Full-screen dark spotlight filter + glowing red ring around the exact
  * target element required during mandatory Camp Onboarding & Battle Tutorials.
  *
- * Uses a pointer-events:none cutout ring with a huge 9999px dark box-shadow so:
- *  - Everything outside the target button is dimmed with a dark filter
- *  - The target button itself stays 100% bright, crisp, and directly clickable
- *  - Instruction banners (#campQuestBanner / #tutorialCoach) sit at higher z-index
+ * Uses 4 lightweight dark backdrop strips (top/bottom/left/right) around the
+ * target rect instead of a 9999px box-shadow, so 60fps canvases behind it
+ * (like Camp Village & Battle) NEVER trigger giant shadow repaints!
  */
 
 let activeTarget: HTMLElement | null = null;
 let ringEl: HTMLDivElement | null = null;
+let shades: [HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement] | null = null;
 let syncTimerId = 0;
 let lastRectSig = '';
 
-function ensureRingEl(): HTMLDivElement {
+function ensureElements(): HTMLDivElement {
+  if (!shades) {
+    const mk = (): HTMLDivElement => {
+      const d = document.createElement('div');
+      d.className = 'tut-shade-strip';
+      document.body.appendChild(d);
+      return d;
+    };
+    shades = [mk(), mk(), mk(), mk()];
+  }
   if (!ringEl) {
     ringEl = document.createElement('div');
     ringEl.id = 'tutSpotlightRing';
@@ -22,6 +31,13 @@ function ensureRingEl(): HTMLDivElement {
     document.body.appendChild(ringEl);
   }
   return ringEl;
+}
+
+function setShadesVisible(show: boolean): void {
+  if (!shades) return;
+  for (const s of shades) {
+    s.classList.toggle('show', show);
+  }
 }
 
 function positionRing(): void {
@@ -33,12 +49,13 @@ function positionRing(): void {
   const r = activeTarget.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) {
     if (ringEl.classList.contains('show')) ringEl.classList.remove('show');
+    setShadesVisible(false);
     lastRectSig = '';
     return;
   }
   const pad = 5;
-  const l = Math.round(r.left - pad);
-  const t = Math.round(r.top - pad);
+  const l = Math.max(0, Math.round(r.left - pad));
+  const t = Math.max(0, Math.round(r.top - pad));
   const w = Math.round(r.width + pad * 2);
   const h = Math.round(r.height + pad * 2);
   const sig = `${l},${t},${w},${h}`;
@@ -49,6 +66,21 @@ function positionRing(): void {
     ringEl.style.top = `${t}px`;
     ringEl.style.width = `${w}px`;
     ringEl.style.height = `${h}px`;
+
+    if (shades) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const right = Math.min(vw, l + w);
+      const bottom = Math.min(vh, t + h);
+      // Top strip
+      shades[0].style.cssText = `left:0;top:0;width:${vw}px;height:${t}px;`;
+      // Bottom strip
+      shades[1].style.cssText = `left:0;top:${bottom}px;width:${vw}px;height:${Math.max(0, vh - bottom)}px;`;
+      // Left strip
+      shades[2].style.cssText = `left:0;top:${t}px;width:${l}px;height:${Math.max(0, bottom - t)}px;`;
+      // Right strip
+      shades[3].style.cssText = `left:${right}px;top:${t}px;width:${Math.max(0, vw - right)}px;height:${Math.max(0, bottom - t)}px;`;
+    }
 
     // Place "👆 กดตรงนี้!" pill below if target is near the top, and keep within left/right edges
     const label = ringEl.firstElementChild as HTMLElement | null;
@@ -63,6 +95,7 @@ function positionRing(): void {
   if (!ringEl.classList.contains('show')) {
     ringEl.classList.add('show');
   }
+  setShadesVisible(true);
 }
 
 export function setTutorialSpotlight(target: HTMLElement | string | null, opts?: { label?: string; scroll?: boolean }): void {
@@ -78,7 +111,7 @@ export function setTutorialSpotlight(target: HTMLElement | string | null, opts?:
   lastRectSig = '';
   el.classList.add('tut-highlight');
 
-  const ring = ensureRingEl();
+  const ring = ensureElements();
   const label = ring.firstElementChild as HTMLElement | null;
   if (label) {
     label.textContent = opts?.label ?? '👆 กดตรงนี้!';
@@ -94,7 +127,7 @@ export function setTutorialSpotlight(target: HTMLElement | string | null, opts?:
 
   positionRing();
   if (!syncTimerId) {
-    syncTimerId = window.setInterval(positionRing, 180);
+    syncTimerId = window.setInterval(positionRing, 220);
   }
 }
 
@@ -107,6 +140,7 @@ export function clearTutorialSpotlight(): void {
   if (ringEl) {
     ringEl.classList.remove('show');
   }
+  setShadesVisible(false);
   if (syncTimerId) {
     clearInterval(syncTimerId);
     syncTimerId = 0;
@@ -119,7 +153,6 @@ export function clearTutorialSpotlight(): void {
  *  - body.guided-open        → Elder / VN guided dialogue is on top (z120); coach hidden
  *  - body.overlay-modal-open → some modal / prologue / loading screen is open, so the
  *                              spotlight ring + quest banner + battle coach drop below it
- *                              (prevents windows stacking on each other & stealing taps)
  */
 let layerWatchId = 0;
 function syncTutorialLayers(): void {
@@ -141,5 +174,5 @@ function syncTutorialLayers(): void {
 export function startTutorialLayerWatcher(): void {
   if (layerWatchId) return;
   syncTutorialLayers();
-  layerWatchId = window.setInterval(syncTutorialLayers, 120);
+  layerWatchId = window.setInterval(syncTutorialLayers, 180);
 }

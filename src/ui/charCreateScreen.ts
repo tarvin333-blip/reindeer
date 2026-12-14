@@ -4,7 +4,7 @@ import { CLASSES, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClass
 import { drawHero24 } from '../graphics/heroRenderer';
 import { ccDraft, DEFAULT_SAVE, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
 import { startGuidedTutorial } from './guidedTutorial';
-import { showScreen, showToast } from './screenManager';
+import { enterLobbyWithPreload, showScreen, showToast } from './screenManager';
 
 export function segBar(lbl: string, filled: number, type: string): string {
   const pips = Array.from({ length: 8 }, (_, i) => `<div class="seg-pip ${i < filled ? 'pip-' + type : ''}"></div>`).join('');
@@ -273,6 +273,7 @@ export function confirmClassAndEnterLobby(): void {
   uiFlags.selectedInvId = cls.starter.weapon;
   uiFlags.lobbyAbPreview = 0;
   persistSave();
-  showScreen('lobbyScreen');
-  showToast(`ยินดีต้อนรับ ${save.name} (${cls.th})!`);
+  enterLobbyWithPreload(() => {
+    showToast(`ยินดีต้อนรับ ${save.name} (${cls.th})!`);
+  });
 }

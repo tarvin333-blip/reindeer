@@ -1664,10 +1664,19 @@ canvas.px {
 }
 .tut-highlight {
   outline: 3px solid #ff4757 !important;
-  box-shadow: 0 0 12px 3px rgba(255, 71, 87, 0.85), 0 0 0 2px #fff2cc !important;
 }
-/* Full-screen dark spotlight filter with glowing red cutout ring around target button
- * NOTE: keep box-shadow static (no keyframe repaint on 9999px spread) for 60fps mobile perf! */
+/* 4 lightweight dark backdrop strips around the target (no 9999px box-shadow repaint!) */
+.tut-shade-strip {
+  position: fixed;
+  pointer-events: none;
+  display: none;
+  z-index: 81;
+  background-color: rgba(16, 11, 26, 0.68);
+}
+.tut-shade-strip.show {
+  display: block;
+}
+/* Crisp glowing red cutout ring around target button */
 .tut-spotlight-ring {
   position: fixed;
   pointer-events: none;
@@ -1675,11 +1684,7 @@ canvas.px {
   z-index: 82;
   border: 3px solid #ff4757;
   border-radius: 6px;
-  box-shadow:
-    0 0 0 9999px rgba(16, 11, 26, 0.72),
-    0 0 14px 3px rgba(255, 59, 78, 0.92),
-    inset 0 0 8px rgba(255, 110, 122, 0.4);
-  transition: left 0.14s ease-out, top 0.14s ease-out, width 0.14s ease-out, height 0.14s ease-out;
+  box-shadow: 0 0 8px rgba(255, 59, 78, 0.85);
 }
 .tut-spotlight-ring.show {
   display: block;
@@ -3186,7 +3191,8 @@ canvas.px {
  * Only ONE instruction layer at a time:
  *  guided Elder dialogue (z120) > any open modal (30-48) > camp quest banner / battle coach + spotlight (82-95)
  * When a modal is open, the spotlight + banners drop below it so they never cover/steal clicks. */
-body.overlay-modal-open .tut-spotlight-ring { display: none !important; }
+body.overlay-modal-open .tut-spotlight-ring,
+body.overlay-modal-open .tut-shade-strip { display: none !important; }
 body.overlay-modal-open .camp-quest-banner,
 body.overlay-modal-open .tutorial-coach { z-index: 1 !important; }
 body.guided-open .tutorial-coach { display: none !important; }

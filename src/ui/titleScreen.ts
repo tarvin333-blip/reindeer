@@ -4,7 +4,7 @@ import { CLASSES } from '../data/racesAndClasses';
 import { drawFFEmblem, introState } from '../graphics/panoramaIntro';
 import { save, setCcDraft, uiFlags } from '../state/saveStore';
 import { startPrologueIntro } from './prologueScreen';
-import { showScreen, updateSoundIcons } from './screenManager';
+import { enterLobbyWithPreload, showScreen, updateSoundIcons } from './screenManager';
 
 export function renderTitleScreen(): void {
   drawFFEmblem();
@@ -60,7 +60,7 @@ export function replayIntro(): void {
 export function continueGame(): void {
   ensureAudio();
   SFX.click();
-  showScreen('lobbyScreen');
+  enterLobbyWithPreload();
 }
 
 export function startNewGameFlow(): void {

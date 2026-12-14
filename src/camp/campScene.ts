@@ -43,10 +43,6 @@ interface StrollingNpc {
 
 const CAMP_BG_PATH = `${import.meta.env.BASE_URL}assets/maps/camp_bg.png`;
 
-const campHeroTmp = document.createElement('canvas');
-campHeroTmp.width = 24;
-campHeroTmp.height = 24;
-
 const campSnow = Array.from({ length: 34 }, () => ({
   x: Math.random() * CAMP_W,
   y: Math.random() * CAMP_H,
@@ -317,8 +313,28 @@ function drawBuildingStateOverlay(c: CanvasRenderingContext2D, f: FacilityDef, l
   }
 }
 
+let campRenderAccum = 0;
+let cachedPlayerSig = '';
+const campPlayerBob0 = document.createElement('canvas');
+campPlayerBob0.width = 24;
+campPlayerBob0.height = 24;
+const campPlayerBob1 = document.createElement('canvas');
+campPlayerBob1.width = 24;
+campPlayerBob1.height = 24;
+const visitorSpriteCache = new Map<string, [HTMLCanvasElement, HTMLCanvasElement]>();
+
 export function tickAndRenderCamp(dt: number, tSec: number): void {
   fitCampStageBox();
+  // Skip heavy 60fps village canvas rendering when drawer or Elder tutorial covers the screen
+  if (uiFlags.activeDrawer || document.getElementById('guidedTutModal')?.classList.contains('open')) {
+    return;
+  }
+  campRenderAccum += dt;
+  if (campRenderAccum < 0.032) return;
+  const stepDt = Math.min(0.1, campRenderAccum);
+  campRenderAccum = 0;
+  dt = stepDt;
+
   const canvas = document.getElementById('campCanvas') as HTMLCanvasElement | null;
   if (!canvas) return;
   const c = canvas.getContext('2d');
@@ -530,16 +546,29 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
       y: v.y,
       draw: () => {
         const vBob = v.walking ? Math.floor(tSec * 7 + v.x) % 2 === 1 : Math.floor(tSec * 2 + v.y) % 2 === 1;
-        drawHero24(campHeroTmp, {
-          raceId: v.profile.raceId,
-          classId: v.profile.classId,
-          hairColor: v.profile.hairColor,
-          hairStyle: v.profile.hairStyle,
-          trimColor: v.profile.trimColor,
-          equipped: v.profile.equipped,
-          abStage: 0,
-          bob: vBob
-        });
+        let pair = visitorSpriteCache.get(v.profile.id);
+        if (!pair) {
+          const c0 = document.createElement('canvas');
+          c0.width = 24;
+          c0.height = 24;
+          const c1 = document.createElement('canvas');
+          c1.width = 24;
+          c1.height = 24;
+          const baseOpts = {
+            raceId: v.profile.raceId,
+            classId: v.profile.classId,
+            hairColor: v.profile.hairColor,
+            hairStyle: v.profile.hairStyle,
+            trimColor: v.profile.trimColor,
+            equipped: v.profile.equipped,
+            abStage: 0
+          };
+          drawHero24(c0, { ...baseOpts, bob: false });
+          drawHero24(c1, { ...baseOpts, bob: true });
+          pair = [c0, c1];
+          visitorSpriteCache.set(v.profile.id, pair);
+        }
+        const sp = vBob ? pair[1] : pair[0];
         c.save();
         const vx = Math.round(v.x);
         const vy = Math.round(v.y - 14);
@@ -548,9 +577,9 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
         if (v.facingLeft) {
           c.translate(vx, vy);
           c.scale(-1, 1);
-          c.drawImage(campHeroTmp, -12, 0, 24, 24);
+          c.drawImage(sp, -12, 0, 24, 24);
         } else {
-          c.drawImage(campHeroTmp, vx - 12, vy, 24, 24);
+          c.drawImage(sp, vx - 12, vy, 24, 24);
         }
         c.restore();
       }
@@ -561,7 +590,13 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     y: campState.py,
     draw: () => {
       const walkBob = campState.walking ? Math.floor(tSec * 9) % 2 === 1 : Math.floor(tSec * 2.2) % 2 === 1;
-      drawHero24(campHeroTmp, { abStage: 0, bob: walkBob });
+      const pSig = `${save.raceId}|${save.classId}|${save.hairColor}|${save.hairStyle}|${save.trimColor}|${save.equipped.head}|${save.equipped.outfit}|${save.equipped.weapon}`;
+      if (pSig !== cachedPlayerSig) {
+        cachedPlayerSig = pSig;
+        drawHero24(campPlayerBob0, { abStage: 0, bob: false });
+        drawHero24(campPlayerBob1, { abStage: 0, bob: true });
+      }
+      const sp = walkBob ? campPlayerBob1 : campPlayerBob0;
       c.save();
       const hx = Math.round(campState.px);
       const hy = Math.round(campState.py - 14);
@@ -570,9 +605,9 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
       if (campState.facingLeft) {
         c.translate(hx, hy);
         c.scale(-1, 1);
-        c.drawImage(campHeroTmp, -12, 0, 24, 24);
+        c.drawImage(sp, -12, 0, 24, 24);
       } else {
-        c.drawImage(campHeroTmp, hx - 12, hy, 24, 24);
+        c.drawImage(sp, hx - 12, hy, 24, 24);
       }
       c.restore();
     }
