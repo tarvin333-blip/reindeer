@@ -152,6 +152,7 @@ export async function runPlayerAction(): Promise<void> {
   const baseTotal = Math.round(battle.turnDmg * mult);
   const comboSnapshot = battle.turnCombo;
   const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
+  const volleyBonus = baseTotal > 0 && Math.random() * 100 < passiveValue('volley');
   if (baseTotal > 0 && Math.random() * 100 < passiveValue('coldsnap')) {
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 4 * (1 + passiveValue('longfreeze') / 100));
     spawnFloat('Cold Snap!', true, 'dmg-magic');
@@ -266,6 +267,14 @@ export async function runPlayerAction(): Promise<void> {
     if (bWrap) bWrap.className = 'fighter-slot';
 
     if (battle.bossHp <= 0 || triggeredEnrageThisTurn) break;
+  }
+
+  if (volleyBonus && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
+    const extra = applyAutoSkillDamage(baseTotal * 0.5);
+    spawnCombatVfx('boss', 'skill_arrow', 900);
+    spawnFloat('Quiver Master!', true, 'dmg-magic');
+    window.setTimeout(() => spawnFloat(`-${extra}`, true, 'dmg-heavy'), 240);
+    await sleep(520);
   }
 
   // Reset Hero turn accumulators after unleashing
@@ -529,7 +538,17 @@ export async function useClassSkill(): Promise<void> {
     }
   }
 
-  if (c === 'striker') {
+  if (c === 'archer') {
+    const rainDmg = Math.round(battle.playerAtk * 3);
+    battle.turnDmg += rainDmg;
+    battle.turnCritBonus += 100;
+    phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
+    spawnCombatVfx('boss', 'archer_skill', 2200);
+    spawnFloat(`🏹 +${rainDmg}`, true, 'dmg-heavy');
+    setTimeout(() => spawnFloat('✦ NEXT STRIKE CRITS • ★ BOMB', false, 'dmg-crit'), 220);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#7ea890', '#537a64', `🏹 +${rainDmg}`, 800, 0);
+    showToast(`🏹 Rain of Arrows! +${rainDmg} ATK • next strike is a guaranteed crit • free Star Bomb!`);
+  } else if (c === 'striker') {
     battle.dashRush = true;
     battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 7.0);
     phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };

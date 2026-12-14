@@ -3,7 +3,7 @@ import { save } from '../state/saveStore';
 
 export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
 export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill';
-export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary';
+export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley';
 
 export interface SkillDef {
   id: string;
@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_slash' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze';
+  vfx?: 'skill_slash' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -50,6 +50,14 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'fr_bite', kind: 'passive', name: 'Frost Bloom', icon: '❄️', pkind: 'drop', pcolor: 'frost', perLvStat: 10, desc: 'BLUE blocks drop {v}% more often.' },
     { id: 'fr_flow', kind: 'passive', name: 'Cold Snap', icon: '❄️', pkind: 'coldsnap', perLvStat: 12, desc: 'Your strike has a {v}% chance to chill the enemy.' },
     { id: 'fr_focus', kind: 'passive', name: 'Permafrost', icon: '❄️', pkind: 'longfreeze', perLvStat: 15, desc: 'Freeze and chill last {v}% longer.' }
+  ],
+  archer: [
+    { id: 'ar_pierce', kind: 'active', name: 'Piercing Shot', icon: '🏹', color: 'emerald', need: 5, effect: 'heavy', base: 1.6, perLv: 0.55, vfx: 'skill_arrow', desc: 'Every 5 GREEN blocks: an armor-piercing arrow for {v}% ATK damage.' },
+    { id: 'ar_volley', kind: 'active', name: 'Volley', icon: '🏹', color: 'gold', need: 7, effect: 'dmg', base: 1.3, perLv: 0.45, vfx: 'skill_arrow', desc: 'Every 7 GOLD blocks: a volley of arrows for {v}% ATK damage.' },
+    { id: 'ar_snare', kind: 'active', name: 'Snare Trap', icon: '❄️', color: 'frost', need: 8, effect: 'chill', base: 0.9, perLv: 0.3, vfx: 'skill_freeze', desc: 'Every 8 BLUE blocks: a snare for {v}% ATK damage that chills the enemy.' },
+    { id: 'ar_forest', kind: 'passive', name: 'Forest Hunter', icon: '🌿', pkind: 'drop', pcolor: 'emerald', perLvStat: 10, desc: 'GREEN blocks drop {v}% more often.' },
+    { id: 'ar_quiver', kind: 'passive', name: 'Quiver Master', icon: '🏹', pkind: 'volley', perLvStat: 10, desc: 'Your strike has a {v}% chance to loose a free second arrow (50% damage).' },
+    { id: 'ar_trapper', kind: 'passive', name: 'Trap Orbs', icon: '💥', pkind: 'orb', perLvStat: 5, desc: 'Crash Orbs arrive {v}% more often.' }
   ],
   cleric: [
     { id: 'cl_light', kind: 'active', name: 'Holy Light', icon: '✨', color: 'emerald', need: 6, effect: 'heal', base: 6, perLv: 2.5, vfx: 'skill_holy', desc: 'Every 6 GREEN blocks: restore {v}% max HP.' },

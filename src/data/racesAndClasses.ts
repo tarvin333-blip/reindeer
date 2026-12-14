@@ -1,5 +1,5 @@
 export type RaceId = 'reindeer_m' | 'reindeer_f';
-export type ClassId = 'striker' | 'vanguard' | 'frost' | 'cleric';
+export type ClassId = 'striker' | 'vanguard' | 'frost' | 'cleric' | 'archer';
 
 export interface HairStyleOption {
   id: string;
@@ -167,6 +167,28 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     atkColor: 'emerald',
     atkNeed: 5,
     atkStyle: 'HOLY MAGIC'
+  },
+  archer: {
+    id: 'archer',
+    raceId: 'reindeer_m',
+    genderLabel: 'Male',
+    en: 'ARCHER',
+    th: 'Wandering Archer',
+    tag: 'CRIT / SPD',
+    bars: { hp: 5, atk: 7, def: 3, mag: 3 },
+    baseCrit: 24,
+    critMult: 1.85,
+    baseSpd: 15,
+    activeName: 'Rain of Arrows',
+    activeDesc: 'Rains arrows on the boss for 3x ATK + a guaranteed critical on your next strike + a free Star Bomb',
+    passiveDesc: 'Highest crit chance of any class (24%) and 1.85x crit damage',
+    starter: { head: 'head_elfcap', outfit: 'outfit_archer', weapon: 'wpn_bow' },
+    comboBonus: 0.06,
+    dmgReduce: 0,
+    chargeMult: 1.1,
+    atkColor: 'emerald',
+    atkNeed: 4,
+    atkStyle: 'PRECISION'
   }
 };
 

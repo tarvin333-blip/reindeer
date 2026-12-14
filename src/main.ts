@@ -102,6 +102,7 @@ import {
   toggleAdultMode,
   toggleMute
 } from './ui/screenManager';
+import { showToast } from './ui/screenManager';
 import {
   completeIntro,
   continueGame,
@@ -266,6 +267,7 @@ function bootstrap(): void {
   drawStageBg();
   initPixelIcons();
   showPatchLabel();
+  window.addEventListener('class-unlocked', () => showToast('🔓 A hidden class has been unlocked! Check class select on a new game.'));
   initExploreInputs();
   initCampInputs();
   initCampDrawerBridge();

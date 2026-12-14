@@ -22,7 +22,9 @@ export type CombatVfxType =
   | 'skill_quake'
   | 'skill_haste'
   | 'skill_ward'
-  | 'skill_freeze';
+  | 'skill_freeze'
+  | 'skill_arrow'
+  | 'archer_skill';
 
 interface ActiveVfx {
   target: 'hero' | 'boss';
@@ -155,6 +157,12 @@ function tickVfx(now: number): void {
         break;
       case 'skill_freeze':
         drawSkillFreeze(cx, tx, ty, clampedP);
+        break;
+      case 'skill_arrow':
+        drawSkillArrow(cx, tx, ty, clampedP);
+        break;
+      case 'archer_skill':
+        drawArcherRainUltimate(cx, tx, ty, clampedP);
         break;
     }
     cx.restore();
@@ -669,5 +677,59 @@ function drawSkillFreeze(cx: CanvasRenderingContext2D, tx: number, ty: number, p
     const ang = (i / 18) * Math.PI * 2 + p * 4;
     const rr = 30 + (i % 3) * 8 - p * 14;
     px(cx, tx + Math.cos(ang) * rr, ty + Math.sin(ang) * rr * 0.8, 2, 2, '#ffffff');
+  }
+}
+
+
+/** Arrow volley: 3 arrows streak from the hero and thud into the target. */
+function drawArrow(cx: CanvasRenderingContext2D, x: number, y: number, len: number): void {
+  for (let i = 0; i < len; i++) px(cx, x - i, y, 1, 1, i < 2 ? '#f5e4b3' : '#7a5a3a');
+  px(cx, x - len, y - 1, 2, 3, '#cf4b4b');
+  px(cx, x + 1, y - 1, 1, 3, '#dfe7ee');
+  px(cx, x + 2, y, 1, 1, '#ffffff');
+}
+
+function drawSkillArrow(cx: CanvasRenderingContext2D, tx: number, ty: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.7);
+  for (let i = 0; i < 3; i++) {
+    const st = i * 0.1;
+    const k = Math.max(0, Math.min(1, (p - st) / 0.3));
+    if (k <= 0) continue;
+    const y = ty - 8 + i * 8;
+    const x = HERO_X + 16 + (tx - HERO_X - 16) * k;
+    drawArrow(cx, x, y, 16);
+    if (k >= 1) {
+      const b = Math.min(1, (p - st - 0.3) / 0.25);
+      for (let j = 0; j < 6; j++) {
+        const a = (j / 6) * Math.PI * 2;
+        px(cx, tx + Math.cos(a) * b * 10, y + Math.sin(a) * b * 7, 2, 2, j % 2 ? '#fffbe6' : '#7ed18f');
+      }
+    }
+  }
+}
+
+/** Ultimate: a sky full of arrows hammers the boss, then a green burst. */
+function drawArcherRainUltimate(cx: CanvasRenderingContext2D, tx: number, ty: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.8);
+  px(cx, 0, 0, 240, 120, '#0b2a18');
+  cx.globalAlpha = fadeOut(p, 0.8) * 0.35;
+  px(cx, 0, 0, 240, 120, '#0b2a18');
+  cx.globalAlpha = fadeOut(p, 0.8);
+  for (let i = 0; i < 26; i++) {
+    const st = (i * 0.027) % 0.6;
+    const k = (p - st) / 0.22;
+    if (k <= 0 || k > 1.6) continue;
+    const x = tx - 54 + ((i * 37) % 108);
+    const y = -10 + Math.min(1, k) * (ty + 6 - (i % 5) * 4 + 10);
+    for (let j = 0; j < 14; j++) px(cx, x - j * 0.5, y - j * 1.2, 1, 1, j < 3 ? '#fffbe6' : '#7ed18f');
+    px(cx, x - 1, y - 18, 3, 3, '#cf4b4b');
+    if (k >= 1) {
+      const b = Math.min(1, (k - 1) / 0.6);
+      px(cx, x - 2 - b * 3, ty + 8 + (i % 4), 5 + b * 6, 1, '#b7f2c2');
+    }
+  }
+  if (p > 0.5 && p < 0.85) {
+    cx.globalAlpha = 0.5 * (1 - Math.abs(p - 0.67) / 0.18);
+    px(cx, tx - 40, ty - 40, 80, 80, '#d8ffe0');
   }
 }

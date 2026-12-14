@@ -406,8 +406,8 @@ export async function playCutIn({
 
   const portraitImg = document.getElementById('cutinPortraitImg') as HTMLImageElement | null;
   const captionEl = strip.querySelector('.cutin-caption') as HTMLElement | null;
-  const heroKey = ['striker', 'vanguard', 'frost', 'cleric'].includes(theme) ? theme : save.classId;
-  const isPvpBoss = who === 'boss' && stageObj?.id === 900 && ['striker', 'vanguard', 'frost', 'cleric'].includes(theme);
+  const heroKey = ['striker', 'vanguard', 'frost', 'cleric', 'archer'].includes(theme) ? theme : save.classId;
+  const isPvpBoss = who === 'boss' && stageObj?.id === 900 && ['striker', 'vanguard', 'frost', 'cleric', 'archer'].includes(theme);
 
   // Ordered fallback chain:
   // If attacking while damaged (isSkill && abStage >= 1): _sN_atk.png -> _sN.png -> base.png

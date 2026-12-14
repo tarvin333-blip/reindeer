@@ -29,6 +29,7 @@ export interface SaveState {
   stars: Record<number, number>;
   deck: string[]; // 5 active unit IDs
   unlockedUnits: string[]; // unlocked unit IDs from the 20-unit roster
+  peakCoins?: number; // highest coin total ever held (class unlock progress)
   unitLevels: Record<string, number>; // unitId -> level (1..10)
   facilities: Record<FacilityId, number>; // 0 = locked, 1..3 = upgraded level
   activeBuffs: string[]; // Shop consumables queued for next battle
@@ -237,7 +238,48 @@ export function loadSave(): void {
   if (!save.skills || typeof save.skills !== 'object') save.skills = {};
 }
 
+const UNLOCK_KEY = 'xmas_merge_rpg_class_unlocks_v1';
+
+/** Hidden classes: shown as a silhouette in class select until the condition has been met once (on any save). */
+export const CLASS_UNLOCKS: Record<string, { label: string; need: number; progress: () => number }> = {
+  archer: {
+    label: 'Hold 10,000 coins at once',
+    need: 10000,
+    progress: () => save.peakCoins || 0
+  }
+};
+
+export function getUnlockedClasses(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(UNLOCK_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isClassUnlocked(id: string): boolean {
+  return !CLASS_UNLOCKS[id] || getUnlockedClasses().includes(id);
+}
+
+export function checkClassUnlocks(): string[] {
+  const have = getUnlockedClasses();
+  const fresh: string[] = [];
+  for (const [id, rule] of Object.entries(CLASS_UNLOCKS)) {
+    if (!have.includes(id) && rule.progress() >= rule.need) fresh.push(id);
+  }
+  if (fresh.length) {
+    try { localStorage.setItem(UNLOCK_KEY, JSON.stringify([...have, ...fresh])); } catch { /* ignore */ }
+  }
+  return fresh;
+}
+
 export function persistSave(): void {
+  if (save.coins > (save.peakCoins || 0)) save.peakCoins = save.coins;
+  const unlockedNow = checkClassUnlocks();
+  if (unlockedNow.length) {
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('class-unlocked', { detail: unlockedNow })), 0);
+  }
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(save));
   } catch {

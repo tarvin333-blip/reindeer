@@ -186,6 +186,7 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
     outfit_vanguard: { main: '#a58fbc', hi: '#c9b8db', sh: '#745e8c', acc: '#dfb96e' },
     outfit_frost:    { main: '#83a8c2', hi: '#b1cee3', sh: '#557994', acc: '#e8dfd0' },
     outfit_cleric:   { main: '#7ea890', hi: '#accbb9', sh: '#517862', acc: '#e8dfd0' },
+    outfit_archer:   { main: '#4f8a5c', hi: '#7fb98b', sh: '#2f5d39', acc: '#efe6d8' },
     outfit_apron:    { main: '#e6dccb', hi: '#f2eadc', sh: '#bfb19b', acc: '#cf7278' },
     outfit_yukata:   { main: '#d98c9e', hi: '#edb5c2', sh: '#a35d6e', acc: '#dfb96e' }
   };
@@ -269,6 +270,9 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
     } else if (hid === 'head_hood') {
       px(c, 6, 3 + hOff + dy, '#7ea890', 12, 4); px(c, 8, 2 + hOff + dy, '#accbb9', 8, 2);
       px(c, 6, 6 + hOff + dy, '#e8dfd0', 12, 1);
+    } else if (hid === 'head_elfcap') {
+      px(c, 6, 3 + hOff + dy, '#3f7a4b', 12, 4); px(c, 8, 2 + hOff + dy, '#5f9a6e', 8, 2);
+      px(c, 6, 6 + hOff + dy, '#2f5d39', 12, 1); px(c, 15, 1 + hOff + dy, '#e8dfd0', 2, 3);
     } else if (hid === 'head_crown') {
       px(c, 7, 4 + hOff + dy, '#dfb96e', 10, 3); px(c, 7, 2 + hOff + dy, '#f0d89e', 2, 2);
       px(c, 11, 2 + hOff + dy, '#f0d89e', 2, 2); px(c, 15, 2 + hOff + dy, '#f0d89e', 2, 2);
@@ -299,6 +303,9 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
     } else if (wid === 'wpn_bellwand') {
       px(c, wx, wy - 6, '#b8946e', 2, 10);
       px(c, wx - 1, wy - 10, '#dfb96e', 4, 4); px(c, wx, wy - 9, '#f5e4b3', 2, 2);
+    } else if (wid === 'wpn_bow') {
+      px(c, wx + 1, wy - 9, '#b2302f', 2, 3); px(c, wx, wy - 6, '#b2302f', 2, 10);
+      px(c, wx + 1, wy + 4, '#2f6b3f', 2, 3); px(c, wx - 1, wy - 8, '#efe6d8', 1, 14);
     } else if (wid === 'wpn_candygs') {
       px(c, wx - 1, wy - 10, '#cf7278', 3, 11); px(c, wx - 1, wy - 8, '#efe6d8', 3, 2);
       px(c, wx - 1, wy - 4, '#efe6d8', 3, 2); px(c, wx - 2, wy, '#dfb96e', 5, 2);

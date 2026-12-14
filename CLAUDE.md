@@ -68,4 +68,5 @@ npm run build        # Production build (dist/)
 
 - **Passives are behavioural** (drop-rate of a color, Star Bomb/Crash Orb odds, thorns, heal amp, sanctuary shield, cold snap, momentum, longer freeze) via `passiveValue(kind)` in `src/data/skills.ts` — never plain stat boosts.
 - **Patch number:** `src/version.ts` `PATCH` is shown bottom-right in-game with the git hash. Bump `PATCH` on every merge to `main`.
-- **Death art:** `public/assets/death_hands.png` (bloody hands on a ledge) is the YOU DIED background, 18+ mode only (`.death-overlay.has-art`).
+- **Death art:** `public/assets/death_hands.webp` (bloody hands on a ledge) is the YOU DIED background, 18+ mode only (`.death-overlay.has-art`).
+- **Hidden classes:** `CLASS_UNLOCKS` in `saveStore.ts` (global localStorage key, survives new games). Locked classes show as a black silhouette in class select. Archer ("Wandering Archer", art in `public/assets/archer/*.webp`, cut-ins `cutins/archer*.png`) unlocks by holding 10,000 coins (`save.peakCoins`). Frost Scythe class (art not received yet) is planned next with a harder upgrade-based unlock.

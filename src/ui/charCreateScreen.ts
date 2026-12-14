@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, describeNormalAttack, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { ccDraft, DEFAULT_SAVE, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
+import { CLASS_UNLOCKS, ccDraft, DEFAULT_SAVE, isClassUnlocked, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
 import { startGuidedTutorial } from './guidedTutorial';
 import { enterLobbyWithPreload, showScreen, showToast } from './screenManager';
 
@@ -111,13 +111,14 @@ export function goClassSelect(): void {
   showScreen('lobbyScreen');
 }
 
-const CLASS_ORDER: ClassId[] = ['striker', 'vanguard', 'frost', 'cleric'];
+const CLASS_ORDER: ClassId[] = ['striker', 'vanguard', 'frost', 'cleric', 'archer'];
 
 const CLASS_QUOTES: Record<ClassId, string> = {
   striker: '⚔️ "Blade ready! Let\'s combo till the snow flies!"',
   vanguard: '🛡️ "Stay behind my shield... I will protect you!"',
   frost: '❄️ "Shall I freeze the enemy... or freeze your heart~?"',
-  cleric: '🔔 "Tired? Have some warm cocoa before the fight ♥"'
+  cleric: '🔔 "Tired? Have some warm cocoa before the fight ♥"',
+  archer: '🏹 "One arrow, one wish. Don\'t blink, deer-friend."'
 };
 
 let csSwipeBound = false;
@@ -189,12 +190,14 @@ export function renderClassSelect(): void {
   slides.forEach(el => {
     const cid = el.dataset.cid as ClassId;
     const idx = CLASS_ORDER.indexOf(cid);
-    const rel = (idx - activeIdx + 4) % 4; // 0 = center, 1 = right, 2 = back, 3 = left
+    const n = CLASS_ORDER.length;
+    const rel = (idx - activeIdx + n) % n; // 0 = center, 1 = right, n-1 = left, rest = back
     el.classList.remove('pos-center', 'pos-right', 'pos-back', 'pos-left');
     if (rel === 0) el.classList.add('pos-center');
     else if (rel === 1) el.classList.add('pos-right');
-    else if (rel === 2) el.classList.add('pos-back');
-    else el.classList.add('pos-left');
+    else if (rel === n - 1) el.classList.add('pos-left');
+    else el.classList.add('pos-back');
+    el.classList.toggle('locked', !isClassUnlocked(cid));
   });
 
   const csName = document.getElementById('csName');
@@ -202,15 +205,16 @@ export function renderClassSelect(): void {
   const csQuote = document.getElementById('csQuote');
   const csSkills = document.getElementById('csSkills');
 
+  const locked = !isClassUnlocked(cur.id);
   if (csName) {
-    csName.textContent = `${cur.en}\n${cur.th}`;
+    csName.textContent = locked ? '???\nHidden class' : `${cur.en}\n${cur.th}`;
     csName.classList.remove('cs-pop');
     void csName.offsetWidth;
     csName.classList.add('cs-pop');
   }
-  if (csTag) csTag.textContent = `${cur.genderLabel} • ${cur.tag} • CRIT ${cur.baseCrit}%`;
+  if (csTag) csTag.textContent = locked ? 'LOCKED' : `${cur.genderLabel} • ${cur.tag} • CRIT ${cur.baseCrit}%`;
   if (csQuote) {
-    csQuote.textContent = CLASS_QUOTES[cur.id];
+    csQuote.textContent = locked ? '🔒 A shadow lingers at the edge of camp...' : CLASS_QUOTES[cur.id];
     csQuote.classList.remove('cs-pop');
     void csQuote.offsetWidth;
     csQuote.classList.add('cs-pop');
@@ -229,7 +233,10 @@ export function renderClassSelect(): void {
   setSmoothBar('mag', (cur.bars.mag / 8) * 100, `${cur.bars.mag}/8`);
   setSmoothBar('spd', Math.min(100, ((cur.baseSpd - 8) / 10) * 100), `${cur.baseSpd}`);
 
-  if (csSkills) {
+  if (csSkills && locked) {
+    const rule = CLASS_UNLOCKS[cur.id];
+    csSkills.innerHTML = `<div class="cs-skill-pill"><b>🔒 UNLOCK:</b> <span class="cs-locked-note">${rule.label}</span> (${Math.min(rule.need, rule.progress())}/${rule.need})</div>`;
+  } else if (csSkills) {
     csSkills.innerHTML =
       `<div class="cs-skill-pill"><b>⚔ NORMAL ATTACK:</b> ${describeNormalAttack(cur.id)}</div>` +
       `<div class="cs-skill-pill active"><b>⚡ ULTIMATE — ${cur.activeName}:</b> ${cur.activeDesc}</div>` +
@@ -253,6 +260,11 @@ export function pickCcClass(cid: ClassId): void {
 }
 
 export function confirmClassAndEnterLobby(): void {
+  if (!isClassUnlocked(ccDraft.classId)) {
+    SFX.click();
+    showToast(`🔒 Locked: ${CLASS_UNLOCKS[ccDraft.classId].label}`);
+    return;
+  }
   SFX.win();
   const nameInp = document.getElementById('csHeroNameInput') as HTMLInputElement | null;
   if (nameInp && nameInp.value.trim()) ccDraft.name = nameInp.value.trim();

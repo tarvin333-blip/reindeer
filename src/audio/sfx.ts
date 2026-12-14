@@ -329,7 +329,7 @@ function playSfxSample(
 }
 
 export type BlockLandKind = 'unit' | 'crash' | 'star_bomb' | 'ice' | 'bomb' | 'armor';
-export type HeroClassKey = 'striker' | 'vanguard' | 'frost' | 'cleric';
+export type HeroClassKey = 'striker' | 'vanguard' | 'frost' | 'cleric' | 'archer';
 export type UnitSkillKey = 'gold' | 'heal' | 'crit' | 'freeze' | 'shield' | 'skill' | 'burst';
 
 export const SFX = {
@@ -371,7 +371,8 @@ export const SFX = {
       striker: 'skill_striker',
       vanguard: 'skill_vanguard',
       frost: 'skill_frost',
-      cleric: 'skill_cleric'
+      cleric: 'skill_cleric',
+      archer: 'skill_striker'
     };
     playSfxSample(map[classId] || 'skill_striker', 0.72, 1.0, () => {
       SFX.craft();
@@ -383,7 +384,8 @@ export const SFX = {
       striker: 'atk_striker',
       vanguard: 'atk_vanguard',
       frost: 'atk_frost',
-      cleric: 'atk_cleric'
+      cleric: 'atk_cleric',
+      archer: 'atk_striker'
     };
     const pitch = 0.95 + Math.min(hitIdx - 1, 4) * 0.065 + (Math.random() * 0.04 - 0.02);
     playSfxSample(map[classId] || 'atk_striker', 0.64, pitch, () => {
@@ -498,7 +500,8 @@ export const SFX = {
       striker:  [587.33, 880.0],   // D5 -> A5 bright heroic slash chime
       vanguard: [392.0,  587.33],  // G4 -> D5 noble shield bell
       frost:    [783.99, 1174.66], // G5 -> D6 sparkling ice crystal
-      cleric:   [523.25, 783.99]   // C5 -> G5 warm sanctuary harp
+      cleric:   [523.25, 783.99],  // C5 -> G5 warm sanctuary harp
+      archer:   [659.25, 987.77]   // E5 -> B5 clear bowstring twang
     };
     const [f1, f2] = chords[classId] || chords.striker;
     tone(f1, 0.14, 'triangle', 0.08, f1 * 1.03, 0.01);
@@ -507,7 +510,8 @@ export const SFX = {
       striker: 'fx_crit_buff',
       vanguard: 'fx_shield',
       frost: 'fx_freeze',
-      cleric: 'fx_heal'
+      cleric: 'fx_heal',
+      archer: 'fx_crit_buff'
     };
     playSfxSample(sampleMap[classId], 0.28, 1.08);
   },
