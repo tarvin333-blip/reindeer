@@ -104,7 +104,31 @@ export function getCampVisitorById(profileId: string): PvpHeroProfile | null {
   return pvpState.profiles.find(p => p.id === profileId) || null;
 }
 
+// Building footprints (240x320 camp world) that strolling NPCs / visitors must never walk through
+const BUILDING_BLOCKS: [number, number, number, number][] = [
+  [88, 152, 40, 104], // world gate
+  [16, 86, 82, 144], // cabin
+  [156, 226, 82, 144], // forge
+  [12, 76, 196, 266], // shop
+  [156, 226, 192, 266] // tavern
+];
+
+function isBlockedByBuilding(x: number, y: number): boolean {
+  for (const [x0, x1, y0, y1] of BUILDING_BLOCKS) {
+    if (x > x0 - 3 && x < x1 + 3 && y > y0 - 3 && y < y1 + 3) return true;
+  }
+  return false;
+}
+
 function pickVisitorSpot(): { x: number; y: number } {
+  for (let i = 0; i < 14; i++) {
+    const p = pickVisitorSpotRaw();
+    if (!isBlockedByBuilding(p.x, p.y)) return p;
+  }
+  return { x: 120, y: 200 };
+}
+
+function pickVisitorSpotRaw(): { x: number; y: number } {
   // Walkable snowy plaza spots around campfire & shops
   const zones: [number, number, number, number][] = [
     [68, 172, 136, 212],
@@ -125,8 +149,15 @@ function ensureCampVisitors(): void {
     void syncHallOfFame(false);
   }
   const myId = ensurePlayerPvpId();
-  const pool = pvpState.profiles.filter(p => p.id !== myId);
-  if (pool.length === 0) return;
+  // Real online players ONLY — no AI rivals/bots wandering the village
+  const pool = pvpState.profiles.filter(p => p.id !== myId && !p.isBot && !p.id.startsWith('BOT-'));
+  if (pool.length === 0) {
+    if (campVisitors.length > 0) {
+      campVisitors = [];
+      visitorSourceSig = '';
+    }
+    return;
+  }
 
   // Prefer real online players + friends first, then fill up to 5 strolling heroes!
   const friends = new Set(save.friends || []);
@@ -469,8 +500,16 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
       if (n.pauseTimer <= 0) {
         const ang = Math.random() * Math.PI * 2;
         const rad = 8 + Math.random() * n.meta.roamRadius;
-        n.tx = Math.max(26, Math.min(CAMP_W - 26, n.meta.homeX + Math.cos(ang) * rad));
-        n.ty = Math.max(96, Math.min(CAMP_H - 30, n.meta.homeY + Math.sin(ang) * rad));
+        const ntx = Math.max(26, Math.min(CAMP_W - 26, n.meta.homeX + Math.cos(ang) * rad));
+        const nty = Math.max(96, Math.min(CAMP_H - 30, n.meta.homeY + Math.sin(ang) * rad));
+        if (isBlockedByBuilding(ntx, nty)) {
+          n.tx = n.x;
+          n.ty = n.y;
+          n.pauseTimer = 0.4;
+        } else {
+          n.tx = ntx;
+          n.ty = nty;
+        }
       }
     } else {
       const dx = n.tx - n.x;
@@ -483,9 +522,18 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
         n.pauseTimer = 2.0 + Math.random() * 2.8;
       } else {
         const nSpd = 18;
-        n.x += (dx / dist) * Math.min(dist, nSpd * dt);
-        n.y += (dy / dist) * Math.min(dist, nSpd * dt);
-        n.walking = true;
+        const nnx = n.x + (dx / dist) * Math.min(dist, nSpd * dt);
+        const nny = n.y + (dy / dist) * Math.min(dist, nSpd * dt);
+        if (isBlockedByBuilding(nnx, nny)) {
+          n.tx = n.x;
+          n.ty = n.y;
+          n.walking = false;
+          n.pauseTimer = 1.0;
+        } else {
+          n.x = nnx;
+          n.y = nny;
+          n.walking = true;
+        }
       }
     }
   }
@@ -512,11 +560,20 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
         v.pauseTimer = 1.6 + Math.random() * 2.8;
       } else {
         const vSpd = 24;
-        v.x += (dx / dist) * Math.min(dist, vSpd * dt);
-        v.y += (dy / dist) * Math.min(dist, vSpd * dt);
-        v.walking = true;
-        if (dx < -0.15) v.facingLeft = true;
-        else if (dx > 0.15) v.facingLeft = false;
+        const nvx = v.x + (dx / dist) * Math.min(dist, vSpd * dt);
+        const nvy = v.y + (dy / dist) * Math.min(dist, vSpd * dt);
+        if (isBlockedByBuilding(nvx, nvy)) {
+          v.tx = v.x;
+          v.ty = v.y;
+          v.walking = false;
+          v.pauseTimer = 0.6;
+        } else {
+          v.x = nvx;
+          v.y = nvy;
+          v.walking = true;
+          if (dx < -0.15) v.facingLeft = true;
+          else if (dx > 0.15) v.facingLeft = false;
+        }
       }
     }
   }
