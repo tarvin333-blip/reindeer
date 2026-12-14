@@ -1,0 +1,270 @@
+import { preloadSfxPack } from '../audio/sfx';
+import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
+import { drawHero24 } from '../graphics/heroRenderer';
+import type { RaceId } from '../data/racesAndClasses';
+
+const LOADING_TIPS: string[] = [
+  'รวมบล็อกสีเดียวกันให้ครบ 2×2 เพื่อจุดประกายคอมโบและชาร์จพลังโจมตี!',
+  'แตะปุ่ม "↻ หมุน" หรือกดปุ่ม R / ↑ เพื่อหมุนบล็อกคู่ก่อนวางลงกระดาน',
+  'ลูกแก้ว [!] ที่โผล่บนกระดานจะระเบิดบล็อกสีเดียวกันรอบข้างทั้งหมด!',
+  'HP ที่เหลือหลังจบด่านจะคงอยู่ต่อเนื่อง — แวะพักที่กระท่อม (ฟรี!) หรือกินอาหารที่บาร์ได้',
+  'เดินคุยกับ NPC ที่มีเครื่องหมาย [!] ในหมู่บ้านเพื่อรับอีเวนต์พิเศษและของขวัญ!',
+  'สังเกตเกจ ATB ของบอสให้ดี เมื่อเต็มบอสจะโจมตี — รีบกดสกิลหรือสร้างโล่ป้องกัน!',
+  'อัปเกรดยูนิตและอาวุธในโรงตีเหล็ก & บาร์ ช่วยเพิ่มค่าพลังเริ่มต้นมหาศาล',
+  'คอมโบ DOMINO ต่อเนื่องหลายขั้นจะคูณพลังโจมตีและชาร์จสกิลไวขึ้น!'
+];
+
+const preloadedAudio = new Set<string>();
+let sfxPreloadedOnce = false;
+
+function preloadAudioFile(relPath: string): Promise<void> {
+  const full = `${import.meta.env.BASE_URL}${relPath}`;
+  if (preloadedAudio.has(full)) return Promise.resolve();
+  return new Promise(resolve => {
+    const a = new Audio();
+    a.preload = 'auto';
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      preloadedAudio.add(full);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, 2800);
+    a.addEventListener('canplaythrough', () => { clearTimeout(timer); finish(); }, { once: true });
+    a.addEventListener('loadeddata', () => { clearTimeout(timer); finish(); }, { once: true });
+    a.addEventListener('error', () => { clearTimeout(timer); finish(); }, { once: true });
+    a.src = full;
+    a.load();
+  });
+}
+
+// Cute running/jumping pixel companions for the minimal loading track
+interface Runner {
+  raceId: RaceId;
+  hairColor: string;
+  trimColor: string;
+  x: number;
+  speed: number;
+  phase: number;
+  jumpPeriod: number;
+  jumpOffset: number;
+  canvA: HTMLCanvasElement;
+  canvB: HTMLCanvasElement;
+}
+
+let runners: Runner[] | null = null;
+let snowDots: { x: number; y: number; r: number; s: number }[] = [];
+let animId = 0;
+
+function ensureRunners(): Runner[] {
+  if (runners) return runners;
+  const specs: { raceId: RaceId; hair: string; trim: string; x: number; speed: number; jumpPeriod: number }[] = [
+    { raceId: 'reindeer_m', hair: '#7d503a', trim: '#c94f56', x: 18, speed: 62, jumpPeriod: 1.55 },
+    { raceId: 'reindeer_f', hair: '#dce8f5', trim: '#70b3d9', x: 78, speed: 56, jumpPeriod: 1.85 },
+    { raceId: 'reindeer_f', hair: '#e8c47a', trim: '#7db88d', x: 142, speed: 59, jumpPeriod: 1.7 },
+    { raceId: 'reindeer_m', hair: '#5a4134', trim: '#d9a44e', x: 205, speed: 52, jumpPeriod: 2.1 }
+  ];
+  runners = specs.map((sp, i) => {
+    const cA = document.createElement('canvas');
+    cA.width = 24;
+    cA.height = 24;
+    drawHero24(cA, { raceId: sp.raceId, hairColor: sp.hair, trimColor: sp.trim, bob: false, swing: false });
+    const cB = document.createElement('canvas');
+    cB.width = 24;
+    cB.height = 24;
+    drawHero24(cB, { raceId: sp.raceId, hairColor: sp.hair, trimColor: sp.trim, bob: true, swing: true });
+    return {
+      raceId: sp.raceId,
+      hairColor: sp.hair,
+      trimColor: sp.trim,
+      x: sp.x,
+      speed: sp.speed,
+      phase: i * 0.9,
+      jumpPeriod: sp.jumpPeriod,
+      jumpOffset: i * 0.55,
+      canvA: cA,
+      canvB: cB
+    };
+  });
+  snowDots = Array.from({ length: 18 }, (_, i) => ({
+    x: (i * 43) % 280,
+    y: (i * 19) % 60,
+    r: i % 3 === 0 ? 2 : 1,
+    s: 12 + (i % 4) * 5
+  }));
+  return runners;
+}
+
+function startLoadingAnim(): void {
+  const canvas = document.getElementById('loadingSpriteCanvas') as HTMLCanvasElement | null;
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const list = ensureRunners();
+  let lastT = performance.now();
+
+  const frame = (now: number): void => {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = false;
+
+    // Minimal snow ground line
+    ctx.fillStyle = 'rgba(232, 240, 250, 0.25)';
+    ctx.fillRect(10, 62, 260, 2);
+    ctx.fillStyle = 'rgba(232, 240, 250, 0.12)';
+    ctx.fillRect(24, 65, 232, 1);
+
+    // Subtle falling snow
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    for (const d of snowDots) {
+      d.y += d.s * dt;
+      d.x -= 6 * dt;
+      if (d.y > 60) d.y = 0;
+      if (d.x < 0) d.x += 280;
+      ctx.fillRect(Math.round(d.x), Math.round(d.y), d.r, d.r);
+    }
+
+    // Running & jumping pixel characters
+    const t = now / 1000;
+    for (const r of list) {
+      r.x += r.speed * dt;
+      if (r.x > 292) r.x = -36;
+
+      // Hop cycle: smooth parabolic jump every jumpPeriod seconds
+      const cyc = ((t + r.jumpOffset) % r.jumpPeriod) / r.jumpPeriod;
+      let jumpY = 0;
+      if (cyc < 0.36) {
+        const p = cyc / 0.36;
+        jumpY = Math.sin(p * Math.PI) * 16;
+      }
+
+      // Shadow under runner
+      const shW = Math.max(10, Math.round(20 - jumpY * 0.45));
+      ctx.fillStyle = 'rgba(16, 11, 24, 0.48)';
+      ctx.fillRect(Math.round(r.x + 18 - shW / 2), 61, shW, 3);
+
+      const useAlt = jumpY > 2 || Math.floor(t * 7 + r.phase) % 2 === 1;
+      const sprite = useAlt ? r.canvB : r.canvA;
+      ctx.drawImage(sprite, Math.round(r.x), Math.round(62 - 36 - jumpY), 36, 36);
+    }
+
+    animId = requestAnimationFrame(frame);
+  };
+
+  if (animId) cancelAnimationFrame(animId);
+  animId = requestAnimationFrame(frame);
+}
+
+function stopLoadingAnim(): void {
+  if (animId) {
+    cancelAnimationFrame(animId);
+    animId = 0;
+  }
+}
+
+export interface LoadingOptions {
+  label?: string;
+  images?: string[];
+  audio?: string[];
+  sfxPack?: boolean;
+  minMs?: number;
+  forceShow?: boolean;
+}
+
+export function runLoading(opts: LoadingOptions, onDone: () => void): void {
+  const images = Array.from(new Set(opts.images || [])).filter(Boolean);
+  const audio = Array.from(new Set(opts.audio || [])).filter(Boolean);
+  const needSfx = !!opts.sfxPack && !sfxPreloadedOnce;
+
+  const uncachedImages = images.filter(p => !isSpriteCached(p));
+  const uncachedAudio = audio.filter(a => !preloadedAudio.has(`${import.meta.env.BASE_URL}${a}`));
+  const totalWork = uncachedImages.length + uncachedAudio.length + (needSfx ? 1 : 0);
+
+  if (totalWork === 0 && !opts.forceShow) {
+    onDone();
+    return;
+  }
+
+  const screen = document.getElementById('loadingScreen');
+  const barFill = document.getElementById('loadingBarFill');
+  const pctEl = document.getElementById('loadingPct');
+  const labelEl = document.getElementById('loadingLabel');
+  const tipEl = document.getElementById('loadingTipText');
+
+  if (!screen) {
+    onDone();
+    return;
+  }
+
+  if (labelEl) labelEl.textContent = opts.label || 'กำลังโหลดทรัพยากร...';
+  if (tipEl) tipEl.textContent = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
+  if (barFill) barFill.style.width = '8%';
+  if (pctEl) pctEl.textContent = '8%';
+
+  screen.classList.add('show');
+  startLoadingAnim();
+
+  const minMs = opts.minMs ?? 700;
+  const startedAt = performance.now();
+  const totalTasks = Math.max(1, totalWork);
+  let completed = 0;
+
+  const updateProgress = (): void => {
+    const ratio = totalWork === 0 ? 1 : completed / totalTasks;
+    const pct = Math.min(99, Math.max(8, Math.round(8 + ratio * 91)));
+    if (barFill) barFill.style.width = `${pct}%`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+  };
+
+  const promises: Promise<void>[] = [];
+
+  for (const imgPath of uncachedImages) {
+    promises.push(
+      Promise.race([
+        preloadSprite(imgPath).then(() => undefined),
+        new Promise<void>(r => window.setTimeout(r, 4000))
+      ]).then(() => {
+        completed++;
+        updateProgress();
+      })
+    );
+  }
+
+  for (const audPath of uncachedAudio) {
+    promises.push(
+      preloadAudioFile(audPath).then(() => {
+        completed++;
+        updateProgress();
+      })
+    );
+  }
+
+  if (needSfx) {
+    promises.push(
+      Promise.race([
+        preloadSfxPack().then(() => { sfxPreloadedOnce = true; }),
+        new Promise<void>(r => window.setTimeout(r, 3500))
+      ]).then(() => {
+        completed++;
+        updateProgress();
+      })
+    );
+  }
+
+  void Promise.all(promises).then(() => {
+    const elapsed = performance.now() - startedAt;
+    const wait = Math.max(0, minMs - elapsed);
+    window.setTimeout(() => {
+      if (barFill) barFill.style.width = '100%';
+      if (pctEl) pctEl.textContent = '100%';
+      window.setTimeout(() => {
+        stopLoadingAnim();
+        screen.classList.remove('show');
+        onDone();
+      }, 140);
+    }, wait);
+  });
+}

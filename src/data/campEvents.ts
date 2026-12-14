@@ -1,4 +1,4 @@
-import type { ClassId } from './racesAndClasses';
+import { politeEnd, type ClassId } from './racesAndClasses';
 import type { GuidedStep } from '../ui/guidedTutorial';
 import type { SaveState } from '../state/saveStore';
 
@@ -120,8 +120,8 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
       {
         speaker: `🦌 ${heroName}`,
         pointer: '🎁 รับของขวัญพิเศษ (2/2)',
-        title: 'ขอบคุณครับผู้เฒ่า!',
-        body: `<i>"ขอบคุณมากครับผู้เฒ่า! ข้าจะใช้พลังนี้ปกป้องหมู่บ้านเรนเดียร์ให้สุดกำลังเลย!"</i>`,
+        title: `ขอบคุณ${politeEnd(classId)}ผู้เฒ่า!`,
+        body: `<i>"ขอบคุณมาก${politeEnd(classId)}ผู้เฒ่า! ข้าจะใช้พลังนี้ปกป้องหมู่บ้านเรนเดียร์ให้สุดกำลังเลย!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/cabin.png',
         activeSide: 'left'
@@ -152,7 +152,7 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
         speaker: `🦌 ${heroName}`,
         pointer: '🎁 รับบัฟฟรี! (2/2)',
         title: 'หอมหวานอุ่นไปทั้งตัวเลย!',
-        body: `<i>"อร่อยสุดยอดเลยครับ! รู้สึกมีแรงฮึดพร้อมออกไปปราบกองทัพปิศาจแล้ว!"</i>`,
+        body: `<i>"อร่อยสุดยอดเลย${politeEnd(classId)}! รู้สึกมีแรงฮึดพร้อมออกไปปราบกองทัพปิศาจแล้ว!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/shop.png',
         activeSide: 'left'
@@ -184,7 +184,7 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
         speaker: `🦌 ${heroName}`,
         pointer: '♥ พลังมิตรภาพเพิ่มขึ้น! (2/2)',
         title: 'อบอุ่นใจสุดๆ!',
-        body: `<i>"ขอบคุณมากครับ! ได้กำลังใจจากทุกคนแบบนี้ ศึกหน้าไม่มีทางแพ้แน่นอน!"</i>`,
+        body: `<i>"ขอบคุณมาก${politeEnd(classId)}! ได้กำลังใจจากทุกคนแบบนี้ ศึกหน้าไม่มีทางแพ้แน่นอน!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/tavern.png',
         activeSide: 'left'
@@ -217,8 +217,8 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
       {
         speaker: `🦌 ${heroName}`,
         pointer: '🎁 รับรางวัลช่างตีเหล็ก! (2/2)',
-        title: 'ฝีมือสุดยอดเลยครับ!',
-        body: `<i>"เกราะเงาวับแข็งแกร่งมากครับ! ขอบคุณช่างตีเหล็กมากเลย!"</i>`,
+        title: `ฝีมือสุดยอดเลย${politeEnd(classId)}!`,
+        body: `<i>"เกราะเงาวับแข็งแกร่งมาก${politeEnd(classId)}! ขอบคุณช่างตีเหล็กมากเลย!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/forge.png',
         activeSide: 'left'
@@ -249,7 +249,7 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
         speaker: `🦌 ${heroName}`,
         pointer: '💎 รับเพชรหิมะโบราณ! (2/2)',
         title: 'จะนำแสงดาวกลับมาให้ได้!',
-        body: `<i>"ข้าสัญญาครับผู้เฒ่า! ไม่ว่าจอมมารแครมปัสจะแกร่งแค่ไหน ข้าจะโค่นมันให้ได้!"</i>`,
+        body: `<i>"ข้าสัญญา${politeEnd(classId)}ผู้เฒ่า! ไม่ว่าจอมมารแครมปัสจะแกร่งแค่ไหน ข้าจะโค่นมันให้ได้!"</i>`,
         leftArt: `./assets/portraits/${classId}.png`,
         rightArt: './assets/npcs/cabin.png',
         activeSide: 'left'

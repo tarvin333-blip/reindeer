@@ -40,11 +40,14 @@ function positionRing(): void {
   ringEl.style.width = `${Math.round(r.width + pad * 2)}px`;
   ringEl.style.height = `${Math.round(r.height + pad * 2)}px`;
 
-  // Place "👆 กดตรงนี้!" pill below if target is near the top, otherwise above
+  // Place "👆 กดตรงนี้!" pill below if target is near the top, and keep within left/right edges
   const label = ringEl.firstElementChild as HTMLElement | null;
   if (label) {
     const placeBelow = r.top < 64;
     label.classList.toggle('below', placeBelow);
+    const centerX = r.left + r.width / 2;
+    label.classList.toggle('align-right', centerX > window.innerWidth - 76);
+    label.classList.toggle('align-left', centerX < 76);
   }
   ringEl.classList.add('show');
 }
@@ -102,4 +105,35 @@ export function clearTutorialSpotlight(): void {
     cancelAnimationFrame(rafId);
     rafId = 0;
   }
+}
+
+/**
+ * Tutorial layer arbitration watcher.
+ * Keeps exactly ONE instruction layer interactive at a time:
+ *  - body.guided-open        → Elder / VN guided dialogue is on top (z120); coach hidden
+ *  - body.overlay-modal-open → some modal / prologue / loading screen is open, so the
+ *                              spotlight ring + quest banner + battle coach drop below it
+ *                              (prevents windows stacking on each other & stealing taps)
+ */
+let layerWatchId = 0;
+function syncTutorialLayers(): void {
+  const body = document.body;
+  const guided = document.getElementById('guidedTutModal');
+  const guidedOpen = !!guided && guided.classList.contains('open');
+  let blocking = guidedOpen;
+  if (!blocking) {
+    const open = document.querySelectorAll<HTMLElement>('.modal-bg.open, .prologue-overlay.open, .loading-screen.show');
+    open.forEach(m => {
+      if (activeTarget && m.contains(activeTarget)) return;
+      blocking = true;
+    });
+  }
+  body.classList.toggle('guided-open', guidedOpen);
+  body.classList.toggle('overlay-modal-open', blocking);
+}
+
+export function startTutorialLayerWatcher(): void {
+  if (layerWatchId) return;
+  syncTutorialLayers();
+  layerWatchId = window.setInterval(syncTutorialLayers, 120);
 }

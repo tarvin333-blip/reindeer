@@ -1428,9 +1428,10 @@ canvas.px {
 
 #toast {
   position: absolute;
-  bottom: 14px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
+  pointer-events: none;
   background-color: var(--ink);
   color: var(--cream);
   border: 2px solid var(--gold);
@@ -1438,7 +1439,7 @@ canvas.px {
   font-size: 11.5px;
   font-weight: 700;
   display: none;
-  z-index: 40;
+  z-index: 130;
   white-space: nowrap;
   max-width: 92%;
   overflow: hidden;
@@ -1664,8 +1665,6 @@ canvas.px {
 .tut-highlight {
   outline: 3px solid #ff4757 !important;
   box-shadow: 0 0 14px 4px rgba(255, 71, 87, 0.92), 0 0 0 2px #fff2cc !important;
-  position: relative;
-  z-index: 84;
   animation: tutRedPulse 0.75s ease-in-out infinite alternate;
 }
 @keyframes tutRedPulse {
@@ -2700,6 +2699,7 @@ canvas.px {
 
 /* ===== JRPG VISUAL NOVEL LARGE DIE-CUT DIALOGUE STAGE ===== */
 #guidedTutModal.modal-bg {
+  z-index: 120;
   align-items: flex-end;
   padding: 12px 8px 16px;
 }
@@ -3049,6 +3049,9 @@ canvas.px {
   object-fit: contain;
   object-position: bottom center;
   transform-origin: center bottom;
+  /* Fade out the cut-off bottom edge so per-class fit offsets never show a hard crop line */
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 13%);
+  mask-image: linear-gradient(to top, transparent 0%, #000 13%);
   transition:
     transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.42s ease,
@@ -3056,18 +3059,18 @@ canvas.px {
   filter: drop-shadow(-4px 4px 0 rgba(54, 45, 66, 0.78));
 }
 .cs-car-slide.pos-center {
-  transform: translate3d(0, 0, 30px) scale(1) rotateY(0deg);
+  transform: translate3d(0, 0, 30px) scale(1) rotateY(0deg) translateY(var(--fit-y, 0%)) scale(var(--fit-s, 1));
   opacity: 1;
   z-index: 4;
 }
 .cs-car-slide.pos-right {
-  transform: translate3d(54px, -6px, -40px) scale(0.68) rotateY(-26deg);
+  transform: translate3d(54px, -6px, -40px) scale(0.68) rotateY(-26deg) translateY(var(--fit-y, 0%)) scale(var(--fit-s, 1));
   opacity: 0.34;
   filter: brightness(0.76) blur(0.6px);
   z-index: 2;
 }
 .cs-car-slide.pos-left {
-  transform: translate3d(-66px, -6px, -40px) scale(0.66) rotateY(26deg);
+  transform: translate3d(-66px, -6px, -40px) scale(0.66) rotateY(26deg) translateY(var(--fit-y, 0%)) scale(var(--fit-s, 1));
   opacity: 0.28;
   filter: brightness(0.76) blur(0.6px);
   z-index: 2;
@@ -3188,3 +3191,110 @@ canvas.px {
 
 
 
+
+/* ===== TUTORIAL LAYER ARBITRATION =====
+ * Only ONE instruction layer at a time:
+ *  guided Elder dialogue (z120) > any open modal (30-48) > camp quest banner / battle coach + spotlight (82-95)
+ * When a modal is open, the spotlight + banners drop below it so they never cover/steal clicks. */
+body.overlay-modal-open .tut-spotlight-ring { display: none !important; }
+body.overlay-modal-open .camp-quest-banner,
+body.overlay-modal-open .tutorial-coach { z-index: 1 !important; }
+body.guided-open .tutorial-coach { display: none !important; }
+body.guided-open .tut-highlight { animation: none; outline: none !important; box-shadow: none !important; }
+.tutorial-coach.bottom-pos { top: auto; bottom: 86px; }
+.tut-spotlight-label.align-right { left: auto; right: -2px; transform: none; }
+.tut-spotlight-label.align-left { left: -2px; right: auto; transform: none; }
+#lobbyScreen:has(#campQuestBanner.show) .camp-drawer { padding-top: 96px; }
+
+/* ===== MINIMAL PRELOAD LOADING SCREEN ===== */
+.loading-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 150;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 40px 24px 28px;
+  background: radial-gradient(circle at 50% 34%, #3c2f50 0%, #241c31 72%, #191323 100%);
+  color: #f7eedb;
+}
+.loading-screen.show {
+  display: flex;
+}
+.ld-center {
+  margin: auto 0;
+  width: 100%;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.ld-title {
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: #f4d898;
+  opacity: 0.9;
+  text-shadow: 0 2px 0 rgba(20, 14, 28, 0.9);
+}
+.ld-canvas {
+  width: 280px;
+  height: 72px;
+  display: block;
+}
+.ld-bar-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ld-bar-track {
+  width: 100%;
+  height: 10px;
+  background-color: rgba(18, 12, 26, 0.85);
+  border: 2px solid #75628d;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+.ld-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #98c7a3 0%, #f2cf72 60%, #e99a8b 100%);
+  transition: width 0.16s ease-out;
+}
+.ld-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #dfd3ea;
+}
+.ld-tip-card {
+  width: 100%;
+  max-width: 324px;
+  background-color: rgba(25, 19, 36, 0.72);
+  border: 1.5px solid rgba(223, 185, 110, 0.42);
+  border-radius: 6px;
+  padding: 10px 12px;
+  text-align: center;
+}
+.ld-tip-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: #f2cf72;
+  margin-bottom: 3px;
+}
+.ld-tip-text {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #f3ead8;
+}
+
+/* Class-select visual normalisation: measured head-top -> waist span on each portrait
+ * (NOT the PNG file size) so all 4 heroes read at the same body scale & head height. */
+.cs-car-slide[data-cid="striker"]  { --fit-s: 0.912; --fit-y: -12.3%; }
+.cs-car-slide[data-cid="vanguard"] { --fit-s: 1;     --fit-y: 0%; }
+.cs-car-slide[data-cid="frost"]    { --fit-s: 0.912; --fit-y: -5%; }
+.cs-car-slide[data-cid="cleric"]   { --fit-s: 0.981; --fit-y: -2.7%; }

@@ -1,4 +1,4 @@
-import type { ClassId } from '../data/racesAndClasses';
+import { politeEnd, type ClassId } from '../data/racesAndClasses';
 import type { GuidedStep } from '../ui/guidedTutorial';
 
 export interface BossLoreInfo {
@@ -322,7 +322,7 @@ export function getPostBattleStory(
             speaker: `🦌 ${heroName}`,
             pointer: '✨ ภารกิจเขต 1 สำเร็จ! (2/2)',
             title: 'พักฟื้นแล้วมุ่งหน้าต่อ!',
-            body: `<i>"ดีใจที่ได้สติกลับมาครับหัวหน้าเชฟ! ฝากดูแลหมู่บ้านด้วยนะ ข้าจะรีบมุ่งหน้าไปลานหิมะเหนือต่อทันที!"</i>`,
+            body: `<i>"ดีใจที่ได้สติกลับมา${politeEnd(classId)}หัวหน้าเชฟ! ฝากดูแลหมู่บ้านด้วยนะ ข้าจะรีบมุ่งหน้าไปลานหิมะเหนือต่อทันที!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_1_stand.png',
             activeSide: 'left'
@@ -394,7 +394,7 @@ export function getPostBattleStory(
             speaker: `🦌 ${heroName}`,
             pointer: '🔥 เปิดเส้นทางสู่ยอดเขาแครมปัส! (2/2)',
             title: 'ศึกสุดท้ายกำลังรออยู่!',
-            body: `<i>"พักผ่อนเถอะครับองค์ราชินี! ที่เหลือปล่อยให้เป็นหน้าที่ของข้ากับเผ่าเรนเดียร์เอง!"</i>`,
+            body: `<i>"พักผ่อนเถอะ${politeEnd(classId)}องค์ราชินี! ที่เหลือปล่อยให้เป็นหน้าที่ของข้ากับเผ่าเรนเดียร์เอง!"</i>`,
             leftArt: heroArt,
             rightArt: './assets/bosses/boss_4_stand.png',
             activeSide: 'left'

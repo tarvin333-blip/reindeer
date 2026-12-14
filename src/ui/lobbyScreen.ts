@@ -731,6 +731,7 @@ export function renderLobby(): void {
       </div>
     `;
     hydrateAllIcons();
+    requestAnimationFrame(() => syncCampQuestSpotlight());
     return;
   }
 

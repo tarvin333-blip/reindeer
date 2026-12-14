@@ -153,3 +153,12 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     chargeMult: 1.15
   }
 };
+
+export function isFemaleClass(classId?: ClassId | null): boolean {
+  return !!classId && CLASSES[classId]?.genderLabel === 'หญิง';
+}
+
+export function politeEnd(classId?: ClassId | null, question = false): string {
+  if (isFemaleClass(classId)) return question ? 'คะ' : 'ค่ะ';
+  return 'ครับ';
+}

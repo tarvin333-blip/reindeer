@@ -94,6 +94,8 @@ import {
   skipIntro,
   startNewGameFlow
 } from './ui/titleScreen';
+import { runLoading } from './ui/loadingScreen';
+import { startTutorialLayerWatcher } from './ui/tutorialSpotlight';
 import {
   initWorldMapInputs,
   openWorldMap,
@@ -225,8 +227,35 @@ function bootstrap(): void {
   initWorldMapInputs();
   initLobbyDragAndDrop();
   initBattleInputs();
-  showScreen('titleScreen');
-  startPrelude();
+  startTutorialLayerWatcher();
+  const base = import.meta.env.BASE_URL;
+  runLoading(
+    {
+      label: 'กำลังโหลดหมู่บ้านเรนเดียร์...',
+      images: [
+        `${base}assets/logo.png`,
+        `${base}assets/maps/camp_bg.png`,
+        `${base}assets/maps/world_map_bg.png`,
+        `${base}assets/portraits/striker.png`,
+        `${base}assets/portraits/vanguard.png`,
+        `${base}assets/portraits/frost.png`,
+        `${base}assets/portraits/cleric.png`,
+        `${base}assets/npcs/cabin.png`,
+        `${base}assets/npcs/shop.png`,
+        `${base}assets/npcs/forge.png`,
+        `${base}assets/npcs/tavern.png`,
+        `${base}assets/story/intro_1.jpg`
+      ],
+      audio: ['audio/bgm_intro.mp3', 'audio/bgm_town.mp3'],
+      sfxPack: true,
+      minMs: 750,
+      forceShow: true
+    },
+    () => {
+      showScreen('titleScreen');
+      startPrelude();
+    }
+  );
   requestAnimationFrame(loop);
 }
 

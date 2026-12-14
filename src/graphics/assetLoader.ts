@@ -6,6 +6,10 @@
 const imageCache = new Map<string, HTMLImageElement | null>();
 const pendingLoads = new Set<string>();
 
+export function isSpriteCached(path: string): boolean {
+  return imageCache.has(path);
+}
+
 export function getLoadedSprite(path: string): HTMLImageElement | null {
   if (imageCache.has(path)) {
     return imageCache.get(path) ?? null;

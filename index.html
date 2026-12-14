@@ -469,7 +469,7 @@
       </div>
     </div>
     <!-- UNIVERSAL GUIDED TUTORIAL & VISUAL NOVEL FULL-ART DIALOGUE MODAL -->
-    <div id="guidedTutModal" class="modal-bg" style="z-index:45; background-color:rgba(42,35,54,0.72);">
+    <div id="guidedTutModal" class="modal-bg" style="background-color:rgba(42,35,54,0.72);">
       <div class="vn-modal-wrap">
         <div id="gtVnStage" class="vn-stage" style="display:none;">
           <img id="gtLeftArt" class="vn-art-img vn-art-left" src="" alt="" />
@@ -515,6 +515,27 @@
           <button class="px-btn" style="font-size:10px; padding:3px 7px;" onclick="closeVisitorModal()">✕ ปิด</button>
         </div>
         <div id="visitorModalBody" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+
+    <!-- MINIMAL PRELOAD LOADING SCREEN -->
+    <div id="loadingScreen" class="loading-screen" aria-live="polite">
+      <div class="ld-center">
+        <div class="ld-title px-font">XMAS MERGE</div>
+        <canvas id="loadingSpriteCanvas" class="px ld-canvas" width="280" height="72"></canvas>
+        <div class="ld-bar-wrap">
+          <div class="ld-bar-track">
+            <div id="loadingBarFill" class="ld-bar-fill"></div>
+          </div>
+          <div class="ld-meta">
+            <span id="loadingLabel">กำลังเตรียมการผจญภัย...</span>
+            <span id="loadingPct" class="px-font">0%</span>
+          </div>
+        </div>
+      </div>
+      <div class="ld-tip-card">
+        <div class="ld-tip-tag">💡 เกร็ดการเล่น</div>
+        <div id="loadingTipText" class="ld-tip-text">รวมบล็อกสีเดียวกันให้เป็น 2×2 เพื่อชาร์จพลังโจมตี!</div>
       </div>
     </div>
 

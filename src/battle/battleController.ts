@@ -4,7 +4,7 @@ import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndSt
 import { CLASSES } from '../data/racesAndClasses';
 import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { getUnitById, getUnitColorGroup, getUnitPower } from '../data/units';
-import { getBossCutInAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
+import { getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -14,6 +14,7 @@ import { recordPvpMatchResult } from '../online/pvpService';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
+import { runLoading } from '../ui/loadingScreen';
 import { showScreen } from '../ui/screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from '../ui/tutorialSpotlight';
 import { openWorldMap, selectWorldNode } from '../world/worldMapScene';
@@ -170,6 +171,7 @@ function renderTutorialCoach(): void {
   const st = TUTORIAL_STEPS[tutorialStep];
   tutorialWaitingAction = st.requireAction ?? null;
   box.classList.toggle('hands-on', !!tutorialWaitingAction);
+  box.classList.toggle('bottom-pos', st.targetId === 'battleStage');
 
   if (ptrEl) ptrEl.textContent = st.pointer;
   titleEl.textContent = st.title;
@@ -549,18 +551,53 @@ function syncDynamicBattleBgm(): void {
   }
 }
 
+function preloadAndLaunchBattle(sObj: StageDef): void {
+  const cls = save.classId || 'striker';
+  const imgs: string[] = [
+    getCutInAssetPath(cls, 0, false),
+    getCutInAssetPath(cls, 1, false),
+    getCutInAssetPath(cls, 1, true),
+    getCutInAssetPath(cls, 2, false),
+    getCutInAssetPath(cls, 2, true),
+    getCutInAssetPath(cls, 3, false),
+    getCutInAssetPath(cls, 3, true)
+  ];
+  if (sObj.artId) {
+    imgs.push(
+      getBossStandAssetPath(sObj),
+      getBossCutInAssetPath(sObj, 0, false),
+      getBossCutInAssetPath(sObj, 1, false),
+      getBossCutInAssetPath(sObj, 1, true)
+    );
+  }
+  const aud = sObj.isBoss
+    ? ['audio/boss_1.mp3', 'audio/boss_2.mp3', 'audio/bgm_victory.mp3']
+    : ['audio/magic_1.mp3', 'audio/battle_1.mp3', 'audio/bgm_victory.mp3'];
+
+  runLoading(
+    {
+      label: `กำลังเตรียมด่าน ${sObj.id}: ${sObj.boss}...`,
+      images: imgs,
+      audio: aud,
+      sfxPack: true,
+      minMs: 650
+    },
+    () => launchBattleInternal(sObj)
+  );
+}
+
 export function startPvpBattle(opponent: PvpHeroProfile): void {
   const sObj = pvpProfileToStageDef(opponent);
   battle.pvpOpponent = opponent;
   battle.pvpStageObj = sObj;
-  launchBattleInternal(sObj);
+  preloadAndLaunchBattle(sObj);
 }
 
 export function startBattle(stageId: number): void {
   battle.pvpOpponent = null;
   battle.pvpStageObj = null;
   const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
-  launchBattleInternal(sObj);
+  preloadAndLaunchBattle(sObj);
 }
 
 function launchBattleInternal(sObj: StageDef): void {

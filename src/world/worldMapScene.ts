@@ -7,6 +7,7 @@ import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { getPlayerStats, save } from '../state/saveStore';
+import { runLoading } from '../ui/loadingScreen';
 import { showScreen, showToast } from '../ui/screenManager';
 
 const WORLD_BG_PATH = `${import.meta.env.BASE_URL}assets/maps/world_map_bg.png`;
@@ -65,7 +66,22 @@ export function openWorldMap(): void {
   worldMapState.targetY = node.y;
   lastWmFitW = 0;
   lastWmLabelsSig = '';
-  showScreen('worldMapScreen');
+  const base = import.meta.env.BASE_URL;
+  runLoading(
+    {
+      label: 'กำลังเปิดแผนที่โลก...',
+      images: [
+        WORLD_BG_PATH,
+        `${base}assets/bosses/boss_1_stand.png`,
+        `${base}assets/bosses/boss_2_stand.png`,
+        `${base}assets/bosses/boss_3_stand.png`,
+        `${base}assets/bosses/boss_4_stand.png`,
+        `${base}assets/bosses/boss_5_stand.png`
+      ],
+      minMs: 550
+    },
+    () => showScreen('worldMapScreen')
+  );
 }
 
 export function selectWorldNode(stageId: number): void {
