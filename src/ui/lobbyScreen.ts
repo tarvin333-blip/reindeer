@@ -347,7 +347,7 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
       <b style="font-size:15px;">🌟 SKILL POINTS: <span style="color:${sp > 0 ? 'var(--berry-d)' : 'var(--ink)'};">${sp}</span></b>
       <span style="font-size:12.5px; color:var(--ink-muted);">+1 per hero level</span>
     </div>
-    <div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;"><b>ACTIVE</b> skills fire <b>automatically</b> when you break enough blocks of their color. <b>PASSIVE</b> skills are always on. Your ULTIMATE (SKILL button) stays as the big finisher.</div>
+    <div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;"><b>ACTIVE</b> skills fire <b>automatically</b> when you break enough blocks of their color. <b>PASSIVE</b> skills change how the game plays (more drops of a color, special blocks, thorns, healing, strike effects). Your ULTIMATE (SKILL button) stays as the big finisher.</div>
     ${gridHtml('skill', entries, sel.id)}
     <div class="list-card" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:4px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">

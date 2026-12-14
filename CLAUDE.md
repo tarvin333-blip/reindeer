@@ -66,5 +66,6 @@ npm run build        # Production build (dist/)
 - Potential online expansions: Firebase Anonymous Auth + stricter rules, Cloud Save sync, or Co-op World Boss raid.
 - Optional UI polish: enemy unit damage/heal numbers or additional village NPC events.
 
+- **Passives are behavioural** (drop-rate of a color, Star Bomb/Crash Orb odds, thorns, heal amp, sanctuary shield, cold snap, momentum, longer freeze) via `passiveValue(kind)` in `src/data/skills.ts` — never plain stat boosts.
 - **Patch number:** `src/version.ts` `PATCH` is shown bottom-right in-game with the git hash. Bump `PATCH` on every merge to `main`.
 - **Death art:** `public/assets/death_hands.png` (bloody hands on a ledge) is the YOU DIED background, 18+ mode only (`.death-overlay.has-art`).

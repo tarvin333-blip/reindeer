@@ -1,7 +1,7 @@
 import { SFX } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
-import { passiveBonus } from '../data/skills';
+import { passiveValue } from '../data/skills';
 import { getBondPowerMult } from '../data/tavernData';
 import {
   COLOR_GROUP_STYLE,
@@ -250,7 +250,11 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
     const base = [24, 22, 22, 18, 14];
     const w = base.map((b, i) => {
       const u = getUnitById(save.deck[i]);
-      return u && getUnitColorGroup(u) === want ? b * 2 : b;
+      if (!u) return b;
+      const g = getUnitColorGroup(u);
+      let m = g === want ? 2 : 1;
+      m *= 1 + passiveValue('drop', g as any) / 100;
+      return b * m;
     });
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < w.length; i++) {
@@ -269,7 +273,7 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
 
   // Give players generous breathing room (4-6 drops) to stack 2x2 / 3x2 Power Blocks before a Crash Orb arrives!
   const mustCrash = allowCrash && phys.dropsSinceCrash >= 6 && onBoardSlots.length > 0;
-  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= 4 && onBoardSlots.length >= 2 && Math.random() < 0.18));
+  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= 4 && onBoardSlots.length >= 2 && Math.random() < 0.18 * (1 + passiveValue('orb') / 100)));
 
   if (rollCrash) {
     phys.dropsSinceCrash = 0;
@@ -1127,7 +1131,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
     }
     case 'heal': {
       const pct = ((unit.effectValue + (unitLv - 1) * 0.5) * scaleFactor) / 100;
-      const hAmt = Math.round(battle.playerMaxHp * pct);
+      const hAmt = Math.round(battle.playerMaxHp * pct * (1 + passiveValue('healamp') / 100));
       battle.turnHeal += hAmt;
       spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `♥ +${hAmt}`, 760, 60);
       break;
@@ -1162,14 +1166,14 @@ async function executeOneDetonationWave(): Promise<boolean> {
     }
   }
 
-  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult * (1 + passiveBonus(save.classId, 'gauge') / 100));
+  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult);
   battle.turnDmg += dmg;
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
   // Normal attack charge: class color counts 1 per block, other colors 1/3. Speed stat, Haste and Slow scale it.
   {
     const cls = CLASSES[save.classId];
     const spdMult = Math.max(0.6, Math.min(2, battle.playerSpd / 14));
-    const timeMult = (battle.playerHasteTimer > 0 ? 1.35 : 1) * (battle.playerSlowTimer > 0 ? 0.65 : 1) * (1 + passiveBonus(save.classId, 'charge') / 100);
+    const timeMult = (battle.playerHasteTimer > 0 ? 1.35 : 1) * (battle.playerSlowTimer > 0 ? 0.65 : 1);
     const per = getUnitColorGroup(unit) === cls.atkColor ? 1 : 1 / 3;
     battle.atkCharge += cluster.length * per * spdMult * timeMult;
     battle.playerAtb = Math.min(100, (battle.atkCharge / cls.atkNeed) * 100);
@@ -1205,7 +1209,8 @@ async function executeOneDetonationWave(): Promise<boolean> {
   }
 
   // Reward BIG clusters (5+ cells) or Chain x3+ by spawning a Special Rainbow Star Bomb!
-  if ((cluster.length >= 5 || chain === 3) && adjacentStarBombs.length === 0 && !phys.grid[trigger.r][trigger.c]) {
+  const bombLuck = cluster.length >= 3 && Math.random() * 100 < passiveValue('bomb');
+  if ((cluster.length >= 5 || chain === 3 || bombLuck) && adjacentStarBombs.length === 0 && !phys.grid[trigger.r][trigger.c]) {
     phys.grid[trigger.r][trigger.c] = {
       id: phys.nextUid++,
       kind: 'star_bomb',
@@ -1219,7 +1224,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
 
   // Cleric passive: heal 8% on Domino Chain x3+
   if (chain >= 3 && save.classId === 'cleric') {
-    const hAmt = Math.round(battle.playerMaxHp * 0.08);
+    const hAmt = Math.round(battle.playerMaxHp * 0.08 * (1 + passiveValue('healamp') / 100));
     battle.turnHeal += hAmt;
     spawnFlyOrb(avgX, avgY, 'bTurnHealWrap', '#72b38e', '#4d8565', `♥ +${hAmt}`, 780, 140);
   }

@@ -1,4 +1,3 @@
-import { passiveBonus } from '../data/skills';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { ITEMS } from '../data/itemsAndStages';
@@ -284,10 +283,6 @@ export function getPlayerStats(): PlayerStats {
   });
 
   // Skill-tree passives
-  maxHp = Math.round(maxHp * (1 + passiveBonus(save.classId, 'maxhp') / 100));
-  atk = Math.round(atk * (1 + passiveBonus(save.classId, 'atk') / 100));
-  def = Math.round(def * (1 + passiveBonus(save.classId, 'def') / 100));
-  crit += passiveBonus(save.classId, 'crit');
 
   return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };
 }

@@ -3,7 +3,7 @@ import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
-import { activeValue, SKILLS, skillLevel, type SkillDef } from '../data/skills';
+import { activeValue, passiveValue, SKILLS, skillLevel, type SkillDef } from '../data/skills';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
@@ -132,6 +132,7 @@ export async function runPlayerAction(): Promise<void> {
     if (battle.turnHeal > 0) {
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + battle.turnHeal);
       battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
+      battle.turnShield += Math.round(battle.turnHeal * passiveValue('sanctuary') / 100);
       spawnFloat(`♥ +${battle.turnHeal}`, false, 'dmg-heal');
       spawnCombatVfx('hero', 'heal', 540);
       SFX.heal();
@@ -151,6 +152,10 @@ export async function runPlayerAction(): Promise<void> {
   const baseTotal = Math.round(battle.turnDmg * mult);
   const comboSnapshot = battle.turnCombo;
   const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
+  if (baseTotal > 0 && Math.random() * 100 < passiveValue('coldsnap')) {
+    battle.bossChillTimer = Math.max(battle.bossChillTimer, 4 * (1 + passiveValue('longfreeze') / 100));
+    spawnFloat('Cold Snap!', true, 'dmg-magic');
+  }
   const pWrap = document.getElementById('bPlayerWrap');
   const bWrap = document.getElementById('bBossWrap');
   const liveCritChance = Math.min(92, battle.playerCrit + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
@@ -395,6 +400,11 @@ export async function runBossAction(): Promise<void> {
       spawnStageSplatter('hero', intent.type === 'heavy' ? 3 : 2);
     }
     spawnFloat(left > 0 ? `-${left}` : '🛡', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
+    const thorns = passiveValue('reflect');
+    if (thorns > 0 && bdmg > 0) {
+      const back = applyAutoSkillDamage(bdmg * thorns / 100);
+      window.setTimeout(() => spawnFloat(`Thorns -${back}`, true, 'dmg-heavy'), 300);
+    }
     notifyHudUpdate();
 
     await sleep(220);
@@ -631,6 +641,12 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   const val = activeValue(d, lv);
   const bWrap = document.getElementById('bBossWrap');
   spawnFloat(`${d.name}!`, false, 'dmg-magic');
+  const mom = passiveValue('momentum');
+  if (mom > 0) {
+    battle.atkCharge += mom;
+    battle.playerAtb = Math.min(100, (battle.atkCharge / CLASSES[save.classId].atkNeed) * 100);
+  }
+  const lng = 1 + passiveValue('longfreeze') / 100;
   switch (d.effect) {
     case 'dmg':
     case 'heavy':
@@ -644,12 +660,13 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
         window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
       }
       window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), 260);
-      if (d.effect === 'chill') battle.bossChillTimer = Math.max(battle.bossChillTimer, 5);
+      if (d.effect === 'chill') battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 * lng);
       break;
     }
     case 'heal': {
-      const amt = Math.round(battle.playerMaxHp * (val / 100));
+      const amt = Math.round(battle.playerMaxHp * (val / 100) * (1 + passiveValue('healamp') / 100));
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + amt);
+      battle.playerShield += Math.round(amt * passiveValue('sanctuary') / 100);
       battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
       if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100);
       SFX.heal();
@@ -671,8 +688,8 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     }
     case 'freeze': {
       battle.bossFrozen = true;
-      battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, val);
-      battle.bossChillTimer = Math.max(battle.bossChillTimer, val + 1);
+      battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, val * lng);
+      battle.bossChillTimer = Math.max(battle.bossChillTimer, (val + 1) * lng);
       if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
       SFX.boom();
       break;
