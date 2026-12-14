@@ -908,7 +908,20 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   }
 }
 
+/** Victory pose art for classes that have a full pose set (archer crouch / scythe ice-throne). */
+function showWinPose(): void {
+  const img = document.getElementById('winPose') as HTMLImageElement | null;
+  if (!img) return;
+  const set: Record<string, string> = { archer: 'archer/crouch', scythe: 'scythe/ice' };
+  const p = set[save.classId || ''];
+  if (!p) { img.style.display = 'none'; return; }
+  const st = isAdultMode() ? Math.min(3, battle.playerStage) : 0;
+  img.src = `${import.meta.env.BASE_URL}assets/${p}_${st === 1 ? 0 : st}.webp`;
+  img.style.display = 'block';
+}
+
 export function handleWin(sObj: StageDef): void {
+  showWinPose();
   const perkWrap0 = document.getElementById('winPerkWrap');
   if (perkWrap0) perkWrap0.style.display = '';
   if (encounter.active && !battle.pvpOpponent) {

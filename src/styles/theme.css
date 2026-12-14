@@ -3458,3 +3458,4 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .class-card.locked { background-color: #3e3550; }
 .stage-vfx-canvas.sprite-fx { z-index: 15; }
 .shop-rpg-npc-img.cabin-hero-art { max-width: 150px; height: 168px; bottom: -8px; }
+.win-pose { display:block; margin:-4px auto 2px; max-height:190px; width:auto; object-fit:contain; filter: drop-shadow(0 3px 0 rgba(54,45,66,0.35)); }
