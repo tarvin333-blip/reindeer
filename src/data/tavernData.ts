@@ -116,7 +116,7 @@ export const TAVERN_QUESTS: TavernQuestDef[] = [
   {
     id: 'q_stars_15',
     title: 'Legend of the Snowlands',
-    desc: 'Collect 15 stars on the world map',
+    desc: 'Collect 15 stars from boss challenges',
     target: 15,
     rewardCoins: 280,
     rewardGems: 4,

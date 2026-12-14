@@ -21,7 +21,6 @@ import { playStorySequence } from '../ui/guidedTutorial';
 import { runLoading } from '../ui/loadingScreen';
 import { showScreen } from '../ui/screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from '../ui/tutorialSpotlight';
-import { openWorldMap, selectWorldNode } from '../world/worldMapScene';
 import {
   getCurrentBossIntent,
   hasChargedPuzzleAction,
@@ -50,8 +49,7 @@ import {
   spawnTurnEnemyObstacles,
   stepGridAnimations,
   tickPairAutoSwap,
-  type TutorialEvent,
-  swapCurrentPair
+  type TutorialEvent
 } from './physics';
 
 let tutorialStep = -1;
@@ -72,7 +70,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '👆 HANDS-ON (1/4) • Time is paused',
     targetId: 'iceArena',
     title: 'Drag to pick a column, then release to drop the block!',
-    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop the block! Two blocks falling together? <b>Tap the pair</b> above the board (or <b>flick up</b>) to flip them instantly — the ⇄ SWAP button works too. (Same units side by side fuse into big x2 / x4 blocks)',
+    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop the block! (Same units side by side fuse into big x2 / x4 blocks)',
     requireAction: 'drop',
     actionHint: '⬇️ Try dropping a block on the board!'
   },
@@ -351,7 +349,6 @@ function updateAtbBarsOnly(): void {
   const bFill = document.getElementById('bBossAtbFill');
   const atbLbl = document.getElementById('bAtbLbl');
   const bBossIntent = document.getElementById('bBossIntent');
-  const btnAttackNow = document.getElementById('btnAttackNow') as HTMLButtonElement | null;
 
   const pPct = Math.min(100, Math.round(battle.playerAtb));
   const bPct = Math.min(100, Math.round(battle.bossAtb));
@@ -367,11 +364,6 @@ function updateAtbBarsOnly(): void {
     const status = battle.playerHasteTimer > 0 ? ' ⚡HASTE' : battle.playerSlowTimer > 0 ? ' ❄️SLOW' : '';
     atbLbl.textContent = `STRIKE ${Math.min(cls.atkNeed, Math.floor(battle.atkCharge))}/${cls.atkNeed} ${COLOR_GROUP_LABEL[cls.atkColor]}${status}`;
     atbLbl.style.color = isNear ? 'var(--gold-d)' : '#b57424';
-  }
-  if (btnAttackNow) {
-    const canSwap = battle.phase === 'PUZZLE' && !!phys.curPiece.partner && phys.curPiece.kind !== 'star_bomb';
-    btnAttackNow.disabled = !canSwap;
-    btnAttackNow.classList.toggle('btn-ready-pulse', canSwap);
   }
 
   // Peripheral screen-edge status vignette (priority: Critical HP > Low HP > Slow/Frost > Haste)
@@ -1032,7 +1024,7 @@ export function handleWin(sObj: StageDef): void {
     winRewards.innerHTML = `
       ${eloRow}
       <div class="win-summary-row"><span>⏱️ TIME: <b>${timeTxt}</b></span><span>💥 COMBOS: <b>${combosDone}</b> • ❤️ <b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></span></div>
-      ${!isPvp ? `<div style="font-size:12.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage on the world map'}</div>` : ''}
+      ${!isPvp ? `<div style="font-size:12.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage'}</div>` : ''}
       <div class="win-summary-row"><span>💰 COIN REWARD</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(Gate LV.${gateLv})` : ''}</b></div>
       <div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${sObj.gems} gems</b></div>
       <div class="win-summary-row"><span>✨ EXPERIENCE (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
@@ -1053,7 +1045,7 @@ export function handleWin(sObj: StageDef): void {
     if (isPvp) {
       nextBtn.textContent = '🏆 BACK TO PvP ARENA';
     } else {
-      nextBtn.textContent = '🗺️ BACK TO WORLD MAP';
+      nextBtn.textContent = '▶ NEXT STAGE';
     }
   }
   if (!isPvp && sObj.id === FINAL_STAGE_ID) {
@@ -1242,8 +1234,8 @@ export function winNext(): void {
     showScreen('pvpScreen');
   } else {
     const nextStageId = Math.min(STAGES.length, battle.stageId + 1);
-    openWorldMap();
-    selectWorldNode(nextStageId);
+    if (nextStageId !== battle.stageId && ((save.stars[battle.stageId] || 0) > 0)) startBattle(nextStageId);
+    else showScreen('lobbyScreen');
   }
 }
 
@@ -1293,27 +1285,9 @@ export function initBattleInputs(): void {
     return Math.max(0, Math.min(COLS - 1, col));
   };
 
-  const canvasY = (e: PointerEvent): number => {
-    const r = canvas.getBoundingClientRect();
-    return ((e.clientY - r.top) / Math.max(1, r.height)) * phys.ch;
-  };
-  let downY = 0;
-  let downT = 0;
-  const trySwap = (): void => {
-    if (battle.tutorialPaused && !tutorialWaitingAction) return;
-    if (swapCurrentPair()) updateBattleHUD();
-  };
-
   canvas.addEventListener('pointerdown', e => {
     if (!battle.active || battle.phase !== 'PUZZLE') return;
     ensureAudio();
-    // Tapping the waiting pair (the strip above the grid) swaps it instead of dropping.
-    if (canvasY(e) < phys.gridY) {
-      trySwap();
-      return;
-    }
-    downY = e.clientY;
-    downT = performance.now();
     phys.isDown = true;
     phys.hoverCol = getColFromEvent(e);
   });
@@ -1324,15 +1298,10 @@ export function initBattleInputs(): void {
     }
   });
 
-  window.addEventListener('pointerup', e => {
+  window.addEventListener('pointerup', () => {
     if (!phys.isDown) return;
     phys.isDown = false;
     if (!battle.active || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
-    // Quick upward flick anywhere on the board = swap the pair.
-    if (downY - e.clientY > 28 && performance.now() - downT < 450) {
-      trySwap();
-      return;
-    }
     void dropPieceInColumn(phys.hoverCol);
   });
 

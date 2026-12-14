@@ -26,7 +26,6 @@ import {
   spawnFlyOrb,
   spawnParticles,
   spawnTurnEnemyObstacles,
-  swapCurrentPair,
   tickEnemyBombTimers,
   triggerAppShake
 } from './physics';
@@ -55,11 +54,7 @@ export function hasChargedPuzzleAction(): boolean {
   return battle.turnDmg > 0 || battle.turnHeal > 0 || battle.turnShield > 0;
 }
 
-/** Instant pair swap button (replaces the old "attack early" button). */
-export function triggerAttackEarly(): void {
-  swapCurrentPair();
-  notifyHudUpdate();
-}
+
 
 export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj: StageDef): Promise<void> {
   SFX.armorBreak();

@@ -75,3 +75,4 @@ npm run build        # Production build (dist/)
 - **Enemy attacks never pause the board:** `runBossAction` uses `battle.bossActing` (not `phase`), the ATB ticks in every phase except `CUTIN`. Only cut-ins pause the puzzle.
 - **Pair swap:** tap the pair strip above the grid, flick up on the board, or the SWAP button.
 - **Cabin header** shows the player's own hero art (portrait / armor-break cut-in), not the Elder. **Village Gate** opens the drawer (EXPLORE THE WILDS first; world map second).
+- **Swap & world map removed (PATCH 14):** no pair swap (button/tap/flick gone; pairs drop as dealt). The node World Map is no longer reachable — the Village Gate drawer has EXPLORE THE WILDS + a Boss challenges list. `src/world/worldMapScene.ts` and `#worldMapScreen` are dead code kept for now.

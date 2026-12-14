@@ -19,7 +19,7 @@ import {
   winGoLobby,
   winNext
 } from './battle/battleController';
-import { onBlocksBroken, triggerAttackEarly, useClassSkill } from './battle/combat';
+import { onBlocksBroken, useClassSkill } from './battle/combat';
 import { battle } from './battle/physics';
 import { drawHero24 } from './graphics/heroRenderer';
 import { drawLodgeHeader, drawStageBg, renderCinematicTitle } from './graphics/panoramaIntro';
@@ -210,7 +210,6 @@ Object.assign(window, {
   openBattleTutorial,
   nextBattleTutorialStep,
   dismissBattleTutorial,
-  triggerAttackEarly,
   useClassSkill,
   retreatToLobby,
   pickPerk,

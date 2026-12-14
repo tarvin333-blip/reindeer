@@ -38,7 +38,6 @@ import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
-import { openWorldMap } from '../world/worldMapScene';
 import { expeditionZone, getExplorationZone, hasExpedition } from '../explore/exploreScene';
 import { CLASS_QUOTES, segBar } from './charCreateScreen';
 import { getCutInAssetPath } from '../graphics/assetLoader';
@@ -109,7 +108,7 @@ function advanceCampQuest(fromStep: number): void {
     }
   } else if (fromStep === 2) {
     SFX.win();
-    showToast('🎉 All 3 required training steps complete! The village and world map are fully unlocked!');
+    showToast('🎉 All 3 required training steps complete! The village and the Wilds are fully unlocked!');
   }
   uiFlags.activeDrawer = null;
   persistSave();
@@ -607,7 +606,7 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
       ? `<button class="px-btn btn-gold" style="font-size:12.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
       : '';
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
-      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:13px; padding:4px 9px;" onclick="startExploration(!hasExpeditionSave())">🧭 EXPLORE</button><button class="px-btn" style="font-size:12px; padding:4px 7px;" onclick="openWorldMap()">🗺️ MAP</button></div>`;
+      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:13px; padding:4px 9px;" onclick="startExploration(!hasExpeditionSave())">🧭 EXPLORE</button></div>`;
   } else {
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
       <button class="px-btn btn-sage" style="font-size:13px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">ENTER ${f.name}</button>`;
@@ -1545,12 +1544,9 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
       ? `<button class="px-btn btn-gold" style="width:100%; font-size:16px; padding:8px; margin-bottom:6px;" onclick="closeFacilityDrawer(); startExploration(false)">🧭 CONTINUE EXPEDITION (Zone ${expeditionZone()})</button>
          <button class="px-btn" style="width:100%; font-size:14.5px; padding:6px; margin-bottom:8px;" onclick="closeFacilityDrawer(); startExploration(true)">🌲 START A NEW EXPEDITION</button>`
       : `<button class="px-btn btn-gold" style="width:100%; font-size:16px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); startExploration(true)">🧭 EXPLORE THE WILDS (Zone ${getExplorationZone()})</button>`}
-    <button class="px-btn btn-sage" style="width:100%; font-size:16px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); openWorldMap()">
-      <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
-      <span>🗺️ OPEN SNOW WORLD MAP</span>
-    </button>
+
     <div style="font-size:13.5px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
-      Or pick a quick stage below${bonusPct > 0 ? ` (coin bonus +${bonusPct}%!)` : ''}
+      Boss challenges${bonusPct > 0 ? ` (coin bonus +${bonusPct}%!)` : ''}
     </div>
     <div style="display:flex; flex-direction:column; gap:6px;">
       ${STAGES.map(s => {

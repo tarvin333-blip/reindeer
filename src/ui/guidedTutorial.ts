@@ -76,10 +76,10 @@ const CAMP_STORY_STEPS: GuidedStep[] = [
   },
   {
     speaker: '🦌 Reindeer Elder',
-    pointer: '⬇️ Gate to the outside (World Map)',
+    pointer: '⬇️ Gate to the outside (the Wilds)',
     targetId: 'qw_gate',
     title: 'Ready to hunt demons! (4/4)',
-    body: 'When your team is ready, tap <b>MAP</b> (or walk to the gate at the top) to enter the <b>Snow World Map</b> and begin your first stage!',
+    body: 'When your team is ready, walk to the <b>gate</b> at the top and tap <b>EXPLORE</b> to roam the <b>snowy Wilds</b>, fight monsters and face your first boss!',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   }
