@@ -74,9 +74,9 @@ function getCampQuestRequiredFacility(step: number): FacilityId | null {
 }
 
 function getCampQuestBlockMsg(step: number): string {
-  if (step === 0) return '🔒 ภารกิจบังคับ (1/3): เข้า "กระท่อม" → จัดทีม Deck 5 ช่องก่อนนะ!';
-  if (step === 1) return '🔒 ภารกิจบังคับ (2/3): เข้า "บาร์" → รับสมัครยูนิตใหม่ 1 ตัวก่อนนะ!';
-  return '🔒 ภารกิจบังคับ (3/3): เข้า "ตีอาวุธ" → อัปเกรดยูนิต 1 ครั้งก่อนออกเดินทางนะ!';
+  if (step === 0) return '🔒 REQUIRED QUEST (1/3): Enter the "Cabin" → set your 5-slot Deck first!';
+  if (step === 1) return '🔒 REQUIRED QUEST (2/3): Enter the "Tavern" → recruit 1 new unit first!';
+  return '🔒 REQUIRED QUEST (3/3): Enter the "Forge" → upgrade a unit once before you set out!';
 }
 
 function advanceCampQuest(fromStep: number): void {
@@ -88,9 +88,9 @@ function advanceCampQuest(fromStep: number): void {
     if (save.coins < need) {
       const grant = need - save.coins + 20;
       save.coins += grant;
-      showToast(`✅ จัดเด็คสำเร็จ! ผู้เฒ่ามอบทุนฝึกหัด +${grant}G — ไป "บาร์" รับสมัครยูนิตใหม่กันเลย! (2/3)`);
+      showToast(`✅ Deck set! The Elder grants a training fund +${grant}G — go to the "Tavern" and recruit a new unit! (2/3)`);
     } else {
-      showToast('✅ จัดเด็คสำเร็จ! ขั้นต่อไป (2/3): ไป "บาร์" รับสมัครยูนิตใหม่ 1 ตัว!');
+      showToast('✅ Deck set! Next (2/3): go to the "Tavern" and recruit 1 new unit!');
     }
   } else if (fromStep === 1) {
     // Step 2 requires Forge (120G if locked) + 1 unit upgrade (~60G) -> ensure zero soft-lock!
@@ -98,13 +98,13 @@ function advanceCampQuest(fromStep: number): void {
     if (save.coins < need) {
       const grant = need - save.coins + 20;
       save.coins += grant;
-      showToast(`✅ รับสมัครยูนิตสำเร็จ! ผู้เฒ่ามอบทุนตีเหล็ก +${grant}G — ไป "ตีอาวุธ" อัปเกรดยูนิตเลย! (3/3)`);
+      showToast(`✅ Unit recruited! The Elder grants a forge fund +${grant}G — go to the "Forge" and upgrade a unit! (3/3)`);
     } else {
-      showToast('✅ รับสมัครยูนิตสำเร็จ! ขั้นสุดท้าย (3/3): ไป "ตีอาวุธ" อัปเกรดยูนิต 1 ครั้ง!');
+      showToast('✅ Unit recruited! Final step (3/3): go to the "Forge" and upgrade a unit once!');
     }
   } else if (fromStep === 2) {
     SFX.win();
-    showToast('🎉 ผ่านการฝึกบังคับครบ 3 ขั้นแล้ว! ปลดล็อกหมู่บ้านและแผนที่โลกทั้งหมดเรียบร้อย!');
+    showToast('🎉 All 3 required training steps complete! The village and world map are fully unlocked!');
   }
   uiFlags.activeDrawer = null;
   persistSave();
@@ -128,45 +128,45 @@ export function syncCampQuestSpotlight(): void {
   }
 
   if (!uiFlags.activeDrawer) {
-    setTutorialSpotlight(`qw_${reqFac}`, { label: '👆 แตะปุ่มนี้!' });
+    setTutorialSpotlight(`qw_${reqFac}`, { label: '👆 TAP THIS!' });
     return;
   }
 
   if (uiFlags.activeDrawer !== reqFac) {
     const closeBtn = document.querySelector('#campDrawer button[onclick*="closeFacilityDrawer"]') as HTMLElement | null;
-    setTutorialSpotlight(closeBtn, { label: '👆 ปิดหน้าต่างนี้ก่อน!' });
+    setTutorialSpotlight(closeBtn, { label: '👆 CLOSE THIS WINDOW FIRST!' });
     return;
   }
 
   if (step === 0) {
     if (uiFlags.cabinSubTab !== 'deck') {
       const tabBtn = document.querySelector('#campDrawerBody button[onclick*="setCabinSubTab(\'deck\')"]') as HTMLElement | null;
-      setTutorialSpotlight(tabBtn, { label: '👆 แตะแท็บจัดเด็ค!' });
+      setTutorialSpotlight(tabBtn, { label: '👆 TAP THE DECK TAB!' });
     } else {
       const slotEl = document.querySelector('#campDrawerBody .deck-slot-card') as HTMLElement | null;
-      setTutorialSpotlight(slotEl, { label: '👆 แตะเลือกช่อง T1!' });
+      setTutorialSpotlight(slotEl, { label: '👆 PICK SLOT T1!' });
     }
   } else if (step === 1) {
     if ((save.facilities.tavern || 0) === 0) {
       const unlockBtn = document.querySelector('#campDrawer button[onclick*="unlockOrUpgradeFacility(\'tavern\')"]') as HTMLElement | null;
-      setTutorialSpotlight(unlockBtn, { label: '👆 กดสร้างบาร์!' });
+      setTutorialSpotlight(unlockBtn, { label: '👆 BUILD THE TAVERN!' });
     } else if (uiFlags.tavernSubTab !== 'recruit') {
       const tabBtn = document.querySelector('#campDrawerBody button[onclick*="setTavernSubTab(\'recruit\')"]') as HTMLElement | null;
-      setTutorialSpotlight(tabBtn, { label: '👆 แตะแท็บรับสมัคร!' });
+      setTutorialSpotlight(tabBtn, { label: '👆 TAP THE RECRUIT TAB!' });
     } else {
       const buyBtn = document.querySelector('#campDrawerBody button[onclick*="unlockUnit("]:not([disabled])') as HTMLElement | null;
-      setTutorialSpotlight(buyBtn, { label: '👆 กดรับสมัครยูนิต!' });
+      setTutorialSpotlight(buyBtn, { label: '👆 RECRUIT A UNIT!' });
     }
   } else if (step === 2) {
     if ((save.facilities.forge || 0) === 0) {
       const unlockBtn = document.querySelector('#campDrawer button[onclick*="unlockOrUpgradeFacility(\'forge\')"]') as HTMLElement | null;
-      setTutorialSpotlight(unlockBtn, { label: '👆 กดสร้างโรงตีเหล็ก!' });
+      setTutorialSpotlight(unlockBtn, { label: '👆 BUILD THE FORGE!' });
     } else if (uiFlags.craftSubTab !== 'units') {
       const tabBtn = document.querySelector('#campDrawerBody button[onclick*="setCraftSubTab(\'units\')"]') as HTMLElement | null;
-      setTutorialSpotlight(tabBtn, { label: '👆 แตะแท็บอัปเกรดยูนิต!' });
+      setTutorialSpotlight(tabBtn, { label: '👆 TAP THE UPGRADE TAB!' });
     } else {
       const upBtn = document.querySelector('#campDrawerBody button[onclick*="upgradeUnit("]:not([disabled])') as HTMLElement | null;
-      setTutorialSpotlight(upBtn, { label: '👆 กดอัป LV เลย!' });
+      setTutorialSpotlight(upBtn, { label: '👆 PRESS LEVEL UP!' });
     }
   }
 }
@@ -184,35 +184,35 @@ function renderCampQuestBanner(): void {
   const info =
     step === 0
       ? {
-          tag: 'ภารกิจบังคับ 1/3 • จัดเด็ค',
+          tag: 'REQUIRED QUEST 1/3 • Set Deck',
           text: uiFlags.activeDrawer === 'cabin'
             ? uiFlags.cabinSubTab === 'deck'
-              ? 'แตะเลือกช่อง <b>T1–T5</b> หรือจัดวางยูนิตลงทีมเพื่อผ่านขั้นนี้!'
-              : 'แตะแท็บ <b>"จัดทีม Deck 5 ช่อง"</b> ด้านล่างได้เลย!'
-            : 'แตะปุ่ม <b>"กระท่อม"</b> ด้านล่าง เพื่อเข้าไปจัดเด็คยูนิต 5 ช่อง (ยังออกแมพไม่ได้จนกว่าจะทำครบ!)'
+              ? 'Tap a slot <b>T1–T5</b> or place a unit into your team to pass this step!'
+              : 'Tap the <b>"5-slot Deck"</b> tab below!'
+            : 'Tap the <b>"CABIN"</b> button below to set your 5-slot unit deck (you can\'t leave for the map until all steps are done!)'
         }
       : step === 1
         ? {
-            tag: 'ภารกิจบังคับ 2/3 • ซื้อยูนิตใหม่',
+            tag: 'REQUIRED QUEST 2/3 • Recruit a Unit',
             text: uiFlags.activeDrawer === 'tavern'
               ? (save.facilities.tavern || 0) === 0
-                ? 'กดปุ่ม <b>"สร้างบาร์เรนเดียร์"</b> แล้วรับสมัครยูนิตใหม่ 1 ตัว!'
-                : 'เลือก <b>รับสมัครยูนิตใหม่</b> 1 ตัวด้านล่างเพื่อเข้าทีม!'
-              : 'แตะปุ่ม <b>"บาร์"</b> ด้านล่าง เพื่อปลดล็อกบาร์และรับสมัครยูนิตใหม่ 1 ตัว!'
+                ? 'Press <b>"BUILD REINDEER TAVERN"</b> and recruit 1 new unit!'
+                : 'Choose <b>1 new unit to recruit</b> below to join your team!'
+              : 'Tap the <b>"TAVERN"</b> button below to unlock the tavern and recruit 1 new unit!'
           }
         : {
-            tag: 'ภารกิจบังคับ 3/3 • พัฒนายูนิต',
+            tag: 'REQUIRED QUEST 3/3 • Upgrade a Unit',
             text: uiFlags.activeDrawer === 'forge'
               ? (save.facilities.forge || 0) === 0
-                ? 'กดปุ่ม <b>"สร้างโรงตีเหล็ก"</b> เพื่อเปิดระบบพัฒนายูนิต!'
+                ? 'Press <b>"BUILD FORGE"</b> to open unit upgrades!'
                 : uiFlags.craftSubTab === 'units'
-                  ? 'กดปุ่ม <b>"อัป LV"</b> พัฒนายูนิตตัวไหนก็ได้ 1 ครั้งเพื่อจบการฝึก!'
-                  : 'แตะแท็บ <b>"อัปเกรดยูนิต (ใช้เงิน)"</b> ด้านล่างได้เลย!'
-              : 'แตะปุ่ม <b>"ตีอาวุธ"</b> ด้านล่าง เพื่อเข้าไปอัปเกรดยูนิตให้แกร่งขึ้น!'
+                  ? 'Press <b>"LEVEL UP"</b> on any unit once to finish training!'
+                  : 'Tap the <b>"Upgrade Units (costs coins)"</b> tab below!'
+              : 'Tap the <b>"FORGE"</b> button below to go upgrade your units!'
           };
 
   banner.innerHTML = `
-    <img class="camp-quest-elder" src="${import.meta.env.BASE_URL}assets/npcs/cabin.png" alt="ผู้เฒ่าเรนเดียร์" />
+    <img class="camp-quest-elder" src="${import.meta.env.BASE_URL}assets/npcs/cabin.png" alt="Reindeer Elder" />
     <div style="flex:1; min-width:0;">
       <div style="font-size:9.5px; font-weight:700; color:var(--gold);">${info.tag}</div>
       <div style="font-size:10.5px; line-height:1.35;">${info.text}</div>
@@ -265,14 +265,14 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   if (curLv >= MAX_FACILITY_LV) return;
   const cost = curLv === 0 ? f.unlockCost : f.upgradeCosts[curLv - 1];
   if (save.coins < cost) {
-    showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
+    showToast(`Not enough coins (need ${cost}G)`);
     return;
   }
   save.coins -= cost;
   save.facilities[id] = curLv + 1;
   SFX.craft();
   persistSave();
-  showToast(curLv === 0 ? `ปลดล็อก ${f.name} สำเร็จ!` : `อัปเกรด ${f.name} เป็น LV.${curLv + 1}/${MAX_FACILITY_LV}!`);
+  showToast(curLv === 0 ? `${f.name} unlocked!` : `${f.name} upgraded to LV.${curLv + 1}/${MAX_FACILITY_LV}!`);
   renderLobby();
 }
 
@@ -281,28 +281,28 @@ export function buyShopItem(itemId: string): void {
   if (!item) return;
   const shopLv = save.facilities.shop || 0;
   if (shopLv < item.minShopLv) {
-    showToast(`ต้องอัปเกรดร้านค้าเป็น LV.${item.minShopLv} ก่อน!`);
+    showToast(`Upgrade the Shop to LV.${item.minShopLv} first!`);
     return;
   }
   if (item.type === 'buff' && save.activeBuffs.includes(item.id)) {
-    showToast('ซื้อบัฟนี้เตรียมไว้แล้ว!');
+    showToast('You already have this buff ready!');
     return;
   }
   const finalCost = Math.round(item.costCoins * getShopDiscountMult(shopLv));
   if (save.coins < finalCost) {
-    showToast(`เหรียญไม่พอ (ต้องการ ${finalCost}G)`);
+    showToast(`Not enough coins (need ${finalCost}G)`);
     return;
   }
   save.coins -= finalCost;
   if (item.type === 'gem') {
     save.gems += 1;
-    showToast('แลกผลึกเพชรหิมะ +1 เพชร!');
+    showToast('Exchanged for a Snow Gem: +1 gem!');
   } else if (item.type === 'gem3') {
     save.gems += 3;
-    showToast('เปิดหีบเพชรหิมะ +3 เพชร!');
+    showToast('Opened the Snow Gem Chest: +3 gems!');
   } else {
     save.activeBuffs.push(item.id);
-    showToast(`ซื้อ ${item.name} เตรียมใช้ในด่านถัดไปแล้ว!`);
+    showToast(`Bought ${item.name} — ready for the next stage!`);
   }
   SFX.craft();
   persistSave();
@@ -332,7 +332,7 @@ export function assignUnitToDeck(unitId: string): void {
   }
   persistSave();
   const u = getUnitById(unitId);
-  showToast(`ใส่ ${u.name} ลงช่อง T${targetSlot + 1} แล้ว!`);
+  showToast(`Placed ${u.name} into slot T${targetSlot + 1}!`);
   if (getCampQuestStep() === 0) {
     advanceCampQuest(0);
   }
@@ -356,12 +356,12 @@ export function unlockUnit(unitId: string): void {
   const tavLv = save.facilities.tavern || 0;
   const reqLv = getUnitRequiredTavernLv(u);
   if (tavLv < reqLv) {
-    showToast(`🔒 ต้องอัปเกรดบาร์เรนเดียร์เป็น LV.${reqLv} ก่อน!`);
+    showToast(`🔒 Upgrade the Reindeer Tavern to LV.${reqLv} first!`);
     return;
   }
   const cost = getRecruitCost(u.unlockCost);
   if (save.coins < cost) {
-    showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
+    showToast(`Not enough coins (need ${cost}G)`);
     return;
   }
   save.coins -= cost;
@@ -369,7 +369,7 @@ export function unlockUnit(unitId: string): void {
   save.unitLevels[unitId] = 1;
   SFX.craft();
   persistSave();
-  showToast(`✨ เผยโฉมและรับสมัคร ${u.name} เข้าทีมแล้ว!`);
+  showToast(`✨ ${u.name} revealed and recruited to your team!`);
   if (getCampQuestStep() === 1) {
     advanceCampQuest(1);
   }
@@ -380,13 +380,13 @@ export function restAtCabin(): void {
   const st = getPlayerStats();
   const curHp = Math.max(1, Math.min(st.maxHp, save.currentHp ?? st.maxHp));
   if (curHp >= st.maxHp) {
-    showToast('❤️ พลังชีวิตเต็ม 100% อยู่แล้ว พร้อมออกผจญภัย!');
+    showToast('❤️ HP is already 100% — ready for adventure!');
     return;
   }
   save.currentHp = st.maxHp;
   SFX.craft();
   persistSave();
-  showToast(`🛏️ นอนพักผ่อนในกระท่อมอย่างสบายใจ! ฟื้นฟู HP เต็ม ${st.maxHp}/${st.maxHp} แล้ว`);
+  showToast(`🛏️ Slept soundly in the cabin! HP fully restored ${st.maxHp}/${st.maxHp}`);
   renderLobby();
 }
 
@@ -395,11 +395,11 @@ export function eatTavernMeal(): void {
   const st = getPlayerStats();
   const curHp = Math.max(1, Math.min(st.maxHp, save.currentHp ?? st.maxHp));
   if (curHp >= st.maxHp && save.mealBuff) {
-    showToast('🍲 ทานสตูว์อุ่นอิ่มแล้ว! พลังชีวิตเต็ม + บัฟพร้อมใช้ในด่านหน้า');
+    showToast('🍲 Enjoyed a warm stew! HP full + buff ready for the next stage');
     return;
   }
   if (save.coins < cost) {
-    showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
+    showToast(`Not enough coins (need ${cost}G)`);
     return;
   }
   save.coins -= cost;
@@ -407,7 +407,7 @@ export function eatTavernMeal(): void {
   save.mealBuff = true;
   SFX.win();
   persistSave();
-  showToast(`🍲 ทานสตูว์เหมันต์สุดอร่อย! เติม HP เต็ม + บัฟ +12% Max HP & ATK ด่านหน้า!`);
+  showToast(`🍲 Delicious winter stew! HP full + +12% Max HP & ATK buff for the next stage!`);
   renderLobby();
 }
 
@@ -420,15 +420,15 @@ export function upgradeUnit(unitId: string): void {
   if (curLv >= maxLv) {
     showToast(
       maxLv >= MAX_UNIT_LV
-        ? `${u.name} ถึงระดับสูงสุด LV.${MAX_UNIT_LV} แล้ว!`
-        : `อัปเกรดร้านตีอาวุธเป็น LV.${forgeLv + 1} เพื่อปลดล็อก LV.${maxLv + 1}!`
+        ? `${u.name} has reached the max LV.${MAX_UNIT_LV}!`
+        : `Upgrade the Forge to LV.${forgeLv + 1} to unlock LV.${maxLv + 1}!`
     );
     return;
   }
   const rawCost = getUnitUpgradeCost(u, curLv);
   const cost = Math.round(rawCost * getForgeDiscountMult(forgeLv));
   if (save.coins < cost) {
-    showToast(`เหรียญไม่พอ (ต้องการ ${cost}G)`);
+    showToast(`Not enough coins (need ${cost}G)`);
     return;
   }
   save.coins -= cost;
@@ -436,7 +436,7 @@ export function upgradeUnit(unitId: string): void {
   SFX.craft();
   persistSave();
   const rk = getUnitRankInfo(curLv + 1);
-  showToast(`อัปเกรด ${u.name} → LV.${curLv + 1} ${rk.badge}!`);
+  showToast(`Upgraded ${u.name} → LV.${curLv + 1} ${rk.badge}!`);
   if (getCampQuestStep() === 2) {
     advanceCampQuest(2);
   }
@@ -454,7 +454,7 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
   const bar = document.getElementById('campPromptBar');
   if (!bar) return;
   if (!nearId) {
-    bar.innerHTML = `<span style="font-size:10.5px; color:var(--ink-muted); font-weight:700;">แตะพื้นหิมะเพื่อเดิน • แตะอาคารหรือแถบด้านล่างเพื่อเข้า</span>`;
+    bar.innerHTML = `<span style="font-size:10.5px; color:var(--ink-muted); font-weight:700;">Tap the snow to walk • Tap a building or the bar below to enter</span>`;
     return;
   }
   const f = FACILITIES[nearId];
@@ -462,17 +462,17 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
   if (lv === 0) {
     const canAfford = save.coins >= f.unlockCost;
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">🔒 ${f.name}</span>
-      <button class="px-btn btn-gold" style="font-size:10px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">ปลดล็อก ${f.unlockCost}G</button>`;
+      <button class="px-btn btn-gold" style="font-size:10px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">UNLOCK ${f.unlockCost}G</button>`;
   } else if (nearId === 'gate') {
     const canUp = lv < MAX_FACILITY_LV && save.coins >= f.upgradeCosts[lv - 1];
     const upBtn = lv < MAX_FACILITY_LV
-      ? `<button class="px-btn btn-gold" style="font-size:9.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">อัป LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
+      ? `<button class="px-btn btn-gold" style="font-size:9.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
       : '';
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
-      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:10px; padding:4px 9px;" onclick="openWorldMap()">🗺️ แผนที่โลก</button></div>`;
+      <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:10px; padding:4px 9px;" onclick="openWorldMap()">🗺️ WORLD MAP</button></div>`;
   } else {
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
-      <button class="px-btn btn-sage" style="font-size:10px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">เข้า ${f.name}</button>`;
+      <button class="px-btn btn-sage" style="font-size:10px; padding:4px 10px;" onclick="openFacilityDrawer('${f.id}')">ENTER ${f.name}</button>`;
   }
 }
 
@@ -497,24 +497,24 @@ function renderVisitorModal(p: PvpHeroProfile): void {
       <div style="flex:1; min-width:0;">
         <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
           <span style="font-size:13px; font-weight:700; color:var(--ink);">${p.name}</span>
-          ${isFriend ? '<span class="pvp-tag-me">♥ เพื่อน</span>' : ''}
+          ${isFriend ? '<span class="pvp-tag-me">♥ FRIEND</span>' : ''}
           ${p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}
         </div>
         <div style="font-size:10.5px; color:var(--berry-d); font-weight:700;">LV.${p.level} ${cls.en} — ${cls.th}</div>
-        <div style="font-size:10px; color:var(--gold-d); font-weight:700;">🏆 ELO ${p.rating} • พลัง ${p.powerScore}</div>
+        <div style="font-size:10px; color:var(--gold-d); font-weight:700;">🏆 ELO ${p.rating} • POWER ${p.powerScore}</div>
       </div>
     </div>
     <div class="px-inset" style="padding:7px 9px; font-size:10.5px; text-align:left; line-height:1.5;">
-      <div><b>สเตตัส:</b> HP ${p.stats.maxHp} • ATK ${p.stats.atk} • DEF ${p.stats.def} • MAG ${p.stats.mag} • SPD ${p.stats.spd}</div>
-      <div style="margin-top:3px;"><b>สถิติ PvP:</b> ชนะ ${p.wins} / แพ้ ${p.losses} • ดาวสะสม ★${p.starsTotal}</div>
-      <div style="margin-top:3px; color:var(--ink-muted);"><b>🎴 เด็คยูนิต:</b> ${deckList}</div>
+      <div><b>STATS:</b> HP ${p.stats.maxHp} • ATK ${p.stats.atk} • DEF ${p.stats.def} • MAG ${p.stats.mag} • SPD ${p.stats.spd}</div>
+      <div style="margin-top:3px;"><b>PvP RECORD:</b> WINS ${p.wins} / LOSSES ${p.losses} • STARS ★${p.starsTotal}</div>
+      <div style="margin-top:3px; color:var(--ink-muted);"><b>🎴 UNIT DECK:</b> ${deckList}</div>
     </div>
     <div style="display:flex; gap:6px;">
       <button class="px-btn ${isFriend ? 'btn-sage' : 'btn-gold'}" style="flex:1; font-size:11px; padding:7px 6px;" onclick="toggleVisitorFriend('${p.id}')">
-        ${isFriend ? '💚 เป็นเพื่อนแล้ว (เลิก)' : '🤝 เพิ่มเพื่อน'}
+        ${isFriend ? '💚 FRIEND (REMOVE)' : '🤝 ADD FRIEND'}
       </button>
       <button class="px-btn btn-berry" style="flex:1; font-size:11px; padding:7px 6px;" onclick="challengeVisitorPvp('${p.id}')">
-        ⚔️ ท้าดวล PvP
+        ⚔️ PvP CHALLENGE
       </button>
     </div>
   `;
@@ -553,11 +553,11 @@ export function toggleVisitorFriend(profileId: string): void {
   if (idx >= 0) {
     save.friends.splice(idx, 1);
     SFX.click();
-    showToast(`ลบ ${p.name} ออกจากรายชื่อเพื่อนแล้ว`);
+    showToast(`Removed ${p.name} from your friends`);
   } else {
     save.friends.push(profileId);
     SFX.win();
-    showToast(`🤝 เพิ่ม ${p.name} เป็นเพื่อนในหมู่บ้านแล้ว!`);
+    showToast(`🤝 Added ${p.name} as a village friend!`);
   }
   persistSave();
   renderVisitorModal(p);
@@ -589,7 +589,7 @@ export function interactCampNpc(npcId: VillageNpcId): void {
         ev.applyReward(save);
         SFX.win();
         persistSave();
-        showToast(`🎉 สำเร็จอีเวนต์ "${ev.title}": ${ev.rewardLabel}!`);
+        showToast(`🎉 Event complete "${ev.title}": ${ev.rewardLabel}!`);
         renderLobby();
       }
     });
@@ -601,8 +601,8 @@ export function interactCampNpc(npcId: VillageNpcId): void {
   playStorySequence(null, [
     {
       speaker: `🦌 ${npc.name}`,
-      pointer: '💬 พูดคุยในหมู่บ้านเรนเดียร์',
-      title: `ทักทาย ${save.name}!`,
+      pointer: '💬 Chat in the Reindeer Village',
+      title: `Say hello to ${save.name}!`,
       body: `<i>"${line}"</i>`,
       leftArt: `./assets/portraits/${save.classId}.png`,
       rightArt: npc.art,
@@ -675,28 +675,28 @@ export function renderLobby(): void {
 
   const npcInfo: Record<string, { name: string; role: string; img: string; line: string }> = {
     cabin: {
-      name: 'ผู้เฒ่าเรนเดียร์',
-      role: 'ผู้นำเผ่ากวาง',
+      name: 'Reindeer Elder',
+      role: 'Leader of the Reindeer Tribe',
       img: `${import.meta.env.BASE_URL}assets/npcs/cabin.png`,
-      line: 'จัดยูนิตสีเดียวกันลงทีม 5 ตัว จะช่วยให้ลูกแก้ว (!) ระเบิดคอมโบได้แรงขึ้นมหาศาลเลยนะ!'
+      line: 'Put units of the same color in your 5-unit team and your Crash Orbs (!) will chain far bigger combos!'
     },
     forge: {
-      name: 'ช่างตีเหล็กเหมันต์',
-      role: 'ช่างตีอาวุธประจำหมู่บ้าน',
+      name: 'Winter Blacksmith',
+      role: 'Village Weaponsmith',
       img: `${import.meta.env.BASE_URL}assets/npcs/forge.png`,
-      line: lv >= 2 ? 'เตาหลอมอัปเกรดแล้ว! มาตีอาวุธระดับแรร์หรืออัปเลเวลยูนิตให้แกร่งสุดๆ เลย!' : 'ยินดีต้อนรับสู่โรงตีเหล็ก! อัปเกรดร้านเพื่อปลดล็อกแบบแปลนลับระดับสูงนะ!'
+      line: lv >= 2 ? 'The furnace is upgraded! Come forge rare weapons or level up your units to the max!' : 'Welcome to the Forge! Upgrade the shop to unlock high-level secret blueprints!'
     },
     shop: {
-      name: 'แม่ค้าร้านไอเทมเรนเดียร์',
-      role: 'เจ้าของร้านโกโก้ & โพชั่น',
+      name: 'Reindeer Shopkeeper',
+      role: 'Cocoa & Potion Seller',
       img: `${import.meta.env.BASE_URL}assets/npcs/shop.png`,
-      line: lv >= 2 ? 'มีของแรร์เข้าใหม่เพียบเลย! ซื้อโกโก้อุ่นหรือน้ำยาเร่ง ATB พกไว้สู้บอสสิ~' : 'โกโก้อุ่นๆ ไหมคะ? อัปเกรดร้านค้าเพื่อปลดล็อกไอเทมลับและส่วนลดทั้งร้านนะ!'
+      line: lv >= 2 ? 'Lots of new rare goods! Grab warm cocoa or an ATB potion for the boss fight~' : 'Some warm cocoa? Upgrade the shop to unlock secret items and shop-wide discounts!'
     },
     tavern: {
-      name: 'บาร์เทนเดอร์เรนเดียร์',
-      role: 'เจ้าของบาร์เรนเดียร์',
+      name: 'Reindeer Bartender',
+      role: 'Tavern Owner',
       img: `${import.meta.env.BASE_URL}assets/npcs/tavern.png`,
-      line: 'แวะรับเควสหาเงินฟรี อัปเกรดบาร์เพื่อเผยโฉมยูนิตลับ หรือมอบของขวัญสานสัมพันธ์ได้เลยจ้า ♥'
+      line: 'Drop by for free coin quests, upgrade the tavern to reveal secret units, or give gifts to build bonds ♥'
     }
   };
   const npc = npcInfo[fid];
@@ -712,21 +712,21 @@ export function renderLobby(): void {
           </div>
           <div class="shop-rpg-info-col">
             <div class="shop-rpg-toprow">
-              <span class="shop-rpg-nameplate">🔒 ??? (เจ้าของร้าน)</span>
+              <span class="shop-rpg-nameplate">🔒 ??? (Owner)</span>
               <span class="shop-currency-row">🪙 ${save.coins}G &nbsp;💎 ${save.gems}</span>
             </div>
-            <div class="shop-rpg-bubble">"สร้าง <b>${f.name}</b> เพื่อปลดล็อกร้านค้าและพบเจ้าของร้านประจำหมู่บ้าน!"</div>
+            <div class="shop-rpg-bubble">"Build the <b>${f.name}</b> to unlock the shop and meet the village owner!"</div>
           </div>
         </div>
       `
       : '';
     drawerBody.innerHTML = `
       <div class="px-inset" style="padding:12px; text-align:center; display:flex; flex-direction:column; gap:8px;">
-        <div style="font-size:13px; font-weight:700; color:var(--berry-d);">ยังไม่ได้สร้าง ${f.name}</div>
+        <div style="font-size:13px; font-weight:700; color:var(--berry-d);">${f.name} NOT BUILT YET</div>
         <div style="font-size:11px; color:var(--ink);">${f.desc}</div>
         <div style="font-size:10.5px; color:var(--sage-d); font-weight:700;">LV.1: ${f.levelPerks[0]}</div>
         <button class="px-btn btn-gold" style="margin-top:4px;" ${canBuy ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
-          สร้าง ${f.name} (${f.unlockCost} เหรียญ)
+          BUILD ${f.name} (${f.unlockCost} coins)
         </button>
       </div>
     `;
@@ -744,17 +744,17 @@ export function renderLobby(): void {
       <div class="shop-rpg-upgrade-bar">
         <div style="flex:1; min-width:0;">
           <div style="font-size:9px; font-weight:700; color:#f2cf72;">LV.${lv}: ${f.levelPerks[lv - 1]}</div>
-          <div style="font-size:8.5px; color:#dcd0e8;">ถัดไป LV.${lv + 1}: ${f.levelPerks[lv]}</div>
+          <div style="font-size:8.5px; color:#dcd0e8;">NEXT LV.${lv + 1}: ${f.levelPerks[lv]}</div>
         </div>
         <button class="px-btn btn-gold" style="font-size:9px; padding:4px 6px; flex-shrink:0;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
-          อัป LV.${lv + 1} (${upCost}G)
+          LEVEL UP LV.${lv + 1} (${upCost}G)
         </button>
       </div>
     `;
   } else {
     upgradeBarHtml = `
       <div class="shop-rpg-upgrade-bar">
-        <span style="font-size:9.5px; font-weight:700; color:#f2cf72;">👑 ระดับสูงสุด LV.${MAX_FACILITY_LV}: ${f.levelPerks[MAX_FACILITY_LV - 1]}</span>
+        <span style="font-size:9.5px; font-weight:700; color:#f2cf72;">👑 MAX LEVEL LV.${MAX_FACILITY_LV}: ${f.levelPerks[MAX_FACILITY_LV - 1]}</span>
       </div>
     `;
   }
@@ -803,16 +803,16 @@ function renderCabinContent(container: HTMLElement): void {
   const restBanner = `
     <div class="list-card" style="padding:6px 8px; margin-bottom:6px; background:${needsHeal ? 'rgba(223,185,110,0.22)' : 'rgba(126,168,144,0.14)'};">
       <div style="flex:1; min-width:0;">
-        <div style="font-size:11px; font-weight:700; color:var(--ink);">🛏️ เตียงพักฟื้นในกระท่อม <span style="color:${needsHeal ? 'var(--berry-d)' : 'var(--sage-d)'};">(❤️ ${curHp}/${pSt.maxHp})</span></div>
-        <div style="font-size:9.5px; color:var(--ink-muted);">${needsHeal ? 'นอนพักฟื้นพลังชีวิตเต็ม 100% ฟรี!' : 'พลังชีวิตเต็ม 100% พร้อมออกเดินทางแล้ว'}</div>
+        <div style="font-size:11px; font-weight:700; color:var(--ink);">🛏️ Recovery bed in the cabin <span style="color:${needsHeal ? 'var(--berry-d)' : 'var(--sage-d)'};">(❤️ ${curHp}/${pSt.maxHp})</span></div>
+        <div style="font-size:9.5px; color:var(--ink-muted);">${needsHeal ? 'Rest for free and restore HP to 100%!' : 'HP is 100% — ready to set out'}</div>
       </div>
-      <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" style="font-size:10px; padding:5px 8px; flex-shrink:0;" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()">${needsHeal ? '🛏️ นอนพัก (ฟรี)' : '✓ เต็มแล้ว'}</button>
+      <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" style="font-size:10px; padding:5px 8px; flex-shrink:0;" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()">${needsHeal ? '🛏️ REST (FREE)' : '✓ FULL'}</button>
     </div>
   `;
   const subTabsHtml = restBanner + `
     <div class="inv-filter-row" style="margin-bottom:6px;">
-      <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">ฮีโร่ & อุปกรณ์ 3 ช่อง</button>
-      <button class="inv-filter-btn ${!isHero ? 'active' : ''}" onclick="setCabinSubTab('deck')">จัดทีม Deck 5 ช่อง</button>
+      <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">HERO & 3 GEAR SLOTS</button>
+      <button class="inv-filter-btn ${!isHero ? 'active' : ''}" onclick="setCabinSubTab('deck')">5-SLOT DECK</button>
     </div>
   `;
 
@@ -820,8 +820,8 @@ function renderCabinContent(container: HTMLElement): void {
     const st = getPlayerStats();
     const cls = CLASSES[save.classId];
     const toPip = (v: number, max: number) => Math.max(1, Math.min(8, Math.round((v / max) * 8)));
-    const slotNames: Record<EquipSlot, string> = { head: 'หัว (หมวก)', weapon: 'มือ (อาวุธ)', outfit: 'ตัว (ชุด)' };
-    const shortSlot: Record<EquipSlot, string> = { head: 'หัว', weapon: 'มือ', outfit: 'ตัว' };
+    const slotNames: Record<EquipSlot, string> = { head: 'Head (Hat)', weapon: 'Hand (Weapon)', outfit: 'Body (Outfit)' };
+    const shortSlot: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
     const filteredInv = save.inventory.filter(id => ITEMS[id] && (uiFlags.invFilter === 'all' || ITEMS[id].slot === uiFlags.invFilter));
     const invTotal = Math.max(10, Math.ceil(filteredInv.length / 5) * 5);
 
@@ -840,12 +840,12 @@ function renderCabinContent(container: HTMLElement): void {
       }
     }
 
-    let invInfoHtml = '<span>ลากไอเทมไปวางในช่อง หัว/มือ/ตัว หรือแตะเพื่อดูสเตตัส</span>';
+    let invInfoHtml = '<span>Drag an item into the Head/Hand/Body slot, or tap to see its stats</span>';
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) {
       const it = ITEMS[uiFlags.selectedInvId];
       const isEq = save.equipped[it.slot] === uiFlags.selectedInvId;
       invInfoHtml = `<div style="min-width:0;"><b>${it.name}</b> (${shortSlot[it.slot]})<br/>HP+${it.hp} ATK+${it.atk} DEF+${it.def} MAG+${it.mag} SPD+${it.spd || 0}</div>` +
-        (isEq ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">EQUIPPED</span>` : `<button class="px-btn btn-sage" style="font-size:10px; padding:5px 8px; flex-shrink:0;" onclick="equipItem('${it.id}')">สวมใส่</button>`);
+        (isEq ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">EQUIPPED</span>` : `<button class="px-btn btn-sage" style="font-size:10px; padding:5px 8px; flex-shrink:0;" onclick="equipItem('${it.id}')">EQUIP</button>`);
     }
 
     container.innerHTML = subTabsHtml + `
@@ -868,17 +868,17 @@ function renderCabinContent(container: HTMLElement): void {
             ${segBar('DEF', toPip(st.def, 36), 'def')}
             ${segBar('MAG', toPip(st.mag, 55), 'mag')}
           </div>
-          <button class="px-btn" style="font-size:10px; padding:4px 6px; margin-top:4px;" onclick="openRecustomize()">ปรับแต่งทรงผม/ชื่อ</button>
+          <button class="px-btn" style="font-size:10px; padding:4px 6px; margin-top:4px;" onclick="openRecustomize()">CUSTOMIZE HAIR/NAME</button>
         </div>
       </div>
 
       <div class="px-inset" style="margin-top:6px; padding:6px 8px; font-size:10px; line-height:1.45;">
-        <div><b style="color:var(--berry-d);">⚡ สกิลไม้ตาย (${cls.activeName}):</b> ${cls.activeDesc}</div>
-        <div style="margin-top:2px;"><b style="color:var(--sage-d);">★ พาสซีฟประจำอาชีพ:</b> ${cls.passiveDesc}</div>
+        <div><b style="color:var(--berry-d);">⚡ ULTIMATE (${cls.activeName}):</b> ${cls.activeDesc}</div>
+        <div style="margin-top:2px;"><b style="color:var(--sage-d);">★ CLASS PASSIVE:</b> ${cls.passiveDesc}</div>
       </div>
 
       <div style="margin-top:6px;">
-        <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">อุปกรณ์สวมใส่ 3 ช่อง (ลากไอเทมมาวางได้)</div>
+        <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">EQUIPPED GEAR — 3 SLOTS (drag items in)</div>
         <div class="equip-3-grid">
           ${(['head', 'weapon', 'outfit'] as const).map(sl => {
             const it = ITEMS[save.equipped[sl]];
@@ -893,10 +893,10 @@ function renderCabinContent(container: HTMLElement): void {
 
       <div style="margin-top:6px;">
         <div class="inv-filter-row">
-          <button class="inv-filter-btn ${uiFlags.invFilter === 'all' ? 'active' : ''}" onclick="setInvFilter('all')">ทั้งหมด</button>
-          <button class="inv-filter-btn ${uiFlags.invFilter === 'head' ? 'active' : ''}" onclick="setInvFilter('head')">หัว</button>
-          <button class="inv-filter-btn ${uiFlags.invFilter === 'weapon' ? 'active' : ''}" onclick="setInvFilter('weapon')">มือ</button>
-          <button class="inv-filter-btn ${uiFlags.invFilter === 'outfit' ? 'active' : ''}" onclick="setInvFilter('outfit')">ตัว</button>
+          <button class="inv-filter-btn ${uiFlags.invFilter === 'all' ? 'active' : ''}" onclick="setInvFilter('all')">ALL</button>
+          <button class="inv-filter-btn ${uiFlags.invFilter === 'head' ? 'active' : ''}" onclick="setInvFilter('head')">HEAD</button>
+          <button class="inv-filter-btn ${uiFlags.invFilter === 'weapon' ? 'active' : ''}" onclick="setInvFilter('weapon')">HAND</button>
+          <button class="inv-filter-btn ${uiFlags.invFilter === 'outfit' ? 'active' : ''}" onclick="setInvFilter('outfit')">BODY</button>
         </div>
         <div class="inv-grid">${cells.join('')}</div>
         <div class="px-inset" style="margin-top:5px; padding:6px 8px; font-size:10.5px; display:flex; justify-content:space-between; align-items:center; gap:6px;">${invInfoHtml}</div>
@@ -914,7 +914,7 @@ function renderCabinContent(container: HTMLElement): void {
     // Cabin Deck Builder (5-slot active deck from unlocked units)
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
     container.innerHTML = subTabsHtml + `
-      <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">ทีมยูนิต 5 ช่อง (แตะเลือกช่อง T1–T5 แล้วเลือกยูนิตด้านล่าง)</div>
+      <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">5-unit team (tap a slot T1–T5, then pick a unit below)</div>
       <div class="active-deck-grid">
         ${save.deck.map((uid, idx) => {
           const u = getUnitById(uid);
@@ -930,7 +930,7 @@ function renderCabinContent(container: HTMLElement): void {
           </div>`;
         }).join('')}
       </div>
-      <div style="font-size:10px; font-weight:700; color:var(--ink-muted); margin:6px 0 4px;">ยูนิตที่มีอยู่ (${ownedUnits.length}/20 • รับสมัครเพิ่มได้ที่ บาร์เรนเดียร์)</div>
+      <div style="font-size:10px; font-weight:700; color:var(--ink-muted); margin:6px 0 4px;">Owned units (${ownedUnits.length}/20 • recruit more at the Reindeer Tavern)</div>
       <div style="display:flex; flex-direction:column; gap:5px;">
         ${ownedUnits.map(u => {
           const inDeckIdx = save.deck.indexOf(u.id);
@@ -946,7 +946,7 @@ function renderCabinContent(container: HTMLElement): void {
             </div>
             ${inDeckIdx !== -1
               ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">T${inDeckIdx + 1} IN</span>`
-              : `<button class="px-btn btn-sage" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" onclick="assignUnitToDeck('${u.id}')">ใส่ T${uiFlags.selectedDeckSlot + 1}</button>`}
+              : `<button class="px-btn btn-sage" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" onclick="assignUnitToDeck('${u.id}')">SET T${uiFlags.selectedDeckSlot + 1}</button>`}
           </div>`;
         }).join('')}
       </div>
@@ -975,11 +975,11 @@ function renderCabinContent(container: HTMLElement): void {
 
 function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   const isGear = uiFlags.craftSubTab === 'gear';
-  const shortSlot: Record<EquipSlot, string> = { head: 'หัว', weapon: 'มือ', outfit: 'ตัว' };
+  const shortSlot: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
   const subTabs = `
     <div class="inv-filter-row" style="margin-bottom:6px;">
-      <button class="inv-filter-btn ${isGear ? 'active' : ''}" onclick="setCraftSubTab('gear')">ตีอาวุธ / ชุด</button>
-      <button class="inv-filter-btn ${!isGear ? 'active' : ''}" onclick="setCraftSubTab('units')">อัปเกรดยูนิต (ใช้เงิน)</button>
+      <button class="inv-filter-btn ${isGear ? 'active' : ''}" onclick="setCraftSubTab('gear')">FORGE GEAR</button>
+      <button class="inv-filter-btn ${!isGear ? 'active' : ''}" onclick="setCraftSubTab('units')">UPGRADE UNITS (COINS)</button>
     </div>
   `;
 
@@ -1000,9 +1000,9 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
             <span class="mystery-q-badge">?</span>
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="font-size:11.5px; font-weight:700; color:var(--ink-muted);">??? (แบบแปลนลับ • ${shortSlot[it.slot]})</div>
-            <div style="font-size:9.5px; color:var(--ink-muted);">อุปกรณ์ระดับแรร์จะเผยโฉมเมื่ออัปเกรดเตาหลอม!</div>
-            <div style="font-size:10px; font-weight:700; color:var(--berry-d);">🔒 ต้องอัปโรงตีเหล็ก LV.${reqLv} เพื่อปลดล็อก</div>
+            <div style="font-size:11.5px; font-weight:700; color:var(--ink-muted);">??? (Secret blueprint • ${shortSlot[it.slot]})</div>
+            <div style="font-size:9.5px; color:var(--ink-muted);">Rare gear is revealed when you upgrade the furnace!</div>
+            <div style="font-size:10px; font-weight:700; color:var(--berry-d);">🔒 Upgrade the Forge to LV.${reqLv} to unlock</div>
           </div>
           <button class="px-btn" style="font-size:9.5px; padding:5px 7px;" disabled>🔒 LV.${reqLv}</button>
         </div>`;
@@ -1014,11 +1014,11 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
         <div style="flex:1; min-width:0;">
           <div style="font-size:11.5px; font-weight:700;">${it.name} <span style="font-size:9.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
           <div style="font-size:9.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} SPD+${it.spd || 0}</div>
-          <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${cost.coins} เหรียญ • ${cost.gems} เพชร</div>
+          <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${cost.coins} coins • ${cost.gems} gems</div>
         </div>
         ${owned
           ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">OWNED</span>`
-          : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">คราฟต์</button>`}
+          : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}
       </div>`;
     }).join('') + `</div>`;
     craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
@@ -1027,7 +1027,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const maxLv = getForgeMaxUnitLv(forgeLv);
     const discPct = Math.round((1 - getForgeDiscountMult(forgeLv)) * 100);
     container.innerHTML = subTabs +
-      `<div style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;">เพดานร้านตีอาวุธ LV.${forgeLv}/${MAX_FACILITY_LV}: อัปยูนิตได้ถึง LV.${maxLv}/${MAX_UNIT_LV}${discPct > 0 ? ` • ลดราคา ${discPct}%` : ''}${forgeLv >= 8 ? ' • พลังยูนิต +15%!' : ''}</div>` +
+      `<div style="font-size:10px; color:var(--ink-muted); margin-bottom:4px;">Forge LV.${forgeLv}/${MAX_FACILITY_LV}: units can reach LV.${maxLv}/${MAX_UNIT_LV}${discPct > 0 ? ` • ${discPct}% off` : ''}${forgeLv >= 8 ? ' • Unit power +15%!' : ''}</div>` +
       `<div style="display:flex; flex-direction:column; gap:6px;">` +
       ownedUnits.map(u => {
         const lv = Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1);
@@ -1038,7 +1038,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
         const rawCost = getUnitUpgradeCost(u, lv);
         const cost = Math.round(rawCost * getForgeDiscountMult(forgeLv));
         const canAfford = save.coins >= cost && lv < maxLv;
-        const milestoneNote = lv < MAX_UNIT_LV && nextRk.badge !== rk.badge ? ` (${nextRk.badge} โบนัสสกิล +${nextRk.effectBonusPct}%!)` : '';
+        const milestoneNote = lv < MAX_UNIT_LV && nextRk.badge !== rk.badge ? ` (${nextRk.badge} skill bonus +${nextRk.effectBonusPct}%!)` : '';
         return `<div class="list-card">
           <div class="px-surface" style="padding:3px; background-color:${u.bg}; border-color:${u.rim};">
             <canvas id="upUnit_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
@@ -1046,11 +1046,11 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
           <div style="flex:1; min-width:0;">
             <div style="font-size:11.5px; font-weight:700;">${u.name} <span class="px-font" style="font-size:7px; color:var(--berry-d);">LV.${lv}/${MAX_UNIT_LV}</span> ${rk.badge ? `<span style="font-size:9.5px; color:var(--gold-d);">${rk.badge}</span>` : ''}</div>
             <div style="font-size:9.5px; color:var(--ink-muted);">DMG ${pwr}${lv < MAX_UNIT_LV ? ` → ${nextPwr}` : ' (MAX)'} • ${u.trait}${rk.effectBonusPct > 0 ? ` (+${rk.effectBonusPct}%)` : ''}</div>
-            <div style="font-size:9.5px; font-weight:700; color:var(--gold-d);">${lv >= maxLv ? (maxLv >= MAX_UNIT_LV ? '👑 ระดับสูงสุดแล้ว!' : `🔒 อัปร้านตีอาวุธเป็น LV.${forgeLv + 1} เพื่อปลดล็อก`) : `อัปเกรด ${cost} เหรียญ${milestoneNote}`}</div>
+            <div style="font-size:9.5px; font-weight:700; color:var(--gold-d);">${lv >= maxLv ? (maxLv >= MAX_UNIT_LV ? '👑 MAX LEVEL!' : `🔒 Upgrade the Forge to LV.${forgeLv + 1} to unlock`) : `Upgrade ${cost} coins${milestoneNote}`}</div>
           </div>
           ${lv >= maxLv
             ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">${lv >= MAX_UNIT_LV ? 'MAX' : 'CAP'}</span>`
-            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">อัป LV</button>`}
+            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">LV UP</button>`}
         </div>`;
       }).join('') + `</div>`;
     ownedUnits.forEach(u => {
@@ -1074,8 +1074,8 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
 
   container.innerHTML = `
     <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px;">
-      <b>บัฟที่เตรียมไว้สำหรับด่านถัดไป:</b> ${activeNames.length ? activeNames.join(' • ') : 'ยังไม่มี (ซื้อได้ด้านล่าง)'}
-      ${discPct > 0 ? `<div style="color:var(--sage-d); font-weight:700; margin-top:2px;">🏷️ ส่วนลดร้านค้า LV.${shopLv}: ลดราคาทั้งร้าน ${discPct}%${shopLv >= 8 ? ' + แถมโล่ +30 DEF ฟรี!' : ''}</div>` : ''}
+      <b>Buffs ready for the next stage:</b> ${activeNames.length ? activeNames.join(' • ') : 'None yet (buy below)'}
+      ${discPct > 0 ? `<div style="color:var(--sage-d); font-weight:700; margin-top:2px;">🏷️ Shop LV.${shopLv} discount: ${discPct}% off everything${shopLv >= 8 ? ' + free +30 DEF shield!' : ''}</div>` : ''}
     </div>
     <div style="display:flex; flex-direction:column; gap:6px;">
       ${SHOP_CONSUMABLES.map(item => {
@@ -1090,9 +1090,9 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
               <span class="mystery-q-badge">?</span>
             </div>
             <div style="flex:1; min-width:0;">
-              <div style="font-size:11.5px; font-weight:700; color:var(--ink-muted);">??? (ไอเทมลับระดับแรร์)</div>
-              <div style="font-size:9.5px; color:var(--ink-muted);">สินค้าพิเศษจะเผยโฉมเมื่ออัปเกรดร้านค้า!</div>
-              <div style="font-size:10px; font-weight:700; color:var(--berry-d);">🔒 ต้องอัปร้านค้า LV.${item.minShopLv} เพื่อเปิดขาย</div>
+              <div style="font-size:11.5px; font-weight:700; color:var(--ink-muted);">??? (Rare secret item)</div>
+              <div style="font-size:9.5px; color:var(--ink-muted);">Special goods are revealed when you upgrade the shop!</div>
+              <div style="font-size:10px; font-weight:700; color:var(--berry-d);">🔒 Upgrade the Shop to LV.${item.minShopLv} to unlock</div>
             </div>
             <button class="px-btn" style="font-size:9.5px; padding:5px 7px;" disabled>🔒 LV.${item.minShopLv}</button>
           </div>`;
@@ -1104,11 +1104,11 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
           <div style="flex:1; min-width:0;">
             <div style="font-size:11.5px; font-weight:700;">${item.name}</div>
             <div style="font-size:9.5px; color:var(--ink-muted);">${item.desc}</div>
-            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${finalCost} เหรียญ${discPct > 0 ? ` (ปกติ ${item.costCoins})` : ''}</div>
+            <div style="font-size:10px; font-weight:700; color:var(--gold-d);">${finalCost} coins${discPct > 0 ? ` (was ${item.costCoins})` : ''}</div>
           </div>
           ${alreadyQueued
             ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">READY</span>`
-            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canBuy ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">ซื้อ</button>`}
+            : `<button class="px-btn btn-gold" style="font-size:10px; padding:6px 8px;" ${canBuy ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">BUY</button>`}
         </div>`;
       }).join('')}
     </div>
@@ -1130,7 +1130,7 @@ export function claimTavernQuest(questId: string): void {
   save.gems += q.rewardGems;
   SFX.win();
   persistSave();
-  showToast(`รับรางวัลเควส +${q.rewardCoins}G และ +${q.rewardGems} เพชร!`);
+  showToast(`Quest reward +${q.rewardCoins}G and +${q.rewardGems} gems!`);
   renderLobby();
 }
 
@@ -1144,13 +1144,13 @@ export function giveBondGift(unitId: string, giftId: string): void {
   const u = getUnitById(unitId);
   if (!gift || !u) return;
   if (save.coins < gift.costCoins) {
-    showToast(`เหรียญไม่พอ (ต้องการ ${gift.costCoins}G)`);
+    showToast(`Not enough coins (need ${gift.costCoins}G)`);
     return;
   }
   const prevXp = save.unitBonds[unitId] || 0;
   const prevLv = getBondLevel(prevXp);
   if (prevLv >= 5) {
-    showToast(`${u.name} ถึงระดับสายสัมพันธ์สูงสุด (LV.5) แล้ว!`);
+    showToast(`${u.name} has reached max bond (LV.5)!`);
     return;
   }
   const tavernLv = save.facilities.tavern || 1;
@@ -1179,7 +1179,7 @@ export function giveBondGift(unitId: string, giftId: string): void {
     }
     document.getElementById('bondEventModal')?.classList.add('open');
   } else {
-    showToast(`มอบ ${gift.name} ให้ ${u.name} (+${gain} Bond XP) ♥`);
+    showToast(`Gave ${gift.name} to ${u.name} (+${gain} Bond XP) ♥`);
   }
 }
 
@@ -1196,18 +1196,18 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   const mealBanner = `
     <div class="list-card" style="padding:6px 8px; margin-bottom:6px; background:rgba(223,185,110,0.18);">
       <div style="flex:1; min-width:0;">
-        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">🍲 สตูว์เหมันต์อุ่นๆ ประจำบาร์ <span style="color:var(--ink-muted); font-size:9.5px;">(❤️ ${curHp}/${pSt.maxHp})</span></div>
-        <div style="font-size:9.5px; color:var(--ink-muted);">${save.mealBuff ? '✓ ทานอิ่มแล้ว! บัฟ +12% Max HP & ATK พร้อมใช้ด่านหน้า' : 'เติม HP เต็ม 100% + บัฟ +12% Max HP & ATK ด่านหน้า!'}</div>
+        <div style="font-size:11px; font-weight:700; color:var(--berry-d);">🍲 Tavern's warm winter stew <span style="color:var(--ink-muted); font-size:9.5px;">(❤️ ${curHp}/${pSt.maxHp})</span></div>
+        <div style="font-size:9.5px; color:var(--ink-muted);">${save.mealBuff ? '✓ Full belly! +12% Max HP & ATK buff ready for the next stage' : 'Restore HP to 100% + a +12% Max HP & ATK buff for the next stage!'}</div>
       </div>
-      <button class="px-btn btn-gold" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ อิ่มแล้ว' : '🍲 25G'}</button>
+      <button class="px-btn btn-gold" style="font-size:9.5px; padding:5px 7px; flex-shrink:0;" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ FULL' : '🍲 25G'}</button>
     </div>
   `;
 
   const subTabs = mealBanner + `
     <div class="inv-filter-row" style="margin-bottom:6px;">
-      <button class="inv-filter-btn ${tab === 'recruit' ? 'active' : ''}" onclick="setTavernSubTab('recruit')">รับสมัคร</button>
-      <button class="inv-filter-btn ${tab === 'quests' ? 'active' : ''}" onclick="setTavernSubTab('quests')">เควส${claimableCount > 0 ? ` (${claimableCount}!)` : ''}</button>
-      <button class="inv-filter-btn ${tab === 'bond' ? 'active' : ''}" onclick="setTavernSubTab('bond')">สานสัมพันธ์ ♥</button>
+      <button class="inv-filter-btn ${tab === 'recruit' ? 'active' : ''}" onclick="setTavernSubTab('recruit')">RECRUIT</button>
+      <button class="inv-filter-btn ${tab === 'quests' ? 'active' : ''}" onclick="setTavernSubTab('quests')">QUESTS${claimableCount > 0 ? ` (${claimableCount}!)` : ''}</button>
+      <button class="inv-filter-btn ${tab === 'bond' ? 'active' : ''}" onclick="setTavernSubTab('bond')">BOND ♥</button>
     </div>
   `;
 
@@ -1225,12 +1225,12 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
               <div style="font-size:11.5px; font-weight:700; color:${claimed ? 'var(--ink-muted)' : 'var(--ink)'};">${q.title}</div>
               <div style="font-size:10px; color:var(--ink-muted);">${q.desc} (${prog}/${q.target})</div>
               <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%; background-color:${claimed ? 'var(--sage)' : 'var(--gold)'};"></div></div>
-              <div style="font-size:9.5px; font-weight:700; color:var(--sage-d); margin-top:2px;">รางวัล: +${q.rewardCoins}G • +${q.rewardGems} เพชร</div>
+              <div style="font-size:9.5px; font-weight:700; color:var(--sage-d); margin-top:2px;">Reward: +${q.rewardCoins}G • +${q.rewardGems} gems</div>
             </div>
             ${
               claimed
                 ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">DONE</span>`
-                : `<button class="px-btn ${ready ? 'btn-gold' : ''}" style="font-size:10px; padding:5px 8px; flex-shrink:0;" ${ready ? '' : 'disabled'} onclick="claimTavernQuest('${q.id}')">${ready ? 'รับรางวัล!' : `${prog}/${q.target}`}</button>`
+                : `<button class="px-btn ${ready ? 'btn-gold' : ''}" style="font-size:10px; padding:5px 8px; flex-shrink:0;" ${ready ? '' : 'disabled'} onclick="claimTavernQuest('${q.id}')">${ready ? 'CLAIM!' : `${prog}/${q.target}`}</button>`
             }
           </div>`;
         }).join('')}
@@ -1240,7 +1240,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 
   if (tab === 'bond') {
     const owned = UNITS.filter(u => save.unlockedUnits.includes(u.id));
-    const bonusTxt = tavernLv >= 3 ? 'บาร์ LV.3: โบนัส Bond XP +40%!' : tavernLv === 2 ? 'บาร์ LV.2: โบนัส Bond XP +20%!' : 'มอบของขวัญเพิ่มหัวใจ (+6% พลังต่อเลเวล!)';
+    const bonusTxt = tavernLv >= 3 ? 'Tavern LV.3: Bond XP +40%!' : tavernLv === 2 ? 'Tavern LV.2: Bond XP +20%!' : 'Gifts add hearts (+6% power per level!)';
     container.innerHTML =
       subTabs +
       `<div class="px-inset" style="padding:5px 8px; font-size:10px; font-weight:700; color:var(--berry-d); margin-bottom:6px;">♥ ${bonusTxt}</div>` +
@@ -1263,13 +1263,13 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
                   <span style="font-size:11px; font-weight:700;">${u.name} <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span></span>
                   <span style="font-size:10px; color:var(--berry-d); font-weight:700;">${hearts}</span>
                 </div>
-                <div style="font-size:9.5px; color:var(--sage-d); font-weight:700;">Bond LV.${blv}${powerBonusPct > 0 ? ` • พลังถาวร +${powerBonusPct}%` : ''}</div>
+                <div style="font-size:9.5px; color:var(--sage-d); font-weight:700;">Bond LV.${blv}${powerBonusPct > 0 ? ` • permanent power +${powerBonusPct}%` : ''}</div>
                 <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%;"></div></div>
               </div>
             </div>
             ${
               blv >= 5
-                ? `<div style="font-size:9.5px; color:var(--berry-d); font-weight:700; text-align:center;">★ สายสัมพันธ์เต็ม LV.5 แล้ว! (+24% พลังต่อสู้ถาวร)</div>`
+                ? `<div style="font-size:9.5px; color:var(--berry-d); font-weight:700; text-align:center;">★ Bond maxed at LV.5! (+24% permanent combat power)</div>`
                 : `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px;">
                     ${BOND_GIFTS.map(g => {
                       const can = save.coins >= g.costCoins;
@@ -1295,7 +1295,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 
   // Default Tab: Recruit locked units (mystery silhouettes until Tavern reaches required LV!)
   const discPct = Math.round((1 - getTavernRecruitDiscountMult(tavernLv)) * 100);
-  const discountTxt = discPct > 0 ? `ลดค่ารับสมัคร ${discPct}%!` : 'รับสมัครยูนิตใหม่เข้าทีม';
+  const discountTxt = discPct > 0 ? `Recruit cost -${discPct}%!` : 'Recruit new units for your team';
   const unowned = UNITS.filter(u => !save.unlockedUnits.includes(u.id)).sort(
     (a, b) => getUnitRequiredTavernLv(a) - getUnitRequiredTavernLv(b) || a.unlockCost - b.unlockCost
   );
@@ -1304,12 +1304,12 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     subTabs +
     `
     <div class="px-inset" style="padding:6px 8px; font-size:10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
-      <span><b>บาร์เรนเดียร์ LV.${tavernLv}:</b> ${discountTxt}</span>
-      <span style="color:var(--lav-d); font-weight:700;">(${save.unlockedUnits.length}/20 ตัว)</span>
+      <span><b>Reindeer Tavern LV.${tavernLv}:</b> ${discountTxt}</span>
+      <span style="color:var(--lav-d); font-weight:700;">(${save.unlockedUnits.length}/20 units)</span>
     </div>
     <div style="display:flex; flex-direction:column; gap:5px;">
       ${unowned.length === 0
-        ? `<div class="px-inset" style="padding:12px; text-align:center; font-size:11px; font-weight:700; color:var(--sage-d);">★ รับสมัครยูนิตครบทั้ง 20 ชนิดแล้ว!</div>`
+        ? `<div class="px-inset" style="padding:12px; text-align:center; font-size:11px; font-weight:700; color:var(--sage-d);">★ All 20 unit types recruited!</div>`
         : unowned.map(u => {
             const reqLv = getUnitRequiredTavernLv(u);
             const locked = tavernLv < reqLv;
@@ -1323,8 +1323,8 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
                   <span class="mystery-q-badge">?</span>
                 </div>
                 <div style="flex:1; min-width:0;">
-                  <div style="font-size:11px; font-weight:700; color:var(--ink-muted);">??? (ยูนิตปริศนา) <span class="px-font" style="font-size:6px; color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
-                  <div style="font-size:9.5px; color:var(--berry-d); font-weight:700;">🔒 อัปเกรดบาร์เป็น LV.${reqLv} เพื่อปลดล็อกและเผยโฉม!</div>
+                  <div style="font-size:11px; font-weight:700; color:var(--ink-muted);">??? (Mystery unit) <span class="px-font" style="font-size:6px; color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
+                  <div style="font-size:9.5px; color:var(--berry-d); font-weight:700;">🔒 Upgrade the Tavern to LV.${reqLv} to reveal!</div>
                 </div>
                 <button class="px-btn" style="font-size:9px; padding:5px 7px; flex-shrink:0;" disabled>🔒 LV.${reqLv}</button>
               </div>`;
@@ -1359,10 +1359,10 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
   container.innerHTML = `
     <button class="px-btn btn-sage" style="width:100%; font-size:12.5px; padding:8px; margin-bottom:8px;" onclick="closeFacilityDrawer(); openWorldMap()">
       <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
-      <span>🗺️ เปิดแผนที่โลกหิมะ (WORLD MAP)</span>
+      <span>🗺️ OPEN SNOW WORLD MAP</span>
     </button>
     <div style="font-size:10.5px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
-      หรือเลือกด่านด่วนด้านล่าง${bonusPct > 0 ? ` (โบนัสเหรียญ +${bonusPct}%!)` : ''}
+      Or pick a quick stage below${bonusPct > 0 ? ` (coin bonus +${bonusPct}%!)` : ''}
     </div>
     <div style="display:flex; flex-direction:column; gap:6px;">
       ${STAGES.map(s => {
@@ -1380,9 +1380,9 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
               <span style="display:inline-flex; gap:2px;">${starsHtml}</span>
             </div>
             <div style="font-size:12px; font-weight:700;">${s.boss}</div>
-            <div style="font-size:10px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${rewardCoins}G${s.gems > 0 ? ` +${s.gems}เพชร` : ''}</div>
+            <div style="font-size:10px; color:var(--ink-muted);">HP ${s.hp} • ATK ${s.atk} • +${rewardCoins}G${s.gems > 0 ? ` +${s.gems} gems` : ''}</div>
           </div>
-          <button class="px-btn ${s.isBoss ? 'btn-berry' : 'btn-sage'}" style="font-size:10.5px; padding:6px 9px;" ${unlocked ? '' : 'disabled'} onclick="closeFacilityDrawer(); startBattle(${s.id})">${unlocked ? 'ลุย!' : '🔒'}</button>
+          <button class="px-btn ${s.isBoss ? 'btn-berry' : 'btn-sage'}" style="font-size:10.5px; padding:6px 9px;" ${unlocked ? '' : 'disabled'} onclick="closeFacilityDrawer(); startBattle(${s.id})">${unlocked ? 'GO!' : '🔒'}</button>
         </div>`;
       }).join('')}
     </div>
@@ -1410,7 +1410,7 @@ export function equipItem(id: string): void {
   SFX.craft();
   persistSave();
   renderLobby();
-  showToast(`สวมใส่ ${it.name} แล้ว!`);
+  showToast(`Equipped ${it.name}!`);
 }
 
 export function onInvPointerDown(e: PointerEvent, itemId: string): void {
@@ -1487,7 +1487,7 @@ export function craftItem(id: string): void {
   SFX.craft();
   persistSave();
   renderLobby();
-  showToast(`คราฟต์และสวมใส่ ${it.name} แล้ว!`);
+  showToast(`Crafted and equipped ${it.name}!`);
 }
 
 export { walkToFacility };
