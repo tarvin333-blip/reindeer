@@ -119,6 +119,8 @@ function makeBot(
   };
 }
 
+const DEFAULT_FIREBASE_DB_URL = 'https://reindeer-7a802-default-rtdb.asia-southeast1.firebasedatabase.app';
+
 export function getFirebaseConfig(): FirebaseConfig | null {
   const envUrl = (import.meta.env.VITE_FIREBASE_DB_URL as string | undefined)?.trim();
   if (envUrl && envUrl.startsWith('https://')) {
@@ -135,7 +137,7 @@ export function getFirebaseConfig(): FirebaseConfig | null {
   } catch {
     // ignore storage errors
   }
-  return null;
+  return { dbUrl: DEFAULT_FIREBASE_DB_URL };
 }
 
 export function saveFirebaseConfig(dbUrl: string): boolean {
