@@ -68,6 +68,7 @@ export const ITEMS: Record<string, ItemDef> = {
   head_wizard: { id: 'head_wizard', slot: 'head', name: 'Snow Wizard Hat',   hp: 14, atk: 2, def: 2, mag: 10, crit: 5, spd: 1 },
   head_hood:   { id: 'head_hood',   slot: 'head', name: 'Elf Barista Hood', hp: 24, atk: 1, def: 4, mag: 7, crit: 3, spd: 2 },
   head_elfcap: { id: 'head_elfcap', slot: 'head', name: 'Antlered Elf Cap', hp: 14, atk: 4, def: 2, mag: 0, crit: 6, spd: 2 },
+  head_frostantler: { id: 'head_frostantler', slot: 'head', name: 'Frostbitten Antlers', hp: 12, atk: 3, def: 2, mag: 6, crit: 5, spd: 1 },
   head_crown:  { id: 'head_crown',  slot: 'head', name: 'Golden Reindeer Crown',    hp: 55, atk: 12, def: 8, mag: 10, crit: 10, spd: 3, cost: { coins: 180, gems: 3 } },
   head_antler: { id: 'head_antler', slot: 'head', name: 'Berry Antler Crown', hp: 42, atk: 14, def: 5, mag: 6, crit: 12, spd: 4, cost: { coins: 230, gems: 4 } },
 
@@ -77,6 +78,7 @@ export const ITEMS: Record<string, ItemDef> = {
   outfit_frost:    { id: 'outfit_frost',    slot: 'outfit', name: 'Sky Mage Robe',    hp: 24, atk: 2, def: 3, mag: 11, crit: 4, spd: 1 },
   outfit_cleric:   { id: 'outfit_cleric',   slot: 'outfit', name: 'Sage Barista Outfit',      hp: 40, atk: 1, def: 6, mag: 9, crit: 3, spd: 1 },
   outfit_archer:   { id: 'outfit_archer',   slot: 'outfit', name: 'Furred Archer Vest', hp: 24, atk: 6, def: 3, mag: 0, crit: 5, spd: 3 },
+  outfit_reaper:   { id: 'outfit_reaper',   slot: 'outfit', name: 'Reaper Winter Coat', hp: 22, atk: 4, def: 3, mag: 7, crit: 4, spd: 2 },
   outfit_apron:    { id: 'outfit_apron',    slot: 'outfit', name: 'Chef Apron Outfit',   hp: 68, atk: 14, def: 8, mag: 8, crit: 8, spd: 3, cost: { coins: 220, gems: 4 } },
   outfit_yukata:   { id: 'outfit_yukata',   slot: 'outfit', name: 'New Year Yukata',   hp: 84, atk: 18, def: 10, mag: 12, crit: 11, spd: 4, cost: { coins: 310, gems: 5 } },
 
@@ -86,6 +88,7 @@ export const ITEMS: Record<string, ItemDef> = {
   wpn_icestaff:  { id: 'wpn_icestaff',  slot: 'weapon', name: 'Ice Crystal Staff',     hp: 4,  atk: 6,  def: 1, mag: 14, crit: 8, spd: 1 },
   wpn_bellwand:  { id: 'wpn_bellwand',  slot: 'weapon', name: 'Golden Star Bell Wand',   hp: 14, atk: 5,  def: 2, mag: 12, crit: 5, spd: 2 },
   wpn_bow:       { id: 'wpn_bow',       slot: 'weapon', name: 'Holly Longbow',          hp: 4,  atk: 11, def: 1, mag: 0, crit: 10, spd: 3 },
+  wpn_scythe:    { id: 'wpn_scythe',    slot: 'weapon', name: 'Rime Reaper Scythe',     hp: 4,  atk: 12, def: 1, mag: 8, crit: 9, spd: 2 },
   wpn_candygs:   { id: 'wpn_candygs',   slot: 'weapon', name: 'Candy Greatsword',     hp: 18, atk: 20, def: 3, mag: 6, crit: 14, spd: 2, cost: { coins: 240, gems: 4 } },
   wpn_krampaxe:  { id: 'wpn_krampaxe',  slot: 'weapon', name: 'Pastel Krampus Axe',  hp: 26, atk: 28, def: 5, mag: 8, crit: 18, spd: 3, cost: { coins: 340, gems: 6 } }
 };

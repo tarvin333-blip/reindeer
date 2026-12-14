@@ -24,7 +24,9 @@ export type CombatVfxType =
   | 'skill_ward'
   | 'skill_freeze'
   | 'skill_arrow'
-  | 'archer_skill';
+  | 'archer_skill'
+  | 'skill_scythe'
+  | 'scythe_skill';
 
 interface ActiveVfx {
   target: 'hero' | 'boss';
@@ -160,6 +162,12 @@ function tickVfx(now: number): void {
         break;
       case 'skill_arrow':
         drawSkillArrow(cx, tx, ty, clampedP);
+        break;
+      case 'skill_scythe':
+        drawScytheArc(cx, tx, ty, clampedP, 1);
+        break;
+      case 'scythe_skill':
+        drawScytheUltimate(cx, tx, ty, clampedP);
         break;
       case 'archer_skill':
         drawArcherRainUltimate(cx, tx, ty, clampedP);
@@ -731,5 +739,51 @@ function drawArcherRainUltimate(cx: CanvasRenderingContext2D, tx: number, ty: nu
   if (p > 0.5 && p < 0.85) {
     cx.globalAlpha = 0.5 * (1 - Math.abs(p - 0.67) / 0.18);
     px(cx, tx - 40, ty - 40, 80, 80, '#d8ffe0');
+  }
+}
+
+
+/** Ice crescent: a glowing arc sweeps across the target, trailing frost sparkles. */
+function drawScytheArc(cx: CanvasRenderingContext2D, tx: number, ty: number, p: number, scale: number): void {
+  cx.globalAlpha = fadeOut(p, 0.6);
+  const sweep = Math.min(1, p / 0.45);
+  const R = 30 * scale;
+  const a0 = -2.4;
+  const a1 = a0 + sweep * 2.6;
+  for (let a = a0; a < a1; a += 0.04) {
+    const t = (a - a0) / 2.6;
+    const x = tx + Math.cos(a) * R;
+    const y = ty - 4 + Math.sin(a) * R * 0.9;
+    const w = Math.max(1, Math.round(1 + 4 * Math.sin(t * Math.PI)));
+    px(cx, x, y, w + 1, w + 1, '#1d3a52');
+    px(cx, x, y, w, w, t > 0.7 ? '#ffffff' : t > 0.35 ? '#c9f1ff' : '#73ccf5');
+  }
+  if (p > 0.3) {
+    const b = Math.min(1, (p - 0.3) / 0.5);
+    for (let i = 0; i < 12; i++) {
+      const a = i * 0.9 + 0.3;
+      px(cx, tx + Math.cos(a) * (8 + b * 26), ty + Math.sin(a) * (6 + b * 20), 2, 2, i % 2 ? '#ffffff' : '#9fe0ff');
+    }
+  }
+}
+
+/** Ultimate: a huge scythe sweep, then a frost shockwave across the whole stage. */
+function drawScytheUltimate(cx: CanvasRenderingContext2D, tx: number, ty: number, p: number): void {
+  cx.globalAlpha = fadeOut(p, 0.85) * 0.4;
+  px(cx, 0, 0, 240, 120, '#0a2238');
+  cx.globalAlpha = 1;
+  drawScytheArc(cx, tx, ty, Math.min(1, p * 1.4), 2);
+  if (p > 0.35) {
+    const b = Math.min(1, (p - 0.35) / 0.5);
+    cx.globalAlpha = fadeOut(p, 0.8);
+    for (let x = 0; x < 240; x += 6) {
+      const h = Math.round(4 + ((x * 13) % 22) * b);
+      px(cx, x, GROUND_Y - h, 3, h, x % 12 ? '#9fe0ff' : '#ffffff');
+    }
+    px(cx, 0, GROUND_Y, 240, 2, '#d9f5ff');
+  }
+  if (p > 0.4 && p < 0.7) {
+    cx.globalAlpha = 0.5 * (1 - Math.abs(p - 0.55) / 0.15);
+    px(cx, tx - 50, ty - 50, 100, 100, '#e8fbff');
   }
 }

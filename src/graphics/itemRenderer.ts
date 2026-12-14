@@ -23,6 +23,8 @@ export function drawItemIcon16(canvasEl: HTMLCanvasElement | null, itemId: strin
     } else if (itemId === 'head_hood') {
       px(c, 3, 4, '#7ea890', 10, 8); px(c, 5, 4, '#accbb9', 6, 3);
       px(c, 3, 10, '#efe6d8', 10, 2);
+    } else if (itemId === 'head_frostantler') {
+      px(c, 3, 9, '#b9e3f5', 10, 3); px(c, 3, 3, '#6d5a4f', 2, 6); px(c, 11, 3, '#6d5a4f', 2, 6); px(c, 7, 7, '#cf4b4b', 2, 2);
     } else if (itemId === 'head_elfcap') {
       px(c, 3, 4, '#3f7a4b', 10, 8); px(c, 5, 4, '#5f9a6e', 6, 3);
       px(c, 3, 10, '#2f5d39', 10, 2); px(c, 11, 2, '#e8dfd0', 2, 4);
@@ -35,7 +37,9 @@ export function drawItemIcon16(canvasEl: HTMLCanvasElement | null, itemId: strin
       px(c, 12, 3, '#dfb96e', 2, 6); px(c, 6, 7, '#7ea890', 4, 2);
     }
   } else if (it.slot === 'weapon') {
-    if (itemId === 'wpn_bow') {
+    if (itemId === 'wpn_scythe') {
+      px(c, 8, 4, '#4a5663', 2, 11); px(c, 2, 2, '#9fdcf2', 10, 2); px(c, 1, 3, '#d5f3fc', 3, 2); px(c, 2, 5, '#73ccf5', 2, 1);
+    } else if (itemId === 'wpn_bow') {
       px(c, 9, 1, '#b2302f', 3, 3); px(c, 8, 4, '#b2302f', 3, 8); px(c, 9, 12, '#2f6b3f', 3, 3);
       px(c, 6, 2, '#efe6d8', 1, 12); px(c, 3, 8, '#dfb96e', 5, 1);
     } else if (itemId === 'wpn_sword') {
@@ -71,6 +75,8 @@ export function drawItemIcon16(canvasEl: HTMLCanvasElement | null, itemId: strin
           ? '#7ea890'
           : itemId === 'outfit_archer'
             ? '#4f8a5c'
+          : itemId === 'outfit_reaper'
+            ? '#a8293a'
           : itemId === 'outfit_apron'
             ? '#e8dfd0'
             : itemId === 'outfit_yukata'

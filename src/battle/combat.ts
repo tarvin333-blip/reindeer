@@ -159,7 +159,7 @@ export async function runPlayerAction(): Promise<void> {
   }
   const pWrap = document.getElementById('bPlayerWrap');
   const bWrap = document.getElementById('bBossWrap');
-  const liveCritChance = Math.min(92, battle.playerCrit + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
+  const liveCritChance = Math.min(92, battle.playerCrit + (save.classId === 'scythe' && (battle.bossChillTimer > 0 || battle.bossFrozen) ? 15 : 0) + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
 
   let anyCrit = false;
   let triggeredEnrageThisTurn = false;
@@ -176,7 +176,8 @@ export async function runPlayerAction(): Promise<void> {
     // Apply Enemy Defense (strong zone/boss armor + 28% extra toughness during Final 30% Enrage!)
     const baseDefPct = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
     const enrageDefPct = battle.bossEnraged ? 0.28 : 0;
-    const finalDmg = Math.max(8, Math.round(critApplied * (1 - baseDefPct) * (1 - enrageDefPct)));
+    const coldBoost = (battle.bossChillTimer > 0 || battle.bossFrozen) ? 1 + passiveValue('shatter') / 100 : 1;
+    const finalDmg = Math.max(8, Math.round(critApplied * coldBoost * (1 - baseDefPct) * (1 - enrageDefPct)));
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
@@ -269,6 +270,12 @@ export async function runPlayerAction(): Promise<void> {
     if (battle.bossHp <= 0 || triggeredEnrageThisTurn) break;
   }
 
+  const siphon = passiveValue('siphon');
+  if (siphon > 0 && baseTotal > 0) {
+    const sh = Math.max(1, Math.round(baseTotal * siphon / 100));
+    battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + sh);
+    spawnFloat(`♥ +${sh}`, false, 'dmg-heal');
+  }
   if (volleyBonus && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
     const extra = applyAutoSkillDamage(baseTotal * 0.5);
     spawnCombatVfx('boss', 'skill_arrow', 900);
@@ -538,7 +545,20 @@ export async function useClassSkill(): Promise<void> {
     }
   }
 
-  if (c === 'archer') {
+  if (c === 'scythe') {
+    const reapDmg = Math.round(battle.playerAtk * 2 + battle.playerMag * 2);
+    battle.turnDmg += reapDmg;
+    battle.bossFrozen = true;
+    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 3.5);
+    battle.bossChillTimer = Math.max(battle.bossChillTimer, 5);
+    const heal = Math.round(battle.playerMaxHp * 0.1);
+    battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
+    spawnCombatVfx('boss', 'scythe_skill', 2300);
+    spawnFloat(`❄ FREEZE 3.5s • +${reapDmg}`, true, 'dmg-heavy');
+    setTimeout(() => spawnFloat(`♥ +${heal}`, false, 'dmg-heal'), 260);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#83a8c2', '#567a94', `❄ +${reapDmg}`, 800, 0);
+    showToast(`❄️ Winter Harvest! +${reapDmg} damage • boss frozen 3.5s • reaped ${heal} HP!`);
+  } else if (c === 'archer') {
     const rainDmg = Math.round(battle.playerAtk * 3);
     battle.turnDmg += rainDmg;
     battle.turnCritBonus += 100;

@@ -1,5 +1,5 @@
 export type RaceId = 'reindeer_m' | 'reindeer_f';
-export type ClassId = 'striker' | 'vanguard' | 'frost' | 'cleric' | 'archer';
+export type ClassId = 'striker' | 'vanguard' | 'frost' | 'cleric' | 'archer' | 'scythe';
 
 export interface HairStyleOption {
   id: string;
@@ -189,6 +189,28 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     atkColor: 'emerald',
     atkNeed: 4,
     atkStyle: 'PRECISION'
+  },
+  scythe: {
+    id: 'scythe',
+    raceId: 'reindeer_f',
+    genderLabel: 'Female',
+    en: 'FROST SCYTHE',
+    th: 'Winter Reaper',
+    tag: 'ATK / CTRL',
+    bars: { hp: 4, atk: 8, def: 3, mag: 6 },
+    baseCrit: 18,
+    critMult: 1.8,
+    baseSpd: 13,
+    activeName: 'Winter Harvest',
+    activeDesc: 'A giant ice-scythe sweep: 2x ATK + 2x MAG damage, freezes the boss for 3.5s and reaps 10% of your max HP back as healing',
+    passiveDesc: 'Chilled or frozen enemies are easier to crit (+15% CRIT chance against them)',
+    starter: { head: 'head_frostantler', outfit: 'outfit_reaper', weapon: 'wpn_scythe' },
+    comboBonus: 0.07,
+    dmgReduce: 0.03,
+    chargeMult: 1.15,
+    atkColor: 'frost',
+    atkNeed: 4,
+    atkStyle: 'REAPING'
   }
 };
 

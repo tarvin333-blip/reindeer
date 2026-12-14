@@ -246,6 +246,11 @@ export const CLASS_UNLOCKS: Record<string, { label: string; need: number; progre
     label: 'Hold 10,000 coins at once',
     need: 10000,
     progress: () => save.peakCoins || 0
+  },
+  scythe: {
+    label: 'Upgrade Cabin + Forge + Tavern to a combined level of 20 (max 24)',
+    need: 20,
+    progress: () => (save.facilities?.cabin || 1) + (save.facilities?.forge || 0) + (save.facilities?.tavern || 0)
   }
 };
 

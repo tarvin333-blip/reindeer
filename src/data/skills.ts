@@ -3,7 +3,7 @@ import { save } from '../state/saveStore';
 
 export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
 export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill';
-export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley';
+export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon';
 
 export interface SkillDef {
   id: string;
@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_slash' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow';
+  vfx?: 'skill_slash' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -50,6 +50,14 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'fr_bite', kind: 'passive', name: 'Frost Bloom', icon: '❄️', pkind: 'drop', pcolor: 'frost', perLvStat: 10, desc: 'BLUE blocks drop {v}% more often.' },
     { id: 'fr_flow', kind: 'passive', name: 'Cold Snap', icon: '❄️', pkind: 'coldsnap', perLvStat: 12, desc: 'Your strike has a {v}% chance to chill the enemy.' },
     { id: 'fr_focus', kind: 'passive', name: 'Permafrost', icon: '❄️', pkind: 'longfreeze', perLvStat: 15, desc: 'Freeze and chill last {v}% longer.' }
+  ],
+  scythe: [
+    { id: 'sc_reap', kind: 'active', name: 'Reaping Arc', icon: '❄️', color: 'frost', need: 5, effect: 'heavy', base: 1.7, perLv: 0.55, vfx: 'skill_scythe', desc: 'Every 5 BLUE blocks: a crescent of ice for {v}% ATK damage.' },
+    { id: 'sc_rime', kind: 'active', name: 'Rime Chain', icon: '❄️', color: 'crimson', need: 7, effect: 'chill', base: 1.0, perLv: 0.3, vfx: 'skill_ice', desc: 'Every 7 RED blocks: chains of rime for {v}% ATK damage that chill the enemy.' },
+    { id: 'sc_grave', kind: 'active', name: 'Grave Chill', icon: '❄️', color: 'gold', need: 9, effect: 'freeze', base: 2, perLv: 0.5, vfx: 'skill_freeze', desc: 'Every 9 GOLD blocks: freeze the enemy for {v}s.' },
+    { id: 'sc_garden', kind: 'passive', name: 'Rime Garden', icon: '❄️', pkind: 'drop', pcolor: 'frost', perLvStat: 10, desc: 'BLUE blocks drop {v}% more often.' },
+    { id: 'sc_shatter', kind: 'passive', name: 'Shatter', icon: '💥', pkind: 'shatter', perLvStat: 8, desc: 'Your strikes deal {v}% more damage to chilled or frozen enemies.' },
+    { id: 'sc_soul', kind: 'passive', name: 'Soul Harvest', icon: '✨', pkind: 'siphon', perLvStat: 2, desc: 'Each strike heals you for {v}% of the damage it deals.' }
   ],
   archer: [
     { id: 'ar_pierce', kind: 'active', name: 'Piercing Shot', icon: '🏹', color: 'emerald', need: 5, effect: 'heavy', base: 1.6, perLv: 0.55, vfx: 'skill_arrow', desc: 'Every 5 GREEN blocks: an armor-piercing arrow for {v}% ATK damage.' },
