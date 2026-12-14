@@ -65,3 +65,6 @@ npm run build        # Production build (dist/)
 - Confirm Firebase Realtime Database Rules are published in Firebase Console (`reindeer-7a802`) for `/pvp_profiles`.
 - Potential online expansions: Firebase Anonymous Auth + stricter rules, Cloud Save sync, or Co-op World Boss raid.
 - Optional UI polish: enemy unit damage/heal numbers or additional village NPC events.
+
+- **Patch number:** `src/version.ts` `PATCH` is shown bottom-right in-game with the git hash. Bump `PATCH` on every merge to `main`.
+- **Death art:** `public/assets/death_hands.png` (bloody hands on a ledge) is the YOU DIED background, 18+ mode only (`.death-overlay.has-art`).

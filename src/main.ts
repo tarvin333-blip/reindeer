@@ -1,3 +1,4 @@
+import { showPatchLabel } from './version';
 import '@fontsource/jersey-15/latin-400.css';
 import '@fontsource/press-start-2p/latin-400.css';
 import './styles/theme.css';
@@ -264,6 +265,7 @@ function bootstrap(): void {
   loadSave();
   drawStageBg();
   initPixelIcons();
+  showPatchLabel();
   initExploreInputs();
   initCampInputs();
   initCampDrawerBridge();

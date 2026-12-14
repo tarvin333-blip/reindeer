@@ -3421,3 +3421,20 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
   border: 1px solid var(--ink);
 }
 .slot-lock { position: absolute; left: -3px; top: -3px; font-size: 12px; }
+
+/* ===== PATCH LABEL (bottom-right) ===== */
+#patchLabel {
+  position: fixed; right: 6px; bottom: 4px; z-index: 99999;
+  font-family: 'Jersey 15', monospace; font-size: 13px; letter-spacing: 1px;
+  color: rgba(255,255,255,0.7); text-shadow: 1px 1px 0 rgba(0,0,0,0.8);
+  pointer-events: none;
+}
+/* Death scene art (18+ only; falls back to plain black) */
+.death-overlay.has-art {
+  background: #000 url('/reindeer/assets/death_hands.png') center 18% / cover no-repeat;
+}
+.death-overlay.has-art::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.15), rgba(0,0,0,0.85) 70%);
+}
+.death-overlay.has-art .death-inner { position: relative; margin-top: 40%; }

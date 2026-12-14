@@ -1131,6 +1131,7 @@ function playDeathScene(): void {
       : `XP  -${xpLost}\nYour coins and loot are safe.`;
   }
   ov.classList.remove('fade', 'show-title', 'show-sub', 'show-loss', 'show-btn');
+  ov.classList.toggle('has-art', isAdultMode());
   ov.classList.add('open');
   void ov.offsetWidth; // restart transitions
   ov.classList.add('fade');
