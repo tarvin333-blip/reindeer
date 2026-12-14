@@ -3302,3 +3302,50 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .cs-car-slide[data-cid="vanguard"] { --fit-s: 1;     --fit-y: 0%; }
 .cs-car-slide[data-cid="frost"]    { --fit-s: 0.912; --fit-y: -5%; }
 .cs-car-slide[data-cid="cleric"]   { --fit-s: 0.981; --fit-y: -2.7%; }
+
+
+/* ===== DEATH SCENE: slow fade to black, then penalty report ===== */
+.death-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 140;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  opacity: 0;
+  text-align: center;
+  padding: 24px;
+}
+.death-overlay.open { display: flex; }
+.death-overlay.fade { opacity: 1; transition: opacity 2.4s ease-in; }
+.death-inner > * { opacity: 0; transition: opacity 0.9s ease-out; }
+.death-overlay.show-title .death-title { opacity: 1; }
+.death-overlay.show-sub .death-sub { opacity: 1; }
+.death-overlay.show-loss .death-loss { opacity: 1; }
+.death-overlay.show-btn .death-btn { opacity: 1; }
+.death-title {
+  font-size: 30px;
+  letter-spacing: 3px;
+  color: #b3192b;
+  text-shadow: 3px 3px 0 #3a0a12;
+  margin-bottom: 14px;
+}
+.death-sub {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #b9a9c4;
+  margin-bottom: 14px;
+}
+.death-loss {
+  font-family: 'Pixelify Sans', 'Press Start 2P', monospace;
+  font-size: 12px;
+  line-height: 1.9;
+  color: #e6c67e;
+  margin-bottom: 16px;
+  white-space: pre-line;
+}
+.death-btn { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  .death-overlay.fade { transition: none; }
+}

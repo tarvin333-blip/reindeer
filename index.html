@@ -464,6 +464,15 @@
       </div>
     </div>
 
+    <div id="deathOverlay" class="death-overlay" aria-live="polite">
+      <div class="death-inner">
+        <div id="deathTitle" class="death-title px-font">YOU DIED</div>
+        <div id="deathSub" class="death-sub">The cold took you...<br>You wake up by the village campfire.</div>
+        <div id="deathLoss" class="death-loss"></div>
+        <button id="deathBtn" class="px-btn btn-berry death-btn" onclick="deathWakeUp()">WAKE UP IN VILLAGE</button>
+      </div>
+    </div>
+
     <div id="flyFxLayer"></div>
     <canvas id="splatterCanvas" class="px" width="144" height="260"></canvas>
     <div id="cutinOverlay">

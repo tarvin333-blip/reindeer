@@ -1017,9 +1017,56 @@ function buildLoseCoachTip(): string {
   return `<div class="lose-coach-tip"><b>💡 คำแนะนำเตรียมตัวในแคมป์:</b><br>${tips.slice(0, 2).join('<br>')}</div>`;
 }
 
+/**
+ * Death penalty (PvE only): lose 25% of current-level XP progress (never de-levels)
+ * and 15% of carried coins. Stages 1-3 are halved so new players are not crushed.
+ */
+function applyDeathPenalty(): { xpLost: number; coinsLost: number } {
+  const soft = battle.stageId <= 3 ? 0.5 : 1;
+  const xpLost = Math.floor(save.xp * 0.25 * soft);
+  const coinsLost = Math.floor(save.coins * 0.15 * soft);
+  save.xp = Math.max(0, save.xp - xpLost);
+  save.coins = Math.max(0, save.coins - coinsLost);
+  save.currentHp = null; // wake up fully healed
+  persistSave();
+  return { xpLost, coinsLost };
+}
+
+function playDeathScene(): void {
+  const ov = document.getElementById('deathOverlay');
+  if (!ov) return;
+  const { xpLost, coinsLost } = applyDeathPenalty();
+  const lossEl = document.getElementById('deathLoss');
+  if (lossEl) {
+    lossEl.textContent = xpLost + coinsLost === 0
+      ? 'Mercy of the winter: nothing was lost.'
+      : `XP  -${xpLost}\nCOINS  -${coinsLost}`;
+  }
+  ov.classList.remove('fade', 'show-title', 'show-sub', 'show-loss', 'show-btn');
+  ov.classList.add('open');
+  void ov.offsetWidth; // restart transitions
+  ov.classList.add('fade');
+  window.setTimeout(() => ov.classList.add('show-title'), 2500);
+  window.setTimeout(() => ov.classList.add('show-sub'), 3500);
+  window.setTimeout(() => ov.classList.add('show-loss'), 4600);
+  window.setTimeout(() => ov.classList.add('show-btn'), 5400);
+}
+
+export function deathWakeUp(): void {
+  document.getElementById('deathOverlay')?.classList.remove('open', 'fade', 'show-title', 'show-sub', 'show-loss', 'show-btn');
+  battle.pvpOpponent = null;
+  battle.pvpStageObj = null;
+  showScreen('lobbyScreen');
+}
+
 export function handleLose(reason: string): void {
   battle.active = false;
   SFX.lose();
+  if (!battle.pvpOpponent) {
+    playBgm('intro', { crossfade: true });
+    playDeathScene();
+    return;
+  }
   playBgm('intro', { crossfade: true });
   const loseReason = document.getElementById('loseReason');
   if (battle.pvpOpponent) {

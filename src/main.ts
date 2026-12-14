@@ -5,6 +5,7 @@ import {
   dismissBattleTutorial,
   initBattleInputs,
   loseRestart,
+  deathWakeUp,
   nextBattleTutorialStep,
   openBattleTutorial,
   pickPerk,
@@ -183,6 +184,7 @@ Object.assign(window, {
   retreatToLobby,
   pickPerk,
   winGoLobby,
+  deathWakeUp,
   winNext,
   loseRestart
 });
