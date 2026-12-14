@@ -1,0 +1,58 @@
+# CLAUDE.md — Project Handoff & Engineering Guide
+
+> **Repo:** `tarvin333-blip/reindeer`
+> **Live URL:** https://tarvin333-blip.github.io/reindeer/ (auto-deployed via `.github/workflows/deploy.yml` on every push to `main`)
+> **Stack:** Vite 6 + TypeScript + Vanilla HTML/CSS + HTML5 Pixel-Art Canvas (zero framework overhead)
+
+---
+
+## 1. User Preferences & Working Rules (IMPORTANT)
+- **Language:** Always respond to the user in **Thai** (friendly, concise, practical).
+- **Honest Pushback:** The user explicitly requested NOT to blindly agree with everything — if an idea hurts pacing, performance, or UX, push back honestly and propose a better alternative before implementing.
+- **Always Verify & Deploy:** After code changes, always run `npx tsc --noEmit && npm run build`, commit, and `git push origin main` so GitHub Pages updates automatically.
+- **No Secrets in Git:** Never commit API keys (e.g. PixelLab keys) into the repo.
+- **Respect Locked Design Decisions:**
+  - **No block rotation:** Replaced with rhythmic 2-block left/right auto-swap (`tickPairAutoSwap` in `src/battle/physics.ts`). Do NOT re-add rotation.
+  - **18+ / SFW Mode:** Pre-game gate (`#ageGateModal`) + toggle buttons (`#titleAdultBtn`, `#lobbyAdultBtn`) stored in `localStorage` via `isAdultMode()`. When OFF (SFW), hide Armor-Break cut-ins, clamp hero sprite `abStage` to `0`, and disable blood splatters & flying skull/bone/meat debris.
+
+---
+
+## 2. Project Architecture (`src/`)
+- `index.html` — All screens (`titleScreen`, `charCreateScreen`, `classSelectScreen`, `lobbyScreen`, `worldMapScreen`, `pvpScreen`, `battleScreen`), modals (`#guidedTutModal`, `#ageGateModal`, `#winModal`, `#loseModal`, `#visitorModal`), and `#loadingScreen`.
+- `src/main.ts` — App bootstrap, `requestAnimationFrame` loop, `window` bindings for inline `onclick` handlers, and `startTutorialLayerWatcher()`.
+- `src/styles/theme.css` — Cozy pastel pixel-art styling, z-index layer arbitration (`body.guided-open`, `body.overlay-modal-open`), `.cs-car-slide` portrait visual normalization.
+- `src/state/saveStore.ts` — `SaveState`, `localStorage` persistence (`xmas_merge_rpg_cozy_v4`), `isAdultMode()` / `setAdultMode()`, `getPlayerStats()`, persistent `currentHp` across World Map stages.
+- `src/audio/sfx.ts` — WebAudio synthesized SFX + `preloadSfxPack()` + MP3 BGM playback (`bgm_intro.mp3`, `bgm_story.mp3`, `bgm_town.mp3`, `bgm_victory.mp3`, `battle_1.mp3`, `boss_1.mp3`, `boss_2.mp3`, `magic_1.mp3`).
+- `src/battle/`:
+  - `physics.ts` — 6×8 puzzle grid, 2-block pair rhythmic swap (`PAIR_SWAP_INTERVAL = 0.9`), gravity, 2×2+ Power Block fusion, Crash Orb & Star Bomb detonation, `spawnGoreDebrisBurst` trigger on shatter.
+  - `combat.ts` — Real-time ATB combat, Armor-Break cut-in gating (`isAdultMode()`), class ultimates (`striker_skill`, `vanguard_skill`, `frost_skill`, `cleric_skill`).
+  - `battleController.ts` — `preloadAndLaunchBattle` (preloads & decodes assets + SFX + `GORE_SPRITE_PATHS` + `bgm_intro.mp3`), ~3s `READY...` -> `FIGHT!!` intro, battle tutorial coach, `handleWin`, `handleLose` (plays `bgm_intro.mp3` + shows `YOU LOSE` recovery tips).
+- `src/graphics/`:
+  - `assetLoader.ts` — `preloadSprite` with `img.decode()` to prevent mid-fight decode stutter.
+  - `combatVfx.ts` — Full-stage `240×120` pixel-art VFX on `#stageVfxCanvas` (Frost rising ice crystal wave, Cleric rising emerald beams + unfurling pixel angel wings + `+` crosses, Striker dash flurry, Vanguard hammer slam).
+  - `splatterFx.ts` — Viscous pixel blood splatters (`spawnPixelSplatter`, `spawnStageSplatter`) + flying/spinning/camera-zooming debris (`spawnGoreDebrisBurst` using `public/assets/gore/{skull,bone,meat_1,meat_2,meat_3}.png`), all gated by `isAdultMode()`.
+  - `heroRenderer.ts`, `bossAndUnitRenderer.ts`, `gridTileRenderer.ts`, `minionSprites.ts`, `panoramaIntro.ts`, `pixelPrimitives.ts`.
+- `src/camp/campScene.ts` — Interactive 240×320 Camp Village canvas, throttled to ~30fps, paused when drawers/modals cover it, offscreen-cached 24×24 hero/visitor sprites, strolling NPCs with `!` quest events.
+- `src/ui/`:
+  - `loadingScreen.ts` — Minimal preload screen with Thai gameplay tips (`LOADING_TIPS`) and 4 running/jumping pixel reindeer.
+  - `tutorialSpotlight.ts` — Uses 4 lightweight `.tut-shade-strip` divs (never `9999px` box-shadow) + `startTutorialLayerWatcher()` for strict z-index arbitration.
+  - `guidedTutorial.ts`, `lobbyScreen.ts`, `charCreateScreen.ts`, `prologueScreen.ts`, `pvpScreen.ts`, `screenManager.ts`, `titleScreen.ts`.
+- `src/online/pvpService.ts` & `pvpTypes.ts` — Connected automatically to the main Firebase Realtime Database (`https://reindeer-7a802-default-rtdb.asia-southeast1.firebasedatabase.app`) via REST API (`/pvp_profiles.json`).
+- `public/assets/icon.png`, `icon-192.png`, `favicon.ico` — Cute transparent-background pixel reindeer game icon.
+
+---
+
+## 3. Useful Commands
+```bash
+npm install
+npm run dev          # Local Vite dev server
+npx tsc --noEmit     # TypeScript check
+npm run build        # Production build (dist/)
+```
+
+---
+
+## 4. Suggested Next Ideas / Pending Items
+- Confirm Firebase Realtime Database Rules are published in Firebase Console (`reindeer-7a802`) for `/pvp_profiles`.
+- Potential online expansions: Firebase Anonymous Auth + stricter rules, Cloud Save sync, or Co-op World Boss raid.
+- Optional UI polish: enemy unit damage/heal numbers or additional village NPC events.
