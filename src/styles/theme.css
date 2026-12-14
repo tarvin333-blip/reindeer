@@ -3446,3 +3446,13 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .death-hero { position: absolute; left: 50%; top: 4%; transform: translateX(-50%); height: 52%; width: auto; z-index: 1; opacity: 0; transition: opacity 2.4s ease-in 1s; image-rendering: auto; }
 .death-overlay.fade .death-hero { opacity: 1; }
 .death-overlay.has-art .death-inner { z-index: 2; }
+
+/* 6-class roster: one tidy row */
+.cs-strip-4 { grid-template-columns: repeat(6, 1fr) !important; gap: 3px !important; }
+.cs-strip-4 .class-card { padding: 3px 1px !important; gap: 1px !important; min-width: 0; }
+.cs-strip-4 .class-card-top { font-size: 5.5px !important; padding: 3px 1px; letter-spacing: -0.2px; }
+.cs-strip-4 .class-card-tag { font-size: 10px !important; padding: 2px 1px; }
+.cs-strip-4 .class-card-art canvas { width: 40px; height: 40px; }
+.class-card.locked .class-card-art canvas { filter: brightness(0) drop-shadow(0 0 2px rgba(150,120,200,0.6)); }
+.class-card.locked .class-card-tag { color: var(--ink-muted); }
+.class-card.locked { background-color: #3e3550; }
