@@ -900,6 +900,42 @@ function minionSprite(type: MinionType): HTMLCanvasElement {
   return c;
 }
 
+// ───────── animation helpers (ease, squash & stretch, eased turn-around) ─────────
+interface MonAnim { faceS: number; lx: number; ly: number; moving: number; chaseT: number; wasChasing: boolean }
+const monAnim = new WeakMap<object, MonAnim>();
+const heroAnim = { faceS: 1, moving: 0, lastStep: 0 };
+const dust: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
+
+/** Eased flip: the sprite squeezes thin and opens up the other way instead of snapping. */
+function easeToward(cur: number, target: number, dt: number): number {
+  return cur + (target - cur) * Math.min(1, dt * 16);
+}
+
+/**
+ * One hop of a walk cycle. `moving` 0..1 blends idle breathing into the hop.
+ * sin arc = natural ease (slow at the top, fast at contact); squash on landing,
+ * stretch while rising/falling, width = 1/height to keep the volume.
+ */
+function hopPose(phase: number, moving: number, height: number, tSec: number, seed: number): { lift: number; sx: number; sy: number; air: number } {
+  const p = phase % 1;
+  const s = Math.sin(p * Math.PI);
+  const contact = Math.pow(1 - s, 5);
+  const hopSy = 1 - 0.14 * contact + 0.07 * s * (1 - s) * 4 * 0.5;
+  const breathe = 1 + 0.03 * Math.sin(tSec * 2.4 + seed);
+  const sy = breathe + (hopSy - breathe) * moving;
+  return { lift: Math.round(s * height * moving), sx: 1 / sy, sy, air: s * moving };
+}
+
+function drawSquash(c: CanvasRenderingContext2D, sp: CanvasImageSource, x: number, footY: number, w: number, sx: number, sy: number, faceS: number, lean: number): void {
+  c.save();
+  c.translate(x, footY);
+  if (lean) c.rotate(lean);
+  const fx = Math.abs(faceS) < 0.12 ? (faceS < 0 ? -0.12 : 0.12) : faceS;
+  c.scale(fx * sx, sy);
+  c.drawImage(sp, -w / 2, -w, w, w);
+  c.restore();
+}
+
 function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
   c.font = '11px "Jersey 15", monospace';
   c.textAlign = 'center';
@@ -973,38 +1009,70 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     } });
   }
   for (const m of st.monsters) {
+    const a = monAnim.get(m) ?? { faceS: m.face > 0 ? -1 : 1, lx: m.x, ly: m.y, moving: 0, chaseT: -9, wasChasing: false };
+    monAnim.set(m, a);
+    const moved = Math.hypot(m.x - a.lx, m.y - a.ly) > 0.05;
+    a.lx = m.x; a.ly = m.y;
+    a.moving += ((moved ? 1 : 0) - a.moving) * Math.min(1, dt * 10); // ease in/out of the hop
+    if (m.chasing && !a.wasChasing) a.chaseT = tSec;
+    a.wasChasing = m.chasing;
+    a.faceS = easeToward(a.faceS, m.face > 0 ? -1 : 1, dt); // sprites face LEFT
     q.push({ y: m.y, draw: () => {
       const sp = m.boss ? bossSprite(st.zone) : minionSprite(m.type);
       const sc = m.boss ? 2.1 : m.elite ? 1.35 : 1;
       const w = 24 * sc;
       const x = Math.round(m.x - camX);
-      const y = Math.round(m.y - camY);
-      const bob = Math.round(Math.sin(tSec * (m.chasing ? 10 : 3) + m.id) * 1);
+      const footY = Math.round(m.y - camY) + 6;
+      const rate = m.chasing ? 3.4 : 2.2;
+      const pose = hopPose(tSec * rate + m.id * 0.37, a.moving, m.boss ? 0 : (m.chasing ? 4 : 2.5), tSec, m.id);
+      const sh = 1 - pose.air * 0.35;
       c.fillStyle = m.elite || m.boss ? 'rgba(224,80,58,0.45)' : 'rgba(54,45,66,0.32)';
-      c.fillRect(x - Math.round(w / 3), y + 1, Math.round((w * 2) / 3), 3);
-      c.save();
-      c.translate(x, y - Math.round(w) + 6 + bob);
-      // sprites face LEFT; flip when the hero is to the right
-      if (m.face > 0) { c.scale(-1, 1); c.drawImage(sp, -w / 2, 0, w, w); }
-      else c.drawImage(sp, -w / 2, 0, w, w);
-      c.restore();
-      if (m.chasing) drawText(c, '!', x, y - Math.round(w) - 1, '#e0503a');
-      if (m.boss) drawText(c, '💀 BOSS', x, y - Math.round(w) - 1, '#ff7a86');
-      else if (m.elite) drawText(c, 'ELITE', x, y - Math.round(w) - 1 - (m.chasing ? 9 : 0), '#f6c94a');
+      const shw = Math.round(((w * 2) / 3) * sh);
+      c.fillRect(x - Math.round(shw / 2), footY - 5, shw, 3);
+      const lean = a.moving * (m.chasing ? 0.12 : 0.05) * (m.face > 0 ? 1 : -1);
+      drawSquash(c, sp, x, footY - pose.lift, w, pose.sx, pose.sy, a.faceS, lean);
+      const top = footY - Math.round(w) - 7 - pose.lift;
+      if (m.chasing) {
+        // "!" pops in big and settles (exaggeration + ease-out)
+        const k = Math.min(1, (tSec - a.chaseT) / 0.35);
+        const pop = Math.round((1 - k) * (1 - k) * 7 + Math.sin(tSec * 12) * 0.6);
+        drawText(c, '!', x, top - pop, '#e0503a');
+      }
+      if (m.boss) drawText(c, '💀 BOSS', x, top, '#ff7a86');
+      else if (m.elite) drawText(c, 'ELITE', x, top - (m.chasing ? 9 : 0), '#f6c94a');
     } });
   }
   q.push({ y: st.hy, draw: () => {
     const sig = `${save.raceId}|${save.classId}|${save.hairColor}|${save.hairStyle}|${save.trimColor}|${save.equipped.head}|${save.equipped.outfit}|${save.equipped.weapon}`;
     if (sig !== heroSig) { heroSig = sig; drawHero24(heroA, { abStage: 0, bob: false }); drawHero24(heroB, { abStage: 0, bob: true }); }
-    const sp = (st.walking ? Math.floor(tSec * 9) % 2 === 1 : Math.floor(tSec * 2.2) % 2 === 1) ? heroB : heroA;
+    heroAnim.moving += ((st.walking ? 1 : 0) - heroAnim.moving) * Math.min(1, dt * 12);
+    heroAnim.faceS = easeToward(heroAnim.faceS, st.face < 0 ? -1 : 1, dt);
+    const ph = tSec * 4.5;
+    const pose = hopPose(ph, heroAnim.moving, 3, tSec, 0);
+    const step = Math.floor(ph);
+    if (st.walking && step !== heroAnim.lastStep) { // footfall: kick up dust behind the hero
+      for (let i = 0; i < 2; i++) dust.push({ x: st.hx - st.face * (3 + i * 2), y: st.hy + 9, vx: -st.face * (8 + Math.random() * 10), vy: -(4 + Math.random() * 6), t: 0 });
+    }
+    heroAnim.lastStep = step;
+    const sp = st.walking ? ((ph % 1) < 0.5 ? heroA : heroB) : (Math.floor(tSec * 2.2) % 2 === 1 ? heroB : heroA);
     const x = Math.round(st.hx - camX);
-    const y = Math.round(st.hy - camY) - 14;
-    c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(x - 6, y + 21, 12, 3);
-    c.save();
-    c.translate(x, y);
-    if (st.face < 0) { c.scale(-1, 1); c.drawImage(sp, -12, 0, 24, 24); } else c.drawImage(sp, -12, 0, 24, 24);
-    c.restore();
+    const footY = Math.round(st.hy - camY) + 10;
+    const shw = Math.round(12 * (1 - pose.air * 0.4));
+    c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(x - Math.round(shw / 2), footY - 3, shw, 3);
+    drawSquash(c, sp, x, footY - pose.lift, 24, pose.sx, pose.sy, heroAnim.faceS, heroAnim.moving * 0.07 * st.face);
   } });
+  // dust puffs (ground layer details)
+  for (let i = dust.length - 1; i >= 0; i--) {
+    const d = dust[i];
+    d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 30 * dt; d.vx *= 0.9;
+    if (d.t > 0.45) { dust.splice(i, 1); continue; }
+    q.push({ y: d.y - 12, draw: () => {
+      const k = d.t / 0.45;
+      const sz = k < 0.3 ? 2 : k < 0.7 ? 3 : 2;
+      c.fillStyle = `rgba(255,250,240,${(0.75 * (1 - k)).toFixed(2)})`;
+      c.fillRect(Math.round(d.x - camX - sz / 2), Math.round(d.y - camY - sz / 2), sz, sz);
+    } });
+  }
   q.sort((a, b) => a.y - b.y).forEach(o => o.draw());
 
   // fog of war

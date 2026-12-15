@@ -4,8 +4,10 @@
  * no audio files to ship. Each zone gets its own scale, tempo, instruments and a layer
  * of ambient sound (birds, wind, ice, creaking wood, water drips, lava...).
  *
- * Optional: drop `public/audio/explore_zoneN.mp3` (N = 1..5) and it is used instead of
- * the synthesised music (ambience layers still play on top).
+ * Recorded layers (made with PixelLab /v2/music + /v2/sound-effects): when
+ * `public/audio/explore_zoneN.mp3` exists it replaces the synth music and loops seamlessly
+ * between LOOP_POINTS[N] (the intro plays once); `public/audio/amb_zoneN.mp3` replaces the
+ * synth ambience. Either missing -> the synthesised layer keeps playing.
  */
 import { save } from '../state/saveStore';
 import { ensureAudio, getAudioContext, stopBgm } from './sfx';
@@ -69,8 +71,32 @@ interface Running {
   nextStepAt: number;
   step: number;
   nextEv: number[];
-  fileAudio: HTMLAudioElement | null;
+  fileMusic: boolean;
+  fileAmb: boolean;
   an: AnalyserNode;
+}
+
+/** Seamless loop points (seconds) of each zone's music file: [loopStart, loopEnd]. */
+const LOOP_POINTS: Record<number, [number, number]> = {
+  1: [56.4245, 138.5949],
+  2: [56.1691, 146.5903],
+  3: [52.8022, 140.8009],
+  4: [44.6055, 126.933],
+  5: [49.8532, 113.1479]
+};
+
+const decoded = new Map<string, Promise<AudioBuffer | null>>();
+function loadBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
+  let p = decoded.get(url);
+  if (!p) {
+    p = fetch(url).then(async res => {
+      const ct = res.headers.get('content-type') || '';
+      if (!res.ok || !ct.includes('audio')) return null;
+      return await ctx.decodeAudioData(await res.arrayBuffer());
+    }).catch(() => null);
+    decoded.set(url, p);
+  }
+  return p;
 }
 let run: Running | null = null;
 let noiseWhite: AudioBuffer | null = null;
@@ -389,18 +415,33 @@ function ambientEvents(r: Running): void {
 }
 
 // ───────────────────────── lifecycle ─────────────────────────
-function fileMusic(zone: number, r: Running): void {
-  const url = `${import.meta.env.BASE_URL}audio/explore_zone${zone}.mp3`;
-  fetch(url, { method: 'HEAD' }).then(res => {
-    const ct = res.headers.get('content-type') || '';
-    if (!res.ok || !ct.includes('audio') || run !== r) return;
-    const a = new Audio(url);
-    a.loop = true;
-    a.volume = 0.3;
-    r.fileAudio = a;
-    r.music.gain.value = 0; // silence the synth, the file takes over
-    void a.play().catch(() => { /* autoplay blocked: synth stays off until next tap */ });
-  }).catch(() => { /* no file: keep synthesised music */ });
+function playFile(r: Running, buf: AudioBuffer, loop: [number, number] | undefined, vol: number): void {
+  const src = r.ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  if (loop && loop[1] > loop[0] && loop[1] <= buf.duration + 0.05) { src.loopStart = loop[0]; src.loopEnd = loop[1]; }
+  const g = r.ctx.createGain();
+  g.gain.value = 0.0001;
+  g.gain.setTargetAtTime(vol, r.ctx.currentTime, 0.6);
+  src.connect(g).connect(r.master);
+  src.start();
+  r.stops.push(() => { try { src.stop(); } catch { /* already stopped */ } });
+}
+
+function loadFiles(zone: number, r: Running): void {
+  const base = `${import.meta.env.BASE_URL}audio/`;
+  void loadBuffer(r.ctx, `${base}explore_zone${zone}.mp3`).then(buf => {
+    if (!buf || run !== r) return;
+    r.fileMusic = true;
+    r.music.gain.setTargetAtTime(0, r.ctx.currentTime, 0.3); // fade the synth out, the file takes over
+    playFile(r, buf, LOOP_POINTS[zone], 0.55);
+  });
+  void loadBuffer(r.ctx, `${base}amb_zone${zone}.mp3`).then(buf => {
+    if (!buf || run !== r) return;
+    r.fileAmb = true;
+    r.amb.gain.setTargetAtTime(0, r.ctx.currentTime, 0.4);
+    playFile(r, buf, undefined, 0.7);
+  });
 }
 
 export function startZoneAudio(zone: number): void {
@@ -439,12 +480,12 @@ export function startZoneAudio(zone: number): void {
   const r: Running = {
     zone: z, ctx, master, music, amb, echo,
     timer: setInterval(() => tick(), 120),
-    stops: [], nextStepAt: ctx.currentTime + 0.3, step: 0, nextEv: [0, 0, 0], fileAudio: null, an: ctx.createAnalyser()
+    stops: [], nextStepAt: ctx.currentTime + 0.3, step: 0, nextEv: [0, 0, 0], fileMusic: false, fileAmb: false, an: ctx.createAnalyser()
   };
   master.connect(r.an);
   run = r;
   startAmbience(r);
-  fileMusic(z, r);
+  loadFiles(z, r);
   master.gain.linearRampToValueAtTime(save.muted ? 0.0001 : 0.8, ctx.currentTime + 1.8);
 }
 
@@ -454,10 +495,9 @@ function tick(): void {
   const muted = !!save.muted;
   const target = muted ? 0.0001 : 0.8;
   if (Math.abs(r.master.gain.value - target) > 0.02 && r.ctx.currentTime > 2) r.master.gain.setTargetAtTime(target, r.ctx.currentTime, 0.15);
-  if (r.fileAudio) { r.fileAudio.muted = muted; if (!muted && r.fileAudio.paused) void r.fileAudio.play().catch(() => {}); }
   if (muted || r.ctx.state !== 'running') return;
-  if (!r.fileAudio) scheduleMusic(r, 0.45);
-  ambientEvents(r);
+  if (!r.fileMusic) scheduleMusic(r, 0.45);
+  if (!r.fileAmb) ambientEvents(r);
 }
 
 export function stopZoneAudio(): void {
@@ -465,7 +505,6 @@ export function stopZoneAudio(): void {
   if (!r) return;
   run = null;
   clearInterval(r.timer);
-  if (r.fileAudio) { r.fileAudio.pause(); r.fileAudio = null; }
   const t = r.ctx.currentTime;
   r.master.gain.cancelScheduledValues(t);
   r.master.gain.setTargetAtTime(0.0001, t, 0.18);
@@ -476,11 +515,11 @@ export function stopZoneAudio(): void {
 }
 
 /** Test hook: peak level of the running mix (0..1). */
-export function zoneAudioDebug(): { zone: number; level: number; state: string } | null {
+export function zoneAudioDebug(): { zone: number; level: number; state: string; fileMusic: boolean; fileAmb: boolean } | null {
   if (!run) return null;
   const buf = new Float32Array(run.an.fftSize);
   run.an.getFloatTimeDomainData(buf);
   let peak = 0;
   for (const v of buf) peak = Math.max(peak, Math.abs(v));
-  return { zone: run.zone, level: peak, state: run.ctx.state };
+  return { zone: run.zone, level: peak, state: run.ctx.state, fileMusic: run.fileMusic, fileAmb: run.fileAmb };
 }
