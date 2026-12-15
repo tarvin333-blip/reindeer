@@ -19,6 +19,11 @@ const TARGET_BGM_VOL = 0.30;
 let bgmAudio: HTMLAudioElement | null = null;
 let currentBgmTrack: BgmTrack | null = null;
 
+/** Shared AudioContext (null until the first user gesture calls ensureAudio). */
+export function getAudioContext(): AudioContext | null {
+  return audioCtx;
+}
+
 export function ensureAudio(): void {
   if (!audioCtx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;

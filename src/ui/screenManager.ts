@@ -1,3 +1,4 @@
+import { stopZoneAudio } from '../audio/zoneAudio';
 import { playBgm, SFX, startPrelude, stopPrelude, syncBgmMute } from '../audio/sfx';
 import { drawPixelIcon, hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { hasChosenAdultMode, isAdultMode, persistSave, save, setAdultMode } from '../state/saveStore';
@@ -106,6 +107,7 @@ export function showScreen(id: ScreenId): void {
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
   if (id !== 'titleScreen') stopPrelude();
+  if (id !== 'exploreScreen') stopZoneAudio();
   if (id === 'titleScreen') {
     playBgm('intro');
   } else if (id === 'classSelectScreen' || id === 'lobbyScreen') {

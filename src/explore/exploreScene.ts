@@ -6,7 +6,8 @@
  * - Warp points are checkpoints: leave, sell, and later resume the same map from that warp.
  * - Death: lose XP only (coins, loot and gear are kept) and the expedition ends.
  */
-import { playBgm, SFX } from '../audio/sfx';
+import { SFX } from '../audio/sfx';
+import { startZoneAudio } from '../audio/zoneAudio';
 import { encounter, startEncounterBattle } from '../battle/battleController';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
@@ -481,7 +482,7 @@ export function startExploration(fresh: boolean, zoneArg?: number): void {
   ex.grace = 2;
   reveal(ex);
   showScreen('exploreScreen');
-  playBgm('main');
+  startZoneAudio(ex.zone);
   if (!save.seenHints) save.seenHints = [];
   if (!save.seenHints.includes('explore_tut')) {
     save.seenHints.push('explore_tut');
@@ -542,7 +543,7 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
     ex.paused = false;
     if (home) { exploreGoHome(); return; }
     showScreen('exploreScreen');
-    playBgm('main');
+    startZoneAudio(ex.zone);
   };
 }
 

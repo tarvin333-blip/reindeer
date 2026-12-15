@@ -80,3 +80,4 @@ npm run build        # Production build (dist/)
 - **Overflow = instant defeat:** any block resting in row 0 (above the dashed line) while phase is PUZZLE → `handleLose` (check in `tickBattle`).
 - **Ideas not built yet:** story NPCs inside Wilds maps, other players' heroes wandering the map (needs online presence), more varied tile themes per zone.
 - **Battle side panels:** `updateSidePanels` (battleController.ts) fills `#sideL` (combo, haste/slow, shield, boss frozen/chilled) and `#sideR` (next enemy move, auto-skill progress) in the margins beside the grid; hidden when margins < 24px.
+- **Zone audio (PATCH 19):** `src/audio/zoneAudio.ts` synthesises exploration music + ambience per Wilds zone (WebAudio, no files). `startZoneAudio(zone)` on entering/returning to the explore screen; `showScreen` stops it elsewhere. Optional override: put `public/audio/explore_zoneN.mp3` and it replaces the synth music (ambience stays).
