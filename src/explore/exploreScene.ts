@@ -12,6 +12,7 @@ import { encounter, startEncounterBattle } from '../battle/battleController';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { drawHero24 } from '../graphics/heroRenderer';
+import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { drawMinion24 } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { getPlayerStats, persistSave, save } from '../state/saveStore';
@@ -905,36 +906,6 @@ interface MonAnim { faceS: number; lx: number; ly: number; moving: number; chase
 const monAnim = new WeakMap<object, MonAnim>();
 const heroAnim = { faceS: 1, moving: 0, lastStep: 0 };
 const dust: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
-
-/** Eased flip: the sprite squeezes thin and opens up the other way instead of snapping. */
-function easeToward(cur: number, target: number, dt: number): number {
-  return cur + (target - cur) * Math.min(1, dt * 16);
-}
-
-/**
- * One hop of a walk cycle. `moving` 0..1 blends idle breathing into the hop.
- * sin arc = natural ease (slow at the top, fast at contact); squash on landing,
- * stretch while rising/falling, width = 1/height to keep the volume.
- */
-function hopPose(phase: number, moving: number, height: number, tSec: number, seed: number): { lift: number; sx: number; sy: number; air: number } {
-  const p = phase % 1;
-  const s = Math.sin(p * Math.PI);
-  const contact = Math.pow(1 - s, 5);
-  const hopSy = 1 - 0.14 * contact + 0.07 * s * (1 - s) * 4 * 0.5;
-  const breathe = 1 + 0.03 * Math.sin(tSec * 2.4 + seed);
-  const sy = breathe + (hopSy - breathe) * moving;
-  return { lift: Math.round(s * height * moving), sx: 1 / sy, sy, air: s * moving };
-}
-
-function drawSquash(c: CanvasRenderingContext2D, sp: CanvasImageSource, x: number, footY: number, w: number, sx: number, sy: number, faceS: number, lean: number): void {
-  c.save();
-  c.translate(x, footY);
-  if (lean) c.rotate(lean);
-  const fx = Math.abs(faceS) < 0.12 ? (faceS < 0 ? -0.12 : 0.12) : faceS;
-  c.scale(fx * sx, sy);
-  c.drawImage(sp, -w / 2, -w, w, w);
-  c.restore();
-}
 
 function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
   c.font = '11px "Jersey 15", monospace';

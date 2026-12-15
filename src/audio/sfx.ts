@@ -263,7 +263,9 @@ export type SfxSampleKey =
   | 'fx_shatter'
   | 'fx_armor_break'
   | 'fx_hurt_heavy'
-  | 'ui_click';
+  | 'ui_click'
+  | 'fx_win'
+  | 'fx_lose';
 
 const ALL_SFX_KEYS: SfxSampleKey[] = [
   'land_unit', 'land_crash', 'land_star', 'land_ice', 'land_bomb', 'land_armor',
@@ -277,7 +279,9 @@ const ALL_SFX_KEYS: SfxSampleKey[] = [
   'cry_wood', 'cry_imp', 'cry_heavy_man',
   // PixelLab-generated combat pack (PATCH 21)
   'atk_archer', 'atk_scythe', 'skill_archer', 'skill_scythe',
-  'fx_windup', 'fx_crit', 'boss_hit', 'fx_boom', 'fx_clear', 'fx_shatter', 'fx_armor_break', 'fx_hurt_heavy', 'ui_click'
+  'fx_windup', 'fx_crit', 'boss_hit', 'fx_boom', 'fx_clear', 'fx_shatter', 'fx_armor_break', 'fx_hurt_heavy', 'ui_click',
+  // PATCH 24: PixelLab win/lose jingles
+  'fx_win', 'fx_lose'
 ];
 
 /** Seconds skipped at the start of an impact sample so its loudest moment lands on the hit frame. */
@@ -626,6 +630,15 @@ export const SFX = {
     tone(783.99, 0.16, 'triangle', 0.09, null, 0.14);
     tone(1046.5, 0.24, 'sine', 0.1, null, 0.21);
   },
+  /** Battle won: PixelLab fanfare (falls back to the short chime). */
+  victory: () => {
+    playSfxSample('fx_win', 0.6, 1.0, () => SFX.win());
+  },
+  /** Battle lost: PixelLab sting (falls back to the short descending chime). */
+  defeat: () => {
+    playSfxSample('fx_lose', 0.6, 1.0, () => SFX.lose());
+  },
+  /** Short success chime used by UI (purchases, upgrades). */
   win: () => {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
       tone(f, 0.24, 'triangle', 0.1, null, i * 0.105);

@@ -1,3 +1,4 @@
+import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { SFX } from '../audio/sfx';
 import { getActiveEventForNpc, VILLAGE_NPCS, type VillageNpcId, type VillageNpcMeta } from '../data/campEvents';
 import {
@@ -584,12 +585,20 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     drawQueue.push({
       y: n.y,
       draw: () => {
-        const nBob = n.walking
-          ? Math.floor(tSec * 7 + n.x) % 2
-          : Math.floor(tSec * 2.2 + n.meta.homeX) % 2;
+        const a = motionOf(n, dt, n.walking, n.x);
+        const pose = hopPose(tSec * 3.6 + n.meta.homeX * 0.1, a.moving, 2, tSec, n.meta.homeX);
         const nx = Math.round(n.x);
         const ny = Math.round(n.y);
-        drawMiniNpc(c, nx, ny, n.meta.coat, n.meta.hair, n.meta.skin, nBob);
+        // shadow stays on the ground; the body hops, squashes and leans (pivot at the feet)
+        c.fillStyle = 'rgba(54, 45, 66, 0.34)';
+        c.fillRect(nx - 4, ny + 6, 9, 2);
+        c.save();
+        c.translate(nx, ny + 6 - pose.lift);
+        c.rotate(a.moving * 0.06 * a.dir);
+        c.scale(pose.sx * (Math.abs(a.faceS) < 0.15 ? 0.15 : Math.abs(a.faceS)), pose.sy);
+        c.translate(-nx, -(ny + 6));
+        drawMiniNpc(c, nx, ny, n.meta.coat, n.meta.hair, n.meta.skin, 0, false);
+        c.restore();
         if (getActiveEventForNpc(n.meta.id, save)) {
           const bangBob = Math.round(Math.sin(tSec * 6.5 + n.meta.homeX) * 1.6);
           drawQuestBang(c, nx, ny - 15 + bangBob);
@@ -602,7 +611,9 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     drawQueue.push({
       y: v.y,
       draw: () => {
-        const vBob = v.walking ? Math.floor(tSec * 7 + v.x) % 2 === 1 : Math.floor(tSec * 2 + v.y) % 2 === 1;
+        const va = motionOf(v, dt, v.walking, v.x);
+        const vph = tSec * 4 + v.y * 0.05;
+        const vBob = v.walking ? (vph % 1) < 0.5 : Math.floor(tSec * 2 + v.y) % 2 === 1;
         let pair = visitorSpriteCache.get(v.profile.id);
         if (!pair) {
           const c0 = document.createElement('canvas');
@@ -626,19 +637,14 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
           visitorSpriteCache.set(v.profile.id, pair);
         }
         const sp = vBob ? pair[1] : pair[0];
-        c.save();
         const vx = Math.round(v.x);
-        const vy = Math.round(v.y - 14);
+        const vFoot = Math.round(v.y) + 10;
+        const vp = hopPose(vph, va.moving, 2.5, tSec, v.y);
+        const vsw = Math.round(10 * (1 - vp.air * 0.4));
         c.fillStyle = 'rgba(54, 45, 66, 0.30)';
-        c.fillRect(vx - 5, vy + 21, 10, 2);
-        if (v.facingLeft) {
-          c.translate(vx, vy);
-          c.scale(-1, 1);
-          c.drawImage(sp, -12, 0, 24, 24);
-        } else {
-          c.drawImage(sp, vx - 12, vy, 24, 24);
-        }
-        c.restore();
+        c.fillRect(vx - Math.round(vsw / 2), vFoot - 3, vsw, 2);
+        va.faceS = easeToward(va.faceS, v.facingLeft ? -1 : 1, dt);
+        drawSquash(c, sp, vx, vFoot - vp.lift, 24, vp.sx, vp.sy, va.faceS, va.moving * 0.06 * (v.facingLeft ? -1 : 1));
       }
     });
   }
@@ -646,7 +652,10 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
   drawQueue.push({
     y: campState.py,
     draw: () => {
-      const walkBob = campState.walking ? Math.floor(tSec * 9) % 2 === 1 : Math.floor(tSec * 2.2) % 2 === 1;
+      heroMotion.moving += ((campState.walking ? 1 : 0) - heroMotion.moving) * Math.min(1, dt * 12);
+      heroMotion.faceS = easeToward(heroMotion.faceS, campState.facingLeft ? -1 : 1, dt);
+      const hph = tSec * 4.5;
+      const walkBob = campState.walking ? (hph % 1) < 0.5 : Math.floor(tSec * 2.2) % 2 === 1;
       const pSig = `${save.raceId}|${save.classId}|${save.hairColor}|${save.hairStyle}|${save.trimColor}|${save.equipped.head}|${save.equipped.outfit}|${save.equipped.weapon}`;
       if (pSig !== cachedPlayerSig) {
         cachedPlayerSig = pSig;
@@ -654,19 +663,13 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
         drawHero24(campPlayerBob1, { abStage: 0, bob: true });
       }
       const sp = walkBob ? campPlayerBob1 : campPlayerBob0;
-      c.save();
       const hx = Math.round(campState.px);
-      const hy = Math.round(campState.py - 14);
+      const hFoot = Math.round(campState.py) + 10;
+      const hp = hopPose(hph, heroMotion.moving, 3, tSec, 0);
+      const hsw = Math.round(12 * (1 - hp.air * 0.4));
       c.fillStyle = 'rgba(54, 45, 66, 0.34)';
-      c.fillRect(hx - 6, hy + 21, 12, 3);
-      if (campState.facingLeft) {
-        c.translate(hx, hy);
-        c.scale(-1, 1);
-        c.drawImage(sp, -12, 0, 24, 24);
-      } else {
-        c.drawImage(sp, hx - 12, hy, 24, 24);
-      }
-      c.restore();
+      c.fillRect(hx - Math.round(hsw / 2), hFoot - 3, hsw, 3);
+      drawSquash(c, sp, hx, hFoot - hp.lift, 24, hp.sx, hp.sy, heroMotion.faceS, heroMotion.moving * 0.07 * (campState.facingLeft ? -1 : 1));
     }
   });
 
@@ -759,6 +762,20 @@ function syncCampDomLabels(): void {
   }
 }
 
+// ── motion state (ease / squash & stretch / eased turn-around), see graphics/motion.ts ──
+interface MotionState { moving: number; faceS: number; dir: number; lx: number }
+const motionMap = new WeakMap<object, MotionState>();
+const heroMotion = { moving: 0, faceS: 1 };
+function motionOf(o: object, dt: number, walking: boolean, x: number): MotionState {
+  let m = motionMap.get(o);
+  if (!m) { m = { moving: 0, faceS: 1, dir: 1, lx: x }; motionMap.set(o, m); }
+  m.moving += ((walking ? 1 : 0) - m.moving) * Math.min(1, dt * 10);
+  if (Math.abs(x - m.lx) > 0.01) m.dir = x > m.lx ? 1 : -1;
+  m.lx = x;
+  m.faceS = easeToward(m.faceS, m.dir, dt);
+  return m;
+}
+
 function drawQuestBang(c: CanvasRenderingContext2D, x: number, y: number): void {
   // Golden pixel exclamation mark badge (!) with dark plum outline
   c.fillStyle = '#43394f';
@@ -780,11 +797,14 @@ function drawMiniNpc(
   coat: string,
   hair: string,
   skin: string,
-  bob: number
+  bob: number,
+  shadow = true
 ): void {
   const by = y + bob;
-  c.fillStyle = 'rgba(54, 45, 66, 0.34)';
-  c.fillRect(x - 4, y + 6, 9, 2);
+  if (shadow) {
+    c.fillStyle = 'rgba(54, 45, 66, 0.34)';
+    c.fillRect(x - 4, y + 6, 9, 2);
+  }
   // Boots & coat
   c.fillStyle = '#4a3d52';
   c.fillRect(x - 2, by + 4, 2, 2);

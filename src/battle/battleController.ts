@@ -678,7 +678,7 @@ function finishEncounter(won: boolean, home = false): void {
 
 function handleEncounterWin(sObj: StageDef): void {
   battle.active = false;
-  SFX.win();
+  SFX.victory();
   playBgm('victory', { crossfade: true });
   save.currentHp = Math.max(1, Math.round(battle.playerHp));
   if (sObj.isBoss) {
@@ -992,7 +992,7 @@ export function handleWin(sObj: StageDef): void {
     return;
   }
   battle.active = false;
-  SFX.win();
+  SFX.victory();
   playBgm('victory', { crossfade: true });
   const isPvp = !!battle.pvpOpponent;
   const opp = battle.pvpOpponent;
@@ -1248,7 +1248,7 @@ export function deathWakeUp(): void {
 
 export function handleLose(reason: string): void {
   battle.active = false;
-  SFX.lose();
+  SFX.defeat();
   if (!battle.pvpOpponent) {
     playBgm('intro', { crossfade: true });
     playDeathScene();
