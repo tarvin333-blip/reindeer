@@ -3530,3 +3530,58 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
   from { opacity: 0.55; transform: scaleX(1.05); }
   to { opacity: 0; transform: scaleX(0.9); }
 }
+
+/* Dialogue portraits are HALF-BODY: each speaker sits in a clipping frame, the full-body art is drawn
+   large and anchored at the top so only head-to-waist shows above the dialogue box. */
+.vn-stage { overflow: visible; }
+.vn-frame {
+  position: relative;
+  width: 54%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+}
+.vn-frame-left { margin-left: -10px; }
+.vn-frame-right { margin-right: -10px; margin-left: auto; }
+.vn-frame .vn-art-img {
+  flex: none;
+  height: 430px;
+  width: auto;
+  max-width: none;
+  margin: 6px 0 0 0;
+  object-position: center top;
+  transform-origin: center top;
+}
+.vn-frame .vn-art-left, .vn-frame .vn-art-right { margin-left: 0; margin-right: 0; }
+.vn-frame:has(.vn-speaking) { z-index: 3; }
+.vn-frame:has(.vn-listening) { z-index: 1; }
+/* Facility drawer header NPCs: half-body too (top of the art, cropped at the header's bottom edge) */
+.shop-rpg-npc-col { overflow: hidden; align-items: flex-start; justify-content: center; }
+.shop-rpg-npc-col .shop-rpg-npc-img {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  height: 230px;
+  width: auto;
+  max-width: none;
+  margin-top: 2px;
+  object-position: center top;
+}
+.shop-rpg-npc-col .shop-rpg-npc-img.cabin-hero-art { height: 230px; max-width: none; bottom: auto; }
+.vn-frame { width: 60%; }
+.vn-frame-left {
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%), linear-gradient(to left, transparent 0, #000 22%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%), linear-gradient(to left, transparent 0, #000 22%);
+  mask-composite: intersect;
+}
+.vn-frame-right {
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%), linear-gradient(to right, transparent 0, #000 22%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%), linear-gradient(to right, transparent 0, #000 22%);
+  mask-composite: intersect;
+}
