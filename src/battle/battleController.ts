@@ -6,7 +6,7 @@ import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { SKILLS, skillLevel } from '../data/skills';
 import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { getUnitById, getUnitColorGroup, getUnitPower } from '../data/units';
-import { getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
+import { BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -614,13 +614,11 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   if (sObj.artId) {
     imgs.push(
       getBossStandAssetPath(sObj),
-      getBossCutInAssetPath(sObj, 0, false)
+      getBossCutInAssetPath(sObj, 0, false),
+      getBossCutInAssetPath(sObj, 0, true)
     );
     if (isAdultMode()) {
-      imgs.push(
-        getBossCutInAssetPath(sObj, 1, false),
-        getBossCutInAssetPath(sObj, 1, true)
-      );
+      for (let st = 1; st <= 3; st++) imgs.push(getBossCutInAssetPath(sObj, st, false), getBossCutInAssetPath(sObj, st, true));
     }
   }
   const aud = sObj.isBoss
@@ -967,9 +965,16 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
 }
 
 /** Victory pose art for classes that have a full pose set (archer crouch / scythe ice-throne). */
-function showWinPose(): void {
+function showWinPose(sObj?: StageDef): void {
   const img = document.getElementById('winPose') as HTMLImageElement | null;
   if (!img) return;
+  // Beaten boss with a pose set: SFW shows the defeated (armored, hurt) pose; 18+ shows a bonus pose.
+  const bset = sObj?.artId && !battle.pvpOpponent ? BOSS_POSE_SETS[sObj.artId] : undefined;
+  if (bset && sObj?.artId) {
+    img.src = bossPosePath(sObj.artId, isAdultMode() ? bset.bonus[Math.floor(Math.random() * bset.bonus.length)] : bset.hurt[0]);
+    img.style.display = 'block';
+    return;
+  }
   const set: Record<string, string> = { archer: 'archer/crouch', scythe: 'scythe/ice' };
   const p = set[save.classId || ''];
   if (!p) { img.style.display = 'none'; return; }
@@ -979,7 +984,7 @@ function showWinPose(): void {
 }
 
 export function handleWin(sObj: StageDef): void {
-  showWinPose();
+  showWinPose(sObj);
   const perkWrap0 = document.getElementById('winPerkWrap');
   if (perkWrap0) perkWrap0.style.display = '';
   if (encounter.active && !battle.pvpOpponent) {

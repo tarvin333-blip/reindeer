@@ -72,11 +72,33 @@ export function getCutInAssetPath(theme: string, abStage = 0, isAttack = false):
  *   - Hurt / Armor-Break hit: _s{N}.png
  *   - Attacking while damaged: _s{N}_atk.png
  */
+/**
+ * Bosses with a full pose set (webp in assets/bosses/b{artId}/): idle / attack / hurt per
+ * armor stage, plus bonus poses. Index = armor-break stage 0..3.
+ */
+export const BOSS_POSE_SETS: Record<number, { idle: string[]; atk: string[]; hurt: string[]; bonus: string[] }> = {
+  1: {
+    idle: ['idle_0', 'idle_1', 'idle_2', 'idle_2'],
+    atk: ['atk_0', 'atk_1', 'atk_2', 'atk_2'],
+    hurt: ['hurt_0', 'hurt_1', 'hurt_2', 'bonus_1'],
+    bonus: ['bonus_2', 'bonus_3']
+  }
+};
+
+export function bossPosePath(artId: number, file: string): string {
+  return `${import.meta.env.BASE_URL}assets/bosses/b${artId}/${file}.webp`;
+}
+
 export function getBossCutInAssetPath(
   stage: { artId?: number; type: string },
   abStage = 0,
   isAttack = false
 ): string {
+  const set = stage.artId ? BOSS_POSE_SETS[stage.artId] : undefined;
+  if (set && stage.artId) {
+    const st = Math.max(0, Math.min(3, abStage));
+    return bossPosePath(stage.artId, isAttack ? set.atk[st] : st >= 1 ? set.hurt[st] : set.idle[0]);
+  }
   const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}${isAttack ? '_atk' : ''}` : '';
   if (stage.artId) {
     return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}${suffix}.png`;
