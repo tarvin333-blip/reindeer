@@ -250,7 +250,20 @@ export type SfxSampleKey =
   | 'cry_fairy'
   | 'cry_wood'
   | 'cry_imp'
-  | 'cry_heavy_man';
+  | 'cry_heavy_man'
+  | 'atk_archer'
+  | 'atk_scythe'
+  | 'skill_archer'
+  | 'skill_scythe'
+  | 'fx_windup'
+  | 'fx_crit'
+  | 'boss_hit'
+  | 'fx_boom'
+  | 'fx_clear'
+  | 'fx_shatter'
+  | 'fx_armor_break'
+  | 'fx_hurt_heavy'
+  | 'ui_click';
 
 const ALL_SFX_KEYS: SfxSampleKey[] = [
   'land_unit', 'land_crash', 'land_star', 'land_ice', 'land_bomb', 'land_armor',
@@ -261,8 +274,16 @@ const ALL_SFX_KEYS: SfxSampleKey[] = [
   'splat_light', 'splat_heavy',
   'cry_reindeer', 'cry_cookie', 'cry_elf_girl', 'cry_princess', 'cry_bear',
   'cry_slime', 'cry_penguin', 'cry_owl', 'cry_fox', 'cry_fairy',
-  'cry_wood', 'cry_imp', 'cry_heavy_man'
+  'cry_wood', 'cry_imp', 'cry_heavy_man',
+  // PixelLab-generated combat pack (PATCH 21)
+  'atk_archer', 'atk_scythe', 'skill_archer', 'skill_scythe',
+  'fx_windup', 'fx_crit', 'boss_hit', 'fx_boom', 'fx_clear', 'fx_shatter', 'fx_armor_break', 'fx_hurt_heavy', 'ui_click'
 ];
+
+/** Seconds skipped at the start of an impact sample so its loudest moment lands on the hit frame. */
+const SAMPLE_LEAD: Partial<Record<SfxSampleKey, number>> = {
+  fx_crit: 0.22, boss_hit: 0.16, fx_boom: 0.3, fx_hurt_heavy: 0.2
+};
 
 const sfxBuffers = new Map<SfxSampleKey, AudioBuffer>();
 const sfxLoading = new Map<SfxSampleKey, Promise<AudioBuffer | null>>();
@@ -327,7 +348,7 @@ function playSfxSample(
     gain.gain.value = Math.max(0.01, Math.min(1.0, vol));
     src.connect(gain);
     gain.connect(audioCtx.destination);
-    src.start(0);
+    src.start(0, Math.min(buf.duration * 0.5, SAMPLE_LEAD[key] ?? 0));
   } catch {
     if (fallback) fallback();
   }
@@ -339,8 +360,10 @@ export type UnitSkillKey = 'gold' | 'heal' | 'crit' | 'freeze' | 'shield' | 'ski
 
 export const SFX = {
   click: () => {
-    tone(660, 0.045, 'sine', 0.07, 880);
-    tone(1320, 0.03, 'triangle', 0.035, 1560);
+    playSfxSample('ui_click', 0.38, 0.96 + Math.random() * 0.08, () => {
+      tone(660, 0.045, 'sine', 0.07, 880);
+      tone(1320, 0.03, 'triangle', 0.035, 1560);
+    });
   },
   drop: () => {
     tone(360, 0.085, 'sine', 0.085, 185);
@@ -377,8 +400,8 @@ export const SFX = {
       vanguard: 'skill_vanguard',
       frost: 'skill_frost',
       cleric: 'skill_cleric',
-      archer: 'skill_striker',
-      scythe: 'skill_frost'
+      archer: 'skill_archer',
+      scythe: 'skill_scythe'
     };
     playSfxSample(map[classId] || 'skill_striker', 0.72, 1.0, () => {
       SFX.craft();
@@ -391,8 +414,8 @@ export const SFX = {
       vanguard: 'atk_vanguard',
       frost: 'atk_frost',
       cleric: 'atk_cleric',
-      archer: 'atk_striker',
-      scythe: 'atk_frost'
+      archer: 'atk_archer',
+      scythe: 'atk_scythe'
     };
     const pitch = 0.95 + Math.min(hitIdx - 1, 4) * 0.065 + (Math.random() * 0.04 - 0.02);
     playSfxSample(map[classId] || 'atk_striker', 0.64, pitch, () => {
@@ -529,14 +552,18 @@ export const SFX = {
     tone(pitch * 2, 0.07, 'triangle', 0.028, pitch * 2.2, 0.015);
   },
   windup: () => {
-    tone(180, 0.18, 'triangle', 0.06, 460);
-    noiseBurst(0.16, 0.045, 2200, 'bandpass');
+    playSfxSample('fx_windup', 0.34, 1.0, () => {
+      tone(180, 0.18, 'triangle', 0.06, 460);
+      noiseBurst(0.16, 0.045, 2200, 'bandpass');
+    });
   },
   iceShatter: (step = 0) => {
     // Crisp crystalline ice crack + shimmering frost shard tinkle!
     const base = 1850 + Math.min(step, 8) * 240;
-    noiseBurst(0.085, 0.11, 4200 + step * 200, 'highpass');
-    noiseBurst(0.06, 0.075, 2400, 'bandpass', 0.015);
+    playSfxSample('fx_shatter', 0.42, 0.9 + Math.min(step, 8) * 0.06, () => {
+      noiseBurst(0.085, 0.11, 4200 + step * 200, 'highpass');
+      noiseBurst(0.06, 0.075, 2400, 'bandpass', 0.015);
+    });
     tone(base, 0.09, 'sine', 0.065, base * 1.18);
     tone(base * 1.48, 0.11, 'triangle', 0.045, base * 1.62, 0.018);
     tone(base * 0.5, 0.07, 'triangle', 0.04, base * 0.35, 0.01);
@@ -544,14 +571,17 @@ export const SFX = {
   merge: (tier: number, combo: number) => {
     const idx = Math.min(PENTATONIC.length - 1, Math.max(0, combo - 1 + Math.floor(tier / 2)));
     const f = PENTATONIC[idx];
-    // Shimmering ice shatter + ascending crystal chime!
-    noiseBurst(0.11, 0.09, 3800, 'highpass');
+    // Crisp block-shatter sample (pitched up with the combo) + ascending crystal chime!
+    playSfxSample('fx_clear', 0.5, Math.min(1.6, 0.95 + (combo - 1) * 0.08), () => noiseBurst(0.11, 0.09, 3800, 'highpass'));
     tone(f * 2, 0.14, 'sine', 0.06, f * 2.12);
     tone(f, 0.2, 'triangle', 0.1, f * 1.03, 0.015);
     tone(f * 1.5, 0.22, 'sine', 0.065, f * 1.52, 0.04);
     tone(150 + combo * 16, 0.11, 'sine', 0.08, 68);
   },
   boom: () => {
+    playSfxSample('fx_boom', 0.6, 0.95 + Math.random() * 0.1, () => SFX.boomSynth());
+  },
+  boomSynth: () => {
     tone(125, 0.34, 'sine', 0.18, 34); // Heavy 808 sub drop
     tone(220, 0.22, 'sawtooth', 0.07, 55);
     noiseBurst(0.28, 0.13, 620, 'lowpass');
@@ -564,21 +594,27 @@ export const SFX = {
     noiseBurst(0.09, 0.11, 1800 + n * 250, 'bandpass');
   },
   crit: () => {
-    // Dramatic anime CRIT! Sub-bass slam + metallic flash + golden chime!
-    tone(130, 0.32, 'sine', 0.2, 32);
-    noiseBurst(0.16, 0.14, 2800, 'bandpass');
+    playSfxSample('fx_crit', 0.62, 1.0);
+    // golden chime on top of the sampled impact
+    tone(130, 0.32, 'sine', 0.12, 32);
     tone(784, 0.16, 'triangle', 0.1, 1046.5, 0.02);
     tone(1046.5, 0.22, 'sine', 0.09, 1567.98, 0.07);
     tone(1567.98, 0.28, 'sine', 0.065, 2093, 0.13);
   },
   bossHit: () => {
-    tone(110, 0.32, 'sine', 0.2, 30);
-    tone(160, 0.22, 'sawtooth', 0.09, 48);
-    noiseBurst(0.24, 0.14, 480, 'lowpass');
+    playSfxSample('boss_hit', 0.62, 0.94 + Math.random() * 0.12, () => {
+      tone(110, 0.32, 'sine', 0.2, 30);
+      tone(160, 0.22, 'sawtooth', 0.09, 48);
+      noiseBurst(0.24, 0.14, 480, 'lowpass');
+    });
+  },
+  hurtHeavy: () => {
+    playSfxSample('fx_hurt_heavy', 0.7, 0.95, () => SFX.boomSynth());
   },
   armorBreak: () => {
     // Dramatic metallic plate SHATTER + power drop!
-    noiseBurst(0.26, 0.16, 3600, 'highpass');
+    playSfxSample('fx_armor_break', 0.7, 1.0);
+    noiseBurst(0.26, 0.08, 3600, 'highpass');
     noiseBurst(0.22, 0.12, 1100, 'bandpass', 0.04);
     tone(880, 0.12, 'sawtooth', 0.075, 220);
     tone(145, 0.36, 'sine', 0.2, 36, 0.05);

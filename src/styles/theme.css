@@ -1187,48 +1187,102 @@ canvas.px {
 }
 
 /* WEIGHTED COMBAT PACING ANIMATIONS */
-.windup-p { transform: translateX(-11px) scale(0.96, 1.04); transition: transform 0.16s steps(3); }
-.windup-p-heavy { transform: translateX(-18px) scale(0.92, 1.08); transition: transform 0.24s steps(4); }
-.strike-p { transform: translateX(34px) scale(1.06, 0.95); transition: transform 0.09s steps(2); }
-.strike-p-heavy { transform: translateX(48px) scale(1.12, 0.92); transition: transform 0.08s steps(2); }
+/* ── Combat motion (animation principles: anticipation → smear strike → hit-stop → follow-through → eased return).
+   Every pose pivots from the feet; nothing moves linearly or snaps back. ── */
+.fighter-slot { transform-origin: 50% 100%; animation: fBreathe 2.6s ease-in-out infinite; }
+#bBossWrap.fighter-slot { animation-duration: 3.3s; }
+@keyframes fBreathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(0.985, 1.025); }
+}
+/* hero: anticipation (pull back, crouch, lean away) */
+.windup-p { animation: windupP 0.19s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+.windup-p-heavy { animation: windupPH 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+@keyframes windupP { to { transform: translateX(-12px) scale(0.9, 1.08) rotate(-5deg); } }
+@keyframes windupPH {
+  0% { transform: none; }
+  70% { transform: translateX(-20px) translateY(1px) scale(0.84, 1.13) rotate(-9deg); }
+  80% { transform: translateX(-19px) translateY(1px) scale(0.85, 1.12) rotate(-8deg); }
+  90% { transform: translateX(-21px) translateY(1px) scale(0.84, 1.13) rotate(-9deg); }
+  100% { transform: translateX(-20px) translateY(1px) scale(0.84, 1.13) rotate(-9deg); }
+}
+/* hero: strike — fast ease-in, stretched along the motion (smear) and held as the hit-stop frame */
+.strike-p { animation: strikeP 0.1s cubic-bezier(0.7, 0, 1, 0.6) forwards; }
+.strike-p-heavy { animation: strikePH 0.13s cubic-bezier(0.7, 0, 1, 0.6) forwards; }
+@keyframes strikeP {
+  from { transform: translateX(-12px) scale(0.9, 1.08) rotate(-5deg); }
+  to { transform: translateX(36px) scale(1.14, 0.91) rotate(4deg); }
+}
+@keyframes strikePH {
+  from { transform: translateX(-20px) translateY(1px) scale(0.84, 1.13) rotate(-9deg); }
+  to { transform: translateX(54px) translateY(-2px) scale(1.2, 0.87) rotate(7deg); }
+}
+/* hero: follow-through back home with a small overshoot, then breathing resumes */
+.return-p { animation: returnP 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), fBreathe 2.6s ease-in-out 0.34s infinite; }
+@keyframes returnP {
+  from { transform: translateX(40px) scale(1.1, 0.92) rotate(5deg); }
+  to { transform: none; }
+}
 
-.windup-b { transform: translateX(16px) scale(0.94, 1.06); transition: transform 0.26s steps(4); }
-.strike-b { transform: translateX(-38px) scale(1.08, 0.94); transition: transform 0.1s steps(2); }
+/* enemy: anticipation (rear back, swell up) then lunge */
+.windup-b { animation: windupB 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+@keyframes windupB {
+  0% { transform: none; }
+  75% { transform: translateX(16px) scale(0.88, 1.12) rotate(6deg); }
+  85% { transform: translateX(15px) scale(0.9, 1.1) rotate(5deg); }
+  100% { transform: translateX(17px) scale(0.88, 1.12) rotate(6deg); }
+}
+.strike-b { animation: strikeB 0.11s cubic-bezier(0.7, 0, 1, 0.6) forwards; }
+@keyframes strikeB {
+  from { transform: translateX(17px) scale(0.88, 1.12) rotate(6deg); }
+  to { transform: translateX(-40px) scale(1.2, 0.88) rotate(-5deg); }
+}
+.return-b { animation: returnB 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), fBreathe 3.3s ease-in-out 0.4s infinite; }
+@keyframes returnB {
+  from { transform: translateX(-34px) scale(1.12, 0.9) rotate(-4deg); }
+  to { transform: none; }
+}
 
-.recoil-light { animation: recoilL 0.24s steps(4); }
-.recoil-heavy { animation: recoilH 0.36s steps(5); }
-.recoil-p { animation: recoilP 0.32s steps(4); }
+/* getting hit: impact frame held briefly (hit-stop + white flash, squashed along the blow),
+   knock-back with a little hop, overshoot past home, settle */
+.recoil-light { animation: recoilL 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+.recoil-heavy { animation: recoilH 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.recoil-p { animation: recoilP 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes recoilL {
-  0% { transform: translateX(0); filter: brightness(1.35); }
-  35% { transform: translateX(10px); filter: brightness(1.2); }
-  100% { transform: translateX(0); filter: brightness(1); }
+  0%, 14% { transform: scale(0.86, 1.1); filter: brightness(2.6) saturate(0.3); }
+  35% { transform: translateX(12px) scale(1.05, 0.96) rotate(4deg); filter: brightness(1.3); }
+  70% { transform: translateX(-2px) rotate(-1deg); filter: brightness(1); }
+  100% { transform: none; filter: none; }
 }
 @keyframes recoilH {
-  0% { transform: translateX(0); filter: brightness(1.6); }
-  25% { transform: translateX(20px) translateY(-4px); filter: brightness(1.35); }
-  60% { transform: translateX(12px); filter: brightness(1.1); }
-  100% { transform: translateX(0); filter: brightness(1); }
+  0%, 16% { transform: scale(0.8, 1.16); filter: brightness(3) saturate(0.2); }
+  34% { transform: translateX(24px) translateY(-8px) scale(1.08, 0.94) rotate(10deg); filter: brightness(1.5); }
+  55% { transform: translateX(16px) translateY(0) scale(1.1, 0.9) rotate(3deg); filter: brightness(1.15); }
+  78% { transform: translateX(-3px) scale(0.98, 1.02) rotate(-2deg); filter: brightness(1); }
+  100% { transform: none; filter: none; }
 }
 @keyframes recoilP {
-  0% { transform: translateX(0); filter: brightness(1.4); }
-  30% { transform: translateX(-14px); filter: brightness(1.2); }
-  100% { transform: translateX(0); filter: brightness(1); }
+  0%, 15% { transform: scale(0.84, 1.12); filter: brightness(2.6) saturate(0.3); }
+  38% { transform: translateX(-16px) translateY(-4px) scale(1.06, 0.95) rotate(-7deg); filter: brightness(1.3); }
+  72% { transform: translateX(3px) rotate(1deg); filter: brightness(1); }
+  100% { transform: none; filter: none; }
 }
 
-.shake-px { animation: shakePx 0.22s steps(4); }
-.shake-heavy { animation: shakeHeavy 0.34s steps(5); }
+/* screen shake: decaying, eased (big first kick, then smaller) */
+.shake-px { animation: shakePx 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+.shake-heavy { animation: shakeHeavy 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes shakePx {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(-4px, 2px); }
-  50% { transform: translate(4px, -2px); }
-  75% { transform: translate(-3px, 0); }
+  0% { transform: translate(-4px, 2px); }
+  30% { transform: translate(3px, -2px); }
+  60% { transform: translate(-1px, 1px); }
   100% { transform: translate(0, 0); }
 }
 @keyframes shakeHeavy {
-  0% { transform: translate(0, 0); }
-  20% { transform: translate(-8px, 4px); }
-  45% { transform: translate(8px, -4px); }
-  70% { transform: translate(-5px, 2px); }
+  0% { transform: translate(-9px, 5px); }
+  18% { transform: translate(8px, -4px); }
+  38% { transform: translate(-5px, 2px); }
+  60% { transform: translate(3px, -1px); }
+  80% { transform: translate(-1px, 0); }
   100% { transform: translate(0, 0); }
 }
 
@@ -1287,16 +1341,8 @@ canvas.px {
 }
 .lunge-r { animation: lungeR 0.2s steps(3); }
 .lunge-l { animation: lungeL 0.2s steps(3); }
-.shake-px { animation: shakePx 0.2s steps(4); }
 @keyframes lungeR { 0%,100% { transform: translateX(0); } 50% { transform: translateX(28px); } }
 @keyframes lungeL { 0%,100% { transform: translateX(0); } 50% { transform: translateX(-28px); } }
-@keyframes shakePx {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(-4px, 2px); }
-  50% { transform: translate(4px, -2px); }
-  75% { transform: translate(-3px, 0); }
-  100% { transform: translate(0, 0); }
-}
 
 .turn-strip {
   padding: 4px 8px;
@@ -3470,3 +3516,17 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .side-card .sbar > i { display:block; height:100%; }
 .side-card.danger { background:rgba(240,200,204,0.92); border-color:#a32836; }
 .side-card { font-size:10px; padding:2px 1px; letter-spacing:-0.3px; } .side-card small { font-size:8px; letter-spacing:0; }
+
+/* strike motion trail (afterimages) */
+.afterimage {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  image-rendering: pixelated;
+  filter: brightness(1.9) saturate(0.4) drop-shadow(0 0 2px rgba(255, 250, 240, 0.8));
+  animation: afterFade 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes afterFade {
+  from { opacity: 0.55; transform: scaleX(1.05); }
+  to { opacity: 0; transform: scaleX(0.9); }
+}

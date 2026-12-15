@@ -30,6 +30,34 @@ import {
   triggerAppShake
 } from './physics';
 
+/**
+ * Motion-trail VFX for a lunge: a few fading, brightened copies of the fighter sprite left
+ * behind along the strike path (reads as speed, like a smear frame).
+ */
+function spawnAfterimages(canvasId: string, count: number, everyMs: number): void {
+  const src = document.getElementById(canvasId) as HTMLCanvasElement | null;
+  const row = src?.closest('.fighters-row') as HTMLElement | null;
+  if (!src || !row) return;
+  for (let i = 0; i < count; i++) {
+    window.setTimeout(() => {
+      const rr = row.getBoundingClientRect();
+      const r = src.getBoundingClientRect();
+      if (!r.width) return;
+      const g = document.createElement('canvas');
+      g.width = src.width;
+      g.height = src.height;
+      g.getContext('2d')?.drawImage(src, 0, 0);
+      g.className = 'px afterimage';
+      g.style.left = `${r.left - rr.left}px`;
+      g.style.top = `${r.top - rr.top}px`;
+      g.style.width = `${r.width}px`;
+      g.style.height = `${r.height}px`;
+      row.appendChild(g);
+      window.setTimeout(() => g.remove(), 260);
+    }, i * everyMs);
+  }
+}
+
 export interface CombatCallbacks {
   onWin: (stage: StageDef) => void;
   onLose: (reason: string) => void;
@@ -179,9 +207,12 @@ export async function runPlayerAction(): Promise<void> {
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
+    // the attack sample builds up (whoosh) and peaks ~0.25-0.4s in: start it with the wind-up so the peak lands on the hit
+    SFX.classAttack(save.classId, h);
     await sleep(isHeavy ? 320 : 190);
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'strike-p-heavy' : 'strike-p');
+    spawnAfterimages('bPlayerCanvas', isHeavy ? 3 : 2, isHeavy ? 45 : 40);
     battle.swing = true;
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
     await sleep(isHeavy ? 140 : 105);
@@ -210,7 +241,6 @@ export async function runPlayerAction(): Promise<void> {
 
     const appW = document.getElementById('app')?.offsetWidth || 380;
     if (isCrit) {
-      SFX.classAttack(save.classId, h);
       SFX.crit();
       if (flashEl) {
         flashEl.classList.remove('active');
@@ -224,7 +254,6 @@ export async function runPlayerAction(): Promise<void> {
       spawnPixelSplatter(appW * 0.72, 130, 3);
       spawnStageSplatter('boss', 3);
     } else if (isHeavy) {
-      SFX.classAttack(save.classId, h);
       SFX.boom();
       triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
@@ -232,7 +261,6 @@ export async function runPlayerAction(): Promise<void> {
       spawnPixelSplatter(appW * 0.72, 130, 2);
       spawnStageSplatter('boss', 2);
     } else {
-      SFX.classAttack(save.classId, h);
       triggerAppShake(false);
       if (bWrap) bWrap.className = 'fighter-slot recoil-light';
       spawnFloat(leftDmg > 0 ? `-${leftDmg}` : '🛡', true, leftDmg > 0 ? (save.classId === 'frost' ? 'dmg-magic' : 'dmg-normal') : 'dmg-shield');
@@ -260,7 +288,7 @@ export async function runPlayerAction(): Promise<void> {
     await sleep(isCrit ? 420 : isHeavy ? 310 : 210);
 
     battle.swing = false;
-    if (pWrap) pWrap.className = 'fighter-slot';
+    if (pWrap) pWrap.className = 'fighter-slot return-p';
     drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: false });
     await sleep(isHeavy ? 320 : 210);
     if (bWrap) bWrap.className = 'fighter-slot';
@@ -403,7 +431,8 @@ async function bossActionBody(): Promise<void> {
     const rawDmg = Math.round(intent.value * pvpDmgBoost);
     const bdmg = Math.max(5, Math.round(rawDmg * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
     if (bWrap) bWrap.className = 'fighter-slot strike-b';
-    if (intent.type === 'heavy') SFX.boom();
+    spawnAfterimages('bBossCanvas', 2, 45);
+    if (intent.type === 'heavy') SFX.hurtHeavy();
     else SFX.bossHit();
     await sleep(130);
 
@@ -432,7 +461,7 @@ async function bossActionBody(): Promise<void> {
     notifyHudUpdate();
 
     await sleep(220);
-    if (bWrap) bWrap.className = 'fighter-slot';
+    if (bWrap) bWrap.className = 'fighter-slot return-b';
     await sleep(180);
     if (pWrap) pWrap.className = 'fighter-slot';
 
