@@ -12,7 +12,7 @@ import {
 import { getLoadedSprite } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawMapHero, mapHeroReady, mapHeroFrame } from '../graphics/heroSprites';
-import { pvpState, syncHallOfFame } from '../online/pvpService';
+import { pvpState, syncHallOfFame, autoVillagePresence } from '../online/pvpService';
 import { ensurePlayerPvpId, type PvpHeroProfile } from '../online/pvpTypes';
 import { save, uiFlags } from '../state/saveStore';
 
@@ -146,10 +146,8 @@ function pickVisitorSpotRaw(): { x: number; y: number } {
 }
 
 function ensureCampVisitors(): void {
-  if (!visitorSyncRequested) {
-    visitorSyncRequested = true;
-    void syncHallOfFame(false);
-  }
+  if (!visitorSyncRequested) visitorSyncRequested = true;
+  autoVillagePresence();
   const myId = ensurePlayerPvpId();
   // Real online players ONLY — no AI rivals/bots wandering the village
   const pool = pvpState.profiles.filter(p => p.id !== myId && !p.isBot && !p.id.startsWith('BOT-'));

@@ -344,6 +344,25 @@ export async function syncHallOfFame(force = false, isManual = false): Promise<P
  * Uploads the player's latest Hero Defense Snapshot to Firebase or Supabase (if connected)
  * and updates the cached Hall of Fame immediately.
  */
+let lastAutoPublish = 0;
+let lastAutoSync = 0;
+/**
+ * Village presence (PATCH 47): players used to appear in other players' villages only after
+ * pressing UPLOAD on the PvP page. Now the hero is published automatically while in the village
+ * (at most every 5 min) and the visitor list refreshes every 60 s.
+ */
+export function autoVillagePresence(): void {
+  const now = Date.now();
+  if (now - lastAutoPublish > 5 * 60_000) {
+    lastAutoPublish = now;
+    void publishMyDefenseProfile();
+  }
+  if (now - lastAutoSync > 60_000) {
+    lastAutoSync = now;
+    void syncHallOfFame(true);
+  }
+}
+
 export async function publishMyDefenseProfile(): Promise<{ ok: boolean; online: boolean; error?: string }> {
   const me = buildLocalPlayerProfile();
   const fb = getFirebaseConfig();
