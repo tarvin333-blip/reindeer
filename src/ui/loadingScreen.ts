@@ -11,6 +11,7 @@ const LOADING_TIPS: string[] = [
   'Shop items go into your 🎒 bag. Open it from the top bar (or the 🎒 in the Wilds) to eat soup and heal, or arm a buff for your next fight.',
   'Skill trees: unlock a skill to open the next one in its branch. The ★ capstone at the bottom is the strongest.',
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
+  'Striker tree: BLADE ends in Thousand Cuts (GREEN blocks), TAILWIND adds a free wind slash while HASTE is up.',
   'A blue glow around your hero means a shield is up: it soaks enemy damage until it runs out.',
   'Blocks only break when a ROUND Crash Orb of the same color touches them. Then the whole connected group shatters!',
   'There is no minimum group size: 2 blocks or 12 both break. Bigger groups deal multiplied damage.',

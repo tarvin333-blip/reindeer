@@ -316,6 +316,17 @@ export async function runPlayerAction(): Promise<void> {
     await sleep(520);
   }
 
+  // Tailwind (Striker capstone): while hasted, a wind slash follows the strike
+  const tail = passiveValue('tailwind');
+  if (tail > 0 && battle.playerHasteTimer > 0 && baseTotal > 0 && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
+    const extra = applyAutoSkillDamage(baseTotal * tail / 100);
+    spawnCombatVfx('boss', 'slash', 380);
+    SFX.classAttack('striker', 2);
+    spawnFloat('Tailwind!', true, 'dmg-magic');
+    window.setTimeout(() => spawnFloat(`-${extra}`, true, 'dmg-heavy'), 200);
+    await sleep(420);
+  }
+
   // Reset Hero turn accumulators after unleashing
   battle.turnDmg = 0;
   battle.turnHeal = 0;
@@ -606,9 +617,10 @@ export async function useClassSkill(): Promise<void> {
     showToast(`🏹 Rain of Arrows! +${rainDmg} ATK • next strike is a guaranteed crit • free Star Bomb!`);
   } else if (c === 'striker') {
     battle.dashRush = true;
-    battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 7.0);
+    const sLv = ultLevel('striker');
+    battle.playerHasteTimer = Math.max(battle.playerHasteTimer, sLv >= 3 ? 10 : 7.0); // ULT LV.3: longer haste
     spawnCombatVfx('boss', 'striker_skill', 2000);
-    void strikerXSlash(14 + battle.playerAtk * 0.6);
+    void strikerXSlash((14 + battle.playerAtk * 0.6) * (sLv >= 3 ? 1.5 : 1), sLv >= 2); // LV.2: third slash, LV.3: +50%
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
     setTimeout(() => spawnFloat('✦ CRIT +25% • ✕ SLASH', false, 'dmg-heavy'), 220);
     showToast('⚡ Dash Rush! Blocks on the X explode • strike charge +35% • CRIT +25%!');
@@ -756,6 +768,22 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
         }, 180 + k * 260);
       }
       battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 * lng);
+      break;
+    }
+    case 'cuts': { // Thousand Cuts: 5 fast slashes, each its own hit; the last one hits double
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1300);
+      for (let k = 0; k < 5; k++) {
+        window.setTimeout(() => {
+          if (!battle.active) return;
+          const last = k === 4;
+          const dmg = applyAutoSkillDamage((battle.playerAtk * (val / 100) + 2 * lv) * (last ? 2 : 1));
+          spawnCombatVfx('boss', 'slash', last ? 420 : 300);
+          SFX.classAttack('striker', (k % 3) + 1);
+          triggerAppShake(last);
+          spawnFloat(`-${dmg}`, true, last ? 'dmg-crit' : 'dmg-heavy');
+          notifyHudUpdate();
+        }, 160 + k * (k === 4 ? 210 : 150));
+      }
       break;
     }
     case 'heal': {

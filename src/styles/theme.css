@@ -3560,7 +3560,7 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .vn-frame:has(.vn-speaking) { z-index: 3; }
 .vn-frame:has(.vn-listening) { z-index: 1; }
 /* Facility drawer header NPCs: half-body too (top of the art, cropped at the header's bottom edge) */
-.shop-rpg-npc-col { overflow: hidden; align-items: flex-start; justify-content: center; }
+.shop-rpg-npc-col { overflow: hidden; overflow: clip; align-items: flex-start; justify-content: center; }
 .shop-rpg-npc-col .shop-rpg-npc-img {
   position: relative;
   bottom: auto;

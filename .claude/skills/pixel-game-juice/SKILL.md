@@ -85,8 +85,9 @@ Check each new effect against the checklist at the end before showing it.
 - Profile with CPU throttling (CDP `Emulation.setCPUThrottlingRate` 4-6) and count >50 ms frames.
 
 ## 6d. Blocks / objects destroyed by a skill feel HARD (user rule)
-- Never pop a whole set at once. Crack first (pixel crack overlay), then break ONE AT A TIME with a stutter: crack snaps wide → 1-frame white impact → ~45 ms hit-stop + small shake + heavy clack whose pitch climbs → dark chunks + colour shards.
+- Never pop a whole set at once. Break ONE AT A TIME with a stutter: short hitch → 1-frame white impact → ~45 ms hit-stop + small shake + heavy clack whose pitch climbs → dark chunks + colour shards.
 - Keep the whole sequence about 1 s: gap = clamp(1100 / count, 45, 90) ms. Order follows the attack (top-down for falling snow, outward from the hit point, along a ground crack).
+- No crack overlay: the user found the code-drawn cracks ugly. The rhythm + hit-stop alone sell the hardness.
 - Constant, frequent clears (the core puzzle match) stay fast; the stutter is for skills.
 
 ## 7. Workflow

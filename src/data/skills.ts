@@ -2,8 +2,8 @@ import type { ClassId, } from './racesAndClasses';
 import { save } from '../state/saveStore';
 
 export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
-export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard';
-export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor';
+export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard' | 'cuts';
+export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor' | 'tailwind';
 
 export interface SkillDef {
   id: string;
@@ -33,12 +33,16 @@ export const MAX_SKILL_LV = 5;
 
 export const SKILLS: Record<ClassId, SkillDef[]> = {
   striker: [
-    { id: 'st_flurry', kind: 'active', name: 'Flurry Slash', icon: '⚔️', color: 'gold', need: 6, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_flurry', desc: 'Every 6 GOLD blocks: a flurry of slashes for {v}% ATK damage.' },
-    { id: 'st_adrenaline', kind: 'active', name: 'Adrenaline Rush', icon: '⚡', color: 'crimson', need: 7, effect: 'haste', base: 4, perLv: 1, vfx: 'skill_adrenaline', desc: 'Every 7 RED blocks: HASTE for {v}s (strike charge +35%).' },
-    { id: 'st_veil', kind: 'active', name: 'Wind Veil', icon: '🛡️', color: 'frost', need: 8, effect: 'shield', base: 30, perLv: 15, vfx: 'skill_wind', desc: 'Every 8 BLUE blocks: gain a {v} point shield.' },
-    { id: 'st_edge', kind: 'passive', name: 'Gold Rush', icon: '🪙', pkind: 'drop', pcolor: 'gold', perLvStat: 10, desc: 'GOLD blocks drop {v}% more often.' },
-    { id: 'st_lucky', kind: 'passive', name: 'Bomb Maker', icon: '💥', pkind: 'bomb', perLvStat: 8, desc: '{v}% chance that any 3+ block break leaves a Star Bomb.' },
-    { id: 'st_hands', kind: 'passive', name: 'Momentum', icon: '⚡', pkind: 'momentum', perLvStat: 0.5, desc: 'Each auto skill that fires also adds {v} strike block(s) of charge.' }
+    // Branch A — BLADE (offense)
+    { id: 'st_flurry', kind: 'active', name: 'Flurry Slash', icon: '⚔️', color: 'gold', need: 6, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_flurry', branch: 0, desc: 'Every 6 GOLD blocks: a flurry of slashes for {v}% ATK damage.' },
+    { id: 'st_edge', kind: 'passive', name: 'Gold Rush', icon: '🪙', pkind: 'drop', pcolor: 'gold', perLvStat: 10, branch: 0, req: 'st_flurry', reqLv: 2, desc: 'GOLD blocks drop {v}% more often.' },
+    { id: 'st_lucky', kind: 'passive', name: 'Bomb Maker', icon: '💥', pkind: 'bomb', perLvStat: 8, branch: 0, req: 'st_edge', reqLv: 2, desc: '{v}% chance that any 3+ block break leaves a Star Bomb.' },
+    { id: 'st_cuts', kind: 'active', name: 'Thousand Cuts', icon: '⚔️', color: 'emerald', need: 8, effect: 'cuts', base: 0.5, perLv: 0.15, vfx: 'skill_flurry', branch: 0, req: 'st_lucky', reqLv: 3, capstone: true, desc: 'Every 8 GREEN blocks: 5 lightning cuts for {v}% ATK each; the last cut hits double.' },
+    // Branch B — TAILWIND (speed / defense)
+    { id: 'st_adrenaline', kind: 'active', name: 'Adrenaline Rush', icon: '⚡', color: 'crimson', need: 7, effect: 'haste', base: 4, perLv: 1, vfx: 'skill_adrenaline', branch: 1, desc: 'Every 7 RED blocks: HASTE for {v}s (strike charge +35%).' },
+    { id: 'st_veil', kind: 'active', name: 'Wind Veil', icon: '🛡️', color: 'frost', need: 8, effect: 'shield', base: 30, perLv: 15, vfx: 'skill_wind', branch: 1, req: 'st_adrenaline', reqLv: 2, desc: 'Every 8 BLUE blocks: gain a {v} point shield.' },
+    { id: 'st_hands', kind: 'passive', name: 'Momentum', icon: '⚡', pkind: 'momentum', perLvStat: 0.5, branch: 1, req: 'st_veil', reqLv: 2, desc: 'Each auto skill that fires also adds {v} strike block(s) of charge.' },
+    { id: 'st_gale', kind: 'passive', name: 'Tailwind', icon: '🌪️', pkind: 'tailwind', perLvStat: 15, branch: 1, req: 'st_hands', reqLv: 3, capstone: true, desc: 'While HASTE is up, every strike is followed by a wind slash for {v}% of its damage.' }
   ],
   vanguard: [
     { id: 'va_slam', kind: 'active', name: 'Hammer Slam', icon: '💥', color: 'crimson', need: 7, effect: 'heavy', base: 2.0, perLv: 0.6, vfx: 'skill_quake', desc: 'Every 7 RED blocks: a ground-shaking slam for {v}% ATK damage.' },
@@ -92,7 +96,7 @@ export function skillLevel(id: string): number {
 
 export function activeValue(def: SkillDef, lv: number): number {
   const v = (def.base || 0) + (def.perLv || 0) * (lv - 1);
-  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' ? Math.round(v * 100) : Math.round(v * 10) / 10;
+  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' || def.effect === 'cuts' ? Math.round(v * 100) : Math.round(v * 10) / 10;
 }
 
 export function skillValueText(def: SkillDef, lv: number): string {
@@ -155,8 +159,14 @@ export function fixSkillTreeSave(): boolean {
 export const ULT_MAX_LV = 4;
 /** Boss Cores needed to reach level index (2..4). */
 export const ULT_COST: Record<number, number> = { 2: 1, 3: 2, 4: 3 };
-/** Classes whose ultimate has its level 2-3 perks built (pilot: Ice Mage). */
+/** Classes whose ultimate has its level 2-4 perks built. */
 export const ULT_UPGRADABLE: Record<string, string[]> = {
+  striker: [
+    'Base: X-slash breaks every block on the X, HASTE 7s, next strike CRIT +25%.',
+    'LV.2: a third, horizontal slash also cuts through the row where the X crosses.',
+    'LV.3: HASTE lasts 10s and blocks on the slashes deal +50% damage.',
+    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+  ],
   frost: [
     'Base: freeze the boss 5.5s, magic burst, snow shatters the top 2 blocks of every column.',
     'LV.2: 9 ice spikes, freeze lasts 7s, snow shatters the top 3 blocks per column.',

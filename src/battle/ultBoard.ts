@@ -33,8 +33,6 @@ interface Fx {
 const fxs: Fx[] = [];
 /** cell id -> time (ms) the ice started forming on it */
 const frozen = new Map<number, number>();
-/** cell id -> time (ms) a crack started on it (the block resists before it breaks) */
-const cracked = new Map<number, number>();
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeIn = (t: number) => t * t * t;
@@ -58,7 +56,6 @@ function addFx(dur: number, draw: Fx['draw']): void {
 export function resetUltBoard(): void {
   fxs.length = 0;
   frozen.clear();
-  cracked.clear();
 }
 
 // ─────────────────────────── drawing ───────────────────────────
@@ -173,45 +170,8 @@ function taperBand(
 
 
 // ─────────────────────────── hard, one-by-one block breaks ───────────────────────────
-/** Pixel crack across a cell: 3 jagged branches from a hashed point, growing with p (0..1). */
-function drawCrack(ctx: CanvasRenderingContext2D, r: number, c: number, p: number): void {
-  const cs = phys.cellSize;
-  const u = unit();
-  const { x, y } = cellXY(r, c);
-  const yy = y + (phys.grid[r][c]?.animY || 0);
-  const n = Math.floor(cs / u);
-  const h = (r * 7 + c * 13) % 5;
-  const ox = Math.floor(n / 2) + (h % 3) - 1;
-  const oy = Math.floor(n / 2) + ((h >> 1) % 3) - 1;
-  const len = Math.max(1, Math.round(easeOut(Math.min(1, p)) * n * 0.55));
-  const dirs = [[1, -1], [-1, -0.4], [0.3, 1]];
-  for (let b = 0; b < dirs.length; b++) {
-    let px = ox;
-    let py = oy;
-    for (let i = 0; i < len; i++) {
-      // jag: every other step only one axis moves
-      if ((i + b + h) % 2 === 0) px += Math.sign(dirs[b][0]);
-      else py += Math.sign(dirs[b][1]) || 1;
-      if (px < 0 || py < 0 || px >= n || py >= n) break;
-      ctx.fillStyle = 'rgba(30, 20, 36, 0.85)';
-      ctx.fillRect(x + px * u, yy + py * u, u, u);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-      ctx.fillRect(x + px * u + u, yy + py * u, u, u);
-    }
-  }
-}
-
-/** Mark cells as cracked (they stay on the board, visibly strained, until crunchCells breaks them). */
-function crackCells(cells: [number, number][]): void {
-  const now = performance.now();
-  for (const [r, c] of cells) {
-    const id = phys.grid[r]?.[c]?.id;
-    if (id !== undefined && !cracked.has(id)) cracked.set(id, now);
-  }
-}
-
 /**
- * Break blocks ONE AT A TIME so they feel solid (user rule): crack shows, a tiny hitch,
+ * Break blocks ONE AT A TIME so they feel solid (user rule): a tiny hitch,
  * then the block gives way with a white impact frame, hit-stop, a heavy clack and chunks.
  * The gap shrinks for long lists so a full ULT never drags past ~1.2 s.
  */
@@ -220,16 +180,12 @@ async function crunchCells(cells: [number, number][], shard: string, perCellDmg:
   if (!live.length) return;
   const gap = Math.max(45, Math.min(90, Math.round(1100 / live.length)));
   const cs = phys.cellSize;
-  crackCells(live);
   for (let i = 0; i < live.length; i++) {
     const [r, c] = live[i];
     const cell = phys.grid[r][c];
     if (!cell) continue;
-    // the crack snaps wide for a beat before the block breaks
-    cracked.set(cell.id, performance.now() - 400);
     await sleep(Math.round(gap * 0.45));
     if (phys.grid[r][c]?.id !== cell.id) continue;
-    cracked.delete(cell.id);
     const { x, y } = cellXY(r, c);
     addFx(70, (ctx, k) => {
       ctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - k)})`;
@@ -255,16 +211,6 @@ function drawOverlay(ctx: CanvasRenderingContext2D): void {
         continue;
       }
       drawIce(ctx, p.r, p.c, (now - t0) / 220, now);
-    }
-  }
-  if (cracked.size) {
-    for (const [id, t0] of cracked) {
-      const p = posOf(id);
-      if (!p) {
-        cracked.delete(id);
-        continue;
-      }
-      drawCrack(ctx, p.r, p.c, (now - t0) / 260);
     }
   }
   for (let i = fxs.length - 1; i >= 0; i--) {
@@ -388,7 +334,7 @@ function diagCells(r0: number, c0: number, dr: number, dc: number): [number, num
   return out;
 }
 
-export async function strikerXSlash(perCellDmg: number): Promise<void> {
+export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promise<void> {
   const cs = phys.cellSize;
   // Centre of the X = the cell whose two diagonals hold the most blocks (ties: lower on the board)
   let best = { r: ROWS - 1, c: Math.floor(COLS / 2), n: -1 };
@@ -407,16 +353,19 @@ export async function strikerXSlash(perCellDmg: number): Promise<void> {
     { cells: diagCells(best.r, best.c, 1, 1), delay: 0 },   // "\" top-left -> bottom-right
     { cells: diagCells(best.r, best.c, 1, -1), delay: 230 } // "/" top-right -> bottom-left
   ];
+  // ULT LV.2: a third, horizontal slash through the crossing row
+  if (rowSlash) slashes.push({ cells: Array.from({ length: COLS }, (_, c) => [best.r, c] as [number, number]), delay: 460 });
   const DUR = 340;
   const ctr = { x: phys.gridX + best.c * cs + cs / 2, y: phys.gridY + best.r * cs + cs / 2 };
 
   for (const sl of slashes) {
     const first = sl.cells[0];
     const last = sl.cells[sl.cells.length - 1];
-    const dirR = last[0] - first[0] || 1;
-    const dirC = last[1] - first[1] || 1;
-    const sgnR = Math.sign(dirR);
-    const sgnC = Math.sign(dirC);
+    const dR = last[0] - first[0];
+    const dC = last[1] - first[1];
+    const single = !dR && !dC;
+    const sgnR = single ? 1 : Math.sign(dR);
+    const sgnC = single ? 1 : Math.sign(dC);
     // Extend 1 cell past the board on both ends so the blade enters/leaves off-board
     const ax = phys.gridX + first[1] * cs + cs / 2 - sgnC * cs;
     const ay = phys.gridY + first[0] * cs + cs / 2 - sgnR * cs;
@@ -435,7 +384,7 @@ export async function strikerXSlash(perCellDmg: number): Promise<void> {
         const ty = ay + (by - ay) * t;
         taperBand(ctx, tx, ty, hx, hy, cs * 0.34 * (1 - k * 0.5), '#ffffff', '#ffe07a', '#d9822b');
       });
-      // The blade CRACKS each block as its head passes; they break one by one afterwards
+      // The blade sparks on each block as its head passes; they break one by one afterwards
       sl.cells.forEach(([r, c]) => {
         const cx = phys.gridX + c * cs + cs / 2;
         const cy = phys.gridY + r * cs + cs / 2;
@@ -444,12 +393,11 @@ export async function strikerXSlash(perCellDmg: number): Promise<void> {
         setTimeout(() => {
           if (!phys.grid[r][c]) return;
           spawnParticles(cx, cy, '#ffe07a', 3);
-          crackCells([[r, c]]);
         }, tk * DUR);
       });
     }, sl.delay);
   }
-  await sleep(230 + DUR + 60);
+  await sleep(slashes[slashes.length - 1].delay + DUR + 60);
   // Blocks on the X give way one at a time, from the crossing outwards
   const seen = new Set<string>();
   const xCells: [number, number][] = [];
