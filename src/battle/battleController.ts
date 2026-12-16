@@ -848,6 +848,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.bossAtk = sObj.atk;
   battle.bossSpd = sObj.atbSpeed;
   battle.bossAtb = 0;
+  battle.miracleUsed = false;
   battle.bossShield = 0;
   battle.bossStage = 0;
   battle.bossDef = 0;

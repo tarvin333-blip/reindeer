@@ -129,6 +129,7 @@ export const battle = {
   pvpOpponent: null as import('../online/pvpTypes').PvpHeroProfile | null,
   pvpStartT: 0, // performance.now() when the PvP fight started (overtime ramp)
   liveDuel: false, // LIVE friend duel (PATCH 65): the opponent is a real player, no avatar AI
+  miracleUsed: false, // Cleric ★ Miracle fired this battle
   duelFrozenT: 0, // seconds my strikes are held because the opponent froze me
   pvpStageObj: null as import('../data/itemsAndStages').StageDef | null
 };

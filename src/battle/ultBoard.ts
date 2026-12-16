@@ -465,7 +465,7 @@ export async function vanguardGroundPound(perCellDmg: number, rows = 2): Promise
 }
 
 // ─────────────────────────── Cleric: Sanctify ───────────────────────────
-export async function clericSanctify(): Promise<number | null> {
+export async function clericSanctify(nCols = 3): Promise<number | null> {
   const cs = phys.cellSize;
   const u = unit();
   // Most common colour on the board -> the deck slot that carries it most
@@ -489,7 +489,7 @@ export async function clericSanctify(): Promise<number | null> {
   const slot = [...slotCount.entries()]
     .filter(([s]) => getUnitColorGroup(getUnitById(getDeckUnitId(s))) === topGroup)
     .sort((a, b) => b[1] - a[1])[0][0];
-  const cols = colCount.map((n, c) => ({ n, c })).filter(o => o.n > 0).sort((a, b) => b.n - a.n).slice(0, 3).map(o => o.c);
+  const cols = colCount.map((n, c) => ({ n, c })).filter(o => o.n > 0).sort((a, b) => b.n - a.n).slice(0, nCols).map(o => o.c);
 
   const LAND = 0.42;
   cols.forEach((col, i) => {

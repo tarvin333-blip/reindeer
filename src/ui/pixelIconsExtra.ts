@@ -543,6 +543,25 @@ oYRYo..
 oYYo.R.
 ooo....`, { Y: '#f6c94a', R: '#d9546a' });
 
+const SCALES = mk(`
+...o...
+ooooooo
+.oYoYo.
+oYo.oYo
+ooo.ooo
+...o...
+..ooo..
+.ooooo.`, { Y: '#f6c94a' });
+const ANGEL = mk(`
+.ooooo.
+.oYYYo.
+o.ooo.o
+WoSSSoW
+WoSESoW
+WWoSoWW
+.oWWWo.
+.ooooo.`, { Y: '#f6c94a', S: '#f0c8a0', E: O });
+
 /** Emoji → pixel icon (merged into pixelIcons.ts MAPPING). */
 export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🎒': BAG, '⚙': GEAR, '☁': CLOUD, '🔞': ADULT,
@@ -557,5 +576,5 @@ export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🧠': BRAIN, '🔊': SPEAKER, '🎬': CLAPPER, '🪪': IDCARD, '🌪': TORNADO, '🌨': SNOWCLOUD,
   '🍬': CANDY, '🦴': BONE, '🧀': CHEESE, '🧵': SPOOL, '🏰': CASTLE, '📍': PIN, '🧳': SUITCASE,
   '🥶': COLD, '🗿': STATUE, '💧': DROP, '⛲': FOUNTAIN, '🏛': TEMPLE, '🕳': HOLE, '💢': ANGER,
-  '👀': EYES, '🏹': BOW, '🎉': PARTY
+  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL
 });

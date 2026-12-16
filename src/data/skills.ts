@@ -2,8 +2,8 @@ import type { ClassId, } from './racesAndClasses';
 import { save } from '../state/saveStore';
 
 export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
-export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard' | 'cuts' | 'quake';
-export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor' | 'tailwind' | 'counter';
+export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard' | 'cuts' | 'quake' | 'judgement';
+export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor' | 'tailwind' | 'counter' | 'zeal' | 'miracle';
 
 export interface SkillDef {
   id: string;
@@ -85,12 +85,16 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'ar_trapper', kind: 'passive', name: 'Trap Orbs', icon: '💥', pkind: 'orb', perLvStat: 5, desc: 'Crash Orbs arrive {v}% more often.' }
   ],
   cleric: [
-    { id: 'cl_light', kind: 'active', name: 'Holy Light', icon: '✨', color: 'emerald', need: 6, effect: 'heal', base: 6, perLv: 2.5, vfx: 'skill_holy', desc: 'Every 6 GREEN blocks: restore {v}% max HP.' },
-    { id: 'cl_smite', kind: 'active', name: 'Smite', icon: '⚡', color: 'gold', need: 7, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_holy', desc: 'Every 7 GOLD blocks: a pillar of light for {v}% ATK damage.' },
-    { id: 'cl_ward', kind: 'active', name: 'Blessed Ward', icon: '🛡️', color: 'frost', need: 8, effect: 'shield', base: 35, perLv: 18, vfx: 'skill_ward', desc: 'Every 8 BLUE blocks: gain a {v} point shield.' },
-    { id: 'cl_devotion', kind: 'passive', name: 'Verdant Grove', icon: '🌿', pkind: 'drop', pcolor: 'emerald', perLvStat: 10, desc: 'GREEN blocks drop {v}% more often.' },
-    { id: 'cl_grace', kind: 'passive', name: 'Blessing', icon: '✨', pkind: 'healamp', perLvStat: 8, desc: 'All healing is {v}% stronger.' },
-    { id: 'cl_radiance', kind: 'passive', name: 'Sanctuary', icon: '🛡️', pkind: 'sanctuary', perLvStat: 10, desc: 'Healing also grants a shield worth {v}% of the heal.' }
+    // Branch A — JUDGEMENT (light that hurts)
+    { id: 'cl_smite', kind: 'active', name: 'Smite', icon: '⚡', color: 'gold', need: 7, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_holy', branch: 0, desc: 'Every 7 GOLD blocks: a pillar of light for {v}% ATK damage.' },
+    { id: 'cl_devotion', kind: 'passive', name: 'Verdant Grove', icon: '🌿', pkind: 'drop', pcolor: 'emerald', perLvStat: 10, branch: 0, req: 'cl_smite', reqLv: 2, desc: 'GREEN blocks drop {v}% more often.' },
+    { id: 'cl_zeal', kind: 'passive', name: 'Zeal', icon: '🔥', pkind: 'zeal', perLvStat: 20, branch: 0, req: 'cl_devotion', reqLv: 2, desc: 'Every heal also smites the enemy for {v}% of the HP healed.' },
+    { id: 'cl_judge', kind: 'active', name: 'Judgement', icon: '⚖️', color: 'crimson', need: 8, effect: 'judgement', base: 0.6, perLv: 0.18, vfx: 'skill_holy', branch: 0, req: 'cl_zeal', reqLv: 3, capstone: true, desc: 'Every 8 RED blocks: 3 pillars of judgement, {v}% ATK each; every pillar also restores 3% max HP.' },
+    // Branch B — SANCTUARY (heal, protect, refuse to fall)
+    { id: 'cl_light', kind: 'active', name: 'Holy Light', icon: '✨', color: 'emerald', need: 6, effect: 'heal', base: 6, perLv: 2.5, vfx: 'skill_holy', branch: 1, desc: 'Every 6 GREEN blocks: restore {v}% max HP.' },
+    { id: 'cl_grace', kind: 'passive', name: 'Blessing', icon: '✨', pkind: 'healamp', perLvStat: 8, branch: 1, req: 'cl_light', reqLv: 2, desc: 'All healing is {v}% stronger.' },
+    { id: 'cl_radiance', kind: 'passive', name: 'Sanctuary', icon: '🛡️', pkind: 'sanctuary', perLvStat: 10, branch: 1, req: 'cl_grace', reqLv: 2, desc: 'Healing also grants a shield worth {v}% of the heal.' },
+    { id: 'cl_miracle', kind: 'passive', name: 'Miracle', icon: '👼', pkind: 'miracle', perLvStat: 10, branch: 1, req: 'cl_radiance', reqLv: 3, capstone: true, desc: 'Once per battle, a hit that would knock you out leaves you at 1 HP and heals {v}% max HP.' }
   ]
 };
 
@@ -100,7 +104,7 @@ export function skillLevel(id: string): number {
 
 export function activeValue(def: SkillDef, lv: number): number {
   const v = (def.base || 0) + (def.perLv || 0) * (lv - 1);
-  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' || def.effect === 'cuts' || def.effect === 'quake' ? Math.round(v * 100) : Math.round(v * 10) / 10;
+  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' || def.effect === 'cuts' || def.effect === 'quake' || def.effect === 'judgement' ? Math.round(v * 100) : Math.round(v * 10) / 10;
 }
 
 export function skillValueText(def: SkillDef, lv: number): string {
@@ -154,7 +158,9 @@ export function skillReqMet(def: SkillDef): boolean {
 /** After the tree was introduced, old saves may hold skills whose prerequisites are missing: refund them all. */
 export function fixSkillTreeSave(): boolean {
   const defs = SKILLS[save.classId];
-  const broken = defs.some(d => skillLevel(d.id) > 0 && !skillReqMet(d));
+  // also refund points sitting in skills this class no longer has (a tree replaced them)
+  const broken = defs.some(d => skillLevel(d.id) > 0 && !skillReqMet(d)) ||
+    Object.entries(save.skills || {}).some(([id, lv]) => lv > 0 && !defs.some(d => d.id === id));
   if (broken) respecSkills();
   return broken;
 }
@@ -175,6 +181,12 @@ export const ULT_UPGRADABLE: Record<string, string[]> = {
     'Base: clears obstacle blocks, smashes the bottom 2 rows, shield +30.',
     'LV.2: the ground pound smashes the bottom 3 rows.',
     'LV.3: shield +80 and the enemy is STAGGERED (its attack gauge resets).',
+    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+  ],
+  cleric: [
+    'Base: heal 35%, cleanse, light turns the 3 fullest columns one colour, next piece is its Crash Orb.',
+    'LV.2: the light hits the 4 fullest columns.',
+    'LV.3: heal 50% and gain a shield worth 25% of the heal.',
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ],
   frost: [

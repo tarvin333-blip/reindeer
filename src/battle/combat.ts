@@ -487,6 +487,7 @@ async function bossActionBody(): Promise<void> {
       left -= abs;
       if (abs > 0) { spawnCombatVfx('hero', 'shield', 600); ironCounter(); }
     }
+    left = miracleGuard(left);
     battle.playerHp = Math.max(0, battle.playerHp - left);
     if (left > 0) {
       const appW = document.getElementById('app')?.offsetWidth || 380;
@@ -553,7 +554,7 @@ async function bossActionBody(): Promise<void> {
   // Always tick Bomb Imps and drop 1 mandatory enemy obstacle on every Boss cycle
   const bombDmg = tickEnemyBombTimers();
   if (bombDmg > 0 && battle.playerHp > 0) {
-    battle.playerHp = Math.max(0, battle.playerHp - bombDmg);
+    battle.playerHp = Math.max(0, battle.playerHp - miracleGuard(bombDmg));
     spawnFloat(`BOMB -${bombDmg}`, false, 'dmg-boss');
     notifyHudUpdate();
     await sleep(280);
@@ -696,8 +697,15 @@ export async function useClassSkill(): Promise<void> {
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `✦ +${mDmg}`, 760, 110);
     showToast(`❄️ Frozen Time! Boss frozen ${fz}s • snow freezes & shatters the top ${perCol} blocks of every column!`);
   } else if (c === 'cleric') {
-    const heal = Math.round(battle.playerMaxHp * 0.35);
+    const cLv = ultLevel('cleric');
+    const heal = Math.round(battle.playerMaxHp * (cLv >= 3 ? 0.5 : 0.35)); // ULT LV.3: bigger heal + shield
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
+    if (cLv >= 3) {
+      const sh = Math.round(heal * 0.25);
+      battle.playerShield += sh;
+      setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 420);
+    }
+    zealSmite(heal);
     battle.playerStage = Math.max(0, battle.playerStage - 1);
     battle.playerSlowTimer = 0;
     spawnCombatVfx('hero', 'cleric_skill', 2400);
@@ -716,11 +724,11 @@ export async function useClassSkill(): Promise<void> {
       }
     }
     applyGravity();
-    void clericSanctify().then(slot => {
+    void clericSanctify(cLv >= 2 ? 4 : 3).then(slot => {
       if (slot !== null) phys.curPiece = { kind: 'crash', slotIdx: slot };
     });
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `♥ +${heal}`, 820, 0);
-    showToast(`✨ Warm Milk! Heal +${heal} HP • light turns 3 columns one colour • next piece is its Crash Orb!`);
+    showToast(`✨ Warm Milk! Heal +${heal} HP • light turns ${cLv >= 2 ? 4 : 3} columns one colour • next piece is its Crash Orb!`);
   }
   notifyHudUpdate();
 }
@@ -746,6 +754,37 @@ function applyAutoSkillDamage(raw: number): number {
   const floor = battle.bossEnraged || battle.liveDuel ? 1 : Math.round(battle.bossMaxHp * 0.3) + 1;
   battle.bossHp = Math.max(Math.min(battle.bossHp, floor), battle.bossHp - left);
   return dealt;
+}
+
+/** Cleric Zeal: every heal also smites the enemy for a share of the HP healed. */
+function zealSmite(healed: number): void {
+  const pct = passiveValue('zeal');
+  if (pct <= 0 || healed <= 0) return;
+  window.setTimeout(() => {
+    if (!battle.active) return;
+    const dmg = applyAutoSkillDamage(healed * pct / 100);
+    spawnCombatVfx('boss', 'skill_holy', 900);
+    spawnFloat(`ZEAL -${dmg}`, true, 'dmg-magic');
+    notifyHudUpdate();
+  }, 420);
+}
+
+/** Cleric ★ Miracle: once per battle a knockout hit leaves 1 HP and heals. Returns the damage to apply. */
+function miracleGuard(left: number): number {
+  const pct = passiveValue('miracle');
+  if (pct <= 0 || battle.miracleUsed || left < battle.playerHp) return left;
+  battle.miracleUsed = true;
+  const heal = Math.round(battle.playerMaxHp * pct / 100);
+  window.setTimeout(() => {
+    if (!battle.active) return;
+    battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
+    spawnCombatVfx('hero', 'skill_holy', 1200);
+    SFX.heal();
+    spawnFloat('MIRACLE!', false, 'dmg-crit');
+    window.setTimeout(() => spawnFloat(`♥ +${heal}`, false, 'dmg-heal'), 260);
+    notifyHudUpdate();
+  }, 300);
+  return Math.max(0, battle.playerHp - 1);
 }
 
 /** Vanguard ★ Iron Counter: every hit the shield absorbs is answered with a counter-slam. */
@@ -806,6 +845,23 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       window.setTimeout(() => spawnFloat('STAGGER!', true, 'dmg-crit'), 480);
       break;
     }
+    case 'judgement': { // 3 pillars of light: each hits and restores 3% max HP
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1300);
+      for (let k = 0; k < 3; k++) {
+        window.setTimeout(() => {
+          if (!battle.active) return;
+          const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 4 * lv);
+          const hp = Math.round(battle.playerMaxHp * 0.03 * (1 + passiveValue('healamp') / 100));
+          battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + hp);
+          SFX.boom();
+          triggerAppShake(k === 2);
+          spawnFloat(`-${dmg}`, true, k === 2 ? 'dmg-crit' : 'dmg-heavy');
+          spawnFloat(`♥ +${hp}`, false, 'dmg-heal');
+          notifyHudUpdate();
+        }, 200 + k * 300);
+      }
+      break;
+    }
     case 'blizzard': { // 4 hail volleys, each its own hit, and the enemy is chilled
       if (d.vfx) spawnCombatVfx('boss', d.vfx, 1400);
       for (let k = 0; k < 4; k++) {
@@ -841,6 +897,7 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       const amt = Math.round(battle.playerMaxHp * (val / 100) * (1 + passiveValue('healamp') / 100));
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + amt);
       battle.playerShield += Math.round(amt * passiveValue('sanctuary') / 100);
+      zealSmite(amt);
       battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
       if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100);
       SFX.heal();
@@ -917,6 +974,7 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
     left -= abs;
     if (abs > 0) { spawnCombatVfx('hero', 'shield', 600); ironCounter(); }
   }
+  left = miracleGuard(left);
   battle.playerHp = Math.max(0, battle.playerHp - left);
   if (left > 0) {
     const appW = document.getElementById('app')?.offsetWidth || 380;
