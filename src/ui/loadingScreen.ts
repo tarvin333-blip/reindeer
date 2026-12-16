@@ -4,6 +4,9 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Blocks only break when a ROUND Crash Orb of the same color touches them. Then the whole connected group shatters!',
+  'There is no minimum group size: 2 blocks or 12 both break. Bigger groups deal multiplied damage.',
+  'Crash Orbs usually come in the color of your biggest pile, so keep one color growing.',
   'Keep the board below the red dashed line: a block resting above it ends the fight. Clear tall columns first!',
   'Merge same-colored blocks into 2×2 to spark combos and charge your attack!',
   'Monsters attack the moment their gauge fills: the board never pauses, so keep dropping!',

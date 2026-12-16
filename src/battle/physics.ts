@@ -246,6 +246,42 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
     }
   }
 
+  // Crash Orb colour: weight each colour by its BIGGEST connected group (squared), so the pile the player
+  // is building gets its orb. Player feedback: "huge blue group but only other colours of orb come".
+  const colorOfSlot = (sl: number) => getUnitColorGroup(getUnitById(getDeckUnitId(sl)));
+  const pickOrbSlot = (): number => {
+    const best = new Map<number, number>();
+    const seen = new Set<number>();
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const cell = phys.grid[r][c];
+      if (!cell || cell.kind !== 'unit' || cell.slotIdx === undefined || cell.cursed || seen.has(r * COLS + c)) continue;
+      const g = colorOfSlot(cell.slotIdx);
+      let size = 0;
+      const stack = [[r, c]];
+      seen.add(r * COLS + c);
+      while (stack.length) {
+        const [rr, cc] = stack.pop()!;
+        size++;
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nr = rr + dr, nc = cc + dc;
+          if (nr < 0 || nc < 0 || nr >= ROWS || nc >= COLS || seen.has(nr * COLS + nc)) continue;
+          const nb = phys.grid[nr][nc];
+          if (nb && nb.kind === 'unit' && nb.slotIdx !== undefined && !nb.cursed && colorOfSlot(nb.slotIdx) === g) {
+            seen.add(nr * COLS + nc);
+            stack.push([nr, nc]);
+          }
+        }
+      }
+      best.set(cell.slotIdx, Math.max(best.get(cell.slotIdx) || 0, size));
+    }
+    const entries = Array.from(best.entries());
+    if (!entries.length) return onBoardSlots[Math.floor(Math.random() * onBoardSlots.length)];
+    const w = entries.map(([, n]) => n * n);
+    let rr = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < entries.length; i++) { rr -= w[i]; if (rr <= 0) return entries[i][0]; }
+    return entries[entries.length - 1][0];
+  };
+
   const pickUnitSlot = (): number => {
     // Slots holding the class's attack color drop twice as often so the normal attack never starves
     const want = CLASSES[save.classId].atkColor;
@@ -279,7 +315,7 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
 
   if (rollCrash) {
     phys.dropsSinceCrash = 0;
-    const slotIdx = onBoardSlots[Math.floor(Math.random() * onBoardSlots.length)];
+    const slotIdx = pickOrbSlot();
     if (isPair) {
       return {
         kind: 'crash',

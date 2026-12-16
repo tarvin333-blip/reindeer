@@ -70,15 +70,15 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '👆 HANDS-ON (1/4) • Time is paused',
     targetId: 'iceArena',
     title: 'Drag to pick a column, then release to drop the block!',
-    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop the block! (Same units side by side fuse into big x2 / x4 blocks)',
+    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop. <b>Blocks never break just by matching!</b> Stack the SAME COLOR together: they join into one big group (2×2 fuses into a POWER block). You break them in the next step.',
     requireAction: 'drop',
     actionHint: '⬇️ Try dropping a block on the board!'
   },
   {
     pointer: '💥 HANDS-ON (2/4) • Crash Orb (!) ready',
     targetId: 'iceArena',
-    title: 'Drop the Orb (!) next to a same-color block to detonate!',
-    body: 'We gave you a <b>Crash Orb (!)</b> in the same color as that block. Drop it right next to it to <b>trigger a domino blast and charge your attack!</b>',
+    title: 'The ROUND orb is what breaks blocks!',
+    body: 'This <b>round Crash Orb</b> matches a block\'s color. When it touches that color, the <b>whole connected group of that color shatters</b> — any size, no minimum. <b>Bigger group = multiplied damage</b>, so let a pile grow, then drop its orb on it! Orbs come every few drops, and usually in the color of your biggest pile.',
     requireAction: 'detonate',
     actionHint: '💥 Drop the Orb (!) next to a same-color block!'
   },
