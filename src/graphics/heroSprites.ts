@@ -61,7 +61,7 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   c.restore();
 }
 
-// Small 32x32 map sprites (Wilds + village): frame 0 = rest, frame 1 = bob/up, facing RIGHT.
+// Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.
 const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png' };
 const mapCache = new Map<string, HTMLImageElement>();
 
@@ -95,4 +95,25 @@ export function drawMapHero(canvasEl: HTMLCanvasElement, bob: boolean): void {
   if (!c) return;
   c.imageSmoothingEnabled = false;
   c.drawImage(img, bob ? 32 : 0, 0, 32, 32, 0, 0, 32, 32);
+}
+
+const mapFrames = new Map<string, HTMLCanvasElement[]>();
+
+/** The map hero frame for this moment, or null when the class has no map sprite (use the 24px hero). */
+export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number): HTMLCanvasElement | null {
+  const img = mapSheet(save.classId);
+  if (!img) return null;
+  let frames = mapFrames.get(save.classId);
+  if (!frames) {
+    frames = [];
+    for (let i = 0; i < 6; i++) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 32;
+      const c = cv.getContext('2d');
+      if (c) { c.imageSmoothingEnabled = false; c.drawImage(img, i * 32, 0, 32, 32, 0, 0, 32, 32); }
+      frames.push(cv);
+    }
+    mapFrames.set(save.classId, frames);
+  }
+  return walking ? frames[2 + (Math.floor(walkPhase * 2) % 4)] : frames[Math.floor(tSec * 2.2) % 2];
 }

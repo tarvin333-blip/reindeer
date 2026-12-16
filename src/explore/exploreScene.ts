@@ -13,7 +13,7 @@ import { drawGroundDecor, drawObstacle, drawPond, drawWeather } from './biomeArt
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { drawMapHero, mapHeroReady } from '../graphics/heroSprites';
+import { drawMapHero, mapHeroReady, mapHeroFrame } from '../graphics/heroSprites';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { drawMinion24 } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
@@ -998,7 +998,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       for (let i = 0; i < 2; i++) dust.push({ x: st.hx - st.face * (3 + i * 2), y: st.hy + 9, vx: -st.face * (8 + Math.random() * 10), vy: -(4 + Math.random() * 6), t: 0 });
     }
     heroAnim.lastStep = step;
-    const sp = st.walking ? ((ph % 1) < 0.5 ? heroA : heroB) : (Math.floor(tSec * 2.2) % 2 === 1 ? heroB : heroA);
+    const sp = mapHeroFrame(st.walking, ph, tSec) ?? (st.walking ? ((ph % 1) < 0.5 ? heroA : heroB) : (Math.floor(tSec * 2.2) % 2 === 1 ? heroB : heroA));
     const x = Math.round(st.hx - camX);
     const footY = Math.round(st.hy - camY) + 10;
     const shw = Math.round(12 * (1 - pose.air * 0.4));

@@ -11,7 +11,7 @@ import {
 } from '../data/campFacilities';
 import { getLoadedSprite } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { drawMapHero, mapHeroReady } from '../graphics/heroSprites';
+import { drawMapHero, mapHeroReady, mapHeroFrame } from '../graphics/heroSprites';
 import { pvpState, syncHallOfFame } from '../online/pvpService';
 import { ensurePlayerPvpId, type PvpHeroProfile } from '../online/pvpTypes';
 import { save, uiFlags } from '../state/saveStore';
@@ -663,7 +663,7 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
         drawMapHero(campPlayerBob0, false);
         drawMapHero(campPlayerBob1, true);
       }
-      const sp = walkBob ? campPlayerBob1 : campPlayerBob0;
+      const sp = mapHeroFrame(campState.walking, hph, tSec) ?? (walkBob ? campPlayerBob1 : campPlayerBob0);
       const hx = Math.round(campState.px);
       const hFoot = Math.round(campState.py) + 10;
       const hp = hopPose(hph, heroMotion.moving, 3, tSec, 0);
