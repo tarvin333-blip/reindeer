@@ -42,6 +42,8 @@ const SETS: Record<HeroBattleStyle, Record<string, HeroSpriteSet>> = {
     frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 0, 10, 11, 11, 12], idleMs: 220, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100, cast: [2, 3, 3, 3, 4, 4, 4, 5, 5], castMs: 80, castTip: { 2: [27.5, 19], 3: [27.5, 12], 4: [28, 14], 5: [26.5, 16] } },
     // User art (idle hand-edited in Paint). No windup / cast frames yet: the slash frame doubles as the cast pose.
     // User art (PATCH 70): 0 idle, 1 breathe, 2 windup, 3 shield bash, 4 hurt, 5 hurt (SFW), 6 shield raised (cast), 7-9 layered idle.
+    // User art (PATCH 73): 0 idle, 1 breathe, 2 windup, 3 staff swing, 4 hurt, 5 hurt (SFW), 6 staff raised (cast), 7-9 layered idle.
+    cleric: { file: 'assets/sprites/cleric_chibi.png', frame: 32, idle: [0, 0, 7, 8, 8, 9], idleMs: 220, windup: 2, atk: [3], atkMs: 220, hurt: [4], hurtSfw: [5], hurtMs: 400, cast: [2, 6, 6, 6, 6, 0], castMs: 110, castTip: { 6: [26, 4] } },
     vanguard: { file: 'assets/sprites/vanguard_chibi.png', frame: 32, idle: [0, 0, 7, 8, 8, 9], idleMs: 220, windup: 2, atk: [3], atkMs: 220, hurt: [4], hurtSfw: [5], hurtMs: 400, cast: [2, 6, 6, 6, 6, 0], castMs: 110, castTip: { 6: [25, 5] } },
     striker: { file: 'assets/sprites/striker_chibi.png', frame: 32, idle: [0, 0, 5, 6, 6, 7], idleMs: 220, windup: 0, atk: [2], atkMs: 220, hurt: [3], hurtSfw: [4], hurtMs: 400, cast: [0, 2, 2, 2, 2, 0], castMs: 110, castTip: { 2: [28.5, 19] } }
   }
@@ -173,7 +175,7 @@ function rimCanvas(F: number): HTMLCanvasElement {
 }
 
 // Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.
-const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png', striker: 'assets/sprites/striker_map.png', vanguard: 'assets/sprites/vanguard_map.png' };
+const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png', striker: 'assets/sprites/striker_map.png', vanguard: 'assets/sprites/vanguard_map.png', cleric: 'assets/sprites/cleric_map.png' };
 const mapCache = new Map<string, HTMLImageElement>();
 
 function mapSheet(classId: string): HTMLImageElement | null {

@@ -4,7 +4,7 @@
 
 ## 🔴 รอผู้ใช้ (ต้องได้ข้อมูล/ภาพก่อน)
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน
-- [ ] Chibi sprite (32px: idle, walk, attack, hurt) ของ Cleric / Archer / Scythe
+- [ ] Chibi sprite (32px: idle, walk, attack, hurt) ของ Archer / Scythe
 - [ ] Striker: เฟรม windup / cast เพิ่ม
 - [ ] บอส 2–5 แบบสวยขึ้น (pose set แบบบอส 1) — มอนลูกกระจ๊อกปล่อยไว้
 - [ ] แมพหมู่บ้านแนวตั้ง (~9:16) ให้เต็มจอมือถือสูง
@@ -26,6 +26,7 @@
 - [ ] เห็นผู้เล่นอื่นเดินในแมพป่า (realtime presence)
 
 ## ✅ เสร็จล่าสุด
+- PATCH 73 Chibi sprite Cleric (ฉากต่อสู้ + เดินในแมพ)
 - PATCH 72 Skill tree Cleric (JUDGEMENT / SANCTUARY) + อัปเกรด ULT LV.2–4
 - PATCH 71 Vanguard เดินในหมู่บ้าน/แมพป่าด้วย sprite ใหม่ + เปลี่ยนชื่อ Hammer Slam → Shield Slam
 - PATCH 70 Chibi sprite Vanguard ในฉากต่อสู้ (ยืน/หายใจ, ตั้งท่า, กระแทกโล่, เจ็บ, ยกโล่ร่าย)
