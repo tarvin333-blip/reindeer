@@ -9,6 +9,11 @@ def masks(cls, base):
     head=op&(ys<=20); arms=op&(ys>=22)&(ys<=27)&((xs<=10)|(xs>=20))
     torso=op&(ys>=21)&(ys<=25)&~arms
     return dict(body=head|torso, lag=arms, fixed=op&~head&~arms&~torso)
+  if cls=='vanguard':
+    shield=op&(xs>=18)&(ys>=16)             # planted shield stays put
+    cape=op&(xs<=9)&(ys>=17)&(ys<=27)       # cape + left arm = follow-through
+    body=op&(ys<=26)&~shield&~cape
+    return dict(body=body, lag=cape, fixed=op&~body&~cape)
   if cls=='frost':
     staff=op&(xs>=24)                       # planted staff stays put
     hair=op&(xs<=7)&(ys>=7)&(ys<=20)        # long side hair = follow-through

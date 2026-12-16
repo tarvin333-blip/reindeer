@@ -41,6 +41,8 @@ const SETS: Record<HeroBattleStyle, Record<string, HeroSpriteSet>> = {
   chibi: {
     frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 0, 10, 11, 11, 12], idleMs: 220, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100, cast: [2, 3, 3, 3, 4, 4, 4, 5, 5], castMs: 80, castTip: { 2: [27.5, 19], 3: [27.5, 12], 4: [28, 14], 5: [26.5, 16] } },
     // User art (idle hand-edited in Paint). No windup / cast frames yet: the slash frame doubles as the cast pose.
+    // User art (PATCH 70): 0 idle, 1 breathe, 2 windup, 3 shield bash, 4 hurt, 5 hurt (SFW), 6 shield raised (cast), 7-9 layered idle.
+    vanguard: { file: 'assets/sprites/vanguard_chibi.png', frame: 32, idle: [0, 0, 7, 8, 8, 9], idleMs: 220, windup: 2, atk: [3], atkMs: 220, hurt: [4], hurtSfw: [5], hurtMs: 400, cast: [2, 6, 6, 6, 6, 0], castMs: 110, castTip: { 6: [25, 5] } },
     striker: { file: 'assets/sprites/striker_chibi.png', frame: 32, idle: [0, 0, 5, 6, 6, 7], idleMs: 220, windup: 0, atk: [2], atkMs: 220, hurt: [3], hurtSfw: [4], hurtMs: 400, cast: [0, 2, 2, 2, 2, 0], castMs: 110, castTip: { 2: [28.5, 19] } }
   }
 };
