@@ -69,7 +69,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🧠 Skill points',
     lines: [
-      '1 point per hero level. Cabin > SKILLS. Some classes have a skill tree (2 branches with a ★ capstone).',
+      '1 point per hero level. Cabin > SKILLS. Every class has a skill tree: 2 branches, each ending in a ★ capstone.',
       'Zone bosses drop Boss Cores: spend them to upgrade your ULT.'
     ]
   },
@@ -77,7 +77,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🏆 PvP',
     lines: [
       'Hall of Fame / Matchmaking: fight other players\' avatars (they fight with their owner\'s real combo skill). Changes ELO.',
-      '🔴 LIVE DUEL: CREATE ROOM, send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO.',
+      '🔴 LIVE DUEL: 🎲 RANDOM MATCH finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO.',
       'Your hero visits other players\' villages automatically.'
     ]
   },

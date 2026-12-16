@@ -7,7 +7,7 @@
  * - Freezing the opponent sends 'frz' (their strikes are held up to 3 s). KO → 'dead', leaving → 'quit'.
  * - Friendly match: no ELO change. Overtime after 60 s (+8% damage taken per 10 s) so stalling never wins.
  */
-import { createDuelRoom, joinDuelRoom, type DuelLink, type DuelMsg } from '../online/duelLink';
+import { clearQueueIfMine, createDuelRoom, findRandomDuel, joinDuelRoom, postToQueue, type DuelLink, type DuelMsg } from '../online/duelLink';
 import { buildLocalPlayerProfile, pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { battle, spawnFloat, spawnTurnEnemyObstacles, triggerAppShake } from './physics';
 import { receiveDuelHit } from './combat';
@@ -36,7 +36,7 @@ let ender: Ender | null = null;
 let lobbyListener: ((state: DuelLobbyState) => void) | null = null;
 
 export interface DuelLobbyState {
-  status: 'idle' | 'creating' | 'waiting' | 'joining' | 'starting' | 'error';
+  status: 'idle' | 'creating' | 'waiting' | 'searching' | 'joining' | 'starting' | 'error';
   code?: string;
   error?: string;
 }
@@ -80,6 +80,8 @@ const handlers = {
     if (duel.active) return;
     duel.opp = p;
     duel.active = true;
+    stopQueueTimer();
+    if (duel.link?.role === 'host') void clearQueueIfMine(duel.link.code);
     resetCounters();
     setLobby({ status: 'starting', code: duel.link?.code });
     showToast(`⚔️ ${p.name} is here! Duel starts!`);
@@ -106,6 +108,31 @@ export async function hostLiveDuel(): Promise<void> {
   }
 }
 
+/** Random match: join whoever is waiting in the queue, or wait there yourself (refreshing the slot). */
+let queueTimer = 0;
+function stopQueueTimer(): void {
+  if (queueTimer) window.clearInterval(queueTimer);
+  queueTimer = 0;
+}
+export async function randomLiveDuel(): Promise<void> {
+  cancelLiveDuel();
+  setLobby({ status: 'searching' });
+  try {
+    const me = buildLocalPlayerProfile();
+    const { link, hosting } = await findRandomDuel(me, handlers);
+    duel.link = link;
+    if (hosting && !duel.active) {
+      setLobby({ status: 'searching', code: link.code });
+      queueTimer = window.setInterval(() => {
+        if (duel.active || !duel.link) { stopQueueTimer(); return; }
+        void postToQueue(link.code, me.id);
+      }, 15000);
+    }
+  } catch (e) {
+    setLobby({ status: 'error', error: (e as Error).message });
+  }
+}
+
 export async function joinLiveDuel(code: string): Promise<void> {
   cancelLiveDuel();
   setLobby({ status: 'joining', code });
@@ -119,6 +146,8 @@ export async function joinLiveDuel(code: string): Promise<void> {
 
 /** Close the room (waiting screen cancel, or after a match). */
 export function cancelLiveDuel(): void {
+  stopQueueTimer();
+  if (duel.link && duel.link.role === 'host') void clearQueueIfMine(duel.link.code);
   if (duel.link) duel.link.close(duel.link.role === 'host');
   duel.link = null;
   duel.active = false;

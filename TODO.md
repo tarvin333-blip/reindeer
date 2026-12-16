@@ -1,6 +1,6 @@
 # TODO — งานค้างของเกม Reindeer (อัปเดตทุกครั้งที่ทำเสร็จ/มีงานใหม่)
 
-สถานะล่าสุด: PATCH 67 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
+สถานะล่าสุด: PATCH 75 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
 
 ## 🔴 รอผู้ใช้ (ต้องได้ข้อมูล/ภาพก่อน)
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน
@@ -20,11 +20,11 @@
 
 ## 🔵 ออนไลน์ (ทีหลัง)
 - [ ] ล็อกอิน (Firebase Anonymous Auth) + rules เข้มขึ้น + กันโกง
-- [ ] ดวลสด: จับคู่แบบสุ่ม (ตอนนี้ต้องใช้โค้ดห้อง)
 - [ ] Friend Points + รางวัลเทศกาล
 - [ ] เห็นผู้เล่นอื่นเดินในแมพป่า (realtime presence)
 
 ## ✅ เสร็จล่าสุด
+- PATCH 75 ดวลสด: ปุ่ม 🎲 RANDOM MATCH จับคู่กับใครก็ได้ที่กำลังหาอยู่ (ไม่ต้องใช้โค้ด) + คู่มือ Settings อัปเดต
 - PATCH 74 Skill tree Archer (MARKSMAN / TRAPPER) + Scythe (REAPER / WINTER SOUL) + อัปเกรด ULT, ULT ของ Archer/Scythe ทำลายบล็อกบนกระดานด้วย → ครบทั้ง 6 คลาส
 - PATCH 73 Chibi sprite Cleric (ฉากต่อสู้ + เดินในแมพ)
 - PATCH 72 Skill tree Cleric (JUDGEMENT / SANCTUARY) + อัปเกรด ULT LV.2–4

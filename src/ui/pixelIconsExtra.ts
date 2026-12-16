@@ -579,6 +579,17 @@ oGoGoGoGo
 oGGGGGGGo
 ooooooooo`, { G: '#a8b4c4' });
 
+const DICE = mk(`
+.ooooooo.
+oWWWWWWWo
+oWoWWWWWo
+oWWWWWWWo
+oWWWoWWWo
+oWWWWWWWo
+oWWWWWoWo
+oWWWWWWWo
+.ooooooo.`);
+
 /** Emoji → pixel icon (merged into pixelIcons.ts MAPPING). */
 export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🎒': BAG, '⚙': GEAR, '☁': CLOUD, '🔞': ADULT,
@@ -593,5 +604,5 @@ export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🧠': BRAIN, '🔊': SPEAKER, '🎬': CLAPPER, '🪪': IDCARD, '🌪': TORNADO, '🌨': SNOWCLOUD,
   '🍬': CANDY, '🦴': BONE, '🧀': CHEESE, '🧵': SPOOL, '🏰': CASTLE, '📍': PIN, '🧳': SUITCASE,
   '🥶': COLD, '🗿': STATUE, '💧': DROP, '⛲': FOUNTAIN, '🏛': TEMPLE, '🕳': HOLE, '💢': ANGER,
-  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP
+  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP, '🎲': DICE
 });

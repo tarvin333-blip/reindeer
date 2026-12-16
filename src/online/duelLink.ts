@@ -33,9 +33,70 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_TTL_MS = 15 * 60 * 1000;
 
 export function newRoomCode(): string {
-  let s = '';
-  for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  let s = QUEUE_KEY;
+  while (s === QUEUE_KEY) {
+    s = '';
+    for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  }
   return s;
+}
+
+/* ---------------- Random matchmaking (PATCH 75) ----------------
+ * One queue slot at /duels/QUEU (4 chars, so the existing /duels/$code rule covers it):
+ * { code, id, at }. A searcher joins the waiting room if it is fresh, else hosts a room and posts it there.
+ * The host refreshes `at` while it waits; a slot older than QUEUE_STALE_MS is ignored. */
+const QUEUE_KEY = 'QUEU';
+const QUEUE_STALE_MS = 40 * 1000;
+interface QueueSlot { code: string; id: string; at: number }
+
+async function readQueue(): Promise<QueueSlot | null> {
+  if (useLocalTransport()) {
+    try { return JSON.parse(localStorage.getItem('xmas_duel_queue') || 'null'); } catch { return null; }
+  }
+  const base = dbBase();
+  if (!base) return null;
+  const res = await fetch(`${base}/duels/${QUEUE_KEY}.json`);
+  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Firebase rules block /duels.' : `Server error ${res.status}`);
+  return (await res.json()) as QueueSlot | null;
+}
+async function writeQueue(slot: QueueSlot | null): Promise<void> {
+  if (useLocalTransport()) {
+    if (slot) localStorage.setItem('xmas_duel_queue', JSON.stringify(slot));
+    else localStorage.removeItem('xmas_duel_queue');
+    return;
+  }
+  const base = dbBase();
+  if (!base) return;
+  await fetch(`${base}/duels/${QUEUE_KEY}.json`, slot
+    ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(slot) }
+    : { method: 'DELETE' }).catch(() => undefined);
+}
+
+/** Post my room in the queue (also used to refresh it while waiting). */
+export async function postToQueue(code: string, myId: string): Promise<void> {
+  await writeQueue({ code, id: myId, at: Date.now() });
+}
+/** Remove the queue slot if it still points at my room. */
+export async function clearQueueIfMine(code: string): Promise<void> {
+  try {
+    const q = await readQueue();
+    if (q && q.code === code) await writeQueue(null);
+  } catch { /* ignore */ }
+}
+
+/** Find a random opponent: join a waiting room, or host one and wait in the queue. */
+export async function findRandomDuel(me: PvpHeroProfile, h: DuelHandlers): Promise<{ link: DuelLink; hosting: boolean }> {
+  const q = await readQueue();
+  if (q && q.id !== me.id && Date.now() - q.at < QUEUE_STALE_MS) {
+    try {
+      const link = await joinDuelRoom(q.code, me, h);
+      await writeQueue(null); // the slot is taken
+      return { link, hosting: false };
+    } catch { /* room vanished or full: host instead */ }
+  }
+  const link = await createDuelRoom(me, h);
+  await postToQueue(link.code, me.id);
+  return { link, hosting: true };
 }
 export function cleanRoomCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
