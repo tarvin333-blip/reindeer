@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_blizzard' | 'skill_slash' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
+  vfx?: 'skill_blizzard' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -33,9 +33,9 @@ export const MAX_SKILL_LV = 5;
 
 export const SKILLS: Record<ClassId, SkillDef[]> = {
   striker: [
-    { id: 'st_flurry', kind: 'active', name: 'Flurry Slash', icon: '⚔️', color: 'gold', need: 6, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_slash', desc: 'Every 6 GOLD blocks: a flurry of slashes for {v}% ATK damage.' },
-    { id: 'st_adrenaline', kind: 'active', name: 'Adrenaline Rush', icon: '⚡', color: 'crimson', need: 7, effect: 'haste', base: 4, perLv: 1, vfx: 'skill_haste', desc: 'Every 7 RED blocks: HASTE for {v}s (strike charge +35%).' },
-    { id: 'st_veil', kind: 'active', name: 'Wind Veil', icon: '🛡️', color: 'frost', need: 8, effect: 'shield', base: 30, perLv: 15, vfx: 'skill_ward', desc: 'Every 8 BLUE blocks: gain a {v} point shield.' },
+    { id: 'st_flurry', kind: 'active', name: 'Flurry Slash', icon: '⚔️', color: 'gold', need: 6, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_flurry', desc: 'Every 6 GOLD blocks: a flurry of slashes for {v}% ATK damage.' },
+    { id: 'st_adrenaline', kind: 'active', name: 'Adrenaline Rush', icon: '⚡', color: 'crimson', need: 7, effect: 'haste', base: 4, perLv: 1, vfx: 'skill_adrenaline', desc: 'Every 7 RED blocks: HASTE for {v}s (strike charge +35%).' },
+    { id: 'st_veil', kind: 'active', name: 'Wind Veil', icon: '🛡️', color: 'frost', need: 8, effect: 'shield', base: 30, perLv: 15, vfx: 'skill_wind', desc: 'Every 8 BLUE blocks: gain a {v} point shield.' },
     { id: 'st_edge', kind: 'passive', name: 'Gold Rush', icon: '🪙', pkind: 'drop', pcolor: 'gold', perLvStat: 10, desc: 'GOLD blocks drop {v}% more often.' },
     { id: 'st_lucky', kind: 'passive', name: 'Bomb Maker', icon: '💥', pkind: 'bomb', perLvStat: 8, desc: '{v}% chance that any 3+ block break leaves a Star Bomb.' },
     { id: 'st_hands', kind: 'passive', name: 'Momentum', icon: '⚡', pkind: 'momentum', perLvStat: 0.5, desc: 'Each auto skill that fires also adds {v} strike block(s) of charge.' }

@@ -73,6 +73,18 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       if (type === 'skill_holy') at(dur * 0.3, () => { const b = T(); burst(b.x, b.ground - 2, { count: 18, speed: 90, pal, angle: -Math.PI / 2, spread: 2.6, ground: b.ground }); });
       break;
     }
+    case 'skill_flurry':
+      gather(C().x, C().y, { count: 14, radius: 26, ms: dur * 0.2, pal: PAL.gold });
+      at(dur * 0.24, () => { const a = T(); burst(a.x, a.y, { count: 26, speed: 130, pal: PAL.gold, ground: a.ground, big: 0.4 }); });
+      break;
+    case 'skill_wind':
+      gather(T().x, T().y, { count: 20, radius: 34, ms: dur * 0.28, pal: PAL.ice });
+      at(dur * 0.74, () => { const a = T(); burst(a.x, a.y, { count: 18, speed: 70, pal: PAL.ice, gravity: 40, ground: a.ground, life: 0.6, drag: 3 }); });
+      break;
+    case 'skill_adrenaline':
+      at(dur * 0.22, () => { const a = T(); burst(a.x, a.ground - 2, { count: 22, speed: 120, pal: PAL.fire, angle: -Math.PI / 2, spread: 1.4, ground: a.ground, life: 0.7 }); });
+      float(T().x, T().ground, T().w, { count: 10, pal: PAL.fire, life: 0.6 });
+      break;
     case 'skill_haste':
       float(T().x, T().ground, T().w, { count: 12, pal: PAL.gold, life: 0.6 });
       break;

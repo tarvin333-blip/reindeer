@@ -23,6 +23,9 @@ export type CombatVfxType =
   | 'striker_skill'
   | 'vanguard_skill'
   | 'skill_slash'
+  | 'skill_flurry'
+  | 'skill_wind'
+  | 'skill_adrenaline'
   | 'skill_ice'
   | 'skill_holy'
   | 'skill_quake'
@@ -152,6 +155,27 @@ function glacierSpikes(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: n
   const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.72 ? 2 : 3;
   const scale = body && body.w > 40 ? 3 : 2;
   sheetFrame(cx, gSpikeImg, f, tx, GROUND_Y + 2, scale, p > 0.85 ? (1 - p) / 0.15 : 1);
+}
+// Striker skill sheets (user art, 4 x 64px frames, green-keyed): Flurry Slash (gold X slashes on the
+// target), Wind Veil (wind vortex around the hero), Adrenaline Rush (red flame bursting up from the feet).
+const flurryImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/flurry_slash.png`);
+const windImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/wind_veil.png`);
+const adrenImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/adrenaline.png`);
+/** 64px frame f drawn with its centre (or its bottom when bottomY) at x/y, integer scale. */
+function frame64(cx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, x: number, y: number, scale: number, alpha: number, bottom = false): boolean {
+  if (!im.complete || !im.naturalWidth) return false;
+  if (alpha <= 0) return true;
+  const s = 64 * scale;
+  cx.save();
+  cx.globalAlpha *= Math.min(1, alpha);
+  cx.drawImage(im, f * 64, 0, 64, 64, Math.round(x - s / 2), Math.round(bottom ? y - s : y - s / 2), s, s);
+  cx.restore();
+  return true;
+}
+/** 4-step timing shared by the sheets: start, grow, peak (held), fade-out frame. */
+function step4(p: number, a: number, b: number, c: number): number { return p < a ? 0 : p < b ? 1 : p < c ? 2 : 3; }
+function fitScale(body: BodyBox | null, frac: number): number {
+  return body ? Math.max(1, Math.round((Math.max(body.w, body.h) * frac) / 56)) : 1;
 }
 // Ward ring (user art, 4 x 32px: gather, arcs, full ring, scatter), centred on the body and
 // scaled to cover nearly all of it.
@@ -375,6 +399,24 @@ function tickVfx(now: number): void {
       case 'skill_haste':
         drawSkillHaste(cx, tx, ty, clampedP);
         break;
+      case 'skill_flurry': { // gold X slashes land on the body, peak flash held, sparks scatter
+        const f = step4(clampedP, 0.1, 0.22, 0.62);
+        if (!frame64(cx, flurryImg, f, tx, ty, fitScale(body, 1.05), f === 3 ? (1 - clampedP) / 0.38 : 1))
+          crescent(cx, { x: tx, y: ty + 8, r: 32, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.gold, sparks: 8, seed: 11 }, clampedP / 0.8);
+        break;
+      }
+      case 'skill_wind': { // wind vortex wraps the hero's body
+        const f = step4(clampedP, 0.12, 0.26, 0.74);
+        if (!frame64(cx, windImg, f, tx, ty, fitScale(body, 1.0), f === 3 ? (1 - clampedP) / 0.26 : f === 2 ? 0.82 : 1)) // peak a bit see-through so the face stays visible
+          domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
+        break;
+      }
+      case 'skill_adrenaline': { // red flame bursts up from the feet line
+        const f = step4(clampedP, 0.1, 0.24, 0.66);
+        if (!frame64(cx, adrenImg, f, tx, GROUND_Y + 4, fitScale(body, 1.0), f === 3 ? (1 - clampedP) / 0.34 : 1, true))
+          drawSkillHaste(cx, tx, ty, clampedP);
+        break;
+      }
       case 'skill_ward':
         if (!wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.holy, 25, 7);
         break;
