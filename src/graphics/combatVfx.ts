@@ -44,6 +44,18 @@ const GROUND_Y = 104;
 
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
+// Hand-made 4-frame ice spike (user art, 32x32 frames): sprout, rise, full burst, shatter.
+const iceSpikeImg = new Image();
+iceSpikeImg.src = `${import.meta.env.BASE_URL}assets/vfx/ice_spike.png`;
+function iceSpike(cx: CanvasRenderingContext2D, x: number, groundY: number, p: number, scale = 1): void {
+  if (p <= 0 || p >= 1 || !iceSpikeImg.complete || !iceSpikeImg.naturalWidth) return;
+  const f = p < 0.09 ? 0 : p < 0.18 ? 1 : p < 0.62 ? 2 : 3;
+  const s = 32 * scale;
+  cx.save();
+  if (p > 0.82) cx.globalAlpha *= (1 - p) / 0.18;
+  cx.drawImage(iceSpikeImg, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(groundY - s), s, s);
+  cx.restore();
+}
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
 
 let activeEffects: ActiveVfx[] = [];
@@ -158,9 +170,11 @@ function tickVfx(now: number): void {
         crescent(cx, { x: tx + 2, y: ty + 8, r: 32, a0: -0.64, a1: -2.94, tilt: 0.6, squash: 0.5, width: 16, pal: PAL.fire, sparks: 8, seed: 12 }, (clampedP - 0.16) / 0.8);
         rayBurst(cx, { x: tx, y: ty - 2, rays: 10, len: 24, width: 4, pal: PAL.fire, delay: 0.32, seed: 13 }, clampedP);
         break;
-      case 'skill_ice':
-        crescent(cx, { x: tx - 2, y: ty + 8, r: 28, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 13, pal: PAL.ice, sparks: 8, seed: 91 }, clampedP / 0.7);
-        rayBurst(cx, { x: tx, y: ty, rays: 8, len: 22, width: 4, pal: PAL.ice, delay: 0.3, seed: 92 }, clampedP);
+      case 'skill_ice': // user-drawn ice spikes burst out under the target
+        iceSpike(cx, tx - 20, GROUND_Y + 2, (clampedP - 0.1) / 0.85, 1);
+        iceSpike(cx, tx + 22, GROUND_Y + 2, (clampedP - 0.16) / 0.84, 1);
+        iceSpike(cx, tx, GROUND_Y + 2, clampedP / 0.9, 2);
+        motes(cx, tx, GROUND_Y - 6, (clampedP - 0.2) / 0.8, PAL.ice, 8, 18, 93);
         break;
       case 'skill_holy':
         pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
@@ -272,7 +286,7 @@ function drawFrostWaveUltimate(cx: CanvasRenderingContext2D, p: number): void {
   px(cx, HERO_X + 12, GROUND_Y - 2, Math.max(4, waveHeadX - (HERO_X + 12)), 4, 'rgba(147, 218, 250, 0.55)');
   px(cx, HERO_X + 16, GROUND_Y - 1, Math.max(2, waveHeadX - (HERO_X + 16)), 2, '#e6f9ff');
 
-  // 7 sequential ice pillars erupting out of the ground from hero -> boss!
+  // 7 user-drawn ice spikes erupting out of the ground from hero -> boss!
   const pillars = [
     { x: 82, h: 24, w: 6, delay: 0.0 },
     { x: 102, h: 34, w: 7, delay: 0.08 },
@@ -284,10 +298,7 @@ function drawFrostWaveUltimate(cx: CanvasRenderingContext2D, p: number): void {
   ];
 
   for (const pil of pillars) {
-    const localP = (p - pil.delay) / 0.22;
-    if (localP <= 0) continue;
-    const grow = localP < 1 ? Math.sin(localP * (Math.PI / 2)) : 1;
-    drawIceCrystalPillar(cx, pil.x, GROUND_Y, pil.h, pil.w, grow);
+    iceSpike(cx, pil.x, GROUND_Y + 2, (p - pil.delay) / 0.5, pil.h >= 60 ? 2 : 1);
   }
 
   // Crystalline frost burst & snowflakes around the boss on impact

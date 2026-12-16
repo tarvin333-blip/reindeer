@@ -5,59 +5,88 @@ import { save } from '../state/saveStore';
 
 interface HeroSpriteSet {
   file: string;
+  frame: number;       // frame size in px (square)
   idle: number[];      // frame indices of the idle loop
   idleMs: number;      // ms per idle frame
-  atk: number;
-  hurt: number;
+  windup?: number;     // frame held during the anticipation pose
+  atk: number[];       // attack frames, played once from the moment the swing starts
+  atkMs: number;
+  hurt: number[];      // hurt frames, played once while the hit recoil lasts
+  hurtMs: number;
 }
 
-const FRAME = 64;
-const SETS: Record<string, HeroSpriteSet> = {
-  frost: { file: 'assets/sprites/frost.png', idle: [0, 1, 2, 3], idleMs: 170, atk: 5, hurt: 6 }
+// 'full' = 64px detailed battle sprite, 'chibi' = 32px chibi (same art as the map sprite).
+export type HeroBattleStyle = 'full' | 'chibi';
+const STYLE_KEY = 'xmas_hero_battle_style_v1';
+export function heroBattleStyle(): HeroBattleStyle {
+  try { return localStorage.getItem(STYLE_KEY) === 'chibi' ? 'chibi' : 'full'; } catch { return 'full'; }
+}
+export function setHeroBattleStyle(s: HeroBattleStyle): void {
+  try { localStorage.setItem(STYLE_KEY, s); } catch { /* ignore */ }
+}
+
+const SETS: Record<HeroBattleStyle, Record<string, HeroSpriteSet>> = {
+  full: {
+    frost: { file: 'assets/sprites/frost.png', frame: 64, idle: [0, 1, 2, 3], idleMs: 170, atk: [5], atkMs: 400, hurt: [6], hurtMs: 400 }
+  },
+  chibi: {
+    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 2, atk: [3, 4], atkMs: 110, hurt: [7, 8, 9], hurtMs: 110 }
+  }
 };
+
+function setFor(classId: string): HeroSpriteSet | undefined {
+  return SETS[heroBattleStyle()][classId];
+}
 
 const cache = new Map<string, HTMLImageElement>();
 
-function sheet(classId: string): HTMLImageElement | null {
-  const set = SETS[classId];
-  if (!set) return null;
-  let img = cache.get(classId);
+function sheetImg(file: string): HTMLImageElement | null {
+  let img = cache.get(file);
   if (!img) {
     img = new Image();
-    img.src = `${import.meta.env.BASE_URL}${set.file}`;
-    cache.set(classId, img);
+    img.src = `${import.meta.env.BASE_URL}${file}`;
+    cache.set(file, img);
   }
   return img.complete && img.naturalWidth ? img : null;
 }
 
 export function heroSpritePath(classId: string): string | null {
-  const set = SETS[classId];
+  const set = setFor(classId);
   return set ? `${import.meta.env.BASE_URL}${set.file}` : null;
 }
+
+const poseT = { swing: 0, hurt: 0 };
 
 /** Draws the battle hero: sprite set when the class has one (and it is loaded), otherwise the 24px hero. */
 export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRenderOptions = {}): void {
   if (!canvasEl) return;
   const classId = opts.classId || save.classId;
-  const set = SETS[classId];
-  const img = set ? sheet(classId) : null;
+  const set = setFor(classId);
+  const img = set ? sheetImg(set.file) : null;
   if (!set || !img) {
     if (canvasEl.width !== 24) { canvasEl.width = 24; canvasEl.height = 24; canvasEl.classList.remove('hero-sprite'); }
     drawHero24(canvasEl, opts);
     return;
   }
-  if (canvasEl.width !== FRAME) { canvasEl.width = FRAME; canvasEl.height = FRAME; canvasEl.classList.add('hero-sprite'); }
+  const F = set.frame;
+  if (canvasEl.width !== F) { canvasEl.width = F; canvasEl.height = F; canvasEl.classList.add('hero-sprite'); }
   const c = canvasEl.getContext('2d');
   if (!c) return;
+  const now = performance.now();
   const hurt = !!canvasEl.closest('.recoil-p');
-  const frame = opts.swing ? set.atk
-    : hurt ? set.hurt
-    : set.idle[Math.floor(performance.now() / set.idleMs) % set.idle.length];
+  const windup = !!canvasEl.closest('.windup-p, .windup-p-heavy');
+  if (opts.swing) { if (!poseT.swing) poseT.swing = now; } else poseT.swing = 0;
+  if (hurt) { if (!poseT.hurt) poseT.hurt = now; } else poseT.hurt = 0;
+  const once = (list: number[], t0: number, ms: number): number => list[Math.min(list.length - 1, Math.floor((now - t0) / ms))];
+  const frame = opts.swing ? once(set.atk, poseT.swing, set.atkMs)
+    : hurt ? once(set.hurt, poseT.hurt, set.hurtMs)
+    : windup && set.windup !== undefined ? set.windup
+    : set.idle[Math.floor(now / set.idleMs) % set.idle.length];
   c.imageSmoothingEnabled = false;
-  c.clearRect(0, 0, FRAME, FRAME);
+  c.clearRect(0, 0, F, F);
   c.save();
-  if (opts.flipX) { c.translate(FRAME, 0); c.scale(-1, 1); }
-  c.drawImage(img, frame * FRAME, 0, FRAME, FRAME, 0, 0, FRAME, FRAME);
+  if (opts.flipX) { c.translate(F, 0); c.scale(-1, 1); }
+  c.drawImage(img, frame * F, 0, F, F, 0, 0, F, F);
   c.restore();
 }
 
