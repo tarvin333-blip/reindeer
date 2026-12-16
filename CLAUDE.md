@@ -62,6 +62,7 @@ npm run build        # Production build (dist/)
 ---
 
 ## 4. Suggested Next Ideas / Pending Items
+- **The live backlog is `TODO.md` (Thai, user-facing). Update it whenever work is finished or new requests come in.**
 - Confirm Firebase Realtime Database Rules are published in Firebase Console (`reindeer-7a802`) for `/pvp_profiles`.
 - Potential online expansions: Firebase Anonymous Auth + stricter rules, Cloud Save sync, or Co-op World Boss raid.
 - Optional UI polish: enemy unit damage/heal numbers or additional village NPC events.
