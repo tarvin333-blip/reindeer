@@ -3,7 +3,7 @@
  * pixel sprites (inline SVG data URIs) so the UI looks consistent on every device.
  * Canvas text is untouched. Unknown emoji are left as-is.
  */
-type Def = { g: string[]; p: Record<string, string> };
+import { EXTRA_ICONS, type Def } from './pixelIconsExtra';
 const O = '#3d3347';
 const mk = (g: string, p: Record<string, string> = {}): Def => ({ g: g.trim().split('\n').map(s => s.trim()), p: { o: O, W: '#fffaf0', ...p } });
 
@@ -243,6 +243,7 @@ const MAPPING: Record<string, Def> = {
   '⚔': SWORDS, '🔒': LOCK, '👑': CROWN, '⚡': BOLT, '🛡': SHIELD, '❄': FLAKE, '🏆': TROPHY, '🔥': FIRE,
   '🎁': GIFT, '💥': BOOM, '💎': GEM, '🪙': COIN, '🍲': STEW, '🗺': MAP, '🔨': HAMMER, '💬': CHAT, '🏠': HOUSE,
   '❗': EXCL, '⚠': WARN, '✓': CHECK, '✅': CHECK, '🦌': DEER, '👆': HAND, '🎴': CARD, '🛏': BED,
+  ...EXTRA_ICONS(HOUSE, CHECK)
 };
 
 const uriCache = new Map<Def, string>();
@@ -261,7 +262,7 @@ function uri(d: Def): string {
   return u;
 }
 
-const keys = Object.keys(MAPPING);
+const keys = Object.keys(MAPPING).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const RE = new RegExp(`(${keys.join('|')})\\uFE0F?`, 'g');
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'CANVAS', 'TITLE']);
 

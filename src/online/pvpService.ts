@@ -226,12 +226,23 @@ function persistLocalProfiles(list: PvpHeroProfile[]): void {
   }
 }
 
+const STALE_MS = 30 * 24 * 3600 * 1000;
+function isStaleProfile(p: PvpHeroProfile): boolean {
+  const t = Date.parse(p.updatedAt || '');
+  return Number.isFinite(t) ? Date.now() - t > STALE_MS : false;
+}
+
 function mergeAndSortHallOfFame(remoteOrLocal: PvpHeroProfile[], me: PvpHeroProfile): PvpHeroProfile[] {
   const map = new Map<string, PvpHeroProfile>();
   // Keep seed rivals as baseline so low/high brackets always have opponents
   for (const bot of SEED_RIVALS) map.set(bot.id, bot);
+  const friends = new Set(save.friends || []);
   for (const p of remoteOrLocal) {
-    if (p && p.id && p.name) map.set(p.id, p);
+    if (!p || !p.id || !p.name) continue;
+    // PATCH 68: avatars whose owner has not played for 30+ days are hidden (village, Hall of Fame,
+    // matchmaking). Bots and friends always stay. The data stays in Firebase; it comes back once they play.
+    if (!p.isBot && !friends.has(p.id) && isStaleProfile(p)) continue;
+    map.set(p.id, p);
   }
   map.set(me.id, me);
   return Array.from(map.values()).sort((a, b) => b.rating - a.rating || b.powerScore - a.powerScore);
