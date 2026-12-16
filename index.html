@@ -180,15 +180,17 @@
           <div class="px-surface" style="padding:1px; background-color:var(--stage-slate);">
             <canvas id="lobbyMiniCanvas" class="px sp-24-2x" width="24" height="24"></canvas>
           </div>
-          <div style="min-width:0;">
+          <div class="lb-namecol">
             <div id="lbName" style="font-size:16.9px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Noel</div>
-            <div id="lbSub" class="px-font" style="font-size:7px; color:var(--ink-muted);">LV.1 STRIKER</div>
+            <div id="lbSub" class="px-font" style="font-size:7px; color:var(--ink-muted); white-space:nowrap; overflow:hidden;">LV.1 STRIKER</div>
+            <div class="lb-res-row">
+              <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">180</span></span>
+              <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="lbGems">3</span></span>
+            </div>
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:4px;">
-          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">180</span></span>
-          <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="lbGems">3</span></span>
-          <button class="px-btn btn-berry" style="padding:4px 7px; font-size:13px;" onclick="openPvpArena()" title="PvP Arena & Hall of Fame">⚔️ PvP</button>
+        <div class="lb-btn-row">
+          <button class="px-btn btn-berry" style="padding:4px 7px; font-size:13px;" onclick="openPvpArena()" title="PvP Arena & Hall of Fame">⚔️<span class="lb-pvp-txt"> PvP</span></button>
           <button class="px-btn" style="padding:4px 6px; font-size:12.3px;" onclick="openBag()" title="Bag">🎒</button>
           <button id="lobbyAdultBtn" class="px-btn" style="padding:4px 6px; font-size:12.3px;" onclick="toggleAdultMode()" title="Toggle 18+ mode (Armor-Break cut-ins)">SFW</button>
           <button class="px-btn" style="padding:4px 6px; font-size:13px;" onclick="startGuidedTutorial('camp', true)" title="Story & how to play camp">?</button>

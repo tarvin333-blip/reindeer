@@ -190,10 +190,10 @@ const mapFrames = new Map<string, HTMLCanvasElement[]>();
 
 /** The map hero frame for this moment, or null when the class has no map sprite (use the 24px hero). */
 const MAP_IDLE = [0, 0, 6, 7, 7, 8];
-export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number): HTMLCanvasElement | null {
-  const img = mapSheet(save.classId);
+export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number, classId: string = save.classId): HTMLCanvasElement | null {
+  const img = mapSheet(classId);
   if (!img) return null;
-  let frames = mapFrames.get(save.classId);
+  let frames = mapFrames.get(classId);
   if (!frames) {
     frames = [];
     for (let i = 0; i < Math.floor(img.width / 32); i++) {
@@ -203,7 +203,7 @@ export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number):
       if (c) { c.imageSmoothingEnabled = false; c.drawImage(img, i * 32, 0, 32, 32, 0, 0, 32, 32); }
       frames.push(cv);
     }
-    mapFrames.set(save.classId, frames);
+    mapFrames.set(classId, frames);
   }
   if (walking) return frames[2 + (Math.floor(walkPhase * 2) % 4)];
   // layered idle (frames 6-8: body settles, hair/arms follow, body rises first) when the sheet has it

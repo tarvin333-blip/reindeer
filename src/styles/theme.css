@@ -3738,3 +3738,30 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 /* Invalid hero name (PATCH 61): eased shake + red rim */
 .px-input.name-bad { border-color: #c8434f !important; animation: nameShake 0.42s cubic-bezier(.36,.07,.19,.97); }
 @keyframes nameShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(1px); } }
+
+/* Lobby top bar v2 (PATCH 62): coins/gems sit under the name so the buttons never cover it */
+.lobby-top > div:first-child { flex: 1; min-width: 0; }
+.lb-namecol { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.lb-res-row { display: flex; gap: 3px; margin-top: 2px; }
+.lb-res-row .res-chip { font-size: 12.5px; padding: 0 4px; gap: 3px; }
+.lb-btn-row { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: 4px; }
+/* Village letterbox: continue the map's own edge colours instead of a dark slate band */
+#campViewport.camp-viewport {
+  /* map is pinned to the top; the leftover space below is the snowfield the map ends in */
+  justify-content: flex-start !important;
+  background: #eceee8;
+}
+#campViewport .aspect-stage-box { box-shadow: none; }
+#campViewport .aspect-stage-box::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 9%;
+  background: linear-gradient(to bottom, rgba(236, 238, 232, 0) 0%, #eceee8 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+@media (max-width: 380px) {
+  .lb-pvp-txt { display: none; }
+  .lb-btn-row { gap: 3px; }
+}

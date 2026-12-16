@@ -236,7 +236,8 @@ function fitCampStageBox(): void {
   if (vw <= 0 || vh <= 0 || (vw === lastFitW && vh === lastFitH)) return;
   lastFitW = vw;
   lastFitH = vh;
-  const scale = Math.min(vw / CAMP_W, vh / CAMP_H);
+  // Tall phones: zoom up to 8% past the width (edges are only trees) so the empty band above/below shrinks
+  const scale = Math.min((vw * 1.08) / CAMP_W, vh / CAMP_H);
   box.style.width = `${Math.floor(CAMP_W * scale)}px`;
   box.style.height = `${Math.floor(CAMP_H * scale)}px`;
 }
@@ -650,7 +651,8 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
           pair = [c0, c1];
           visitorSpriteCache.set(v.profile.id, pair);
         }
-        const sp = vBob ? pair[1] : pair[0];
+        // Other heroes use their class's chibi map sprite (same as your own hero) when it exists
+        const sp = mapHeroFrame(v.walking, vph, tSec + (v.y % 7) * 0.13, v.profile.classId) ?? (vBob ? pair[1] : pair[0]);
         const vx = Math.round(v.x);
         const vFoot = Math.round(v.y) + 10;
         const vp = hopPose(vph, va.moving, 2.5, tSec, v.y);
@@ -658,7 +660,7 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
         c.fillStyle = 'rgba(54, 45, 66, 0.30)';
         c.fillRect(vx - Math.round(vsw / 2), vFoot - 3, vsw, 2);
         va.faceS = easeToward(va.faceS, v.facingLeft ? -1 : 1, dt);
-        drawSquash(c, sp, vx, vFoot - vp.lift, 24, vp.sx, vp.sy, va.faceS, va.moving * 0.06 * (v.facingLeft ? -1 : 1));
+        drawSquash(c, sp, vx, vFoot - vp.lift, sp.width, vp.sx, vp.sy, va.faceS, va.moving * 0.06 * (v.facingLeft ? -1 : 1));
       }
     });
   }
