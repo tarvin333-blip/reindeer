@@ -9,6 +9,7 @@
 import { SFX } from '../audio/sfx';
 import { startZoneAudio } from '../audio/zoneAudio';
 import { encounter, startEncounterBattle } from '../battle/battleController';
+import { drawGroundDecor, drawObstacle, drawPond, drawWeather } from './biomeArt';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -278,10 +279,7 @@ function renderBase(st: ExploreState, rnd: () => number): void {
         c.fillStyle = bm.speck;
         c.fillRect(tx * T + Math.floor(rnd() * 13), ty * T + Math.floor(rnd() * 13), 2, 1);
       }
-      if (rnd() < 0.04) {
-        c.fillStyle = bm.treeLight;
-        c.fillRect(tx * T + Math.floor(rnd() * 12), ty * T + Math.floor(rnd() * 12), 2, 2);
-      }
+      if (st.kind[tileIdx(tx, ty)] === 0) drawGroundDecor(c, tx * T, ty * T, bm, rnd);
     }
   }
   // boss room: dark crimson floor + glyph
@@ -304,36 +302,10 @@ function renderBase(st: ExploreState, rnd: () => number): void {
       const k = st.kind[tileIdx(tx, ty)];
       const x = tx * T;
       const y = ty * T;
-      if (k === 1) drawTree(c, x, y, bm.treeDark, bm.treeLight, bm.snow, (tx * 7 + ty * 13) % 3);
-      else if (k === 2) {
-        c.fillStyle = bm.pond;
-        c.fillRect(x, y, T, T);
-        c.fillStyle = bm.pondHi;
-        c.fillRect(x + 2, y + 3, 5, 1);
-        c.fillRect(x + 9, y + 9, 4, 1);
-        c.fillStyle = 'rgba(61,51,71,0.25)';
-        c.fillRect(x, y + T - 1, T, 1);
-      }
+      if (k === 1) drawObstacle(c, x, y, bm, tx, ty);
+      else if (k === 2) drawPond(c, x, y, bm, ty > 0 && st.kind[tileIdx(tx, ty - 1)] !== 2, (tx * 5 + ty * 3) % 3);
     }
   }
-}
-
-function drawTree(c: CanvasRenderingContext2D, x: number, y: number, dark: string, light: string, snow: string, v: number): void {
-  c.fillStyle = 'rgba(61,51,71,0.22)';
-  c.fillRect(x + 3, y + 13, 11, 3);
-  c.fillStyle = '#6a4a38';
-  c.fillRect(x + 7, y + 11, 3, 4);
-  c.fillStyle = dark;
-  c.fillRect(x + 2, y + 8, 12, 4);
-  c.fillRect(x + 3, y + 5, 10, 3);
-  c.fillRect(x + 5, y + 2 + (v === 1 ? 1 : 0), 6, 3);
-  c.fillStyle = light;
-  c.fillRect(x + 3, y + 8, 3, 2);
-  c.fillRect(x + 5, y + 5, 3, 2);
-  c.fillStyle = snow;
-  c.fillRect(x + 6, y + 2 + (v === 1 ? 1 : 0), 3, 1);
-  c.fillRect(x + 9, y + 6, 3, 1);
-  c.fillRect(x + 4, y + 9, 2, 1);
 }
 
 // ───────────────────────── helpers ─────────────────────────
@@ -1064,6 +1036,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       }
     }
   }
+  drawWeather(c, (BIOMES[st.zone] || BIOMES[1]).weather, dt, tSec, camX, camY, VW, VH);
   drawMinimap(st, tSec);
 
   // soft vignette for atmosphere
