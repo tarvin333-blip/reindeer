@@ -452,6 +452,7 @@ async function bossActionBody(): Promise<void> {
       left = Math.round(left * (1 - gArmor / 100));
       battle.bossChillTimer = Math.max(battle.bossChillTimer, 2.5);
       window.setTimeout(() => spawnFloat('🧊 ARMOR', false, 'dmg-shield'), 120);
+      spawnCombatVfx('hero', 'glacier_armor', 900);
     }
     if (battle.playerShield > 0) {
       const abs = Math.min(battle.playerShield, left);

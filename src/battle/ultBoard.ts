@@ -58,12 +58,48 @@ export function resetUltBoard(): void {
 }
 
 // ─────────────────────────── drawing ───────────────────────────
+// User art, 4 x 32px frames each. ice_block: sprout, frame, full ice cube, shards.
+// snowflake: small, medium, big, sparkle dust.
+function sheet(name: string): HTMLImageElement {
+  const im = new Image();
+  im.src = `${import.meta.env.BASE_URL}assets/vfx/${name}.png`;
+  return im;
+}
+const iceBlockImg = sheet('ice_block');
+const flakeImg = sheet('snowflake');
+const ready = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
+/** Draw frame f of a 32px sheet centred on (cx, cy) at an integer scale k. */
+function frame(ctx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, cx: number, cy: number, k: number, alpha = 1): void {
+  const s = 32 * k;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(im, f * 32, 0, 32, 32, Math.round(cx - s / 2), Math.round(cy - s / 2), s, s);
+  ctx.restore();
+}
+/** Integer scale so the ice cube (22px of its 32px frame) covers one board cell. */
+const iceK = () => Math.max(1, Math.round(phys.cellSize / 22));
+const flakeK = () => Math.max(1, Math.round((phys.cellSize * 0.55) / 20));
+
 function drawIce(ctx: CanvasRenderingContext2D, r: number, c: number, p: number, now: number): void {
   const cs = phys.cellSize;
   const u = unit();
   const { x, y } = cellXY(r, c);
   const cell = phys.grid[r][c];
   const yy = y + (cell?.animY || 0);
+  if (ready(iceBlockImg)) {
+    // sprout -> frame -> full cube; the block stays visible INSIDE, tinted ice-blue (trap rule)
+    const f = p < 0.4 ? 0 : p < 0.8 ? 1 : 2;
+    if (f === 2) {
+      ctx.fillStyle = 'rgba(70, 150, 225, 0.5)';
+      ctx.fillRect(x, yy, cs, cs);
+    }
+    frame(ctx, iceBlockImg, f, x + cs / 2, yy + cs / 2, iceK(), f === 2 ? 0.62 : 1);
+    if (f === 2 && Math.sin(now / 140 + c * 1.7 + r) > 0.75) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + cs - u * 4, yy + u * 3, u, u);
+    }
+    return;
+  }
   // Ice grows from the top of the block downwards (where the flake landed)
   const h = Math.round((cs * easeOut(Math.min(1, p))) / u) * u;
   ctx.fillStyle = 'rgba(96, 180, 240, 0.62)';
@@ -187,7 +223,10 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
       const y = top + (bottom - top) * t;
       const x = phys.gridX + f.x * COLS * cs + Math.sin(t * 9 + f.ph) * u * 3;
       drawFlake(ctx, Math.round(x / u) * u, Math.round(y / u) * u, u, false);
-      if (f.big) drawFlake(ctx, Math.round(x / u) * u + u * 5, Math.round(y / u) * u - u * 7, u, false);
+      if (f.big) {
+        if (ready(flakeImg)) frame(ctx, flakeImg, 0, x + u * 5, y - u * 7, flakeK());
+        else drawFlake(ctx, Math.round(x / u) * u + u * 5, Math.round(y / u) * u - u * 7, u, false);
+      }
     }
     ctx.globalAlpha = 1;
   });
@@ -209,13 +248,15 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
         const e = easeInOut(k);
         const fx = x + cs / 2 + Math.sin(k * 7 + ph) * u * 3 * (1 - k);
         const fy = phys.gridY - cs * 0.8 + (y + u * 2 - (phys.gridY - cs * 0.8)) * e;
-        drawFlake(ctx, Math.round(fx / u) * u, Math.round(fy / u) * u, u, true);
+        if (ready(flakeImg)) frame(ctx, flakeImg, k > 0.85 ? 2 : 1, fx, fy, flakeK());
+        else drawFlake(ctx, Math.round(fx / u) * u, Math.round(fy / u) * u, u, true);
       });
       setTimeout(() => {
         const p = posOf(t.id);
         if (!p) return;
         frozen.set(t.id, performance.now());
         const { x, y } = cellXY(p.r, p.c);
+        if (ready(flakeImg)) addFx(260, (ctx, k) => frame(ctx, flakeImg, 3, x + cs / 2, y + u * 2, flakeK(), 1 - k * k));
         spawnParticles(x + cs / 2, y + u * 2, '#e6f6ff', 4);
       }, FALL);
     }, delay);
@@ -237,6 +278,7 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
       const id = phys.grid[r][c]?.id;
       if (id !== undefined) frozen.delete(id);
       const { x, y } = cellXY(r, c);
+      if (ready(iceBlockImg)) addFx(300, (ctx, k) => frame(ctx, iceBlockImg, 3, x + cs / 2, y + cs / 2 + k * u * 3, iceK(), 1 - k * k));
       spawnParticles(x + cs / 2, y + cs / 2, '#d6eeff', 8);
       spawnParticles(x + cs / 2, y + cs / 2, '#4fa8e0', 5);
     }

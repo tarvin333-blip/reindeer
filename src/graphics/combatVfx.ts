@@ -8,6 +8,7 @@ export type CombatVfxType =
   | 'slash'
   | 'ice_bolt'
   | 'skill_blizzard'
+  | 'glacier_armor'
   | 'pierce'
   | 'smash'
   | 'magic'
@@ -58,6 +59,49 @@ function iceSpike(cx: CanvasRenderingContext2D, x: number, groundY: number, p: n
   if (p > 0.82) cx.globalAlpha *= (1 - p) / 0.18;
   cx.drawImage(iceSpikeImg, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(groundY - s), s, s);
   cx.restore();
+}
+// Blizzard (user art, 4 x 32px: cloud with drips, falling hail, hail splash, ice residue) and
+// Glacier Armor spikes (4 x 32px: sprout, rise, twin spikes, shatter).
+const blizzImg = new Image();
+blizzImg.src = `${import.meta.env.BASE_URL}assets/vfx/blizzard.png`;
+const gSpikeImg = new Image();
+gSpikeImg.src = `${import.meta.env.BASE_URL}assets/vfx/glacier_spikes.png`;
+function sheetFrame(cx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, x: number, bottomY: number, scale: number, alpha = 1): void {
+  if (!im.complete || !im.naturalWidth || alpha <= 0) return;
+  const s = 32 * scale;
+  cx.save();
+  cx.globalAlpha *= Math.min(1, alpha);
+  cx.drawImage(im, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(bottomY - s), s, s);
+  cx.restore();
+}
+/** Hit moments of the Blizzard skill as fractions of its 1400 ms (combat.ts: 180 + k*260 ms). */
+const BLIZZ_HITS = [0.13, 0.31, 0.5, 0.69];
+function blizzard(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: number, p: number): boolean {
+  if (!blizzImg.complete || !blizzImg.naturalWidth) return false;
+  const top = body ? body.top : CENTER_Y - 30;
+  // the cloud gathers over the head, hangs there while it hails, then drifts away
+  const cloudA = p < 0.08 ? p / 0.08 : p > 0.86 ? (1 - p) / 0.14 : 1;
+  // cloud band = rows 2..9 of the frame; keep it below the HP panel, just over the head
+  const cloudTop = Math.max(16, top - 12);
+  sheetFrame(cx, blizzImg, 0, tx, cloudTop - 4 + 64, 2, cloudA);
+  BLIZZ_HITS.forEach((h, k) => {
+    const ox = (k % 2 ? 7 : -7);
+    const fall = (p - (h - 0.1)) / 0.1;
+    if (fall > 0 && fall < 1) {
+      // hail falls with ease-in from the cloud onto the body
+      const e = fall * fall;
+      const y0 = cloudTop + 60;
+      sheetFrame(cx, blizzImg, 1, tx + ox, y0 + (GROUND_Y + 2 - y0) * e, 2);
+    }
+    const imp = (p - h) / 0.16;
+    if (imp >= 0 && imp < 1) sheetFrame(cx, blizzImg, imp < 0.5 ? 2 : 3, tx + ox, GROUND_Y + 2, 2, imp < 0.5 ? 1 : (1 - imp) / 0.5);
+  });
+  return true;
+}
+function glacierSpikes(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: number, p: number): void {
+  const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.72 ? 2 : 3;
+  const scale = body && body.w > 40 ? 3 : 2;
+  sheetFrame(cx, gSpikeImg, f, tx, GROUND_Y + 2, scale, p > 0.85 ? (1 - p) / 0.15 : 1);
 }
 // Ward ring (user art, 4 x 32px: gather, arcs, full ring, scatter), centred on the body and
 // scaled to cover nearly all of it.
@@ -199,7 +243,11 @@ function tickVfx(now: number): void {
       case 'vanguard_skill':
         drawVanguardHammerUltimate(cx, clampedP);
         break;
-      case 'skill_blizzard': // 4 volleys of hail streak in from the upper left and burst on the body
+      case 'glacier_armor': // Glacier Armor blocks a hit: twin ice spikes rise around the hero's feet
+        glacierSpikes(cx, body, tx, clampedP);
+        break;
+      case 'skill_blizzard': // user's blizzard: cloud over the head, 4 hail drops, splash on the feet line
+        if (blizzard(cx, body, tx, clampedP)) break;
         for (let k = 0; k < 4; k++) {
           const t0 = 0.08 + k * 0.19;
           for (let j = 0; j < 4; j++) {
