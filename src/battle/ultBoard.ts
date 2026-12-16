@@ -422,7 +422,7 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
 }
 
 // ─────────────────────────── Vanguard: Ground Pound ───────────────────────────
-export async function vanguardGroundPound(perCellDmg: number): Promise<void> {
+export async function vanguardGroundPound(perCellDmg: number, rows = 2): Promise<void> {
   const cs = phys.cellSize;
   const u = unit();
   const floorY = phys.gridY + ROWS * cs;
@@ -454,7 +454,7 @@ export async function vanguardGroundPound(perCellDmg: number): Promise<void> {
   SFX.iceShatter(1);
   await sleep(240);
   const cells: [number, number][] = [];
-  for (let row = ROWS - 1; row >= ROWS - 2; row--) for (let c = 0; c < COLS; c++) if (phys.grid[row][c]) cells.push([row, c]);
+  for (let row = ROWS - 1; row >= ROWS - rows; row--) for (let c = 0; c < COLS; c++) if (phys.grid[row][c]) cells.push([row, c]);
   phys.canvasShake = 12;
   triggerAppShake(true);
   SFX.boom();

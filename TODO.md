@@ -14,7 +14,7 @@
 - [ ] ทดสอบ: เพื่อนลองเล่นมอนในป่าบนมือถือหลัง PATCH 66 ว่ายังแล่กไหม
 
 ## 🟢 งานเกมเพลย์ (ใหญ่กว่า)
-- [ ] Skill tree + ULT upgrade: Vanguard → Cleric → Archer → Scythe (ตอนนี้มีแค่ Ice Mage, Striker)
+- [ ] Skill tree + ULT upgrade: Cleric → Archer → Scythe (ตอนนี้มี Ice Mage, Striker, Vanguard)
 - [ ] ปุ่มใช้ไอเทมระหว่างต่อสู้ (เคยตัดไว้เพราะ pacing — ต้องคุยก่อน)
 - [ ] บอส Snowman King
 - [ ] NPC เนื้อเรื่องในแมพป่า
@@ -26,6 +26,7 @@
 - [ ] เห็นผู้เล่นอื่นเดินในแมพป่า (realtime presence)
 
 ## ✅ เสร็จล่าสุด
+- PATCH 69 Skill tree Vanguard (HAMMER / FORTRESS) + อัปเกรด ULT LV.2–4
 - PATCH 68 ไอคอนอีโมจิทั้งหมดในเกมเป็นพิกเซลอาร์ต (กระเป๋า ฯลฯ) + ซ่อนอวาตาร์ที่หายไปเกิน 30 วัน + ท่าโจมตีไม่ยืด sprite ขยับทีละพิกเซล
 - PATCH 67 ปุ่ม ⚙️ Settings + Manual รวมที่เดียว ลดปุ่มบนจอ (หน้าแรก 3 ปุ่ม, แถบหมู่บ้าน 3 ปุ่ม)
 - PATCH 66 แก้แล่กตอนสู้มอนในป่า

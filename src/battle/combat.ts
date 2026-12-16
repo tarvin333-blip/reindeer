@@ -485,7 +485,7 @@ async function bossActionBody(): Promise<void> {
       const abs = Math.min(battle.playerShield, left);
       battle.playerShield -= abs;
       left -= abs;
-      if (abs > 0) spawnCombatVfx('hero', 'shield', 600);
+      if (abs > 0) { spawnCombatVfx('hero', 'shield', 600); ironCounter(); }
     }
     battle.playerHp = Math.max(0, battle.playerHp - left);
     if (left > 0) {
@@ -660,19 +660,25 @@ export async function useClassSkill(): Promise<void> {
       }
     }
     applyGravity();
-    void vanguardGroundPound(12 + battle.playerAtk * 0.5);
+    const vLv = ultLevel('vanguard');
+    void vanguardGroundPound(12 + battle.playerAtk * 0.5, vLv >= 2 ? 3 : 2); // ULT LV.2: 3 rows
     const smashDmg = cnt * 30 + battle.playerAtk * 2;
+    const ultShield = vLv >= 3 ? 80 : 30; // ULT LV.3: bigger shield + stagger
     battle.turnDmg += smashDmg;
-    battle.turnShield += 30;
+    battle.turnShield += ultShield;
+    if (vLv >= 3) {
+      battle.bossAtb = 0;
+      setTimeout(() => spawnFloat('STAGGER!', true, 'dmg-crit'), 380);
+    }
     spawnCombatVfx('boss', 'vanguard_skill', 2100);
-    spawnFloat('🛡 +30', false, 'dmg-shield');
+    spawnFloat(`🛡 +${ultShield}`, false, 'dmg-shield');
     spawnFloat(`⚔ +${smashDmg}`, true, 'dmg-heavy');
     if (cnt > 0) setTimeout(() => spawnFloat(`💥 CLEAR x${cnt}!`, true, 'dmg-crit'), 200);
     const appPt = canvasToAppPt(phys.cw * 0.5, phys.ch * 0.5);
     spawnPixelSplatter(appPt.x, appPt.y, 3);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `⚔ +${smashDmg}`, 680, 0);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', '🛡 +30', 740, 100);
-    showToast(`🛡️ Gift Smash! Bottom 2 rows smashed • ${cnt} obstacles cleared • Shield +30!`);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', `🛡 +${ultShield}`, 740, 100);
+    showToast(`🛡️ Gift Smash! Bottom ${vLv >= 2 ? 3 : 2} rows smashed • ${cnt} obstacles cleared • Shield +${ultShield}!`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
     const fz = ultLevel('frost') >= 2 ? 7 : 5.5; // ULT LV.2: longer freeze (+2 spikes in the VFX)
@@ -742,6 +748,20 @@ function applyAutoSkillDamage(raw: number): number {
   return dealt;
 }
 
+/** Vanguard ★ Iron Counter: every hit the shield absorbs is answered with a counter-slam. */
+function ironCounter(): void {
+  const pct = passiveValue('counter');
+  if (pct <= 0) return;
+  window.setTimeout(() => {
+    if (!battle.active) return;
+    const dmg = applyAutoSkillDamage(battle.playerAtk * pct / 100);
+    spawnCombatVfx('boss', 'smash', 420);
+    SFX.boom();
+    spawnFloat(`COUNTER -${dmg}`, true, 'dmg-heavy');
+    notifyHudUpdate();
+  }, 360);
+}
+
 async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   if (!battle.active) return;
   const val = activeValue(d, lv);
@@ -769,6 +789,21 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       }
       window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), 260);
       if (d.effect === 'chill') battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 * lng);
+      break;
+    }
+    case 'quake': { // Earthsplitter: heavy hit + STAGGER (enemy attack gauge halved)
+      const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 10 * lv);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
+      SFX.boom();
+      triggerAppShake(true);
+      phys.canvasShake = Math.max(phys.canvasShake, 8);
+      if (!battle.liveDuel) battle.bossAtb = Math.round(battle.bossAtb * 0.5);
+      if (bWrap) {
+        bWrap.className = 'fighter-slot recoil-heavy';
+        window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
+      }
+      window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), 260);
+      window.setTimeout(() => spawnFloat('STAGGER!', true, 'dmg-crit'), 480);
       break;
     }
     case 'blizzard': { // 4 hail volleys, each its own hit, and the enemy is chilled
@@ -880,7 +915,7 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
     const abs = Math.min(battle.playerShield, left);
     battle.playerShield -= abs;
     left -= abs;
-    if (abs > 0) spawnCombatVfx('hero', 'shield', 600);
+    if (abs > 0) { spawnCombatVfx('hero', 'shield', 600); ironCounter(); }
   }
   battle.playerHp = Math.max(0, battle.playerHp - left);
   if (left > 0) {

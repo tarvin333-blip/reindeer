@@ -2,8 +2,8 @@ import type { ClassId, } from './racesAndClasses';
 import { save } from '../state/saveStore';
 
 export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
-export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard' | 'cuts';
-export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor' | 'tailwind';
+export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard' | 'cuts' | 'quake';
+export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor' | 'tailwind' | 'counter';
 
 export interface SkillDef {
   id: string;
@@ -45,12 +45,16 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'st_gale', kind: 'passive', name: 'Tailwind', icon: '🌪️', pkind: 'tailwind', perLvStat: 15, branch: 1, req: 'st_hands', reqLv: 3, capstone: true, desc: 'While HASTE is up, every strike is followed by a wind slash for {v}% of its damage.' }
   ],
   vanguard: [
-    { id: 'va_slam', kind: 'active', name: 'Hammer Slam', icon: '💥', color: 'crimson', need: 7, effect: 'heavy', base: 2.0, perLv: 0.6, vfx: 'skill_quake', desc: 'Every 7 RED blocks: a ground-shaking slam for {v}% ATK damage.' },
-    { id: 'va_bulwark', kind: 'active', name: 'Bulwark', icon: '🛡️', color: 'frost', need: 6, effect: 'shield', base: 45, perLv: 22, vfx: 'skill_ward', desc: 'Every 6 BLUE blocks: gain a {v} point shield.' },
-    { id: 'va_rest', kind: 'active', name: 'Battle Rest', icon: '❤️', color: 'emerald', need: 8, effect: 'heal', base: 5, perLv: 2, vfx: 'skill_holy', desc: 'Every 8 GREEN blocks: restore {v}% max HP.' },
-    { id: 'va_hide', kind: 'passive', name: 'Thorns', icon: '🛡️', pkind: 'reflect', perLvStat: 8, desc: 'Reflect {v}% of damage taken back at the enemy.' },
-    { id: 'va_vital', kind: 'passive', name: 'Orb Smith', icon: '💥', pkind: 'orb', perLvStat: 4, desc: 'Crash Orbs arrive {v}% more often.' },
-    { id: 'va_heavy', kind: 'passive', name: 'Red Fury', icon: '🔥', pkind: 'drop', pcolor: 'crimson', perLvStat: 10, desc: 'RED blocks drop {v}% more often.' }
+    // Branch A — HAMMER (break the board, break the enemy's rhythm)
+    { id: 'va_slam', kind: 'active', name: 'Hammer Slam', icon: '🔨', color: 'crimson', need: 7, effect: 'heavy', base: 2.0, perLv: 0.6, vfx: 'skill_quake', branch: 0, desc: 'Every 7 RED blocks: a ground-shaking slam for {v}% ATK damage.' },
+    { id: 'va_heavy', kind: 'passive', name: 'Red Fury', icon: '🔥', pkind: 'drop', pcolor: 'crimson', perLvStat: 10, branch: 0, req: 'va_slam', reqLv: 2, desc: 'RED blocks drop {v}% more often.' },
+    { id: 'va_vital', kind: 'passive', name: 'Orb Smith', icon: '💥', pkind: 'orb', perLvStat: 4, branch: 0, req: 'va_heavy', reqLv: 2, desc: 'Crash Orbs arrive {v}% more often.' },
+    { id: 'va_quake', kind: 'active', name: 'Earthsplitter', icon: '💢', color: 'gold', need: 9, effect: 'quake', base: 1.6, perLv: 0.45, vfx: 'skill_quake', branch: 0, req: 'va_vital', reqLv: 3, capstone: true, desc: 'Every 9 GOLD blocks: split the ground for {v}% ATK damage and STAGGER the enemy (its attack gauge drops by half).' },
+    // Branch B — FORTRESS (shield, hit back, outlast)
+    { id: 'va_bulwark', kind: 'active', name: 'Bulwark', icon: '🛡️', color: 'frost', need: 6, effect: 'shield', base: 45, perLv: 22, vfx: 'skill_ward', branch: 1, desc: 'Every 6 BLUE blocks: gain a {v} point shield.' },
+    { id: 'va_hide', kind: 'passive', name: 'Thorns', icon: '🛡️', pkind: 'reflect', perLvStat: 8, branch: 1, req: 'va_bulwark', reqLv: 2, desc: 'Reflect {v}% of damage taken back at the enemy.' },
+    { id: 'va_rest', kind: 'active', name: 'Battle Rest', icon: '❤️', color: 'emerald', need: 8, effect: 'heal', base: 5, perLv: 2, vfx: 'skill_holy', branch: 1, req: 'va_hide', reqLv: 2, desc: 'Every 8 GREEN blocks: restore {v}% max HP.' },
+    { id: 'va_counter', kind: 'passive', name: 'Iron Counter', icon: '⚔️', pkind: 'counter', perLvStat: 40, branch: 1, req: 'va_rest', reqLv: 3, capstone: true, desc: 'Every enemy hit your shield absorbs is answered with a counter-slam for {v}% ATK damage.' }
   ],
   frost: [
     // Branch A — GLACIER (offense / control)
@@ -96,7 +100,7 @@ export function skillLevel(id: string): number {
 
 export function activeValue(def: SkillDef, lv: number): number {
   const v = (def.base || 0) + (def.perLv || 0) * (lv - 1);
-  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' || def.effect === 'cuts' ? Math.round(v * 100) : Math.round(v * 10) / 10;
+  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' || def.effect === 'cuts' || def.effect === 'quake' ? Math.round(v * 100) : Math.round(v * 10) / 10;
 }
 
 export function skillValueText(def: SkillDef, lv: number): string {
@@ -165,6 +169,12 @@ export const ULT_UPGRADABLE: Record<string, string[]> = {
     'Base: X-slash breaks every block on the X, HASTE 7s, next strike CRIT +25%.',
     'LV.2: a third, horizontal slash also cuts through the row where the X crosses.',
     'LV.3: HASTE lasts 10s and blocks on the slashes deal +50% damage.',
+    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+  ],
+  vanguard: [
+    'Base: clears obstacle blocks, smashes the bottom 2 rows, shield +30.',
+    'LV.2: the ground pound smashes the bottom 3 rows.',
+    'LV.3: shield +80 and the enemy is STAGGERED (its attack gauge resets).',
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ],
   frost: [

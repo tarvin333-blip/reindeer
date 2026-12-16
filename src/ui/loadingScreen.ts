@@ -16,6 +16,7 @@ const LOADING_TIPS: string[] = [
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
   'Your hero name shows up in other players\' villages, so every hero needs a unique name (rename any time in Cabin > CUSTOMIZE).',
   'PvP avatars fight with their owner\'s real combo skill, and after 60 s OVERTIME makes their hits stronger. Finish fast!',
+  'Vanguard tree: HAMMER ends in Earthsplitter (GOLD blocks, staggers the enemy), FORTRESS ends in Iron Counter: every hit your shield blocks is slammed back.',
   'Striker tree: BLADE ends in Thousand Cuts (GREEN blocks), TAILWIND adds a free wind slash while HASTE is up.',
   'A blue glow around your hero means a shield is up: it soaks enemy damage until it runs out.',
   'Blocks only break when a ROUND Crash Orb of the same color touches them. Then the whole connected group shatters!',
