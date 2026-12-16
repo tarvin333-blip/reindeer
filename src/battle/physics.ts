@@ -149,6 +149,8 @@ export const phys = {
   pairSwapPulse: 0,
   nextUid: 1,
   dropsSinceCrash: 0,
+  /** Orbs dealt since each colour group last got one (drought protection for the orb colour). */
+  orbDrought: {} as Record<string, number>,
   grid: Array.from({ length: ROWS }, () => Array<GridCell | null>(COLS).fill(null)),
   curPiece: { kind: 'unit', slotIdx: 0 } as QueuePiece,
   nxtPiece: { kind: 'unit', slotIdx: 1 } as QueuePiece,
@@ -268,6 +270,7 @@ export function resetGrid(): void {
   phys.shockwaves = [];
   phys.canvasTexts = [];
   phys.dropsSinceCrash = 0;
+  phys.orbDrought = {};
   phys.pairSwapTimer = 0;
   phys.pairSwapPulse = 0;
   phys.curPiece = generateNextPiece(false);
@@ -286,16 +289,25 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
     }
   }
 
-  // Crash Orb colour: weight each colour by its BIGGEST connected group (squared), so the pile the player
-  // is building gets its orb. Player feedback: "huge blue group but only other colours of orb come".
+  // Crash Orb colour, decided per COLOUR (not per deck slot, two units can share a colour):
+  //  weight = biggest connected group^2 + every block of that colour on the board, so a colour that is
+  //  everywhere but scattered still gets orbs, x drought bonus for each orb it missed. A colour with
+  //  6+ blocks that missed 3 orbs in a row is forced. Friend playtest: "blue just never comes".
   const colorOfSlot = (sl: number) => getUnitColorGroup(getUnitById(getDeckUnitId(sl)));
   const pickOrbSlot = (): number => {
-    const best = new Map<number, number>();
+    const biggest = new Map<string, number>();
+    const total = new Map<string, number>();
+    const slotsOf = new Map<string, number[]>();
     const seen = new Set<number>();
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const cell = phys.grid[r][c];
-      if (!cell || cell.kind !== 'unit' || cell.slotIdx === undefined || cell.cursed || seen.has(r * COLS + c)) continue;
-      const g = colorOfSlot(cell.slotIdx);
+      if (!cell || cell.kind !== 'unit' || cell.slotIdx === undefined || cell.cursed) continue;
+      const g = colorOfSlot(cell.slotIdx) as string;
+      total.set(g, (total.get(g) || 0) + 1);
+      const sl = slotsOf.get(g) || [];
+      sl.push(cell.slotIdx);
+      slotsOf.set(g, sl);
+      if (seen.has(r * COLS + c)) continue;
       let size = 0;
       const stack = [[r, c]];
       seen.add(r * COLS + c);
@@ -312,14 +324,22 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
           }
         }
       }
-      best.set(cell.slotIdx, Math.max(best.get(cell.slotIdx) || 0, size));
+      biggest.set(g, Math.max(biggest.get(g) || 0, size));
     }
-    const entries = Array.from(best.entries());
-    if (!entries.length) return onBoardSlots[Math.floor(Math.random() * onBoardSlots.length)];
-    const w = entries.map(([, n]) => n * n);
-    let rr = Math.random() * w.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < entries.length; i++) { rr -= w[i]; if (rr <= 0) return entries[i][0]; }
-    return entries[entries.length - 1][0];
+    const colors = Array.from(total.keys());
+    if (!colors.length) return onBoardSlots[Math.floor(Math.random() * onBoardSlots.length)];
+    const drought = (g: string) => phys.orbDrought[g] || 0;
+    const starving = colors.filter(g => (total.get(g) || 0) >= 6 && drought(g) >= 3).sort((x, y) => drought(y) - drought(x));
+    let pick = starving[0];
+    if (!pick) {
+      const w = colors.map(g => ((biggest.get(g) || 0) ** 2 + (total.get(g) || 0)) * (1 + 0.6 * drought(g)));
+      let rr = Math.random() * w.reduce((x, y) => x + y, 0);
+      pick = colors[colors.length - 1];
+      for (let i = 0; i < colors.length; i++) { rr -= w[i]; if (rr <= 0) { pick = colors[i]; break; } }
+    }
+    for (const g of colors) phys.orbDrought[g] = g === pick ? 0 : drought(g) + 1;
+    const sl = slotsOf.get(pick)!;
+    return sl[Math.floor(Math.random() * sl.length)];
   };
 
   const pickUnitSlot = (): number => {

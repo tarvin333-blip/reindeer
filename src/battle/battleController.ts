@@ -84,7 +84,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '💥 HANDS-ON (2/4) • Crash Orb (!) ready',
     targetId: 'iceArena',
     title: 'The ROUND orb is what breaks blocks!',
-    body: 'This <b>round Crash Orb</b> matches a block\'s color. When it touches that color, the <b>whole connected group of that color shatters</b> — any size, no minimum. <b>Bigger group = multiplied damage</b>, so let a pile grow, then drop its orb on it! Orbs come every few drops, and usually in the color of your biggest pile.',
+    body: 'This <b>round Crash Orb</b> matches a block\'s color. When it touches that color, the <b>whole connected group of that color shatters</b> — any size, no minimum. <b>Bigger group = multiplied damage</b>, so let a pile grow, then drop its orb on it! Orbs come every few drops, usually in the color of your biggest pile, and a color left waiting gets its orb within a few orbs.',
     requireAction: 'detonate',
     actionHint: '💥 Drop the Orb (!) next to a same-color block!'
   },
