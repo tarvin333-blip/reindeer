@@ -1,4 +1,5 @@
 import { showPatchLabel } from './version';
+import { startUpdateCheck } from './updateCheck';
 import '@fontsource/jersey-15/latin-400.css';
 import '@fontsource/press-start-2p/latin-400.css';
 import './styles/theme.css';
@@ -270,6 +271,7 @@ function bootstrap(): void {
   drawStageBg();
   initPixelIcons();
   showPatchLabel();
+  startUpdateCheck();
   window.addEventListener('class-unlocked', () => showToast('🔓 A hidden class has been unlocked! Check class select on a new game.'));
   initExploreInputs();
   initCampInputs();

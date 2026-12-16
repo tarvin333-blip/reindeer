@@ -3718,3 +3718,11 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .st-node.sel { outline:3px solid #f2c94c; outline-offset:-1px; transform:translateY(-1px); }
 .st-link { text-align:center; font-size:12px; color:#9a8d7c; padding:2px 0; }
 .st-link.on { color:#3f7fae; }
+
+/* New-version banner (src/updateCheck.ts) */
+#updateBanner {
+  position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 100000;
+  max-width: 92vw; padding: 8px 12px; background: #3f8a5a; color: #fff;
+  font-family: 'Jersey 15', monospace; font-size: 18px; line-height: 1.1; text-align: center;
+  border: 3px solid #1f4a30; box-shadow: 0 3px 0 #1f4a30; cursor: pointer;
+}
