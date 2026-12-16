@@ -15,11 +15,11 @@ interface HeroSpriteSet {
   hurtMs: number;
 }
 
-// 'full' = 64px detailed battle sprite, 'chibi' = 32px chibi (same art as the map sprite).
+// 'chibi' (default, user pick) = 32px chibi, same pixel size as bosses; 'full' = 64px detailed sprite.
 export type HeroBattleStyle = 'full' | 'chibi';
 const STYLE_KEY = 'xmas_hero_battle_style_v1';
 export function heroBattleStyle(): HeroBattleStyle {
-  try { return localStorage.getItem(STYLE_KEY) === 'chibi' ? 'chibi' : 'full'; } catch { return 'full'; }
+  try { return localStorage.getItem(STYLE_KEY) === 'full' ? 'full' : 'chibi'; } catch { return 'chibi'; }
 }
 export function setHeroBattleStyle(s: HeroBattleStyle): void {
   try { localStorage.setItem(STYLE_KEY, s); } catch { /* ignore */ }
@@ -30,7 +30,7 @@ const SETS: Record<HeroBattleStyle, Record<string, HeroSpriteSet>> = {
     frost: { file: 'assets/sprites/frost.png', frame: 64, idle: [0, 1, 2, 3], idleMs: 170, atk: [5], atkMs: 400, hurt: [6], hurtMs: 400 }
   },
   chibi: {
-    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 2, atk: [3, 4], atkMs: 110, hurt: [7, 8, 9], hurtMs: 110 }
+    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100 }
   }
 };
 
