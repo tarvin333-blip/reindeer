@@ -3,8 +3,8 @@ import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
-const LOADING_TIPS: string[
-  'A blue glow around your hero means a shield is up: it soaks enemy damage until it runs out.',] = [
+const LOADING_TIPS: string[] = [
+  'A blue glow around your hero means a shield is up: it soaks enemy damage until it runs out.',
   'Blocks only break when a ROUND Crash Orb of the same color touches them. Then the whole connected group shatters!',
   'There is no minimum group size: 2 blocks or 12 both break. Bigger groups deal multiplied damage.',
   'Crash Orbs usually come in the color of your biggest pile, so keep one color growing.',
