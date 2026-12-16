@@ -14,7 +14,6 @@
 - [ ] ทดสอบ: เพื่อนลองเล่นมอนในป่าบนมือถือหลัง PATCH 66 ว่ายังแล่กไหม
 
 ## 🟢 งานเกมเพลย์ (ใหญ่กว่า)
-- [ ] Skill tree + ULT upgrade: Archer → Scythe (ตอนนี้มี Ice Mage, Striker, Vanguard, Cleric)
 - [ ] ปุ่มใช้ไอเทมระหว่างต่อสู้ (เคยตัดไว้เพราะ pacing — ต้องคุยก่อน)
 - [ ] บอส Snowman King
 - [ ] NPC เนื้อเรื่องในแมพป่า
@@ -26,6 +25,7 @@
 - [ ] เห็นผู้เล่นอื่นเดินในแมพป่า (realtime presence)
 
 ## ✅ เสร็จล่าสุด
+- PATCH 74 Skill tree Archer (MARKSMAN / TRAPPER) + Scythe (REAPER / WINTER SOUL) + อัปเกรด ULT, ULT ของ Archer/Scythe ทำลายบล็อกบนกระดานด้วย → ครบทั้ง 6 คลาส
 - PATCH 73 Chibi sprite Cleric (ฉากต่อสู้ + เดินในแมพ)
 - PATCH 72 Skill tree Cleric (JUDGEMENT / SANCTUARY) + อัปเกรด ULT LV.2–4
 - PATCH 71 Vanguard เดินในหมู่บ้าน/แมพป่าด้วย sprite ใหม่ + เปลี่ยนชื่อ Hammer Slam → Shield Slam

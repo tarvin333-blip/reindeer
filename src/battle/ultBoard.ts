@@ -543,3 +543,84 @@ export async function clericSanctify(nCols = 3): Promise<number | null> {
   void battle;
   return slot;
 }
+
+// ─────────────────────────── Archer: Arrow Rain (PATCH 74) ───────────────────────────
+/** Arrows fall into the tallest columns (ease-in, staggered) and break their top blocks one by one. */
+export async function archerArrowRain(perCellDmg: number, nCols = 2, perCol = 2): Promise<void> {
+  const cs = phys.cellSize;
+  const u = unit();
+  const tops: { c: number; r: number }[] = [];
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) if (phys.grid[r][c]) { tops.push({ c, r }); break; }
+  }
+  const cols = tops.sort((a, b) => a.r - b.r).slice(0, nCols);
+  if (!cols.length) return;
+  const FALL = 300;
+  cols.forEach(({ c, r }, i) => {
+    const x = Math.round((phys.gridX + c * cs + cs / 2) / u) * u;
+    const yEnd = phys.gridY + r * cs + cs * 0.3;
+    const yStart = phys.gridY - cs * 2;
+    setTimeout(() => {
+      SFX.classAttack('archer', (i % 3) + 1);
+      addFx(FALL + 160, (ctx, k) => {
+        const f = Math.min(1, (k * (FALL + 160)) / FALL);
+        const y = yStart + (yEnd - yStart) * easeIn(f);
+        const fade = f >= 1 ? 1 - (k * (FALL + 160) - FALL) / 160 : 1;
+        ctx.globalAlpha = Math.max(0, fade);
+        // shaft (thin, tapers into a light trail), steel head, green fletching
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fillRect(x, y - cs * 1.6, u, cs * 0.6);
+        ctx.fillStyle = '#c08a4a';
+        ctx.fillRect(x, y - cs, u, cs);
+        ctx.fillStyle = '#e8eef4';
+        ctx.fillRect(x - u, y - u, u * 3, u);
+        ctx.fillRect(x, y, u, u);
+        ctx.fillStyle = '#4fb86a';
+        ctx.fillRect(x - u, y - cs, u, u * 2);
+        ctx.fillRect(x + u, y - cs, u, u * 2);
+        ctx.globalAlpha = 1;
+      });
+      setTimeout(() => {
+        spawnShockwave(x, yEnd, cs * 0.7, '#e8eef4', 2);
+        spawnParticles(x, yEnd, '#c08a4a', 4);
+      }, FALL);
+    }, i * 140);
+  });
+  await sleep((cols.length - 1) * 140 + FALL + 40);
+  const cells: [number, number][] = [];
+  for (let k = 0; k < perCol; k++) for (const { c, r } of cols) if (r + k < ROWS) cells.push([r + k, c]);
+  await crunchCells(cells, '#4fb86a', perCellDmg);
+  applyGravity();
+}
+
+// ─────────────────────────── Scythe: Reap (PATCH 74) ───────────────────────────
+/** A frost crescent sweeps across the fullest row(s); their blocks break left to right. */
+export async function scytheReap(perCellDmg: number, rows = 1): Promise<void> {
+  const cs = phys.cellSize;
+  const counts = Array.from({ length: ROWS }, (_, r) => ({ r, n: phys.grid[r].filter(Boolean).length }));
+  const picked = counts.filter(o => o.n > 0).sort((a, b) => b.n - a.n || b.r - a.r).slice(0, rows).map(o => o.r);
+  if (!picked.length) return;
+  const DUR = 360;
+  picked.forEach((r, i) => {
+    const y = phys.gridY + r * cs + cs / 2;
+    const ax = phys.gridX - cs;
+    const bx = phys.gridX + COLS * cs + cs;
+    setTimeout(() => {
+      SFX.classSkill('scythe');
+      addFx(DUR, (ctx, k) => {
+        const h = easeOut(Math.min(1, k * 1.25));
+        const t = easeIn(k);
+        // slight downward arc like a scythe swing
+        const sag = Math.sin(h * Math.PI) * cs * 0.25;
+        taperBand(ctx, ax + (bx - ax) * t, y - sag * 0.5, ax + (bx - ax) * h, y + sag, cs * 0.32 * (1 - k * 0.5), '#ffffff', '#a8dcf0', '#4a80c8');
+      });
+    }, i * 220);
+  });
+  await sleep((picked.length - 1) * 220 + DUR + 40);
+  const cells: [number, number][] = [];
+  for (const r of picked) for (let c = 0; c < COLS; c++) cells.push([r, c]);
+  await crunchCells(cells, '#a8dcf0', perCellDmg, (r, c) => {
+    spawnParticles(phys.gridX + c * cs + cs / 2, phys.gridY + r * cs + cs / 2, '#e8f6ff', 3);
+  });
+  applyGravity();
+}

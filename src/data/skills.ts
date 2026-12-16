@@ -2,8 +2,8 @@ import type { ClassId, } from './racesAndClasses';
 import { save } from '../state/saveStore';
 
 export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
-export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard' | 'cuts' | 'quake' | 'judgement';
-export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor' | 'tailwind' | 'counter' | 'zeal' | 'miracle';
+export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard' | 'cuts' | 'quake' | 'judgement' | 'barrage' | 'execute';
+export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor' | 'tailwind' | 'counter' | 'zeal' | 'miracle' | 'snare' | 'frostbite';
 
 export interface SkillDef {
   id: string;
@@ -69,20 +69,28 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'fr_armor', kind: 'passive', name: 'Glacier Armor', icon: '🧊', pkind: 'glacierarmor', perLvStat: 6, branch: 1, req: 'fr_focus', reqLv: 3, capstone: true, desc: 'While a shield is up you take {v}% less damage and every attacker gets chilled.' }
   ],
   scythe: [
-    { id: 'sc_reap', kind: 'active', name: 'Reaping Arc', icon: '❄️', color: 'frost', need: 5, effect: 'heavy', base: 1.7, perLv: 0.55, vfx: 'skill_scythe', desc: 'Every 5 BLUE blocks: a crescent of ice for {v}% ATK damage.' },
-    { id: 'sc_rime', kind: 'active', name: 'Rime Chain', icon: '❄️', color: 'crimson', need: 7, effect: 'chill', base: 1.0, perLv: 0.3, vfx: 'skill_ice', desc: 'Every 7 RED blocks: chains of rime for {v}% ATK damage that chill the enemy.' },
-    { id: 'sc_grave', kind: 'active', name: 'Grave Chill', icon: '❄️', color: 'gold', need: 9, effect: 'freeze', base: 2, perLv: 0.5, vfx: 'skill_freeze', desc: 'Every 9 GOLD blocks: freeze the enemy for {v}s.' },
-    { id: 'sc_garden', kind: 'passive', name: 'Rime Garden', icon: '❄️', pkind: 'drop', pcolor: 'frost', perLvStat: 10, desc: 'BLUE blocks drop {v}% more often.' },
-    { id: 'sc_shatter', kind: 'passive', name: 'Shatter', icon: '💥', pkind: 'shatter', perLvStat: 8, desc: 'Your strikes deal {v}% more damage to chilled or frozen enemies.' },
-    { id: 'sc_soul', kind: 'passive', name: 'Soul Harvest', icon: '✨', pkind: 'siphon', perLvStat: 2, desc: 'Each strike heals you for {v}% of the damage it deals.' }
+    // Branch A — REAPER (cold, then the killing blow)
+    { id: 'sc_reap', kind: 'active', name: 'Reaping Arc', icon: '❄️', color: 'frost', need: 5, effect: 'heavy', base: 1.7, perLv: 0.55, vfx: 'skill_scythe', branch: 0, desc: 'Every 5 BLUE blocks: a crescent of ice for {v}% ATK damage.' },
+    { id: 'sc_shatter', kind: 'passive', name: 'Shatter', icon: '💥', pkind: 'shatter', perLvStat: 8, branch: 0, req: 'sc_reap', reqLv: 2, desc: 'Your strikes deal {v}% more damage to chilled or frozen enemies.' },
+    { id: 'sc_grave', kind: 'active', name: 'Grave Chill', icon: '❄️', color: 'gold', need: 9, effect: 'freeze', base: 2, perLv: 0.5, vfx: 'skill_freeze', branch: 0, req: 'sc_shatter', reqLv: 2, desc: 'Every 9 GOLD blocks: freeze the enemy for {v}s.' },
+    { id: 'sc_execute', kind: 'active', name: 'Execute', icon: '💀', color: 'emerald', need: 8, effect: 'execute', base: 1.8, perLv: 0.5, vfx: 'skill_scythe', branch: 0, req: 'sc_grave', reqLv: 3, capstone: true, desc: 'Every 8 GREEN blocks: a death sentence for {v}% ATK damage, DOUBLE when the enemy is below half HP.' },
+    // Branch B — WINTER SOUL (drain and frostbite)
+    { id: 'sc_rime', kind: 'active', name: 'Rime Chain', icon: '❄️', color: 'crimson', need: 7, effect: 'chill', base: 1.0, perLv: 0.3, vfx: 'skill_ice', branch: 1, desc: 'Every 7 RED blocks: chains of rime for {v}% ATK damage that chill the enemy.' },
+    { id: 'sc_garden', kind: 'passive', name: 'Rime Garden', icon: '❄️', pkind: 'drop', pcolor: 'frost', perLvStat: 10, branch: 1, req: 'sc_rime', reqLv: 2, desc: 'BLUE blocks drop {v}% more often.' },
+    { id: 'sc_soul', kind: 'passive', name: 'Soul Harvest', icon: '✨', pkind: 'siphon', perLvStat: 2, branch: 1, req: 'sc_garden', reqLv: 2, desc: 'Each strike heals you for {v}% of the damage it deals.' },
+    { id: 'sc_bite', kind: 'passive', name: 'Frostbite', icon: '🥶', pkind: 'frostbite', perLvStat: 6, branch: 1, req: 'sc_soul', reqLv: 3, capstone: true, desc: 'While the enemy is chilled or frozen, it takes {v}% of your ATK as frost damage every second.' }
   ],
   archer: [
-    { id: 'ar_pierce', kind: 'active', name: 'Piercing Shot', icon: '🏹', color: 'emerald', need: 5, effect: 'heavy', base: 1.6, perLv: 0.55, vfx: 'skill_arrow', desc: 'Every 5 GREEN blocks: an armor-piercing arrow for {v}% ATK damage.' },
-    { id: 'ar_volley', kind: 'active', name: 'Volley', icon: '🏹', color: 'gold', need: 7, effect: 'dmg', base: 1.3, perLv: 0.45, vfx: 'skill_arrow', desc: 'Every 7 GOLD blocks: a volley of arrows for {v}% ATK damage.' },
-    { id: 'ar_snare', kind: 'active', name: 'Snare Trap', icon: '❄️', color: 'frost', need: 8, effect: 'chill', base: 0.9, perLv: 0.3, vfx: 'skill_freeze', desc: 'Every 8 BLUE blocks: a snare for {v}% ATK damage that chills the enemy.' },
-    { id: 'ar_forest', kind: 'passive', name: 'Forest Hunter', icon: '🌿', pkind: 'drop', pcolor: 'emerald', perLvStat: 10, desc: 'GREEN blocks drop {v}% more often.' },
-    { id: 'ar_quiver', kind: 'passive', name: 'Quiver Master', icon: '🏹', pkind: 'volley', perLvStat: 10, desc: 'Your strike has a {v}% chance to loose a free second arrow (50% damage).' },
-    { id: 'ar_trapper', kind: 'passive', name: 'Trap Orbs', icon: '💥', pkind: 'orb', perLvStat: 5, desc: 'Crash Orbs arrive {v}% more often.' }
+    // Branch A — MARKSMAN (more arrows, harder)
+    { id: 'ar_pierce', kind: 'active', name: 'Piercing Shot', icon: '🏹', color: 'emerald', need: 5, effect: 'heavy', base: 1.6, perLv: 0.55, vfx: 'skill_arrow', branch: 0, desc: 'Every 5 GREEN blocks: an armor-piercing arrow for {v}% ATK damage.' },
+    { id: 'ar_forest', kind: 'passive', name: 'Forest Hunter', icon: '🌿', pkind: 'drop', pcolor: 'emerald', perLvStat: 10, branch: 0, req: 'ar_pierce', reqLv: 2, desc: 'GREEN blocks drop {v}% more often.' },
+    { id: 'ar_quiver', kind: 'passive', name: 'Quiver Master', icon: '🏹', pkind: 'volley', perLvStat: 10, branch: 0, req: 'ar_forest', reqLv: 2, desc: 'Your strike has a {v}% chance to loose a free second arrow (50% damage).' },
+    { id: 'ar_barrage', kind: 'active', name: 'Barrage', icon: '🎯', color: 'crimson', need: 8, effect: 'barrage', base: 0.45, perLv: 0.12, vfx: 'skill_arrow', branch: 0, req: 'ar_quiver', reqLv: 3, capstone: true, desc: 'Every 8 RED blocks: 6 arrows for {v}% ATK each; arrows that hit a chilled or frozen enemy deal double.' },
+    // Branch B — TRAPPER (slow it down, make it weak)
+    { id: 'ar_snare', kind: 'active', name: 'Snare Trap', icon: '❄️', color: 'frost', need: 8, effect: 'chill', base: 0.9, perLv: 0.3, vfx: 'skill_freeze', branch: 1, desc: 'Every 8 BLUE blocks: a snare for {v}% ATK damage that chills the enemy.' },
+    { id: 'ar_trapper', kind: 'passive', name: 'Trap Orbs', icon: '💥', pkind: 'orb', perLvStat: 5, branch: 1, req: 'ar_snare', reqLv: 2, desc: 'Crash Orbs arrive {v}% more often.' },
+    { id: 'ar_volley', kind: 'active', name: 'Volley', icon: '🏹', color: 'gold', need: 7, effect: 'dmg', base: 1.3, perLv: 0.45, vfx: 'skill_arrow', branch: 1, req: 'ar_trapper', reqLv: 2, desc: 'Every 7 GOLD blocks: a volley of arrows for {v}% ATK damage.' },
+    { id: 'ar_cripple', kind: 'passive', name: 'Crippling Snare', icon: '🪤', pkind: 'snare', perLvStat: 8, branch: 1, req: 'ar_volley', reqLv: 3, capstone: true, desc: 'While the enemy is chilled or frozen, its attacks deal {v}% less damage.' }
   ],
   cleric: [
     // Branch A — JUDGEMENT (light that hurts)
@@ -104,7 +112,7 @@ export function skillLevel(id: string): number {
 
 export function activeValue(def: SkillDef, lv: number): number {
   const v = (def.base || 0) + (def.perLv || 0) * (lv - 1);
-  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' || def.effect === 'cuts' || def.effect === 'quake' || def.effect === 'judgement' ? Math.round(v * 100) : Math.round(v * 10) / 10;
+  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' || def.effect === 'cuts' || def.effect === 'quake' || def.effect === 'judgement' || def.effect === 'barrage' || def.effect === 'execute' ? Math.round(v * 100) : Math.round(v * 10) / 10;
 }
 
 export function skillValueText(def: SkillDef, lv: number): string {
@@ -181,6 +189,18 @@ export const ULT_UPGRADABLE: Record<string, string[]> = {
     'Base: clears obstacle blocks, smashes the bottom 2 rows, shield +30.',
     'LV.2: the ground pound smashes the bottom 3 rows.',
     'LV.3: shield +80 and the enemy is STAGGERED (its attack gauge resets).',
+    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+  ],
+  archer: [
+    'Base: arrow rain +300% ATK, next strike crits, free Star Bomb, arrows break the top 2 blocks of the 2 tallest columns.',
+    'LV.2: arrows hit the 3 tallest columns, 3 blocks deep.',
+    'LV.3: the rain deals +50% damage and so do the arrows on the board.',
+    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+  ],
+  scythe: [
+    'Base: reap +damage, freeze 3.5s, heal 10%, a frost crescent breaks the fullest row.',
+    'LV.2: the crescent reaps the 2 fullest rows.',
+    'LV.3: freeze lasts 5s and the reap heals 20%.',
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ],
   cleric: [

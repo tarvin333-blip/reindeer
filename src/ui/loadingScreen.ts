@@ -16,6 +16,8 @@ const LOADING_TIPS: string[] = [
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
   'Your hero name shows up in other players\' villages, so every hero needs a unique name (rename any time in Cabin > CUSTOMIZE).',
   'PvP avatars fight with their owner\'s real combo skill, and after 60 s OVERTIME makes their hits stronger. Finish fast!',
+  'Archer tree: MARKSMAN ends in Barrage (6 arrows, double on a chilled enemy), TRAPPER makes a chilled enemy hit softer.',
+  'Scythe tree: REAPER ends in Execute (double below half HP), WINTER SOUL adds Frostbite: a chilled enemy takes damage every second.',
   'Cleric tree: JUDGEMENT turns every heal into damage (Zeal), SANCTUARY ends in Miracle: once per fight a knockout hit leaves you at 1 HP.',
   'Vanguard tree: BREAKER ends in Earthsplitter (GOLD blocks, staggers the enemy), FORTRESS ends in Iron Counter: every hit your shield blocks is slammed back.',
   'Striker tree: BLADE ends in Thousand Cuts (GREEN blocks), TAILWIND adds a free wind slash while HASTE is up.',

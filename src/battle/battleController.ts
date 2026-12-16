@@ -34,7 +34,8 @@ import {
   registerCombatCallbacks,
   runBossAction,
   onBlocksBroken,
-  runPlayerAction
+  runPlayerAction,
+  tickFrostbite
 } from './combat';
 import {
   battle,
@@ -1557,6 +1558,7 @@ export function tickBattle(dt: number): void {
       const pMult = (battle.playerHasteTimer > 0 ? 1.35 : 1.0) * (battle.playerSlowTimer > 0 ? 0.65 : 1.0);
       void pMult; // player strikes are charged by breaking blocks now, not by time
 
+      tickFrostbite(dt);
       if (battle.bossFreezeTimer > 0) {
         battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);
         battle.bossFrozen = battle.bossFreezeTimer > 0;

@@ -10,7 +10,7 @@ import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/s
 import { getProfileDeck } from '../online/pvpTypes';
 import { isAdultMode, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
-import { clericSanctify, frostSnowfall, strikerXSlash, vanguardGroundPound } from './ultBoard';
+import { archerArrowRain, clericSanctify, frostSnowfall, scytheReap, strikerXSlash, vanguardGroundPound } from './ultBoard';
 import {
   applyGravity,
   battle,
@@ -462,7 +462,10 @@ async function bossActionBody(): Promise<void> {
       if (ot > 1) spawnFloat(`⏱ OVERTIME x${ot.toFixed(2)}`, true, 'dmg-magic');
     }
     const rawDmg = Math.round(intent.value * pvpDmgBoost);
-    const bdmg = Math.max(5, Math.round(rawDmg * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
+    // Archer ★ Crippling Snare: a chilled / frozen enemy hits softer
+    const snare = battle.bossChillTimer > 0 || battle.bossFrozen ? 1 - passiveValue('snare') / 100 : 1;
+    const bdmg = Math.max(5, Math.round(rawDmg * snare * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
+    if (snare < 1) window.setTimeout(() => spawnFloat('SNARED', false, 'dmg-shield'), 150);
     if (bWrap) bWrap.className = 'fighter-slot strike-b';
     spawnAfterimages('bBossCanvas', 2, 45);
     if (intent.type === 'heavy') SFX.hurtHeavy();
@@ -610,23 +613,28 @@ export async function useClassSkill(): Promise<void> {
   }
 
   if (c === 'scythe') {
+    const scLv = ultLevel('scythe');
     const reapDmg = Math.round(battle.playerAtk * 2 + battle.playerMag * 2);
+    const fz = scLv >= 3 ? 5 : 3.5; // ULT LV.3: longer freeze + bigger heal
     battle.turnDmg += reapDmg;
     battle.bossFrozen = true;
-    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 3.5);
+    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz);
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 5);
-    const heal = Math.round(battle.playerMaxHp * 0.1);
+    void scytheReap(12 + battle.playerAtk * 0.5, scLv >= 2 ? 2 : 1); // LV.2: 2 rows
+    const heal = Math.round(battle.playerMaxHp * (scLv >= 3 ? 0.2 : 0.1));
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
     spawnCombatVfx('boss', 'scythe_skill', 2300);
-    spawnFloat(`❄ FREEZE 3.5s • +${reapDmg}`, true, 'dmg-heavy');
+    spawnFloat(`❄ FREEZE ${fz}s • +${reapDmg}`, true, 'dmg-heavy');
     setTimeout(() => spawnFloat(`♥ +${heal}`, false, 'dmg-heal'), 260);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#83a8c2', '#567a94', `❄ +${reapDmg}`, 800, 0);
-    showToast(`❄️ Winter Harvest! +${reapDmg} damage • boss frozen 3.5s • reaped ${heal} HP!`);
+    showToast(`❄️ Winter Harvest! +${reapDmg} damage • boss frozen ${fz}s • reaped ${heal} HP!`);
   } else if (c === 'archer') {
-    const rainDmg = Math.round(battle.playerAtk * 3);
+    const aLv = ultLevel('archer');
+    const rainDmg = Math.round(battle.playerAtk * 3 * (aLv >= 3 ? 1.5 : 1)); // ULT LV.3: +50%
     battle.turnDmg += rainDmg;
     battle.turnCritBonus += 100;
     phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
+    void archerArrowRain((12 + battle.playerAtk * 0.5) * (aLv >= 3 ? 1.5 : 1), aLv >= 2 ? 3 : 2, aLv >= 2 ? 3 : 2); // LV.2: 3 cols x 3
     spawnCombatVfx('boss', 'archer_skill', 2200);
     spawnFloat(`🏹 +${rainDmg}`, true, 'dmg-heavy');
     setTimeout(() => spawnFloat('✦ NEXT STRIKE CRITS • ★ BOMB', false, 'dmg-crit'), 220);
@@ -787,6 +795,19 @@ function miracleGuard(left: number): number {
   return Math.max(0, battle.playerHp - 1);
 }
 
+/** Scythe ★ Frostbite: a chilled / frozen enemy takes frost damage every second (called from tickBattle). */
+let frostbiteT = 0;
+export function tickFrostbite(dt: number): void {
+  const pct = passiveValue('frostbite');
+  if (pct <= 0 || !battle.active || !(battle.bossChillTimer > 0 || battle.bossFrozen)) { frostbiteT = 0; return; }
+  frostbiteT += dt;
+  if (frostbiteT < 1) return;
+  frostbiteT -= 1;
+  const dmg = applyAutoSkillDamage(battle.playerAtk * pct / 100);
+  spawnFloat(`❄ -${dmg}`, true, 'dmg-magic');
+  notifyHudUpdate();
+}
+
 /** Vanguard ★ Iron Counter: every hit the shield absorbs is answered with a counter-slam. */
 function ironCounter(): void {
   const pct = passiveValue('counter');
@@ -860,6 +881,36 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
           notifyHudUpdate();
         }, 200 + k * 300);
       }
+      break;
+    }
+    case 'barrage': { // 6 arrows, double on a chilled / frozen enemy
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1300);
+      for (let k = 0; k < 6; k++) {
+        window.setTimeout(() => {
+          if (!battle.active) return;
+          const cold = battle.bossChillTimer > 0 || battle.bossFrozen;
+          const dmg = applyAutoSkillDamage((battle.playerAtk * (val / 100) + 2 * lv) * (cold ? 2 : 1));
+          spawnCombatVfx('boss', 'pierce', 260);
+          SFX.classAttack('archer', (k % 3) + 1);
+          triggerAppShake(k === 5);
+          spawnFloat(`-${dmg}`, true, cold ? 'dmg-crit' : 'dmg-heavy');
+          notifyHudUpdate();
+        }, 160 + k * 120);
+      }
+      break;
+    }
+    case 'execute': { // one heavy blow, double below half HP
+      const low = battle.bossHp < battle.bossMaxHp * 0.5;
+      const dmg = applyAutoSkillDamage((battle.playerAtk * (val / 100) + 10 * lv) * (low ? 2 : 1));
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
+      SFX.boom();
+      triggerAppShake(true);
+      if (bWrap) {
+        bWrap.className = 'fighter-slot recoil-heavy';
+        window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
+      }
+      window.setTimeout(() => spawnFloat(`-${dmg}`, true, low ? 'dmg-crit' : 'dmg-heavy'), 260);
+      if (low) window.setTimeout(() => spawnFloat('EXECUTE!', true, 'dmg-crit'), 480);
       break;
     }
     case 'blizzard': { // 4 hail volleys, each its own hit, and the enemy is chilled
