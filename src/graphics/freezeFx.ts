@@ -1,0 +1,69 @@
+// Deep Freeze crystal (user art, public/assets/vfx/ice_freeze.png: 4 x 32px frames =
+// sprout, spikes, full crystal, shatter). The frozen boss is drawn as a dark-ice silhouette
+// (bossAndUnitRenderer isFrozen) and the crystal sits IN FRONT of it, semi-transparent,
+// so the monster reads as trapped inside. Driven every frame from tickBattle by the freeze timer.
+import { SFX } from '../audio/sfx';
+
+const img = new Image();
+img.src = `${import.meta.env.BASE_URL}assets/vfx/ice_freeze.png`;
+
+const SCALE = 2;
+const FORM_MS = 90;      // per sprout frame
+const SHATTER_MS = 420;
+const st = { frozen: false, t0: 0, shatterT0: 0 };
+
+function layer(): HTMLCanvasElement | null {
+  return document.getElementById('stageFreezeCanvas') as HTMLCanvasElement | null;
+}
+
+export function resetFreezeFx(): void {
+  st.frozen = false; st.t0 = 0; st.shatterT0 = 0;
+  const cv = layer();
+  cv?.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
+}
+
+/** Returns true when the frozen state just changed (caller redraws the boss as / out of silhouette). */
+export function tickFreezeFx(frozen: boolean): boolean {
+  const now = performance.now();
+  const changed = frozen !== st.frozen;
+  if (frozen && !st.frozen) { st.t0 = now; st.shatterT0 = 0; }
+  if (!frozen && st.frozen) { st.shatterT0 = now; SFX.iceShatter(3); }
+  st.frozen = frozen;
+  draw(frozen, now);
+  return changed;
+}
+
+function draw(frozen: boolean, now: number): void {
+  const cv = layer();
+  const c = cv?.getContext('2d');
+  if (!cv || !c) return;
+  c.clearRect(0, 0, cv.width, cv.height);
+  if (!frozen && (!st.shatterT0 || now - st.shatterT0 > SHATTER_MS)) return;
+  if (!img.complete || !img.naturalWidth) return;
+
+  // put the crystal on the boss: map its DOM canvas into layer pixels
+  const boss = document.getElementById('bBossCanvas');
+  const lr = cv.getBoundingClientRect();
+  const br = boss?.getBoundingClientRect();
+  if (!br || !lr.width) return;
+  const k = cv.width / lr.width;
+  const cx = (br.left + br.width / 2 - lr.left) * k;
+  const foot = (br.bottom - lr.top) * k;
+
+  let frame: number;
+  let alpha = 1;
+  if (frozen) {
+    const t = now - st.t0;
+    frame = t < FORM_MS ? 0 : t < FORM_MS * 2 ? 1 : 2;
+    if (frame === 2) alpha = 0.62; // see-through: the silhouette stays visible inside
+  } else {
+    frame = 3;
+    const p = (now - st.shatterT0) / SHATTER_MS;
+    alpha = p < 0.5 ? 1 : 1 - (p - 0.5) / 0.5;
+  }
+  const s = 32 * SCALE;
+  c.imageSmoothingEnabled = false;
+  c.globalAlpha = alpha;
+  c.drawImage(img, frame * 32, 0, 32, 32, Math.round(cx - s / 2), Math.round(foot - s + 2 * SCALE), s, s);
+  c.globalAlpha = 1;
+}

@@ -148,9 +148,12 @@ export function drawBoss24(
   }
 
   if (isFrozen) {
-    c.fillStyle = 'rgba(131, 168, 194, 0.48)';
-    c.fillRect(4, 3, 16, 19);
-    px(c, 6, 5, '#e6f0f7', 3, 2); px(c, 15, 14, '#e6f0f7', 3, 2);
+    // frozen solid: flat dark-ice silhouette (the Deep Freeze crystal is drawn in front, see freezeFx.ts)
+    c.save();
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = '#2c5a86';
+    c.fillRect(0, 0, 24, 24);
+    c.restore();
   }
 }
 

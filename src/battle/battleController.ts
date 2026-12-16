@@ -11,6 +11,7 @@ import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawBattleHero, heroSpritePath } from '../graphics/heroSprites';
+import { resetFreezeFx, tickFreezeFx } from '../graphics/freezeFx';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { preloadSpriteFx, spriteFxPaths } from '../graphics/spriteFx';
@@ -496,9 +497,12 @@ export function updateBattleHUD(): void {
     });
     if (battle.bossFreezeTimer > 0 && bossCv) {
       const ctx = bossCv.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = 'rgba(131, 168, 194, 0.45)';
-        ctx.fillRect(4, 3, 16, 19);
+      if (ctx) { // frozen solid: dark-ice silhouette behind the freeze crystal (freezeFx.ts)
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = '#2c5a86';
+        ctx.fillRect(0, 0, 24, 24);
+        ctx.restore();
       }
     }
   } else {
@@ -810,6 +814,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.bossEnraged = false;
   battle.bossFrozen = false;
   battle.bossFreezeTimer = 0;
+  resetFreezeFx();
   battle.bossChillTimer = 0;
   battle.bossIntentIdx = 0;
   activeContextHint = null;
@@ -1386,6 +1391,7 @@ export function initBattleInputs(): void {
 
 export function tickBattle(dt: number): void {
   if (!battle.active) return;
+  if (tickFreezeFx(battle.bossFreezeTimer > 0)) updateBattleHUD();
   // animated hero sprite (idle loop / attack / hurt frames)
   if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
   if (phys.dropCD > 0) phys.dropCD -= dt;

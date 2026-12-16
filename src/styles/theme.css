@@ -3692,3 +3692,4 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 /* Full pixel-art hero sprites (64x64 frames, heroSprites.ts) */
 #bPlayerCanvas.hero-sprite { width: 128px; height: 128px; margin-top: -32px; }
 #bPlayerWrap:has(.hero-sprite) .speech-bub { bottom: 124px; }
+.stage-freeze-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; image-rendering: pixelated; }
