@@ -173,7 +173,7 @@ function rimCanvas(F: number): HTMLCanvasElement {
 }
 
 // Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.
-const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png', striker: 'assets/sprites/striker_map.png' };
+const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png', striker: 'assets/sprites/striker_map.png', vanguard: 'assets/sprites/vanguard_map.png' };
 const mapCache = new Map<string, HTMLImageElement>();
 
 function mapSheet(classId: string): HTMLImageElement | null {

@@ -46,7 +46,7 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
   ],
   vanguard: [
     // Branch A — HAMMER (break the board, break the enemy's rhythm)
-    { id: 'va_slam', kind: 'active', name: 'Hammer Slam', icon: '🔨', color: 'crimson', need: 7, effect: 'heavy', base: 2.0, perLv: 0.6, vfx: 'skill_quake', branch: 0, desc: 'Every 7 RED blocks: a ground-shaking slam for {v}% ATK damage.' },
+    { id: 'va_slam', kind: 'active', name: 'Shield Slam', icon: '🛡️', color: 'crimson', need: 7, effect: 'heavy', base: 2.0, perLv: 0.6, vfx: 'skill_quake', branch: 0, desc: 'Every 7 RED blocks: a ground-shaking shield slam for {v}% ATK damage.' },
     { id: 'va_heavy', kind: 'passive', name: 'Red Fury', icon: '🔥', pkind: 'drop', pcolor: 'crimson', perLvStat: 10, branch: 0, req: 'va_slam', reqLv: 2, desc: 'RED blocks drop {v}% more often.' },
     { id: 'va_vital', kind: 'passive', name: 'Orb Smith', icon: '💥', pkind: 'orb', perLvStat: 4, branch: 0, req: 'va_heavy', reqLv: 2, desc: 'Crash Orbs arrive {v}% more often.' },
     { id: 'va_quake', kind: 'active', name: 'Earthsplitter', icon: '💢', color: 'gold', need: 9, effect: 'quake', base: 1.6, perLv: 0.45, vfx: 'skill_quake', branch: 0, req: 'va_vital', reqLv: 3, capstone: true, desc: 'Every 9 GOLD blocks: split the ground for {v}% ATK damage and STAGGER the enemy (its attack gauge drops by half).' },

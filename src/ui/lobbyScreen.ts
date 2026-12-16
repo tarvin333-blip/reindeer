@@ -344,7 +344,7 @@ function drawGrid(kind: string, entries: GridEntry[]): void {
   });
 }
 
-const BRANCH_NAMES: Record<string, [string, string]> = { frost: ['GLACIER', 'WINTER GUARD'], striker: ['BLADE', 'TAILWIND'], vanguard: ['HAMMER', 'FORTRESS'] };
+const BRANCH_NAMES: Record<string, [string, string]> = { frost: ['GLACIER', 'WINTER GUARD'], striker: ['BLADE', 'TAILWIND'], vanguard: ['BREAKER', 'FORTRESS'] };
 
 /** Two-column skill tree: each node needs the one above it at reqLv; capstones carry a star. */
 function skillTreeHtml(defs: SkillDef[], selId: string): string {

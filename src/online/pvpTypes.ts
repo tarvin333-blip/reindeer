@@ -144,7 +144,7 @@ export function pvpProfileToStageDef(opp: PvpHeroProfile): StageDef {
     case 'vanguard':
       intents = [
         { type: 'shield', label: 'Winter Bastion Shield', value: Math.round(scaledHp * 0.09) },
-        { type: 'attack', label: 'Pastel War Hammer Swing', value: baseAtk },
+        { type: 'attack', label: 'Shield Bash', value: baseAtk },
         { type: 'hazard', label: 'Hurl Arena Obstacles', value: 2 },
         { type: 'heavy', label: 'Gift Smash Heavy Hit!', value: Math.round(baseAtk * 1.45) }
       ];
