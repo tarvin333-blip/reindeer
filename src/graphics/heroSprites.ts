@@ -66,6 +66,8 @@ export function heroSpritePath(classId: string): string | null {
 }
 
 const poseT = { swing: 0, hurt: 0, cast: 0 };
+/** Pose timers per extra canvas (the PvP avatar on the enemy side has its own). */
+const otherPoseT = new Map<string, { swing: number; hurt: number; cast: number }>();
 
 /** Play the hero's spell-casting pose once (call when an auto skill or the ULT fires). */
 export function heroCast(): void {
@@ -92,14 +94,24 @@ export function heroCastState(): { k: number; frame: number; x: number; y: numbe
 }
 
 /** Draws the battle hero: sprite set when the class has one (and it is loaded), otherwise the 24px hero. */
-export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRenderOptions = {}): void {
+export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRenderOptions & { frozen?: boolean } = {}): void {
   if (!canvasEl) return;
+  const isMain = canvasEl.id === 'bPlayerCanvas';
+  let pt = poseT;
+  if (!isMain) {
+    pt = otherPoseT.get(canvasEl.id) || { swing: 0, hurt: 0, cast: 0 };
+    otherPoseT.set(canvasEl.id, pt);
+  }
   const classId = opts.classId || save.classId;
   const set = setFor(classId);
   const img = set ? sheetImg(set.file) : null;
   if (!set || !img) {
     if (canvasEl.width !== 24) { canvasEl.width = 24; canvasEl.height = 24; canvasEl.classList.remove('hero-sprite'); }
     drawHero24(canvasEl, opts);
+    if (opts.frozen) {
+      const fc = canvasEl.getContext('2d');
+      if (fc) { fc.save(); fc.globalCompositeOperation = 'source-atop'; fc.fillStyle = '#2c5a86'; fc.fillRect(0, 0, 24, 24); fc.restore(); }
+    }
     return;
   }
   const F = set.frame;
@@ -108,21 +120,21 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   if (!c) return;
   const now = performance.now();
   const shielded = !!canvasEl.closest('.shielded');
-  const hurt = !!canvasEl.closest('.recoil-p');
-  const windup = !!canvasEl.closest('.windup-p, .windup-p-heavy');
-  if (opts.swing) { if (!poseT.swing) poseT.swing = now; } else poseT.swing = 0;
-  if (hurt) { if (!poseT.hurt) poseT.hurt = now; } else poseT.hurt = 0;
+  const hurt = !!canvasEl.closest(isMain ? '.recoil-p' : '.recoil-light, .recoil-heavy');
+  const windup = !!canvasEl.closest(isMain ? '.windup-p, .windup-p-heavy' : '.windup-b');
+  if (opts.swing) { if (!pt.swing) pt.swing = now; } else pt.swing = 0;
+  if (hurt) { if (!pt.hurt) pt.hurt = now; } else pt.hurt = 0;
   const once = (list: number[], t0: number, ms: number): number => list[Math.min(list.length - 1, Math.floor((now - t0) / ms))];
-  const frame = opts.swing ? once(set.atk, poseT.swing, set.atkMs)
-    : hurt ? once(!isAdultMode() && set.hurtSfw ? set.hurtSfw : set.hurt, poseT.hurt, set.hurtMs)
-    : set.cast && now - poseT.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, poseT.cast, set.castMs || 90)
+  const frame = opts.swing ? once(set.atk, pt.swing, set.atkMs)
+    : hurt ? once(!isAdultMode() && set.hurtSfw ? set.hurtSfw : set.hurt, pt.hurt, set.hurtMs)
+    : set.cast && now - pt.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, pt.cast, set.castMs || 90)
     : windup && set.windup !== undefined ? set.windup
     : set.idle[Math.floor(now / set.idleMs) % set.idle.length];
   // Shield aura drawn IN the canvas (a CSS filter re-rendered every frame lagged phones):
   // a 1px light-blue rim around the silhouette that pulses in 4 steps.
   const pulse = shielded ? Math.floor(((Math.sin(now / 220) + 1) / 2) * 3.99) : -1;
   // Only repaint when something visible changed (frame / flip / rim step), not every frame.
-  const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${pulse}`;
+  const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${pulse}|${opts.frozen ? 1 : 0}`;
   if (canvasEl.dataset.heroKey === key) return;
   canvasEl.dataset.heroKey = key;
   c.imageSmoothingEnabled = false;
@@ -142,6 +154,13 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   }
   c.drawImage(img, frame * F, 0, F, F, 0, 0, F, F);
   c.restore();
+  if (opts.frozen) { // trapped in ice: flat dark-ice silhouette behind the crystal (freezeFx.ts)
+    c.save();
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = '#2c5a86';
+    c.fillRect(0, 0, F, F);
+    c.restore();
+  }
 }
 
 let rimCv: HTMLCanvasElement | null = null;

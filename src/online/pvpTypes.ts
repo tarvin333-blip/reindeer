@@ -28,6 +28,7 @@ export interface PvpHeroProfile {
   deck?: string[];
   deckLevels?: Record<string, number>;
   deckPower: number;
+  comboPar?: number; // owner's average strike combo multiplier: the avatar fights at this skill level
   powerScore: number;
   rating: number;
   wins: number;
@@ -115,6 +116,7 @@ export function buildLocalPlayerProfile(): PvpHeroProfile {
     deck,
     deckLevels,
     deckPower,
+    comboPar: Math.round((save.comboPar ?? 1.6) * 100) / 100,
     powerScore: computePowerScore(stats, deckPower, save.level || 1),
     rating: typeof save.pvpRating === 'number' ? save.pvpRating : 1000,
     wins: save.pvpWins || 0,

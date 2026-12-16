@@ -127,6 +127,7 @@ export const battle = {
   turnCount: 0,
   tutorialPaused: false,
   pvpOpponent: null as import('../online/pvpTypes').PvpHeroProfile | null,
+  pvpStartT: 0, // performance.now() when the PvP fight started (overtime ramp)
   pvpStageObj: null as import('../data/itemsAndStages').StageDef | null
 };
 

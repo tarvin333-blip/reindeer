@@ -510,7 +510,8 @@ export function updateBattleHUD(): void {
   const bossCv = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
   if (battle.pvpOpponent) {
     const opp = battle.pvpOpponent;
-    drawHero24(bossCv, {
+    // PvP avatar: the same battle sprite set as a player hero of that class, facing left (PATCH 63)
+    drawBattleHero(bossCv, {
       raceId: opp.raceId,
       classId: opp.classId,
       hairColor: opp.hairColor,
@@ -518,18 +519,10 @@ export function updateBattleHUD(): void {
       trimColor: opp.trimColor,
       equipped: opp.equipped,
       abStage: battle.bossStage,
-      flipX: true
+      flipX: true,
+      swing: !!bossCv?.closest('.strike-b'),
+      frozen: battle.bossFreezeTimer > 0
     });
-    if (battle.bossFreezeTimer > 0 && bossCv) {
-      const ctx = bossCv.getContext('2d');
-      if (ctx) { // frozen solid: dark-ice silhouette behind the freeze crystal (freezeFx.ts)
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = '#2c5a86';
-        ctx.fillRect(0, 0, 24, 24);
-        ctx.restore();
-      }
-    }
   } else {
     drawBoss24(bossCv, sObj, battle.bossStage, battle.bossFreezeTimer > 0);
   }
@@ -632,6 +625,8 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   ];
   const heroSheet = heroSpritePath(cls);
   if (heroSheet) imgs.push(heroSheet);
+  const oppSheet = battle.pvpOpponent ? heroSpritePath(battle.pvpOpponent.classId) : null;
+  if (oppSheet && oppSheet !== heroSheet) imgs.push(oppSheet);
   preloadSpriteFx();
   if (isAdultMode()) {
     imgs.push(
@@ -682,6 +677,7 @@ export function startPvpBattle(opponent: PvpHeroProfile): void {
   if (lb2) lb2.textContent = 'BACK TO CAMP';
   battle.pvpOpponent = opponent;
   battle.pvpStageObj = sObj;
+  battle.pvpStartT = performance.now() + 4000; // loading + READY/FIGHT intro
   preloadAndLaunchBattle(sObj);
 }
 
@@ -1438,6 +1434,11 @@ export function tickBattle(dt: number): void {
   }
   // animated hero sprite (idle loop / attack / hurt frames)
   if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
+  const oppP = battle.pvpOpponent;
+  if (oppP && heroSpritePath(oppP.classId)) {
+    const bc = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
+    drawBattleHero(bc, { classId: oppP.classId, abStage: battle.bossStage, flipX: true, swing: !!bc?.closest('.strike-b'), frozen: battle.bossFreezeTimer > 0 });
+  }
   if (phys.dropCD > 0) phys.dropCD -= dt;
   if (phys.canvasShake > 0) phys.canvasShake *= Math.pow(0.015, dt);
 

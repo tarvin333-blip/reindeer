@@ -40,6 +40,7 @@ export interface SaveState {
   clearedCampaign?: boolean; // defeated final Stage 15 boss
   pvpId?: string; // stable unique player ID for online Hall of Fame
   pvpRating?: number; // ELO rating (starts at 1000)
+  comboPar?: number; // running average combo multiplier of the player's strikes (PvP ghost skill, PATCH 63)
   pvpWins?: number;
   pvpLosses?: number;
   pvpStreak?: number;

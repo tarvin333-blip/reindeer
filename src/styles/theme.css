@@ -3765,3 +3765,5 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
   .lb-pvp-txt { display: none; }
   .lb-btn-row { gap: 3px; }
 }
+/* PvP avatar uses the hero battle sprite (PATCH 63): same size as the player's */
+#bBossCanvas.hero-sprite { width: 128px; height: 128px; margin-top: -32px; }

@@ -176,6 +176,8 @@ export async function runPlayerAction(): Promise<void> {
 
   // Beat 2: Multi-Hit Hero Attack (ONLY if player actually earned puzzle damage!)
   const mult = getComboMult();
+  // PvP ghost skill: remember how well this player combos (slow running average of strike multipliers)
+  if (battle.turnDmg > 0 && !battle.pvpOpponent) save.comboPar = Math.round(((save.comboPar ?? 1.6) * 0.92 + Math.min(5, mult) * 0.08) * 1000) / 1000;
   const baseTotal = Math.round(battle.turnDmg * mult);
   const comboSnapshot = battle.turnCombo;
   const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
@@ -444,6 +446,17 @@ async function bossActionBody(): Promise<void> {
         sub: sObj.boss
       });
       if (pausePuzzle && battle.phase === 'CUTIN') battle.phase = 'PUZZLE';
+    }
+    // PvP fairness (PATCH 63): the avatar combos like its owner really does (ghost skill = comboPar),
+    // and after 60 s both sides enter OVERTIME (+8% avatar damage per 10 s) so stalling never wins.
+    if (battle.pvpOpponent && (intent.type === 'attack' || intent.type === 'heavy')) {
+      const par = Math.max(1, Math.min(4, battle.pvpOpponent.comboPar ?? 1.6));
+      const roll = Math.max(1, par * (0.75 + Math.random() * 0.5));
+      const secs = (performance.now() - battle.pvpStartT) / 1000;
+      const ot = secs > 60 ? 1 + Math.floor((secs - 60) / 10) * 0.08 : 1;
+      pvpDmgBoost *= roll * ot;
+      if (roll >= 1.15) spawnFloat(`x${roll.toFixed(1)} COMBO`, true, 'dmg-crit');
+      if (ot > 1) spawnFloat(`⏱ OVERTIME x${ot.toFixed(2)}`, true, 'dmg-magic');
     }
     const rawDmg = Math.round(intent.value * pvpDmgBoost);
     const bdmg = Math.max(5, Math.round(rawDmg * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
