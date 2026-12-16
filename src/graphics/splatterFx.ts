@@ -476,10 +476,14 @@ export async function playCutIn({
   ov.classList.add('active');
 
   // Animate speedlines continuously during the 2.3s cut-in so text & full-art are easy to read!
+  // Speed lines rush in fast with the strip, ease down to a readable drift, then whip up again on exit.
   let animFrame = 0;
+  const t0 = performance.now();
   const speedTimer = setInterval(() => {
-    animFrame++;
-    drawSpeedlines(animFrame);
+    const k = (performance.now() - t0) / 2250;
+    const rush = k < 0.18 ? 3.2 - (k / 0.18) ** 0.5 * 2.4 : k > 0.86 ? 0.8 + ((k - 0.86) / 0.14) ** 2 * 3 : 0.8;
+    animFrame += rush;
+    drawSpeedlines(Math.round(animFrame));
     if (!hasPortraitPng) {
       drawFallbackSprite();
     }
