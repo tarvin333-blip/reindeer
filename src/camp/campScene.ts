@@ -145,6 +145,24 @@ function pickVisitorSpotRaw(): { x: number; y: number } {
   };
 }
 
+const VILLAGE_CAP = 10;
+const crowdShuffle = new Map<string, number>();
+function pickVillageCrowd(pool: PvpHeroProfile[], friends: Set<string>, myLv: number): PvpHeroProfile[] {
+  if (pool.length <= VILLAGE_CAP) return pool;
+  const jitter = (id: string) => {
+    if (!crowdShuffle.has(id)) crowdShuffle.set(id, Math.random() * 3);
+    return crowdShuffle.get(id)!;
+  };
+  return [...pool]
+    .sort((a, b) => {
+      const fa = friends.has(a.id) ? 0 : 1;
+      const fb = friends.has(b.id) ? 0 : 1;
+      if (fa !== fb) return fa - fb;
+      return Math.abs((a.level || 1) - myLv) + jitter(a.id) - (Math.abs((b.level || 1) - myLv) + jitter(b.id));
+    })
+    .slice(0, VILLAGE_CAP);
+}
+
 function ensureCampVisitors(): void {
   if (!visitorSyncRequested) visitorSyncRequested = true;
   autoVillagePresence();
@@ -159,14 +177,11 @@ function ensureCampVisitors(): void {
     return;
   }
 
-  // Prefer real online players + friends first, then fill up to 5 strolling heroes!
-  const friends = new Set(save.friends || []);
-  const prioritized = [...pool].sort((a, b) => {
-    const scoreA = (friends.has(a.id) ? 4 : 0) + (a.isBot ? 0 : 2);
-    const scoreB = (friends.has(b.id) ? 4 : 0) + (b.isBot ? 0 : 2);
-    return scoreB - scoreA || b.rating - a.rating;
-  });
-  const chosen = prioritized.slice(0, 5);
+  // Village avatars (PATCH 48): saved hero snapshots from the server, NOT live players — they
+  // stroll here even while their owner is offline, so you can add friends / challenge them.
+  // Up to VILLAGE_CAP: everyone. Above it: friends first, then heroes closest to your level
+  // (shuffled once per session so the crowd changes between visits).
+  const chosen = pickVillageCrowd(pool, new Set(save.friends || []), save.level || 1);
   const sig = chosen.map(p => `${p.id}:${p.rating}`).join(',');
   if (sig === visitorSourceSig && campVisitors.length > 0) return;
   visitorSourceSig = sig;
@@ -185,7 +200,7 @@ function ensureCampVisitors(): void {
       [148, 218],
       [120, 146]
     ];
-    const [sx, sy] = startSpots[idx % startSpots.length];
+    const [sx, sy] = idx < startSpots.length ? startSpots[idx] : (() => { const sp = pickVisitorSpot(); return [sp.x, sp.y]; })();
     const nxt = pickVisitorSpot();
     return {
       profile,
