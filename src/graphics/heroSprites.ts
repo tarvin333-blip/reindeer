@@ -39,7 +39,7 @@ const SETS: Record<HeroBattleStyle, Record<string, HeroSpriteSet>> = {
     frost: { file: 'assets/sprites/frost.png', frame: 64, idle: [0, 1, 2, 3], idleMs: 170, atk: [5], atkMs: 400, hurt: [6], hurtMs: 400 }
   },
   chibi: {
-    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100, cast: [2, 3, 3, 3, 4, 4, 4, 5, 5], castMs: 80, castTip: { 2: [27.5, 19], 3: [27.5, 12], 4: [28, 14], 5: [26.5, 16] } },
+    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 0, 10, 11, 11, 12], idleMs: 220, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100, cast: [2, 3, 3, 3, 4, 4, 4, 5, 5], castMs: 80, castTip: { 2: [27.5, 19], 3: [27.5, 12], 4: [28, 14], 5: [26.5, 16] } },
     // User art (idle hand-edited in Paint). No windup / cast frames yet: the slash frame doubles as the cast pose.
     striker: { file: 'assets/sprites/striker_chibi.png', frame: 32, idle: [0, 0, 5, 6, 6, 7], idleMs: 220, windup: 0, atk: [2], atkMs: 220, hurt: [3], hurtSfw: [4], hurtMs: 400, cast: [0, 2, 2, 2, 2, 0], castMs: 110, castTip: { 2: [28.5, 19] } }
   }
@@ -189,13 +189,14 @@ export function drawMapHero(canvasEl: HTMLCanvasElement, bob: boolean): void {
 const mapFrames = new Map<string, HTMLCanvasElement[]>();
 
 /** The map hero frame for this moment, or null when the class has no map sprite (use the 24px hero). */
+const MAP_IDLE = [0, 0, 6, 7, 7, 8];
 export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number): HTMLCanvasElement | null {
   const img = mapSheet(save.classId);
   if (!img) return null;
   let frames = mapFrames.get(save.classId);
   if (!frames) {
     frames = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < Math.floor(img.width / 32); i++) {
       const cv = document.createElement('canvas');
       cv.width = cv.height = 32;
       const c = cv.getContext('2d');
@@ -204,5 +205,8 @@ export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number):
     }
     mapFrames.set(save.classId, frames);
   }
-  return walking ? frames[2 + (Math.floor(walkPhase * 2) % 4)] : frames[Math.floor(tSec * 2.2) % 2];
+  if (walking) return frames[2 + (Math.floor(walkPhase * 2) % 4)];
+  // layered idle (frames 6-8: body settles, hair/arms follow, body rises first) when the sheet has it
+  if (frames.length >= 9) return frames[MAP_IDLE[Math.floor(tSec / 0.22) % MAP_IDLE.length]];
+  return frames[Math.floor(tSec * 2.2) % 2];
 }
