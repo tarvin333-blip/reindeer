@@ -40,7 +40,7 @@ import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/s
 import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
 import { expeditionZone, hasExpedition, isZoneCleared, isZoneUnlocked, zoneBossStage } from '../explore/exploreScene';
 import { CLASS_QUOTES, segBar } from './charCreateScreen';
-import { getCutInAssetPath } from '../graphics/assetLoader';
+import { getCutInAssetPath, HERO_POSE_SETS, heroPosePath } from '../graphics/assetLoader';
 import { isAdultMode } from '../state/saveStore';
 import { playStorySequence, startGuidedTutorial } from './guidedTutorial';
 import { showToast } from './screenManager';
@@ -634,8 +634,8 @@ export function upgradeUnit(unitId: string): void {
 export function setAbPreview(st: number): void {
   SFX.click();
   uiFlags.lobbyAbPreview = st;
-  [0, 1, 2].forEach(i => document.getElementById('abBtn' + i)?.classList.toggle('active', i === st));
-  drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: uiFlags.lobbyAbPreview });
+  [0, 1, 2, 3].forEach(i => document.getElementById('abBtn' + i)?.classList.toggle('active', i === st));
+  drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview) });
   const art = document.getElementById('cabinHeroArt') as HTMLImageElement | null;
   if (art) art.src = cabinHeroArt();
 }
@@ -643,6 +643,8 @@ export function setAbPreview(st: number): void {
 /** Full-body art of the player's own hero for the Cabin header (armor-break preview in 18+ mode). */
 function cabinHeroArt(): string {
   const ab = isAdultMode() ? uiFlags.lobbyAbPreview : 0;
+  const set = HERO_POSE_SETS[save.classId];
+  if (set) return heroPosePath(save.classId, ab >= 3 ? set.bonus[0] : set.idle[Math.min(2, ab)]);
   return ab > 0 ? getCutInAssetPath(save.classId, ab, false) : `${import.meta.env.BASE_URL}assets/portraits/${save.classId}.png`;
 }
 
@@ -1055,6 +1057,7 @@ function renderCabinContent(container: HTMLElement): void {
             <button id="abBtn0" class="ab-btn ${uiFlags.lobbyAbPreview === 0 ? 'active' : ''}" onclick="setAbPreview(0)">1</button>
             <button id="abBtn1" class="ab-btn ${uiFlags.lobbyAbPreview === 1 ? 'active' : ''}" onclick="setAbPreview(1)">2</button>
             <button id="abBtn2" class="ab-btn ${uiFlags.lobbyAbPreview === 2 ? 'active' : ''}" onclick="setAbPreview(2)">3</button>
+            ${isAdultMode() && HERO_POSE_SETS[save.classId] ? `<button id="abBtn3" class="ab-btn ${uiFlags.lobbyAbPreview === 3 ? 'active' : ''}" onclick="setAbPreview(3)">★</button>` : ''}
           </div>
         </div>
         <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; min-width:0;">
@@ -1102,7 +1105,7 @@ function renderCabinContent(container: HTMLElement): void {
       </div>
     `;
 
-    drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: uiFlags.lobbyAbPreview });
+    drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview) });
     (['head', 'weapon', 'outfit'] as const).forEach(sl =>
       drawItemIcon16(document.getElementById('eqIco_' + sl) as HTMLCanvasElement | null, save.equipped[sl])
     );

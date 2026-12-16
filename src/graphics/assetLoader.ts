@@ -85,7 +85,29 @@ export function getUnitAssetPath(unitId: string): string {
   return `${import.meta.env.BASE_URL}assets/units/${unitId}.png`;
 }
 
+/**
+ * Heroes with a full pose set (webp in assets/heroes/{class}/), same layout as BOSS_POSE_SETS:
+ * index = armor stage 0..3 (stage 3 hurt = the defeated kneel), bonus = 18+ extra poses.
+ */
+export const HERO_POSE_SETS: Record<string, { idle: string[]; atk: string[]; hurt: string[]; bonus: string[] }> = {
+  striker: {
+    idle: ['idle_0', 'idle_1', 'idle_2', 'idle_2'],
+    atk: ['atk_0', 'atk_1', 'atk_2', 'atk_2'],
+    hurt: ['hurt_0', 'hurt_1', 'hurt_2', 'bonus_1'],
+    bonus: ['bonus_2']
+  }
+};
+
+export function heroPosePath(cls: string, file: string): string {
+  return `${import.meta.env.BASE_URL}assets/heroes/${cls}/${file}.webp`;
+}
+
 export function getCutInAssetPath(theme: string, abStage = 0, isAttack = false): string {
+  const set = HERO_POSE_SETS[theme];
+  if (set) {
+    const st = Math.max(0, Math.min(3, abStage));
+    return heroPosePath(theme, isAttack ? set.atk[st] : st >= 1 ? set.hurt[st] : set.idle[0]);
+  }
   const suffix = abStage >= 1 ? `_s${Math.min(3, abStage)}${isAttack ? '_atk' : ''}` : (isAttack ? '_atk' : '');
   return `${import.meta.env.BASE_URL}assets/cutins/${theme}${suffix}.png`;
 }

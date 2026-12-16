@@ -248,7 +248,7 @@ function loop(ts: number): void {
     tickAndRenderCamp(dt, tSec);
     if (uiFlags.activeDrawer === 'cabin' && uiFlags.cabinSubTab === 'hero') {
       drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, {
-        abStage: uiFlags.lobbyAbPreview,
+        abStage: Math.min(2, uiFlags.lobbyAbPreview),
         bob
       });
     }
