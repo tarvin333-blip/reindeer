@@ -11,6 +11,7 @@ let pendingAt = 0;
 function onSafeScreen(): boolean {
   const a = document.querySelector('.screen.active');
   if (!a || !SAFE.includes(a.id)) return false;
+  if (document.getElementById('campDrawer')?.classList.contains('open')) return false; // shopping / cabin open
   return a.id === 'titleScreen' || !document.body.classList.contains('overlay-modal-open');
 }
 
