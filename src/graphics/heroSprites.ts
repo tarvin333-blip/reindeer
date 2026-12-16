@@ -3,7 +3,7 @@ import { sharedImage } from './assetLoader';
 // Full pixel-art battle sprites for hero classes (64x64 frames, facing RIGHT).
 // Classes without a set keep the procedural 24px hero from heroRenderer.ts.
 import { drawHero24, type HeroRenderOptions } from './heroRenderer';
-import { save } from '../state/saveStore';
+import { save, isAdultMode } from '../state/saveStore';
 
 interface HeroSpriteSet {
   file: string;
@@ -15,6 +15,8 @@ interface HeroSpriteSet {
   atkMs: number;
   hurt: number[];      // hurt frames, played once while the hit recoil lasts
   hurtMs: number;
+  /** SFW variant of the hurt frames (no blood), used when 18+ mode is off. */
+  hurtSfw?: number[];
   /** Spell-casting pose (auto skills / ULT): staff raised, release, recover. Plays once. */
   cast?: number[];
   castMs?: number;
@@ -37,7 +39,9 @@ const SETS: Record<HeroBattleStyle, Record<string, HeroSpriteSet>> = {
     frost: { file: 'assets/sprites/frost.png', frame: 64, idle: [0, 1, 2, 3], idleMs: 170, atk: [5], atkMs: 400, hurt: [6], hurtMs: 400 }
   },
   chibi: {
-    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100, cast: [2, 3, 3, 3, 4, 4, 4, 5, 5], castMs: 80, castTip: { 2: [27.5, 19], 3: [27.5, 12], 4: [28, 14], 5: [26.5, 16] } }
+    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100, cast: [2, 3, 3, 3, 4, 4, 4, 5, 5], castMs: 80, castTip: { 2: [27.5, 19], 3: [27.5, 12], 4: [28, 14], 5: [26.5, 16] } },
+    // User art (idle hand-edited in Paint). No windup / cast frames yet: the slash frame doubles as the cast pose.
+    striker: { file: 'assets/sprites/striker_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 0, atk: [2], atkMs: 220, hurt: [3], hurtSfw: [4], hurtMs: 400, cast: [0, 2, 2, 2, 2, 0], castMs: 110, castTip: { 2: [28.5, 19] } }
   }
 };
 
@@ -110,7 +114,7 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   if (hurt) { if (!poseT.hurt) poseT.hurt = now; } else poseT.hurt = 0;
   const once = (list: number[], t0: number, ms: number): number => list[Math.min(list.length - 1, Math.floor((now - t0) / ms))];
   const frame = opts.swing ? once(set.atk, poseT.swing, set.atkMs)
-    : hurt ? once(set.hurt, poseT.hurt, set.hurtMs)
+    : hurt ? once(!isAdultMode() && set.hurtSfw ? set.hurtSfw : set.hurt, poseT.hurt, set.hurtMs)
     : set.cast && now - poseT.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, poseT.cast, set.castMs || 90)
     : windup && set.windup !== undefined ? set.windup
     : set.idle[Math.floor(now / set.idleMs) % set.idle.length];
@@ -148,7 +152,7 @@ function rimCanvas(F: number): HTMLCanvasElement {
 }
 
 // Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.
-const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png' };
+const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png', striker: 'assets/sprites/striker_map.png' };
 const mapCache = new Map<string, HTMLImageElement>();
 
 function mapSheet(classId: string): HTMLImageElement | null {

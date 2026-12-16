@@ -1,4 +1,5 @@
 import { battleSheetPaths, sharedImage } from './assetLoader';
+import { save } from '../state/saveStore';
 /**
  * Crisp Full-Stage Pixel-Art Combat & Ultimate Skill VFX
  * Rendered on #stageVfxCanvas (240x120 integer pixel grid, imageSmoothingEnabled = false)
@@ -108,6 +109,7 @@ function staffCrystal(cx: CanvasRenderingContext2D, now: number): void {
   if (!lr.width || !lr.height) return;
   const x = ((st.x - lr.left) * cx.canvas.width) / lr.width;
   const y = ((st.y - lr.top) * cx.canvas.height) / lr.height;
+  if (save.classId !== 'frost') { swordGlint(cx, x, y, st.k, now); return; }
   const f = st.frame === 2 ? 0 : st.frame === 3 ? (st.k < 0.25 ? 0 : 1) : st.frame === 4 ? (st.k < 0.6 ? 2 : 1) : 3;
   const s = f === 2 ? 28 : 24;
   cx.save();
@@ -119,6 +121,29 @@ function staffCrystal(cx: CanvasRenderingContext2D, now: number): void {
     const rr = 8 + ((i * 37) % 5);
     if (Math.sin(now / 70 + i * 2.3) < 0.3) continue;
     cx.fillStyle = i % 2 ? '#ffffff' : '#7fe0ff';
+    cx.fillRect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 1, 1);
+  }
+  cx.restore();
+}
+// Blade glint for weapon classes (no snowflake): a 4-point pixel star that grows on the sword tip,
+// flashes at the peak and fades, plus blinking gold/white twinkles. No outline (user rule).
+function swordGlint(cx: CanvasRenderingContext2D, x: number, y: number, k: number, now: number): void {
+  const grow = k < 0.55 ? k / 0.55 : 1;
+  const fade = k > 0.75 ? Math.max(0, 1 - (k - 0.75) / 0.25) : 1;
+  const len = Math.round(2 + (1 - (1 - grow) * (1 - grow)) * 6 + (k > 0.5 && k < 0.62 ? 3 : 0));
+  const X = Math.round(x), Y = Math.round(y);
+  cx.save();
+  cx.globalAlpha = fade;
+  for (let i = 1; i <= len; i++) {
+    cx.fillStyle = i <= len * 0.4 ? '#ffffff' : i <= len * 0.75 ? '#fff2b8' : '#f2c04a';
+    cx.fillRect(X + i, Y, 1, 1); cx.fillRect(X - i, Y, 1, 1);
+    if (i <= len * 0.7) { cx.fillRect(X, Y + i, 1, 1); cx.fillRect(X, Y - i, 1, 1); }
+  }
+  cx.fillStyle = '#ffffff'; cx.fillRect(X - 1, Y - 1, 3, 3);
+  for (let i = 0; i < 5; i++) {
+    if (Math.sin(now / 70 + i * 2.3) < 0.3) continue;
+    const a = i * 1.257 + now / 260, rr = 7 + ((i * 29) % 5);
+    cx.fillStyle = i % 2 ? '#ffffff' : '#ffd86a';
     cx.fillRect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 1, 1);
   }
   cx.restore();

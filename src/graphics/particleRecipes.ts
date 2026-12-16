@@ -3,6 +3,7 @@
 // Buffs gather on the hero's own body. Timings are fractions of the effect's duration so the
 // particles line up with the drawn frames (impact = the frame where the hit lands).
 import { PAL } from './pixelArtFx';
+import { save } from '../state/saveStore';
 import { anchorOf, burst, float, gather } from './pixelParticles';
 import type { CombatVfxType } from './combatVfx';
 
@@ -48,7 +49,7 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       break;
     case 'staff_crystal': { // motes swirl into the staff tip, then a small sparkle burst on release
       const h = anchorOf('hero');
-      gather(h.x + h.w * 0.5, h.ground - h.h * 0.62, { count: 12, radius: 18, ms: dur * 0.4, pal: PAL.ice });
+      gather(h.x + h.w * 0.5, h.ground - h.h * 0.62, { count: 12, radius: 18, ms: dur * 0.4, pal: save.classId === 'frost' ? PAL.ice : PAL.gold });
       break;
     }
     case 'glacier_armor':
