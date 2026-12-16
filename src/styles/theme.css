@@ -3688,3 +3688,7 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
   90% { background-color: rgba(54, 45, 66, 0.72); }
   100% { background-color: rgba(54, 45, 66, 0); }
 }
+
+/* Full pixel-art hero sprites (64x64 frames, heroSprites.ts) */
+#bPlayerCanvas.hero-sprite { width: 128px; height: 128px; margin-top: -32px; }
+#bPlayerWrap:has(.hero-sprite) .speech-bub { bottom: 124px; }

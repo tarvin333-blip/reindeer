@@ -10,6 +10,7 @@ import { BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetP
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
+import { drawBattleHero, heroSpritePath } from '../graphics/heroSprites';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { preloadSpriteFx, spriteFxPaths } from '../graphics/spriteFx';
@@ -479,7 +480,7 @@ export function updateBattleHUD(): void {
     bBossIntent.style.color = badge.color;
   }
 
-  drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
+  drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
   const bossCv = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
   if (battle.pvpOpponent) {
     const opp = battle.pvpOpponent;
@@ -599,6 +600,8 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     getCutInAssetPath(cls, 0, true),
     ...spriteFxPaths()
   ];
+  const heroSheet = heroSpritePath(cls);
+  if (heroSheet) imgs.push(heroSheet);
   preloadSpriteFx();
   if (isAdultMode()) {
     imgs.push(
@@ -1383,6 +1386,8 @@ export function initBattleInputs(): void {
 
 export function tickBattle(dt: number): void {
   if (!battle.active) return;
+  // animated hero sprite (idle loop / attack / hurt frames)
+  if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
   if (phys.dropCD > 0) phys.dropCD -= dt;
   if (phys.canvasShake > 0) phys.canvasShake *= Math.pow(0.015, dt);
 

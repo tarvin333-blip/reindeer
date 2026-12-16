@@ -4,7 +4,7 @@ import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { activeValue, passiveValue, SKILLS, skillLevel, type SkillDef } from '../data/skills';
-import { drawHero24 } from '../graphics/heroRenderer';
+import { drawBattleHero } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { getProfileDeck } from '../online/pvpTypes';
@@ -214,7 +214,7 @@ export async function runPlayerAction(): Promise<void> {
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'strike-p-heavy' : 'strike-p');
     spawnAfterimages('bPlayerCanvas', isHeavy ? 3 : 2, isHeavy ? 45 : 40);
     battle.swing = true;
-    drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
+    drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
     await sleep(isHeavy ? 140 : 105);
 
     // Distinct Pixel-Art Combat VFX per class & hit type (Slash / Pierce / Smash / Magic!)
@@ -289,7 +289,7 @@ export async function runPlayerAction(): Promise<void> {
 
     battle.swing = false;
     if (pWrap) pWrap.className = 'fighter-slot return-p';
-    drawHero24(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: false });
+    drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: false });
     await sleep(isHeavy ? 320 : 210);
     if (bWrap) bWrap.className = 'fighter-slot';
 
