@@ -3,6 +3,7 @@ import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, describeNormalAttack, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { CLASS_UNLOCKS, ccDraft, DEFAULT_SAVE, isClassUnlocked, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
+import { publishMyDefenseProfile } from '../online/pvpService';
 import { startGuidedTutorial } from './guidedTutorial';
 import { enterLobbyWithPreload, showScreen, showToast } from './screenManager';
 
@@ -107,6 +108,7 @@ export function goClassSelect(): void {
   save.hairStyle = ccDraft.hairStyle;
   save.trimColor = ccDraft.trimColor;
   persistSave();
+  void publishMyDefenseProfile(); // friends' villages show the new name/look right away
   showToast('Character customization saved!');
   showScreen('lobbyScreen');
 }
