@@ -93,10 +93,10 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     body: '<b>Your hero strikes when you break enough blocks of your CLASS COLOR</b> — watch the <b>STRIKE counter</b> under the HP bars (other colors count 1/3). Break blocks to build damage, then the strike releases it! When an enemy drops to <b>30%</b> HP it raises a <b>🔥 Last-Stand shield + extra defense</b> — save a big combo or your ultimate to finish it!'
   },
   {
-    pointer: '🏘️ SKILL button & camp upgrades',
+    pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>SKILL</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>!'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>!'
   }
 ];
 
@@ -1193,7 +1193,7 @@ function buildLoseCoachTip(): string {
   }
 
   if (tips.length === 0) {
-    tips.push('🔥 <b>Tip for the 30% HP phase:</b> build big x2/x4 blocks and keep your <b>SKILL at 100%</b> to break the boss\'s Last-Stand shield!');
+    tips.push('🔥 <b>Tip for the 30% HP phase:</b> build big x2/x4 blocks and keep your <b>ULT gauge at 100%</b> to break the boss\'s Last-Stand shield!');
   }
   return `<div class="lose-coach-tip"><b>💡 CAMP PREP TIPS:</b><br>${tips.slice(0, 2).join('<br>')}</div>`;
 }

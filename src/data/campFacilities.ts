@@ -250,7 +250,7 @@ export const SHOP_CONSUMABLES: ShopConsumableDef[] = [
   {
     id: 'buff_elixir',
     name: 'Divine Reindeer Elixir',
-    desc: 'Start the stage with SKILL gauge at 100% + 50 shield + HASTE!',
+    desc: 'Start the stage with the ULT gauge at 100% + 50 shield + HASTE!',
     costCoins: 260,
     minShopLv: 7,
     type: 'buff'
