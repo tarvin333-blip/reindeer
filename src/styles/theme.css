@@ -3767,3 +3767,9 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 }
 /* PvP avatar uses the hero battle sprite (PATCH 63): same size as the player's */
 #bBossCanvas.hero-sprite { width: 128px; height: 128px; margin-top: -32px; }
+
+/* PATCH 64: unit colour tag (battle block colour) */
+.unit-col-tag {
+  display: inline-block; font-size: 10px; font-weight: 700; line-height: 1;
+  padding: 1px 3px; border: 1px solid; border-radius: 2px; white-space: nowrap; vertical-align: middle;
+}

@@ -4,6 +4,7 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'In Cabin > DECK each unit tile shows its block colour in battle. Units marked ⚔ share your class STRIKE colour.',
   'Each Wilds map hides 5 landmarks. Beat the guardians of the Ancient Ruins to open their relic chest, or climb down the Deep Pit for a hard fight and a big hoard.',
   'Low on HP in the Wilds? Look for the Crystal Spring (full heal) or rest under the Giant Tree.',
   'Other players\' heroes stroll through your village even when they are offline. Tap one to add a friend or challenge them!',

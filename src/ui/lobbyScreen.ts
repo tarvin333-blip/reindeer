@@ -14,7 +14,7 @@ import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
 import { LOOT_BY_ID } from '../data/exploreData';
 import { BAG_STACK } from './bagModal';
 import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
-import { CLASSES, describeNormalAttack } from '../data/racesAndClasses';
+import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
 import {
   BOND_GIFTS,
   BOND_THRESHOLDS,
@@ -28,7 +28,10 @@ import {
   getUnitRankInfo,
   getUnitUpgradeCost,
   MAX_UNIT_LV,
-  UNITS
+  UNITS,
+  COLOR_GROUP_STYLE,
+  getUnitColorGroup,
+  type UnitDef
 } from '../data/units';
 import { startPvpBattle } from '../battle/battleController';
 import { campState, getCampVisitorById, registerCampCallbacks, walkToFacility } from '../camp/campScene';
@@ -278,6 +281,22 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
 
 
 // ───────── Slot-grid inventory view (icons first, tap for details) ─────────
+/** Unit tiles in menus use the SAME colour as the unit's block in battle (its colour group). */
+function unitTile(u: UnitDef): { bg: string; rim: string } {
+  const st = COLOR_GROUP_STYLE[getUnitColorGroup(u)];
+  return { bg: st.bg, rim: st.rim };
+}
+function unitTileStyle(u: UnitDef): string {
+  const t = unitTile(u);
+  return `background-color:${t.bg}; border-color:${t.rim};`;
+}
+/** Small RED/BLUE/GREEN/GOLD chip; ⚔ marks the class's STRIKE colour. */
+function unitColorTag(u: UnitDef): string {
+  const g = getUnitColorGroup(u);
+  const st = COLOR_GROUP_STYLE[g];
+  const strike = CLASSES[save.classId]?.atkColor === g;
+  return `<span class="unit-col-tag" style="background:${st.bg}; border-color:${st.rim}; color:${st.rim};">${strike ? '⚔' : ''}${COLOR_GROUP_LABEL[g]}</span>`;
+}
 interface GridEntry {
   id: string;
   label: string;
@@ -1123,10 +1142,11 @@ function renderCabinContent(container: HTMLElement): void {
     const rosSel = pickSel('roster', ownedUnits);
     const rosEntries: GridEntry[] = ownedUnits.map(u => {
       const di = save.deck.indexOf(u.id);
-      return { id: u.id, label: u.name, bg: u.bg, rim: u.rim, badge: di !== -1 ? `T${di + 1}` : undefined, draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); } };
+      return { id: u.id, label: u.name, ...unitTile(u), badge: di !== -1 ? `T${di + 1}` : undefined, draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); } };
     });
     container.innerHTML = subTabsHtml + `
-      <div style="font-size:13.5px; font-weight:700; margin-bottom:4px;">5-unit team (tap a slot T1–T5, then pick a unit below)</div>
+      <div style="font-size:13.5px; font-weight:700; margin-bottom:2px;">5-unit team (tap a slot T1–T5, then pick a unit below)</div>
+      <div style="font-size:12px; color:var(--ink-muted); margin-bottom:4px;">Tile colour = block colour in battle. ⚔ ${COLOR_GROUP_LABEL[CLASSES[save.classId].atkColor]} powers your STRIKE.</div>
       <div class="active-deck-grid">
         ${save.deck.map((uid, idx) => {
           const u = getUnitById(uid);
@@ -1134,11 +1154,12 @@ function renderCabinContent(container: HTMLElement): void {
           const isSel = uiFlags.selectedDeckSlot === idx;
           return `<div class="deck-slot-card ${isSel ? 'selected' : ''}" onclick="selectDeckSlot(${idx})">
             <span class="px-font" style="font-size:6.5px; color:${isSel ? 'var(--berry-d)' : 'var(--ink-muted)'};">T${idx + 1}</span>
-            <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+            <div class="px-surface" style="padding:2px; ${unitTileStyle(u)}">
               <canvas id="dkSlot_${idx}" class="px ic-16-2x" width="16" height="16"></canvas>
             </div>
             <span style="font-size:11.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${u.name}</span>
             <span class="px-font" style="font-size:6px; color:var(--sage-d);">LV.${lv}</span>
+            ${unitColorTag(u)}
           </div>`;
         }).join('')}
       </div>
@@ -1150,11 +1171,11 @@ function renderCabinContent(container: HTMLElement): void {
           const lv = save.unitLevels[u.id] || 1;
           const pwr = getUnitPower(u, lv);
           return `<div class="list-card" style="padding:5px 7px;">
-            <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+            <div class="px-surface" style="padding:2px; ${unitTileStyle(u)}">
               <canvas id="dkRos_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
             </div>
             <div style="flex:1; min-width:0;">
-              <div style="font-size:14.5px; font-weight:700;">${u.name} <span style="font-size:11px; color:var(--ink-muted);">(${u.gender})</span></div>
+              <div style="font-size:14.5px; font-weight:700;">${u.name} <span style="font-size:11px; color:var(--ink-muted);">(${u.gender})</span> ${unitColorTag(u)}</div>
               <div style="font-size:12.5px; color:var(--ink-muted);">DMG ${pwr} (LV.${lv}) • ${u.trait}</div>
             </div>
             ${inDeckIdx !== -1
@@ -1249,7 +1270,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const discPct = Math.round((1 - getForgeDiscountMult(forgeLv)) * 100);
     const upSel = pickSel('upunit', ownedUnits);
     const upEntries: GridEntry[] = ownedUnits.map(u => ({
-      id: u.id, label: u.name, bg: u.bg, rim: u.rim, badge: `${Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1)}`,
+      id: u.id, label: u.name, ...unitTile(u), badge: `${Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1)}`,
       draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); }
     }));
     container.innerHTML = subTabs +
@@ -1267,7 +1288,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
         const canAfford = save.coins >= cost && lv < maxLv;
         const milestoneNote = lv < MAX_UNIT_LV && nextRk.badge !== rk.badge ? ` (${nextRk.badge} skill bonus +${nextRk.effectBonusPct}%!)` : '';
         return `<div class="list-card">
-          <div class="px-surface" style="padding:3px; background-color:${u.bg}; border-color:${u.rim};">
+          <div class="px-surface" style="padding:3px; ${unitTileStyle(u)}">
             <canvas id="upUnit_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
           </div>
           <div style="flex:1; min-width:0;">
@@ -1507,7 +1528,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
           const powerBonusPct = (blv - 1) * 6;
           return `<div class="list-card" style="flex-direction:column; align-items:stretch; gap:5px; padding:6px 8px;">
             <div style="display:flex; align-items:center; gap:7px;">
-              <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+              <div class="px-surface" style="padding:2px; ${unitTileStyle(u)}">
                 <canvas id="bondU_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
               </div>
               <div style="flex:1; min-width:0;">
@@ -1582,7 +1603,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
               </div>`;
             }
             return `<div class="list-card" style="padding:5px 7px;">
-              <div class="px-surface" style="padding:2px; background-color:${u.bg}; border-color:${u.rim};">
+              <div class="px-surface" style="padding:2px; ${unitTileStyle(u)}">
                 <canvas id="tavU_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
               </div>
               <div style="flex:1; min-width:0;">
