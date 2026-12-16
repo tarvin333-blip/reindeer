@@ -3345,12 +3345,12 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 
 /* Class-select visual normalisation: measured head-top -> waist span on each portrait
  * (NOT the PNG file size) so all 4 heroes read at the same body scale & head height. */
-.cs-car-slide[data-cid="striker"]  { --fit-s: 0.912; --fit-y: -12.3%; }
+.cs-car-slide[data-cid="striker"]  { --fit-s: 1.26; --fit-y: 22%; } /* full-body art: zoom to head-to-knee like the others */
 .cs-car-slide[data-cid="vanguard"] { --fit-s: 1;     --fit-y: 0%; }
 .cs-car-slide[data-cid="frost"]    { --fit-s: 0.912; --fit-y: -5%; }
 .cs-car-slide[data-cid="cleric"]   { --fit-s: 0.981; --fit-y: -2.7%; }
-.cs-car-slide[data-cid="scythe"]   { --fit-s: 0.96; --fit-y: -3%; }
-.cs-car-slide[data-cid="archer"]   { --fit-s: 0.96; --fit-y: -3%; }
+.cs-car-slide[data-cid="scythe"]   { --fit-s: 1.2; --fit-y: 17%; }
+.cs-car-slide[data-cid="archer"]   { --fit-s: 1.2; --fit-y: 18%; }
 .cs-car-slide.locked { filter: brightness(0) contrast(1.2) drop-shadow(0 0 6px rgba(150,170,255,0.55)); }
 .cs-locked-note { color:#ffd98e; }
 
