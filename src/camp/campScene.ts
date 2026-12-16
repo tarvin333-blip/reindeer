@@ -11,6 +11,7 @@ import {
 } from '../data/campFacilities';
 import { getLoadedSprite } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
+import { drawMapHero, mapHeroReady } from '../graphics/heroSprites';
 import { pvpState, syncHallOfFame } from '../online/pvpService';
 import { ensurePlayerPvpId, type PvpHeroProfile } from '../online/pvpTypes';
 import { save, uiFlags } from '../state/saveStore';
@@ -656,11 +657,11 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
       heroMotion.faceS = easeToward(heroMotion.faceS, campState.facingLeft ? -1 : 1, dt);
       const hph = tSec * 4.5;
       const walkBob = campState.walking ? (hph % 1) < 0.5 : Math.floor(tSec * 2.2) % 2 === 1;
-      const pSig = `${save.raceId}|${save.classId}|${save.hairColor}|${save.hairStyle}|${save.trimColor}|${save.equipped.head}|${save.equipped.outfit}|${save.equipped.weapon}`;
+      const pSig = `${save.raceId}|${save.classId}|${save.hairColor}|${save.hairStyle}|${save.trimColor}|${save.equipped.head}|${save.equipped.outfit}|${save.equipped.weapon}|${mapHeroReady()}`;
       if (pSig !== cachedPlayerSig) {
         cachedPlayerSig = pSig;
-        drawHero24(campPlayerBob0, { abStage: 0, bob: false });
-        drawHero24(campPlayerBob1, { abStage: 0, bob: true });
+        drawMapHero(campPlayerBob0, false);
+        drawMapHero(campPlayerBob1, true);
       }
       const sp = walkBob ? campPlayerBob1 : campPlayerBob0;
       const hx = Math.round(campState.px);
@@ -669,7 +670,7 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
       const hsw = Math.round(12 * (1 - hp.air * 0.4));
       c.fillStyle = 'rgba(54, 45, 66, 0.34)';
       c.fillRect(hx - Math.round(hsw / 2), hFoot - 3, hsw, 3);
-      drawSquash(c, sp, hx, hFoot - hp.lift, 24, hp.sx, hp.sy, heroMotion.faceS, heroMotion.moving * 0.07 * (campState.facingLeft ? -1 : 1));
+      drawSquash(c, sp, hx, hFoot - hp.lift, sp.width, hp.sx, hp.sy, heroMotion.faceS, heroMotion.moving * 0.07 * (campState.facingLeft ? -1 : 1));
     }
   });
 

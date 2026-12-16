@@ -60,3 +60,39 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   c.drawImage(img, frame * FRAME, 0, FRAME, FRAME, 0, 0, FRAME, FRAME);
   c.restore();
 }
+
+// Small 32x32 map sprites (Wilds + village): frame 0 = rest, frame 1 = bob/up, facing RIGHT.
+const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png' };
+const mapCache = new Map<string, HTMLImageElement>();
+
+function mapSheet(classId: string): HTMLImageElement | null {
+  const file = MAP_SETS[classId];
+  if (!file) return null;
+  let img = mapCache.get(classId);
+  if (!img) {
+    img = new Image();
+    img.src = `${import.meta.env.BASE_URL}${file}`;
+    mapCache.set(classId, img);
+  }
+  return img.complete && img.naturalWidth ? img : null;
+}
+
+/** Key part for sprite caches: changes once the class's map sprite has loaded. */
+export function mapHeroReady(classId: string = save.classId): string {
+  return MAP_SETS[classId] ? (mapSheet(classId) ? 'map1' : 'map0') : '';
+}
+
+/** Draws the map hero into a cache canvas (resizes it to 32 for sprite classes, 24 otherwise). */
+export function drawMapHero(canvasEl: HTMLCanvasElement, bob: boolean): void {
+  const img = mapSheet(save.classId);
+  if (!img) {
+    canvasEl.width = canvasEl.height = 24;
+    drawHero24(canvasEl, { abStage: 0, bob });
+    return;
+  }
+  canvasEl.width = canvasEl.height = 32;
+  const c = canvasEl.getContext('2d');
+  if (!c) return;
+  c.imageSmoothingEnabled = false;
+  c.drawImage(img, bob ? 32 : 0, 0, 32, 32, 0, 0, 32, 32);
+}

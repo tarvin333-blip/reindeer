@@ -13,6 +13,7 @@ import { drawGroundDecor, drawObstacle, drawPond, drawWeather } from './biomeArt
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { drawHero24 } from '../graphics/heroRenderer';
+import { drawMapHero, mapHeroReady } from '../graphics/heroSprites';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { drawMinion24 } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
@@ -986,8 +987,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     } });
   }
   q.push({ y: st.hy, draw: () => {
-    const sig = `${save.raceId}|${save.classId}|${save.hairColor}|${save.hairStyle}|${save.trimColor}|${save.equipped.head}|${save.equipped.outfit}|${save.equipped.weapon}`;
-    if (sig !== heroSig) { heroSig = sig; drawHero24(heroA, { abStage: 0, bob: false }); drawHero24(heroB, { abStage: 0, bob: true }); }
+    const sig = `${save.raceId}|${save.classId}|${save.hairColor}|${save.hairStyle}|${save.trimColor}|${save.equipped.head}|${save.equipped.outfit}|${save.equipped.weapon}|${mapHeroReady()}`;
+    if (sig !== heroSig) { heroSig = sig; drawMapHero(heroA, false); drawMapHero(heroB, true); }
     heroAnim.moving += ((st.walking ? 1 : 0) - heroAnim.moving) * Math.min(1, dt * 12);
     heroAnim.faceS = easeToward(heroAnim.faceS, st.face < 0 ? -1 : 1, dt);
     const ph = tSec * 4.5;
@@ -1002,7 +1003,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     const footY = Math.round(st.hy - camY) + 10;
     const shw = Math.round(12 * (1 - pose.air * 0.4));
     c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(x - Math.round(shw / 2), footY - 3, shw, 3);
-    drawSquash(c, sp, x, footY - pose.lift, 24, pose.sx, pose.sy, heroAnim.faceS, heroAnim.moving * 0.07 * st.face);
+    drawSquash(c, sp, x, footY - pose.lift, sp.width, pose.sx, pose.sy, heroAnim.faceS, heroAnim.moving * 0.07 * st.face);
   } });
   // dust puffs (ground layer details)
   for (let i = dust.length - 1; i >= 0; i--) {
