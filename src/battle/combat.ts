@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { activeValue, passiveValue, SKILLS, skillLevel, type SkillDef } from '../data/skills';
 import { drawBattleHero } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -207,6 +207,11 @@ export async function runPlayerAction(): Promise<void> {
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
+    // Ice Mage: the ice ball charges during the wind-up and lands exactly on the strike
+    if (save.classId === 'frost') {
+      const wind = isHeavy ? 320 : 190, strike = isHeavy ? 140 : 105;
+      spawnCombatVfx('boss', 'ice_bolt', Math.round((wind + strike) / ICE_BOLT_HIT));
+    }
     // the attack sample builds up (whoosh) and peaks ~0.25-0.4s in: start it with the wind-up so the peak lands on the hit
     SFX.classAttack(save.classId, h);
     await sleep(isHeavy ? 320 : 190);
@@ -222,11 +227,11 @@ export async function runPlayerAction(): Promise<void> {
       save.classId === 'vanguard'
         ? 'smash'
         : save.classId === 'frost'
-          ? 'magic'
+          ? 'ice_bolt'
           : save.classId === 'cleric'
             ? isCrit ? 'pierce' : 'magic'
             : isCrit || h % 2 === 0 ? 'pierce' : 'slash';
-    spawnCombatVfx('boss', hitVfx, isHeavy ? 480 : 380);
+    if (hitVfx !== 'ice_bolt') spawnCombatVfx('boss', hitVfx, isHeavy ? 480 : 380);
     if (isCrit && save.classId === 'striker') {
       spawnCombatVfx('boss', 'slash', 460);
     }

@@ -6,6 +6,7 @@
 
 export type CombatVfxType =
   | 'slash'
+  | 'ice_bolt'
   | 'pierce'
   | 'smash'
   | 'magic'
@@ -74,6 +75,34 @@ function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number)
   return true;
 }
 import { bodyBox, type BodyBox } from './bodyAnchor';
+
+// Ice ball (user art, 4 x 32px: swirl charge, ball, flying ball with trail, shatter).
+// Timeline (spawned at the wind-up): charge 0-0.36 at the staff tip, flight 0.36-0.53, shatter after.
+const boltImg = new Image();
+boltImg.src = `${import.meta.env.BASE_URL}assets/vfx/ice_bolt.png`;
+export const ICE_BOLT_HIT = 0.53;
+function iceBolt(cx: CanvasRenderingContext2D, p: number): void {
+  if (!boltImg.complete || !boltImg.naturalWidth) return;
+  const hb = bodyBox('bPlayerCanvas', cx.canvas);
+  const bb = bodyBox('bBossCanvas', cx.canvas);
+  const sx = hb ? hb.cx + hb.w * 0.5 + 6 : HERO_X + 26, sy = hb ? hb.top + hb.h * 0.46 : CENTER_Y - 6; // just ahead of the staff tip
+  const ex = bb ? bb.cx : BOSS_X, ey = bb ? bb.cy : CENTER_Y;
+  const draw = (f: number, x: number, y: number, ax: number, ay: number, scale: number): void => {
+    cx.drawImage(boltImg, f * 32, 0, 32, 32, Math.round(x - ax * scale), Math.round(y - ay * scale), 32 * scale, 32 * scale);
+  };
+  if (p < 0.36) {               // swirl gathers, then the ball snaps into shape
+    draw(p < 0.22 ? 0 : 1, sx, sy, 16, 16, 1);
+  } else if (p < ICE_BOLT_HIT) { // flight: ease-in (accelerates into the target)
+    const k = (p - 0.36) / (ICE_BOLT_HIT - 0.36);
+    const e = k * k;
+    const x = sx + (ex - sx) * e, y = sy + (ey - sy) * e - Math.sin(k * Math.PI) * 6;
+    draw(2, x, y, 21.5, 16.5, 1);
+  } else {                      // impact: shatter frame, a little bigger, blinks out
+    const k = (p - ICE_BOLT_HIT) / (1 - ICE_BOLT_HIT);
+    if (k > 0.7 && Math.floor(k * 20) % 2 === 0) return;
+    draw(3, ex, ey, 22, 16, 2);
+  }
+}
 import { particlesFor } from './particleRecipes';
 import { clearParticles } from './pixelParticles';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
@@ -167,6 +196,9 @@ function tickVfx(now: number): void {
         break;
       case 'vanguard_skill':
         drawVanguardHammerUltimate(cx, clampedP);
+        break;
+      case 'ice_bolt': // Ice Mage normal attack: user's ice ball — charge at the staff, fly, shatter on the body
+        iceBolt(cx, clampedP);
         break;
       case 'slash': // one clean crescent cut down-right across the target
         crescent(cx, { x: tx - 2, y: ty + 8, r: 30, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.gold, sparks: 7, seed: 2 }, clampedP);

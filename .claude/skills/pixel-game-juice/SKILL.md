@@ -37,6 +37,8 @@ Check each new effect against the checklist at the end before showing it.
   When mapping DOM rects into a canvas layer, convert x and y with SEPARATE scales (layers are
   often stretched non-uniformly; using one scale is what made effects float).
 - Re-measure every frame (cache ~50 ms) so animated sprites and new art just work.
+- Projectiles: spawn at the START of the wind-up, charge just ahead of the weapon/staff tip (not over the face),
+  fly with ease-in (+ slight arc) and time the flight so the impact frame lands exactly on the hit.
 
 ## 5. Status effects must read at a glance
 - Trapping effects (freeze, prison, petrify): the victim is visible INSIDE as a flat silhouette;

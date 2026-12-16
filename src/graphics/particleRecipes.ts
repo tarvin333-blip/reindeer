@@ -23,6 +23,12 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'smash': case 'skill_quake':
       at(dur * 0.25, () => { const a = T(); burst(a.x, a.ground - 2, { count: 26, speed: 120, pal: type === 'smash' ? PAL.fire : PAL.gold, angle: -Math.PI / 2, spread: 2.4, ground: a.ground, life: 0.9, big: 0.5 }); });
       break;
+    case 'ice_bolt': { // charge motes into the staff tip, trail behind the ball, burst on impact
+      const h = anchorOf('hero');
+      gather(h.x + h.w * 0.5 + 6, h.ground - h.h * 0.54, { count: 14, radius: 22, ms: dur * 0.34, pal: PAL.ice });
+      at(dur * 0.53, () => { const a = T(); burst(a.x, a.y, { count: 20, speed: 120, pal: PAL.ice, angle: 0, spread: 2.2, ground: a.ground, life: 0.8, big: 0.4 }); });
+      break;
+    }
     case 'magic':
       gather(T().x, T().y, { count: 16, radius: 26, ms: dur * 0.45, pal: PAL.violet });
       at(dur * 0.42, () => { const a = T(); burst(a.x, a.y, { count: 18, speed: 90, pal: PAL.violet, gravity: 120, ground: a.ground }); });
