@@ -28,11 +28,12 @@ export function bodyBox(fighterCanvasId: string, layer: HTMLCanvasElement): Body
     const lr = layer.getBoundingClientRect();
     if (x1 >= 0 && sr.width && lr.width) {
       const sx = sr.width / src.width, sy = sr.height / src.height;
-      const k = layer.width / lr.width;
+      // the layer can be stretched non-uniformly: convert each axis with its own scale
+      const k = layer.width / lr.width, ky = layer.height / lr.height;
       const L = (sr.left + x0 * sx - lr.left) * k, R = (sr.left + (x1 + 1) * sx - lr.left) * k;
-      const T = (sr.top + y0 * sy - lr.top) * k, B = (sr.top + (y1 + 1) * sy - lr.top) * k;
+      const T = (sr.top + y0 * sy - lr.top) * ky, B = (sr.top + (y1 + 1) * sy - lr.top) * ky;
       // centre = pixel centroid (mass of the body), so a thin weapon or staff doesn't pull it sideways
-      const cxp = (sr.left + (sumX / n) * sx - lr.left) * k, cyp = (sr.top + (sumY / n) * sy - lr.top) * k;
+      const cxp = (sr.left + (sumX / n) * sx - lr.left) * k, cyp = (sr.top + (sumY / n) * sy - lr.top) * ky;
       box = { cx: cxp, cy: cyp, w: R - L, h: B - T, top: T, bottom: B };
     }
   }

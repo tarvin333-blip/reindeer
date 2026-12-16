@@ -74,6 +74,8 @@ function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number)
   return true;
 }
 import { bodyBox, type BodyBox } from './bodyAnchor';
+import { particlesFor } from './particleRecipes';
+import { clearParticles } from './pixelParticles';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
 
 let activeEffects: ActiveVfx[] = [];
@@ -95,6 +97,7 @@ export function warmUpStageVfx(): void {
 
 export function clearStageVfx(): void {
   clearSpriteFx();
+  clearParticles();
   activeEffects = [];
   if (rafId) {
     cancelAnimationFrame(rafId);
@@ -109,6 +112,7 @@ export function spawnCombatVfx(
   type: CombatVfxType,
   durationMs = 520
 ): void {
+  particlesFor(target, type, Math.max(240, durationMs));
   if (spawnSpriteFx(target, type)) return;
   activeEffects.push({
     target,

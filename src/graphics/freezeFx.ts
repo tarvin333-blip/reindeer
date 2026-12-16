@@ -4,6 +4,7 @@
 // so the monster reads as trapped inside. Driven every frame from tickBattle by the freeze timer.
 import { SFX } from '../audio/sfx';
 import { bodyBox } from './bodyAnchor';
+import { freezeParticles } from './particleRecipes';
 
 const img = new Image();
 img.src = `${import.meta.env.BASE_URL}assets/vfx/ice_freeze.png`;
@@ -27,8 +28,8 @@ export function resetFreezeFx(): void {
 export function tickFreezeFx(frozen: boolean): boolean {
   const now = performance.now();
   const changed = frozen !== st.frozen;
-  if (frozen && !st.frozen) { st.t0 = now; st.shatterT0 = 0; }
-  if (!frozen && st.frozen) { st.shatterT0 = now; SFX.iceShatter(3); }
+  if (frozen && !st.frozen) { st.t0 = now; st.shatterT0 = 0; freezeParticles('form'); }
+  if (!frozen && st.frozen) { st.shatterT0 = now; SFX.iceShatter(3); freezeParticles('shatter'); }
   st.frozen = frozen;
   draw(frozen, now);
   return changed;
