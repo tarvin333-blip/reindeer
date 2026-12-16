@@ -137,7 +137,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     baseSpd: 12,
     activeName: 'Frozen Time',
     activeDesc: 'Freezes the boss ATB gauge for 5 seconds + conjures 2 Crash Orbs + fires a powerful ice spell',
-    passiveDesc: 'Skill gauge charges 25% faster on every fusion (crit 1.7x)',
+    passiveDesc: 'ULT gauge charges 25% faster on every fusion (crit 1.7x)',
     starter: { head: 'head_wizard', outfit: 'outfit_frost', weapon: 'wpn_icestaff' },
     comboBonus: 0.08,
     dmgReduce: 0.05,

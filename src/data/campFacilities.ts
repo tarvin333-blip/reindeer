@@ -66,8 +66,8 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Store gear + 5-slot Deck',
       'Cozy Rest: Max HP +25',
       'Warm Fireplace: Max HP +55 • DEF +2',
-      'Private Training Room: Max HP +90 • DEF +4 • Starting skill gauge +10%',
-      'Two-Story Cabin: Max HP +130 • DEF +7 • Starting skill gauge +15%',
+      'Private Training Room: Max HP +90 • DEF +4 • Starting ULT gauge +10%',
+      'Two-Story Cabin: Max HP +130 • DEF +7 • Starting ULT gauge +15%',
       'Grand Pine Lodge: Max HP +175 • DEF +10 • SPD +1.0 • Starting skill +20%',
       'Reindeer Warrior Hall: Max HP +225 • DEF +14 • SPD +1.8 • Starting skill +28%',
       '★ Reindeer King Manor: Max HP +290 • DEF +18 • SPD +2.5 • Starting skill +35%'
@@ -186,7 +186,7 @@ export const SHOP_CONSUMABLES: ShopConsumableDef[] = [
   {
     id: 'buff_cocoa',
     name: 'Pastel Warm Cocoa',
-    desc: 'Start the next stage with skill gauge +35% and +25 DEF shield',
+    desc: 'Start the next stage with ULT gauge +35% and +25 DEF shield',
     costCoins: 40,
     minShopLv: 1,
     type: 'buff'

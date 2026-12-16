@@ -115,7 +115,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   obstacle_armor: {
     pointer: '⚠️ New board hazard!',
     title: '🛡️ Armor Slime (takes 2 hits to break)',
-    body: 'Armor Slimes block board space. <b>Blast the blocks next to them 2 times</b> (or use a <b>★ NOVA Bomb</b> to shatter instantly). Clearing one gives <b>+18G and +18% skill gauge!</b>'
+    body: 'Armor Slimes block board space. <b>Blast the blocks next to them 2 times</b> (or use a <b>★ NOVA Bomb</b> to shatter instantly). Clearing one gives <b>+18G and +18% ULT gauge!</b>'
   },
   obstacle_curse: {
     pointer: '⚠️ New board hazard!',
@@ -1178,7 +1178,7 @@ function buildLoseCoachTip(): string {
   }
 
   if (shopLv === 0 && battle.stageId >= 2) {
-    tips.push('🧪 <b>Unlock the Item Shop</b> in camp to buy cocoa (+skill gauge/shield) and strike haste potions before a fight!');
+    tips.push('🧪 <b>Unlock the Item Shop</b> in camp to buy cocoa (+ULT gauge/shield) and strike haste potions before a fight!');
   } else if (shopLv > 0 && save.activeBuffs.length === 0 && save.coins >= 50) {
     tips.push('🧪 Visit the <b>Item Shop</b> for power buffs (warm cocoa / haste potion) — bosses get much easier!');
   }
