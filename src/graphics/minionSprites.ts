@@ -9,17 +9,29 @@ import { px } from './pixelPrimitives';
 /** Sprites drawn facing right that need mirroring so they face the hero (left). */
 const MIRROR: ReadonlySet<string> = new Set(['candyslime']);
 
+/** Cached per type + damage stage. Mirroring uses drawImage, never getImageData: a GPU read-back
+ *  froze phone frames on every HUD update in Wilds battles (PATCH 66 lag fix). */
+const minionCache = new Map<string, HTMLCanvasElement>();
 export function drawMinion24(c: CanvasRenderingContext2D, type: MinionType, abStage = 0): void {
-  drawMinionRaw(c, type, abStage);
-  if (!MIRROR.has(type)) return;
-  const img = c.getImageData(0, 0, 24, 24);
-  const out = c.createImageData(24, 24);
-  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
-    const a = (y * 24 + x) * 4;
-    const b = (y * 24 + (23 - x)) * 4;
-    for (let k = 0; k < 4; k++) out.data[b + k] = img.data[a + k];
+  const key = `${type}|${abStage}`;
+  let cv = minionCache.get(key);
+  if (!cv) {
+    const raw = document.createElement('canvas');
+    raw.width = raw.height = 24;
+    drawMinionRaw(raw.getContext('2d')!, type, abStage);
+    cv = raw;
+    if (MIRROR.has(type)) {
+      const m = document.createElement('canvas');
+      m.width = m.height = 24;
+      const mg = m.getContext('2d')!;
+      mg.translate(24, 0);
+      mg.scale(-1, 1);
+      mg.drawImage(raw, 0, 0);
+      cv = m;
+    }
+    minionCache.set(key, cv);
   }
-  c.putImageData(out, 0, 0);
+  c.drawImage(cv, 0, 0);
 }
 
 function drawMinionRaw(c: CanvasRenderingContext2D, type: MinionType, abStage = 0): void {

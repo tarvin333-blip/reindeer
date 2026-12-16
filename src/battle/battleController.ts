@@ -858,6 +858,7 @@ function launchBattleInternal(sObj: StageDef): void {
   resetUltBoard();
   battle.bossChillTimer = 0;
   battle.bossIntentIdx = 0;
+  { const bc = document.getElementById('bBossCanvas'); if (bc) delete bc.dataset.bossKey; } // new fight: repaint the enemy
   if (battle.liveDuel) {
     // LIVE duel: both players get the PvP avatar HP pool (strikes are tuned for it), always full
     battle.playerMaxHp = duelHpPool();

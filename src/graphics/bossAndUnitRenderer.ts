@@ -15,11 +15,15 @@ export function drawBoss24(
   isFrozen = false
 ): void {
   if (!canvasEl) return;
+  const type = stageObj ? stageObj.type : 'ginger';
+  // regular monsters never change between HUD updates unless stage / freeze changes: skip the repaint
+  const mKey = isMinionType(type) ? `${type}|${abStage}|${isFrozen ? 1 : 0}` : '';
+  if (mKey && canvasEl.dataset.bossKey === mKey) return;
+  canvasEl.dataset.bossKey = mKey;
   const c = canvasEl.getContext('2d', { willReadFrequently: true });
   if (!c) return;
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, 24, 24);
-  const type = stageObj ? stageObj.type : 'ginger';
   const eye = '#43394f';
 
   // Ground shadow
