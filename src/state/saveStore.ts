@@ -152,7 +152,7 @@ export const DEFAULT_SAVE: SaveState = {
 export let save: SaveState = JSON.parse(JSON.stringify(DEFAULT_SAVE));
 
 export const ccDraft: CharCreateDraft = {
-  name: 'Noel',
+  name: '',
   raceId: 'reindeer_m',
   hairColor: HAIR_COLORS[0],
   hairStyle: 0,

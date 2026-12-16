@@ -1,10 +1,11 @@
+import { isDefaultHeroName, openRecustomize } from './charCreateScreen';
 import { ensureAudio, isPreludePlaying, SFX, startPrelude } from '../audio/sfx';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES } from '../data/racesAndClasses';
 import { drawFFEmblem, introState } from '../graphics/panoramaIntro';
 import { save, setCcDraft, uiFlags } from '../state/saveStore';
 import { startPrologueIntro } from './prologueScreen';
-import { enterLobbyWithPreload, showScreen, updateSoundIcons } from './screenManager';
+import { enterLobbyWithPreload, showScreen, showToast, updateSoundIcons } from './screenManager';
 
 export function renderTitleScreen(): void {
   drawFFEmblem();
@@ -60,7 +61,13 @@ export function replayIntro(): void {
 export function continueGame(): void {
   ensureAudio();
   SFX.click();
-  enterLobbyWithPreload();
+  enterLobbyWithPreload(() => {
+    // Old saves still called "Noel": players must pick their own (unique) hero name (PATCH 61)
+    if (isDefaultHeroName(save.name)) {
+      openRecustomize();
+      showToast('✏️ Heroes need their own name now! Type a unique name, then SAVE.');
+    }
+  });
 }
 
 export function startNewGameFlow(): void {
@@ -68,7 +75,7 @@ export function startNewGameFlow(): void {
   SFX.click();
   uiFlags.isRecustomize = false;
   setCcDraft({
-    name: 'Noel',
+    name: '',
     raceId: 'reindeer_m',
     hairColor: HAIR_COLORS[0],
     hairStyle: 0,

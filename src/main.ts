@@ -1,3 +1,4 @@
+import { initDesktopScale } from './ui/desktopScale';
 import { showPatchLabel } from './version';
 import { startUpdateCheck } from './updateCheck';
 import '@fontsource/jersey-15/latin-400.css';
@@ -274,6 +275,7 @@ function bootstrap(): void {
   loadSave();
   drawStageBg();
   initPixelIcons();
+  initDesktopScale();
   showPatchLabel();
   startUpdateCheck();
   window.addEventListener('class-unlocked', () => showToast('🔓 A hidden class has been unlocked! Check class select on a new game.'));

@@ -3,7 +3,7 @@ import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, describeNormalAttack, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { CLASS_UNLOCKS, ccDraft, DEFAULT_SAVE, isClassUnlocked, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
-import { publishMyDefenseProfile } from '../online/pvpService';
+import { publishMyDefenseProfile, pvpState, syncHallOfFame } from '../online/pvpService';
 import { startGuidedTutorial } from './guidedTutorial';
 import { enterLobbyWithPreload, showScreen, showToast } from './screenManager';
 
@@ -26,8 +26,57 @@ export function openRecustomize(): void {
   showScreen('charCreateScreen');
 }
 
+/** The placeholder name every hero used to start with: players must pick their own (PATCH 61). */
+export function isDefaultHeroName(n: string | undefined): boolean {
+  const t = (n || '').trim().toLowerCase();
+  return !t || t === 'noel' || t === 'โนเอล';
+}
+
+/**
+ * Hero names must be the player's own and unique among online heroes (case-insensitive).
+ * The player's own online avatar (same pvpId) never counts as a clash. Offline: the cached list is used.
+ */
+async function checkHeroName(raw: string): Promise<string | null> {
+  const n = raw.trim();
+  if (n.length < 2) return 'Type a hero name first (2–12 letters).';
+  if (isDefaultHeroName(n)) return '"Noel" is the sample name. Please choose your own!';
+  try {
+    await syncHallOfFame(true);
+  } catch { /* offline: use the cached list */ }
+  const key = n.toLowerCase();
+  const taken = pvpState.profiles.some(p => !p.isBot && p.id !== save.pvpId && (p.name || '').trim().toLowerCase() === key);
+  return taken ? `"${n}" is already taken by another hero. Try another name!` : null;
+}
+
+let nameChecking = false;
+async function nameOk(inputId: string): Promise<boolean> {
+  if (nameChecking) return false;
+  const inp = document.getElementById(inputId) as HTMLInputElement | null;
+  const nm = (inp?.value || ccDraft.name || '').trim();
+  nameChecking = true;
+  const err = await checkHeroName(nm);
+  nameChecking = false;
+  if (err) {
+    SFX.lose();
+    showToast(`✏️ ${err}`);
+    if (inp) {
+      inp.classList.remove('name-bad');
+      void inp.offsetWidth;
+      inp.classList.add('name-bad');
+      inp.focus();
+    }
+    return false;
+  }
+  ccDraft.name = nm;
+  return true;
+}
+
 export function ccGoBack(): void {
   SFX.click();
+  if (isDefaultHeroName(save.name)) {
+    showToast('✏️ Please give your hero a name of your own first!');
+    return;
+  }
   showScreen('lobbyScreen');
 }
 
@@ -36,7 +85,7 @@ export function renderCharCreate(): void {
   if (nameInp) {
     nameInp.value = ccDraft.name;
     nameInp.oninput = () => {
-      ccDraft.name = nameInp.value.trim() || 'Noel';
+      ccDraft.name = nameInp.value.trim();
     };
   }
 
@@ -98,11 +147,9 @@ export function pickCcTrim(col: string): void {
   renderCharCreate();
 }
 
-export function goClassSelect(): void {
+export async function goClassSelect(): Promise<void> {
   SFX.click();
-  const nameInp = document.getElementById('heroNameInput') as HTMLInputElement | null;
-  const nm = nameInp ? nameInp.value.trim() : '';
-  ccDraft.name = nm || 'Noel';
+  if (!(await nameOk('heroNameInput'))) return;
   save.name = ccDraft.name;
   save.hairColor = ccDraft.hairColor;
   save.hairStyle = ccDraft.hairStyle;
@@ -152,7 +199,7 @@ export function renderClassSelect(): void {
   if (nameInp) {
     nameInp.value = ccDraft.name;
     nameInp.oninput = () => {
-      ccDraft.name = nameInp.value.trim() || 'Noel';
+      ccDraft.name = nameInp.value.trim();
     };
   }
 
@@ -265,20 +312,21 @@ export function pickCcClass(cid: ClassId): void {
   renderClassSelect();
 }
 
-export function confirmClassAndEnterLobby(): void {
+export async function confirmClassAndEnterLobby(): Promise<void> {
   if (!isClassUnlocked(ccDraft.classId)) {
     SFX.click();
     showToast(`🔒 Locked: ${CLASS_UNLOCKS[ccDraft.classId].label}`);
     return;
   }
+  if (!(await nameOk('csHeroNameInput'))) return;
   SFX.win();
-  const nameInp = document.getElementById('csHeroNameInput') as HTMLInputElement | null;
-  if (nameInp && nameInp.value.trim()) ccDraft.name = nameInp.value.trim();
 
   const cls = CLASSES[ccDraft.classId] || CLASSES.striker;
   const fresh = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SAVE)), {
     hasSave: true,
     name: ccDraft.name,
+    // One online identity per device: a New Game replaces the old avatar instead of leaving a copy behind
+    pvpId: save.pvpId,
     raceId: cls.raceId,
     hairColor: ccDraft.hairColor,
     hairStyle: ccDraft.hairStyle,
