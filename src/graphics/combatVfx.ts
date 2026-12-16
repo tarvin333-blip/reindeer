@@ -43,6 +43,7 @@ const CENTER_Y = 74;
 const GROUND_Y = 104;
 
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
+import { crescent, PAL, rayBurst, streak } from './pixelArtFx';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
 
 let activeEffects: ActiveVfx[] = [];
@@ -123,18 +124,21 @@ function tickVfx(now: number): void {
       case 'vanguard_skill':
         drawVanguardHammerUltimate(cx, clampedP);
         break;
-      case 'slash':
-        drawPixelSlash(cx, tx, ty, clampedP, false);
+      case 'slash': // one clean crescent cut down-right across the target
+        crescent(cx, { x: tx - 2, y: ty + 8, r: 30, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.gold, sparks: 7, seed: 2 }, clampedP);
+        rayBurst(cx, { x: tx + 2, y: ty, rays: 6, len: 16, width: 3, pal: PAL.gold, delay: 0.28, seed: 4 }, clampedP);
         break;
-      case 'boss_hit':
-        drawPixelSlash(cx, tx, ty, clampedP, true);
+      case 'boss_hit': // three claw rakes, staggered
+        for (let k = 0; k < 3; k++) {
+          crescent(cx, { x: tx + 10 + k * 7, y: ty - 6 + k * 3, r: 22, a0: -2.5, a1: 0.2, tilt: 0.95, squash: 0.42, width: 8, pal: PAL.blood, sparks: 3, seed: 7 + k }, (clampedP - k * 0.07) / 0.86);
+        }
         break;
-      case 'pierce':
-        drawPixelPierce(cx, tx, ty, clampedP);
+      case 'pierce': // spear of light thrusts in, star bursts at the tip
+        streak(cx, { x0: tx - 58, y0: ty + 2, x1: tx + 4, y1: ty - 1, width: 7, pal: PAL.gold }, clampedP);
+        rayBurst(cx, { x: tx + 2, y: ty - 1, rays: 8, len: 18, width: 3, pal: PAL.gold, delay: 0.22, seed: 5 }, clampedP);
         break;
-      case 'smash': // heavy hit: impact star + chunky sparks + dust on the floor
-        hitStar(cx, tx, ty, clampedP, '#f2cf72', 12);
-        sparks(cx, tx, ty, clampedP, '#e8604c', 14, 30, 3);
+      case 'smash': // heavy hit: tapered impact star + dust on the floor
+        rayBurst(cx, { x: tx, y: ty, rays: 10, len: 26, width: 5, pal: PAL.fire, seed: 3 }, clampedP);
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 36);
         break;
       case 'magic':
@@ -147,8 +151,10 @@ function tickVfx(now: number): void {
       case 'shield':
         shieldDome(cx, tx, GROUND_Y, clampedP);
         break;
-      case 'skill_slash':
-        drawSkillSlash(cx, tx, ty, clampedP);
+      case 'skill_slash': // fiery X: two crescents crossing, then a burst
+        crescent(cx, { x: tx - 2, y: ty + 8, r: 32, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.fire, sparks: 8, seed: 11 }, clampedP / 0.8);
+        crescent(cx, { x: tx + 2, y: ty + 8, r: 32, a0: -0.64, a1: -2.94, tilt: 0.6, squash: 0.5, width: 16, pal: PAL.fire, sparks: 8, seed: 12 }, (clampedP - 0.16) / 0.8);
+        rayBurst(cx, { x: tx, y: ty - 2, rays: 10, len: 24, width: 4, pal: PAL.fire, delay: 0.32, seed: 13 }, clampedP);
         break;
       case 'skill_ice':
         hitStar(cx, tx, ty, clampedP, '#4fa8e0', 10);
@@ -421,30 +427,22 @@ function drawPixelHealBeams(cx: CanvasRenderingContext2D, tx: number, p: number,
  * STRIKER ULTIMATE — High-speed crimson-gold dash streaks + triple katana X-slash flurry on boss!
  */
 function drawStrikerFlurryUltimate(cx: CanvasRenderingContext2D, p: number): void {
-  const fade = p < 0.78 ? 1 : (1 - p) / 0.22;
-  cx.globalAlpha = Math.max(0, fade);
-
-  // Speed dash afterimage streaks from hero -> boss
-  if (p < 0.55) {
-    const dp = p / 0.55;
-    for (let i = 0; i < 5; i++) {
-      const y = 52 + i * 10;
-      const x0 = HERO_X + dp * 75 + (i % 2) * 10;
-      const len = 34 + (i % 3) * 12;
-      px(cx, x0, y, len, 3, i % 2 === 0 ? '#f2cf72' : '#ff6b78');
-      px(cx, x0 + 4, y + 1, len - 8, 1, '#fff9e6');
-    }
+  // dash: three spears of light race from the hero to the boss
+  for (let k = 0; k < 3; k++) {
+    streak(cx, { x0: HERO_X + 8, y0: CENTER_Y - 10 + k * 10, x1: BOSS_X - 6, y1: CENTER_Y - 8 + k * 8, width: 5 - k, pal: k === 1 ? PAL.fire : PAL.gold }, (p - k * 0.04) / 0.3);
   }
-
-  // Triple overlapping pixel slash arcs across the boss
-  if (p > 0.12) drawPixelSlash(cx, BOSS_X, CENTER_Y - 6, Math.min(1, (p - 0.12) / 0.5), false);
-  if (p > 0.28) drawPixelSlash(cx, BOSS_X, CENTER_Y + 4, Math.min(1, (p - 0.28) / 0.5), true);
-  if (p > 0.42) drawPixelPierce(cx, BOSS_X, CENTER_Y, Math.min(1, (p - 0.42) / 0.52));
+  // flurry: four crescents at different angles, each drawing then wiping
+  const cuts = [
+    { t: 0.18, tilt: -0.5, a0: -2.7, a1: 0.45, dx: -6 },
+    { t: 0.3, tilt: 0.55, a0: -0.45, a1: -3.6, dx: 6 },
+    { t: 0.42, tilt: -1.2, a0: -2.6, a1: 0.4, dx: 0 },
+    { t: 0.54, tilt: 0.1, a0: -2.9, a1: 0.2, dx: 0 }
+  ];
+  cuts.forEach((k, i) => crescent(cx, { x: BOSS_X + k.dx, y: CENTER_Y - 4, r: 28 + i * 2, a0: k.a0, a1: k.a1, tilt: k.tilt, squash: 0.5, width: 9 + i, pal: i % 2 ? PAL.fire : PAL.gold, sparks: 6, seed: 20 + i }, (p - k.t) / 0.3));
+  // finisher
+  rayBurst(cx, { x: BOSS_X, y: CENTER_Y - 2, rays: 12, len: 34, width: 6, pal: PAL.fire, seed: 31, delay: 0.68 }, p);
 }
 
-/**
- * VANGUARD ULTIMATE — Giant golden pixel warhammer slam on boss + radiant pixel shield on hero!
- */
 function drawVanguardHammerUltimate(cx: CanvasRenderingContext2D, p: number): void {
   // guard up on the hero, then three heavy slams on the boss: star + sparks + dust that stays on the floor
   shieldDome(cx, HERO_X, GROUND_Y, Math.min(1, p / 0.55), '#f2cf72', 22);

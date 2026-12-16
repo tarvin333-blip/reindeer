@@ -46,25 +46,6 @@ interface Spec {
 
 /** Effects that use sprite art. `replace` = skip the old procedural drawing. */
 export const SPRITE_FX: Partial<Record<CombatVfxType, { replace: boolean; specs: Spec[] }>> = {
-  slash: { replace: true, specs: [{ sheet: 'crescent', w: 104, dx: -6, speed: 1.6 }] },
-  pierce: { replace: true, specs: [{ sheet: 'crit', w: 72 }] },
-  boss_hit: { replace: true, specs: [{ sheet: 'crossclaw', w: 56, flip: true }] },
-  skill_slash: {
-    replace: true,
-    specs: [
-      { sheet: 'fireslash', w: 124, dx: -10 },
-      { sheet: 'crossclaw', w: 66, delay: 170 },
-      { sheet: 'crit', w: 78, delay: 330 }
-    ]
-  },
-  striker_skill: {
-    replace: false,
-    specs: [
-      { sheet: 'fireslash', w: 118, delay: 180, dx: -8 },
-      { sheet: 'fireslash', w: 118, delay: 480, flip: true, dx: 8, dy: 6 },
-      { sheet: 'crit', w: 78, delay: 760 }
-    ]
-  },
   skill_arrow: {
     replace: true,
     specs: [

@@ -71,14 +71,6 @@ export function groundDust(c: Ctx, x: number, groundY: number, p: number, col = 
     const hop = 14 * (0.6 + rnd(i, seed + 11) * 0.6) * Math.sin(Math.min(1, p * 1.3) * Math.PI);
     sq(c, x + dx, groundY - 2 - hop, 3, '#a08060');
   }
-  // floor crack line: drawn ON the ground, grows then fades
-  if (p < 0.7) {
-    const w = Math.round(width * 1.1 * easeOut(Math.min(1, p * 2.5)));
-    c.globalAlpha = 1 - p / 0.7;
-    c.fillStyle = '#5a4636';
-    c.fillRect(Math.round(x - w / 2), groundY, w, 2);
-    c.globalAlpha = 1;
-  }
 }
 
 /** Plain pixel dome outline (no mesh) that pops in with overshoot, holds, then fades. */
