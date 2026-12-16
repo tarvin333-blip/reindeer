@@ -1,0 +1,69 @@
+---
+name: pixel-game-juice
+description: Rules for animation, VFX, particles, sprites and effect placement in pixel-art games (learned with this user). Use whenever adding or changing any character animation, combat effect, skill effect, status effect, particle, sprite sheet or game-feel polish in a 2D pixel game.
+---
+
+# Pixel game "juice" — the user's rules
+
+These came from the user's feedback while building this game. Apply them to EVERY game, not just this one.
+Check each new effect against the checklist at the end before showing it.
+
+## 1. Motion (Animation Basic: linear → ease → details → exaggeration)
+- Never linear, never snap-flip. Everything eases (sine / cubic in-out).
+- Anticipation → action → follow-through. Wind-up before a hit, overshoot + settle after.
+- Squash on contact, stretch in the air, keep the volume. Lean into the direction of motion.
+- Turning around: squeeze thin, then flip, then expand (eased) — never an instant mirror.
+- Idle breathing; shadows shrink when airborne; dust kicks on footsteps.
+- Hit-stop (a few frames held) + white impact flash + decaying screen shake on big hits.
+
+## 2. Drawn effects (when painting pixels in code)
+- Pixel squares only. NO blur, NO black/ink outlines (a darker same-hue facet is fine).
+- Readability from saturated colour + a hot white core, not from outlines.
+- Shapes are tapered, never a stiff uniform line. A slash is a crescent: SHARP → FAT → SHARP,
+  the head sweeps in (ease-out), the tail follows (ease-in) and wipes it from the start end.
+- Soft ends via ordered (Bayer) dithering, not alpha blur.
+- Columns of light start needle-thin in the sky and swell where they land.
+
+## 3. Physics particles on top of every skill
+- GATHER before the skill: motes spiral in to the caster/target, slow start then rush in (ease-in), wink out on arrival.
+- BURST on impact/break: shards with drag + gravity, bounce on the ground line losing energy,
+  colour cools hot white → light → body → dark, then blink out (pixel style, not a soft fade).
+- Short 1-px trail only on fast particles. Cap the count (≈400) so phones stay smooth.
+
+## 4. Placement — the two mistakes the user had to point out
+- Anchor effects on the BODY, not the image centre: scan the sprite's opaque pixels and use the
+  pixel CENTROID (a staff/weapon must not pull it sideways); use the bbox for size/top/feet.
+- Ground effects (spikes, pillars, dust, crystals) stand ON the feet line — never floating.
+  When mapping DOM rects into a canvas layer, convert x and y with SEPARATE scales (layers are
+  often stretched non-uniformly; using one scale is what made effects float).
+- Re-measure every frame (cache ~50 ms) so animated sprites and new art just work.
+
+## 5. Status effects must read at a glance
+- Trapping effects (freeze, prison, petrify): the victim is visible INSIDE as a flat silhouette;
+  the crystal/cage sits in front, semi-transparent (~60%). Form → hold → shatter (+ particles, SFX).
+- Lasting buffs show for their whole duration: e.g. a shield = pulsing coloured pixel rim around
+  the hero + a few rising motes until the shield is gone — not just a one-shot flash.
+- Effects that cover a body (ward ring etc.) are centred on the body and sized to ~90% of it.
+
+## 6. Sprites from the user's AI-generated sheets
+- Their art sits on a clean grid (e.g. 2048/32 or 1024/16 per pixel → 64 px; 1024/32 → 32 px).
+  Detect the period with autocorrelation of colour edges, sample ONE median colour per cell → true pixel art (tiny files).
+- Green screen: key out strong green + kill greenish fringe cells.
+- Face the right way for the scene (hero faces the enemy); the user's art often faces left — flip it.
+- Align feet to the bottom row across frames; check frames are actually different
+  (pixel-diff them — a "walk" sheet may only differ in the bottom 3 rows, or be a duplicate).
+- Prefer one pixel density across the scene (chibi 32 px at 4× matched the 24 px bosses at 4×; the user chose it).
+- Dialogue portraits are half-body (head to waist).
+- The user's hand-made effect frames beat code-drawn ones when available: play them with held
+  key frames (the hit frame holds longest) and add code particles on top.
+
+## 7. Workflow
+- Don't make the user check effects one by one: render deterministic frames (fake clock) and
+  send ONE contact sheet; capture real in-game screenshots for placement checks.
+- Mid-chain build steps must stop on failure (`set -e` / `&&` all the way to the commit).
+
+## Checklist before showing an effect
+1. Eased, with anticipation / impact / follow-through?  2. Tapered shapes, pixel squares, no outlines, no blur?
+3. Gather + burst particles?  4. Centred on the body centroid?  5. Standing on the feet line?
+6. Lasting effects visible for their whole duration?  7. Trapped targets shown as a silhouette inside?
+8. Contact sheet / in-game screenshot checked before sending?
