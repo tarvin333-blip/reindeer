@@ -4,6 +4,9 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Every ULT also reshapes the board: Ice Mage snow shatters the top blocks, Striker slashes an X, Vanguard smashes the bottom rows, Cleric turns 3 columns one colour.',
+  'Skill trees: unlock a skill to open the next one in its branch. The ★ capstone at the bottom is the strongest.',
+  'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
   'A blue glow around your hero means a shield is up: it soaks enemy damage until it runs out.',
   'Blocks only break when a ROUND Crash Orb of the same color touches them. Then the whole connected group shatters!',
   'There is no minimum group size: 2 blocks or 12 both break. Bigger groups deal multiplied damage.',

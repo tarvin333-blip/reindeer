@@ -3,13 +3,14 @@ import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { ICE_BOLT_HIT, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
-import { activeValue, passiveValue, SKILLS, skillLevel, type SkillDef } from '../data/skills';
+import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { getProfileDeck } from '../online/pvpTypes';
 import { isAdultMode, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
+import { clericSanctify, frostSnowfall, strikerXSlash, vanguardGroundPound } from './ultBoard';
 import {
   applyGravity,
   battle,
@@ -202,7 +203,7 @@ export async function runPlayerAction(): Promise<void> {
     // Apply Enemy Defense (strong zone/boss armor + 28% extra toughness during Final 30% Enrage!)
     const baseDefPct = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
     const enrageDefPct = battle.bossEnraged ? 0.28 : 0;
-    const coldBoost = (battle.bossChillTimer > 0 || battle.bossFrozen) ? 1 + passiveValue('shatter') / 100 : 1;
+    const coldBoost = ((battle.bossChillTimer > 0 || battle.bossFrozen) ? 1 + passiveValue('shatter') / 100 : 1) * frozenVuln();
     const finalDmg = Math.max(8, Math.round(critApplied * coldBoost * (1 - baseDefPct) * (1 - enrageDefPct)));
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
@@ -445,6 +446,13 @@ async function bossActionBody(): Promise<void> {
     spawnCombatVfx('hero', intent.type === 'heavy' ? 'smash' : 'boss_hit', intent.type === 'heavy' ? 480 : 400);
     triggerAppShake(true);
     let left = bdmg;
+    // Glacier Armor (Ice Mage capstone): with a shield up, take less damage and chill the attacker
+    const gArmor = passiveValue('glacierarmor');
+    if (gArmor > 0 && battle.playerShield > 0) {
+      left = Math.round(left * (1 - gArmor / 100));
+      battle.bossChillTimer = Math.max(battle.bossChillTimer, 2.5);
+      window.setTimeout(() => spawnFloat('🧊 ARMOR', false, 'dmg-shield'), 120);
+    }
     if (battle.playerShield > 0) {
       const abs = Math.min(battle.playerShield, left);
       battle.playerShield -= abs;
@@ -540,7 +548,8 @@ async function bossActionBody(): Promise<void> {
 
 export async function useClassSkill(): Promise<void> {
   if (battle.phase !== 'PUZZLE' || battle.skillGauge < 100) return;
-  battle.skillGauge = 0;
+  // ULT LV.4: the gauge restarts at 25% instead of 0
+  battle.skillGauge = ultLevel(save.classId) >= 4 ? 25 : 0;
   battle.phase = 'CUTIN';
   notifyHudUpdate();
 
@@ -595,12 +604,11 @@ export async function useClassSkill(): Promise<void> {
   } else if (c === 'striker') {
     battle.dashRush = true;
     battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 7.0);
-    phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
     spawnCombatVfx('boss', 'striker_skill', 2000);
+    void strikerXSlash(14 + battle.playerAtk * 0.6);
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
-    setTimeout(() => spawnFloat('✦ CRIT +25% • ★3×3', false, 'dmg-heavy'), 220);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#dfb96e', '#ad8942', '★ NOVA 3×3!', 860, 0);
-    showToast('⚡ Dash Rush! ATB +35% • ATK +35% • CRIT +25% + 3×3 Star Blast!');
+    setTimeout(() => spawnFloat('✦ CRIT +25% • ✕ SLASH', false, 'dmg-heavy'), 220);
+    showToast('⚡ Dash Rush! Blocks on the X explode • strike charge +35% • CRIT +25%!');
   } else if (c === 'vanguard') {
     let cnt = 0;
     for (let r = 0; r < ROWS; r++) {
@@ -621,6 +629,7 @@ export async function useClassSkill(): Promise<void> {
       }
     }
     applyGravity();
+    void vanguardGroundPound(12 + battle.playerAtk * 0.5);
     const smashDmg = cnt * 30 + battle.playerAtk * 2;
     battle.turnDmg += smashDmg;
     battle.turnShield += 30;
@@ -632,29 +641,23 @@ export async function useClassSkill(): Promise<void> {
     spawnPixelSplatter(appPt.x, appPt.y, 3);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `⚔ +${smashDmg}`, 680, 0);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', '🛡 +30', 740, 100);
-    showToast(`🛡️ Gift Smash! Cleared ${cnt} obstacles • +${smashDmg} ATK • Shield +30!`);
+    showToast(`🛡️ Gift Smash! Bottom 2 rows smashed • ${cnt} obstacles cleared • Shield +30!`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
+    const fz = ultLevel('frost') >= 2 ? 7 : 5.5; // ULT LV.2: longer freeze (+2 spikes in the VFX)
     battle.bossFrozen = true;
-    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 5.5);
+    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz);
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0);
     battle.turnDmg += mDmg;
     spawnCombatVfx('boss', 'frost_skill', 2300);
-    let converted = 0;
-    for (let r = ROWS - 1; r >= 0 && converted < 2; r--) {
-      for (let col = 0; col < COLS && converted < 2; col++) {
-        const cell = phys.grid[r][col];
-        if (cell && cell.kind === 'unit' && !cell.cursed && cell.slotIdx !== undefined) {
-          cell.kind = 'crash';
-          converted++;
-        }
-      }
-    }
-    spawnFloat('❄ FREEZE 5.5s!', true, 'dmg-shield');
+    // Snowfall: flakes encase the top blocks of every column in ice, then it shatters top-down
+    const perCol = ultLevel('frost') >= 2 ? 3 : 2;
+    void frostSnowfall(perCol, 10 + battle.playerMag * 0.5);
+    spawnFloat(`❄ FREEZE ${fz}s!`, true, 'dmg-shield');
     setTimeout(() => spawnFloat(`✦ +${mDmg} MAG`, true, 'dmg-magic'), 200);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', '❄ 5.5s!', 640, 0);
+    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', `❄ ${fz}s!`, 640, 0);
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `✦ +${mDmg}`, 760, 110);
-    showToast(`❄️ Frozen Time! Boss frozen 5.5s • +${mDmg} MAG • Conjured ${converted} Orbs!`);
+    showToast(`❄️ Frozen Time! Boss frozen ${fz}s • snow freezes & shatters the top ${perCol} blocks of every column!`);
   } else if (c === 'cleric') {
     const heal = Math.round(battle.playerMaxHp * 0.35);
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
@@ -676,15 +679,24 @@ export async function useClassSkill(): Promise<void> {
       }
     }
     applyGravity();
+    void clericSanctify().then(slot => {
+      if (slot !== null) phys.curPiece = { kind: 'crash', slotIdx: slot };
+    });
     spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `♥ +${heal}`, 820, 0);
-    showToast(`✨ Warm Milk! Heal +${heal} HP • Armor repaired • Cleared slow/bombs/curses!`);
+    showToast(`✨ Warm Milk! Heal +${heal} HP • light turns 3 columns one colour • next piece is its Crash Orb!`);
   }
   notifyHudUpdate();
 }
 
 // ───────────────────────── Auto-triggered class skills (skill tree) ─────────────────────────
 /** Damage from an auto skill: hits shield first, never kills outright and never skips the 30% Last-Stand gate. */
+/** Ice Mage ULT LV.3: a frozen boss takes +25% damage from everything. */
+function frozenVuln(): number {
+  return save.classId === 'frost' && ultLevel('frost') >= 3 && battle.bossFreezeTimer > 0 ? 1.25 : 1;
+}
+
 function applyAutoSkillDamage(raw: number): number {
+  raw *= frozenVuln();
   const sObj = getActiveStageObj();
   const baseDefPct = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
   let left = Math.max(6, Math.round(raw * (1 - baseDefPct)));
@@ -724,6 +736,21 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       }
       window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), 260);
       if (d.effect === 'chill') battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 * lng);
+      break;
+    }
+    case 'blizzard': { // 4 hail volleys, each its own hit, and the enemy is chilled
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1400);
+      for (let k = 0; k < 4; k++) {
+        window.setTimeout(() => {
+          if (!battle.active) return;
+          const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 3 * lv);
+          SFX.iceShatter(k);
+          triggerAppShake(false);
+          spawnFloat(`-${dmg}`, true, 'dmg-heavy');
+          notifyHudUpdate();
+        }, 180 + k * 260);
+      }
+      battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 * lng);
       break;
     }
     case 'heal': {

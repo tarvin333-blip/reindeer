@@ -12,7 +12,7 @@ import {
 } from '../data/campFacilities';
 import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
 import { LOOT_BY_ID } from '../data/exploreData';
-import { activeValue, availableSkillPoints, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillValueText, upgradeSkill } from '../data/skills';
+import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, describeNormalAttack } from '../data/racesAndClasses';
 import {
   BOND_GIFTS,
@@ -324,8 +324,65 @@ function drawGrid(kind: string, entries: GridEntry[]): void {
   });
 }
 
+const BRANCH_NAMES: Record<string, [string, string]> = { frost: ['GLACIER', 'WINTER GUARD'] };
+
+/** Two-column skill tree: each node needs the one above it at reqLv; capstones carry a star. */
+function skillTreeHtml(defs: SkillDef[], selId: string): string {
+  const names = BRANCH_NAMES[save.classId] || ['BRANCH A', 'BRANCH B'];
+  const col = (b: 0 | 1): string => defs.filter(d => d.branch === b).map((d, i) => {
+    const lv = skillLevel(d.id);
+    const open = skillReqMet(d);
+    const link = i > 0 ? `<div class="st-link ${open ? 'on' : ''}">▼ LV.${d.reqLv || 1}</div>` : '';
+    return `${link}<button class="st-node ${d.id === selId ? 'sel' : ''} ${open ? '' : 'locked'} ${d.capstone ? 'cap' : ''} ${lv > 0 ? 'learned' : ''}" onclick="selectGridItem('skill','${d.id}')">
+        <span class="st-ico">${open ? d.icon : '🔒'}</span>
+        <span class="st-txt"><b>${d.capstone ? '★ ' : ''}${d.name}</b><small>${d.kind === 'active' ? 'AUTO' : 'PASSIVE'} • LV.${lv}/${MAX_SKILL_LV}</small></span>
+      </button>`;
+  }).join('');
+  return `<div class="skill-tree">
+      <div class="st-col"><div class="st-head">${names[0]}</div>${col(0)}</div>
+      <div class="st-col"><div class="st-head">${names[1]}</div>${col(1)}</div>
+    </div>`;
+}
+
+function ultCardHtml(): string {
+  const c = save.classId;
+  const lines = ULT_UPGRADABLE[c];
+  const cores = save.bossCores || 0;
+  if (!lines) {
+    return `<div class="list-card" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:2px;">
+      <b style="font-size:15px;">⚡ ULTIMATE</b>
+      <div style="font-size:13px; color:var(--ink-muted);">Ultimate upgrades for this class are coming soon. 💠 Boss Cores: ${cores}</div></div>`;
+  }
+  const lv = ultLevel(c);
+  const next = lv + 1;
+  const cost = ULT_COST[next];
+  const rows = lines.map((t, i) => `<div style="font-size:13px; ${i + 1 <= lv ? 'color:var(--ink);' : 'color:var(--ink-muted);'}">${i + 1 <= lv ? '✅' : '▫️'} ${t}</div>`).join('');
+  return `<div class="list-card" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:3px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <b style="font-size:15px;">⚡ ULTIMATE LV.${lv}/${ULT_MAX_LV}</b>
+        <span style="font-size:13px;">💠 Boss Cores: <b>${cores}</b></span>
+      </div>
+      ${rows}
+      <button class="px-btn btn-gold" ${lv >= ULT_MAX_LV || cores < (cost || 99) ? 'disabled' : ''} onclick="upgradeUltClick()">${lv >= ULT_MAX_LV ? 'ULTIMATE MAXED' : `UPGRADE TO LV.${next} (💠 ${cost})`}</button>
+      <div style="font-size:12px; color:var(--ink-muted);">Boss Cores drop from zone bosses: 2 on the first win, 1 on every rematch.</div>
+    </div>`;
+}
+
+export function upgradeUltClick(): void {
+  if (!upgradeUlt()) return;
+  SFX.click();
+  persistSave();
+  showToast(`⚡ Ultimate upgraded to LV.${ultLevel()}!`);
+  renderLobby();
+}
+
 function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
+  if (fixSkillTreeSave()) {
+    persistSave();
+    showToast('The skill tree changed: all your skill points were refunded!');
+  }
   const defs = SKILLS[save.classId];
+  const tree = hasSkillTree();
   const sel = pickSel('skill', defs);
   const sp = availableSkillPoints();
   const entries: GridEntry[] = defs.map(d => ({
@@ -344,7 +401,7 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
       <span style="font-size:12.5px; color:var(--ink-muted);">+1 per hero level</span>
     </div>
     <div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;"><b>ACTIVE</b> skills fire <b>automatically</b> when you break enough blocks of their color. <b>PASSIVE</b> skills change how the game plays (more drops of a color, special blocks, thorns, healing, strike effects). Your ULTIMATE (the ULT button in battle) stays as the big finisher.</div>
-    ${gridHtml('skill', entries, sel.id)}
+    ${tree ? skillTreeHtml(defs, sel.id) : gridHtml('skill', entries, sel.id)}
     <div class="list-card" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:4px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <b style="font-size:16px;">${sel.name}</b>
@@ -352,14 +409,16 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
       </div>
       <div>${pips} <span style="font-size:13px; color:var(--ink-muted);">LV.${lv}/${MAX_SKILL_LV}</span></div>
       <div style="font-size:14px;">${lv > 0 ? `<b>Now:</b> ${skillValueText(sel, lv)}` : `<b>Locked.</b> ${skillValueText(sel, 1)}`}</div>
+      ${!skillReqMet(sel) ? `<div style="font-size:13px; color:var(--berry-d);">🔒 Needs <b>${defs.find(d => d.id === sel.req)?.name}</b> at LV.${sel.reqLv}</div>` : ''}
       ${nextTxt && lv > 0 ? `<div style="font-size:13px; color:var(--sage-d);"><b>Next:</b> ${nextTxt}</div>` : ''}
       <div style="display:flex; gap:6px;">
-        <button class="px-btn btn-gold" style="flex:1;" ${lv >= MAX_SKILL_LV || sp < 1 ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv === 0 ? 'UNLOCK (1 SP)' : lv >= MAX_SKILL_LV ? 'MAX LEVEL' : 'LEVEL UP (1 SP)'}</button>
+        <button class="px-btn btn-gold" style="flex:1;" ${lv >= MAX_SKILL_LV || sp < 1 || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv === 0 ? 'UNLOCK (1 SP)' : lv >= MAX_SKILL_LV ? 'MAX LEVEL' : 'LEVEL UP (1 SP)'}</button>
         <button class="px-btn" style="font-size:13px;" onclick="respecSkillsClick()">RESET ALL</button>
       </div>
-    </div>`;
+    </div>
+    ${ultCardHtml()}`;
   void activeValue;
-  drawGrid('skill', entries);
+  if (!tree) drawGrid('skill', entries);
 }
 
 export function upgradeSkillClick(id: string): void {

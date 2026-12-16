@@ -1,0 +1,466 @@
+/**
+ * ULT effects on the puzzle board (PATCH 42). Each class ultimate also reshapes the blocks:
+ *  - Ice Mage  "Snowfall": pixel snowflakes drift down, encase the top blocks of every column in ice,
+ *                          then the ice shatters from the top row downwards.
+ *  - Striker   "X-Slash":  two sword slashes cross the board diagonally; blocks on the X explode.
+ *  - Vanguard  "Ground Pound": a crack races along the floor, the bottom 2 rows smash, the board drops.
+ *  - Cleric    "Sanctify": light pillars fall into the 3 fullest columns and turn their blocks into the
+ *                          board's most common colour (big groups) + the next piece is that colour's Crash Orb.
+ * Pixel squares only, no outlines, eased motion (see .claude/skills/pixel-game-juice).
+ */
+import { SFX } from '../audio/sfx';
+import { getUnitById, getUnitColorGroup } from '../data/units';
+import {
+  applyGravity,
+  battle,
+  COLS,
+  getDeckUnitId,
+  phys,
+  registerBoardOverlay,
+  ROWS,
+  shatterBoardCells,
+  spawnParticles,
+  spawnShockwave,
+  triggerAppShake
+} from './physics';
+
+interface Fx {
+  t0: number;
+  dur: number;
+  draw: (ctx: CanvasRenderingContext2D, k: number, now: number) => void;
+}
+const fxs: Fx[] = [];
+/** cell id -> time (ms) the ice started forming on it */
+const frozen = new Map<number, number>();
+
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeIn = (t: number) => t * t * t;
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+const unit = () => Math.max(2, Math.round(phys.cellSize / 12));
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+function posOf(id: number): { r: number; c: number } | null {
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (phys.grid[r][c]?.id === id) return { r, c };
+  return null;
+}
+function cellXY(r: number, c: number): { x: number; y: number } {
+  return { x: phys.gridX + c * phys.cellSize, y: phys.gridY + r * phys.cellSize };
+}
+function addFx(dur: number, draw: Fx['draw']): void {
+  fxs.push({ t0: performance.now(), dur, draw });
+}
+
+export function resetUltBoard(): void {
+  fxs.length = 0;
+  frozen.clear();
+}
+
+// ─────────────────────────── drawing ───────────────────────────
+function drawIce(ctx: CanvasRenderingContext2D, r: number, c: number, p: number, now: number): void {
+  const cs = phys.cellSize;
+  const u = unit();
+  const { x, y } = cellXY(r, c);
+  const cell = phys.grid[r][c];
+  const yy = y + (cell?.animY || 0);
+  // Ice grows from the top of the block downwards (where the flake landed)
+  const h = Math.round((cs * easeOut(Math.min(1, p))) / u) * u;
+  ctx.fillStyle = 'rgba(96, 180, 240, 0.62)';
+  ctx.fillRect(x, yy, cs, h);
+  // Frosted dithered rim (no outline): denser near the edges
+  ctx.fillStyle = 'rgba(235, 248, 255, 0.85)';
+  const n = Math.floor(cs / u);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (j * u >= h) continue;
+      const edge = Math.min(i, j, n - 1 - i, n - 1 - j);
+      if (edge > 1) continue;
+      if (BAYER[(i % 4) * 4 + (j % 4)] < (edge === 0 ? 9 : 4)) ctx.fillRect(x + i * u, yy + j * u, u, u);
+    }
+  }
+  // Glossy highlight: a short diagonal of 3 squares near the top-left
+  if (h > cs * 0.5) {
+    ctx.fillStyle = '#ffffff';
+    for (let k = 0; k < 3; k++) ctx.fillRect(x + u * (2 + k), yy + u * (4 - k), u, u);
+    // twinkle
+    if (Math.sin(now / 140 + c * 1.7 + r) > 0.6) ctx.fillRect(x + cs - u * 3, yy + u * 2, u, u);
+  }
+}
+
+function drawFlake(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, big: boolean): void {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - u / 2, y - u / 2, u, u);
+  ctx.fillStyle = big ? '#e6f6ff' : 'rgba(230,246,255,0.8)';
+  const arm = big ? 2 : 1;
+  for (let k = 1; k <= arm; k++) {
+    ctx.fillRect(x - u / 2 + k * u, y - u / 2, u, u);
+    ctx.fillRect(x - u / 2 - k * u, y - u / 2, u, u);
+    ctx.fillRect(x - u / 2, y - u / 2 + k * u, u, u);
+    ctx.fillRect(x - u / 2, y - u / 2 - k * u, u, u);
+  }
+  if (big) {
+    ctx.fillStyle = '#9fd4f5';
+    ctx.fillRect(x - u / 2 + u, y - u / 2 + u, u, u);
+    ctx.fillRect(x - u / 2 - u, y - u / 2 - u, u, u);
+    ctx.fillRect(x - u / 2 + u, y - u / 2 - u, u, u);
+    ctx.fillRect(x - u / 2 - u, y - u / 2 + u, u, u);
+  }
+}
+
+/** Tapered pixel band from (ax,ay) to (bx,by): fat in the middle, needle-sharp at both ends. */
+function taperBand(
+  ctx: CanvasRenderingContext2D,
+  ax: number, ay: number, bx: number, by: number,
+  maxW: number, core: string, body: string, rim: string
+): void {
+  const u = unit();
+  const len = Math.hypot(bx - ax, by - ay);
+  if (len < 1) return;
+  const nx = -(by - ay) / len;
+  const ny = (bx - ax) / len;
+  const steps = Math.ceil(len / u);
+  for (let i = 0; i <= steps; i++) {
+    const s = i / steps;
+    const w = Math.sin(Math.PI * s) * maxW;
+    const px = ax + (bx - ax) * s;
+    const py = ay + (by - ay) * s;
+    for (let o = -w; o <= w; o += u) {
+      const f = Math.abs(o) / Math.max(1, w);
+      ctx.fillStyle = f < 0.3 ? core : o > 0 && f > 0.7 ? rim : body;
+      ctx.fillRect(Math.round((px + nx * o) / u) * u, Math.round((py + ny * o) / u) * u, u, u);
+    }
+  }
+}
+
+function drawOverlay(ctx: CanvasRenderingContext2D): void {
+  const now = performance.now();
+  if (frozen.size) {
+    for (const [id, t0] of frozen) {
+      const p = posOf(id);
+      if (!p) {
+        frozen.delete(id);
+        continue;
+      }
+      drawIce(ctx, p.r, p.c, (now - t0) / 220, now);
+    }
+  }
+  for (let i = fxs.length - 1; i >= 0; i--) {
+    const f = fxs[i];
+    const k = (now - f.t0) / f.dur;
+    if (k >= 1) {
+      fxs.splice(i, 1);
+      continue;
+    }
+    if (k >= 0) f.draw(ctx, k, now);
+  }
+}
+registerBoardOverlay(drawOverlay);
+
+// ─────────────────────────── Ice Mage: Snowfall ───────────────────────────
+export async function frostSnowfall(perCol: number, perCellDmg: number): Promise<void> {
+  const cs = phys.cellSize;
+  const u = unit();
+  // Targets: the top `perCol` blocks of every column
+  const targets: { id: number; col: number }[] = [];
+  for (let c = 0; c < COLS; c++) {
+    let got = 0;
+    for (let r = 0; r < ROWS && got < perCol; r++) {
+      const cell = phys.grid[r][c];
+      if (cell) {
+        targets.push({ id: cell.id, col: c });
+        got++;
+      }
+    }
+  }
+  // Ambient flurry over the whole board for the effect's lifetime
+  const flurry = Array.from({ length: 22 }, () => ({
+    x: Math.random(), d: Math.random() * 0.5, sp: 0.7 + Math.random() * 0.6, ph: Math.random() * 6, big: Math.random() < 0.25
+  }));
+  addFx(1900, (ctx, k) => {
+    const top = phys.gridY - cs;
+    const bottom = phys.gridY + ROWS * cs;
+    const fade = k < 0.12 ? k / 0.12 : k > 0.85 ? (1 - k) / 0.15 : 1;
+    ctx.globalAlpha = fade;
+    for (const f of flurry) {
+      const t = ((k * f.sp + f.d) % 1);
+      const y = top + (bottom - top) * t;
+      const x = phys.gridX + f.x * COLS * cs + Math.sin(t * 9 + f.ph) * u * 3;
+      drawFlake(ctx, Math.round(x / u) * u, Math.round(y / u) * u, u, false);
+      if (f.big) drawFlake(ctx, Math.round(x / u) * u + u * 5, Math.round(y / u) * u - u * 7, u, false);
+    }
+    ctx.globalAlpha = 1;
+  });
+  if (!targets.length) return;
+
+  // One big flake per target, columns staggered; it sways down (ease in-out) and lands on its block
+  const FALL = 560;
+  const order = [...new Set(targets.map(t => t.col))].sort(() => Math.random() - 0.5);
+  let lastLand = 0;
+  targets.forEach(t => {
+    const delay = order.indexOf(t.col) * 70 + (targets.filter(o => o.col === t.col).indexOf(t)) * 120;
+    lastLand = Math.max(lastLand, delay + FALL);
+    const ph = Math.random() * 6;
+    setTimeout(() => {
+      addFx(FALL, (ctx, k) => {
+        const p = posOf(t.id);
+        if (!p) return;
+        const { x, y } = cellXY(p.r, p.c);
+        const e = easeInOut(k);
+        const fx = x + cs / 2 + Math.sin(k * 7 + ph) * u * 3 * (1 - k);
+        const fy = phys.gridY - cs * 0.8 + (y + u * 2 - (phys.gridY - cs * 0.8)) * e;
+        drawFlake(ctx, Math.round(fx / u) * u, Math.round(fy / u) * u, u, true);
+      });
+      setTimeout(() => {
+        const p = posOf(t.id);
+        if (!p) return;
+        frozen.set(t.id, performance.now());
+        const { x, y } = cellXY(p.r, p.c);
+        spawnParticles(x + cs / 2, y + u * 2, '#e6f6ff', 4);
+      }, FALL);
+    }, delay);
+  });
+
+  await sleep(lastLand + 380);
+  // Shatter from the TOP row downwards
+  const rows = new Map<number, [number, number][]>();
+  for (const t of targets) {
+    const p = posOf(t.id);
+    if (!p) continue;
+    if (!rows.has(p.r)) rows.set(p.r, []);
+    rows.get(p.r)!.push([p.r, p.c]);
+  }
+  const sorted = [...rows.keys()].sort((a, b) => a - b);
+  for (let i = 0; i < sorted.length; i++) {
+    const cells = rows.get(sorted[i])!;
+    for (const [r, c] of cells) {
+      const id = phys.grid[r][c]?.id;
+      if (id !== undefined) frozen.delete(id);
+      const { x, y } = cellXY(r, c);
+      spawnParticles(x + cs / 2, y + cs / 2, '#d6eeff', 8);
+      spawnParticles(x + cs / 2, y + cs / 2, '#4fa8e0', 5);
+    }
+    SFX.iceShatter(i);
+    phys.canvasShake = Math.min(10, 4 + i * 1.5);
+    shatterBoardCells(cells, '#ffffff', perCellDmg);
+    await sleep(90);
+  }
+  for (const t of targets) frozen.delete(t.id);
+  applyGravity();
+}
+
+// ─────────────────────────── Striker: X-Slash ───────────────────────────
+function diagCells(r0: number, c0: number, dr: number, dc: number): [number, number][] {
+  const out: [number, number][] = [];
+  let r = r0;
+  let c = c0;
+  while (r - dr >= 0 && r - dr < ROWS && c - dc >= 0 && c - dc < COLS) {
+    r -= dr;
+    c -= dc;
+  }
+  while (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+    out.push([r, c]);
+    r += dr;
+    c += dc;
+  }
+  return out;
+}
+
+export async function strikerXSlash(perCellDmg: number): Promise<void> {
+  const cs = phys.cellSize;
+  // Centre of the X = the cell whose two diagonals hold the most blocks (ties: lower on the board)
+  let best = { r: ROWS - 1, c: Math.floor(COLS / 2), n: -1 };
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const set = new Set([...diagCells(r, c, 1, 1), ...diagCells(r, c, 1, -1)].map(([a, b]) => `${a},${b}`));
+      let n = 0;
+      for (const k of set) {
+        const [a, b] = k.split(',').map(Number);
+        if (phys.grid[a][b]) n++;
+      }
+      if (n > best.n || (n === best.n && r > best.r)) best = { r, c, n };
+    }
+  }
+  const slashes: { cells: [number, number][]; delay: number }[] = [
+    { cells: diagCells(best.r, best.c, 1, 1), delay: 0 },   // "\" top-left -> bottom-right
+    { cells: diagCells(best.r, best.c, 1, -1), delay: 230 } // "/" top-right -> bottom-left
+  ];
+  const DUR = 340;
+  const ctr = { x: phys.gridX + best.c * cs + cs / 2, y: phys.gridY + best.r * cs + cs / 2 };
+
+  for (const sl of slashes) {
+    const first = sl.cells[0];
+    const last = sl.cells[sl.cells.length - 1];
+    const dirR = last[0] - first[0] || 1;
+    const dirC = last[1] - first[1] || 1;
+    const sgnR = Math.sign(dirR);
+    const sgnC = Math.sign(dirC);
+    // Extend 1 cell past the board on both ends so the blade enters/leaves off-board
+    const ax = phys.gridX + first[1] * cs + cs / 2 - sgnC * cs;
+    const ay = phys.gridY + first[0] * cs + cs / 2 - sgnR * cs;
+    const bx = phys.gridX + last[1] * cs + cs / 2 + sgnC * cs;
+    const by = phys.gridY + last[0] * cs + cs / 2 + sgnR * cs;
+    const total = Math.hypot(bx - ax, by - ay);
+    setTimeout(() => {
+      SFX.classSkill('striker');
+      // Head sweeps with ease-out, tail follows with ease-in and wipes it from the start end
+      addFx(DUR, (ctx, k) => {
+        const h = easeOut(Math.min(1, k * 1.25));
+        const t = easeIn(k);
+        const hx = ax + (bx - ax) * h;
+        const hy = ay + (by - ay) * h;
+        const tx = ax + (bx - ax) * t;
+        const ty = ay + (by - ay) * t;
+        taperBand(ctx, tx, ty, hx, hy, cs * 0.34 * (1 - k * 0.5), '#ffffff', '#ffe07a', '#d9822b');
+      });
+      // Each cell explodes the moment the blade head passes its centre
+      sl.cells.forEach(([r, c]) => {
+        const cx = phys.gridX + c * cs + cs / 2;
+        const cy = phys.gridY + r * cs + cs / 2;
+        const s = Math.hypot(cx - ax, cy - ay) / total;
+        const tk = (1 - Math.cbrt(1 - s)) / 1.25;
+        setTimeout(() => {
+          if (!phys.grid[r][c]) return;
+          spawnShockwave(cx, cy, cs * 0.9, '#ffe07a', 3);
+          shatterBoardCells([[r, c]], '#ffe07a', perCellDmg);
+        }, tk * DUR);
+      });
+    }, sl.delay);
+  }
+  await sleep(230 + DUR + 40);
+  // Finisher: impact star where the two slashes crossed
+  phys.flash = 1;
+  phys.flashRect = { x: ctr.x, y: ctr.y, r: cs * 2.2 };
+  spawnShockwave(ctr.x, ctr.y, cs * 2.4, '#ffe07a', 5);
+  spawnParticles(ctr.x, ctr.y, '#ffe07a', 16);
+  phys.canvasShake = 10;
+  triggerAppShake(true);
+  SFX.boom();
+  await sleep(120);
+  applyGravity();
+}
+
+// ─────────────────────────── Vanguard: Ground Pound ───────────────────────────
+export async function vanguardGroundPound(perCellDmg: number): Promise<void> {
+  const cs = phys.cellSize;
+  const u = unit();
+  const floorY = phys.gridY + ROWS * cs;
+  const left = phys.gridX;
+  const width = COLS * cs;
+  // Zigzag crack races along the floor (ease-out), with dust kicking up behind it
+  const zig = Array.from({ length: Math.ceil(width / u) + 1 }, (_, i) => Math.round(Math.sin(i * 1.9) * 1.4 + Math.sin(i * 0.7)));
+  addFx(520, (ctx, k) => {
+    const reach = easeOut(Math.min(1, k * 1.8)) * width;
+    const fade = k > 0.7 ? (1 - k) / 0.3 : 1;
+    ctx.globalAlpha = fade;
+    for (let i = 0; i * u < reach; i++) {
+      const yy = floorY - cs * 1.5 + zig[i] * u;
+      ctx.fillStyle = '#3b2a22';
+      ctx.fillRect(left + i * u, yy, u, u);
+      if (i % 5 === 2) ctx.fillRect(left + i * u, yy - u, u, u);
+    }
+    // dust puffs rising off the floor
+    ctx.fillStyle = 'rgba(184, 160, 136, 0.85)';
+    for (let i = 0; i < 10; i++) {
+      const px = left + ((i + 0.5) / 10) * width;
+      if (px - left > reach) continue;
+      const rise = easeOut(Math.min(1, k * 1.4)) * cs * 0.9;
+      const s = Math.max(1, Math.round((1 - k) * 3)) * u;
+      ctx.fillRect(Math.round((px + Math.sin(i * 3) * u * 2) / u) * u, Math.round((floorY - rise - (i % 3) * u * 2) / u) * u, s, s);
+    }
+    ctx.globalAlpha = 1;
+  });
+  SFX.iceShatter(1);
+  await sleep(240);
+  for (let row = ROWS - 1, i = 0; row >= ROWS - 2; row--, i++) {
+    const cells: [number, number][] = [];
+    for (let c = 0; c < COLS; c++) if (phys.grid[row][c]) cells.push([row, c]);
+    for (const [r, c] of cells) spawnParticles(phys.gridX + c * cs + cs / 2, phys.gridY + r * cs + cs / 2, '#b8a088', 6);
+    phys.canvasShake = 12;
+    triggerAppShake(true);
+    SFX.boom();
+    shatterBoardCells(cells, '#cf7278', perCellDmg);
+    await sleep(110);
+  }
+  applyGravity();
+}
+
+// ─────────────────────────── Cleric: Sanctify ───────────────────────────
+export async function clericSanctify(): Promise<number | null> {
+  const cs = phys.cellSize;
+  const u = unit();
+  // Most common colour on the board -> the deck slot that carries it most
+  const groupCount = new Map<string, number>();
+  const slotCount = new Map<number, number>();
+  const colCount = Array(COLS).fill(0);
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = phys.grid[r][c];
+      if (!cell) continue;
+      colCount[c]++;
+      if (cell.kind === 'unit' && cell.slotIdx !== undefined) {
+        const g = getUnitColorGroup(getUnitById(getDeckUnitId(cell.slotIdx)));
+        groupCount.set(g, (groupCount.get(g) || 0) + 1);
+        slotCount.set(cell.slotIdx, (slotCount.get(cell.slotIdx) || 0) + 1);
+      }
+    }
+  }
+  if (!slotCount.size) return null;
+  const topGroup = [...groupCount.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const slot = [...slotCount.entries()]
+    .filter(([s]) => getUnitColorGroup(getUnitById(getDeckUnitId(s))) === topGroup)
+    .sort((a, b) => b[1] - a[1])[0][0];
+  const cols = colCount.map((n, c) => ({ n, c })).filter(o => o.n > 0).sort((a, b) => b.n - a.n).slice(0, 3).map(o => o.c);
+
+  const LAND = 0.42;
+  cols.forEach((col, i) => {
+    setTimeout(() => {
+      // Pillar: needle-thin from the sky, swells to full column width as it lands, then thins out
+      addFx(900, (ctx, k) => {
+        const x0 = phys.gridX + col * cs;
+        const top = phys.gridY - cs;
+        const fall = easeIn(Math.min(1, k / LAND));
+        const bottom = top + (ROWS * cs + cs) * fall;
+        const swell = k < LAND ? 0.15 + 0.35 * (k / LAND) : 1 - (k - LAND) / (1 - LAND) * 0.85;
+        const w = Math.max(u, Math.round((cs * swell) / u) * u);
+        const cx = x0 + cs / 2;
+        ctx.globalAlpha = k < LAND ? 0.9 : 0.9 * (1 - (k - LAND) / (1 - LAND));
+        ctx.fillStyle = '#bff2c8';
+        ctx.fillRect(Math.round((cx - w / 2) / u) * u, top, w, bottom - top);
+        ctx.fillStyle = '#ffffff';
+        const cw = Math.max(u, Math.round(w / 3 / u) * u);
+        ctx.fillRect(Math.round((cx - cw / 2) / u) * u, top, cw, bottom - top);
+        // rising + crosses after landing
+        if (k > LAND) {
+          ctx.fillStyle = '#3fc860';
+          for (let j = 0; j < 3; j++) {
+            const yy = phys.gridY + ROWS * cs - ((k - LAND) / (1 - LAND)) * cs * (3 + j * 2) - j * cs;
+            const xx = Math.round((cx + (j - 1) * u * 4) / u) * u;
+            ctx.fillRect(xx, yy - u, u, u * 3);
+            ctx.fillRect(xx - u, yy, u * 3, u);
+          }
+        }
+        ctx.globalAlpha = 1;
+      });
+      setTimeout(() => {
+        for (let r = 0; r < ROWS; r++) {
+          const cell = phys.grid[r][col];
+          if (!cell) continue;
+          const px = phys.gridX + col * cs + cs / 2;
+          const py = phys.gridY + r * cs + cs / 2;
+          if (cell.kind === 'unit') {
+            cell.slotIdx = slot;
+            cell.cursed = false;
+            cell.impactT = 0.8;
+            spawnParticles(px, py, '#bff2c8', 5);
+          }
+        }
+        SFX.iceShatter(i);
+        phys.canvasShake = 5;
+      }, 900 * LAND);
+    }, i * 140);
+  });
+  await sleep(cols.length * 140 + 900);
+  void battle;
+  return slot;
+}

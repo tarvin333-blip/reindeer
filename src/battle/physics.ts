@@ -177,6 +177,46 @@ export function registerHudUpdater(fn: () => void): void {
   hudUpdater = fn;
 }
 let blocksBrokenHook: ((group: string, count: number) => void) | null = null;
+let boardOverlay: ((ctx: CanvasRenderingContext2D) => void) | null = null;
+/** Extra drawing on top of the blocks (ULT board effects in ultBoard.ts). */
+export function registerBoardOverlay(fn: (ctx: CanvasRenderingContext2D) => void): void {
+  boardOverlay = fn;
+}
+
+/**
+ * Shatter board cells from a ULT effect: counts as broken blocks of their colour (strike charge +
+ * auto skills), adds damage, throws shards. The caller runs applyGravity() when the effect ends.
+ */
+export function shatterBoardCells(cells: [number, number][], shard: string, perCell: number): number {
+  const byGroup = new Map<string, number>();
+  let n = 0;
+  for (const [r, c] of cells) {
+    const cell = phys.grid[r]?.[c];
+    if (!cell) continue;
+    if ((cell.kind === 'unit' || cell.kind === 'crash') && cell.slotIdx !== undefined) {
+      const u = getUnitById(getDeckUnitId(cell.slotIdx));
+      const g = getUnitColorGroup(u);
+      byGroup.set(g, (byGroup.get(g) || 0) + 1);
+      spawnParticles(cellCenter(r, c).x, cellCenter(r, c).y, u.bg, 6);
+    }
+    const pt = cellCenter(r, c);
+    spawnParticles(pt.x, pt.y, shard, 7);
+    phys.grid[r][c] = null;
+    n++;
+  }
+  if (!n) return 0;
+  const cls = CLASSES[save.classId];
+  const spdMult = Math.max(0.6, Math.min(2, battle.playerSpd / 14));
+  for (const [g, cnt] of byGroup) {
+    battle.atkCharge += cnt * (g === cls.atkColor ? 1 : 1 / 3) * spdMult;
+    blocksBrokenHook?.(g, cnt);
+  }
+  battle.playerAtb = Math.min(100, (battle.atkCharge / cls.atkNeed) * 100);
+  battle.turnDmg += Math.round(n * perCell);
+  notifyHudUpdate();
+  return n;
+}
+
 export function registerBlocksBrokenHook(fn: (group: string, count: number) => void): void {
   blocksBrokenHook = fn;
 }
@@ -1666,6 +1706,8 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       ctx.restore();
     }
   }
+
+  boardOverlay?.(ctx);
 
   // 5) Impact flash (radial white burst at the blast point), shockwaves, particles, floating texts
   if (phys.flash > 0.02 && phys.flashRect) {

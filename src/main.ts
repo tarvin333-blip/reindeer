@@ -20,7 +20,7 @@ import {
   winNext
 } from './battle/battleController';
 import { onBlocksBroken, useClassSkill } from './battle/combat';
-import { battle } from './battle/physics';
+import { battle, phys } from './battle/physics';
 import { drawHero24 } from './graphics/heroRenderer';
 import { drawLodgeHeader, drawStageBg, renderCinematicTitle } from './graphics/panoramaIntro';
 import { updateAndDrawSplatter } from './graphics/splatterFx';
@@ -46,6 +46,7 @@ import {
   sellAllLoot,
   selectGridItem,
   upgradeSkillClick,
+  upgradeUltClick,
   respecSkillsClick,
   challengeVisitorPvp,
   claimTavernQuest,
@@ -127,6 +128,7 @@ import {
 
 Object.assign(window, {
   __battleDbg: () => battle,
+  __physDbg: () => phys,
   __blocksBroken: onBlocksBroken,
   __forceWin: () => handleWin(battle.pvpStageObj!),
   exploreDebug,
@@ -178,6 +180,7 @@ Object.assign(window, {
   sellAllLoot,
   selectGridItem,
   upgradeSkillClick,
+  upgradeUltClick,
   respecSkillsClick,
   walkToFacility,
   openWorldMap,

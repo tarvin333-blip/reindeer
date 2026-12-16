@@ -7,6 +7,7 @@
 export type CombatVfxType =
   | 'slash'
   | 'ice_bolt'
+  | 'skill_blizzard'
   | 'pierce'
   | 'smash'
   | 'magic'
@@ -75,6 +76,7 @@ function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number)
   return true;
 }
 import { bodyBox, type BodyBox } from './bodyAnchor';
+import { ultLevel } from '../data/skills';
 
 // Ice ball (user art, 4 x 32px: swirl charge, ball, flying ball with trail, shatter).
 // Timeline (spawned at the wind-up): charge 0-0.36 at the staff tip, flight 0.36-0.53, shatter after.
@@ -196,6 +198,19 @@ function tickVfx(now: number): void {
         break;
       case 'vanguard_skill':
         drawVanguardHammerUltimate(cx, clampedP);
+        break;
+      case 'skill_blizzard': // 4 volleys of hail streak in from the upper left and burst on the body
+        for (let k = 0; k < 4; k++) {
+          const t0 = 0.08 + k * 0.19;
+          for (let j = 0; j < 4; j++) {
+            const lp = (clampedP - t0 - j * 0.025) / 0.16;
+            if (lp <= 0 || lp >= 1.4) continue;
+            const ox = (j - 1.5) * 9 + (k % 2 ? 4 : -4), oy = (j % 2) * 6 - 3;
+            streak(cx, { x0: tx + ox - 46, y0: ty + oy - 58, x1: tx + ox, y1: ty + oy, width: 4, pal: PAL.ice }, Math.min(1, lp));
+          }
+          rayBurst(cx, { x: tx, y: ty, rays: 7, len: 16, width: 3, pal: PAL.ice, seed: 300 + k }, (clampedP - t0 - 0.1) / 0.2);
+        }
+        motes(cx, tx, GROUND_Y - 4, clampedP, PAL.ice, 12, 30, 311);
         break;
       case 'ice_bolt': // Ice Mage normal attack: user's ice ball — charge at the staff, fly, shatter on the body
         iceBolt(cx, clampedP);
@@ -359,6 +374,9 @@ function drawFrostWaveUltimate(cx: CanvasRenderingContext2D, p: number): void {
     { x: 186, h: 74, w: 13, delay: 0.38 },
     { x: 204, h: 50, w: 9, delay: 0.44 }
   ];
+  if (ultLevel('frost') >= 2) { // ULT LV.2: two extra spikes flank the boss
+    pillars.push({ x: BOSS_X - 34, h: 40, w: 8, delay: 0.40 }, { x: BOSS_X + 30, h: 46, w: 8, delay: 0.47 });
+  }
 
   for (const pil of pillars) {
     iceSpike(cx, pil.x, GROUND_Y + 2, (p - pil.delay) / 0.5, pil.h >= 60 ? 2 : 1);

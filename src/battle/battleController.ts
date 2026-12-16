@@ -1,3 +1,4 @@
+import { resetUltBoard } from './ultBoard';
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
 import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
@@ -690,7 +691,11 @@ function handleEncounterWin(sObj: StageDef): void {
   SFX.victory();
   playBgm('victory', { crossfade: true });
   save.currentHp = Math.max(1, Math.round(battle.playerHp));
+  let coresWon = 0;
   if (sObj.isBoss) {
+    // Boss Cores (ultimate upgrades): 2 on the first clear, 1 on every repeat
+    coresWon = save.stars[sObj.id] ? 1 : 2;
+    save.bossCores = (save.bossCores || 0) + coresWon;
     const hp = battle.playerHp / battle.playerMaxHp;
     save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, hp > 0.65 ? 3 : hp > 0.3 ? 2 : 1);
     if (sObj.id === FINAL_STAGE_ID) save.clearedCampaign = true;
@@ -735,6 +740,7 @@ function handleEncounterWin(sObj: StageDef): void {
       <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}G</b></div>
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="win-loot-pill">🎒 LOOT: ${drops.join(' • ')}</div>
+      ${coresWon ? `<div class="win-loot-pill">💠 BOSS CORE +${coresWon} (upgrade your ULT in Cabin > SKILLS)</div>` : ''}
       ${save.level > prevLv ? `<div class="win-loot-pill" style="background:#f4e7c9;">🌟 +${save.level - prevLv} SKILL POINT${save.level - prevLv > 1 ? 'S' : ''}! Spend it in Cabin → SKILLS</div>` : ''}`;
   }
   if (winPerks) winPerks.innerHTML = '';
@@ -817,6 +823,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.bossFrozen = false;
   battle.bossFreezeTimer = 0;
   resetFreezeFx();
+  resetUltBoard();
   battle.bossChillTimer = 0;
   battle.bossIntentIdx = 0;
   activeContextHint = null;
@@ -1008,6 +1015,7 @@ export function handleWin(sObj: StageDef): void {
   const opp = battle.pvpOpponent;
   const hpPct = battle.playerHp / battle.playerMaxHp;
   const stars = hpPct > 0.65 ? 3 : hpPct > 0.3 ? 2 : 1;
+  if (!isPvp && sObj.isBoss) save.bossCores = (save.bossCores || 0) + (save.stars[sObj.id] ? 1 : 2);
   if (!isPvp) {
     save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, stars);
     save.currentHp = Math.max(1, Math.round(battle.playerHp));

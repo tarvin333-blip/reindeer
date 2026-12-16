@@ -2,8 +2,8 @@ import type { ClassId, } from './racesAndClasses';
 import { save } from '../state/saveStore';
 
 export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
-export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill';
-export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon';
+export type ActiveEffect = 'dmg' | 'heavy' | 'heal' | 'shield' | 'haste' | 'freeze' | 'chill' | 'blizzard';
+export type PassiveKind = 'drop' | 'bomb' | 'orb' | 'reflect' | 'momentum' | 'coldsnap' | 'longfreeze' | 'healamp' | 'sanctuary' | 'volley' | 'shatter' | 'siphon' | 'glacierarmor';
 
 export interface SkillDef {
   id: string;
@@ -17,11 +17,16 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_slash' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
+  vfx?: 'skill_blizzard' | 'skill_slash' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
   perLvStat?: number; // value gained per level
+  // skill tree (classes with a tree): branch column, prerequisite skill + its level, capstone star
+  branch?: 0 | 1;
+  req?: string;
+  reqLv?: number;
+  capstone?: boolean;
 }
 
 export const MAX_SKILL_LV = 5;
@@ -44,12 +49,16 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'va_heavy', kind: 'passive', name: 'Red Fury', icon: '🔥', pkind: 'drop', pcolor: 'crimson', perLvStat: 10, desc: 'RED blocks drop {v}% more often.' }
   ],
   frost: [
-    { id: 'fr_lance', kind: 'active', name: 'Ice Lance', icon: '❄️', color: 'frost', need: 6, effect: 'chill', base: 1.5, perLv: 0.5, vfx: 'skill_ice', desc: 'Every 6 BLUE blocks: an ice lance for {v}% ATK damage that chills the enemy.' },
-    { id: 'fr_freeze', kind: 'active', name: 'Deep Freeze', icon: '❄️', color: 'gold', need: 9, effect: 'freeze', base: 2, perLv: 0.5, vfx: 'skill_freeze', desc: 'Every 9 GOLD blocks: freeze the enemy for {v}s.' },
-    { id: 'fr_aurora', kind: 'active', name: 'Aurora Ward', icon: '🛡️', color: 'emerald', need: 8, effect: 'shield', base: 35, perLv: 18, vfx: 'skill_ward', desc: 'Every 8 GREEN blocks: gain a {v} point shield.' },
-    { id: 'fr_bite', kind: 'passive', name: 'Frost Bloom', icon: '❄️', pkind: 'drop', pcolor: 'frost', perLvStat: 10, desc: 'BLUE blocks drop {v}% more often.' },
-    { id: 'fr_flow', kind: 'passive', name: 'Cold Snap', icon: '❄️', pkind: 'coldsnap', perLvStat: 12, desc: 'Your strike has a {v}% chance to chill the enemy.' },
-    { id: 'fr_focus', kind: 'passive', name: 'Permafrost', icon: '❄️', pkind: 'longfreeze', perLvStat: 15, desc: 'Freeze and chill last {v}% longer.' }
+    // Branch A — GLACIER (offense / control)
+    { id: 'fr_lance', kind: 'active', name: 'Ice Lance', icon: '❄️', color: 'frost', need: 6, effect: 'chill', base: 1.5, perLv: 0.5, vfx: 'skill_ice', branch: 0, desc: 'Every 6 BLUE blocks: an ice lance for {v}% ATK damage that chills the enemy.' },
+    { id: 'fr_flow', kind: 'passive', name: 'Cold Snap', icon: '❄️', pkind: 'coldsnap', perLvStat: 12, branch: 0, req: 'fr_lance', reqLv: 2, desc: 'Your strike has a {v}% chance to chill the enemy.' },
+    { id: 'fr_freeze', kind: 'active', name: 'Deep Freeze', icon: '❄️', color: 'gold', need: 9, effect: 'freeze', base: 2, perLv: 0.5, vfx: 'skill_freeze', branch: 0, req: 'fr_flow', reqLv: 2, desc: 'Every 9 GOLD blocks: freeze the enemy for {v}s.' },
+    { id: 'fr_blizzard', kind: 'active', name: 'Blizzard', icon: '🌨️', color: 'crimson', need: 8, effect: 'blizzard', base: 0.6, perLv: 0.2, vfx: 'skill_blizzard', branch: 0, req: 'fr_freeze', reqLv: 3, capstone: true, desc: 'Every 8 RED blocks: a blizzard strikes 4 times for {v}% ATK each and chills the enemy.' },
+    // Branch B — WINTER GUARD (defense)
+    { id: 'fr_bite', kind: 'passive', name: 'Frost Bloom', icon: '❄️', pkind: 'drop', pcolor: 'frost', perLvStat: 10, branch: 1, desc: 'BLUE blocks drop {v}% more often.' },
+    { id: 'fr_aurora', kind: 'active', name: 'Aurora Ward', icon: '🛡️', color: 'emerald', need: 8, effect: 'shield', base: 35, perLv: 18, vfx: 'skill_ward', branch: 1, req: 'fr_bite', reqLv: 2, desc: 'Every 8 GREEN blocks: gain a {v} point shield.' },
+    { id: 'fr_focus', kind: 'passive', name: 'Permafrost', icon: '❄️', pkind: 'longfreeze', perLvStat: 15, branch: 1, req: 'fr_aurora', reqLv: 2, desc: 'Freeze and chill last {v}% longer.' },
+    { id: 'fr_armor', kind: 'passive', name: 'Glacier Armor', icon: '🧊', pkind: 'glacierarmor', perLvStat: 6, branch: 1, req: 'fr_focus', reqLv: 3, capstone: true, desc: 'While a shield is up you take {v}% less damage and every attacker gets chilled.' }
   ],
   scythe: [
     { id: 'sc_reap', kind: 'active', name: 'Reaping Arc', icon: '❄️', color: 'frost', need: 5, effect: 'heavy', base: 1.7, perLv: 0.55, vfx: 'skill_scythe', desc: 'Every 5 BLUE blocks: a crescent of ice for {v}% ATK damage.' },
@@ -83,7 +92,7 @@ export function skillLevel(id: string): number {
 
 export function activeValue(def: SkillDef, lv: number): number {
   const v = (def.base || 0) + (def.perLv || 0) * (lv - 1);
-  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' ? Math.round(v * 100) : Math.round(v * 10) / 10;
+  return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' ? Math.round(v * 100) : Math.round(v * 10) / 10;
 }
 
 export function skillValueText(def: SkillDef, lv: number): string {
@@ -115,6 +124,7 @@ export function upgradeSkill(id: string): boolean {
   if (!def) return false;
   const lv = skillLevel(id);
   if (lv >= MAX_SKILL_LV || availableSkillPoints() < 1) return false;
+  if (lv === 0 && !skillReqMet(def)) return false;
   if (!save.skills) save.skills = {};
   save.skills[id] = lv + 1;
   return true;
@@ -122,4 +132,52 @@ export function upgradeSkill(id: string): boolean {
 
 export function respecSkills(): void {
   save.skills = {};
+}
+
+// ---------------- Skill tree ----------------
+export function hasSkillTree(classId: string = save.classId): boolean {
+  return (SKILLS as Record<string, SkillDef[]>)[classId]?.some(d => d.branch !== undefined) || false;
+}
+
+export function skillReqMet(def: SkillDef): boolean {
+  return !def.req || skillLevel(def.req) >= (def.reqLv || 1);
+}
+
+/** After the tree was introduced, old saves may hold skills whose prerequisites are missing: refund them all. */
+export function fixSkillTreeSave(): boolean {
+  const defs = SKILLS[save.classId];
+  const broken = defs.some(d => skillLevel(d.id) > 0 && !skillReqMet(d));
+  if (broken) respecSkills();
+  return broken;
+}
+
+// ---------------- Ultimate upgrades (Boss Cores) ----------------
+export const ULT_MAX_LV = 4;
+/** Boss Cores needed to reach level index (2..4). */
+export const ULT_COST: Record<number, number> = { 2: 1, 3: 2, 4: 3 };
+/** Classes whose ultimate has its level 2-3 perks built (pilot: Ice Mage). */
+export const ULT_UPGRADABLE: Record<string, string[]> = {
+  frost: [
+    'Base: freeze the boss 5.5s, magic burst, snow shatters the top 2 blocks of every column.',
+    'LV.2: 9 ice spikes, freeze lasts 7s, snow shatters the top 3 blocks per column.',
+    'LV.3: a frozen boss takes +25% damage from everything.',
+    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+  ]
+};
+
+export function ultLevel(classId: string = save.classId): number {
+  return Math.max(1, save.ultLv?.[classId] || 1);
+}
+
+export function upgradeUlt(): boolean {
+  const c = save.classId;
+  if (!ULT_UPGRADABLE[c]) return false;
+  const next = ultLevel(c) + 1;
+  if (next > ULT_MAX_LV) return false;
+  const cost = ULT_COST[next];
+  if ((save.bossCores || 0) < cost) return false;
+  save.bossCores = (save.bossCores || 0) - cost;
+  if (!save.ultLv) save.ultLv = {};
+  save.ultLv[c] = next;
+  return true;
 }

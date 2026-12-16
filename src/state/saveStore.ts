@@ -49,6 +49,8 @@ export interface SaveState {
   mealBuff?: boolean; // warm Tavern stew buff (+12% Max HP & ATK for next stage)
   campQuestStep?: number; // mandatory Camp tutorial: 0=Deck, 1=Recruit, 2=Upgrade, 3=Done
   claimedNpcEvents?: string[]; // completed Village NPC special ! events
+  ultLv?: Record<string, number>; // class id -> ultimate level (1..4), bought with boss cores
+  bossCores?: number; // dropped by zone bosses, spent on ultimate upgrades
   skills?: Record<string, number>; // skill id -> level (1..5); skill points = hero level - spent
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
   expedition?: ExpeditionSave | null; // current wilds expedition (resumable from a warp point)

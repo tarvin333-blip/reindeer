@@ -43,6 +43,9 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.2, () => { const a = T(); burst(a.x, a.ground - 4, { count: 22, speed: 140, pal: PAL.ice, angle: -Math.PI / 2, spread: 1.6, ground: a.ground, life: 1.0, bounce: 0.5 }); });
       at(dur * 0.62, () => { const a = T(); burst(a.x, a.y + a.h * 0.2, { count: 26, speed: 110, pal: PAL.ice, ground: a.ground, life: 1.0, big: 0.5 }); });
       break;
+    case 'skill_blizzard':
+      for (let k = 0; k < 4; k++) at(dur * (0.2 + k * 0.19), () => { const a = T(); burst(a.x, a.y, { count: 14, speed: 100, pal: PAL.ice, angle: 0.6, spread: 2.2, ground: a.ground, life: 0.9 }); });
+      break;
     case 'skill_freeze':
       gather(T().x, T().y, { count: 30, radius: 40, ms: dur * 0.55, pal: PAL.ice });
       break;
