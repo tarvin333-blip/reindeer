@@ -79,7 +79,7 @@ export interface CanvasText {
 }
 
 export const COLS = 6;
-export const ROWS = 8;
+export const ROWS = 10;
 
 export const battle = {
   active: false,

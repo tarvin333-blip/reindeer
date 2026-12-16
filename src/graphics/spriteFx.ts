@@ -49,10 +49,6 @@ export const SPRITE_FX: Partial<Record<CombatVfxType, { replace: boolean; specs:
   slash: { replace: true, specs: [{ sheet: 'crescent', w: 104, dx: -6, speed: 1.6 }] },
   pierce: { replace: true, specs: [{ sheet: 'crit', w: 72 }] },
   boss_hit: { replace: true, specs: [{ sheet: 'crossclaw', w: 56, flip: true }] },
-  smash: { replace: true, specs: [{ sheet: 'impact', w: 76 }] },
-  magic: { replace: true, specs: [{ sheet: 'frost', w: 74 }] },
-  heal: { replace: true, specs: [{ sheet: 'holyaura', w: 58, anchor: 'ground' }] },
-  shield: { replace: true, specs: [{ sheet: 'barrier2', w: 64 }] },
   skill_slash: {
     replace: true,
     specs: [
@@ -61,40 +57,12 @@ export const SPRITE_FX: Partial<Record<CombatVfxType, { replace: boolean; specs:
       { sheet: 'crit', w: 78, delay: 330 }
     ]
   },
-  skill_quake: { replace: true, specs: [{ sheet: 'groundslam', w: 96, anchor: 'ground', dy: 8 }] },
-  skill_holy: {
-    replace: true,
-    specs: [
-      { sheet: 'heavenlight', w: 52, anchor: 'ground' },
-      { sheet: 'holyaura', w: 62, anchor: 'ground', delay: 260 }
-    ]
-  },
-  skill_ward: { replace: true, specs: [{ sheet: 'barrier', w: 70 }] },
-  skill_ice: { replace: false, specs: [{ sheet: 'frost', w: 66, delay: 300 }, { sheet: 'crystalbreak', w: 40, delay: 420 }] },
-  skill_freeze: { replace: false, specs: [{ sheet: 'crystalbreak', w: 50, delay: 120 }] },
   striker_skill: {
     replace: false,
     specs: [
       { sheet: 'fireslash', w: 118, delay: 180, dx: -8 },
       { sheet: 'fireslash', w: 118, delay: 480, flip: true, dx: 8, dy: 6 },
-      { sheet: 'crit', w: 78, delay: 760 },
-      { sheet: 'impact', w: 80, delay: 900 }
-    ]
-  },
-  vanguard_skill: {
-    replace: false,
-    specs: [
-      { sheet: 'barrier2', w: 60, at: 'hero' },
-      { sheet: 'groundslam', w: 120, anchor: 'ground', dy: 8, delay: 560 },
-      { sheet: 'impact', w: 70, delay: 600 }
-    ]
-  },
-  frost_skill: {
-    replace: false,
-    specs: [
-      { sheet: 'frost', w: 84, delay: 650 },
-      { sheet: 'crystalbreak', w: 56, delay: 950, dx: -16 },
-      { sheet: 'crystalbreak', w: 56, delay: 1100, dx: 18 }
+      { sheet: 'crit', w: 78, delay: 760 }
     ]
   },
   skill_arrow: {
@@ -114,26 +82,20 @@ export const SPRITE_FX: Partial<Record<CombatVfxType, { replace: boolean; specs:
       { sheet: 'meteor', w: 84, dx: -18, dy: 2, delay: 640 },
       { sheet: 'meteor', w: 84, dx: 14, dy: -16, delay: 800 },
       { sheet: 'moonbeam', w: 150, at: 'hero', dx: 62, dy: -4, delay: 1000, speed: 1.3 },
-      { sheet: 'crit', w: 84, delay: 1250 },
-      { sheet: 'impact', w: 84, delay: 1350 }
+      { sheet: 'crit', w: 84, delay: 1250 }
     ]
   },
   skill_scythe: {
     replace: true,
     specs: [
-      { sheet: 'stormslash', w: 70, dx: -4 },
-      { sheet: 'crystalbreak', w: 46, delay: 280 }
+      { sheet: 'stormslash', w: 70, dx: -4 }
     ]
   },
   scythe_skill: {
     replace: false,
     specs: [
       { sheet: 'stormslash', w: 96, dx: -6 },
-      { sheet: 'stormslash', w: 96, flip: true, dx: 6, dy: 4, delay: 380 },
-      { sheet: 'frost', w: 92, delay: 760 },
-      { sheet: 'crystalbreak', w: 54, dx: -18, delay: 1000 },
-      { sheet: 'crystalbreak', w: 54, dx: 18, delay: 1120 },
-      { sheet: 'moonlight', w: 58, anchor: 'ground', at: 'hero', delay: 900 }
+      { sheet: 'stormslash', w: 96, flip: true, dx: 6, dy: 4, delay: 380 }
     ]
   },
   cleric_skill: {
@@ -158,7 +120,10 @@ let live: Live[] = [];
 let raf = 0;
 
 export function spriteFxPaths(): string[] {
-  return Object.keys(SHEETS).map(n => `${import.meta.env.BASE_URL}assets/vfx/${n}.png`);
+  // only preload sheets that an effect still uses
+  const used = new Set<string>();
+  for (const def of Object.values(SPRITE_FX)) def?.specs.forEach(sp => used.add(sp.sheet));
+  return Object.keys(SHEETS).filter(n => used.has(n)).map(n => `${import.meta.env.BASE_URL}assets/vfx/${n}.png`);
 }
 
 function img(name: string): HTMLImageElement {

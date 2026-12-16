@@ -43,6 +43,7 @@ const CENTER_Y = 74;
 const GROUND_Y = 104;
 
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
+import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
 
 let activeEffects: ActiveVfx[] = [];
 let rafId = 0;
@@ -131,38 +132,45 @@ function tickVfx(now: number): void {
       case 'pierce':
         drawPixelPierce(cx, tx, ty, clampedP);
         break;
-      case 'smash':
-        drawPixelSmash(cx, tx, ty, clampedP);
+      case 'smash': // heavy hit: impact star + chunky sparks + dust on the floor
+        hitStar(cx, tx, ty, clampedP, '#f2cf72', 12);
+        sparks(cx, tx, ty, clampedP, '#e8604c', 14, 30, 3);
+        groundDust(cx, tx, GROUND_Y, clampedP, '#d8c8b0', 36);
         break;
       case 'magic':
-        drawPixelIceSpikes(cx, tx, clampedP);
+        hitStar(cx, tx, ty, clampedP, '#c8a0ff', 9);
+        sparks(cx, tx, ty, clampedP, '#a07ae0', 12, 24, 7, 4);
         break;
       case 'heal':
-        drawPixelHealBeams(cx, tx, clampedP, false);
+        healCrosses(cx, tx, ty, clampedP);
         break;
       case 'shield':
-        drawPixelShield(cx, tx, ty, clampedP);
+        shieldDome(cx, tx, GROUND_Y, clampedP);
         break;
       case 'skill_slash':
         drawSkillSlash(cx, tx, ty, clampedP);
         break;
       case 'skill_ice':
-        drawSkillIce(cx, tx, clampedP);
+        hitStar(cx, tx, ty, clampedP, '#9fd8f4', 10);
+        iceShards(cx, tx, ty, clampedP);
         break;
       case 'skill_holy':
-        drawSkillHoly(cx, tx, clampedP);
+        lightColumn(cx, tx, GROUND_Y, clampedP);
+        healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.15) / 0.85, '#f2cf72', 5);
         break;
       case 'skill_quake':
-        drawSkillQuake(cx, tx, clampedP);
+        groundDust(cx, tx, GROUND_Y, clampedP, '#d8c8b0', 52);
+        sparks(cx, tx, GROUND_Y - 6, clampedP, '#f2cf72', 10, 22, 9, 14);
         break;
       case 'skill_haste':
         drawSkillHaste(cx, tx, ty, clampedP);
         break;
       case 'skill_ward':
-        drawSkillWard(cx, tx, ty, clampedP);
+        shieldDome(cx, tx, GROUND_Y, clampedP, '#f2cf72', 25);
         break;
       case 'skill_freeze':
-        drawSkillFreeze(cx, tx, ty, clampedP);
+        implode(cx, tx, ty, clampedP, '#9fd8f4');
+        if (clampedP > 0.5) iceShards(cx, tx, ty, (clampedP - 0.5) / 0.5, 8, 77);
         break;
       case 'skill_arrow':
         drawSkillArrow(cx, tx, ty, clampedP);
@@ -438,30 +446,15 @@ function drawStrikerFlurryUltimate(cx: CanvasRenderingContext2D, p: number): voi
  * VANGUARD ULTIMATE — Giant golden pixel warhammer slam on boss + radiant pixel shield on hero!
  */
 function drawVanguardHammerUltimate(cx: CanvasRenderingContext2D, p: number): void {
-  const fade = p < 0.8 ? 1 : (1 - p) / 0.2;
-  cx.globalAlpha = Math.max(0, fade);
-
-  // Protective pixel shield barrier on Hero
-  drawPixelShield(cx, HERO_X, CENTER_Y, p);
-
-  // Crashing golden shockwave slam on Boss
-  const slamP = Math.min(1, p / 0.35);
-  if (p < 0.55) {
-    const hy = Math.round(10 + slamP * slamP * 56);
-    // Giant pixel warhammer head
-    px(cx, BOSS_X - 18, hy - 12, 36, 18, '#543b2a');
-    px(cx, BOSS_X - 16, hy - 10, 32, 14, '#e6b84c');
-    px(cx, BOSS_X - 14, hy - 8, 28, 5, '#fff0b3');
-    // Handle
-    px(cx, BOSS_X - 3, hy + 6, 6, 14, '#7d503a');
-  }
-  if (p > 0.28) {
-    const ip = Math.min(1, (p - 0.28) / 0.72);
-    drawPixelSmash(cx, BOSS_X, CENTER_Y + 8, ip);
-    // Expanding ground tremor shockwave
-    const sw = Math.round(24 + ip * 76);
-    px(cx, BOSS_X - sw / 2, GROUND_Y - 3, sw, 4, '#f2cf72');
-    px(cx, BOSS_X - sw / 2 + 6, GROUND_Y - 2, Math.max(4, sw - 12), 2, '#fff9e6');
+  // guard up on the hero, then three heavy slams on the boss: star + sparks + dust that stays on the floor
+  shieldDome(cx, HERO_X, GROUND_Y, Math.min(1, p / 0.55), '#f2cf72', 22);
+  for (let k = 0; k < 3; k++) {
+    const t0 = 0.3 + k * 0.18;
+    if (p < t0) continue;
+    const lp = Math.min(1, (p - t0) / 0.42);
+    hitStar(cx, BOSS_X + (k - 1) * 6, CENTER_Y + 4, lp, '#f2cf72', 12 + k * 2);
+    sparks(cx, BOSS_X, CENTER_Y + 4, lp, k === 2 ? '#e8604c' : '#f2cf72', 12, 26 + k * 6, 11 + k, 10);
+    groundDust(cx, BOSS_X, GROUND_Y, lp, '#d8c8b0', 40 + k * 10, 13 + k);
   }
 }
 

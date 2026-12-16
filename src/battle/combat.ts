@@ -160,13 +160,13 @@ export async function runPlayerAction(): Promise<void> {
       battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
       battle.turnShield += Math.round(battle.turnHeal * passiveValue('sanctuary') / 100);
       spawnFloat(`♥ +${battle.turnHeal}`, false, 'dmg-heal');
-      spawnCombatVfx('hero', 'heal', 540);
+      spawnCombatVfx('hero', 'heal', 800);
       SFX.heal();
     }
     if (battle.turnShield > 0) {
       battle.playerShield += battle.turnShield;
       spawnFloat(`🛡 +${battle.turnShield}`, false, 'dmg-shield');
-      spawnCombatVfx('hero', 'shield', 540);
+      spawnCombatVfx('hero', 'shield', 800);
       SFX.shield();
     }
     notifyHudUpdate();
@@ -279,7 +279,7 @@ export async function runPlayerAction(): Promise<void> {
       battle.bossShield += emergencyShield;
       battle.bossSpd = Math.min(32, Math.round(battle.bossSpd * 1.24 * 10) / 10);
       SFX.bossEnrage();
-      spawnCombatVfx('boss', 'shield', 560);
+      spawnCombatVfx('boss', 'shield', 800);
       spawnFloat(`🛡 +${emergencyShield}`, true, 'dmg-shield');
     }
 
@@ -444,7 +444,7 @@ async function bossActionBody(): Promise<void> {
       const abs = Math.min(battle.playerShield, left);
       battle.playerShield -= abs;
       left -= abs;
-      if (abs > 0) spawnCombatVfx('hero', 'shield', 380);
+      if (abs > 0) spawnCombatVfx('hero', 'shield', 600);
     }
     battle.playerHp = Math.max(0, battle.playerHp - left);
     if (left > 0) {
@@ -480,7 +480,7 @@ async function bossActionBody(): Promise<void> {
     }
   } else if (intent.type === 'heal') {
     SFX.bossHeal();
-    spawnCombatVfx('boss', 'heal', 540);
+    spawnCombatVfx('boss', 'heal', 800);
     battle.bossHp = Math.min(battle.bossMaxHp, battle.bossHp + intent.value);
     spawnFloat(`♥ +${intent.value}`, true, 'dmg-heal');
     notifyHudUpdate();
@@ -488,7 +488,7 @@ async function bossActionBody(): Promise<void> {
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'shield') {
     SFX.bossShield();
-    spawnCombatVfx('boss', 'shield', 540);
+    spawnCombatVfx('boss', 'shield', 800);
     battle.bossShield += intent.value;
     spawnFloat(`🛡 +${intent.value}`, true, 'dmg-shield');
     notifyHudUpdate();

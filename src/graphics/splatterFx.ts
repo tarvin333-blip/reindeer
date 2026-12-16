@@ -126,11 +126,12 @@ export function spawnPixelSplatter(appX: number, appY: number, intensity = 2): v
   const ah = appEl.offsetHeight || 680;
   const sx = (appX / aw) * splatC.width;
   const sy = (appY / ah) * splatC.height;
-  const count = 9 + intensity * 6;
+  const count = 6 + intensity * 4;
 
   for (let i = 0; i < count; i++) {
     // 55% cling to surrounding UI borders/HUD, 45% splash near center impact
-    const toUiEdge = i % 10 < 6;
+    // Keep the puzzle board readable: blood clings to the UI edges; only a big hit (intensity 4) puts a few drops mid-screen.
+    const toUiEdge = intensity < 4 || i % 10 < 8;
     if (toUiEdge) {
       const side = Math.floor(Math.random() * 4);
       const x =
@@ -193,8 +194,10 @@ export function spawnGoreDebrisBurst(appX: number, appY: number, blockCount = 4)
   const layer = document.getElementById('flyFxLayer');
   if (!layer) return;
 
-  const isBig = blockCount >= 4;
-  const count = isBig ? Math.min(9, 4 + Math.floor(blockCount * 0.6)) : 2;
+  // Readability first: small clears throw no debris; big ones throw at most 3 pieces that fly away from the board.
+  if (blockCount < 6) return;
+  const isBig = blockCount >= 8;
+  const count = isBig ? 3 : 2;
 
   for (let i = 0; i < count; i++) {
     const isHeroChunk = isBig && i === 0;
@@ -206,20 +209,21 @@ export function spawnGoreDebrisBurst(appX: number, appY: number, blockCount = 4)
     img.src = src;
     img.alt = '';
     img.className = 'gore-debris-fly';
-    const baseSize = isHeroChunk ? 48 : 34 + Math.floor(Math.random() * 12);
+    const baseSize = isHeroChunk ? 36 : 26 + Math.floor(Math.random() * 8);
     img.style.width = `${baseSize}px`;
     img.style.height = `${baseSize}px`;
     img.style.left = `${Math.round(appX - baseSize / 2)}px`;
     img.style.top = `${Math.round(appY - baseSize / 2)}px`;
     layer.appendChild(img);
 
-    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
-    const dist = isHeroChunk ? 24 + Math.random() * 34 : 75 + Math.random() * 135;
+    // fan out upward/sideways (away from the board below), never toward the camera over the blocks
+    const ang = -Math.PI / 2 + ((i / Math.max(1, count - 1)) - 0.5) * 2.4 + (Math.random() - 0.5) * 0.3;
+    const dist = isHeroChunk ? 60 + Math.random() * 30 : 110 + Math.random() * 80;
     const dx = Math.cos(ang) * dist;
     const dy = Math.sin(ang) * dist - (isHeroChunk ? 12 : 20);
     const spin = (Math.random() < 0.5 ? -1 : 1) * (isHeroChunk ? 24 + Math.random() * 28 : 200 + Math.random() * 260);
-    const endScale = isHeroChunk ? 2.75 : 1.55 + Math.random() * 0.95;
-    const dur = isHeroChunk ? 820 : 620 + Math.floor(Math.random() * 240);
+    const endScale = isHeroChunk ? 1.5 : 1.1 + Math.random() * 0.3;
+    const dur = 520 + Math.floor(Math.random() * 160);
 
     const anim = img.animate(
       [

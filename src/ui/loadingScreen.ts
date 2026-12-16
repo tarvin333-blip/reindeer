@@ -4,6 +4,7 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Keep the board below the red dashed line: a block resting above it ends the fight. Clear tall columns first!',
   'Merge same-colored blocks into 2×2 to spark combos and charge your attack!',
   'Monsters attack the moment their gauge fills: the board never pauses, so keep dropping!',
   'Your hero strikes when you break enough blocks of your class color. Watch the STRIKE counter!',
