@@ -1,0 +1,156 @@
+/**
+ * ⚙️ SETTINGS (PATCH 67, user: "fewer buttons on screen"): one gear button on the title screen and
+ * the village top bar opens this modal. SETTINGS tab = sound, 18+ mode, cloud save, replay intro /
+ * village guide. MANUAL tab = a short how-to for every system (keep it short; in-game text is English).
+ */
+import { SFX } from '../audio/sfx';
+import { openCloudModal } from '../online/cloudSave';
+import { isAdultMode, save } from '../state/saveStore';
+import { PATCH } from '../version';
+import { startGuidedTutorial } from './guidedTutorial';
+import { hydrateAllIcons } from '../graphics/pixelPrimitives';
+import { toggleAdultMode, toggleMute } from './screenManager';
+import { replayIntro } from './titleScreen';
+
+type Tab = 'settings' | 'manual';
+let tab: Tab = 'settings';
+
+const MANUAL: { title: string; lines: string[] }[] = [
+  {
+    title: '🧩 Battle board',
+    lines: [
+      'Tap a column to drop the next piece there. NEXT shows what comes after it.',
+      'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
+      'Blocks piled above the dashed line = instant defeat. Keep the top clear!',
+      'Enemy junk: Ice blocks, Armor Slimes (2 hits), Bomb Imps (explode when the timer hits 0) and cursed chains.'
+    ]
+  },
+  {
+    title: '⚔️ Strike, skills & ULT',
+    lines: [
+      'Your hero strikes after you break enough blocks of your class colour (shown on the STRIKE bar). Other colours count 1/3.',
+      'Chain clears in a row to raise COMBO = more damage.',
+      'Auto skills fire by themselves when you break N blocks of their colour (side panel shows progress).',
+      'ULT button: fills over the fight. Every ULT also smashes blocks on your board.'
+    ]
+  },
+  {
+    title: '🎴 Deck & colours',
+    lines: [
+      'Cabin > DECK: pick 5 units. Each unit is one block colour (RED / BLUE / GREEN / GOLD). ⚔ marks your STRIKE colour.',
+      'Unit level raises its damage (Forge). Recruit new units at the Tavern.'
+    ]
+  },
+  {
+    title: '🏡 Village',
+    lines: [
+      'Cabin: gear, deck, skills, recovery bed. Upgrading it raises Max HP and DEF.',
+      'Item Shop: buffs and food (go into your 🎒 Bag), sell Wilds loot.',
+      'Forge: upgrade units, raises ATK / magic. Tavern: recruit units, bonds, crit.',
+      'Village Gate: World Map, explore the Wilds, boss challenges.'
+    ]
+  },
+  {
+    title: '❤️ HP',
+    lines: [
+      'Max HP: hero level, Cabin level, gear with HP, meal buff (+12% for one fight).',
+      'Heal: Cabin bed, soup / stew from the Bag, Crystal Spring or Giant Tree in the Wilds.',
+      'HP carries over between Wilds fights.'
+    ]
+  },
+  {
+    title: '🌲 The Wilds',
+    lines: [
+      'Tap to walk. Monsters chase you when they see you: touch = fight.',
+      'Chests, events and 5 landmarks per map (ruins, hut, giant tree, spring, deep pit).',
+      'Beat the zone boss in the far north to unlock the next zone. Dying only costs XP.'
+    ]
+  },
+  {
+    title: '🧠 Skill points',
+    lines: [
+      '1 point per hero level. Cabin > SKILLS. Some classes have a skill tree (2 branches with a ★ capstone).',
+      'Zone bosses drop Boss Cores: spend them to upgrade your ULT.'
+    ]
+  },
+  {
+    title: '🏆 PvP',
+    lines: [
+      'Hall of Fame / Matchmaking: fight other players\' avatars (they fight with their owner\'s real combo skill). Changes ELO.',
+      '🔴 LIVE DUEL: CREATE ROOM, send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO.',
+      'Your hero visits other players\' villages automatically.'
+    ]
+  },
+  {
+    title: '☁️ Save',
+    lines: [
+      'The game saves on this device automatically.',
+      'Settings > CLOUD SAVE gives a recovery code to move your hero to another phone.'
+    ]
+  }
+];
+
+function onScreen(id: string): boolean {
+  return !!document.getElementById(id)?.classList.contains('active');
+}
+
+function settingsHtml(): string {
+  const adult = isAdultMode();
+  const row = (label: string, btn: string) =>
+    `<div class="set-row"><span>${label}</span>${btn}</div>`;
+  return `
+    ${row('🔊 Sound', `<button class="px-btn ${save.muted ? '' : 'btn-sage'}" onclick="settingsAct('mute')">${save.muted ? 'OFF' : 'ON'}</button>`)}
+    ${row('🔞 18+ mode', `<button class="px-btn ${adult ? 'btn-berry' : ''}" onclick="settingsAct('adult')">${adult ? 'ON' : 'OFF'}</button>`)}
+    ${row('☁️ Cloud save', `<button class="px-btn btn-frost" onclick="settingsAct('cloud')">OPEN</button>`)}
+    ${onScreen('titleScreen') ? row('🎬 Intro', `<button class="px-btn" onclick="settingsAct('intro')">REPLAY</button>`) : ''}
+    ${onScreen('lobbyScreen') ? row('📖 Village guide', `<button class="px-btn" onclick="settingsAct('guide')">REPLAY</button>`) : ''}
+    <div class="set-ver">PATCH ${PATCH}</div>`;
+}
+
+function manualHtml(): string {
+  return MANUAL.map(
+    s => `<details class="man-sec"><summary>${s.title}</summary><ul>${s.lines.map(l => `<li>${l}</li>`).join('')}</ul></details>`
+  ).join('');
+}
+
+function render(): void {
+  const body = document.getElementById('settingsBody');
+  if (!body) return;
+  document.querySelectorAll('#settingsModal .set-tab').forEach(b => b.classList.toggle('btn-gold', (b as HTMLElement).dataset.tab === tab));
+  body.innerHTML = tab === 'settings' ? settingsHtml() : manualHtml();
+  hydrateAllIcons();
+}
+
+export function openSettings(which: Tab = 'settings'): void {
+  SFX.click();
+  tab = which;
+  render();
+  document.getElementById('settingsModal')?.classList.add('open');
+}
+export function closeSettings(): void {
+  SFX.click();
+  document.getElementById('settingsModal')?.classList.remove('open');
+}
+export function setSettingsTab(t: Tab): void {
+  SFX.click();
+  tab = t;
+  render();
+}
+export function settingsAct(what: string): void {
+  if (what === 'mute') toggleMute();
+  else if (what === 'adult') toggleAdultMode();
+  else if (what === 'cloud') {
+    document.getElementById('settingsModal')?.classList.remove('open');
+    openCloudModal();
+    return;
+  } else if (what === 'intro') {
+    document.getElementById('settingsModal')?.classList.remove('open');
+    replayIntro();
+    return;
+  } else if (what === 'guide') {
+    document.getElementById('settingsModal')?.classList.remove('open');
+    startGuidedTutorial('camp', true);
+    return;
+  }
+  render();
+}

@@ -65,7 +65,7 @@ export function selectAdultModeGate(enabled: boolean): void {
   setAdultMode(enabled);
   updateAdultModeButtons();
   document.getElementById('ageGateModal')?.classList.remove('open');
-  showToast(enabled ? '🔞 18+ mode ON (changeable any time on the title screen/camp)' : '🛡️ Normal mode (18+ cut-ins OFF)');
+  showToast(enabled ? '🔞 18+ mode ON (change it any time in ⚙️ Settings)' : '🛡️ Normal mode (18+ cut-ins OFF)');
 }
 
 export function updateSoundIcons(): void {

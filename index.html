@@ -40,20 +40,7 @@
           <canvas class="px ic-12-1x" data-icon="sparkles" width="12" height="12"></canvas>
           <span>NEW GAME</span>
         </button>
-        <div class="title-util-row">
-          <button id="titleSoundBtn" class="px-btn" style="font-size:14.3px; padding:7px 6px;" onclick="toggleMute()">
-            <canvas id="titleSoundIco" class="px ic-12-1x" data-icon="sound_on" width="12" height="12"></canvas>
-            <span id="titleSoundTxt">SOUND: ON</span>
-          </button>
-          <button class="px-btn btn-frost" style="font-size:14.3px; padding:7px 6px;" onclick="replayIntro()">
-            <canvas class="px ic-12-1x" data-icon="replay" width="12" height="12"></canvas>
-            <span>REPLAY INTRO</span>
-          </button>
-        </div>
-        <button class="px-btn btn-frost" style="font-size:14.3px; padding:6px 8px;" onclick="openCloudModal()">☁️ CLOUD SAVE (RECOVERY CODE)</button>
-        <button id="titleAdultBtn" class="px-btn" style="font-size:14.3px; padding:6px 8px;" onclick="toggleAdultMode()">
-          🛡️ 18+ MODE: OFF (SAFE)
-        </button>
+        <button class="px-btn btn-frost" style="font-size:14.3px; padding:7px 8px;" onclick="openSettings()">⚙️ SETTINGS &amp; MANUAL</button>
       </div>
     </section>
 
@@ -192,11 +179,7 @@
         <div class="lb-btn-row">
           <button class="px-btn btn-berry" style="padding:4px 7px; font-size:13px;" onclick="openPvpArena()" title="PvP Arena & Hall of Fame">⚔️<span class="lb-pvp-txt"> PvP</span></button>
           <button class="px-btn" style="padding:4px 6px; font-size:12.3px;" onclick="openBag()" title="Bag">🎒</button>
-          <button id="lobbyAdultBtn" class="px-btn" style="padding:4px 6px; font-size:12.3px;" onclick="toggleAdultMode()" title="Toggle 18+ mode (Armor-Break cut-ins)">SFW</button>
-          <button class="px-btn" style="padding:4px 6px; font-size:13px;" onclick="startGuidedTutorial('camp', true)" title="Story & how to play camp">?</button>
-          <button class="px-btn" style="padding:5px;" onclick="toggleMute()">
-            <canvas id="lobbySoundIco" class="px ic-12-1x" data-icon="sound_on" width="12" height="12"></canvas>
-          </button>
+          <button class="px-btn" style="padding:4px 6px; font-size:13px;" onclick="openSettings()" title="Settings &amp; manual">⚙️</button>
         </div>
       </div>
 
@@ -591,6 +574,20 @@
         <div id="exploreModalTitle" style="font-size:19px; font-weight:700; color:var(--sage-d);"></div>
         <div id="exploreModalBody" class="px-inset" style="padding:9px 10px; font-size:15.5px; line-height:1.45; text-align:left;"></div>
         <div id="exploreModalBtns" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS & MANUAL (PATCH 67) -->
+    <div id="settingsModal" class="modal-bg" style="z-index:58;" onclick="if(event.target===this) closeSettings()">
+      <div class="px-panel modal-box" style="max-width:360px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <div style="display:flex; gap:4px;">
+            <button class="px-btn set-tab" data-tab="settings" style="font-size:14px; padding:4px 8px;" onclick="setSettingsTab('settings')">⚙️ SETTINGS</button>
+            <button class="px-btn set-tab" data-tab="manual" style="font-size:14px; padding:4px 8px;" onclick="setSettingsTab('manual')">📖 MANUAL</button>
+          </div>
+          <button class="px-btn" style="font-size:15px; padding:3px 7px;" onclick="closeSettings()">✕</button>
+        </div>
+        <div id="settingsBody" class="settings-body"></div>
       </div>
     </div>
 
