@@ -9,6 +9,7 @@
  * Pixel squares only, no outlines, eased motion (see .claude/skills/pixel-game-juice).
  */
 import { SFX } from '../audio/sfx';
+import { sharedImage } from '../graphics/assetLoader';
 import { getUnitById, getUnitColorGroup } from '../data/units';
 import {
   applyGravity,
@@ -61,9 +62,7 @@ export function resetUltBoard(): void {
 // User art, 4 x 32px frames each. ice_block: sprout, frame, full ice cube, shards.
 // snowflake: small, medium, big, sparkle dust.
 function sheet(name: string): HTMLImageElement {
-  const im = new Image();
-  im.src = `${import.meta.env.BASE_URL}assets/vfx/${name}.png`;
-  return im;
+  return sharedImage(`${import.meta.env.BASE_URL}assets/vfx/${name}.png`);
 }
 const iceBlockImg = sheet('ice_block');
 const flakeImg = sheet('snowflake');

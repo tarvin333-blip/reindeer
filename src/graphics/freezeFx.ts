@@ -1,3 +1,4 @@
+import { sharedImage } from './assetLoader';
 // Deep Freeze crystal (user art, public/assets/vfx/ice_freeze.png: 4 x 32px frames =
 // sprout, spikes, full crystal, shatter). The frozen boss is drawn as a dark-ice silhouette
 // (bossAndUnitRenderer isFrozen) and the crystal sits IN FRONT of it, semi-transparent,
@@ -6,8 +7,7 @@ import { SFX } from '../audio/sfx';
 import { bodyBox } from './bodyAnchor';
 import { freezeParticles } from './particleRecipes';
 
-const img = new Image();
-img.src = `${import.meta.env.BASE_URL}assets/vfx/ice_freeze.png`;
+const img = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/ice_freeze.png`);
 
 const SCALE = 2;
 const FORM_MS = 90;      // per sprout frame

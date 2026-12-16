@@ -19,7 +19,7 @@ export interface HeroRenderOptions {
 
 export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderOptions = {}): void {
   if (!canvasEl) return;
-  const c = canvasEl.getContext('2d');
+  const c = canvasEl.getContext('2d', { willReadFrequently: true });
   if (!c) return;
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, 24, 24);

@@ -30,29 +30,55 @@ export function getLoadedSprite(path: string): HTMLImageElement | null {
   return null;
 }
 
+/** Elements created by sharedImage(): the SAME element is decoded by preloadSprite, so the first
+ *  draw in a fight never stalls on a decode (lag fix, PATCH 46). */
+const sharedEls = new Map<string, HTMLImageElement>();
+
+/** One shared <img> per path for code that draws sheets directly (VFX, hero sprites). */
+export function sharedImage(path: string): HTMLImageElement {
+  const done = imageCache.get(path);
+  if (done) return done;
+  let img = sharedEls.get(path);
+  if (!img) {
+    img = new Image();
+    sharedEls.set(path, img);
+    img.src = path;
+  }
+  return img;
+}
+
 export function preloadSprite(path: string): Promise<HTMLImageElement | null> {
   if (imageCache.has(path)) {
     return Promise.resolve(imageCache.get(path) ?? null);
   }
   return new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
+    let img = sharedEls.get(path);
+    const fresh = !img;
+    if (!img) {
+      img = new Image();
+      sharedEls.set(path, img);
+    }
+    const el = img;
+    const ok = (): void => {
       const done = (): void => {
-        imageCache.set(path, img);
-        resolve(img);
+        imageCache.set(path, el);
+        resolve(el);
       };
-      if (typeof img.decode === 'function') {
-        img.decode().then(done, done);
-      } else {
-        done();
-      }
+      if (typeof el.decode === 'function') el.decode().then(done, done);
+      else done();
     };
-    img.onerror = () => {
-      imageCache.set(path, null);
-      resolve(null);
-    };
-    img.src = path;
+    if (el.complete && el.naturalWidth) { ok(); return; }
+    el.addEventListener('load', ok, { once: true });
+    el.addEventListener('error', () => { imageCache.set(path, null); resolve(null); }, { once: true });
+    if (fresh) el.src = path;
   });
+}
+
+/** Every effect / sprite sheet drawn straight from code during a fight: decoded on the loading screen. */
+export function battleSheetPaths(): string[] {
+  const b = import.meta.env.BASE_URL;
+  return ['ice_spike', 'ice_freeze', 'ward_ring', 'ice_bolt', 'ice_block', 'snowflake', 'blizzard', 'glacier_spikes']
+    .map(n => `${b}assets/vfx/${n}.png`);
 }
 
 export function getUnitAssetPath(unitId: string): string {

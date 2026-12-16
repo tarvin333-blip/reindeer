@@ -1,3 +1,4 @@
+import { rectOf } from '../graphics/bodyAnchor';
 import { resetUltBoard } from './ultBoard';
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
@@ -7,7 +8,7 @@ import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { SKILLS, skillLevel } from '../data/skills';
 import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { getUnitById, getUnitColorGroup, getUnitPower } from '../data/units';
-import { BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
+import { battleSheetPaths, BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -356,7 +357,7 @@ function updateSidePanels(): void {
   const R = document.getElementById('sideR');
   const cv = document.getElementById('gameCanvas');
   if (!L || !R || !cv) return;
-  const rect = cv.getBoundingClientRect();
+  const rect = rectOf(cv);
   const w = Math.floor((phys.gridX / Math.max(1, phys.cw)) * rect.width) - 5;
   if (w !== sideW) {
     sideW = w;
@@ -394,6 +395,27 @@ function updateSidePanels(): void {
   R.innerHTML = right.join('');
 }
 
+/** Write DOM text/HTML only when it changed: the HUD runs every frame, and needless writes
+ *  re-ran style/layout + the pixel-icon MutationObserver every frame (lag fix, PATCH 46). */
+const domCache = new WeakMap<Element, string>();
+function setText(el: Element | null | undefined, v: string): void {
+  if (!el) return;
+  const k = 't' + v;
+  if (domCache.get(el) === k) return;
+  domCache.set(el, k);
+  el.textContent = v;
+}
+function setHtml(el: Element | null | undefined, v: string): void {
+  if (!el) return;
+  const k = 'h' + v;
+  if (domCache.get(el) === k) return;
+  domCache.set(el, k);
+  el.innerHTML = v;
+}
+function setStyle(el: HTMLElement | null | undefined, prop: 'width' | 'filter' | 'backgroundColor' | 'color', v: string): void {
+  if (el && el.style[prop] !== v) el.style[prop] = v;
+}
+
 function updateAtbBarsOnly(): void {
   updateSkillChips();
   updateSidePanels();
@@ -408,26 +430,26 @@ function updateAtbBarsOnly(): void {
   const bossDanger = bPct >= 75 && battle.bossFreezeTimer <= 0;
 
   if (pFill && atbLbl) {
-    pFill.style.width = `${pPct}%`;
+    setStyle(pFill, 'width', `${pPct}%`);
     const cls = CLASSES[save.classId];
     const isNear = pPct >= 75;
     pFill.classList.toggle('atb-ready-wait', false);
     pFill.classList.toggle('atb-near-p', isNear);
     const status = battle.playerHasteTimer > 0 ? ' ⚡HASTE' : battle.playerSlowTimer > 0 ? ' ❄️SLOW' : '';
-    atbLbl.textContent = `STRIKE ${Math.min(cls.atkNeed, Math.floor(battle.atkCharge))}/${cls.atkNeed} ${COLOR_GROUP_LABEL[cls.atkColor]}${status}`;
-    atbLbl.style.color = isNear ? 'var(--gold-d)' : '#b57424';
+    setText(atbLbl, `STRIKE ${Math.min(cls.atkNeed, Math.floor(battle.atkCharge))}/${cls.atkNeed} ${COLOR_GROUP_LABEL[cls.atkColor]}${status}`);
+    setStyle(atbLbl, 'color', isNear ? 'var(--gold-d)' : '#b57424');
   }
 
   if (bFill) {
-    bFill.style.width = `${bPct}%`;
+    setStyle(bFill, 'width', `${bPct}%`);
     bFill.classList.toggle('atb-danger-b', bossDanger);
     if (!bossDanger) {
       const glow = 0.92 + (bPct / 100) * 0.26;
-      bFill.style.filter = `brightness(${glow.toFixed(2)})`;
-      bFill.style.backgroundColor = battle.bossFreezeTimer > 0 ? '#83a8c2' : battle.bossHp / battle.bossMaxHp < 0.35 ? '#b83d49' : '#cf7278';
+      setStyle(bFill, 'filter', `brightness(${glow.toFixed(2)})`);
+      setStyle(bFill, 'backgroundColor', battle.bossFreezeTimer > 0 ? '#83a8c2' : battle.bossHp / battle.bossMaxHp < 0.35 ? '#b83d49' : '#cf7278');
     } else {
-      bFill.style.filter = '';
-      bFill.style.backgroundColor = '';
+      setStyle(bFill, 'filter', '');
+      setStyle(bFill, 'backgroundColor', '');
     }
   }
   bBossIntent?.classList.toggle('intent-danger', bossDanger);
@@ -460,12 +482,12 @@ export function updateBattleHUD(): void {
   const bPlayerAbPips = document.getElementById('bPlayerAbPips');
   const bPlayerShield = document.getElementById('bPlayerShield');
 
-  if (bPlayerName) bPlayerName.textContent = save.name;
-  if (bPlayerHpTxt) bPlayerHpTxt.textContent = `${battle.playerHp}/${battle.playerMaxHp}`;
+  if (bPlayerName) setText(bPlayerName, save.name);
+  if (bPlayerHpTxt) setText(bPlayerHpTxt, `${battle.playerHp}/${battle.playerMaxHp}`);
   const pFilled = Math.ceil((battle.playerHp / battle.playerMaxHp) * 10);
-  if (bPlayerHpSegs) bPlayerHpSegs.innerHTML = Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < pFilled ? 'on-p' : ''}"></div>`).join('');
-  if (bPlayerAbPips) bPlayerAbPips.innerHTML = [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.playerStage ? 'broken' : ''}"></div>`).join('');
-  if (bPlayerShield) bPlayerShield.textContent = battle.playerShield > 0 ? `DEF +${battle.playerShield}` : '';
+  if (bPlayerHpSegs) setHtml(bPlayerHpSegs, Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < pFilled ? 'on-p' : ''}"></div>`).join(''));
+  if (bPlayerAbPips) setHtml(bPlayerAbPips, [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.playerStage ? 'broken' : ''}"></div>`).join(''));
+  if (bPlayerShield) setText(bPlayerShield, battle.playerShield > 0 ? `DEF +${battle.playerShield}` : '');
 
   const bBossName = document.getElementById('bBossName');
   const bBossHpTxt = document.getElementById('bBossHpTxt');
@@ -473,15 +495,15 @@ export function updateBattleHUD(): void {
   const bBossAbPips = document.getElementById('bBossAbPips');
   const bBossIntent = document.getElementById('bBossIntent');
 
-  if (bBossName) bBossName.textContent = sObj.boss;
-  if (bBossHpTxt) bBossHpTxt.textContent = `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`;
+  if (bBossName) setText(bBossName, sObj.boss);
+  if (bBossHpTxt) setText(bBossHpTxt, `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`);
   const bFilled = Math.ceil((battle.bossHp / battle.bossMaxHp) * 10);
-  if (bBossHpSegs) bBossHpSegs.innerHTML = Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < bFilled ? 'on-b' : ''}"></div>`).join('');
-  if (bBossAbPips) bBossAbPips.innerHTML = [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.bossStage ? 'broken' : ''}"></div>`).join('');
+  if (bBossHpSegs) setHtml(bBossHpSegs, Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < bFilled ? 'on-b' : ''}"></div>`).join(''));
+  if (bBossAbPips) setHtml(bBossAbPips, [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.bossStage ? 'broken' : ''}"></div>`).join(''));
   if (bBossIntent) {
     const badge = formatBossIntentBadge();
-    bBossIntent.textContent = badge.text;
-    bBossIntent.style.color = badge.color;
+    setText(bBossIntent, badge.text);
+    setStyle(bBossIntent, 'color', badge.color);
   }
 
   drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
@@ -518,10 +540,10 @@ export function updateBattleHUD(): void {
   const bTurnShield = document.getElementById('bTurnShield');
   const bTurnCombo = document.getElementById('bTurnCombo');
 
-  if (bTurnDmg) bTurnDmg.textContent = String(Math.round(battle.turnDmg * m));
-  if (bTurnHeal) bTurnHeal.textContent = String(battle.turnHeal);
-  if (bTurnShield) bTurnShield.textContent = String(battle.turnShield);
-  if (bTurnCombo) bTurnCombo.textContent = `x${m.toFixed(1)}`;
+  if (bTurnDmg) setText(bTurnDmg, String(Math.round(battle.turnDmg * m)));
+  if (bTurnHeal) setText(bTurnHeal, String(battle.turnHeal));
+  if (bTurnShield) setText(bTurnShield, String(battle.turnShield));
+  if (bTurnCombo) setText(bTurnCombo, `x${m.toFixed(1)}`);
 
   const g = Math.round(battle.skillGauge);
   const bSkillName = document.getElementById('bSkillName');
@@ -530,10 +552,10 @@ export function updateBattleHUD(): void {
   const bSkillDesc = document.getElementById('bSkillDesc');
   const skBtn = document.getElementById('btnClassSkill') as HTMLButtonElement | null;
 
-  if (bSkillName) bSkillName.textContent = `⚡ ${cls.activeName}`;
-  if (bSkillPct) bSkillPct.textContent = `${g}%`;
-  if (bSkillFill) bSkillFill.style.width = `${g}%`;
-  if (bSkillDesc) bSkillDesc.textContent = cls.activeDesc;
+  if (bSkillName) setText(bSkillName, `⚡ ${cls.activeName}`);
+  if (bSkillPct) setText(bSkillPct, `${g}%`);
+  if (bSkillFill) setStyle(bSkillFill, 'width', `${g}%`);
+  if (bSkillDesc) setText(bSkillDesc, cls.activeDesc);
   if (skBtn) {
     skBtn.disabled = g < 100 || battle.phase !== 'PUZZLE';
     skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;
@@ -605,7 +627,8 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     `${base}assets/npcs/cabin.png`,
     getCutInAssetPath(cls, 0, false),
     getCutInAssetPath(cls, 0, true),
-    ...spriteFxPaths()
+    ...spriteFxPaths(),
+    ...battleSheetPaths()
   ];
   const heroSheet = heroSpritePath(cls);
   if (heroSheet) imgs.push(heroSheet);

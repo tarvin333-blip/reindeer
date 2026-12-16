@@ -75,6 +75,15 @@ Check each new effect against the checklist at the end before showing it.
 - Skill systems: tree with 2 branches per class, nodes unlock in order (req skill + level),
   ★ capstone at the bottom; ultimates upgrade with a rare boss drop.
 
+## 6c. Smooth play (user rule: a slow loading screen is fine, lag during play is not)
+- Preload AND decode every image an effect will draw (same element that gets drawn), and draw
+  each once off-screen during loading (GPU upload). Audio decoded up front too.
+- Never per frame: getImageData on a GPU canvas, getBoundingClientRect after DOM writes,
+  innerHTML/textContent writes of unchanged values, animated CSS `filter` (drop-shadow) on
+  something that redraws. Cache, compare-before-write, draw glows/rims inside the canvas.
+- Redraw sprite canvases only when the frame actually changes.
+- Profile with CPU throttling (CDP `Emulation.setCPUThrottlingRate` 4-6) and count >50 ms frames.
+
 ## 7. Workflow
 - Don't make the user check effects one by one: render deterministic frames (fake clock) and
   send ONE contact sheet; capture real in-game screenshots for placement checks.

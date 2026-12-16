@@ -1,3 +1,4 @@
+import { battleSheetPaths, sharedImage } from './assetLoader';
 /**
  * Crisp Full-Stage Pixel-Art Combat & Ultimate Skill VFX
  * Rendered on #stageVfxCanvas (240x120 integer pixel grid, imageSmoothingEnabled = false)
@@ -51,8 +52,7 @@ import { heroCastState } from './heroSprites';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
 // Hand-made 4-frame ice spike (user art, 32x32 frames): sprout, rise, full burst, shatter.
-const iceSpikeImg = new Image();
-iceSpikeImg.src = `${import.meta.env.BASE_URL}assets/vfx/ice_spike.png`;
+const iceSpikeImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/ice_spike.png`);
 function iceSpike(cx: CanvasRenderingContext2D, x: number, groundY: number, p: number, scale = 1): void {
   if (p <= 0 || p >= 1 || !iceSpikeImg.complete || !iceSpikeImg.naturalWidth) return;
   const f = p < 0.09 ? 0 : p < 0.18 ? 1 : p < 0.62 ? 2 : 3;
@@ -64,10 +64,8 @@ function iceSpike(cx: CanvasRenderingContext2D, x: number, groundY: number, p: n
 }
 // Blizzard (user art, 4 x 32px: cloud with drips, falling hail, hail splash, ice residue) and
 // Glacier Armor spikes (4 x 32px: sprout, rise, twin spikes, shatter).
-const blizzImg = new Image();
-blizzImg.src = `${import.meta.env.BASE_URL}assets/vfx/blizzard.png`;
-const gSpikeImg = new Image();
-gSpikeImg.src = `${import.meta.env.BASE_URL}assets/vfx/glacier_spikes.png`;
+const blizzImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/blizzard.png`);
+const gSpikeImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/glacier_spikes.png`);
 function sheetFrame(cx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, x: number, bottomY: number, scale: number, alpha = 1): void {
   if (!im.complete || !im.naturalWidth || alpha <= 0) return;
   const s = 32 * scale;
@@ -102,12 +100,11 @@ function blizzard(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: number
 }
 // Sparkling ice crystal on the staff tip while the hero casts (user snowflake sheet:
 // small -> medium as the staff rises, big flash on the release frame, dust on the recover).
-const tipFlakeImg = new Image();
-tipFlakeImg.src = `${import.meta.env.BASE_URL}assets/vfx/snowflake.png`;
+const tipFlakeImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/snowflake.png`);
 function staffCrystal(cx: CanvasRenderingContext2D, now: number): void {
   const st = heroCastState();
   if (!st || !tipFlakeImg.complete || !tipFlakeImg.naturalWidth) return;
-  const lr = cx.canvas.getBoundingClientRect();
+  const lr = rectOf(cx.canvas);
   if (!lr.width || !lr.height) return;
   const x = ((st.x - lr.left) * cx.canvas.width) / lr.width;
   const y = ((st.y - lr.top) * cx.canvas.height) / lr.height;
@@ -133,8 +130,7 @@ function glacierSpikes(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: n
 }
 // Ward ring (user art, 4 x 32px: gather, arcs, full ring, scatter), centred on the body and
 // scaled to cover nearly all of it.
-const wardImg = new Image();
-wardImg.src = `${import.meta.env.BASE_URL}assets/vfx/ward_ring.png`;
+const wardImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/ward_ring.png`);
 const WARD_CX = 15.5, WARD_CY = 18, WARD_D = 27; // ring centre + diameter inside its 32px frame
 function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number): boolean {
   if (!body || !wardImg.complete || !wardImg.naturalWidth) return false;
@@ -147,13 +143,12 @@ function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number)
   cx.restore();
   return true;
 }
-import { bodyBox, type BodyBox } from './bodyAnchor';
+import { bodyBox, rectOf, type BodyBox } from './bodyAnchor';
 import { ultLevel } from '../data/skills';
 
 // Ice ball (user art, 4 x 32px: swirl charge, ball, flying ball with trail, shatter).
 // Timeline (spawned at the wind-up): charge 0-0.36 at the staff tip, flight 0.36-0.53, shatter after.
-const boltImg = new Image();
-boltImg.src = `${import.meta.env.BASE_URL}assets/vfx/ice_bolt.png`;
+const boltImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/ice_bolt.png`);
 export const ICE_BOLT_HIT = 0.53;
 function iceBolt(cx: CanvasRenderingContext2D, p: number): void {
   if (!boltImg.complete || !boltImg.naturalWidth) return;
@@ -195,6 +190,17 @@ function getStageCtx(): CanvasRenderingContext2D | null {
 export function warmUpStageVfx(): void {
   const cx = getStageCtx();
   if (!cx) return;
+  // Draw every effect sheet once (invisible) so the GPU texture upload happens behind the
+  // loading screen instead of on the frame where the effect first appears.
+  cx.save();
+  cx.globalAlpha = 0.01;
+  for (const p of battleSheetPaths()) {
+    const im = sharedImage(p);
+    if (im.complete && im.naturalWidth) cx.drawImage(im, 0, 0, 1, 1);
+  }
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  if (hero && hero.width) cx.drawImage(hero, 0, 0, 1, 1);
+  cx.restore();
   cx.clearRect(0, 0, W, H);
 }
 

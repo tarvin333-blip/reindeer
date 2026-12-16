@@ -1,3 +1,5 @@
+import { rectOf } from './bodyAnchor';
+import { sharedImage } from './assetLoader';
 // Full pixel-art battle sprites for hero classes (64x64 frames, facing RIGHT).
 // Classes without a set keep the procedural 24px hero from heroRenderer.ts.
 import { drawHero24, type HeroRenderOptions } from './heroRenderer';
@@ -48,8 +50,7 @@ const cache = new Map<string, HTMLImageElement>();
 function sheetImg(file: string): HTMLImageElement | null {
   let img = cache.get(file);
   if (!img) {
-    img = new Image();
-    img.src = `${import.meta.env.BASE_URL}${file}`;
+    img = sharedImage(`${import.meta.env.BASE_URL}${file}`);
     cache.set(file, img);
   }
   return img.complete && img.naturalWidth ? img : null;
@@ -82,7 +83,7 @@ export function heroCastState(): { k: number; frame: number; x: number; y: numbe
   const tip = set.castTip[frame];
   const cv = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
   if (!tip || !cv) return null;
-  const r = cv.getBoundingClientRect();
+  const r = rectOf(cv);
   return { k: t / len, frame, x: r.left + (tip[0] / set.frame) * r.width, y: r.top + (tip[1] / set.frame) * r.height };
 }
 
@@ -98,10 +99,11 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
     return;
   }
   const F = set.frame;
-  if (canvasEl.width !== F) { canvasEl.width = F; canvasEl.height = F; canvasEl.classList.add('hero-sprite'); }
-  const c = canvasEl.getContext('2d');
+  if (canvasEl.width !== F) { canvasEl.width = F; canvasEl.height = F; canvasEl.classList.add('hero-sprite'); delete canvasEl.dataset.heroKey; }
+  const c = canvasEl.getContext('2d', { willReadFrequently: true });
   if (!c) return;
   const now = performance.now();
+  const shielded = !!canvasEl.closest('.shielded');
   const hurt = !!canvasEl.closest('.recoil-p');
   const windup = !!canvasEl.closest('.windup-p, .windup-p-heavy');
   if (opts.swing) { if (!poseT.swing) poseT.swing = now; } else poseT.swing = 0;
@@ -112,12 +114,37 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
     : set.cast && now - poseT.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, poseT.cast, set.castMs || 90)
     : windup && set.windup !== undefined ? set.windup
     : set.idle[Math.floor(now / set.idleMs) % set.idle.length];
+  // Shield aura drawn IN the canvas (a CSS filter re-rendered every frame lagged phones):
+  // a 1px light-blue rim around the silhouette that pulses in 4 steps.
+  const pulse = shielded ? Math.floor(((Math.sin(now / 220) + 1) / 2) * 3.99) : -1;
+  // Only repaint when something visible changed (frame / flip / rim step), not every frame.
+  const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${pulse}`;
+  if (canvasEl.dataset.heroKey === key) return;
+  canvasEl.dataset.heroKey = key;
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, F, F);
   c.save();
   if (opts.flipX) { c.translate(F, 0); c.scale(-1, 1); }
+  if (pulse >= 0) {
+    const t = rimCanvas(F);
+    const tc = t.getContext('2d')!;
+    tc.clearRect(0, 0, F, F);
+    tc.globalCompositeOperation = 'source-over';
+    tc.drawImage(img, frame * F, 0, F, F, 0, 0, F, F);
+    tc.globalCompositeOperation = 'source-in';
+    tc.fillStyle = ['rgba(111,208,255,0.55)', 'rgba(140,220,255,0.7)', 'rgba(170,230,255,0.85)', 'rgba(205,242,255,1)'][pulse];
+    tc.fillRect(0, 0, F, F);
+    c.drawImage(t, 1, 0); c.drawImage(t, -1, 0); c.drawImage(t, 0, 1); c.drawImage(t, 0, -1);
+  }
   c.drawImage(img, frame * F, 0, F, F, 0, 0, F, F);
   c.restore();
+}
+
+let rimCv: HTMLCanvasElement | null = null;
+function rimCanvas(F: number): HTMLCanvasElement {
+  if (!rimCv) rimCv = document.createElement('canvas');
+  if (rimCv.width !== F) { rimCv.width = F; rimCv.height = F; }
+  return rimCv;
 }
 
 // Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.
@@ -129,8 +156,7 @@ function mapSheet(classId: string): HTMLImageElement | null {
   if (!file) return null;
   let img = mapCache.get(classId);
   if (!img) {
-    img = new Image();
-    img.src = `${import.meta.env.BASE_URL}${file}`;
+    img = sharedImage(`${import.meta.env.BASE_URL}${file}`);
     mapCache.set(classId, img);
   }
   return img.complete && img.naturalWidth ? img : null;
