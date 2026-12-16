@@ -547,12 +547,19 @@ export function startExploration(fresh: boolean, zoneArg?: number): void {
       '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
       '• 📦 chests, <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
+      '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
       '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
       '• HP carries over between fights. If you fall you lose some XP — never your coins, loot or gear.'
     ].join('<br>'), [{ label: 'LET\'S GO!', cls: 'btn-sage' }]);
   }
 }
 
+/** Pause / resume the Wilds (monsters stop chasing) while a UI like the bag is open. */
+export function setExplorePaused(p: boolean): void {
+  if (!ex) return;
+  if (document.getElementById('exploreModal')?.classList.contains('open')) return; // its own modal owns the pause
+  ex.paused = p;
+}
 export function hasExpedition(): boolean { return !!save.expedition; }
 export function expeditionZone(): number { return save.expedition?.zone || getExplorationZone(); }
 

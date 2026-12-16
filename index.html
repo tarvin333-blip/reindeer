@@ -189,6 +189,7 @@
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="lbCoins">180</span></span>
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="gem" width="12" height="12"></canvas><span id="lbGems">3</span></span>
           <button class="px-btn btn-berry" style="padding:4px 7px; font-size:13px;" onclick="openPvpArena()" title="PvP Arena & Hall of Fame">⚔️ PvP</button>
+          <button class="px-btn" style="padding:4px 6px; font-size:12.3px;" onclick="openBag()" title="Bag">🎒</button>
           <button id="lobbyAdultBtn" class="px-btn" style="padding:4px 6px; font-size:12.3px;" onclick="toggleAdultMode()" title="Toggle 18+ mode (Armor-Break cut-ins)">SFW</button>
           <button class="px-btn" style="padding:4px 6px; font-size:13px;" onclick="startGuidedTutorial('camp', true)" title="Story & how to play camp">?</button>
           <button class="px-btn" style="padding:5px;" onclick="toggleMute()">
@@ -298,7 +299,7 @@
         </div>
         <div style="display:flex; align-items:center; gap:4px;">
           <span class="res-chip" style="min-width:74px; position:relative;">❤️ <span id="exHp">0/0</span></span>
-          <span class="res-chip">🎒 <span id="exLoot">0</span></span>
+          <button class="res-chip" style="cursor:pointer; border:none; font:inherit;" onclick="openBag()" title="Open your bag">🎒 <span id="exLoot">0</span></button>
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="exCoins">0</span></span>
         </div>
       </div>
@@ -568,6 +569,17 @@
           <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="closeVisitorModal()">✕ CLOSE</button>
         </div>
         <div id="visitorModalBody" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+
+    <!-- BAG (src/ui/bagModal.ts) -->
+    <div id="bagModal" class="modal-bg" style="z-index:46;" onclick="if(event.target===this) closeBag()">
+      <div class="px-panel modal-box" style="max-width:344px; max-height:86vh; overflow:auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:17px; font-weight:700; color:var(--sage-d);">🎒 BAG</span>
+          <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="closeBag()">✕ CLOSE</button>
+        </div>
+        <div id="bagModalBody" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
     </div>
 

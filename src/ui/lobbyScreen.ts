@@ -12,6 +12,7 @@ import {
 } from '../data/campFacilities';
 import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
 import { LOOT_BY_ID } from '../data/exploreData';
+import { BAG_STACK } from './bagModal';
 import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, describeNormalAttack } from '../data/racesAndClasses';
 import {
@@ -472,8 +473,9 @@ export function buyShopItem(itemId: string): void {
     showToast(`Upgrade the Shop to LV.${item.minShopLv} first!`);
     return;
   }
-  if (item.type === 'buff' && save.activeBuffs.includes(item.id)) {
-    showToast('You already have this buff ready!');
+  const inBag = (save.bag || {})[item.id] || 0;
+  if ((item.type === 'buff' || item.type === 'heal') && inBag >= BAG_STACK) {
+    showToast(`Your bag holds at most ${BAG_STACK} of this item`);
     return;
   }
   const finalCost = Math.round(item.costCoins * getShopDiscountMult(shopLv));
@@ -489,8 +491,9 @@ export function buyShopItem(itemId: string): void {
     save.gems += 3;
     showToast('Opened the Snow Gem Chest: +3 gems!');
   } else {
-    save.activeBuffs.push(item.id);
-    showToast(`Bought ${item.name} — ready for the next stage!`);
+    if (!save.bag) save.bag = {};
+    save.bag[item.id] = inBag + 1;
+    showToast(`${item.name} added to your bag 🎒 (open the bag to use it)`);
   }
   SFX.craft();
   persistSave();
@@ -1291,6 +1294,8 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
 }
 
 function renderShopContent(container: HTMLElement, shopLv: number): void {
+  const bagCount = (id: string) => (save.bag || {})[id] || 0;
+  const iconOf = (t: string) => (t === 'gem' || t === 'gem3' ? 'gem' : 'potion');
   const activeNames = save.activeBuffs
     .map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name)
     .filter(Boolean);
@@ -1318,20 +1323,22 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   container.innerHTML = `
     ${lootHtml}
     <div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px;">
-      <b>Buffs ready for the next stage:</b> ${activeNames.length ? activeNames.join(' • ') : 'None yet (buy below)'}
+      <b>🎒 Bought items go to your BAG</b> (top bar / 🎒 in the Wilds). Use a buff from the bag and it fires at the start of your next fight.
+      <div><b>Active for the next fight:</b> ${activeNames.length ? activeNames.join(' • ') : 'none'}</div>
       ${discPct > 0 ? `<div style="color:var(--sage-d); font-weight:700; margin-top:2px;">🏷️ Shop LV.${shopLv} discount: ${discPct}% off everything${shopLv >= 8 ? ' + free +30 DEF shield!' : ''}</div>` : ''}
     </div>
-    ${gridHtml('shop', SHOP_CONSUMABLES.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: i.type === 'buff' ? 'potion' : 'gem', badge: i.type === 'buff' && save.activeBuffs.includes(i.id) ? '✓' : undefined })), pickSel('shop', SHOP_CONSUMABLES).id)}
+    ${gridHtml('shop', SHOP_CONSUMABLES.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: iconOf(i.type), badge: bagCount(i.id) ? `x${bagCount(i.id)}` : undefined })), pickSel('shop', SHOP_CONSUMABLES).id)}
     <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
       ${[pickSel('shop', SHOP_CONSUMABLES)].map(item => {
         const locked = shopLv < item.minShopLv;
-        const alreadyQueued = item.type === 'buff' && save.activeBuffs.includes(item.id);
+        const owned = bagCount(item.id);
+        const alreadyQueued = (item.type === 'buff' || item.type === 'heal') && owned >= BAG_STACK;
         const finalCost = Math.round(item.costCoins * discMult);
         const canBuy = !locked && !alreadyQueued && save.coins >= finalCost;
         if (locked) {
           return `<div class="list-card mystery-card">
             <div class="px-surface mystery-icon-frame" style="padding:4px;">
-              <canvas class="px ic-12-2x mystery-silhouette" data-icon="${item.type === 'buff' ? 'potion' : 'gem'}" width="12" height="12"></canvas>
+              <canvas class="px ic-12-2x mystery-silhouette" data-icon="${iconOf(item.type)}" width="12" height="12"></canvas>
               <span class="mystery-q-badge">?</span>
             </div>
             <div style="flex:1; min-width:0;">
@@ -1344,15 +1351,15 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
         }
         return `<div class="list-card">
           <div class="px-surface" style="padding:4px; background-color:var(--stage-slate);">
-            <canvas class="px ic-12-2x" data-icon="${item.type === 'buff' ? 'potion' : 'gem'}" width="12" height="12"></canvas>
+            <canvas class="px ic-12-2x" data-icon="${iconOf(item.type)}" width="12" height="12"></canvas>
           </div>
           <div style="flex:1; min-width:0;">
             <div style="font-size:15px; font-weight:700;">${item.name}</div>
             <div style="font-size:12.5px; color:var(--ink-muted);">${item.desc}</div>
-            <div style="font-size:13px; font-weight:700; color:var(--gold-d);">${finalCost} coins${discPct > 0 ? ` (was ${item.costCoins})` : ''}</div>
+            <div style="font-size:13px; font-weight:700; color:var(--gold-d);">${finalCost} coins${discPct > 0 ? ` (was ${item.costCoins})` : ''}${owned ? ` <span style="color:var(--sage-d);">• in bag: ${owned}</span>` : ''}</div>
           </div>
           ${alreadyQueued
-            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">READY</span>`
+            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">BAG FULL</span>`
             : `<button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${canBuy ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">BUY</button>`}
         </div>`;
       }).join('')}

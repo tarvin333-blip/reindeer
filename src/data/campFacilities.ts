@@ -22,7 +22,9 @@ export interface ShopConsumableDef {
   desc: string;
   costCoins: number;
   minShopLv: number;
-  type: 'buff' | 'gem' | 'gem3';
+  type: 'buff' | 'gem' | 'gem3' | 'heal';
+  /** heal items: fraction of max HP restored when used from the bag */
+  heal?: number;
 }
 
 export const CAMP_W = 240;
@@ -184,6 +186,15 @@ export const FACILITY_LIST: FacilityDef[] = [
 
 export const SHOP_CONSUMABLES: ShopConsumableDef[] = [
   {
+    id: 'heal_soup',
+    name: 'Berry Soup',
+    desc: 'Use from the bag: restore 40% HP (great in the Wilds)',
+    costCoins: 30,
+    minShopLv: 1,
+    type: 'heal',
+    heal: 0.4
+  },
+  {
     id: 'buff_cocoa',
     name: 'Pastel Warm Cocoa',
     desc: 'Start the next stage with ULT gauge +35% and +25 DEF shield',
@@ -246,6 +257,15 @@ export const SHOP_CONSUMABLES: ShopConsumableDef[] = [
     costCoins: 240,
     minShopLv: 6,
     type: 'gem3'
+  },
+  {
+    id: 'heal_stew',
+    name: 'Reindeer Hot Pot',
+    desc: 'Use from the bag: restore ALL HP',
+    costCoins: 80,
+    minShopLv: 3,
+    type: 'heal',
+    heal: 1
   },
   {
     id: 'buff_elixir',

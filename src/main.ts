@@ -127,7 +127,11 @@ import {
   tickAndRenderWorldMap
 } from './world/worldMapScene';
 
+import { openBag, closeBag, useBagItem } from './ui/bagModal';
 Object.assign(window, {
+  openBag,
+  closeBag,
+  useBagItem,
   __battleDbg: () => battle,
   __physDbg: () => phys,
   __blocksBroken: onBlocksBroken,

@@ -53,6 +53,7 @@ export interface SaveState {
   bossCores?: number; // dropped by zone bosses, spent on ultimate upgrades
   skills?: Record<string, number>; // skill id -> level (1..5); skill points = hero level - spent
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
+  bag?: Record<string, number>; // owned consumables (shop potions / food), used from the bag
   expedition?: ExpeditionSave | null; // current wilds expedition (resumable from a warp point)
 }
 
@@ -238,6 +239,7 @@ export function loadSave(): void {
   if (!Array.isArray(save.claimedQuests)) save.claimedQuests = [];
   if (!save.questStats || typeof save.questStats !== 'object') save.questStats = { wins: 0, combos: 0 };
   if (!save.loot || typeof save.loot !== 'object') save.loot = {};
+  if (!save.bag || typeof save.bag !== 'object') save.bag = {};
   if (!save.skills || typeof save.skills !== 'object') save.skills = {};
 }
 
