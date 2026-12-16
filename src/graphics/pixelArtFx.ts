@@ -25,7 +25,9 @@ export const PAL: Record<string, Palette> = {
   ice:   { hot: '#ffffff', light: '#c8f0ff', body: '#5ab8ec', dark: '#2a6ab0' },
   holy:  { hot: '#ffffff', light: '#fffbe0', body: '#ffe27a', dark: '#e0a83a' },
   violet:{ hot: '#ffffff', light: '#e8d0ff', body: '#a070e8', dark: '#5a3aa8' },
-  steel: { hot: '#ffffff', light: '#eef4ff', body: '#b8c8e0', dark: '#6a7a98' }
+  steel: { hot: '#ffffff', light: '#eef4ff', body: '#b8c8e0', dark: '#6a7a98' },
+  green: { hot: '#ffffff', light: '#c8f8c0', body: '#3fc860', dark: '#1f8a40' },
+  reaper:{ hot: '#ffffff', light: '#d8e8ff', body: '#7a90f0', dark: '#3a3a9a' }
 };
 
 function plot(c: Ctx, x: number, y: number, col: string): void {
@@ -191,4 +193,88 @@ export function streak(c: Ctx, o: StreakOpts, p: number): void {
       plot(c, px, py, edge < 0.3 ? o.pal.hot : edge < 0.65 ? o.pal.light : o.pal.body);
     }
   }
+}
+
+/**
+ * Light pillar: opens from the sky down to the ground (head descends ease-out), its width swells
+ * sharp → fat → sharp over time, edges dissolve with dithering; motes drift up inside it.
+ */
+export function pillar(c: Ctx, x: number, groundY: number, p: number, pal: Palette, maxW = 12, seed = 9): void {
+  if (p <= 0 || p >= 1) return;
+  const reach = easeOut(clamp01(p / 0.3)) * groundY;
+  const life = Math.sin(Math.PI * Math.pow(p, 0.6));
+  const w = maxW * life;
+  for (let y = 0; y < Math.min(groundY, reach); y++) {
+    const v = y / groundY;
+    const ww = w * (0.15 + 0.85 * Math.pow(v, 0.55)); // needle-thin in the sky, swelling to where it lands
+    const hw = ww / 2;
+    for (let q = -Math.ceil(hw); q <= Math.ceil(hw); q++) {
+      const e = Math.abs(q) / (hw + 0.5);
+      if (e > 1) continue;
+      const px = Math.round(x + q);
+      if (e > 0.6 && dither(px, y) > (1 - e) * 2.2) continue;
+      if (v < 0.25 && dither(px, y) > v / 0.25 + 0.15) continue;
+      plot(c, px, y, e < 0.25 ? pal.hot : e < 0.55 ? pal.light : pal.body);
+    }
+  }
+  // landing splash on the ground line: flat, sharp at both ends
+  if (reach >= groundY - 1) {
+    const sw = maxW * 2.6 * life;
+    for (let q = -Math.ceil(sw); q <= Math.ceil(sw); q++) {
+      const v = Math.abs(q) / sw;
+      if (v > 1) continue;
+      const h = Math.round(3 * Math.cos(v * Math.PI / 2));
+      for (let k = 0; k < h; k++) if (dither(Math.round(x + q), groundY - k) < 1 - v * 0.6) plot(c, Math.round(x + q), groundY - k, k === 0 ? pal.body : pal.light);
+    }
+  }
+  motes(c, x, groundY - 4, p, pal, Math.round(maxW * 0.8), maxW * 1.2, seed);
+}
+
+/** Motes: single pixels rising and slowing, twinkling via dither as they fade. */
+export function motes(c: Ctx, x: number, y: number, p: number, pal: Palette, n = 10, spread = 16, seed = 5): void {
+  for (let i = 0; i < n; i++) {
+    const born = rnd(i, seed) * 0.5;
+    const lp = (p - born) / 0.5;
+    if (lp <= 0 || lp >= 1) continue;
+    const mx = Math.round(x + (rnd(i, seed + 1) - 0.5) * spread * 2 + Math.sin(lp * 6 + i) * 1.5);
+    const my = Math.round(y - easeOut(lp) * (20 + rnd(i, seed + 2) * 24));
+    if (dither(mx, my) > 1 - lp) {
+      plot(c, mx, my, lp < 0.4 ? pal.hot : pal.light);
+      if (lp < 0.25) { plot(c, mx + 1, my, pal.light); plot(c, mx, my - 1, pal.light); }
+    }
+  }
+}
+
+/** Rays converging INTO a point (charge / freeze), sharp → fat → sharp, then gone. */
+export function rayImplode(c: Ctx, o: BurstOpts, p: number): void {
+  if (p <= 0 || p >= 1) return;
+  const seed = o.seed ?? 7;
+  for (let i = 0; i < o.rays; i++) {
+    const a = (i / o.rays) * Math.PI * 2 + (o.tilt ?? 0) + (rnd(i, seed) - 0.5) * 0.4;
+    const L = o.len * (0.6 + rnd(i, seed + 1) * 0.4);
+    const outer = L * (1 - easeIn(clamp01(p / 0.8)));        // far end comes in, accelerating
+    const inner = L * 0.15 * (1 - easeOut(clamp01(p / 0.5)));
+    if (outer - inner < 1) continue;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const steps = Math.ceil((outer - inner) * 1.4);
+    for (let s = 0; s <= steps; s++) {
+      const v = s / steps;
+      const dist = inner + (outer - inner) * v;
+      const w = o.width * Math.sin(Math.PI * Math.pow(1 - v, 0.7));
+      const hw = w / 2;
+      for (let q = -Math.ceil(hw); q <= Math.ceil(hw); q++) {
+        if (Math.abs(q) > hw + 0.25) continue;
+        const px = Math.round(o.x + ca * dist - sa * q), py = Math.round(o.y + sa * dist + ca * q);
+        plot(c, px, py, Math.abs(q) / (hw + 0.5) < 0.35 ? o.pal.hot : o.pal.body);
+      }
+    }
+  }
+}
+
+/** Shield: two tapered arcs sweep up from the ground on both sides and meet at the top. */
+export function domeArcs(c: Ctx, x: number, groundY: number, p: number, pal: Palette, r = 22, width = 6): void {
+  const pp = clamp01(p) * 0.92; // hold a little longer than a slash
+  crescent(c, { x, y: groundY, r, a0: Math.PI, a1: Math.PI * 1.5, squash: 1.25, width, pal, sparks: 3, seed: 51 }, pp);
+  crescent(c, { x, y: groundY, r, a0: 0, a1: -Math.PI * 0.5, squash: 1.25, width, pal, sparks: 3, seed: 52 }, pp);
+  motes(c, x, groundY - 4, p, pal, 6, r * 0.7, 53);
 }

@@ -43,7 +43,7 @@ const CENTER_Y = 74;
 const GROUND_Y = 104;
 
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
-import { crescent, PAL, rayBurst, streak } from './pixelArtFx';
+import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
 
 let activeEffects: ActiveVfx[] = [];
@@ -114,6 +114,7 @@ function tickVfx(now: number): void {
     switch (fx.type) {
       case 'frost_skill':
         drawFrostWaveUltimate(cx, clampedP);
+        rayBurst(cx, { x: BOSS_X, y: CENTER_Y, rays: 10, len: 30, width: 5, pal: PAL.ice, seed: 201 }, (clampedP - 0.5) / 0.4);
         break;
       case 'cleric_skill':
         drawClericWingsHealUltimate(cx, clampedP);
@@ -142,14 +143,15 @@ function tickVfx(now: number): void {
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 36);
         break;
       case 'magic':
-        hitStar(cx, tx, ty, clampedP, '#c8a0ff', 9);
-        sparks(cx, tx, ty, clampedP, '#a07ae0', 12, 24, 7, 4);
+        rayImplode(cx, { x: tx, y: ty, rays: 6, len: 22, width: 3, pal: PAL.violet, seed: 71 }, clampedP / 0.45);
+        rayBurst(cx, { x: tx, y: ty, rays: 8, len: 18, width: 4, pal: PAL.violet, delay: 0.4, seed: 72 }, clampedP);
         break;
       case 'heal':
         healCrosses(cx, tx, ty, clampedP);
+        motes(cx, tx, GROUND_Y - 4, clampedP, PAL.green, 10, 14, 81);
         break;
       case 'shield':
-        shieldDome(cx, tx, GROUND_Y, clampedP);
+        domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 22, 6);
         break;
       case 'skill_slash': // fiery X: two crescents crossing, then a burst
         crescent(cx, { x: tx - 2, y: ty + 8, r: 32, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.fire, sparks: 8, seed: 11 }, clampedP / 0.8);
@@ -157,38 +159,52 @@ function tickVfx(now: number): void {
         rayBurst(cx, { x: tx, y: ty - 2, rays: 10, len: 24, width: 4, pal: PAL.fire, delay: 0.32, seed: 13 }, clampedP);
         break;
       case 'skill_ice':
-        hitStar(cx, tx, ty, clampedP, '#4fa8e0', 10);
-        iceShards(cx, tx, ty, clampedP);
+        crescent(cx, { x: tx - 2, y: ty + 8, r: 28, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 13, pal: PAL.ice, sparks: 8, seed: 91 }, clampedP / 0.7);
+        rayBurst(cx, { x: tx, y: ty, rays: 8, len: 22, width: 4, pal: PAL.ice, delay: 0.3, seed: 92 }, clampedP);
         break;
       case 'skill_holy':
-        lightColumn(cx, tx, GROUND_Y, clampedP);
-        healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.15) / 0.85, '#f2cf72', 5);
+        pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
+        healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.25) / 0.75, '#f2cf72', 5);
         break;
       case 'skill_quake':
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);
-        sparks(cx, tx, GROUND_Y - 6, clampedP, '#f2cf72', 10, 22, 9, 14);
+        rayBurst(cx, { x: tx, y: GROUND_Y - 8, rays: 7, len: 22, width: 4, pal: PAL.gold, tilt: -Math.PI / 2, seed: 111 }, clampedP);
         break;
       case 'skill_haste':
         drawSkillHaste(cx, tx, ty, clampedP);
         break;
       case 'skill_ward':
-        shieldDome(cx, tx, GROUND_Y, clampedP, '#f2cf72', 25);
+        domeArcs(cx, tx, GROUND_Y, clampedP, PAL.holy, 25, 7);
         break;
       case 'skill_freeze':
-        implode(cx, tx, ty, clampedP, '#4fa8e0');
-        if (clampedP > 0.5) iceShards(cx, tx, ty, (clampedP - 0.5) / 0.5, 8, 77);
+        rayImplode(cx, { x: tx, y: ty, rays: 8, len: 30, width: 4, pal: PAL.ice, seed: 121 }, clampedP / 0.55);
+        rayBurst(cx, { x: tx, y: ty, rays: 6, len: 20, width: 5, pal: PAL.ice, delay: 0.5, tilt: 0.4, seed: 122 }, clampedP);
+        motes(cx, tx, ty + 10, clampedP, PAL.ice, 8, 14, 123);
         break;
       case 'skill_arrow':
-        drawSkillArrow(cx, tx, ty, clampedP);
+        streak(cx, { x0: HERO_X + 10, y0: CENTER_Y - 4, x1: tx, y1: ty - 2, width: 5, pal: PAL.steel }, clampedP / 0.7);
+        rayBurst(cx, { x: tx, y: ty - 2, rays: 8, len: 18, width: 3, pal: PAL.gold, delay: 0.3, seed: 131 }, clampedP);
         break;
       case 'skill_scythe':
-        drawScytheArc(cx, tx, ty, clampedP, 1);
+        crescent(cx, { x: tx + 4, y: ty + 10, r: 34, a0: -0.3, a1: -2.9, tilt: 0.2, squash: 0.55, width: 15, pal: PAL.reaper, sparks: 8, seed: 141 }, clampedP / 0.8);
         break;
       case 'scythe_skill':
-        drawScytheUltimate(cx, tx, ty, clampedP);
+        crescent(cx, { x: tx + 4, y: ty + 10, r: 36, a0: -0.3, a1: -2.9, tilt: 0.2, squash: 0.55, width: 17, pal: PAL.reaper, sparks: 10, seed: 151 }, clampedP / 0.4);
+        crescent(cx, { x: tx - 4, y: ty + 6, r: 36, a0: -2.8, a1: -0.2, tilt: -0.4, squash: 0.5, width: 17, pal: PAL.reaper, sparks: 10, seed: 152 }, (clampedP - 0.22) / 0.4);
+        rayImplode(cx, { x: tx, y: ty, rays: 10, len: 40, width: 4, pal: PAL.ice, seed: 153 }, (clampedP - 0.5) / 0.22);
+        rayBurst(cx, { x: tx, y: ty, rays: 12, len: 34, width: 6, pal: PAL.ice, delay: 0.7, seed: 154 }, clampedP);
+        motes(cx, tx, GROUND_Y - 4, (clampedP - 0.6) / 0.4, PAL.ice, 12, 22, 155);
         break;
       case 'archer_skill':
-        drawArcherRainUltimate(cx, tx, ty, clampedP);
+        for (let k = 0; k < 7; k++) { // arrows rain diagonally from the sky, each lands with a small burst
+          const t0 = k * 0.07;
+          const lx = tx - 18 + ((k * 13) % 36);
+          const ly = ty - 6 + ((k * 7) % 14);
+          streak(cx, { x0: lx - 34, y0: -6, x1: lx, y1: ly, width: 4, pal: PAL.steel }, (clampedP - t0) / 0.22);
+          rayBurst(cx, { x: lx, y: ly, rays: 6, len: 12, width: 3, pal: PAL.gold, seed: 160 + k }, (clampedP - t0 - 0.1) / 0.3);
+        }
+        streak(cx, { x0: HERO_X + 10, y0: CENTER_Y - 4, x1: tx, y1: ty - 2, width: 8, pal: PAL.gold }, (clampedP - 0.55) / 0.3);
+        rayBurst(cx, { x: tx, y: ty - 2, rays: 12, len: 32, width: 6, pal: PAL.fire, seed: 170 }, (clampedP - 0.68) / 0.32);
         break;
     }
     cx.restore();
@@ -228,10 +244,10 @@ function drawIceCrystalPillar(
     const w = Math.max(2, Math.round((frac < 0.35 ? frac / 0.35 : 1 - (frac - 0.35) * 0.25) * halfW * 2));
     const x0 = Math.round(baseX - w / 2);
     const y0 = topY + row;
-    // Deep ice navy outline
-    px(cx, x0 - 1, y0, w + 2, 2, '#244b73');
+    // darker left facet instead of an outline (user rule: no outlines on VFX)
+    px(cx, x0, y0, Math.max(1, Math.floor(w * 0.3)), 2, '#3f8fd0');
     // Main glacier cyan body
-    px(cx, x0, y0, w, 2, '#73ccf5');
+    px(cx, x0 + Math.max(1, Math.floor(w * 0.3)), y0, w - Math.max(1, Math.floor(w * 0.3)), 2, '#73ccf5');
     // Bright right facet
     if (w >= 4) {
       px(cx, x0 + Math.floor(w * 0.45), y0, Math.ceil(w * 0.55), 2, '#b9eeff');
@@ -371,7 +387,11 @@ function drawPixelAngelWings(cx: CanvasRenderingContext2D, cx0: number, cy0: num
  * + glowing green '+' crosses & golden sparkles!
  */
 function drawClericWingsHealUltimate(cx: CanvasRenderingContext2D, p: number): void {
-  drawPixelHealBeams(cx, HERO_X, p, true);
+  // heaven light on the hero, healing crosses rise; then judgement light strikes the boss
+  pillar(cx, HERO_X, GROUND_Y, p / 0.7, PAL.holy, 14, 181);
+  healCrosses(cx, HERO_X, CENTER_Y, (p - 0.15) / 0.6, '#3fc860', 8);
+  pillar(cx, BOSS_X, GROUND_Y, (p - 0.4) / 0.55, PAL.holy, 10, 182);
+  rayBurst(cx, { x: BOSS_X, y: CENTER_Y, rays: 10, len: 26, width: 5, pal: PAL.holy, seed: 183 }, (p - 0.55) / 0.45);
 }
 
 function drawPixelHealBeams(cx: CanvasRenderingContext2D, tx: number, p: number, withWings: boolean): void {
@@ -445,13 +465,12 @@ function drawStrikerFlurryUltimate(cx: CanvasRenderingContext2D, p: number): voi
 
 function drawVanguardHammerUltimate(cx: CanvasRenderingContext2D, p: number): void {
   // guard up on the hero, then three heavy slams on the boss: star + sparks + dust that stays on the floor
-  shieldDome(cx, HERO_X, GROUND_Y, Math.min(1, p / 0.55), '#f2cf72', 22);
+  domeArcs(cx, HERO_X, GROUND_Y, Math.min(1, p / 0.55), PAL.gold, 22, 7);
   for (let k = 0; k < 3; k++) {
     const t0 = 0.3 + k * 0.18;
     if (p < t0) continue;
     const lp = Math.min(1, (p - t0) / 0.42);
-    hitStar(cx, BOSS_X + (k - 1) * 6, CENTER_Y + 4, lp, '#f2cf72', 12 + k * 2);
-    sparks(cx, BOSS_X, CENTER_Y + 4, lp, k === 2 ? '#e8604c' : '#f2cf72', 12, 26 + k * 6, 11 + k, 10);
+    rayBurst(cx, { x: BOSS_X + (k - 1) * 6, y: CENTER_Y + 4, rays: 8 + k * 2, len: 22 + k * 6, width: 4 + k, pal: k === 2 ? PAL.fire : PAL.gold, seed: 190 + k }, lp);
     groundDust(cx, BOSS_X, GROUND_Y, lp, '#b8a088', 40 + k * 10, 13 + k);
   }
 }

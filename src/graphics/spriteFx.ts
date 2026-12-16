@@ -46,47 +46,6 @@ interface Spec {
 
 /** Effects that use sprite art. `replace` = skip the old procedural drawing. */
 export const SPRITE_FX: Partial<Record<CombatVfxType, { replace: boolean; specs: Spec[] }>> = {
-  skill_arrow: {
-    replace: true,
-    specs: [
-      { sheet: 'moonbeam', w: 150, at: 'hero', dx: 62, dy: -4, speed: 1.3 },
-      { sheet: 'crit', w: 62, delay: 260 }
-    ]
-  },
-  archer_skill: {
-    replace: true,
-    specs: [
-      { sheet: 'meteor', w: 84, dx: -22, dy: -14 },
-      { sheet: 'meteor', w: 84, dx: 10, dy: -20, delay: 160 },
-      { sheet: 'meteor', w: 84, dx: -4, dy: -4, delay: 320 },
-      { sheet: 'meteor', w: 84, dx: 24, dy: -8, delay: 480 },
-      { sheet: 'meteor', w: 84, dx: -18, dy: 2, delay: 640 },
-      { sheet: 'meteor', w: 84, dx: 14, dy: -16, delay: 800 },
-      { sheet: 'moonbeam', w: 150, at: 'hero', dx: 62, dy: -4, delay: 1000, speed: 1.3 },
-      { sheet: 'crit', w: 84, delay: 1250 }
-    ]
-  },
-  skill_scythe: {
-    replace: true,
-    specs: [
-      { sheet: 'stormslash', w: 70, dx: -4 }
-    ]
-  },
-  scythe_skill: {
-    replace: false,
-    specs: [
-      { sheet: 'stormslash', w: 96, dx: -6 },
-      { sheet: 'stormslash', w: 96, flip: true, dx: 6, dy: 4, delay: 380 }
-    ]
-  },
-  cleric_skill: {
-    replace: false,
-    specs: [
-      { sheet: 'heavenlight', w: 44, anchor: 'ground', at: 'hero' },
-      { sheet: 'holyhand', w: 46, anchor: 'ground', at: 'hero', delay: 500 },
-      { sheet: 'heavenlight', w: 34, anchor: 'ground', at: 'boss', delay: 900 }
-    ]
-  }
 };
 
 const HERO_X = 58;
