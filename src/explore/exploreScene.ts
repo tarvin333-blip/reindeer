@@ -18,6 +18,10 @@ import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { drawMinion24 } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { getPlayerStats, persistSave, save } from '../state/saveStore';
+import {
+  drawLandmarkFx, drawLandmarkGround, drawLandmarkTall, LANDMARK_ICON, LANDMARK_KINDS, LANDMARK_NAME,
+  landmarkFootprint, landmarkPoint, landmarkTallY, type Landmark, type LandmarkKind
+} from './landmarks';
 import { showScreen, showToast } from '../ui/screenManager';
 
 const T = 16;
@@ -46,6 +50,10 @@ interface Monster {
   face: number;
   boss?: boolean;
   armed?: boolean;
+  /** landmark id this monster guards (ruins) */
+  guardOf?: number;
+  /** extra reward when beaten (deep pit, ambushes) */
+  onWin?: () => void;
 }
 interface Chest { id: number; x: number; y: number; opened: boolean }
 interface EventPoi { id: number; x: number; y: number; kind: string; done: boolean; armed: boolean }
@@ -54,7 +62,7 @@ interface Warp { idx: number; x: number; y: number; armed: boolean }
 interface ExploreState {
   seed: number;
   zone: number;
-  kind: Uint8Array; // 0 free, 1 tree, 2 pond
+  kind: Uint8Array; // 0 free, 1 tree, 2 pond, 3 landmark structure
   dist: Int16Array;
   base: HTMLCanvasElement;
   hx: number;
@@ -66,6 +74,7 @@ interface ExploreState {
   chests: Chest[];
   events: EventPoi[];
   warps: Warp[];
+  landmarks: Landmark[];
   gate: { x: number; y: number; armed: boolean };
   paused: boolean;
   grace: number;
@@ -179,24 +188,77 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
   }
   for (let y = sy - 4; y <= sy + 3; y++) for (let x = sx - 5; x <= sx + 5; x++) if (y > 0 && y < MH - 1 && x > 0 && x < MW - 1) kind[tileIdx(x, y)] = 0;
 
-  // BFS from the gate
-  const dist = new Int16Array(MW * MH).fill(-1);
-  const q: number[] = [tileIdx(sx, sy)];
-  dist[q[0]] = 0;
-  for (let i = 0; i < q.length; i++) {
-    const cur = q[i];
-    const cx = cur % MW;
-    const cy = (cur / MW) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
-      const ni = tileIdx(nx, ny);
-      if (kind[ni] !== 0 || dist[ni] >= 0) continue;
-      dist[ni] = dist[cur] + 1;
-      q.push(ni);
+  // Landmarks: 5 points of interest, each in its own clearing, spread over the map
+  const lmSites: { kind: LandmarkKind; tx: number; ty: number }[] = [];
+  for (const lk of [...LANDMARK_KINDS].sort(() => rnd() - 0.5)) {
+    for (let tries = 0; tries < 200; tries++) {
+      const tx = 7 + Math.floor(rnd() * (MW - 14));
+      const ty = by + 13 + Math.floor(rnd() * (sy - by - 26));
+      if (lmSites.some(s => Math.hypot(s.tx - tx, (s.ty - ty) * 0.8) < 15)) continue;
+      lmSites.push({ kind: lk, tx, ty });
+      break;
     }
   }
+  for (const s of lmSites) {
+    for (let y = s.ty - 5; y <= s.ty + 3; y++) for (let x = s.tx - 5; x <= s.tx + 5; x++) {
+      if (x > 1 && y > 1 && x < MW - 2 && y < MH - 2 && (x - s.tx) ** 2 / 26 + (y - s.ty + 1) ** 2 / 17 <= 1) kind[tileIdx(x, y)] = 0;
+    }
+    for (const f of landmarkFootprint(s.kind)) kind[tileIdx(s.tx + f.dx, s.ty + f.dy)] = f.k;
+  }
+
+  // BFS from the gate
+  let dist = new Int16Array(MW * MH);
+  let q: number[] = [];
+  const bfs = (): void => {
+    dist = new Int16Array(MW * MH).fill(-1);
+    q = [tileIdx(sx, sy)];
+    dist[q[0]] = 0;
+    for (let i = 0; i < q.length; i++) {
+      const cur = q[i];
+      const cx = cur % MW;
+      const cy = (cur / MW) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+        const ni = tileIdx(nx, ny);
+        if (kind[ni] !== 0 || dist[ni] >= 0) continue;
+        dist[ni] = dist[cur] + 1;
+        q.push(ni);
+      }
+    }
+  };
+  bfs();
+  // a landmark clearing cut off by trees gets a short trail to the nearest reachable tile
+  {
+    let carved = false;
+    for (const s of lmSites) {
+      const pt = landmarkPoint(s.kind, s.tx, s.ty);
+      const ptx = Math.floor(pt.x / T);
+      const pty = Math.floor(pt.y / T);
+      if (dist[tileIdx(ptx, pty)] >= 0) continue;
+      let best = q[0];
+      let bd = 1e9;
+      for (const i of q) {
+        const d = Math.hypot((i % MW) - ptx, ((i / MW) | 0) - pty);
+        if (d < bd) { bd = d; best = i; }
+      }
+      let x = ptx;
+      let y = pty;
+      const ex2 = best % MW;
+      const ey2 = (best / MW) | 0;
+      let guard = 0;
+      while ((x !== ex2 || y !== ey2) && guard++ < 200) {
+        if (Math.abs(ex2 - x) > Math.abs(ey2 - y)) x += Math.sign(ex2 - x); else y += Math.sign(ey2 - y);
+        for (let yy = y; yy <= y + 1; yy++) for (let xx = x; xx <= x + 1; xx++) {
+          if (xx > 1 && yy > 1 && xx < MW - 2 && yy < MH - 2 && kind[tileIdx(xx, yy)] === 1) kind[tileIdx(xx, yy)] = 0;
+        }
+      }
+      carved = true;
+    }
+    if (carved) bfs();
+  }
+  if (!force && lmSites.some(s => { const pt = landmarkPoint(s.kind, s.tx, s.ty); return dist[tileIdx(Math.floor(pt.x / T), Math.floor(pt.y / T))] < 0; })) return null;
   const freeCount = kind.reduce((a, k) => a + (k === 0 ? 1 : 0), 0);
   if (!force && q.length < freeCount * 0.9) return null;
   // seal unreachable pockets so nothing spawns inside them
@@ -213,6 +275,7 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
       const px = (idx % MW) * T + 8;
       const py = ((idx / MW) | 0) * T + 8;
       if (Math.abs(px - (bx * T + 8)) < 10 * T && Math.abs(py - (by * T + 8)) < 7 * T) continue; // keep the boss room clean
+      if (lmSites.some(s => Math.hypot(px - (s.tx * T + 8), py - (s.ty * T + 8)) < 6 * T)) continue; // and the landmarks
       if (used.some(u => Math.hypot(u.x - px, u.y - py) < sep)) continue;
       used.push({ x: px, y: py });
       return { x: px, y: py };
@@ -225,6 +288,7 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
+    landmarks: lmSites.map((s, i) => ({ id: 400 + i, kind: s.kind, tx: s.tx, ty: s.ty, ...landmarkPoint(s.kind, s.tx, s.ty), done: false, armed: true, seen: false })),
     gate: { x: sx * T + 8, y: sy * T + 8, armed: false },
     paused: false, grace: 1.5, spawnT: 10, nextMonsterId: 1, reachable: q, keys: new Set(),
     explored: new Uint8Array(MW * MH), bossRoom: { cx: bx, cy: by }, bossDead: false,
@@ -235,6 +299,17 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
   bm.boss = true; bm.armed = true; bm.face = 1;
   void bossType;
   st.monsters.push(bm);
+  // the ruins are guarded: an elite and two monsters camp among the pillars
+  for (const lm of st.landmarks) {
+    if (lm.kind !== 'ruins') continue;
+    const types0 = ZONE_MONSTERS[zone] || ZONE_MONSTERS[1];
+    const spots: [number, number, boolean][] = [[0, -1, true], [-2, 0, false], [2, 0, false]];
+    for (const [dx, dy, el] of spots) {
+      const g = newMonster(st, types0[Math.floor(rnd() * types0.length)], (lm.tx + dx) * T + 8, (lm.ty + dy) * T + 8, el);
+      g.guardOf = lm.id;
+      st.monsters.push(g);
+    }
+  }
   // warps at ~1/3 and ~2/3 of the way
   for (let i = 0; i < 4; i++) {
     const p = pick(Math.floor(maxD * (0.14 + i * 0.2)), Math.floor(maxD * (0.26 + i * 0.2)), 110);
@@ -293,6 +368,7 @@ function renderBase(st: ExploreState, rnd: () => number): void {
     c.fillStyle = 'rgba(214,82,94,0.28)';
     c.fillRect(bx * T - 20, by * T + 4, 56, 4);
   }
+  for (const lm of st.landmarks) drawLandmarkGround(c, lm, bm);
   // gate pad
   const gx = (MW >> 1) * T;
   const gy = (MH - 5) * T;
@@ -304,6 +380,7 @@ function renderBase(st: ExploreState, rnd: () => number): void {
       const x = tx * T;
       const y = ty * T;
       if (k === 1) drawObstacle(c, x, y, bm, tx, ty);
+      else if (k === 3) continue; // landmark structure: drawn below / in the y-sorted queue
       else if (k === 2) drawPond(c, x, y, bm, ty > 0 && st.kind[tileIdx(tx, ty - 1)] !== 2, (tx * 5 + ty * 3) % 3);
     }
   }
@@ -392,6 +469,7 @@ function persistExpedition(warp?: number): void {
   const used: number[] = [];
   ex.chests.forEach(ch => { if (ch.opened) used.push(ch.id); });
   ex.events.forEach(ev => { if (ev.done) used.push(ev.id); });
+  ex.landmarks.forEach(lm => { if (lm.done) used.push(lm.id); });
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
@@ -440,6 +518,8 @@ export function startExploration(fresh: boolean, zoneArg?: number): void {
     ex = generate(exp.seed, exp.zone);
     for (const ch of ex.chests) ch.opened = exp.used.includes(ch.id);
     for (const ev of ex.events) ev.done = exp.used.includes(ev.id);
+    for (const lm of ex.landmarks) lm.done = exp.used.includes(lm.id);
+    ex.monsters = ex.monsters.filter(mm => !(mm.guardOf && ex!.landmarks.find(l => l.id === mm.guardOf)?.done));
     if (exp.fog) decodeFog(exp.fog, ex.explored);
     if (exp.used.includes(300)) { ex.bossDead = true; ex.monsters = ex.monsters.filter(mm => !mm.boss); }
     if (exp.warp >= 0) {
@@ -466,6 +546,7 @@ export function startExploration(fresh: boolean, zoneArg?: number): void {
       '• 💀 A <b>zone boss</b> waits in a boss room far to the north. Find it and win to unlock the next zone!',
       '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
       '• 📦 chests, <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
+      '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
       '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
       '• HP carries over between fights. If you fall you lose some XP — never your coins, loot or gear.'
     ].join('<br>'), [{ label: 'LET\'S GO!', cls: 'btn-sage' }]);
@@ -496,6 +577,7 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
     if (won) {
       m.dead = true;
       if (m.elite) addLoot('star_frag', 1);
+      if (m.onWin) window.setTimeout(() => m.onWin?.(), 350);
       if (m.boss) {
         ex.bossDead = true;
         addLoot('star_frag', 2);
@@ -614,6 +696,107 @@ function runEvent(ev: EventPoi): void {
           finish();
         } }, leave
       ]);
+  }
+}
+
+function runLandmark(lm: Landmark): void {
+  if (!ex) return;
+  const st = ex;
+  const z = st.zone;
+  const types = ZONE_MONSTERS[z] || ZONE_MONSTERS[1];
+  const finish = (): void => { lm.done = true; persistExpedition(); st.miniDirty = true; };
+  const leave: ModalBtn = { label: 'LEAVE', fn: () => { lm.armed = false; } };
+  const lootLines = (n: number, rare: number): string => {
+    const out: string[] = [];
+    for (let i = 0; i < n; i++) { const d = rollLoot(z, rare); addLoot(d.id); out.push(`${d.icon} ${d.name}`); }
+    return out.join('<br>');
+  };
+  const ambush = (n: number, elite: boolean, text: string, onWin?: () => void): void => {
+    showToast(text);
+    let first: Monster | null = null;
+    for (let i = 0; i < n; i++) {
+      const m = newMonster(st, types[Math.floor(Math.random() * types.length)], lm.x + (i - (n - 1) / 2) * 18, lm.y + 14, elite && i === 0);
+      st.monsters.push(m);
+      if (!first) first = m;
+    }
+    if (first) { first.onWin = onWin; engage(first); }
+  };
+  const name = `${LANDMARK_ICON[lm.kind]} ${LANDMARK_NAME[lm.kind]}`;
+  switch (lm.kind) {
+    case 'ruins': {
+      const guards = st.monsters.filter(m => m.guardOf === lm.id && !m.dead).length;
+      if (guards > 0) {
+        showModal(name, `A <b>relic chest</b> sits among the broken pillars, sealed by old magic.<br><b style="color:var(--berry-d);">${guards} guardian${guards > 1 ? 's' : ''}</b> still keep watch. Defeat them all to break the seal.`, [{ label: 'OK', fn: () => { lm.armed = false; } }]);
+        return;
+      }
+      const coins = 90 * z + Math.floor(Math.random() * 40 * z);
+      save.coins += coins;
+      addLoot('star_frag', 1);
+      const items = lootLines(3, 0.35);
+      finish();
+      SFX.victory();
+      showModal(`${name}: RELIC CHEST`, `The seal shatters!<br><b style="color:var(--gold-d);">+${coins}G</b><br>✨ Star Fragment<br>${items}`, [{ label: 'AMAZING!', cls: 'btn-gold' }]);
+      return;
+    }
+    case 'hut':
+      showModal(name, 'A creaky hut, half-buried in snow. The door hangs open... something rustles inside.', [
+        { label: 'SEARCH THE HUT', cls: 'btn-gold', fn: () => {
+          finish();
+          const r = Math.random();
+          if (r < 0.35) ambush(2, false, 'An ambush inside the hut!');
+          else if (r < 0.6) {
+            const coins = 70 * z;
+            save.coins += coins; save.gems += 1; persistExpedition();
+            showModal(name, `Under a loose floorboard: a hidden stash!<br><b style="color:var(--gold-d);">+${coins}G</b> • 💎 +1 gem`, [{ label: 'SCORE!', cls: 'btn-gold' }]);
+          } else {
+            const h = healPct(0.3);
+            const items = lootLines(2, 0.12);
+            persistExpedition();
+            showModal(name, `Old supplies and a still-warm stove.<br><b style="color:var(--sage-d);">+${h} HP</b><br>${items}`, [{ label: 'NICE!', cls: 'btn-sage' }]);
+          }
+        } }, leave
+      ]);
+      return;
+    case 'tree':
+      showModal(name, 'An ancient tree towers over the clearing. Glowing fruit hangs high in its branches.', [
+        { label: 'REST IN THE SHADE (+50% HP)', cls: 'btn-sage', fn: () => { showToast(`+${healPct(0.5)} HP`); finish(); } },
+        { label: 'SHAKE THE BRANCHES (loot... or?)', cls: 'btn-gold', fn: () => {
+          finish();
+          if (Math.random() < 0.6) {
+            const items = lootLines(2, 0.25);
+            persistExpedition();
+            showModal(name, `Fruit and trinkets rain down!<br>${items}`, [{ label: 'YAY!', cls: 'btn-gold' }]);
+          } else ambush(1, true, 'Something big drops out of the tree!');
+        } }, leave
+      ]);
+      return;
+    case 'spring':
+      showModal(name, 'Crystal-clear water bubbles up between the stones. It glows faintly.', [
+        { label: 'DRINK (full HP)', cls: 'btn-sage', fn: () => { showToast(`+${healPct(1)} HP`); finish(); } },
+        { label: 'FISH (1 cast)', cls: 'btn-gold', fn: () => {
+          finish();
+          const big = Math.random() < 0.3;
+          const items = lootLines(big ? 2 : 1, big ? 0.5 : 0.15);
+          persistExpedition();
+          showModal(name, big ? `A huge catch!<br>${items}` : `A little something.<br>${items}`, [{ label: 'OK', cls: 'btn-gold' }]);
+        } }, leave
+      ]);
+      return;
+    case 'pit':
+      showModal(name, 'A rope ladder disappears into the dark. Growls echo from below. <b>A strong monster lives down there</b> — but so does its hoard.', [
+        { label: 'DESCEND (hard fight, big reward)', cls: 'btn-berry', fn: () => {
+          finish();
+          ambush(1, true, 'You climb down into the dark...', () => {
+            const coins = 120 * z;
+            save.coins += coins;
+            addLoot('star_frag', 2);
+            const items = lootLines(2, 0.45);
+            persistExpedition();
+            showModal(`${name}: THE HOARD`, `<b style="color:var(--gold-d);">+${coins}G</b><br>✨ Star Fragment x2<br>${items}`, [{ label: 'WORTH IT!', cls: 'btn-gold' }]);
+          });
+        } }, leave
+      ]);
+      return;
   }
 }
 
@@ -836,6 +1019,15 @@ function tick(st: ExploreState, dt: number): void {
       if (d > 30) ev.armed = true;
       if (!ev.done && ev.armed && d < 14) { ev.armed = false; runEvent(ev); return; }
     }
+    for (const lm of st.landmarks) {
+      const d = Math.hypot(lm.x - st.hx, lm.y - st.hy);
+      if (!lm.seen && d < 6 * T) {
+        lm.seen = true;
+        showToast(`${LANDMARK_ICON[lm.kind]} ${LANDMARK_NAME[lm.kind]} discovered!`);
+      }
+      if (d > 30) lm.armed = true;
+      if (!lm.done && lm.armed && d < 14) { lm.armed = false; runLandmark(lm); return; }
+    }
     for (const w of st.warps) {
       const d = Math.hypot(w.x - st.hx, w.y - st.hy);
       if (d > 34) w.armed = true;
@@ -928,6 +1120,11 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       c.fillStyle = '#b8f0f4'; c.fillRect(x - 3, y - 20 - Math.round(pulse * 2), 6, 6);
       drawText(c, 'WARP', x, y - 26 - Math.round(pulse * 2), '#b8f0f4');
     } });
+  }
+  for (const lm of st.landmarks) {
+    drawLandmarkFx(c, lm, camX, camY, tSec);
+    const ty = landmarkTallY(lm);
+    if (ty !== null) q.push({ y: ty, draw: () => drawLandmarkTall(c, lm, camX, camY, tSec, BIOMES[st.zone] || BIOMES[1]) });
   }
   for (const ch of st.chests) {
     q.push({ y: ch.y, draw: () => {
@@ -1063,7 +1260,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
       const o = i * 4;
       if (!st.explored[i]) { img.data[o] = 20; img.data[o + 1] = 14; img.data[o + 2] = 30; img.data[o + 3] = 200; continue; }
       const k = st.kind[i];
-      const cc = k === 1 ? col.tree : k === 2 ? col.pond : col.free;
+      const cc = k === 1 ? col.tree : k === 2 ? col.pond : k === 3 ? [150, 130, 110] : col.free;
       img.data[o] = cc[0]; img.data[o + 1] = cc[1]; img.data[o + 2] = cc[2]; img.data[o + 3] = 255;
     }
     st.miniImg = img;
@@ -1076,6 +1273,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
   dot(st.gate.x, st.gate.y, '#f6c94a', 1);
   for (const w of st.warps) if (seen(w.x, w.y)) dot(w.x, w.y, '#7fe0e8');
   for (const ch of st.chests) if (!ch.opened && seen(ch.x, ch.y)) dot(ch.x, ch.y, '#e0a93a', 0);
+  for (const lm of st.landmarks) if (seen(lm.x, lm.y)) dot(lm.x, lm.y, lm.done ? '#8a8098' : '#c9a0ff', 1);
   if (!st.bossDead && seen(st.bossRoom.cx * T, st.bossRoom.cy * T)) dot(st.bossRoom.cx * T, st.bossRoom.cy * T, '#ff3a55', 2);
   if (Math.floor(tSec * 3) % 2 === 0) dot(st.hx, st.hy, '#ffffff', 1);
   else dot(st.hx, st.hy, '#e0546a', 1);

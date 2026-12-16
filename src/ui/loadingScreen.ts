@@ -4,6 +4,8 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Each Wilds map hides 5 landmarks. Beat the guardians of the Ancient Ruins to open their relic chest, or climb down the Deep Pit for a hard fight and a big hoard.',
+  'Low on HP in the Wilds? Look for the Crystal Spring (full heal) or rest under the Giant Tree.',
   'Every ULT also reshapes the board: Ice Mage snow shatters the top blocks, Striker slashes an X, Vanguard smashes the bottom rows, Cleric turns 3 columns one colour.',
   'Skill trees: unlock a skill to open the next one in its branch. The ★ capstone at the bottom is the strongest.',
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
