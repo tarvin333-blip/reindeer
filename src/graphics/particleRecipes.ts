@@ -46,6 +46,11 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'skill_blizzard':
       for (let k = 0; k < 4; k++) at(dur * (0.2 + k * 0.19), () => { const a = T(); burst(a.x, a.y, { count: 14, speed: 100, pal: PAL.ice, angle: 0.6, spread: 2.2, ground: a.ground, life: 0.9 }); });
       break;
+    case 'staff_crystal': { // motes swirl into the staff tip, then a small sparkle burst on release
+      const h = anchorOf('hero');
+      gather(h.x + h.w * 0.5, h.ground - h.h * 0.62, { count: 12, radius: 18, ms: dur * 0.4, pal: PAL.ice });
+      break;
+    }
     case 'glacier_armor':
       at(dur * 0.18, () => { const a = T(); burst(a.x, a.ground - 3, { count: 18, speed: 110, pal: PAL.ice, angle: -Math.PI / 2, spread: 1.8, ground: a.ground, life: 0.8 }); });
       at(dur * 0.72, () => { const a = T(); burst(a.x, a.y + a.h * 0.25, { count: 20, speed: 90, pal: PAL.ice, ground: a.ground, life: 0.8 }); });

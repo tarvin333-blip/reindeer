@@ -13,6 +13,11 @@ interface HeroSpriteSet {
   atkMs: number;
   hurt: number[];      // hurt frames, played once while the hit recoil lasts
   hurtMs: number;
+  /** Spell-casting pose (auto skills / ULT): staff raised, release, recover. Plays once. */
+  cast?: number[];
+  castMs?: number;
+  /** Staff-tip pixel (in the frame) for each cast frame, for the sparkling crystal VFX. */
+  castTip?: Record<number, [number, number]>;
 }
 
 // 'chibi' (default, user pick) = 32px chibi, same pixel size as bosses; 'full' = 64px detailed sprite.
@@ -30,7 +35,7 @@ const SETS: Record<HeroBattleStyle, Record<string, HeroSpriteSet>> = {
     frost: { file: 'assets/sprites/frost.png', frame: 64, idle: [0, 1, 2, 3], idleMs: 170, atk: [5], atkMs: 400, hurt: [6], hurtMs: 400 }
   },
   chibi: {
-    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100 }
+    frost: { file: 'assets/sprites/frost_chibi.png', frame: 32, idle: [0, 1], idleMs: 450, windup: 2, atk: [3, 4], atkMs: 110, hurt: [6, 7, 8, 9], hurtMs: 100, cast: [2, 3, 3, 3, 4, 4, 4, 5, 5], castMs: 80, castTip: { 2: [27.5, 19], 3: [27.5, 12], 4: [28, 14], 5: [26.5, 16] } }
   }
 };
 
@@ -55,7 +60,31 @@ export function heroSpritePath(classId: string): string | null {
   return set ? `${import.meta.env.BASE_URL}${set.file}` : null;
 }
 
-const poseT = { swing: 0, hurt: 0 };
+const poseT = { swing: 0, hurt: 0, cast: 0 };
+
+/** Play the hero's spell-casting pose once (call when an auto skill or the ULT fires). */
+export function heroCast(): void {
+  poseT.cast = performance.now();
+}
+
+/**
+ * While the cast pose plays: which cast step we are on (0..1 progress), the current frame and
+ * where the staff tip is, in screen (CSS) pixels. Null when not casting or the class has no set.
+ */
+export function heroCastState(): { k: number; frame: number; x: number; y: number } | null {
+  const set = setFor(save.classId);
+  if (!set?.cast || !set.castTip || !poseT.cast) return null;
+  const ms = set.castMs || 90;
+  const t = performance.now() - poseT.cast;
+  const len = set.cast.length * ms;
+  if (t >= len) return null;
+  const frame = set.cast[Math.min(set.cast.length - 1, Math.floor(t / ms))];
+  const tip = set.castTip[frame];
+  const cv = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  if (!tip || !cv) return null;
+  const r = cv.getBoundingClientRect();
+  return { k: t / len, frame, x: r.left + (tip[0] / set.frame) * r.width, y: r.top + (tip[1] / set.frame) * r.height };
+}
 
 /** Draws the battle hero: sprite set when the class has one (and it is loaded), otherwise the 24px hero. */
 export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRenderOptions = {}): void {
@@ -80,6 +109,7 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   const once = (list: number[], t0: number, ms: number): number => list[Math.min(list.length - 1, Math.floor((now - t0) / ms))];
   const frame = opts.swing ? once(set.atk, poseT.swing, set.atkMs)
     : hurt ? once(set.hurt, poseT.hurt, set.hurtMs)
+    : set.cast && now - poseT.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, poseT.cast, set.castMs || 90)
     : windup && set.windup !== undefined ? set.windup
     : set.idle[Math.floor(now / set.idleMs) % set.idle.length];
   c.imageSmoothingEnabled = false;

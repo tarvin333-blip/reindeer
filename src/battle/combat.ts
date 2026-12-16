@@ -4,7 +4,7 @@ import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { ICE_BOLT_HIT, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
-import { drawBattleHero } from '../graphics/heroSprites';
+import { drawBattleHero, heroCast } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { getProfileDeck } from '../online/pvpTypes';
@@ -568,6 +568,8 @@ export async function useClassSkill(): Promise<void> {
     sub: cls.th
   });
   battle.phase = 'PUZZLE';
+  heroCast();
+  spawnCombatVfx('hero', 'staff_crystal', 740);
   SFX.classSkill(c);
   triggerAppShake(true);
   {
@@ -716,6 +718,8 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   if (!battle.active) return;
   const val = activeValue(d, lv);
   const bWrap = document.getElementById('bBossWrap');
+  heroCast();
+  spawnCombatVfx('hero', 'staff_crystal', 740);
   spawnFloat(`${d.name}!`, false, 'dmg-magic');
   const mom = passiveValue('momentum');
   if (mom > 0) {

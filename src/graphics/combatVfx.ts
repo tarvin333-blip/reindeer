@@ -9,6 +9,7 @@ export type CombatVfxType =
   | 'ice_bolt'
   | 'skill_blizzard'
   | 'glacier_armor'
+  | 'staff_crystal'
   | 'pierce'
   | 'smash'
   | 'magic'
@@ -46,6 +47,7 @@ let BOSS_X = 182;
 let CENTER_Y = 74;
 let GROUND_Y = 104;
 
+import { heroCastState } from './heroSprites';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
 // Hand-made 4-frame ice spike (user art, 32x32 frames): sprout, rise, full burst, shatter.
@@ -97,6 +99,32 @@ function blizzard(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: number
     if (imp >= 0 && imp < 1) sheetFrame(cx, blizzImg, imp < 0.5 ? 2 : 3, tx + ox, GROUND_Y + 2, 2, imp < 0.5 ? 1 : (1 - imp) / 0.5);
   });
   return true;
+}
+// Sparkling ice crystal on the staff tip while the hero casts (user snowflake sheet:
+// small -> medium as the staff rises, big flash on the release frame, dust on the recover).
+const tipFlakeImg = new Image();
+tipFlakeImg.src = `${import.meta.env.BASE_URL}assets/vfx/snowflake.png`;
+function staffCrystal(cx: CanvasRenderingContext2D, now: number): void {
+  const st = heroCastState();
+  if (!st || !tipFlakeImg.complete || !tipFlakeImg.naturalWidth) return;
+  const lr = cx.canvas.getBoundingClientRect();
+  if (!lr.width || !lr.height) return;
+  const x = ((st.x - lr.left) * cx.canvas.width) / lr.width;
+  const y = ((st.y - lr.top) * cx.canvas.height) / lr.height;
+  const f = st.frame === 2 ? 0 : st.frame === 3 ? (st.k < 0.25 ? 0 : 1) : st.frame === 4 ? (st.k < 0.6 ? 2 : 1) : 3;
+  const s = f === 2 ? 28 : 24;
+  cx.save();
+  if (f === 3) cx.globalAlpha = Math.max(0, 1 - (st.k - 0.78) / 0.22);
+  cx.drawImage(tipFlakeImg, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+  // twinkles: single pixels blinking around the crystal
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.047 + now / 300;
+    const rr = 8 + ((i * 37) % 5);
+    if (Math.sin(now / 70 + i * 2.3) < 0.3) continue;
+    cx.fillStyle = i % 2 ? '#ffffff' : '#7fe0ff';
+    cx.fillRect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 1, 1);
+  }
+  cx.restore();
 }
 function glacierSpikes(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: number, p: number): void {
   const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.72 ? 2 : 3;
@@ -242,6 +270,9 @@ function tickVfx(now: number): void {
         break;
       case 'vanguard_skill':
         drawVanguardHammerUltimate(cx, clampedP);
+        break;
+      case 'staff_crystal': // hero casting: crystal on the staff tip (follows the cast frames)
+        staffCrystal(cx, now);
         break;
       case 'glacier_armor': // Glacier Armor blocks a hit: twin ice spikes rise around the hero's feet
         glacierSpikes(cx, body, tx, clampedP);

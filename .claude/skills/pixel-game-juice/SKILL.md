@@ -59,6 +59,22 @@ Check each new effect against the checklist at the end before showing it.
 - The user's hand-made effect frames beat code-drawn ones when available: play them with held
   key frames (the hit frame holds longest) and add code particles on top.
 
+## 6b. Casting & skills (user rules, learned on the Ice Mage)
+- Every spell (auto skill, ultimate) plays the hero's CASTING pose from their sprite sheet:
+  wind-up → staff/weapon raised (held) → release → recover. Never cast from the idle pose.
+- While casting, a sparkling crystal (user's sheet, e.g. snowflake small → medium → big flash on
+  the release frame → dust) sits exactly ON the weapon tip: store the tip pixel per cast frame and
+  map it to screen each frame; add a few blinking single-pixel twinkles + motes gathering into it.
+- Projectiles start at that same tip during the wind-up and land on the hit frame.
+- An ultimate also changes the GAME BOARD, not just the enemy (puzzle games): e.g. ice flakes fall,
+  encase blocks in ice (block still visible inside), then shatter top-down; a sword X-slash clears
+  diagonals; a slam breaks the bottom rows; holy light recolours columns. The cleared blocks count
+  as normal breaks (charge / combos).
+- When the user hands over a 4-frame sheet, use ALL its frames for the matching phase (form, hold,
+  burst, dissolve) and keep their navy outline (the no-outline rule is for code-drawn effects).
+- Skill systems: tree with 2 branches per class, nodes unlock in order (req skill + level),
+  ★ capstone at the bottom; ultimates upgrade with a rare boss drop.
+
 ## 7. Workflow
 - Don't make the user check effects one by one: render deterministic frames (fake clock) and
   send ONE contact sheet; capture real in-game screenshots for placement checks.
@@ -69,3 +85,4 @@ Check each new effect against the checklist at the end before showing it.
 3. Gather + burst particles?  4. Centred on the body centroid?  5. Standing on the feet line?
 6. Lasting effects visible for their whole duration?  7. Trapped targets shown as a silhouette inside?
 8. Contact sheet / in-game screenshot checked before sending?
+9. Spells: casting pose + crystal on the weapon tip?  10. Ultimates: do they also touch the board?
