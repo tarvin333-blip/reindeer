@@ -3,6 +3,7 @@
 // (bossAndUnitRenderer isFrozen) and the crystal sits IN FRONT of it, semi-transparent,
 // so the monster reads as trapped inside. Driven every frame from tickBattle by the freeze timer.
 import { SFX } from '../audio/sfx';
+import { bodyBox } from './bodyAnchor';
 
 const img = new Image();
 img.src = `${import.meta.env.BASE_URL}assets/vfx/ice_freeze.png`;
@@ -42,13 +43,11 @@ function draw(frozen: boolean, now: number): void {
   if (!img.complete || !img.naturalWidth) return;
 
   // put the crystal on the boss: map its DOM canvas into layer pixels
-  const boss = document.getElementById('bBossCanvas');
-  const lr = cv.getBoundingClientRect();
-  const br = boss?.getBoundingClientRect();
-  if (!br || !lr.width) return;
-  const k = cv.width / lr.width;
-  const cx = (br.left + br.width / 2 - lr.left) * k;
-  const foot = (br.bottom - lr.top) * k;
+  // centre on the boss's BODY (opaque pixels), feet on its lowest pixel
+  const body = bodyBox('bBossCanvas', cv);
+  if (!body) return;
+  const cx = body.cx;
+  const foot = body.bottom;
 
   let frame: number;
   let alpha = 1;
@@ -64,6 +63,6 @@ function draw(frozen: boolean, now: number): void {
   const s = 32 * SCALE;
   c.imageSmoothingEnabled = false;
   c.globalAlpha = alpha;
-  c.drawImage(img, frame * 32, 0, 32, 32, Math.round(cx - s / 2), Math.round(foot - s + 2 * SCALE), s, s);
+  c.drawImage(img, frame * 32, 0, 32, 32, Math.round(cx - s / 2), Math.round(foot - s + SCALE), s, s);
   c.globalAlpha = 1;
 }

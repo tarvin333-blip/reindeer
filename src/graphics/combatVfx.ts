@@ -37,10 +37,11 @@ interface ActiveVfx {
 
 const W = 240;
 const H = 120;
-const HERO_X = 58;
-const BOSS_X = 182;
-const CENTER_Y = 74;
-const GROUND_Y = 104;
+// Default anchors; re-measured every frame from the fighters' BODIES (opaque pixels) in tickVfx.
+let HERO_X = 58;
+let BOSS_X = 182;
+let CENTER_Y = 74;
+let GROUND_Y = 104;
 
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
@@ -56,6 +57,23 @@ function iceSpike(cx: CanvasRenderingContext2D, x: number, groundY: number, p: n
   cx.drawImage(iceSpikeImg, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(groundY - s), s, s);
   cx.restore();
 }
+// Ward ring (user art, 4 x 32px: gather, arcs, full ring, scatter), centred on the body and
+// scaled to cover nearly all of it.
+const wardImg = new Image();
+wardImg.src = `${import.meta.env.BASE_URL}assets/vfx/ward_ring.png`;
+const WARD_CX = 15.5, WARD_CY = 18, WARD_D = 27; // ring centre + diameter inside its 32px frame
+function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number): boolean {
+  if (!body || !wardImg.complete || !wardImg.naturalWidth) return false;
+  if (p <= 0 || p >= 1) return true;
+  const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.72 ? 2 : 3;
+  const scale = Math.max(2, Math.round((Math.max(body.w, body.h) * 0.92) / WARD_D));
+  cx.save();
+  if (p > 0.85) cx.globalAlpha *= (1 - p) / 0.15;
+  cx.drawImage(wardImg, f * 32, 0, 32, 32, Math.round(body.cx - WARD_CX * scale), Math.round(body.cy - WARD_CY * scale), 32 * scale, 32 * scale);
+  cx.restore();
+  return true;
+}
+import { bodyBox, type BodyBox } from './bodyAnchor';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
 
 let activeEffects: ActiveVfx[] = [];
@@ -112,6 +130,13 @@ function tickVfx(now: number): void {
   }
   cx.clearRect(0, 0, W, H);
   cx.imageSmoothingEnabled = false;
+  {
+    const hb = bodyBox('bPlayerCanvas', cx.canvas);
+    const bb = bodyBox('bBossCanvas', cx.canvas);
+    if (hb) HERO_X = Math.round(hb.cx);
+    if (bb) { BOSS_X = Math.round(bb.cx); CENTER_Y = Math.round(bb.cy); }
+    if (hb || bb) GROUND_Y = Math.round(Math.max(hb ? hb.bottom : 0, bb ? bb.bottom : 0)) - 1;
+  }
 
   const next: ActiveVfx[] = [];
   for (const fx of activeEffects) {
@@ -119,8 +144,10 @@ function tickVfx(now: number): void {
     if (p >= 1) continue;
     next.push(fx);
     const clampedP = Math.max(0, Math.min(1, p));
-    const tx = fx.target === 'hero' ? HERO_X : BOSS_X;
-    const ty = CENTER_Y;
+    // anchor on the fighter's BODY (its opaque pixels), not the middle of its image frame
+    const body = bodyBox(fx.target === 'hero' ? 'bPlayerCanvas' : 'bBossCanvas', cx.canvas);
+    const tx = body ? Math.round(body.cx) : fx.target === 'hero' ? HERO_X : BOSS_X;
+    const ty = body ? Math.round(body.cy) : CENTER_Y;
 
     cx.save();
     switch (fx.type) {
@@ -163,7 +190,7 @@ function tickVfx(now: number): void {
         motes(cx, tx, GROUND_Y - 4, clampedP, PAL.green, 10, 14, 81);
         break;
       case 'shield':
-        domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 22, 6);
+        if (!wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 22, 6);
         break;
       case 'skill_slash': // fiery X: two crescents crossing, then a burst
         crescent(cx, { x: tx - 2, y: ty + 8, r: 32, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.fire, sparks: 8, seed: 11 }, clampedP / 0.8);
@@ -188,7 +215,7 @@ function tickVfx(now: number): void {
         drawSkillHaste(cx, tx, ty, clampedP);
         break;
       case 'skill_ward':
-        domeArcs(cx, tx, GROUND_Y, clampedP, PAL.holy, 25, 7);
+        if (!wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.holy, 25, 7);
         break;
       case 'skill_freeze':
         rayImplode(cx, { x: tx, y: ty, rays: 8, len: 30, width: 4, pal: PAL.ice, seed: 121 }, clampedP / 0.55);
