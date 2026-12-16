@@ -135,7 +135,7 @@ function tickVfx(now: number): void {
       case 'smash': // heavy hit: impact star + chunky sparks + dust on the floor
         hitStar(cx, tx, ty, clampedP, '#f2cf72', 12);
         sparks(cx, tx, ty, clampedP, '#e8604c', 14, 30, 3);
-        groundDust(cx, tx, GROUND_Y, clampedP, '#d8c8b0', 36);
+        groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 36);
         break;
       case 'magic':
         hitStar(cx, tx, ty, clampedP, '#c8a0ff', 9);
@@ -151,7 +151,7 @@ function tickVfx(now: number): void {
         drawSkillSlash(cx, tx, ty, clampedP);
         break;
       case 'skill_ice':
-        hitStar(cx, tx, ty, clampedP, '#9fd8f4', 10);
+        hitStar(cx, tx, ty, clampedP, '#4fa8e0', 10);
         iceShards(cx, tx, ty, clampedP);
         break;
       case 'skill_holy':
@@ -159,7 +159,7 @@ function tickVfx(now: number): void {
         healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.15) / 0.85, '#f2cf72', 5);
         break;
       case 'skill_quake':
-        groundDust(cx, tx, GROUND_Y, clampedP, '#d8c8b0', 52);
+        groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);
         sparks(cx, tx, GROUND_Y - 6, clampedP, '#f2cf72', 10, 22, 9, 14);
         break;
       case 'skill_haste':
@@ -169,7 +169,7 @@ function tickVfx(now: number): void {
         shieldDome(cx, tx, GROUND_Y, clampedP, '#f2cf72', 25);
         break;
       case 'skill_freeze':
-        implode(cx, tx, ty, clampedP, '#9fd8f4');
+        implode(cx, tx, ty, clampedP, '#4fa8e0');
         if (clampedP > 0.5) iceShards(cx, tx, ty, (clampedP - 0.5) / 0.5, 8, 77);
         break;
       case 'skill_arrow':
@@ -454,7 +454,7 @@ function drawVanguardHammerUltimate(cx: CanvasRenderingContext2D, p: number): vo
     const lp = Math.min(1, (p - t0) / 0.42);
     hitStar(cx, BOSS_X + (k - 1) * 6, CENTER_Y + 4, lp, '#f2cf72', 12 + k * 2);
     sparks(cx, BOSS_X, CENTER_Y + 4, lp, k === 2 ? '#e8604c' : '#f2cf72', 12, 26 + k * 6, 11 + k, 10);
-    groundDust(cx, BOSS_X, GROUND_Y, lp, '#d8c8b0', 40 + k * 10, 13 + k);
+    groundDust(cx, BOSS_X, GROUND_Y, lp, '#b8a088', 40 + k * 10, 13 + k);
   }
 }
 

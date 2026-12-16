@@ -11,8 +11,8 @@ const easeOutBack = (t: number): number => { const c = 1.7; return 1 + (c + 1) *
 const rnd = (i: number, k: number): number => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
 const INK = '#3d3347';
-/** Pixel square with a 1px ink outline so it reads on the pale stage. */
-function sq(c: Ctx, x: number, y: number, s: number, col: string, ink = true): void {
+/** Pixel square (no outline by default: the user prefers clean, unoutlined effects). */
+function sq(c: Ctx, x: number, y: number, s: number, col: string, ink = false): void {
   if (s <= 0) return;
   if (ink && s >= 2) {
     c.fillStyle = INK;
@@ -42,9 +42,6 @@ export function hitStar(c: Ctx, x: number, y: number, p: number, col: string, si
   const k = p / 0.35;
   const r = size * easeOutBack(Math.min(1, k * 1.6)) * (1 - k * 0.5);
   const cc = k < 0.3 ? '#ffffff' : col;
-  c.fillStyle = INK;
-  c.fillRect(Math.round(x - r) - 1, Math.round(y - 2) - 1, Math.round(r * 2) + 2, 6);
-  c.fillRect(Math.round(x - 2) - 1, Math.round(y - r) - 1, 6, Math.round(r * 2) + 2);
   c.fillStyle = cc;
   c.fillRect(Math.round(x - r), Math.round(y - 2), Math.round(r * 2), 4);
   c.fillRect(Math.round(x - 2), Math.round(y - r), 4, Math.round(r * 2));
@@ -85,7 +82,7 @@ export function groundDust(c: Ctx, x: number, groundY: number, p: number, col = 
 }
 
 /** Plain pixel dome outline (no mesh) that pops in with overshoot, holds, then fades. */
-export function shieldDome(c: Ctx, x: number, groundY: number, p: number, col = '#9fe0ff', r = 22): void {
+export function shieldDome(c: Ctx, x: number, groundY: number, p: number, col = '#4fb0e8', r = 22): void {
   const pop = easeOutBack(Math.min(1, p / 0.22));
   const fade = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
   if (fade <= 0) return;
@@ -110,7 +107,7 @@ export function shieldDome(c: Ctx, x: number, groundY: number, p: number, col = 
 }
 
 /** Green "+" crosses rising and slowing (heal). */
-export function healCrosses(c: Ctx, x: number, y: number, p: number, col = '#7ee08a', n = 6): void {
+export function healCrosses(c: Ctx, x: number, y: number, p: number, col = '#3fc860', n = 6): void {
   for (let i = 0; i < n; i++) {
     const d = i * 0.08;
     const lp = Math.max(0, Math.min(1, (p - d) / 0.75));
@@ -120,9 +117,6 @@ export function healCrosses(c: Ctx, x: number, y: number, p: number, col = '#7ee
     const s = lp < 0.15 ? 2 : lp > 0.8 ? 2 : 3;
     c.globalAlpha = lp > 0.7 ? (1 - lp) / 0.3 : 1;
     const bx = Math.round(cx), by = Math.round(cy);
-    c.fillStyle = INK;
-    c.fillRect(bx - s * 2 - 1, by - Math.ceil(s / 2) - 1, s * 4 + 2, s + 2);
-    c.fillRect(bx - Math.ceil(s / 2) - 1, by - s * 2 - 1, s + 2, s * 4 + 2);
     c.fillStyle = i % 3 === 0 ? '#ffffff' : col;
     c.fillRect(bx - s * 2, by - Math.ceil(s / 2), s * 4, s);
     c.fillRect(bx - Math.ceil(s / 2), by - s * 2, s, s * 4);
@@ -152,9 +146,7 @@ export function iceShards(c: Ctx, x: number, y: number, p: number, n = 10, seed 
     const d = 26 * (0.4 + rnd(i, seed + 1) * 0.6) * e;
     const sx = x + Math.cos(a) * d;
     const sy = y + Math.sin(a) * d * 0.7 + 18 * p * p;
-    const col = i % 3 === 0 ? '#ffffff' : '#9fd8f4';
-    c.fillStyle = INK;
-    c.fillRect(Math.round(sx) - 2, Math.round(sy - 3) - 1, 5, 8);
+    const col = i % 3 === 0 ? '#ffffff' : '#4fa8e0';
     c.fillStyle = col;
     c.fillRect(Math.round(sx) - 1, Math.round(sy - 3), 3, 6);
     c.fillStyle = '#ffffff';
