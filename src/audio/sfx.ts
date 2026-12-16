@@ -561,6 +561,15 @@ export const SFX = {
       noiseBurst(0.16, 0.045, 2200, 'bandpass');
     });
   },
+  /** One hard block giving way (skill block-breaks, one per block): heavy clack, pitch climbs with the chain. */
+  crunch: (step = 0) => {
+    const k = Math.min(step, 10);
+    playSfxSample('land_armor', 0.5, 0.9 + k * 0.05, () => {
+      tone(200 + k * 20, 0.07, 'square', 0.07, 70);
+      noiseBurst(0.05, 0.1, 1500 + k * 150, 'bandpass');
+    });
+    tone(900 + k * 90, 0.035, 'square', 0.035, 500);
+  },
   iceShatter: (step = 0) => {
     // Crisp crystalline ice crack + shimmering frost shard tinkle!
     const base = 1850 + Math.min(step, 8) * 240;
