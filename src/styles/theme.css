@@ -3773,3 +3773,9 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
   display: inline-block; font-size: 10px; font-weight: 700; line-height: 1;
   padding: 1px 3px; border: 1px solid; border-radius: 2px; white-space: nowrap; vertical-align: middle;
 }
+
+/* PATCH 65: live friend duel lobby */
+.duel-wait { padding: 8px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; }
+.duel-code { font-family: 'Press Start 2P', monospace; font-size: 26px; letter-spacing: 6px; color: var(--berry-d); margin: 4px 0; user-select: all; }
+.duel-dots::after { content: ''; animation: duelDots 1.2s steps(4) infinite; }
+@keyframes duelDots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }

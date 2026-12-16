@@ -4,6 +4,7 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'LIVE DUEL: in the PvP Arena, CREATE ROOM and send the 4-letter code to a friend. You both play your own board and every hit lands on the other for real!',
   'In Cabin > DECK each unit tile shows its block colour in battle. Units marked ⚔ share your class STRIKE colour.',
   'Each Wilds map hides 5 landmarks. Beat the guardians of the Ancient Ruins to open their relic chest, or climb down the Deep Pit for a hard fight and a big hoard.',
   'Low on HP in the Wilds? Look for the Crystal Spring (full heal) or rest under the Giant Tree.',

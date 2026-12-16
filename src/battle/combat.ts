@@ -86,6 +86,8 @@ export function hasChargedPuzzleAction(): boolean {
 
 
 export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj: StageDef): Promise<void> {
+  // LIVE duel: the other player's board keeps running, so never pause ours for an armor-break cut-in
+  if (battle.liveDuel) { notifyHudUpdate(); return; }
   SFX.armorBreak();
   const appEl = document.getElementById('app');
   const appW = appEl ? appEl.offsetWidth : 380;
@@ -204,7 +206,7 @@ export async function runPlayerAction(): Promise<void> {
     const critApplied = isCrit ? Math.round(rawHit * battle.playerCritMult) : rawHit;
     // Apply Enemy Defense (strong zone/boss armor + 28% extra toughness during Final 30% Enrage!)
     const baseDefPct = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
-    const enrageDefPct = battle.bossEnraged ? 0.28 : 0;
+    const enrageDefPct = battle.bossEnraged && !battle.liveDuel ? 0.28 : 0;
     const coldBoost = ((battle.bossChillTimer > 0 || battle.bossFrozen) ? 1 + passiveValue('shatter') / 100 : 1) * frozenVuln();
     const finalDmg = Math.max(8, Math.round(critApplied * coldBoost * (1 - baseDefPct) * (1 - enrageDefPct)));
 
@@ -277,8 +279,8 @@ export async function runPlayerAction(): Promise<void> {
 
     // Last Stand / 30% Enrage Gate: prevents instant 1-hit evaporation past 30% HP!
     const enrageFloor = Math.round(battle.bossMaxHp * 0.3);
-    const wasAboveEnrage = !battle.bossEnraged && battle.bossHp > enrageFloor;
-    let nextHp = Math.max(0, battle.bossHp - leftDmg);
+    const wasAboveEnrage = !battle.liveDuel && !battle.bossEnraged && battle.bossHp > enrageFloor;
+    let nextHp = Math.max(battle.liveDuel ? 1 : 0, battle.bossHp - leftDmg);
     if (wasAboveEnrage && nextHp <= enrageFloor) {
       nextHp = Math.max(1, enrageFloor);
       battle.bossEnraged = true;
@@ -366,6 +368,7 @@ export async function runPlayerAction(): Promise<void> {
  * Real-Time ATB Boss Action: fires when Boss ATB hits 100%, executing its telegraphed Intent!
  */
 export async function runBossAction(): Promise<void> {
+  if (battle.liveDuel) return; // a real player attacks via receiveDuelHit instead
   if (!battle.active || battle.bossActing || battle.phase === 'CUTIN') return;
   battle.bossActing = true;
   battle.bossAtb = 0;
@@ -734,7 +737,7 @@ function applyAutoSkillDamage(raw: number): number {
     battle.bossShield -= abs;
     left -= abs;
   }
-  const floor = battle.bossEnraged ? 1 : Math.round(battle.bossMaxHp * 0.3) + 1;
+  const floor = battle.bossEnraged || battle.liveDuel ? 1 : Math.round(battle.bossMaxHp * 0.3) + 1;
   battle.bossHp = Math.max(Math.min(battle.bossHp, floor), battle.bossHp - left);
   return dealt;
 }
@@ -848,4 +851,57 @@ export function onBlocksBroken(group: string, count: number): void {
     }
   }
   notifyHudUpdate();
+}
+
+/**
+ * LIVE duel (PATCH 65): the other player's strike landed on us. `raw` is the damage they
+ * computed on their side; we apply our own shield / Glacier Armor / thorns and own our HP.
+ */
+export async function receiveDuelHit(raw: number, mult: number, who: string): Promise<void> {
+  if (!battle.active) return;
+  const pWrap = document.getElementById('bPlayerWrap');
+  const bWrap = document.getElementById('bBossWrap');
+  const heavy = raw >= battle.playerMaxHp * 0.06;
+  if (bWrap) bWrap.className = 'fighter-slot strike-b';
+  spawnAfterimages('bBossCanvas', 2, 45);
+  if (heavy) SFX.hurtHeavy();
+  else SFX.bossHit();
+  if (pWrap) pWrap.className = 'fighter-slot recoil-p';
+  spawnCombatVfx('hero', heavy ? 'smash' : 'boss_hit', heavy ? 480 : 400);
+  triggerAppShake(heavy);
+  let left = Math.max(1, Math.round(raw * mult));
+  const gArmor = passiveValue('glacierarmor');
+  if (gArmor > 0 && battle.playerShield > 0) {
+    left = Math.round(left * (1 - gArmor / 100));
+    window.setTimeout(() => spawnFloat('🧊 ARMOR', false, 'dmg-shield'), 120);
+    spawnCombatVfx('hero', 'glacier_armor', 900);
+  }
+  if (battle.playerShield > 0) {
+    const abs = Math.min(battle.playerShield, left);
+    battle.playerShield -= abs;
+    left -= abs;
+    if (abs > 0) spawnCombatVfx('hero', 'shield', 600);
+  }
+  battle.playerHp = Math.max(0, battle.playerHp - left);
+  if (left > 0) {
+    const appW = document.getElementById('app')?.offsetWidth || 380;
+    spawnPixelSplatter(appW * 0.28, 130, heavy ? 3 : 2);
+    spawnStageSplatter('hero', heavy ? 3 : 2);
+  }
+  spawnFloat(left > 0 ? `-${left}` : '🛡', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
+  const thorns = passiveValue('reflect');
+  if (thorns > 0 && raw > 0) {
+    const back = applyAutoSkillDamage(raw * thorns / 100);
+    window.setTimeout(() => spawnFloat(`Thorns -${back}`, true, 'dmg-heavy'), 300);
+  }
+  battle.playerStage = Math.max(battle.playerStage, getAbStage(battle.playerHp, battle.playerMaxHp));
+  notifyHudUpdate();
+  if (battle.playerHp <= 0) {
+    callbacks?.onLose(`${who} knocked you out!`);
+    return;
+  }
+  await sleep(220);
+  if (bWrap?.classList.contains('strike-b')) bWrap.className = 'fighter-slot return-b';
+  await sleep(180);
+  if (pWrap?.classList.contains('recoil-p')) pWrap.className = 'fighter-slot';
 }

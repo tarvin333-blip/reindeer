@@ -128,6 +128,8 @@ export const battle = {
   tutorialPaused: false,
   pvpOpponent: null as import('../online/pvpTypes').PvpHeroProfile | null,
   pvpStartT: 0, // performance.now() when the PvP fight started (overtime ramp)
+  liveDuel: false, // LIVE friend duel (PATCH 65): the opponent is a real player, no avatar AI
+  duelFrozenT: 0, // seconds my strikes are held because the opponent froze me
   pvpStageObj: null as import('../data/itemsAndStages').StageDef | null
 };
 

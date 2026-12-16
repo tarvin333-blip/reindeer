@@ -88,7 +88,10 @@ import {
 } from './ui/guidedTutorial';
 import {
   applyPvpServerConfig,
+  cancelLiveDuelClick,
   challengePvpById,
+  hostLiveDuelClick,
+  joinLiveDuelClick,
   openPvpArena,
   refreshPvpHallOfFame,
   renderPvpScreen,
@@ -200,6 +203,9 @@ Object.assign(window, {
   uploadMyPvpDefense,
   applyPvpServerConfig,
   challengePvpById,
+  hostLiveDuelClick,
+  joinLiveDuelClick,
+  cancelLiveDuelClick,
   startGuidedTutorial,
   nextGuidedStep,
   skipGuidedTutorial,

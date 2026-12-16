@@ -1,5 +1,6 @@
 import { SFX } from '../audio/sfx';
 import { startPvpBattle } from '../battle/battleController';
+import { cancelLiveDuel, getDuelLobbyState, hostLiveDuel, joinLiveDuel, onDuelLobbyChange } from '../battle/liveDuel';
 import { CLASSES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -18,7 +19,7 @@ import { buildLocalPlayerProfile, calcEloDelta, getProfileDeck, type PvpHeroProf
 import { isCampQuestLocked } from './lobbyScreen';
 import { showScreen, showToast } from './screenManager';
 
-type PvpTab = 'hof' | 'match' | 'defense';
+type PvpTab = 'hof' | 'match' | 'defense' | 'live';
 type HofSort = 'rating' | 'power';
 
 let activeTab: PvpTab = 'hof';
@@ -177,7 +178,8 @@ export function renderPvpScreen(): void {
     tabsEl.innerHTML = `
       <button class="px-btn ${activeTab === 'hof' ? 'btn-gold' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('hof')">🏆 Hall of Fame</button>
       <button class="px-btn ${activeTab === 'match' ? 'btn-berry' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('match')">⚔️ MATCHMAKING</button>
-      <button class="px-btn ${activeTab === 'defense' ? 'btn-sage' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('defense')">🪪 DEFENSE TEAM</button>
+      <button class="px-btn ${activeTab === 'defense' ? 'btn-sage' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('defense')">🪪 DEFENSE</button>
+      <button class="px-btn ${activeTab === 'live' ? 'btn-berry' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('live')">🔴 LIVE DUEL</button>
     `;
   }
 
@@ -186,7 +188,9 @@ export function renderPvpScreen(): void {
 
   const avatarJobs: Array<{ id: string; profile: PvpHeroProfile; flip?: boolean }> = [];
 
-  if (activeTab === 'hof') {
+  if (activeTab === 'live') {
+    body.innerHTML = liveDuelHtml();
+  } else if (activeTab === 'hof') {
     const displayList =
       hofSort === 'power'
         ? [...list].sort((a, b) => b.powerScore - a.powerScore || b.rating - a.rating)
@@ -337,4 +341,66 @@ export function renderPvpScreen(): void {
 
   avatarJobs.forEach(j => renderAvatarLater(j.id, j.profile, j.flip));
   hydrateAllIcons();
+}
+
+/* ---------------- LIVE FRIEND DUEL (PATCH 65) ---------------- */
+onDuelLobbyChange(() => {
+  if (activeTab === 'live' && document.getElementById('pvpScreen')?.classList.contains('active')) renderPvpScreen();
+});
+
+function liveDuelHtml(): string {
+  const st = getDuelLobbyState();
+  const busy = st.status === 'creating' || st.status === 'joining' || st.status === 'starting';
+  let statusHtml = '';
+  if (st.status === 'waiting' && st.code) {
+    statusHtml = `<div class="px-inset duel-wait">
+        <div style="font-size:13px; color:var(--ink-muted);">ROOM CODE — tell your friend:</div>
+        <div class="duel-code">${st.code}</div>
+        <div style="font-size:13px; color:var(--ink-muted);" class="duel-dots">Waiting for your friend to join</div>
+        <button class="px-btn" style="font-size:13px; padding:5px 10px; margin-top:6px;" onclick="cancelLiveDuelClick()">CANCEL</button>
+      </div>`;
+  } else if (st.status === 'creating') {
+    statusHtml = `<div class="px-inset duel-wait duel-dots">Opening a room</div>`;
+  } else if (st.status === 'joining') {
+    statusHtml = `<div class="px-inset duel-wait"><span class="duel-dots">Joining room ${st.code || ''}</span>
+        <button class="px-btn" style="font-size:13px; padding:5px 10px; margin-top:6px;" onclick="cancelLiveDuelClick()">CANCEL</button></div>`;
+  } else if (st.status === 'starting') {
+    statusHtml = `<div class="px-inset duel-wait">⚔️ Starting the duel...</div>`;
+  } else if (st.status === 'error') {
+    statusHtml = `<div class="px-inset duel-wait" style="color:var(--berry-d); font-weight:700;">⚠️ ${st.error || 'Something went wrong.'}</div>`;
+  }
+  return `
+    <div class="px-panel" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
+      <div style="font-size:16px; font-weight:700;">🔴 LIVE DUEL with a friend</div>
+      <div style="font-size:13px; color:var(--ink-muted); line-height:1.45;">
+        Both of you play your OWN board at the same time. Every strike, skill and ULT you land hits your friend for real,
+        your freezes hold their strikes, and big hits push junk onto their board. First one knocked out (or overflowed) loses.
+        Friendly match: no ELO change.
+      </div>
+      ${statusHtml}
+      <button class="px-btn btn-berry" style="width:100%; font-size:15.5px; padding:8px;" ${busy || st.status === 'waiting' ? 'disabled' : ''} onclick="hostLiveDuelClick()">🏠 CREATE ROOM</button>
+      <div style="display:flex; gap:6px; align-items:stretch;">
+        <input id="duelCodeInput" class="px-input" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters"
+          style="flex:1; text-transform:uppercase; letter-spacing:4px; font-size:18px; text-align:center;" />
+        <button class="px-btn btn-sage" style="font-size:15px; padding:6px 12px;" ${busy || st.status === 'waiting' ? 'disabled' : ''} onclick="joinLiveDuelClick()">JOIN</button>
+      </div>
+    </div>`;
+}
+
+export function hostLiveDuelClick(): void {
+  SFX.click();
+  void hostLiveDuel();
+}
+export function joinLiveDuelClick(): void {
+  SFX.click();
+  const v = (document.getElementById('duelCodeInput') as HTMLInputElement | null)?.value || '';
+  if (v.replace(/[^a-z0-9]/gi, '').length !== 4) {
+    showToast('Type the 4-letter room code from your friend.');
+    return;
+  }
+  void joinLiveDuel(v);
+}
+export function cancelLiveDuelClick(): void {
+  SFX.click();
+  cancelLiveDuel();
 }

@@ -21,11 +21,12 @@ import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { preloadSpriteFx, spriteFxPaths } from '../graphics/spriteFx';
 import { clearStageSplatter, GORE_SPRITE_PATHS } from '../graphics/splatterFx';
 import { recordPvpMatchResult } from '../online/pvpService';
+import { cancelLiveDuel, duelHpPool, duelReportLose, duelReportQuit, onDuelBattleInit, registerDuelHooks, tickDuel } from './liveDuel';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
 import { runLoading } from '../ui/loadingScreen';
-import { showScreen } from '../ui/screenManager';
+import { showScreen, showToast } from '../ui/screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from '../ui/tutorialSpotlight';
 import {
   getCurrentBossIntent,
@@ -243,7 +244,8 @@ function handleTutorialEvent(ev: TutorialEvent): void {
   // Contextual obstacle help (triggers once per obstacle type when actually encountered!)
   if (ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse') {
     if (!save.seenHints) save.seenHints = [];
-    if (!save.seenHints.includes(ev) && tutorialStep < 0 && !activeContextHint && battle.active) {
+    // never in a live duel: a popup would pause my board while the other player keeps going
+    if (!battle.liveDuel && !save.seenHints.includes(ev) && tutorialStep < 0 && !activeContextHint && battle.active) {
       save.seenHints.push(ev);
       persistSave();
       activeContextHint = ev;
@@ -371,7 +373,8 @@ function updateSidePanels(): void {
   const sig = [
     battle.turnCombo, Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
     Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
-    act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active
+    act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active,
+    Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
   ].join('|');
   if (sig === sideSig) return;
   sideSig = sig;
@@ -381,13 +384,19 @@ function updateSidePanels(): void {
   if (battle.playerHasteTimer > 0) left.push(card('HASTE', `⚡${Math.ceil(battle.playerHasteTimer)}s`));
   if (battle.playerSlowTimer > 0) left.push(card('SLOW', `❄${Math.ceil(battle.playerSlowTimer)}s`, '', 'danger'));
   if (battle.playerShield > 0) left.push(card('SHIELD', `🛡${battle.playerShield}`));
+  if (battle.duelFrozenT > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.duelFrozenT)}s`, '', 'danger'));
   if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`));
   else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`));
   L.innerHTML = left.join('');
   const right: string[] = [];
   const danger = battle.bossAtb >= 75 && battle.bossFreezeTimer <= 0;
   const ic = intent.type === 'attack' ? '⚔️' : intent.type === 'heavy' ? '💥' : intent.type === 'heal' ? '💚' : intent.type === 'shield' ? '🛡️' : '❄️';
-  right.push(card('NEXT', ic, `<small style="font-size:10px; color:inherit;">${intent.type === 'attack' || intent.type === 'heavy' || intent.type === 'heal' || intent.type === 'shield' ? intent.value : intent.label}</small>`, danger ? 'danger' : ''));
+  if (battle.liveDuel) {
+    // a real player: no telegraphed move, show the overtime ramp instead
+    const secs = (performance.now() - battle.pvpStartT) / 1000;
+    const ot = secs > 60 ? 1 + Math.floor((secs - 60) / 10) * 0.08 : 1;
+    right.push(card('LIVE', '🔴', ot > 1 ? `<small style="font-size:10px; color:inherit;">OT x${ot.toFixed(2)}</small>` : '', ot > 1 ? 'danger' : ''));
+  } else right.push(card('NEXT', ic, `<small style="font-size:10px; color:inherit;">${intent.type === 'attack' || intent.type === 'heavy' || intent.type === 'heal' || intent.type === 'shield' ? intent.value : intent.label}</small>`, danger ? 'danger' : ''));
   act.forEach(d => {
     const c = Math.min(d.need!, Math.floor(battle.skillCtr[d.id] || 0));
     right.push(card(d.icon, `${c}/${d.need}`, `<div class="sbar"><i style="width:${(c / d.need!) * 100}%; background:${CHIP_COL[d.color!]};"></i></div>`));
@@ -670,8 +679,10 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   );
 }
 
-export function startPvpBattle(opponent: PvpHeroProfile): void {
+export function startPvpBattle(opponent: PvpHeroProfile, live = false): void {
   const sObj = pvpProfileToStageDef(opponent);
+  battle.liveDuel = live;
+  battle.duelFrozenT = 0;
   encounter.active = false;
   const lb2 = document.getElementById('btnWinLobby');
   if (lb2) lb2.textContent = 'BACK TO CAMP';
@@ -691,6 +702,7 @@ export const encounter = {
 export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void): void {
   battle.pvpOpponent = null;
   battle.pvpStageObj = stage;
+  battle.liveDuel = false;
   encounter.active = true;
   encounter.elite = elite;
   encounter.onReturn = onReturn;
@@ -783,6 +795,7 @@ export function startBattle(stageId: number): void {
   if (lb) lb.textContent = 'BACK TO CAMP';
   battle.pvpOpponent = null;
   battle.pvpStageObj = null;
+  battle.liveDuel = false;
   const sObj = STAGES.find(s => s.id === stageId) || STAGES[0];
   preloadAndLaunchBattle(sObj);
 }
@@ -845,6 +858,13 @@ function launchBattleInternal(sObj: StageDef): void {
   resetUltBoard();
   battle.bossChillTimer = 0;
   battle.bossIntentIdx = 0;
+  if (battle.liveDuel) {
+    // LIVE duel: both players get the PvP avatar HP pool (strikes are tuned for it), always full
+    battle.playerMaxHp = duelHpPool();
+    battle.playerHp = battle.playerMaxHp;
+    battle.playerStage = 0;
+    onDuelBattleInit();
+  }
   activeContextHint = null;
   tutorialWaitingAction = null;
 
@@ -912,7 +932,9 @@ function launchBattleInternal(sObj: StageDef): void {
     resetGrid();
     spawnTurnEnemyObstacles(sObj.id, true);
     updateBattleHUD();
-    if (battle.pvpOpponent) {
+    if (battle.liveDuel) {
+      void runReadyFightIntro(sObj); // no dialogue: the other player is already playing
+    } else if (battle.pvpOpponent) {
       const opp = battle.pvpOpponent;
       playStorySequence(
         null,
@@ -991,7 +1013,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   ov?.classList.remove('show');
   if (!battle.active) return;
 
-  if (!save.seenTutorial) {
+  if (!save.seenTutorial && !battle.liveDuel) {
     handleTutorialEvent('start');
   } else {
     tutorialStep = -1;
@@ -1019,6 +1041,8 @@ function showWinPose(sObj?: StageDef): void {
   img.style.display = 'block';
 }
 
+const DUEL_DAILY = 5;
+
 export function handleWin(sObj: StageDef): void {
   showWinPose(sObj);
   const perkWrap0 = document.getElementById('winPerkWrap');
@@ -1042,15 +1066,26 @@ export function handleWin(sObj: StageDef): void {
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
 
-  const pvpResult = isPvp && opp ? recordPvpMatchResult(opp, true) : null;
+  const pvpResult = isPvp && opp && !battle.liveDuel ? recordPvpMatchResult(opp, true) : null; // friend duels never touch ELO
 
   const gateLv = save.facilities?.gate || 1;
   const gateMults = getGateRewardMults(gateLv);
   const tavernWinBonus = (save.facilities?.tavern || 0) >= 8 ? 25 : 0;
-  const rewardCoins = isPvp
+  // LIVE friend duel: half rewards, no gems / loot, only the first DUEL_DAILY wins per day pay (anti-farming)
+  const live = battle.liveDuel;
+  let liveMult = 0;
+  if (live) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!save.duelDay || save.duelDay.d !== today) save.duelDay = { d: today, n: 0 };
+    if (save.duelDay.n < DUEL_DAILY) { save.duelDay.n++; liveMult = 0.5; }
+  }
+  const rewardCoins = live
+    ? Math.round(sObj.coins * liveMult)
+    : isPvp
     ? sObj.coins + (pvpResult && pvpResult.streak >= 3 ? 35 : 0) + tavernWinBonus
     : Math.round(sObj.coins * gateMults.coin) + tavernWinBonus;
-  const rewardXp = isPvp ? sObj.xp : Math.round(sObj.xp * gateMults.xp);
+  const rewardXp = live ? Math.round(sObj.xp * liveMult) : isPvp ? sObj.xp : Math.round(sObj.xp * gateMults.xp);
+  const rewardGems = live ? 0 : sObj.gems;
 
   // Roll a guaranteed Loot Drop so every victory feels exciting!
   const lootPool: { label: string; apply: () => void }[] = [
@@ -1081,11 +1116,13 @@ export function handleWin(sObj: StageDef): void {
       }
     }
   ];
-  const loot = lootPool[Math.floor(Math.random() * lootPool.length)];
+  const loot = live
+    ? { label: liveMult > 0 ? `🤝 Friendly duel reward ${save.duelDay!.n}/${DUEL_DAILY} today (half pay)` : `🤝 Friendly duel: today's ${DUEL_DAILY} paid wins are used up`, apply: () => undefined }
+    : lootPool[Math.floor(Math.random() * lootPool.length)];
   loot.apply();
 
   save.coins += rewardCoins;
-  save.gems += sObj.gems;
+  save.gems += rewardGems;
   const prevLv = save.level;
   save.xp += rewardXp;
 
@@ -1134,7 +1171,7 @@ export function handleWin(sObj: StageDef): void {
       <div class="win-summary-row"><span>⏱️ TIME: <b>${timeTxt}</b></span><span>💥 COMBOS: <b>${combosDone}</b> • ❤️ <b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></span></div>
       ${!isPvp ? `<div style="font-size:12.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage'}</div>` : ''}
       <div class="win-summary-row"><span>💰 COIN REWARD</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(Gate LV.${gateLv})` : ''}</b></div>
-      <div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${sObj.gems} gems</b></div>
+      <div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${rewardGems} gems</b></div>
       <div class="win-summary-row"><span>✨ EXPERIENCE (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${xpPct}%; background-color:var(--sage);"></div></div>
       <div class="win-loot-pill">${loot.label}</div>
@@ -1143,7 +1180,9 @@ export function handleWin(sObj: StageDef): void {
   }
 
   uiFlags.nextStagePerk = null;
-  if (winPerks) {
+  // the roguelike buff only carries into the next campaign stage: none after PvP (user feedback)
+  if (isPvp && perkWrap0) perkWrap0.style.display = 'none';
+  if (winPerks && !isPvp) {
     winPerks.innerHTML = PERKS.map(p =>
       `<button class="perk-btn" onclick="pickPerk('${p.id}', this)">${p.label}</button>`
     ).join('');
@@ -1284,6 +1323,8 @@ export function deathWakeUp(): void {
 }
 
 export function handleLose(reason: string): void {
+  if (!battle.active) return;
+  if (battle.liveDuel) { duelReportLose(); battle.duelFrozenT = 0; }
   battle.active = false;
   SFX.defeat();
   if (!battle.pvpOpponent) {
@@ -1293,7 +1334,9 @@ export function handleLose(reason: string): void {
   }
   playBgm('intro', { crossfade: true });
   const loseReason = document.getElementById('loseReason');
-  if (battle.pvpOpponent) {
+  if (battle.liveDuel) {
+    if (loseReason) loseReason.textContent = `${reason} • Friendly duel: no ELO change.`;
+  } else if (battle.pvpOpponent) {
     const res = recordPvpMatchResult(battle.pvpOpponent, false);
     if (loseReason) {
       loseReason.textContent = `${reason} • PvP ELO: ${res.oldRating} → ${res.newRating} (${res.delta})`;
@@ -1317,6 +1360,7 @@ export function handleLose(reason: string): void {
 export function winGoLobby(): void {
   document.getElementById('winModal')?.classList.remove('open');
   document.getElementById('loseModal')?.classList.remove('open');
+  if (battle.liveDuel) cancelLiveDuel();
   if (encounter.active) {
     finishEncounter(true, true);
     return;
@@ -1332,6 +1376,7 @@ export function winGoLobby(): void {
 
 export function winNext(): void {
   document.getElementById('winModal')?.classList.remove('open');
+  if (battle.liveDuel) cancelLiveDuel();
   if (encounter.active) {
     finishEncounter(true);
     return;
@@ -1349,6 +1394,14 @@ export function winNext(): void {
 
 export function loseRestart(): void {
   document.getElementById('loseModal')?.classList.remove('open');
+  if (battle.liveDuel) {
+    // a live duel can't be retried alone: back to the arena to make a new room
+    cancelLiveDuel();
+    battle.pvpOpponent = null;
+    battle.pvpStageObj = null;
+    showScreen('pvpScreen');
+    return;
+  }
   if (battle.pvpOpponent) {
     startPvpBattle(battle.pvpOpponent);
   } else {
@@ -1363,6 +1416,10 @@ export function retreatToLobby(): void {
       finishEncounter(false);
       return;
     }
+    if (battle.liveDuel) {
+      duelReportQuit();
+      cancelLiveDuel();
+    }
     if (battle.pvpOpponent) {
       battle.pvpOpponent = null;
       battle.pvpStageObj = null;
@@ -1375,6 +1432,19 @@ export function retreatToLobby(): void {
 
 export function initBattleInputs(): void {
   registerHudUpdater(updateBattleHUD);
+  registerDuelHooks(
+    opp => startPvpBattle(opp, true),
+    (won, reason) => {
+      if (!battle.active) return;
+      battle.duelFrozenT = 0;
+      updateBattleHUD();
+      drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, frozen: false });
+      if (won) {
+        showToast(`🏆 ${reason}`);
+        handleWin(getActiveStageObj());
+      } else handleLose(reason);
+    }
+  );
   registerActionTrigger(() => void runPlayerAction());
   registerBlocksBrokenHook(onBlocksBroken);
   registerTutorialHook(handleTutorialEvent);
@@ -1433,7 +1503,8 @@ export function tickBattle(dt: number): void {
     }
   }
   // animated hero sprite (idle loop / attack / hurt frames)
-  if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
+  if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing, frozen: battle.duelFrozenT > 0 });
+  if (battle.liveDuel && !battle.tutorialPaused) tickDuel(dt);
   const oppP = battle.pvpOpponent;
   if (oppP && heroSpritePath(oppP.classId)) {
     const bc = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
@@ -1488,7 +1559,7 @@ export function tickBattle(dt: number): void {
         battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);
         battle.bossFrozen = battle.bossFreezeTimer > 0;
         if (battle.bossFreezeTimer === 0) updateBattleHUD();
-      } else if (!battle.bossActing) {
+      } else if (!battle.bossActing && !battle.liveDuel) {
         if (battle.bossChillTimer > 0) battle.bossChillTimer = Math.max(0, battle.bossChillTimer - dt);
         // Late-fight enrage: when Boss HP < 35%, Boss ATB speeds up +35%!
         const enrageMult = battle.bossHp / battle.bossMaxHp < 0.35 ? 1.35 : 1.0;
@@ -1498,10 +1569,10 @@ export function tickBattle(dt: number): void {
 
       updateAtbBarsOnly();
 
-      if (battle.phase === 'PUZZLE' && battle.playerAtb >= 100 && hasChargedPuzzleAction()) {
+      if (battle.phase === 'PUZZLE' && battle.playerAtb >= 100 && hasChargedPuzzleAction() && !(battle.duelFrozenT > 0)) {
         void runPlayerAction();
       }
-      if (battle.bossAtb >= 100 && !battle.bossActing) {
+      if (battle.bossAtb >= 100 && !battle.bossActing && !battle.liveDuel) {
         void runBossAction();
       }
     }

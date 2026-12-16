@@ -41,6 +41,7 @@ export interface SaveState {
   pvpId?: string; // stable unique player ID for online Hall of Fame
   pvpRating?: number; // ELO rating (starts at 1000)
   comboPar?: number; // running average combo multiplier of the player's strikes (PvP ghost skill, PATCH 63)
+  duelDay?: { d: string; n: number }; // live friend duel rewards claimed today (PATCH 65, max DUEL_DAILY)
   pvpWins?: number;
   pvpLosses?: number;
   pvpStreak?: number;
