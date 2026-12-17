@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_GAP, JUDGE_MS, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -997,7 +997,7 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
             window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 380);
           }
           notifyHudUpdate();
-        }, judge ? Math.round(SMITE_MS * SMITE_HIT) + k * JUDGE_GAP : 200 + k * 300);
+        }, judge ? Math.round(SMITE_MS * JUDGE_HIT) + k * JUDGE_GAP : 200 + k * 300);
       }
       break;
     }

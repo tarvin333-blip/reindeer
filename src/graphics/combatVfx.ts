@@ -355,14 +355,21 @@ function earthSplit(p: number): boolean {
 // floor under the enemy, sparkles rise, a pillar of light falls from the sky (its top row is repeated up to the top
 // of the stage so it really comes from above), bursts on the ground (SMITE_HIT), then scatters into gold dust.
 const smiteImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/smite.png`);
+// Judgement (user art, 8 x 64x80): halo ring, golden ribbons spiral up, a LANCE of light falls, pierces the
+// ground (hit), erupts into a full pillar to the sky, then scatters.
+const judgeImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/judgement.png`);
+interface PillarSheet { img: HTMLImageElement; h: number; feet: number; t: number[]; beam: number[]; beamRow: number }
+const SMITE_SHEET: PillarSheet = { img: smiteImg, h: 72, feet: 71, t: [0, 0.1, 0.2, 0.28, 0.36, 0.5, 0.66, 0.82, 1], beam: [2, 3, 4, 5], beamRow: 3 };
+const JUDGE_SHEET: PillarSheet = { img: judgeImg, h: 80, feet: 77, t: [0, 0.1, 0.2, 0.3, 0.38, 0.5, 0.66, 0.82, 1], beam: [5], beamRow: 1 };
 export const SMITE_MS = 1200;
-export const SMITE_HIT = 0.36;                                    // frame 4 = the burst
-const SMITE_T = [0, 0.1, 0.2, 0.28, 0.36, 0.5, 0.66, 0.82, 1];
-/** Judgement = 3 smites, one every JUDGE_GAP ms, left / right / centre of the enemy. */
+export const SMITE_HIT = 0.36;                                    // smite frame 4 = the burst
+export const JUDGE_HIT = 0.38;                                    // judgement frame 4 = the lance pierces the ground
+/** Judgement = 3 lances, one every JUDGE_GAP ms, left / right / centre of the enemy. */
 export const JUDGE_GAP = 300;
 export const JUDGE_MS = SMITE_MS + 2 * JUDGE_GAP;
-function smite(p: number, xShift = 0): boolean {
-  if (!smiteImg.complete || !smiteImg.naturalWidth) return false;
+function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET): boolean {
+  const img = sh.img;
+  if (!img.complete || !img.naturalWidth) return false;
   if (p < 0 || p >= 1) return true;
   const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
   const front = hdLayer('stageFrontFxCanvas');
@@ -375,36 +382,40 @@ function smite(p: number, xShift = 0): boolean {
   if (!hb || !bb) return false;
   const gy = Math.round(Math.max(hb.bottom, bb.bottom));
   let f = 0;
-  for (let i = 0; i < 8; i++) if (p >= SMITE_T[i]) f = i;
+  for (let i = 0; i < 8; i++) if (p >= sh.t[i]) f = i;
   const x = Math.round(bb.cx + xShift * bb.w - 32 * half);
-  const y = gy - 71 * half;                                       // sheet row 71 = the feet line
+  const y = gy - sh.feet * half;                                  // sheet feet row = the feet line
   hdDirty = true;
-  if (f >= 2 && f <= 5) {                                         // the beam continues up to the top of the stage
-    let x0 = 64, x1 = 0;                                          // beam columns = opaque pixels of row 3
-    const d = smiteRow(f);
+  if (sh.beam.includes(f)) {                                      // the beam continues up to the top of the stage
+    let x0 = 64, x1 = 0;
+    const d = beamRow(sh, f);
     for (let i = 0; i < 64; i++) if (d[i]) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); }
     if (x1 >= x0) {
-      const fade = f === 5 ? Math.max(0, 1 - (p - SMITE_T[5]) / (SMITE_T[6] - SMITE_T[5])) : 1;
+      const last = sh.beam[sh.beam.length - 1];
+      const fade = f === last ? Math.max(0, 1 - (p - sh.t[f]) / (sh.t[f + 1] - sh.t[f])) : 1;
       front.save();
       front.globalAlpha = fade;
-      for (let yy = y + 3 * half - half; yy > -half; yy -= half)
-        front.drawImage(smiteImg, f * 64 + x0, 3 + (Math.floor((y - yy) / half + p * 40) % 2), x1 - x0 + 1, 1, x + x0 * half, yy, (x1 - x0 + 1) * half, half);
+      for (let yy = y + sh.beamRow * half - half; yy > -half; yy -= half)
+        front.drawImage(img, f * 64 + x0, sh.beamRow + (Math.floor((y - yy) / half + p * 40) % 2), x1 - x0 + 1, 1, x + x0 * half, yy, (x1 - x0 + 1) * half, half);
       front.restore();
     }
   }
-  front.drawImage(smiteImg, f * 64, 0, 64, 72, x, y, 64 * half, 72 * half);
+  front.drawImage(img, f * 64, 0, 64, sh.h, x, y, 64 * half, sh.h * half);
   return true;
 }
-const smiteRows: Record<number, Uint8Array> = {};
-function smiteRow(f: number): Uint8Array {
-  if (smiteRows[f]) return smiteRows[f];
+const beamRows = new Map<string, Uint8Array>();
+function beamRow(sh: PillarSheet, f: number): Uint8Array {
+  const key = sh.img.src + f;
+  const hit = beamRows.get(key);
+  if (hit) return hit;
   const c = document.createElement('canvas');
   c.width = 64; c.height = 1;
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(smiteImg, f * 64, 3, 64, 1, 0, 0, 64, 1);
+  g.drawImage(sh.img, f * 64, sh.beamRow, 64, 1, 0, 0, 64, 1);
   const px = g.getImageData(0, 0, 64, 1).data, out = new Uint8Array(64);
   for (let i = 0; i < 64; i++) out[i] = px[i * 4 + 3] > 0 ? 1 : 0;
-  return (smiteRows[f] = out);
+  beamRows.set(key, out);
+  return out;
 }
 
 // Vanguard ULT ground pound (user art, 7 frames of 96x72, half a hero pixel each). User choreography: the hero
@@ -655,7 +666,7 @@ function tickVfx(now: number): void {
       case 'skill_judgement': {
         const ms = clampedP * JUDGE_MS;
         let ok = true;
-        [-0.6, 0.3, 0].forEach((sh, i) => { ok = smite((ms - i * JUDGE_GAP) / SMITE_MS, sh) && ok; });
+        [-0.6, 0.3, 0].forEach((sh, i) => { ok = smite((ms - i * JUDGE_GAP) / SMITE_MS, sh, JUDGE_SHEET) && ok; });
         if (!ok) pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
         break;
       }

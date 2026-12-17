@@ -31,8 +31,8 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
         const t0 = i * 300;
         const P = () => { const a = T(); return { ...a, x: a.x + sh * a.w }; };
         at(t0, () => { const a = P(); gather(a.x, a.ground - 3, { count: 10, radius: 26, ms: one * 0.2, pal: PAL.gold }); });
-        at(t0 + one * 0.28, () => { const a = P(); burst(a.x, a.ground - 2, { count: 8, speed: 70, pal: PAL.gold, angle: -Math.PI / 2, spread: 2.6, gravity: 160, ground: a.ground, life: 0.4 }); });
-        at(t0 + one * 0.36, () => { const a = P();                 // the burst: sparks fly up and out, some bounce
+        at(t0 + one * (type === 'skill_judgement' ? 0.3 : 0.28), () => { const a = P(); burst(a.x, a.ground - 2, { count: 8, speed: 70, pal: PAL.gold, angle: -Math.PI / 2, spread: 2.6, gravity: 160, ground: a.ground, life: 0.4 }); });
+        at(t0 + one * (type === 'skill_judgement' ? 0.38 : 0.36), () => { const a = P();                 // the burst: sparks fly up and out, some bounce
           burst(a.x, a.ground - 3, { count: 28, speed: 200, pal: PAL.gold, angle: -Math.PI / 2, spread: 2.2, gravity: 380, ground: a.ground, life: 0.8, bounce: 0.45, big: 0.4 });
           burst(a.x, a.ground - 1, { count: 8, speed: 120, pal: PAL.gold, angle: Math.PI, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
           burst(a.x, a.ground - 1, { count: 8, speed: 120, pal: PAL.gold, angle: 0, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
