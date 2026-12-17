@@ -356,8 +356,10 @@ function earthSplit(p: number): boolean {
 // moves the hero on the same fractions of the 2100 ms effect.
 const poundImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/ground_pound.png`);
 export const POUND = { raise: 0.08, leap: 0.2, gone: 0.32, dive: 0.42, impact: 0.5, back: 0.62, home: 0.76 };
-// sheet frame f shows from POUND_T[f] to POUND_T[f + 1] (frame 0 lives at the hero, the rest at the enemy)
-const POUND_T = [0.2, 0.33, 0.5, 0.54, 0.6, 0.74, 0.82, 0.9, 1];
+// User: frames 0-1 = dust at the TAKE-OFF spot (while the hero leaves), frames 2-6 = rocks at the LANDING spot.
+const POUND_F: [number, number, number][] = [[0, 0.2, 0.27], [1, 0.27, 0.34], [2, 0.5, 0.58], [3, 0.58, 0.74], [4, 0.74, 0.82], [5, 0.82, 0.9], [6, 0.9, 1]];
+let poundLandX = 0; // screen x (CSS px) where the dive lands, set by groundPoundDive() in combat.ts
+export function setPoundLanding(screenX: number): void { poundLandX = screenX; setLandingX(screenX); }
 function groundPound(p: number): boolean {
   if (!poundImg.complete || !poundImg.naturalWidth) return false;
   const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
@@ -371,14 +373,13 @@ function groundPound(p: number): boolean {
   if (!hb || !bb) return false;
   const gy = Math.round(Math.max(hb.bottom, bb.bottom));
   hdDirty = true;
-  // POUND_T has a gap (0.33-0.5) while the hero is in the sky: nothing is drawn then
-  const seg = [[0, 0, 1], [1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5, 6], [5, 6, 7], [6, 7, 8]];
   let f = -1;
-  for (const [fr, s0, s1] of seg) if (p >= POUND_T[s0] && p < POUND_T[s1]) f = fr;
-  if (f < 0) return true;
+  for (const [fr, t0, t1] of POUND_F) if (p >= t0 && p < t1) f = fr;
+  if (f < 0) return true;                                    // nothing while the hero is in the sky
   if (f === 6 && Math.floor(p * 60) % 2 === 0) return true;
   const w = 96 * half, h = 72 * half;
-  const cxF = f === 0 ? hb.cx : bb.cx;
+  const landX = poundLandX ? (poundLandX - lr.left) * k : bb.cx;
+  const cxF = f <= 1 ? hb.cx : landX;
   const x0 = Math.min(Math.round(cxF - 48 * half), front.canvas.width - w);   // keep the burst on screen
   front.drawImage(poundImg, f * 96, 0, 96, 72, x0, gy - h + half, w, h);
   return true;
@@ -413,7 +414,7 @@ function iceBolt(cx: CanvasRenderingContext2D, p: number): void {
   }
 }
 import { particlesFor } from './particleRecipes';
-import { clearParticles } from './pixelParticles';
+import { clearParticles, setLandingX } from './pixelParticles';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
 
 let activeEffects: ActiveVfx[] = [];

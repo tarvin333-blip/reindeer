@@ -30,6 +30,17 @@ function layer(): HTMLCanvasElement | null {
   return document.getElementById('stageParticleCanvas') as HTMLCanvasElement | null;
 }
 
+/** Where a choreographed move lands (screen CSS x, 0 = none), e.g. the Vanguard ULT dive. */
+let landScreenX = 0;
+export function setLandingX(sx: number): void { landScreenX = sx; }
+/** The landing point in particle-layer x, or null when no move set one. */
+export function landingX(): number | null {
+  const cv = layer();
+  if (!landScreenX || !cv) return null;
+  const r = cv.getBoundingClientRect();
+  return r.width ? ((landScreenX - r.left) * cv.width) / r.width : null;
+}
+
 /** Body anchor of a fighter in particle-layer pixels: centre, ground (feet) and size. */
 export function anchorOf(target: 'hero' | 'boss'): { x: number; y: number; ground: number; w: number; h: number } {
   const cv = layer();

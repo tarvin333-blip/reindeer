@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, POUND, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -850,6 +850,7 @@ function groundPoundDive(): void {
   const hr = hero.getBoundingClientRect(), br = boss.getBoundingClientRect();
   const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
   const dist = Math.max(0, (br.left - hr.width * 0.15 - (hr.left + hr.width * 0.75)) / zoom); // land just in front of the enemy
+  setPoundLanding(hr.left + hr.width / 2 + dist * zoom);   // the rocks burst where the hero lands
   const sky = (hr.bottom + 24) / zoom;                       // far enough to leave the top of the screen
   const D = 2100, at = (k: number): number => D * k;
   const t0 = performance.now();
