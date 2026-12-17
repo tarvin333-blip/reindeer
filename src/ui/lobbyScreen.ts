@@ -469,7 +469,16 @@ function sellLootInternal(id: string): number {
   return gold;
 }
 
+let sellConfirm = { id: '', t: 0 };
 export function sellLoot(id: string): void {
+  // Forge materials are needed for ENHANCE: selling them takes a second tap (PATCH 113)
+  if (FORGE_MATS.includes(id) && (sellConfirm.id !== id || performance.now() - sellConfirm.t > 3000)) {
+    sellConfirm = { id, t: performance.now() };
+    SFX.click();
+    showToast(`Needed for ENHANCE! Tap again to sell.`);
+    return;
+  }
+  sellConfirm = { id: '', t: 0 };
   const gold = sellLootInternal(id);
   if (!gold) return;
   SFX.click();
@@ -1443,11 +1452,22 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
           <button class="px-btn btn-gold" style="font-size:13px; padding:4px 8px;" onclick="sellAllLoot()">SELL ALL +${lootTotal}G</button>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:5px;">
-          ${lootEntries.map(([id, n]) => {
+          ${lootEntries.filter(([id]) => !FORGE_MATS.includes(id)).map(([id, n]) => {
             const d = LOOT_BY_ID[id];
             return `<button class="px-btn" style="font-size:12.5px; padding:3px 6px;" onclick="sellLoot('${id}')" title="Sell all ${d.name}">${d.icon} ${d.name} x${n} • ${Math.round(d.price * lootMult) * n}G</button>`;
           }).join('')}
         </div>
+        <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">Monster materials have no other use yet: sell them for coins. (Crafting with them is planned.)</div>
+        ${lootEntries.some(([id]) => FORGE_MATS.includes(id)) ? `<div style="margin-top:6px; border-top:2px dashed var(--ink-muted); padding-top:5px;">
+          <b style="font-size:13px; color:var(--berry-d);">🔨 FORGE MATERIALS — keep for ENHANCE</b> <span style="font-size:12px; color:var(--ink-muted);">(SELL ALL skips them)</span>
+          ${lootEntries.filter(([id]) => FORGE_MATS.includes(id)).map(([id, n]) => {
+            const d = LOOT_BY_ID[id];
+            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; font-size:12.5px;">
+              <span><b>${d.icon} ${d.name} x${n}</b><br/><span style="color:var(--ink-muted);">${d.use || ''}</span></span>
+              <button class="px-btn" style="font-size:11.5px; padding:3px 6px; flex-shrink:0; opacity:0.8;" onclick="sellLoot('${id}')">SELL ${Math.round(d.price * lootMult) * n}G</button>
+            </div>`;
+          }).join('')}
+        </div>` : ''}
       </div>`;
 
   container.innerHTML = `

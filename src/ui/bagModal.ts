@@ -50,10 +50,11 @@ function render(): void {
           </div>`;
         }).join('')}
     <div class="px-inset" style="padding:6px 8px; font-size:13px;">
-      <b>Materials</b> <span style="color:var(--ink-muted);">(sell them at the Item Shop)</span>
+      <b>Materials</b> <span style="color:var(--ink-muted);">(monster materials: sell at the Item Shop)</span>
       <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">
-        ${loot.length ? loot.map(([id, n]) => `<span class="res-chip" style="font-size:12.5px;">${LOOT_BY_ID[id].icon} ${LOOT_BY_ID[id].name} x${n}</span>`).join('') : '<span style="color:var(--ink-muted);">nothing yet</span>'}
+        ${loot.filter(([id]) => !LOOT_BY_ID[id].use).length ? loot.filter(([id]) => !LOOT_BY_ID[id].use).map(([id, n]) => `<span class="res-chip" style="font-size:12.5px;">${LOOT_BY_ID[id].icon} ${LOOT_BY_ID[id].name} x${n}</span>`).join('') : '<span style="color:var(--ink-muted);">nothing yet</span>'}
       </div>
+      ${loot.filter(([id]) => LOOT_BY_ID[id].use).map(([id, n]) => `<div style="margin-top:4px; font-size:12.5px;"><b>${LOOT_BY_ID[id].icon} ${LOOT_BY_ID[id].name} x${n}</b> <span style="color:var(--ink-muted);">— ${LOOT_BY_ID[id].use}</span></div>`).join('')}
     </div>`;
   body.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]').forEach(el => drawPixelIcon(el, el.getAttribute('data-icon') || 'potion'));
 }

@@ -8,6 +8,8 @@ export interface LootDef {
   price: number;
   zone: number; // 0 = any zone
   rare?: boolean;
+  /** What it is used for besides selling (shown in the shop + bag). None = sell-only for now. */
+  use?: string;
 }
 
 export const LOOT: LootDef[] = [
@@ -22,9 +24,9 @@ export const LOOT: LootDef[] = [
   { id: 'coal', name: 'Glowing Coal', icon: '🔥', price: 42, zone: 5 },
   { id: 'thread', name: 'Shadow Thread', icon: '🧵', price: 48, zone: 5 },
   { id: 'bauble', name: 'Golden Bauble', icon: '🔔', price: 90, zone: 0, rare: true },
-  { id: 'star_frag', name: 'Star Fragment', icon: '⭐', price: 160, zone: 0, rare: true },
+  { id: 'star_frag', name: 'Star Fragment', icon: '⭐', price: 160, zone: 0, rare: true, use: 'Forge ENHANCE +7 and higher' },
   // Forge > ENHANCE material: monster drops, chests and salvaged gear (never in the random pool)
-  { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1 }
+  { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1, use: 'Forge ENHANCE: raise gear +1 to +10' }
 ];
 
 export const LOOT_BY_ID: Record<string, LootDef> = Object.fromEntries(LOOT.map(l => [l.id, l]));
