@@ -1,8 +1,8 @@
 # TODO — งานค้างของเกม Reindeer (อัปเดตทุกครั้งที่ทำเสร็จ/มีงานใหม่)
 
-สถานะล่าสุด: PATCH 92
+สถานะล่าสุด: PATCH 93
 
-> ⏳ ล็อกอิน Google (PATCH 90) โค้ดเสร็จแล้ว รอ: Web API key + เปิด Google ใน Firebase Authentication + Authorized domain + rule `accounts` · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
+> ✅ ล็อกอิน Google เปิดใช้แล้ว (PATCH 93) — รอทดสอบบนมือถือจริง (ต้องเปิด Google provider + Authorized domain + rule `accounts`) · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
 
 ## 🔴 รอผู้ใช้ (ต้องได้ข้อมูล/ภาพก่อน)
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน

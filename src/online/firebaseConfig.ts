@@ -5,7 +5,7 @@
  * player is a guest.
  */
 export const FIREBASE_WEB_CONFIG = {
-  apiKey: '',
+  apiKey: 'AIzaSyB_72F-gREoZxuWvt-eDlgTC23pYAI7c6s',
   authDomain: 'reindeer-7a802.firebaseapp.com',
   projectId: 'reindeer-7a802',
   databaseURL: 'https://reindeer-7a802-default-rtdb.asia-southeast1.firebasedatabase.app'
