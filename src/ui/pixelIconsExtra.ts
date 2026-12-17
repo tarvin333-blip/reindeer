@@ -28,6 +28,16 @@ ooGGoGGoo
 .oGGGGGo.
 .oooGooo.
 ...ooo...`, { G: '#a8b4c4' });
+const PERSON = mk(`
+...ooo...
+..oSSSo..
+..oSSSo..
+..oSSSo..
+...ooo...
+.ooBBBoo.
+oBBBBBBBo
+oBBBBBBBo
+ooooooooo`, { S: '#f2c9a0', B: '#5b8fd6' });
 const CLOUD = mk(`
 ...ooo...
 ..oWWWo..
@@ -592,7 +602,7 @@ oWWWWWWWo
 
 /** Emoji → pixel icon (merged into pixelIcons.ts MAPPING). */
 export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
-  '🎒': BAG, '⚙': GEAR, '☁': CLOUD, '🔞': ADULT,
+  '🎒': BAG, '⚙': GEAR, '☁': CLOUD, '👤': PERSON, '🔞': ADULT,
   '🔴': DOT('#e0546a', '#b03850'), '🟢': DOT('#58b868', '#388848'), '🟡': DOT('#f6c94a', '#d9a02a'),
   '🥇': MEDAL('#f6c94a', '#d9a02a'), '🥈': MEDAL('#d0d8e0', '#98a4b0'), '🥉': MEDAL('#d0905a', '#a06838'),
   '⬆': UP, '⬇': DOWN, '▶': RIGHT, '◀': LEFT, '▼': TRI_DOWN, '↔': SWAP, '⇄': SWAP, '🔄': SWAP,

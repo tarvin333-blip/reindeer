@@ -1,4 +1,6 @@
 import { initDesktopScale } from './ui/desktopScale';
+import { initAccount } from './online/account';
+import { accountAct, closeAccount, initAccountUi, openAccount } from './ui/accountUi';
 import { showPatchLabel } from './version';
 import { startUpdateCheck } from './updateCheck';
 import '@fontsource/jersey-15/latin-400.css';
@@ -149,6 +151,9 @@ Object.assign(window, {
   exploreHomeClick,
   openCloudModal,
   openSettings,
+  openAccount,
+  closeAccount,
+  accountAct,
   closeSettings,
   setSettingsTab,
   settingsAct,
@@ -289,6 +294,8 @@ function bootstrap(): void {
   drawStageBg();
   initPixelIcons();
   initDesktopScale();
+  initAccountUi();
+  initAccount();
   showPatchLabel();
   startUpdateCheck();
   window.addEventListener('class-unlocked', () => showToast('🔓 A hidden class has been unlocked! Check class select on a new game.'));

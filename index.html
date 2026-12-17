@@ -41,6 +41,7 @@
           <span>NEW GAME</span>
         </button>
         <button class="px-btn btn-frost" style="font-size:14.3px; padding:7px 8px;" onclick="openSettings()">⚙️ SETTINGS &amp; MANUAL</button>
+        <button id="titleAccount" class="title-account" style="display:none;" onclick="openAccount()"></button>
       </div>
     </section>
 
@@ -609,6 +610,17 @@
         <input id="cloudInput" maxlength="12" placeholder="ENTER 8-CHARACTER CODE" autocapitalize="characters" autocomplete="off" style="width:100%; padding:8px; font-family:inherit; font-size:20px; letter-spacing:3px; text-align:center; text-transform:uppercase; border:3px solid var(--ink); background:var(--cream); user-select:text;">
         <button class="px-btn btn-sage" style="width:100%;" onclick="cloudRestoreClick()">⬇ RESTORE</button>
         <div id="cloudMsg" style="font-size:14.5px; text-align:center; min-height:20px;"></div>
+      </div>
+    </div>
+
+    <!-- 👤 GOOGLE ACCOUNT (PATCH 90, src/ui/accountUi.ts) -->
+    <div id="accountModal" class="modal-bg" style="z-index:61;" onclick="if(event.target===this) closeAccount()">
+      <div class="px-panel modal-box" style="max-width:344px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:17px; font-weight:700; color:var(--sage-d);">👤 ACCOUNT</span>
+          <button class="px-btn" style="font-size:15px; padding:3px 7px;" onclick="closeAccount()">✕ CLOSE</button>
+        </div>
+        <div id="accountBody" style="display:flex; flex-direction:column; gap:7px;"></div>
       </div>
     </div>
 

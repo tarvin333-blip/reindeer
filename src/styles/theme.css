@@ -3785,3 +3785,17 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .stage-hd-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
 .stage-hd-fx.back { z-index: 2; }
 .stage-hd-fx.front { z-index: 14; }
+
+/* 👤 Account (PATCH 90) */
+.title-account { background: none; border: none; font-family: inherit; font-size: 14px; color: var(--ink-muted); cursor: pointer; padding: 2px 4px; text-decoration: underline dotted; }
+.acc-wide { width: 100%; }
+.acc-txt { font-size: 15px; line-height: 1.35; }
+.acc-note { font-size: 13px; color: var(--ink-muted); text-align: center; margin-top: -3px; }
+.acc-msg { font-size: 14.5px; text-align: center; min-height: 18px; color: var(--sage-d); }
+.acc-me { padding: 8px 10px; font-size: 17px; text-align: center; }
+.acc-mail { font-size: 13.5px; color: var(--ink-muted); word-break: break-all; }
+.acc-pair { display: flex; gap: 6px; }
+.acc-hero { flex: 1; padding: 6px; text-align: center; }
+.acc-hero-t { font-size: 11.5px; color: var(--ink-muted); letter-spacing: 1px; }
+.acc-hero-n { font-size: 17px; font-weight: 700; word-break: break-all; }
+.acc-hero-s { font-size: 13.5px; }

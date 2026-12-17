@@ -5,6 +5,7 @@
  */
 import { SFX } from '../audio/sfx';
 import { openCloudModal } from '../online/cloudSave';
+import { openAccount, settingsAccountRow } from './accountUi';
 import { isAdultMode, save } from '../state/saveStore';
 import { PATCH } from '../version';
 import { startGuidedTutorial } from './guidedTutorial';
@@ -84,7 +85,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '☁️ Save',
     lines: [
-      'The game saves on this device automatically.',
+      'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
+      'Settings > 👤 SIGN IN links your hero to your Google account: it saves to the cloud and loads on any device you sign in on. An old hero is linked the first time you sign in.',
       'Settings > CLOUD SAVE gives a recovery code to move your hero to another phone.'
     ]
   }
@@ -99,6 +101,7 @@ function settingsHtml(): string {
   const row = (label: string, btn: string) =>
     `<div class="set-row"><span>${label}</span>${btn}</div>`;
   return `
+    ${settingsAccountRow()}
     ${row('🔊 Sound', `<button class="px-btn ${save.muted ? '' : 'btn-sage'}" onclick="settingsAct('mute')">${save.muted ? 'OFF' : 'ON'}</button>`)}
     ${row('🔞 18+ mode', `<button class="px-btn ${adult ? 'btn-berry' : ''}" onclick="settingsAct('adult')">${adult ? 'ON' : 'OFF'}</button>`)}
     ${row('☁️ Cloud save', `<button class="px-btn btn-frost" onclick="settingsAct('cloud')">OPEN</button>`)}
@@ -139,7 +142,11 @@ export function setSettingsTab(t: Tab): void {
 export function settingsAct(what: string): void {
   if (what === 'mute') toggleMute();
   else if (what === 'adult') toggleAdultMode();
-  else if (what === 'cloud') {
+  else if (what === 'account') {
+    document.getElementById('settingsModal')?.classList.remove('open');
+    openAccount();
+    return;
+  } else if (what === 'cloud') {
     document.getElementById('settingsModal')?.classList.remove('open');
     openCloudModal();
     return;

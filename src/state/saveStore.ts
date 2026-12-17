@@ -39,6 +39,7 @@ export interface SaveState {
   seenStoryIds?: string[]; // seen zone/boss story scenes
   clearedCampaign?: boolean; // defeated final Stage 15 boss
   pvpId?: string; // stable unique player ID for online Hall of Fame
+  savedAt?: number; // ms of the last persistSave (Google account sync picks the newer copy, PATCH 90)
   pvpRating?: number; // ELO rating (starts at 1000)
   comboPar?: number; // running average combo multiplier of the player's strikes (PvP ghost skill, PATCH 63)
   duelDay?: { d: string; n: number }; // live friend duel rewards claimed today (PATCH 65, max DUEL_DAILY)
@@ -292,6 +293,7 @@ export function persistSave(): void {
   if (unlockedNow.length) {
     window.setTimeout(() => window.dispatchEvent(new CustomEvent('class-unlocked', { detail: unlockedNow })), 0);
   }
+  save.savedAt = Date.now();
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(save));
   } catch {
