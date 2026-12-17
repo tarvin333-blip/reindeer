@@ -599,7 +599,7 @@ export function splitChars(text: string): string[] {
   return Array.from(text);
 }
 /** Stagger between characters of a battle number / label: 40 ms, the whole label in at most ~0.36 s. */
-export function charStagger(n: number): number { return n > 1 ? Math.min(40, 360 / (n - 1)) : 0; }
+export function charStagger(n: number): number { return n > 1 ? Math.min(90, 720 / (n - 1)) : 0; } // PATCH 112: slower, user
 /** User rule (PATCH 107): every battle number / label appears ONE CHARACTER AT A TIME, left to right (biggest
  *  digit first), each dropping in a few pixel steps and bouncing once (.fd-ch keyframes in theme.css). */
 export function fillDropChars(el: HTMLElement, text: string): void {
@@ -676,7 +676,8 @@ export function spawnFlyOrb(
     fillDropChars(numEl, label);
     layer.appendChild(numEl);
 
-    const popHoldMs = 340;
+    const nCh = splitChars(label).length;
+    const popHoldMs = Math.max(340, Math.round((nCh - 1) * charStagger(nCh)) + 420); // let every digit land first
     const dissolveMs = 150;
     const tPop = performance.now();
     let sparksSpawned = false;
@@ -1879,7 +1880,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     chars.forEach((c, i) => {
       const t = age - i * st;
       if (t >= 0) {
-        const dy = (t < 0.05 ? -8 : t < 0.1 ? -4 : t < 0.14 ? 0 : t < 0.18 ? -2 : 0) * u / 2;
+        const dy = (t < 0.09 ? -8 : t < 0.18 ? -4 : t < 0.25 ? 0 : t < 0.32 ? -2 : 0) * u / 2;
         const y = ct.y + dy;
         ctx.fillStyle = '#43394f';
         ctx.fillText(c, x + 2, y + 2);

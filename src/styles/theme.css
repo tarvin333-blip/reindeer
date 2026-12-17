@@ -3871,7 +3871,7 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 /* Battle numbers / labels drop in ONE CHARACTER AT A TIME, left to right (PATCH 107, user rule): each character
    falls in whole-pixel steps, bounces once and settles (step-end = no smooth tween). fillDropChars() in
    physics.ts sets the per-character delay. Crits drop from higher and the last digit flashes white. */
-.fd-ch { display: inline-block; animation: fdDrop 0.2s step-end both; }
+.fd-ch { display: inline-block; animation: fdDrop 0.36s step-end both; }
 @keyframes fdDrop {
   0%   { opacity: 0; transform: translateY(-8px); }
   1%   { opacity: 1; transform: translateY(-8px); }
@@ -3880,7 +3880,7 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
   70%  { transform: translateY(-2px); }
   90%, 100% { opacity: 1; transform: translateY(0); }
 }
-.dmg-crit .fd-ch, .dmg-heavy .fd-ch { animation-name: fdDropBig; animation-duration: 0.24s; }
+.dmg-crit .fd-ch, .dmg-heavy .fd-ch { animation-name: fdDropBig; animation-duration: 0.42s; }
 @keyframes fdDropBig {
   0%   { opacity: 0; transform: translateY(-14px); }
   1%   { opacity: 1; transform: translateY(-14px); }
@@ -3889,5 +3889,5 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
   60%  { transform: translateY(-4px); }
   80%, 100% { opacity: 1; transform: translateY(0); }
 }
-.dmg-crit .fd-ch.fd-last { animation: fdDropBig 0.24s step-end both, fdFlash 0.5s step-end both; }
+.dmg-crit .fd-ch.fd-last { animation: fdDropBig 0.42s step-end both, fdFlash 0.8s step-end both; }
 @keyframes fdFlash { 0%, 40% { color: inherit; } 45%, 75% { color: #ffffff; } 80%, 100% { color: inherit; } }
