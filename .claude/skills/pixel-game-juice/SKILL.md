@@ -136,3 +136,9 @@ times, then add particles that obey physics AT those moments: gather before a ch
 lands (direction = away from the force), streams while it holds (float for rising energy, side bursts for wind), a
 radial burst + floor dust on impact (falling with gravity, bouncing on the feet line), a slow drift-out when it breaks.
 Saturated palette colours only (pale/white particles disappear on the snow stage). Check them in a real battle capture.
+
+### 6h. Choreographed ULT moves (Vanguard ground pound, PATCH 88)
+- When the user describes a move frame by frame (stand → raise → leap → dive → land → back), drive the hero wrapper with one rAF timeline on the SAME fractions as the VFX (`POUND` in combatVfx.ts), and pin sprite frames with `heroForceFrame(f)`; release with `heroForceFrame(null)`.
+- Reuse existing frames before asking for new art: a 90° rotation of the attack frame is a clean "dive down" pose (pixel art rotates losslessly at 90° steps).
+- Split a sheet across places when the art says so: take-off dust plays at the hero's feet, the eruption at the enemy; nothing is drawn while the hero is off screen.
+- Every hit consequence (SFX, shake, recoil, board smash, damage floats) waits for the impact frame.

@@ -2,9 +2,9 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, POUND, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
-import { drawBattleHero, heroCast } from '../graphics/heroSprites';
+import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { getProfileDeck } from '../online/pvpTypes';
@@ -599,10 +599,12 @@ export async function useClassSkill(): Promise<void> {
     sub: cls.th
   });
   battle.phase = 'PUZZLE';
-  heroCast();
-  spawnCombatVfx('hero', 'staff_crystal', 740);
+  if (c !== 'vanguard') { // the Vanguard ULT has its own leap-and-dive choreography (groundPoundDive)
+    heroCast();
+    spawnCombatVfx('hero', 'staff_crystal', 740);
+    triggerAppShake(true);
+  }
   SFX.classSkill(c);
-  triggerAppShake(true);
   {
     const flashEl = document.getElementById('critFlash');
     if (flashEl) {
@@ -670,23 +672,33 @@ export async function useClassSkill(): Promise<void> {
     }
     applyGravity();
     const vLv = ultLevel('vanguard');
-    void vanguardGroundPound(12 + battle.playerAtk * 0.5, vLv >= 2 ? 3 : 2); // ULT LV.2: 3 rows
     const smashDmg = cnt * 30 + battle.playerAtk * 2;
     const ultShield = vLv >= 3 ? 80 : 30; // ULT LV.3: bigger shield + stagger
     battle.turnDmg += smashDmg;
     battle.turnShield += ultShield;
     if (vLv >= 3) {
       battle.bossAtb = 0;
-      setTimeout(() => spawnFloat('STAGGER!', true, 'dmg-crit'), 380);
+      setTimeout(() => spawnFloat('STAGGER!', true, 'dmg-crit'), Math.round(2100 * POUND.impact) + 380);
     }
     spawnCombatVfx('boss', 'vanguard_skill', 2100);
-    spawnFloat(`🛡 +${ultShield}`, false, 'dmg-shield');
-    spawnFloat(`⚔ +${smashDmg}`, true, 'dmg-heavy');
-    if (cnt > 0) setTimeout(() => spawnFloat(`💥 CLEAR x${cnt}!`, true, 'dmg-crit'), 200);
-    const appPt = canvasToAppPt(phys.cw * 0.5, phys.ch * 0.5);
-    spawnPixelSplatter(appPt.x, appPt.y, 3);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `⚔ +${smashDmg}`, 680, 0);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', `🛡 +${ultShield}`, 740, 100);
+    const IMPACT = Math.round(2100 * POUND.impact);
+    groundPoundDive();
+    window.setTimeout(() => { // everything lands on the dive's impact
+      if (!battle.active) return;
+      SFX.boom();
+      triggerAppShake(true);
+      phys.canvasShake = Math.max(phys.canvasShake, 9);
+      const bW = document.getElementById('bBossWrap');
+      if (bW) { bW.className = 'fighter-slot recoil-heavy'; window.setTimeout(() => { bW.className = 'fighter-slot'; }, 420); }
+      void vanguardGroundPound(12 + battle.playerAtk * 0.5, vLv >= 2 ? 3 : 2); // ULT LV.2: 3 rows
+      spawnFloat(`🛡 +${ultShield}`, false, 'dmg-shield');
+      spawnFloat(`⚔ +${smashDmg}`, true, 'dmg-heavy');
+      if (cnt > 0) setTimeout(() => spawnFloat(`💥 CLEAR x${cnt}!`, true, 'dmg-crit'), 200);
+      const appPt = canvasToAppPt(phys.cw * 0.5, phys.ch * 0.5);
+      spawnPixelSplatter(appPt.x, appPt.y, 3);
+      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `⚔ +${smashDmg}`, 680, 0);
+      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', `🛡 +${ultShield}`, 740, 100);
+    }, IMPACT);
     showToast(`🛡️ Gift Smash! Bottom ${vLv >= 2 ? 3 : 2} rows smashed • ${cnt} obstacles cleared • Shield +${ultShield}!`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
@@ -825,6 +837,55 @@ function ironCounter(): void {
 /** Shield Slam charge (sonic boom): wind ring forms on the shield (0-140 ms), the hero breaks THROUGH it
  *  and dashes all the way to the enemy (ease-in, whole 4px steps, afterimages) landing on the hit at
  *  SHIELD_SLAM_HIT, holds, then eases back. The burst ring stays where the barrier was broken (combatVfx). */
+/**
+ * Vanguard ULT (user choreography): stand, raise the shield, leap off the top of the screen, then dive
+ * shield-first (bash frame turned 90 degrees to point down) into the ground in front of the enemy, land on
+ * POUND.impact, hold, and walk/hop back home on the idle frame. Fractions of the 2100 ms ground-pound effect.
+ */
+function groundPoundDive(): void {
+  const pWrap = document.getElementById('bPlayerWrap');
+  const boss = document.getElementById('bBossCanvas');
+  const hero = document.getElementById('bPlayerCanvas');
+  if (!pWrap || !boss || !hero) return;
+  const hr = hero.getBoundingClientRect(), br = boss.getBoundingClientRect();
+  const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
+  const dist = Math.max(0, (br.left - hr.width * 0.15 - (hr.left + hr.width * 0.75)) / zoom); // land just in front of the enemy
+  const sky = (hr.bottom + 24) / zoom;                       // far enough to leave the top of the screen
+  const D = 2100, at = (k: number): number => D * k;
+  const t0 = performance.now();
+  pWrap.style.animation = 'none';
+  let trail = false, diveTrail = false;
+  const step = (now: number): void => {
+    const t = now - t0;
+    let x = 0, y = 0, rot = 0, frame: number | null = null;
+    if (t < at(POUND.raise)) frame = 0;                                   // 1. stand still
+    else if (t < at(POUND.leap)) { frame = 6; y = 4 * ((t - at(POUND.raise)) / (at(POUND.leap) - at(POUND.raise)) > 0.5 ? 1 : 0); } // 2. shield up, small crouch
+    else if (t < at(POUND.gone)) {                                         // 3. leap off the top (ease-in)
+      const k = (t - at(POUND.leap)) / (at(POUND.gone) - at(POUND.leap));
+      frame = 6; y = -sky * k * k;
+      if (!trail) { trail = true; spawnAfterimages('bPlayerCanvas', 3, 35); }
+    } else if (t < at(POUND.dive)) { frame = 6; y = -sky; x = dist; }    // in the sky (off screen)
+    else if (t < at(POUND.impact)) {                                       // 4. dive: bash frame pointing down
+      const k = (t - at(POUND.dive)) / (at(POUND.impact) - at(POUND.dive));
+      frame = 3; rot = 90; x = dist; y = -sky * (1 - k * k);
+      if (!diveTrail) { diveTrail = true; spawnAfterimages('bPlayerCanvas', 3, 30); }
+    } else if (t < at(POUND.back)) { frame = 0; x = dist; }               // landed
+    else if (t < at(POUND.home)) {                                         // 5. back home on the idle frame (eased hop)
+      const k = (t - at(POUND.back)) / (at(POUND.home) - at(POUND.back));
+      frame = 0; x = dist * (1 - (1 - (1 - k) * (1 - k))); y = -16 * Math.sin(Math.PI * k);
+    } else {
+      heroForceFrame(null);
+      pWrap.style.transform = '';
+      pWrap.style.animation = '';
+      return;
+    }
+    heroForceFrame(frame);
+    pWrap.style.transform = `translate(${Math.round(x / 4) * 4}px, ${Math.round(y / 4) * 4}px)${rot ? ` rotate(${rot}deg)` : ''}`;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function shieldCharge(pWrap: HTMLElement): void {
   const boss = document.getElementById('bBossCanvas');
   const hero = document.getElementById('bPlayerCanvas');

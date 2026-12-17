@@ -77,7 +77,7 @@ export function preloadSprite(path: string): Promise<HTMLImageElement | null> {
 /** Every effect / sprite sheet drawn straight from code during a fight: decoded on the loading screen. */
 export function battleSheetPaths(): string[] {
   const b = import.meta.env.BASE_URL;
-  return ['ice_spike', 'ice_freeze', 'ward_ring', 'ice_bolt', 'ice_block', 'snowflake', 'blizzard', 'glacier_spikes', 'flurry_slash', 'wind_veil', 'adrenaline', 'shield_slam', 'bulwark', 'earthsplit']
+  return ['ice_spike', 'ice_freeze', 'ward_ring', 'ice_bolt', 'ice_block', 'snowflake', 'blizzard', 'glacier_spikes', 'flurry_slash', 'wind_veil', 'adrenaline', 'shield_slam', 'bulwark', 'earthsplit', 'ground_pound']
     .map(n => `${b}assets/vfx/${n}.png`);
 }
 

@@ -70,6 +70,9 @@ export function heroSpritePath(classId: string): string | null {
 }
 
 const poseT = { swing: 0, hurt: 0, cast: 0 };
+/** A choreographed move (Vanguard ULT dive) can pin the main hero to one sheet frame; null = normal poses. */
+let forcedFrame: number | null = null;
+export function heroForceFrame(f: number | null): void { forcedFrame = f; }
 /** Pose timers per extra canvas (the PvP avatar on the enemy side has its own). */
 const otherPoseT = new Map<string, { swing: number; hurt: number; cast: number }>();
 
@@ -129,7 +132,8 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   if (opts.swing) { if (!pt.swing) pt.swing = now; } else pt.swing = 0;
   if (hurt) { if (!pt.hurt) pt.hurt = now; } else pt.hurt = 0;
   const once = (list: number[], t0: number, ms: number): number => list[Math.min(list.length - 1, Math.floor((now - t0) / ms))];
-  const frame = opts.swing ? once(set.atk, pt.swing, set.atkMs)
+  const frame = isMain && forcedFrame !== null ? forcedFrame
+    : opts.swing ? once(set.atk, pt.swing, set.atkMs)
     : hurt ? once(!isAdultMode() && set.hurtSfw ? set.hurtSfw : set.hurt, pt.hurt, set.hurtMs)
     : set.cast && now - pt.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, pt.cast, set.castMs || 90)
     : windup && set.windup !== undefined ? set.windup

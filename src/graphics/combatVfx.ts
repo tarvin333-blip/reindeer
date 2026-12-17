@@ -349,6 +349,41 @@ function earthSplit(p: number): boolean {
   return true;
 }
 
+// Vanguard ULT ground pound (user art, 7 frames of 96x72, half a hero pixel each). User choreography: the hero
+// stands, raises the shield, leaps off the top of the screen (frame 0 = take-off dust at the hero's feet), then dives
+// shield-first into the ground in front of the enemy; on that impact (POUND.impact) the rock spikes erupt under the
+// enemy (frames 1-3 = sprout, grow, full burst) and crack / crumble / settle (4-6). groundPoundDive() in combat.ts
+// moves the hero on the same fractions of the 2100 ms effect.
+const poundImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/ground_pound.png`);
+export const POUND = { raise: 0.08, leap: 0.2, gone: 0.32, dive: 0.42, impact: 0.5, back: 0.62, home: 0.76 };
+// sheet frame f shows from POUND_T[f] to POUND_T[f + 1] (frame 0 lives at the hero, the rest at the enemy)
+const POUND_T = [0.2, 0.33, 0.5, 0.54, 0.6, 0.74, 0.82, 0.9, 1];
+function groundPound(p: number): boolean {
+  if (!poundImg.complete || !poundImg.naturalWidth) return false;
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const front = hdLayer('stageFrontFxCanvas');
+  if (!hero || !front) return false;
+  const lr = rectOf(front.canvas), hr = rectOf(hero);
+  const k = front.canvas.width / lr.width;
+  const hp = Math.max(1, Math.round((hr.width / 32) * k));
+  const half = Math.max(1, Math.round(hp / 2));
+  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
+  if (!hb || !bb) return false;
+  const gy = Math.round(Math.max(hb.bottom, bb.bottom));
+  hdDirty = true;
+  // POUND_T has a gap (0.33-0.5) while the hero is in the sky: nothing is drawn then
+  const seg = [[0, 0, 1], [1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5, 6], [5, 6, 7], [6, 7, 8]];
+  let f = -1;
+  for (const [fr, s0, s1] of seg) if (p >= POUND_T[s0] && p < POUND_T[s1]) f = fr;
+  if (f < 0) return true;
+  if (f === 6 && Math.floor(p * 60) % 2 === 0) return true;
+  const w = 96 * half, h = 72 * half;
+  const cxF = f === 0 ? hb.cx : bb.cx;
+  const x0 = Math.min(Math.round(cxF - 48 * half), front.canvas.width - w);   // keep the burst on screen
+  front.drawImage(poundImg, f * 96, 0, 96, 72, x0, gy - h + half, w, h);
+  return true;
+}
+
 import { ultLevel } from '../data/skills';
 
 // Ice ball (user art, 4 x 32px: swirl charge, ball, flying ball with trail, shatter).
@@ -483,7 +518,7 @@ function tickVfx(now: number): void {
         drawStrikerFlurryUltimate(cx, clampedP);
         break;
       case 'vanguard_skill':
-        drawVanguardHammerUltimate(cx, clampedP);
+        if (!groundPound(clampedP)) drawVanguardHammerUltimate(cx, clampedP);
         break;
       case 'staff_crystal': // hero casting: crystal on the staff tip (follows the cast frames)
         staffCrystal(cx, now);

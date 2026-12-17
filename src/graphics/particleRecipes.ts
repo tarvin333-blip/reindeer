@@ -178,10 +178,23 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       gather(C().x, C().y, { count: 36, radius: 40, ms: dur * 0.2, pal: PAL.gold });
       at(dur * 0.75, () => { const a = T(); burst(a.x, a.y, { count: 50, speed: 170, pal: PAL.gold, ground: a.ground, life: 1.1, big: 0.5 }); });
       break;
-    case 'vanguard_skill':
-      gather(C().x, C().y, { count: 36, radius: 40, ms: dur * 0.25, pal: PAL.fire });
-      at(dur * 0.45, () => { const a = T(); burst(a.x, a.ground - 2, { count: 56, speed: 180, pal: PAL.fire, angle: -Math.PI / 2, spread: 2.8, ground: a.ground, life: 1.2, big: 0.55 }); });
+    case 'vanguard_skill': { // synced to the dive (POUND in combatVfx.ts): take-off dust at the hero (0.2),
+      // dust sucked in at the landing spot just before the dive hits, impact eruption (0.5), crack (0.74), crumble (0.82)
+      const h0 = anchorOf('hero');
+      at(dur * 0.2, () => {
+        burst(h0.x, h0.ground - 2, { count: 22, speed: 120, pal: PAL.earth, angle: -Math.PI / 2, spread: 2.6, gravity: 260, ground: h0.ground, life: 0.7, bounce: 0.3 });
+      });
+      at(dur * 0.42, () => { const a = T(); gather(a.x - a.w * 0.4, a.ground - 4, { count: 18, radius: 40, ms: dur * 0.08, pal: PAL.earth }); });
+      at(dur * 0.5, () => { const a = T();
+        burst(a.x, a.ground - 2, { count: 46, speed: 260, pal: PAL.earth, angle: -Math.PI / 2, spread: 2.0, gravity: 480, ground: a.ground, life: 1.0, bounce: 0.4, big: 0.6 });
+        burst(a.x - a.w * 0.7, a.ground - 1, { count: 16, speed: 150, pal: PAL.earth, angle: Math.PI, spread: 0.5, gravity: 220, ground: a.ground, life: 0.7 });
+        burst(a.x + a.w * 0.7, a.ground - 1, { count: 16, speed: 150, pal: PAL.earth, angle: 0, spread: 0.5, gravity: 220, ground: a.ground, life: 0.7 });
+        burst(a.x - a.w * 0.4, a.ground - 6, { count: 22, speed: 180, pal: PAL.gold, spread: Math.PI * 2, gravity: 120, drag: 2.5, life: 0.6 });
+      });
+      at(dur * 0.74, () => { const a = T(); burst(a.x, a.ground - a.h * 0.9, { count: 18, speed: 80, pal: PAL.earth, spread: Math.PI * 2, gravity: 440, ground: a.ground, life: 1.0, bounce: 0.35, big: 0.6 }); });
+      at(dur * 0.84, () => { const a = T(); burst(a.x, a.ground - 2, { count: 14, speed: 50, pal: PAL.earth, angle: -Math.PI / 2, spread: 3.0, gravity: 40, drag: 3, ground: a.ground, life: 0.9 }); });
       break;
+    }
     case 'archer_skill':
       gather(C().x, C().y, { count: 30, radius: 38, ms: dur * 0.25, pal: PAL.gold });
       at(dur * 0.7, () => { const a = T(); burst(a.x, a.y, { count: 44, speed: 160, pal: PAL.gold, ground: a.ground, life: 1.1 }); });
