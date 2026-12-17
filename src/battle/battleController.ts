@@ -496,7 +496,11 @@ export function updateBattleHUD(): void {
   const bPlayerShield = document.getElementById('bPlayerShield');
 
   if (bPlayerName) setText(bPlayerName, save.name);
-  if (bPlayerHpTxt) setText(bPlayerHpTxt, `${battle.playerHp}/${battle.playerMaxHp}`);
+  // PvP (PATCH 104, user): the avatar's HP pool is ~6x bigger than a hero's own HP, so raw numbers read as
+  // "my HP went down". Both sides show a percentage in PvP instead.
+  const pvpPct = !!battle.pvpOpponent;
+  const pct = (v: number, m: number) => `${Math.max(0, Math.ceil((v / Math.max(1, m)) * 100))}%`;
+  if (bPlayerHpTxt) setText(bPlayerHpTxt, pvpPct ? pct(battle.playerHp, battle.playerMaxHp) : `${battle.playerHp}/${battle.playerMaxHp}`);
   const pFilled = Math.ceil((battle.playerHp / battle.playerMaxHp) * 10);
   if (bPlayerHpSegs) setHtml(bPlayerHpSegs, Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < pFilled ? 'on-p' : ''}"></div>`).join(''));
   if (bPlayerAbPips) setHtml(bPlayerAbPips, [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.playerStage ? 'broken' : ''}"></div>`).join(''));
@@ -509,7 +513,9 @@ export function updateBattleHUD(): void {
   const bBossIntent = document.getElementById('bBossIntent');
 
   if (bBossName) setText(bBossName, sObj.boss);
-  if (bBossHpTxt) setText(bBossHpTxt, `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`);
+  if (bBossHpTxt) setText(bBossHpTxt, pvpPct
+    ? `${pct(battle.bossHp, battle.bossMaxHp)}${battle.bossShield > 0 ? ` (+${pct(battle.bossShield, battle.bossMaxHp)})` : ''}`
+    : `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`);
   const bFilled = Math.ceil((battle.bossHp / battle.bossMaxHp) * 10);
   if (bBossHpSegs) setHtml(bBossHpSegs, Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < bFilled ? 'on-b' : ''}"></div>`).join(''));
   if (bBossAbPips) setHtml(bBossAbPips, [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.bossStage ? 'broken' : ''}"></div>`).join(''));
@@ -1188,7 +1194,7 @@ export function handleWin(sObj: StageDef): void {
       : '';
     winRewards.innerHTML = `
       ${eloRow}
-      <div class="win-summary-row"><span>⏱️ TIME: <b>${timeTxt}</b></span><span>💥 COMBOS: <b>${combosDone}</b> • ❤️ <b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></span></div>
+      <div class="win-summary-row"><span>⏱️ TIME: <b>${timeTxt}</b></span><span>💥 COMBOS: <b>${combosDone}</b> • ❤️ <b>${isPvp ? `${Math.ceil(battle.playerHp / Math.max(1, battle.playerMaxHp) * 100)}%` : `${Math.round(battle.playerHp)}/${battle.playerMaxHp}`}</b></span></div>
       ${!isPvp ? `<div style="font-size:12.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage'}</div>` : ''}
       <div class="win-summary-row"><span>💰 COIN REWARD</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(Gate LV.${gateLv})` : ''}</b></div>
       <div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${rewardGems} gems</b></div>

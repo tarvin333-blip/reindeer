@@ -94,6 +94,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Hall of Fame / Matchmaking: fight other players\' avatars (they fight with their owner\'s real combo skill). Changes ELO.',
       '🔴 LIVE DUEL: 🎲 RANDOM MATCH finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO.',
+      'HP in PvP is shown in %: an avatar has a bigger HP pool than your own hero, but it hits softer, so only the % matters.',
       'Your hero visits other players\' villages automatically.'
     ]
   },
