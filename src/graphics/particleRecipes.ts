@@ -24,6 +24,24 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'smash': case 'skill_quake':
       at(dur * 0.25, () => { const a = T(); burst(a.x, a.ground - 2, { count: 26, speed: 120, pal: type === 'smash' ? PAL.fire : PAL.gold, angle: -Math.PI / 2, spread: 2.4, ground: a.ground, life: 0.9, big: 0.5 }); });
       break;
+    case 'skill_earthsplit': { // follows the user's frames: dust along the running crack, rocks thrown up on the
+      // eruption, chunks dropping off when the pillars crack and crumble, dust settling at the end
+      const h0 = anchorOf('hero');
+      for (let i = 0; i < 4; i++) at(dur * (0.03 + i * 0.03), () => {
+        const b = anchorOf('boss'), x0 = h0.x + h0.w * 0.3, k = ((i + 1) / 4) ** 2;
+        burst(x0 + (b.x - x0) * k, b.ground - 1, { count: 5, speed: 60, pal: PAL.earth, angle: -Math.PI / 2, spread: 1.6, gravity: 300, ground: b.ground, life: 0.4 });
+      });
+      at(dur * 0.2, () => { const a = T(); burst(a.x, a.ground - 2, { count: 16, speed: 150, pal: PAL.earth, angle: -Math.PI / 2, spread: 1.4, gravity: 420, ground: a.ground, life: 0.8, bounce: 0.4, big: 0.6 }); });
+      at(dur * 0.26, () => { const a = T();
+        burst(a.x, a.ground - 4, { count: 30, speed: 220, pal: PAL.earth, angle: -Math.PI / 2, spread: 1.8, gravity: 480, ground: a.ground, life: 1.0, bounce: 0.45, big: 0.6 });
+        burst(a.x - a.w * 0.5, a.ground - 1, { count: 10, speed: 110, pal: PAL.earth, angle: Math.PI, spread: 0.5, gravity: 200, ground: a.ground, life: 0.6 });
+        burst(a.x + a.w * 0.5, a.ground - 1, { count: 10, speed: 110, pal: PAL.earth, angle: 0, spread: 0.5, gravity: 200, ground: a.ground, life: 0.6 });
+      });
+      at(dur * 0.58, () => { const a = T(); burst(a.x, a.ground - a.h * 1.1, { count: 14, speed: 70, pal: PAL.earth, spread: Math.PI * 2, gravity: 420, ground: a.ground, life: 1.0, bounce: 0.35, big: 0.6 }); });
+      at(dur * 0.68, () => { const a = T(); burst(a.x, a.ground - a.h * 0.6, { count: 18, speed: 90, pal: PAL.earth, spread: Math.PI * 2, gravity: 420, ground: a.ground, life: 0.9, bounce: 0.35, big: 0.5 }); });
+      at(dur * 0.8, () => { const a = T(); burst(a.x, a.ground - 2, { count: 14, speed: 50, pal: PAL.earth, angle: -Math.PI / 2, spread: 3.0, gravity: 40, drag: 3, ground: a.ground, life: 0.9 }); });
+      break;
+    }
     case 'skill_shieldslam': { // follows the user's frames: charge on the shield, air tears, dash trail, impact
       const h0 = anchorOf('hero');
       const shx = h0.x + h0.w * 0.4, shy = h0.y + h0.h * 0.2;            // the shield

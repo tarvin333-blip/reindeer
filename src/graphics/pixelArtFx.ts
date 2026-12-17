@@ -27,6 +27,7 @@ export const PAL: Record<string, Palette> = {
   violet:{ hot: '#ffffff', light: '#e8d0ff', body: '#a070e8', dark: '#5a3aa8' },
   steel: { hot: '#ffffff', light: '#eef4ff', body: '#b8c8e0', dark: '#6a7a98' },
   green: { hot: '#ffffff', light: '#c8f8c0', body: '#3fc860', dark: '#1f8a40' },
+  earth: { hot: '#f0e2c4', light: '#c9b08a', body: '#7d6d5e', dark: '#4a3e37' },
   reaper:{ hot: '#ffffff', light: '#d8e8ff', body: '#7a90f0', dark: '#3a3a9a' }
 };
 

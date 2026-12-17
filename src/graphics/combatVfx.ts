@@ -26,6 +26,7 @@ export type CombatVfxType =
   | 'skill_flurry'
   | 'skill_shieldslam'
   | 'skill_bulwark'
+  | 'skill_earthsplit'
   | 'skill_wind'
   | 'skill_adrenaline'
   | 'skill_ice'
@@ -300,6 +301,54 @@ function bulwark(p: number): boolean {
   return true;
 }
 
+// Earthsplitter (user art, 10 x 64px, drawn on a 64 grid so its pixels are HALF a hero pixel): a crack I draw
+// runs along the floor from the hero's feet to the enemy's (0 -> 0.14), then the user's rock pillars erupt
+// under the enemy (sheet bottom row = the enemy's feet line), hold, crack, crumble and settle into rubble.
+const earthImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/earthsplit.png`);
+export const EARTHSPLIT_HIT = 0.26;                       // the big rise (frame 3 -> 4)
+const EARTH_T = [0.12, 0.16, 0.2, 0.24, 0.26, 0.44, 0.56, 0.66, 0.76, 0.88, 1];
+function earthSplit(p: number): boolean {
+  if (!earthImg.complete || !earthImg.naturalWidth) return false;
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const front = hdLayer('stageFrontFxCanvas');
+  if (!hero || !front) return false;
+  const lr = rectOf(front.canvas), hr = rectOf(hero);
+  const k = front.canvas.width / lr.width;
+  const hp = Math.max(1, Math.round((hr.width / 32) * k));   // one hero pixel on this layer
+  const half = Math.max(1, Math.round(hp / 2));
+  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
+  if (!hb || !bb) return false;
+  const gy = Math.round(Math.max(hb.bottom, bb.bottom));     // shared feet line
+  hdDirty = true;
+  // 1) the crack: a jagged 1-hero-pixel line with a light lip, racing (ease-in) toward the enemy, then closing
+  if (p < 0.34) {
+    const x0 = hb.cx + hb.w * 0.3, x1 = bb.cx;
+    const t = Math.min(1, p / 0.14), e = t * t;
+    const xe = x0 + (x1 - x0) * e;
+    const fade = p > 0.26 ? 1 - (p - 0.26) / 0.08 : 1;
+    front.save();
+    front.globalAlpha = fade;
+    let i = 0;
+    for (let x = x0; x < xe; x += hp, i++) {
+      const j = ((i * 7919) % 5) - 2;                        // hashed zig-zag, same every frame
+      const yy = gy - hp + (j > 1 ? -hp : j < -1 ? hp : 0) * 0.5;
+      front.fillStyle = '#3a2f2b';
+      front.fillRect(Math.round(x), Math.round(yy), hp, hp);
+      front.fillStyle = '#c9b08a';
+      front.fillRect(Math.round(x), Math.round(yy) - half, hp, half);
+    }
+    front.restore();
+  }
+  // 2) the rock pillars under the enemy
+  let f = -1;
+  for (let i = 0; i < 10; i++) if (p >= EARTH_T[i] && p < EARTH_T[i + 1]) f = i;
+  if (f < 0) return true;
+  if (f === 9 && Math.floor(p * 50) % 2 === 0) return true;
+  const s = 64 * half;
+  front.drawImage(earthImg, f * 64, 0, 64, 64, Math.round(bb.cx - 32 * half), gy - s + half, s, s);
+  return true;
+}
+
 import { ultLevel } from '../data/skills';
 
 // Ice ball (user art, 4 x 32px: swirl charge, ball, flying ball with trail, shatter).
@@ -504,6 +553,10 @@ function tickVfx(now: number): void {
         break;
       case 'skill_shieldslam':
         if (!shieldSlam(cx, clampedP)) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
+        break;
+      case 'skill_earthsplit':
+        if (earthSplit(clampedP)) break;
+        groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);
         break;
       case 'skill_quake':
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);

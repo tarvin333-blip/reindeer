@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
+  vfx?: 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -49,7 +49,7 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'va_slam', kind: 'active', name: 'Shield Slam', icon: '🛡️', color: 'crimson', need: 7, effect: 'heavy', base: 2.0, perLv: 0.6, vfx: 'skill_shieldslam', branch: 0, desc: 'Every 7 RED blocks: a sonic-boom shield slam for {v}% ATK damage.' },
     { id: 'va_heavy', kind: 'passive', name: 'Red Fury', icon: '🔥', pkind: 'drop', pcolor: 'crimson', perLvStat: 10, branch: 0, req: 'va_slam', reqLv: 2, desc: 'RED blocks drop {v}% more often.' },
     { id: 'va_vital', kind: 'passive', name: 'Orb Smith', icon: '💥', pkind: 'orb', perLvStat: 4, branch: 0, req: 'va_heavy', reqLv: 2, desc: 'Crash Orbs arrive {v}% more often.' },
-    { id: 'va_quake', kind: 'active', name: 'Earthsplitter', icon: '💢', color: 'gold', need: 9, effect: 'quake', base: 1.6, perLv: 0.45, vfx: 'skill_quake', branch: 0, req: 'va_vital', reqLv: 3, capstone: true, desc: 'Every 9 GOLD blocks: split the ground for {v}% ATK damage and STAGGER the enemy (its attack gauge drops by half).' },
+    { id: 'va_quake', kind: 'active', name: 'Earthsplitter', icon: '💢', color: 'gold', need: 9, effect: 'quake', base: 1.6, perLv: 0.45, vfx: 'skill_earthsplit', branch: 0, req: 'va_vital', reqLv: 3, capstone: true, desc: 'Every 9 GOLD blocks: split the ground for {v}% ATK damage and STAGGER the enemy (its attack gauge drops by half).' },
     // Branch B — FORTRESS (shield, hit back, outlast)
     { id: 'va_bulwark', kind: 'active', name: 'Bulwark', icon: '🛡️', color: 'frost', need: 6, effect: 'shield', base: 45, perLv: 22, vfx: 'skill_bulwark', branch: 1, desc: 'Every 6 BLUE blocks: gain a {v} point shield.' },
     { id: 'va_hide', kind: 'passive', name: 'Thorns', icon: '🛡️', pkind: 'reflect', perLvStat: 8, branch: 1, req: 'va_bulwark', reqLv: 2, desc: 'Reflect {v}% of damage taken back at the enemy.' },

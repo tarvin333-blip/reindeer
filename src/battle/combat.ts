@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -898,17 +898,22 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     }
     case 'quake': { // Earthsplitter: heavy hit + STAGGER (enemy attack gauge halved)
       const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 10 * lv);
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
-      SFX.boom();
-      triggerAppShake(true);
-      phys.canvasShake = Math.max(phys.canvasShake, 8);
+      // user art: a crack runs to the enemy, then the rock pillars erupt under it (hit = EARTHSPLIT_HIT)
+      const earth = d.vfx === 'skill_earthsplit';
+      const dur = earth ? 1300 : 1100, hit = earth ? Math.round(dur * EARTHSPLIT_HIT) : 0;
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, dur);
       if (!battle.liveDuel) battle.bossAtb = Math.round(battle.bossAtb * 0.5);
-      if (bWrap) {
-        bWrap.className = 'fighter-slot recoil-heavy';
-        window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
-      }
-      window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), 260);
-      window.setTimeout(() => spawnFloat('STAGGER!', true, 'dmg-crit'), 480);
+      window.setTimeout(() => {
+        SFX.boom();
+        triggerAppShake(true);
+        phys.canvasShake = Math.max(phys.canvasShake, 8);
+        if (bWrap) {
+          bWrap.className = 'fighter-slot recoil-heavy';
+          window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
+        }
+      }, hit);
+      window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), Math.max(260, hit));
+      window.setTimeout(() => spawnFloat('STAGGER!', true, 'dmg-crit'), Math.max(480, hit + 220));
       break;
     }
     case 'judgement': { // 3 pillars of light: each hits and restores 3% max HP
