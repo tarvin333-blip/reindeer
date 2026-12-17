@@ -166,6 +166,21 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.55, () => { const a = T(); burst(a.x, a.ground - a.h * 1.05, { count: 10, speed: 40, pal: PAL.holy, spread: Math.PI * 2, gravity: 40, drag: 2.5, ground: a.ground, life: 1.2 }); });
       break;
     }
+    case 'skill_battlerest': { // synced to the user's holly wreath: green motes into the sprouting ring, a green
+      // splash when it glows (the heal), the heart's sparkle, leaves flung out when the wreath breaks, rising motes
+      at(0, () => { const a = T(); gather(a.x, a.ground - 3, { count: 12, radius: a.w * 0.8, ms: dur * 0.16, pal: PAL.green }); });
+      at(dur * 0.26, () => { const a = T();
+        burst(a.x, a.ground - a.h * 0.35, { count: 20, speed: 110, pal: PAL.green, spread: Math.PI * 2, gravity: 120, ground: a.ground, life: 0.7, big: 0.4 });
+        float(a.x, a.ground, a.w * 0.9, { count: 10, pal: PAL.green, life: 1.0 });
+      });
+      at(dur * 0.4, () => { const a = T(); burst(a.x + a.w * 0.55, a.ground - a.h * 0.75, { count: 8, speed: 50, pal: PAL.green, spread: Math.PI * 2, gravity: -20, drag: 3, life: 0.6 }); });
+      at(dur * 0.56, () => { const a = T();
+        burst(a.x - a.w * 0.4, a.ground - a.h * 0.35, { count: 8, speed: 120, pal: PAL.green, angle: Math.PI, spread: 1.0, gravity: 200, ground: a.ground, life: 0.7 });
+        burst(a.x + a.w * 0.4, a.ground - a.h * 0.35, { count: 8, speed: 120, pal: PAL.green, angle: 0, spread: 1.0, gravity: 200, ground: a.ground, life: 0.7 });
+        burst(a.x, a.ground - a.h * 0.35, { count: 6, speed: 80, pal: PAL.blood, spread: Math.PI * 2, gravity: 260, ground: a.ground, life: 0.5 });
+      });
+      break;
+    }
     case 'heal': case 'skill_holy': {
       const pal = type === 'heal' ? PAL.green : PAL.holy;
       const a = T();

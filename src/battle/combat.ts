@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, WARM_MS, WARM_HIT, warmMilkSplash, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, BR_MS, BR_HIT, WARM_MS, WARM_HIT, warmMilkSplash, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -1081,8 +1081,10 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'heal': {
       const amt = Math.round(battle.playerMaxHp * (val / 100) * (1 + passiveValue('healamp') / 100));
       // Holy Light: the heal lands when the angel wings open (HOLY_HIT of the user's sheet)
-      const holy = d.vfx === 'skill_holylight';
-      if (d.vfx) spawnCombatVfx('hero', d.vfx, holy ? HOLY_MS : 1100);
+      const holy = d.vfx === 'skill_holylight', rest = d.vfx === 'skill_battlerest';
+      // Battle Rest (Vanguard): the heal lands when the holly wreath glows (BR_HIT)
+      const healAt = holy ? Math.round(HOLY_MS * HOLY_HIT) : rest ? Math.round(BR_MS * BR_HIT) : 0;
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, holy ? HOLY_MS : rest ? BR_MS : 1100);
       window.setTimeout(() => {
         if (!battle.active) return;
         battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + amt);
@@ -1091,8 +1093,8 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
         battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
         SFX.heal();
         notifyHudUpdate();
-        window.setTimeout(() => spawnFloat(`♥ +${amt}`, false, 'dmg-heal'), holy ? 60 : 200);
-      }, holy ? Math.round(HOLY_MS * HOLY_HIT) : 0);
+        window.setTimeout(() => spawnFloat(`♥ +${amt}`, false, 'dmg-heal'), healAt ? 60 : 200);
+      }, healAt);
       break;
     }
     case 'shield': {

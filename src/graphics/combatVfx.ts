@@ -32,6 +32,7 @@ export type CombatVfxType =
   | 'skill_smite'
   | 'skill_judgement'
   | 'skill_holylight'
+  | 'skill_battlerest'
   | 'skill_wind'
   | 'skill_adrenaline'
   | 'skill_ice'
@@ -496,6 +497,46 @@ function warmMilk(p: number): boolean {
   front.drawImage(milkImg, sx, WM_FEET, WM_W, WM_H - WM_FEET, x, y + WM_FEET * half, WM_W * half, (WM_H - WM_FEET) * half);
   return true;
 }
+// Vanguard Battle Rest (user art, 8 x 64x68, half a hero pixel per sheet pixel): holly sprouts at the feet, a holly
+// wreath forms on the floor and rises to the waist, glows (BR_HIT = the heal), a green heart pops up, the wreath
+// breaks into flying leaves, sparkles. Row BR_FEET sits on the feet line. The ring's far half (rows above its middle,
+// BR_SPLIT per frame) is drawn BEHIND the hero, the near half in front, so it wraps the body without covering the
+// face; the heart (rows < 27 of frames 4-5) is moved in front of the hero's face toward the enemy so it stays visible.
+const restImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/battle_rest.png`);
+export const BR_MS = 1300;
+export const BR_HIT = 0.26;
+const BR_T = [0, 0.08, 0.16, 0.26, 0.4, 0.56, 0.72, 0.86, 1];
+const BR_H = 68, BR_FEET = 58, BR_SPLIT = [0, 52, 42, 36, 38, 0, 0, 0];
+function battleRest(p: number): boolean {
+  if (!restImg.complete || !restImg.naturalWidth) return false;
+  if (p < 0 || p >= 1) return true;
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const back = hdLayer('stageBackFxCanvas'), front = hdLayer('stageFrontFxCanvas');
+  if (!hero || !back || !front) return false;
+  const lr = rectOf(front.canvas), hr = rectOf(hero);
+  const k = front.canvas.width / lr.width;
+  const hp = Math.max(1, Math.round((hr.width / 32) * k));
+  const half = Math.max(1, Math.round(hp / 2));
+  const hb = bodyBox('bPlayerCanvas', front.canvas);
+  if (!hb) return false;
+  let f = 0;
+  for (let i = 0; i < 8; i++) if (p >= BR_T[i]) f = i;
+  if (f === 7 && Math.floor(p * 40) % 2 === 0) return true;
+  const x = Math.round(hb.cx - 32 * half);
+  const y = Math.round(hb.bottom) - BR_FEET * half;
+  hdDirty = true;
+  const sx = f * 64;
+  let top = 0;
+  if (f === 4 || f === 5) {                       // heart beside the face, in front
+    const hx = Math.round(hb.w * 0.55 / half) * half;
+    front.drawImage(restImg, sx, 0, 64, 27, x + hx, y, 64 * half, 27 * half);
+    top = 27;
+  }
+  const sp = Math.max(top, BR_SPLIT[f]);
+  if (sp > top) back.drawImage(restImg, sx, top, 64, sp - top, x, y + top * half, 64 * half, (sp - top) * half);
+  front.drawImage(restImg, sx, sp, 64, BR_H - sp, x, y + sp * half, 64 * half, (BR_H - sp) * half);
+  return true;
+}
 const beamRows = new Map<string, Uint8Array>();
 function beamRow(sh: PillarSheet, f: number): Uint8Array {
   const key = sh.img.src + f;
@@ -789,6 +830,10 @@ function tickVfx(now: number): void {
         break;
       case 'skill_shieldslam':
         if (!shieldSlam(cx, clampedP)) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
+        break;
+      case 'skill_battlerest':
+        if (battleRest(clampedP)) break;
+        pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
         break;
       case 'skill_holylight':
         if (holyLight(clampedP)) break;

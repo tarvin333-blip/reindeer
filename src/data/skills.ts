@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_smite' | 'skill_judgement' | 'skill_holylight' | 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
+  vfx?: 'skill_smite' | 'skill_judgement' | 'skill_holylight' | 'skill_battlerest' | 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -53,7 +53,7 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     // Branch B — FORTRESS (shield, hit back, outlast)
     { id: 'va_bulwark', kind: 'active', name: 'Bulwark', icon: '🛡️', color: 'frost', need: 6, effect: 'shield', base: 45, perLv: 22, vfx: 'skill_bulwark', branch: 1, desc: 'Every 6 BLUE blocks: gain a {v} point shield.' },
     { id: 'va_hide', kind: 'passive', name: 'Thorns', icon: '🛡️', pkind: 'reflect', perLvStat: 8, branch: 1, req: 'va_bulwark', reqLv: 2, desc: 'Reflect {v}% of damage taken back at the enemy.' },
-    { id: 'va_rest', kind: 'active', name: 'Battle Rest', icon: '❤️', color: 'emerald', need: 8, effect: 'heal', base: 5, perLv: 2, vfx: 'skill_holy', branch: 1, req: 'va_hide', reqLv: 2, desc: 'Every 8 GREEN blocks: restore {v}% max HP.' },
+    { id: 'va_rest', kind: 'active', name: 'Battle Rest', icon: '❤️', color: 'emerald', need: 8, effect: 'heal', base: 5, perLv: 2, vfx: 'skill_battlerest', branch: 1, req: 'va_hide', reqLv: 2, desc: 'Every 8 GREEN blocks: restore {v}% max HP.' },
     { id: 'va_counter', kind: 'passive', name: 'Iron Counter', icon: '⚔️', pkind: 'counter', perLvStat: 40, branch: 1, req: 'va_rest', reqLv: 3, capstone: true, desc: 'Every enemy hit your shield absorbs is answered with a counter-slam for {v}% ATK damage.' }
   ],
   frost: [
