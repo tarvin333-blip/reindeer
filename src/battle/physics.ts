@@ -282,6 +282,61 @@ export function resetGrid(): void {
 }
 
 /** Crash Orb chance added by EACH block on the board, by Wilds zone (PATCH 91). */
+// ── Power Block heartbeat (PATCH 92) ──
+const HEART_PERIOD = 1.35;      // s per beat (~44 bpm: calm, not anxious)
+const HEART_DUB = 0.24;         // the second, weaker thump
+const HEART_SOUND_BEATS = 6;    // sound only for the first beats after a merge / growth
+let heartArea = 0;
+let heartSoundLeft = 0;
+let heartLastBeat = -1;
+/** One thump: 40 ms attack, then an ease-out fall over 200 ms. */
+function heartEnv(t: number): number {
+  if (t < 0) return 0;
+  if (t < 0.04) return t / 0.04;
+  const k = Math.min(1, (t - 0.04) / 0.2);
+  return (1 - k) * (1 - k);
+}
+/**
+ * Now and then (every 3rd beat, offset per block) a stair-stepped pixel shine band sweeps diagonally
+ * across the block right after the lub, then a tiny 4-point twinkle blinks in the top-right corner.
+ */
+function drawHeartShine(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, px: number, beat: number, ph: number, seed: number): void {
+  if ((beat + seed) % 3 !== 0) return;
+  const s = (ph - 0.03) / 0.42;
+  if (s < 0 || s > 1.35) return;
+  const inset = px * 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+  ctx.clip();
+  if (s <= 1) {
+    const e = 1 - (1 - s) * (1 - s);                    // ease-out sweep
+    const span = w + h;
+    const head = x - h + span * e;                       // band x at the top row
+    const band = px * 3;
+    for (let yy = y; yy < y + h; yy += px) {
+      const off = Math.round((head + (yy - y) * 0.9) / px) * px;
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(off, yy, band, px);
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fillRect(off + band + px, yy, px, px);         // thin trailing line
+    }
+  }
+  ctx.restore();
+  if (s > 0.85) {                                        // twinkle after the sweep
+    const k = Math.min(1, (s - 0.85) / 0.5);
+    const a = Math.sin(k * Math.PI);
+    const sx = Math.round((x + w - inset * 2.5) / px) * px, sy = Math.round((y + inset * 1.5) / px) * px;
+    const r = k < 0.5 ? 1 : 2;
+    ctx.fillStyle = `rgba(255,255,255,${(0.95 * a).toFixed(2)})`;
+    ctx.fillRect(sx, sy, px, px);
+    for (let i = 1; i <= r; i++) {
+      ctx.fillRect(sx - i * px, sy, px, px); ctx.fillRect(sx + i * px, sy, px, px);
+      ctx.fillRect(sx, sy - i * px, px, px); ctx.fillRect(sx, sy + i * px, px, px);
+    }
+  }
+}
+
 export function orbPerBlock(zone: number): number {
   return [0.03, 0.03, 0.025, 0.02, 0.015, 0.01][Math.min(5, Math.max(1, zone))];
 }
@@ -1684,9 +1739,23 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     }
   }
 
-  // 3) Draw Power Blocks (fused 2x2+ units) with impact squash/tilt
+  // 3) Draw Power Blocks (fused 2x2+ units) with impact squash/tilt + HEARTBEAT (PATCH 92, user):
+  //    every merged block beats lub-dub together (whole-pixel grow, sharp attack / eased fall), a soft
+  //    heartbeat sound plays for the first HEART_SOUND_BEATS beats after a block forms or grows (then the
+  //    beat stays visual only, so it never nags), and now and then a pixel shine streak sweeps across it.
   const { blocks, covered } = findPowerBlocks();
   const pulse = Math.sin(tSec * 5) * 0.5 + 0.5;
+  const beatIdx = Math.floor(tSec / HEART_PERIOD);
+  const beatPh = tSec - beatIdx * HEART_PERIOD;
+  const env = heartEnv(beatPh) + heartEnv(beatPh - HEART_DUB) * 0.6;
+  const area = blocks.reduce((a, b) => a + (b.isPower ? b.w * b.h : 0), 0);
+  if (area > heartArea) heartSoundLeft = HEART_SOUND_BEATS;
+  heartArea = area;
+  if (beatIdx !== heartLastBeat) {
+    heartLastBeat = beatIdx;
+    if (area > 0 && heartSoundLeft > 0 && battle.active && battle.phase === 'PUZZLE') { heartSoundLeft--; SFX.heartbeat(); }
+  }
+  const px = Math.max(2, Math.round(cs / 16));
 
   for (const pb of blocks) {
     const leadCell = phys.grid[pb.r][pb.c];
@@ -1697,16 +1766,24 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     const bh = cs * pb.h;
     const tf = getCellVisualTransform(leadCell, tSec);
 
+    // heartbeat: grow by whole pixels around the centre (bigger blocks beat a little harder)
+    const grow = pb.isPower ? Math.round(env * px * (1 + Math.min(2, (pb.w * pb.h) / 4 - 1) * 0.5)) : 0;
+    const hs = grow ? (bw + grow * 2) / bw : 1;
+    const hsy = grow ? (bh + grow * 2) / bh : 1;
     ctx.save();
     ctx.translate(bx + bw / 2, by + bh * 0.7 + tf.hopY);
     ctx.rotate(tf.rot * 0.55);
     ctx.scale(tf.sx, tf.sy);
     ctx.translate(-(bx + bw / 2), -(by + bh * 0.7));
+    ctx.translate(bx + bw / 2, by + bh / 2);
+    ctx.scale(hs, hsy);
+    ctx.translate(-(bx + bw / 2), -(by + bh / 2));
     drawGridUnitTile(ctx, bx, by, cs, getDeckUnitId(pb.slotIdx), {
       fusedW: pb.w,
       fusedH: pb.h,
       pulse
     });
+    if (pb.isPower) drawHeartShine(ctx, bx, by, bw, bh, px, beatIdx, beatPh, pb.r * 7 + pb.c * 13 + pb.slotIdx);
     ctx.restore();
   }
 

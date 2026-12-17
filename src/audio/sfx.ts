@@ -561,6 +561,13 @@ export const SFX = {
       noiseBurst(0.16, 0.045, 2200, 'bandpass');
     });
   },
+  /** Merged Power Block heartbeat (PATCH 92): soft lub-dub, low sine + a quiet overtone so phone speakers hear it. */
+  heartbeat: () => {
+    tone(72, 0.13, 'sine', 0.085, 44);
+    tone(150, 0.08, 'triangle', 0.025, 90);
+    tone(64, 0.11, 'sine', 0.055, 42, 0.24);
+    tone(132, 0.07, 'triangle', 0.016, 84, 0.24);
+  },
   /** One hard block giving way (skill block-breaks, one per block): heavy clack, pitch climbs with the chain. */
   crunch: (step = 0) => {
     const k = Math.min(step, 10);
