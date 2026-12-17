@@ -22,6 +22,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
+      'More blocks on the board = Crash Orbs come more often (early zones a lot, later zones less).',
       'Blocks piled above the dashed line = instant defeat. Keep the top clear!',
       'Enemy junk: Ice blocks, Armor Slimes (2 hits), Bomb Imps (explode when the timer hits 0) and cursed chains.'
     ]

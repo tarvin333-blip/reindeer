@@ -281,6 +281,11 @@ export function resetGrid(): void {
   phys.nxtPiece = generateNextPiece(false);
 }
 
+/** Crash Orb chance added by EACH block on the board, by Wilds zone (PATCH 91). */
+export function orbPerBlock(zone: number): number {
+  return [0.03, 0.03, 0.025, 0.02, 0.015, 0.01][Math.min(5, Math.max(1, zone))];
+}
+
 export function generateNextPiece(allowCrash = true): QueuePiece {
   // Count existing unit slots on board to bias Crash Orbs toward colors the player is building!
   const onBoardSlots: number[] = [];
@@ -375,7 +380,14 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
 
   // Give players generous breathing room (4-6 drops) to stack 2x2 / 3x2 Power Blocks before a Crash Orb arrives!
   const mustCrash = allowCrash && phys.dropsSinceCrash >= 6 && onBoardSlots.length > 0;
-  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= 4 && onBoardSlots.length >= 2 && Math.random() < 0.18 * (1 + passiveValue('orb') / 100)));
+  // Orb odds grow with the blocks on the board (user, PATCH 91): every block adds orbPerBlock(), generous in
+  // the first zones and lower later (zone 1: 3% a block ... zone 5+: 1%), capped at 60%. Early zones may
+  // roll after 2 drops instead of 4. PvP keeps the old flat 18% (balance).
+  const pvpFight = !!(battle.pvpOpponent || battle.liveDuel);
+  const zone = sObj.zone || 1;
+  const orbOdds = pvpFight ? 0.18 : Math.min(0.6, onBoardSlots.length * orbPerBlock(zone));
+  const minGap = pvpFight ? 4 : zone <= 2 ? 2 : zone <= 3 ? 3 : 4;
+  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= minGap && onBoardSlots.length >= 2 && Math.random() < orbOdds * (1 + passiveValue('orb') / 100)));
 
   if (rollCrash) {
     phys.dropsSinceCrash = 0;
