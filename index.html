@@ -571,12 +571,12 @@
 
     <!-- BAG (src/ui/bagModal.ts) -->
     <div id="bagModal" class="modal-bg" style="z-index:46;" onclick="if(event.target===this) closeBag()">
-      <div class="px-panel modal-box" style="max-width:344px; max-height:86vh; overflow:auto;">
+      <div class="px-panel modal-box" style="max-width:344px; height:min(600px, 86vh); overflow:hidden; display:flex; flex-direction:column; gap:6px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:17px; font-weight:700; color:var(--sage-d);">🎒 BAG</span>
           <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="closeBag()">✕ CLOSE</button>
         </div>
-        <div id="bagModalBody" style="display:flex; flex-direction:column; gap:6px;"></div>
+        <div id="bagModalBody" style="display:flex; flex-direction:column; gap:5px; flex:1; min-height:0;"></div>
       </div>
     </div>
 

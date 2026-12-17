@@ -49,6 +49,7 @@ import {
   assignUnitToDeck,
   buyShopItem,
   sellLoot,
+  setShopTab,
   sellAllLoot,
   selectGridItem,
   upgradeSkillClick,
@@ -139,11 +140,13 @@ import {
   tickAndRenderWorldMap
 } from './world/worldMapScene';
 
-import { openBag, closeBag, useBagItem } from './ui/bagModal';
+import { openBag, closeBag, useBagItem, setBagTab, selectBagItem } from './ui/bagModal';
 Object.assign(window, {
   openBag,
   closeBag,
   useBagItem,
+  setBagTab,
+  selectBagItem,
   __battleDbg: () => battle,
   __physDbg: () => phys,
   __blocksBroken: onBlocksBroken,
@@ -205,6 +208,7 @@ Object.assign(window, {
   unlockOrUpgradeFacility,
   buyShopItem,
   sellLoot,
+  setShopTab,
   sellAllLoot,
   selectGridItem,
   upgradeSkillClick,

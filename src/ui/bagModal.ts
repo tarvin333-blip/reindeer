@@ -18,44 +18,60 @@ function hpNow(): { hp: number; max: number } {
   return { hp: Math.min(max, save.currentHp ?? max), max };
 }
 
+let bagTab: 'all' | 'items' | 'mats' = 'all';
+let bagSel = '';
+export function setBagTab(t: 'all' | 'items' | 'mats'): void { SFX.click(); bagTab = t; render(); }
+export function selectBagItem(id: string): void { SFX.click(); bagSel = id; render(); }
+
+/** PATCH 114 (user UI rule): fixed HP + tabs, icon grid scrolls, fixed info panel with the action. */
 function render(): void {
   const body = document.getElementById('bagModalBody');
   if (!body) return;
   const bag = save.bag || {};
   const { hp, max } = hpNow();
-  const items = SHOP_CONSUMABLES.filter(i => (bag[i.id] || 0) > 0);
   const active = save.activeBuffs.map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name).filter(Boolean);
-  const loot = Object.entries(save.loot || {}).filter(([id, n]) => n > 0 && LOOT_BY_ID[id]);
+  type Cell = { id: string; kind: 'item' | 'mat'; n: number };
+  const cells: Cell[] = [];
+  if (bagTab !== 'mats') for (const it of SHOP_CONSUMABLES) if ((bag[it.id] || 0) > 0) cells.push({ id: it.id, kind: 'item', n: bag[it.id] });
+  if (bagTab !== 'items') for (const [id, n] of Object.entries(save.loot || {})) if (n > 0 && LOOT_BY_ID[id]) cells.push({ id, kind: 'mat', n });
+  const sel = cells.find(c => c.id === bagSel) || cells[0];
+  const tab = (t: typeof bagTab, label: string) => `<button class="inv-filter-btn ${bagTab === t ? 'active' : ''}" onclick="setBagTab('${t}')">${label}</button>`;
+  const grid = cells.length
+    ? `<div class="icon-grid">${cells.map(c => {
+        const it = c.kind === 'item' ? SHOP_CONSUMABLES.find(s => s.id === c.id) : null;
+        const armed = !!it && save.activeBuffs.includes(c.id);
+        return `<button class="icon-tile ${sel && c.id === sel.id ? 'sel' : ''}" onclick="selectBagItem('${c.id}')" title="${it ? it.name : LOOT_BY_ID[c.id].name}">
+          ${it ? `<canvas class="px ic-12-2x" data-icon="${it.type === 'gem' || it.type === 'gem3' ? 'gem' : 'potion'}" width="12" height="12"></canvas>` : `<span class="icon-emoji">${LOOT_BY_ID[c.id].icon}</span>`}
+          ${armed ? '<span class="slot-lock">⚡</span>' : ''}
+          <span class="slot-badge">x${c.n}</span></button>`;
+      }).join('')}</div>`
+    : `<div class="info-text" style="padding:10px; text-align:center; color:var(--ink-muted);">${bagTab === 'mats' ? 'No materials yet. Defeat monsters in the Wilds!' : 'Empty. Buy soup, potions and buffs at the Item Shop.'}</div>`;
+  let info = '<div class="info-text" style="color:var(--ink-muted);">Tap an item to see what it does.</div>';
+  if (sel) {
+    if (sel.kind === 'item') {
+      const it = SHOP_CONSUMABLES.find(s => s.id === sel.id)!;
+      const isHeal = it.type === 'heal';
+      const armed = !isHeal && save.activeBuffs.includes(it.id);
+      const full = isHeal && hp >= max;
+      info = `<div class="info-head"><canvas class="px ic-12-2x" data-icon="potion" width="12" height="12"></canvas><b>${it.name}</b><span class="info-tag">x${sel.n}</span></div>
+        <div class="info-text">${it.desc}</div>
+        <div class="info-actions"><span class="info-price" style="color:var(--ink-muted); font-size:12px;">${isHeal ? 'Heals now' : 'Fires at the start of your next fight'}</span>
+          <button class="px-btn btn-gold" ${armed || full ? 'disabled' : ''} onclick="useBagItem('${it.id}')">${armed ? 'ARMED' : full ? 'HP FULL' : 'USE'}</button></div>`;
+    } else {
+      const d = LOOT_BY_ID[sel.id];
+      info = `<div class="info-head"><span class="icon-emoji small">${d.icon}</span><b>${d.name}</b><span class="info-tag">x${sel.n}</span></div>
+        <div class="info-text">${d.use ? `<b style="color:var(--berry-d);">🔨 ${d.use}.</b>` : 'Monster material. No other use yet: sell it at the Item Shop (crafting is planned).'}</div>
+        <div class="info-actions"><span class="info-price">🪙 ${d.price}G each</span></div>`;
+    }
+  }
   body.innerHTML = `
-    <div class="px-inset" style="padding:6px 8px; font-size:14px;">
-      ❤️ <b>HP ${hp}/${max}</b>
+    <div class="px-inset" style="padding:5px 8px; font-size:13.5px; flex-shrink:0;">
+      ❤️ <b>HP ${hp}/${max}</b> <span style="font-size:12px; color:var(--ink-muted);">• next fight: ${active.length ? active.join(', ') : 'nothing armed'}</span>
       <div style="height:6px; background:#3d3347; margin-top:3px;"><div style="height:100%; width:${Math.round((hp / max) * 100)}%; background:#e0546a;"></div></div>
-      <div style="margin-top:4px; font-size:13px;"><b>Active for the next fight:</b> ${active.length ? active.join(' • ') : 'none'}</div>
     </div>
-    ${items.length === 0
-      ? `<div class="px-inset" style="padding:8px; font-size:13.5px; color:var(--ink-muted);">No items yet. Buy soup, potions and buffs at the <b>Item Shop</b> in the village.</div>`
-      : items.map(it => {
-          const n = bag[it.id] || 0;
-          const isHeal = it.type === 'heal';
-          const armed = !isHeal && save.activeBuffs.includes(it.id);
-          const full = isHeal && hp >= max;
-          const label = isHeal ? 'USE' : armed ? 'ARMED' : 'USE';
-          return `<div class="list-card">
-            <div class="px-surface" style="padding:4px; background-color:var(--stage-slate);"><canvas class="px ic-12-2x" data-icon="potion" width="12" height="12"></canvas></div>
-            <div style="flex:1; min-width:0;">
-              <div style="font-size:15px; font-weight:700;">${it.name} <span style="color:var(--sage-d);">x${n}</span></div>
-              <div style="font-size:12.5px; color:var(--ink-muted);">${it.desc}</div>
-            </div>
-            <button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${armed || full ? 'disabled' : ''} onclick="useBagItem('${it.id}')">${label}</button>
-          </div>`;
-        }).join('')}
-    <div class="px-inset" style="padding:6px 8px; font-size:13px;">
-      <b>Materials</b> <span style="color:var(--ink-muted);">(monster materials: sell at the Item Shop)</span>
-      <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">
-        ${loot.filter(([id]) => !LOOT_BY_ID[id].use).length ? loot.filter(([id]) => !LOOT_BY_ID[id].use).map(([id, n]) => `<span class="res-chip" style="font-size:12.5px;">${LOOT_BY_ID[id].icon} ${LOOT_BY_ID[id].name} x${n}</span>`).join('') : '<span style="color:var(--ink-muted);">nothing yet</span>'}
-      </div>
-      ${loot.filter(([id]) => LOOT_BY_ID[id].use).map(([id, n]) => `<div style="margin-top:4px; font-size:12.5px;"><b>${LOOT_BY_ID[id].icon} ${LOOT_BY_ID[id].name} x${n}</b> <span style="color:var(--ink-muted);">— ${LOOT_BY_ID[id].use}</span></div>`).join('')}
-    </div>`;
+    <div class="fit-tabs">${tab('all', 'ALL')}${tab('items', 'ITEMS')}${tab('mats', 'MATERIALS')}</div>
+    <div class="fit-scroll">${grid}</div>
+    <div class="px-inset info-panel">${info}</div>`;
   body.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]').forEach(el => drawPixelIcon(el, el.getAttribute('data-icon') || 'potion'));
 }
 

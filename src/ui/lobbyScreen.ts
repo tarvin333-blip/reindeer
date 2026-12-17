@@ -459,18 +459,20 @@ export function respecSkillsClick(): void {
   renderLobby();
 }
 
-function sellLootInternal(id: string): number {
-  const n = save.loot?.[id] || 0;
+function sellLootInternal(id: string, one = false): number {
+  const have = save.loot?.[id] || 0;
   const d = LOOT_BY_ID[id];
-  if (!n || !d || !save.loot) return 0;
+  if (!have || !d || !save.loot) return 0;
+  const n = one ? 1 : have;
   const gold = Math.round(d.price * (1 + 0.05 * (save.facilities.shop || 0))) * n;
   save.coins += gold;
-  delete save.loot[id];
+  if (have - n > 0) save.loot[id] = have - n;
+  else delete save.loot[id];
   return gold;
 }
 
 let sellConfirm = { id: '', t: 0 };
-export function sellLoot(id: string): void {
+export function sellLoot(id: string, one = false): void {
   // Forge materials are needed for ENHANCE: selling them takes a second tap (PATCH 113)
   if (FORGE_MATS.includes(id) && (sellConfirm.id !== id || performance.now() - sellConfirm.t > 3000)) {
     sellConfirm = { id, t: performance.now() };
@@ -479,7 +481,7 @@ export function sellLoot(id: string): void {
     return;
   }
   sellConfirm = { id: '', t: 0 };
-  const gold = sellLootInternal(id);
+  const gold = sellLootInternal(id, one);
   if (!gold) return;
   SFX.click();
   persistSave();
@@ -1012,6 +1014,7 @@ export function renderLobby(): void {
     drawerHeaderBar.innerHTML = upgradeBarHtml;
   }
 
+  drawerBody.classList.toggle('fit-body', fid === 'shop');
   if (fid === 'cabin') {
     renderCabinContent(drawerBody);
   } else if (fid === 'forge') {
@@ -1432,89 +1435,74 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   }
 }
 
+let shopTab: 'buy' | 'sell' = 'buy';
+export function setShopTab(t: 'buy' | 'sell'): void {
+  SFX.click();
+  shopTab = t;
+  renderLobby();
+}
+
+/** Icon-only grid (PATCH 114, user UI rule): the name + details live in the info panel below. */
+function iconGridHtml(kind: string, entries: GridEntry[], selId: string): string {
+  return `<div class="icon-grid">${entries.map(e => `
+    <button class="icon-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''}" onclick="selectGridItem('${kind}','${e.id}')" title="${e.locked ? '???' : e.label}">
+      ${e.emoji
+        ? `<span class="icon-emoji">${e.emoji}</span>`
+        : `<canvas class="px ic-12-2x" data-icon="${e.dataIcon || 'potion'}" width="12" height="12"></canvas>`}
+      ${e.locked ? '<span class="slot-lock">🔒</span>' : ''}
+      ${e.badge ? `<span class="slot-badge">${e.badge}</span>` : ''}
+    </button>`).join('')}</div>`;
+}
+
 function renderShopContent(container: HTMLElement, shopLv: number): void {
   const bagCount = (id: string) => (save.bag || {})[id] || 0;
   const iconOf = (t: string) => (t === 'gem' || t === 'gem3' ? 'gem' : 'potion');
-  const activeNames = save.activeBuffs
-    .map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name)
-    .filter(Boolean);
+  const activeNames = save.activeBuffs.map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name).filter(Boolean);
   const discMult = getShopDiscountMult(shopLv);
   const discPct = Math.round((1 - discMult) * 100);
-
   const lootMult = 1 + 0.05 * shopLv;
   const lootEntries = Object.entries(save.loot || {}).filter(([id, n]) => n > 0 && LOOT_BY_ID[id]);
   const lootTotal = lootEntries.filter(([id]) => !FORGE_MATS.includes(id)).reduce((a, [id, n]) => a + Math.round(LOOT_BY_ID[id].price * lootMult) * n, 0);
-  const lootHtml = lootEntries.length === 0
-    ? `<div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px; color:var(--ink-muted);">🎒 <b>SELL LOOT:</b> nothing to sell yet — explore the wilds to collect materials!</div>`
-    : `<div class="px-inset" style="padding:6px 8px; margin-bottom:6px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <b style="font-size:14px;">🎒 SELL LOOT${shopLv > 0 ? ` <span style="color:var(--sage-d);">(+${Math.round((lootMult - 1) * 100)}% shop bonus)</span>` : ''}</b>
-          <button class="px-btn btn-gold" style="font-size:13px; padding:4px 8px;" onclick="sellAllLoot()">SELL ALL +${lootTotal}G</button>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:5px;">
-          ${lootEntries.filter(([id]) => !FORGE_MATS.includes(id)).map(([id, n]) => {
-            const d = LOOT_BY_ID[id];
-            return `<button class="px-btn" style="font-size:12.5px; padding:3px 6px;" onclick="sellLoot('${id}')" title="Sell all ${d.name}">${d.icon} ${d.name} x${n} • ${Math.round(d.price * lootMult) * n}G</button>`;
-          }).join('')}
-        </div>
-        <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">Monster materials have no other use yet: sell them for coins. (Crafting with them is planned.)</div>
-        ${lootEntries.some(([id]) => FORGE_MATS.includes(id)) ? `<div style="margin-top:6px; border-top:2px dashed var(--ink-muted); padding-top:5px;">
-          <b style="font-size:13px; color:var(--berry-d);">🔨 FORGE MATERIALS — keep for ENHANCE</b> <span style="font-size:12px; color:var(--ink-muted);">(SELL ALL skips them)</span>
-          ${lootEntries.filter(([id]) => FORGE_MATS.includes(id)).map(([id, n]) => {
-            const d = LOOT_BY_ID[id];
-            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; font-size:12.5px;">
-              <span><b>${d.icon} ${d.name} x${n}</b><br/><span style="color:var(--ink-muted);">${d.use || ''}</span></span>
-              <button class="px-btn" style="font-size:11.5px; padding:3px 6px; flex-shrink:0; opacity:0.8;" onclick="sellLoot('${id}')">SELL ${Math.round(d.price * lootMult) * n}G</button>
-            </div>`;
-          }).join('')}
-        </div>` : ''}
-      </div>`;
 
-  container.innerHTML = `
-    ${lootHtml}
-    <div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px;">
-      <b>🎒 Bought items go to your BAG</b> (top bar / 🎒 in the Wilds). Use a buff from the bag and it fires at the start of your next fight.
-      <div><b>Active for the next fight:</b> ${activeNames.length ? activeNames.join(' • ') : 'none'}</div>
-      ${discPct > 0 ? `<div style="color:var(--sage-d); font-weight:700; margin-top:2px;">🏷️ Shop LV.${shopLv} discount: ${discPct}% off everything${shopLv >= 8 ? ' + free +30 DEF shield!' : ''}</div>` : ''}
-    </div>
-    ${gridHtml('shop', SHOP_CONSUMABLES.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: iconOf(i.type), badge: bagCount(i.id) ? `x${bagCount(i.id)}` : undefined })), pickSel('shop', SHOP_CONSUMABLES).id)}
-    <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
-      ${[pickSel('shop', SHOP_CONSUMABLES)].map(item => {
-        const locked = shopLv < item.minShopLv;
-        const owned = bagCount(item.id);
-        const alreadyQueued = (item.type === 'buff' || item.type === 'heal') && owned >= BAG_STACK;
-        const finalCost = Math.round(item.costCoins * discMult);
-        const canBuy = !locked && !alreadyQueued && save.coins >= finalCost;
-        if (locked) {
-          return `<div class="list-card mystery-card">
-            <div class="px-surface mystery-icon-frame" style="padding:4px;">
-              <canvas class="px ic-12-2x mystery-silhouette" data-icon="${iconOf(item.type)}" width="12" height="12"></canvas>
-              <span class="mystery-q-badge">?</span>
-            </div>
-            <div style="flex:1; min-width:0;">
-              <div style="font-size:15px; font-weight:700; color:var(--ink-muted);">??? (Rare secret item)</div>
-              <div style="font-size:12.5px; color:var(--ink-muted);">Special goods are revealed when you upgrade the shop!</div>
-              <div style="font-size:13px; font-weight:700; color:var(--berry-d);">🔒 Upgrade the Shop to LV.${item.minShopLv} to unlock</div>
-            </div>
-            <button class="px-btn" style="font-size:12.5px; padding:5px 7px;" disabled>🔒 LV.${item.minShopLv}</button>
-          </div>`;
-        }
-        return `<div class="list-card">
-          <div class="px-surface" style="padding:4px; background-color:var(--stage-slate);">
-            <canvas class="px ic-12-2x" data-icon="${iconOf(item.type)}" width="12" height="12"></canvas>
-          </div>
-          <div style="flex:1; min-width:0;">
-            <div style="font-size:15px; font-weight:700;">${item.name}</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">${item.desc}</div>
-            <div style="font-size:13px; font-weight:700; color:var(--gold-d);">${finalCost} coins${discPct > 0 ? ` (was ${item.costCoins})` : ''}${owned ? ` <span style="color:var(--sage-d);">• in bag: ${owned}</span>` : ''}</div>
-          </div>
-          ${alreadyQueued
-            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">BAG FULL</span>`
-            : `<button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${canBuy ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">BUY</button>`}
-        </div>`;
-      }).join('')}
-    </div>
-  `;
+  const tabs = `<div class="fit-tabs">
+      <button class="inv-filter-btn ${shopTab === 'buy' ? 'active' : ''}" onclick="setShopTab('buy')">BUY</button>
+      <button class="inv-filter-btn ${shopTab === 'sell' ? 'active' : ''}" onclick="setShopTab('sell')">SELL${lootEntries.length ? ` (${lootEntries.length})` : ''}</button>
+      <span class="fit-tabs-note">${shopTab === 'buy' ? (discPct > 0 ? `🏷️ -${discPct}%` : '') : shopLv > 0 ? `+${Math.round((lootMult - 1) * 100)}% price` : ''}</span>
+    </div>`;
+
+  let grid = '', info = '';
+  if (shopTab === 'buy') {
+    const item = pickSel('shop', SHOP_CONSUMABLES);
+    grid = iconGridHtml('shop', SHOP_CONSUMABLES.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: iconOf(i.type), badge: bagCount(i.id) ? `x${bagCount(i.id)}` : undefined })), item.id);
+    const locked = shopLv < item.minShopLv;
+    const owned = bagCount(item.id);
+    const full = (item.type === 'buff' || item.type === 'heal') && owned >= BAG_STACK;
+    const cost = Math.round(item.costCoins * discMult);
+    info = locked
+      ? `<div class="info-head"><canvas class="px ic-12-2x mystery-silhouette" data-icon="${iconOf(item.type)}" width="12" height="12"></canvas><b>??? Secret item</b></div>
+         <div class="info-text">Upgrade the Shop to LV.${item.minShopLv} to reveal it.</div>
+         <div class="info-actions"><button class="px-btn" disabled>🔒 SHOP LV.${item.minShopLv}</button></div>`
+      : `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${iconOf(item.type)}" width="12" height="12"></canvas><b>${item.name}</b>${owned ? `<span class="info-tag">in bag x${owned}</span>` : ''}</div>
+         <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}</span></div>
+         <div class="info-actions"><span class="info-price">🪙 ${cost}G${discPct > 0 ? ` <s>${item.costCoins}</s>` : ''}</span>
+           ${full ? '<button class="px-btn" disabled>BAG FULL</button>' : `<button class="px-btn btn-gold" ${save.coins >= cost ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">BUY</button>`}</div>`;
+  } else if (!lootEntries.length) {
+    grid = `<div class="info-text" style="padding:10px; text-align:center;">Nothing to sell yet. Explore the Wilds to collect materials!</div>`;
+    info = `<div class="info-text">Monster materials and Forge materials you collect show up here.</div>`;
+  } else {
+    const ids = lootEntries.map(([id]) => id);
+    const selId = ids.includes(gridSel.sell) ? gridSel.sell : ids[0];
+    grid = iconGridHtml('sell', lootEntries.map(([id, n]) => ({ id, label: LOOT_BY_ID[id].name, emoji: LOOT_BY_ID[id].icon, badge: `x${n}` })), selId);
+    const d = LOOT_BY_ID[selId], n = save.loot?.[selId] || 0, each = Math.round(d.price * lootMult);
+    const forge = FORGE_MATS.includes(selId);
+    info = `<div class="info-head"><span class="icon-emoji small">${d.icon}</span><b>${d.name}</b><span class="info-tag">x${n}</span></div>
+      <div class="info-text">${d.use ? `<b style="color:var(--berry-d);">🔨 ${d.use}.</b> Keep it unless you have plenty.` : 'Monster material. No other use yet: sell it for coins (crafting is planned).'}</div>
+      <div class="info-actions"><span class="info-price">🪙 ${each}G each</span>
+        <button class="px-btn" onclick="sellLoot('${selId}', true)">SELL 1</button>
+        <button class="px-btn ${forge ? '' : 'btn-gold'}" onclick="sellLoot('${selId}')">SELL x${n} = ${each * n}G</button></div>
+      ${lootTotal > 0 ? `<button class="px-btn btn-gold" style="width:100%; margin-top:4px; font-size:12.5px;" onclick="sellAllLoot()">SELL ALL MONSTER MATERIALS +${lootTotal}G <span style="font-size:11px;">(keeps Forge materials)</span></button>` : ''}`;
+  }
+  container.innerHTML = `${tabs}<div class="fit-scroll">${grid}</div><div class="px-inset info-panel">${info}</div>`;
 }
 
 export function setTavernSubTab(sub: 'recruit' | 'quests' | 'bond'): void {
