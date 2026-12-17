@@ -3971,3 +3971,10 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .smith-note { position: absolute; right: 8px; top: 6px; font-size: 13px; line-height: 1.35; color: #f4ead6; text-align: right; }
 .smith-note b { color: #f2cf72; }
 .icon-tile.sel[style*="border-color"] { border-color: var(--gold) !important; }
+/* PATCH 118: Tavern on one screen */
+.meal-strip { flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 3px 6px; font-size: 12.5px; line-height: 1.25; background: rgba(223,185,110,0.2); border: 2px solid rgba(42,35,54,0.25); }
+.meal-strip > span { flex: 1; min-width: 0; }
+.meal-strip .meal-hp { color: var(--berry-d); font-weight: 700; white-space: nowrap; }
+.meal-strip .px-btn { font-size: 12px; padding: 4px 7px; flex-shrink: 0; }
+.gift-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.gift-row .px-btn { font-size: 11px; padding: 3px 2px; line-height: 1.2; }

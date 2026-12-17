@@ -1018,7 +1018,7 @@ export function renderLobby(): void {
     drawerHeaderBar.innerHTML = upgradeBarHtml;
   }
 
-  drawerBody.classList.toggle('fit-body', fid === 'shop' || fid === 'forge' || (fid === 'cabin' && uiFlags.cabinSubTab === 'hero'));
+  drawerBody.classList.toggle('fit-body', fid === 'shop' || fid === 'forge' || fid === 'tavern' || (fid === 'cabin' && uiFlags.cabinSubTab === 'hero'));
   if (fid === 'cabin') {
     renderCabinContent(drawerBody);
   } else if (fid === 'forge') {
@@ -1525,6 +1525,7 @@ export function giveBondGift(unitId: string, giftId: string): void {
 }
 
 function renderTavernContent(container: HTMLElement, tavernLv: number): void {
+  // PATCH 118 (one-screen rule): tabs + stew strip fixed, unit grids scroll, details in the info panel.
   const tab = uiFlags.tavernSubTab;
   const claimableCount = TAVERN_QUESTS.filter(
     q => !save.claimedQuests.includes(q.id) && q.getProgress(save) >= q.target
@@ -1533,166 +1534,99 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   const curHp = Math.max(1, Math.min(pSt.maxHp, save.currentHp ?? pSt.maxHp));
   const mealReady = curHp >= pSt.maxHp && !!save.mealBuff;
   const canBuyMeal = !mealReady && save.coins >= 25;
+  const unitIco = (u: UnitDef) => (el: HTMLCanvasElement) => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); };
+  const paintInfoUnit = (u: UnitDef) => {
+    const ic = document.getElementById('infoIco') as HTMLCanvasElement | null;
+    if (ic) { const c = ic.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(getUnitSprite16(u.id), 0, 0); }
+  };
 
-  const mealBanner = `
-    <div class="list-card" style="padding:6px 8px; margin-bottom:6px; background:rgba(223,185,110,0.18);">
-      <div style="flex:1; min-width:0;">
-        <div style="font-size:14.5px; font-weight:700; color:var(--berry-d);">🍲 Tavern's warm winter stew <span style="color:var(--ink-muted); font-size:12.5px;">(❤️ ${curHp}/${pSt.maxHp})</span></div>
-        <div style="font-size:12.5px; color:var(--ink-muted);">${save.mealBuff ? '✓ Full belly! +12% Max HP & ATK buff ready for the next stage' : 'Restore HP to 100% + a +12% Max HP & ATK buff for the next stage!'}</div>
-      </div>
-      <button class="px-btn btn-gold" style="font-size:12.5px; padding:5px 7px; flex-shrink:0;" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ FULL' : '🍲 25G'}</button>
-    </div>
-  `;
-
-  const subTabs = mealBanner + `
-    <div class="inv-filter-row" style="margin-bottom:6px;">
+  const head = `
+    <div class="fit-tabs">
       <button class="inv-filter-btn ${tab === 'recruit' ? 'active' : ''}" onclick="setTavernSubTab('recruit')">RECRUIT</button>
       <button class="inv-filter-btn ${tab === 'quests' ? 'active' : ''}" onclick="setTavernSubTab('quests')">QUESTS${claimableCount > 0 ? ` (${claimableCount}!)` : ''}</button>
       <button class="inv-filter-btn ${tab === 'bond' ? 'active' : ''}" onclick="setTavernSubTab('bond')">BOND ♥</button>
     </div>
+    <div class="meal-strip">
+      <span>🍲 <b>Stew</b> ${save.mealBuff ? '<span style="color:var(--sage-d);">✓ +12% HP & ATK next fight</span>' : 'full HP + 12% HP & ATK next fight'} <span class="meal-hp">❤ ${curHp}/${pSt.maxHp}</span></span>
+      <button class="px-btn btn-gold" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ FULL' : '🍲 25G'}</button>
+    </div>
   `;
 
   if (tab === 'quests') {
-    container.innerHTML =
-      subTabs +
-      `<div style="display:flex; flex-direction:column; gap:6px;">
+    container.innerHTML = head + `<div class="fit-scroll"><div style="display:flex; flex-direction:column; gap:5px;">
         ${TAVERN_QUESTS.map(q => {
           const prog = Math.min(q.target, q.getProgress(save));
           const claimed = save.claimedQuests.includes(q.id);
           const ready = !claimed && prog >= q.target;
           const pct = Math.round((prog / q.target) * 100);
-          return `<div class="list-card" style="padding:6px 8px;">
+          return `<div class="list-card" style="padding:5px 7px; ${claimed ? 'opacity:0.6;' : ''}">
             <div style="flex:1; min-width:0;">
-              <div style="font-size:15px; font-weight:700; color:${claimed ? 'var(--ink-muted)' : 'var(--ink)'};">${q.title}</div>
-              <div style="font-size:13px; color:var(--ink-muted);">${q.desc} (${prog}/${q.target})</div>
+              <div style="font-size:14px; font-weight:700;">${q.title} <span style="font-size:12px; color:var(--sage-d);">🪙${q.rewardCoins} 💎${q.rewardGems}</span></div>
+              <div style="font-size:12px; color:var(--ink-muted);">${q.desc}</div>
               <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%; background-color:${claimed ? 'var(--sage)' : 'var(--gold)'};"></div></div>
-              <div style="font-size:12.5px; font-weight:700; color:var(--sage-d); margin-top:2px;">Reward: +${q.rewardCoins}G • +${q.rewardGems} gems</div>
             </div>
-            ${
-              claimed
-                ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">DONE</span>`
-                : `<button class="px-btn ${ready ? 'btn-gold' : ''}" style="font-size:13px; padding:5px 8px; flex-shrink:0;" ${ready ? '' : 'disabled'} onclick="claimTavernQuest('${q.id}')">${ready ? 'CLAIM!' : `${prog}/${q.target}`}</button>`
-            }
+            ${claimed
+              ? `<button class="px-btn" style="font-size:12px; padding:4px 6px;" disabled>✓</button>`
+              : `<button class="px-btn ${ready ? 'btn-gold' : ''}" style="font-size:12.5px; padding:5px 7px; flex-shrink:0;" ${ready ? '' : 'disabled'} onclick="claimTavernQuest('${q.id}')">${ready ? 'CLAIM!' : `${prog}/${q.target}`}</button>`}
           </div>`;
         }).join('')}
-      </div>`;
+      </div></div>`;
     return;
   }
 
   if (tab === 'bond') {
     const owned = UNITS.filter(u => save.unlockedUnits.includes(u.id));
-    const bonusTxt = tavernLv >= 3 ? 'Tavern LV.3: Bond XP +40%!' : tavernLv === 2 ? 'Tavern LV.2: Bond XP +20%!' : 'Gifts add hearts (+6% power per level!)';
-    container.innerHTML =
-      subTabs +
-      `<div class="px-inset" style="padding:5px 8px; font-size:13px; font-weight:700; color:var(--berry-d); margin-bottom:6px;">♥ ${bonusTxt}</div>` +
-      `<div style="display:flex; flex-direction:column; gap:6px;">
-        ${owned.map(u => {
-          const xp = save.unitBonds[u.id] || 0;
-          const blv = getBondLevel(xp);
-          const nextReq = blv < 5 ? BOND_THRESHOLDS[blv] : BOND_THRESHOLDS[4];
-          const prevReq = BOND_THRESHOLDS[blv - 1];
-          const pct = blv >= 5 ? 100 : Math.min(100, Math.round(((xp - prevReq) / Math.max(1, nextReq - prevReq)) * 100));
-          const hearts = '♥'.repeat(blv) + '♡'.repeat(5 - blv);
-          const powerBonusPct = (blv - 1) * 6;
-          return `<div class="list-card" style="flex-direction:column; align-items:stretch; gap:5px; padding:6px 8px;">
-            <div style="display:flex; align-items:center; gap:7px;">
-              <div class="px-surface" style="padding:2px; ${unitTileStyle(u)}">
-                <canvas id="bondU_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
-              </div>
-              <div style="flex:1; min-width:0;">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <span style="font-size:14.5px; font-weight:700;">${u.name} <span style="font-size:11px; color:var(--ink-muted);">(${u.gender})</span></span>
-                  <span style="font-size:13px; color:var(--berry-d); font-weight:700;">${hearts}</span>
-                </div>
-                <div style="font-size:12.5px; color:var(--sage-d); font-weight:700;">Bond LV.${blv}${powerBonusPct > 0 ? ` • permanent power +${powerBonusPct}%` : ''}</div>
-                <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%;"></div></div>
-              </div>
-            </div>
-            ${
-              blv >= 5
-                ? `<div style="font-size:12.5px; color:var(--berry-d); font-weight:700; text-align:center;">★ Bond maxed at LV.5! (+24% permanent combat power)</div>`
-                : `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px;">
-                    ${BOND_GIFTS.map(g => {
-                      const can = save.coins >= g.costCoins;
-                      return `<button class="px-btn" style="font-size:11.5px; padding:4px 3px;" ${can ? '' : 'disabled'} onclick="giveBondGift('${u.id}','${g.id}')">${g.name.slice(0, 8)}.. (${g.costCoins}G)</button>`;
-                    }).join('')}
-                  </div>`
-            }
-          </div>`;
-        }).join('')}
-      </div>`;
-
-    owned.forEach(u => {
-      const el = document.getElementById('bondU_' + u.id) as HTMLCanvasElement | null;
-      if (el) {
-        const c = el.getContext('2d')!;
-        c.imageSmoothingEnabled = false;
-        c.clearRect(0, 0, 16, 16);
-        c.drawImage(getUnitSprite16(u.id), 0, 0);
-      }
-    });
+    const u = pickSel('bond', owned);
+    const entries: GridEntry[] = owned.map(x => ({ id: x.id, label: x.name, ...unitTile(x), badge: `♥${getBondLevel(save.unitBonds[x.id] || 0)}`, draw: unitIco(x) }));
+    const xp = save.unitBonds[u.id] || 0;
+    const blv = getBondLevel(xp);
+    const nextReq = blv < 5 ? BOND_THRESHOLDS[blv] : BOND_THRESHOLDS[4];
+    const prevReq = BOND_THRESHOLDS[blv - 1];
+    const pct = blv >= 5 ? 100 : Math.min(100, Math.round(((xp - prevReq) / Math.max(1, nextReq - prevReq)) * 100));
+    const bonusTxt = tavernLv >= 3 ? 'Bond XP +40%' : tavernLv === 2 ? 'Bond XP +20%' : '+6% power per heart';
+    const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b>
+        <span class="info-tag">${'♥'.repeat(blv)}<span style="opacity:0.25;">${'♥'.repeat(5 - blv)}</span></span></div>
+      <div class="info-text">Bond LV.${blv}${blv > 1 ? ` • power +${(blv - 1) * 6}%` : ''}${blv >= 5 ? ' • ★ MAX' : ''}</div>
+      <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%;"></div></div>
+      ${blv >= 5 ? '' : `<div class="gift-row">${BOND_GIFTS.map(g => `<button class="px-btn" ${save.coins >= g.costCoins ? '' : 'disabled'} title="${g.desc}" onclick="giveBondGift('${u.id}','${g.id}')">${g.name}<br/><b>🪙${g.costCoins}</b> +${g.bondXp}♥</button>`).join('')}</div>`}`;
+    container.innerHTML = head.replace('</div>\n    <div class="meal-strip">', `<span class="fit-tabs-note">${bonusTxt}</span></div>\n    <div class="meal-strip">`) +
+      `<div class="fit-scroll">${iconGridHtml('bond', entries, u.id)}</div><div class="px-inset info-panel">${info}</div>`;
+    drawGrid('bond', entries);
+    paintInfoUnit(u);
     return;
   }
 
-  // Default Tab: Recruit locked units (mystery silhouettes until Tavern reaches required LV!)
+  // RECRUIT: unowned units, mystery silhouettes until the Tavern reaches their level
   const discPct = Math.round((1 - getTavernRecruitDiscountMult(tavernLv)) * 100);
-  const discountTxt = discPct > 0 ? `Recruit cost -${discPct}%!` : 'Recruit new units for your team';
   const unowned = UNITS.filter(u => !save.unlockedUnits.includes(u.id)).sort(
     (a, b) => getUnitRequiredTavernLv(a) - getUnitRequiredTavernLv(b) || a.unlockCost - b.unlockCost
   );
-
-  container.innerHTML =
-    subTabs +
-    `
-    <div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
-      <span><b>Reindeer Tavern LV.${tavernLv}:</b> ${discountTxt}</span>
-      <span style="color:var(--lav-d); font-weight:700;">(${save.unlockedUnits.length}/20 units)</span>
-    </div>
-    <div style="display:flex; flex-direction:column; gap:5px;">
-      ${unowned.length === 0
-        ? `<div class="px-inset" style="padding:12px; text-align:center; font-size:14.5px; font-weight:700; color:var(--sage-d);">★ All 20 unit types recruited!</div>`
-        : unowned.map(u => {
-            const reqLv = getUnitRequiredTavernLv(u);
-            const locked = tavernLv < reqLv;
-            const cost = getRecruitCost(u.unlockCost);
-            const canBuy = !locked && save.coins >= cost;
-            const rarityCol = u.rarity === 'epic' ? 'var(--lav-d)' : u.rarity === 'rare' ? 'var(--frost-d)' : 'var(--ink-muted)';
-            if (locked) {
-              return `<div class="list-card mystery-card" style="padding:5px 7px;">
-                <div class="px-surface mystery-icon-frame" style="padding:2px;">
-                  <canvas id="tavU_${u.id}" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas>
-                  <span class="mystery-q-badge">?</span>
-                </div>
-                <div style="flex:1; min-width:0;">
-                  <div style="font-size:11px; font-weight:700; color:var(--ink-muted);">??? (Mystery unit) <span class="px-font" style="font-size:6px; color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
-                  <div style="font-size:12.5px; color:var(--berry-d); font-weight:700;">🔒 Upgrade the Tavern to LV.${reqLv} to reveal!</div>
-                </div>
-                <button class="px-btn" style="font-size:11.5px; padding:5px 7px; flex-shrink:0;" disabled>🔒 LV.${reqLv}</button>
-              </div>`;
-            }
-            return `<div class="list-card" style="padding:5px 7px;">
-              <div class="px-surface" style="padding:2px; ${unitTileStyle(u)}">
-                <canvas id="tavU_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
-              </div>
-              <div style="flex:1; min-width:0;">
-                <div style="font-size:11px; font-weight:700;">${u.name} <span style="font-size:8.5px; color:var(--ink-muted);">(${u.gender})</span> <span class="px-font" style="font-size:6px; color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
-                <div style="font-size:12.5px; color:var(--ink-muted);">DMG ${u.baseDmg} • ${u.trait}</div>
-              </div>
-              <button class="px-btn btn-gold" style="font-size:12.5px; padding:5px 8px; flex-shrink:0;" ${canBuy ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">${cost}G</button>
-            </div>`;
-          }).join('')}
-    </div>
-  `;
-
-  unowned.forEach(u => {
-    const el = document.getElementById('tavU_' + u.id) as HTMLCanvasElement | null;
-    if (el) {
-      const c = el.getContext('2d')!;
-      c.imageSmoothingEnabled = false;
-      c.clearRect(0, 0, 16, 16);
-      c.drawImage(getUnitSprite16(u.id), 0, 0);
-    }
+  const note = `<span class="fit-tabs-note">${save.unlockedUnits.length}/20${discPct > 0 ? ` • -${discPct}%` : ''}</span>`;
+  if (!unowned.length) {
+    container.innerHTML = head + `<div class="fit-scroll"><div class="info-text" style="padding:12px; text-align:center; font-weight:700; color:var(--sage-d);">★ All 20 unit types recruited!</div></div>`;
+    return;
+  }
+  const u = pickSel('recruit', unowned);
+  const entries: GridEntry[] = unowned.map(x => {
+    const locked = tavernLv < getUnitRequiredTavernLv(x);
+    return { id: x.id, label: locked ? '???' : x.name, ...(locked ? {} : unitTile(x)), locked, draw: unitIco(x) };
   });
+  const reqLv = getUnitRequiredTavernLv(u);
+  const locked = tavernLv < reqLv;
+  const cost = getRecruitCost(u.unlockCost);
+  const rarityCol = u.rarity === 'epic' ? 'var(--lav-d)' : u.rarity === 'rare' ? 'var(--frost-d)' : 'var(--ink-muted)';
+  const info = locked
+    ? `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>??? Mystery unit</b><span class="info-tag" style="color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
+       <div class="info-text">Upgrade the Tavern to reveal this unit.</div>
+       <div class="info-actions"><button class="px-btn" disabled>🔒 TAVERN LV.${reqLv}</button></div>`
+    : `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b> ${unitColorTag(u)}<span class="info-tag" style="color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
+       <div class="info-text">DMG ${u.baseDmg} • ${u.trait} <span style="color:var(--ink-muted);">(${u.gender})</span></div>
+       <div class="info-actions"><span class="info-price">🪙 ${cost}G${discPct > 0 ? ` <s>${u.unlockCost}</s>` : ''}</span>
+         <button class="px-btn btn-gold" ${save.coins >= cost ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">RECRUIT</button></div>`;
+  container.innerHTML = head.replace('</div>\n    <div class="meal-strip">', `${note}</div>\n    <div class="meal-strip">`) +
+    `<div class="fit-scroll">${iconGridHtml('recruit', entries, u.id)}</div><div class="px-inset info-panel">${info}</div>`;
+  drawGrid('recruit', entries);
+  paintInfoUnit(u);
 }
 
 function renderGateContent(container: HTMLElement, gateLv: number): void {
