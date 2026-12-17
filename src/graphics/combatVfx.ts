@@ -281,6 +281,20 @@ function bulwark(p: number): boolean {
   const x = Math.round(left + off * px), y = Math.round(top), s = Math.round(32 * px);
   // user rule (PATCH 84): Bulwark may cover the hero, so the whole effect goes on the FRONT layer
   front.drawImage(bulwarkImg, f * 32, 0, 32, 32, x, y, s, s);
+  // PATCH 85 (user): the full pillar keeps going up to the top of the screen. Its top row (x 12-19 of
+  // frame 2) is stretched upward: it shoots up with ease-out as the frame lands, then fades at the end.
+  if (f === 2 && y > 0) {
+    const k = Math.min(1, (p - 0.2) / 0.07);
+    const reach = y * (1 - (1 - k) * (1 - k) * (1 - k));
+    const fade = p > 0.47 ? Math.max(0, 1 - (p - 0.47) / 0.08) : 1;
+    const ph = Math.max(1, Math.round(px));
+    const top = Math.round(y - reach);
+    front.save();
+    front.globalAlpha = fade;
+    for (let yy = y - ph; yy > top - ph; yy -= ph) // whole hero pixels, alternating the two top rows for shimmer
+      front.drawImage(bulwarkImg, 64 + 12, ((y - yy) / ph + Math.floor(p * 30)) % 2, 8, 1, x + Math.round(12 * px), Math.max(top, yy), Math.round(8 * px), ph);
+    front.restore();
+  }
   front.drawImage(bulwarkImg, f * 32, 32, 32, 32, x, y, s, s);
   hdDirty = true;
   return true;
