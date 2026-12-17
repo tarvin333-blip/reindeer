@@ -3965,3 +3965,9 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .shop-rpg-upgrade-bar .up-next b { color: #f2cf72; }
 .shop-rpg-upgrade-bar .up-btn { font-size: 12px; padding: 4px 6px; flex-shrink: 0; }
 .shop-rpg-stage { min-height: 0; padding: 4px 6px 4px 4px; }
+/* PATCH 117: Forge on one screen */
+.smith-stage.small { flex-shrink: 0; position: relative; padding: 2px 0; }
+.smith-stage.small canvas { width: 144px; height: 108px; }
+.smith-note { position: absolute; right: 8px; top: 6px; font-size: 13px; line-height: 1.35; color: #f4ead6; text-align: right; }
+.smith-note b { color: #f2cf72; }
+.icon-tile.sel[style*="border-color"] { border-color: var(--gold) !important; }

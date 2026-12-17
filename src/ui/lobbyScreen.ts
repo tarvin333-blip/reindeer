@@ -1018,7 +1018,7 @@ export function renderLobby(): void {
     drawerHeaderBar.innerHTML = upgradeBarHtml;
   }
 
-  drawerBody.classList.toggle('fit-body', fid === 'shop' || (fid === 'cabin' && uiFlags.cabinSubTab === 'hero'));
+  drawerBody.classList.toggle('fit-body', fid === 'shop' || fid === 'forge' || (fid === 'cabin' && uiFlags.cabinSubTab === 'hero'));
   if (fid === 'cabin') {
     renderCabinContent(drawerBody);
   } else if (fid === 'forge') {
@@ -1248,41 +1248,39 @@ function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number)
     draw: el => drawItemIcon16(el, id)
   }));
   const id = sel?.id;
-  let card = '';
+  const have = { st: save.loot?.enh_stone || 0, sf: save.loot?.star_frag || 0 };
+  let info = `<div class="info-text">No gear yet.</div>`;
   if (id) {
     const it = ITEMS[id];
     const cur = gearPlus(id);
     const r = itemRarity(id);
     const cap = maxPlusForForge(forgeLv);
     const cost = enhanceCost(id);
-    const have = { st: save.loot?.enh_stone || 0, sf: save.loot?.star_frag || 0 };
     const rate = Math.round(enhanceRate(id) * 100);
     const pity = save.gearPity?.[id] || 0;
     const busy = smithBusy();
-    let action = '';
-    if (cur >= MAX_PLUS) action = `<div style="font-weight:700; color:var(--gold-d);">👑 MAX +${MAX_PLUS}!</div>`;
-    else if (cur >= cap) action = `<div style="font-weight:700; color:var(--berry-d);">🔒 Upgrade the Forge to LV.${forgeLv + 1} to reach +${cur + 1}</div>`;
+    const equipped = Object.values(save.equipped).includes(id);
+    const salvage = equipped ? '' : `<button class="px-btn" ${busy ? 'disabled' : ''} onclick="salvageGear('${id}')">♻ 🪨x${salvageValue(id)}</button>`;
+    let body = '', actions = '';
+    if (cur >= MAX_PLUS) { body = `<b style="color:var(--gold-d);">👑 MAX +${MAX_PLUS}!</b>`; actions = salvage; }
+    else if (cur >= cap) { body = `<b style="color:var(--berry-d);">🔒 Forge LV.${forgeLv + 1} needed for +${cur + 1}</b>`; actions = salvage; }
     else {
       const ok = save.coins >= cost.coins && have.st >= cost.stones && have.sf >= cost.stars;
-      action = `
-        <div style="font-size:13px;">+${cur} → <b>+${cur + 1}</b>: ${statLine(id, cur + 1)}</div>
-        <div style="font-size:13px; margin-top:2px;">Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}</div>
-        <div style="font-size:13px; margin-top:2px;">🪙 <b style="color:${save.coins >= cost.coins ? 'inherit' : 'var(--berry-d)'};">${cost.coins}</b> • 🪨 <b style="color:${have.st >= cost.stones ? 'inherit' : 'var(--berry-d)'};">${have.st}/${cost.stones}</b>${cost.stars ? ` • ⭐ <b style="color:${have.sf >= cost.stars ? 'inherit' : 'var(--berry-d)'};">${have.sf}/${cost.stars}</b>` : ''}</div>
-        <button class="px-btn btn-gold" style="font-size:14px; padding:6px 10px; margin-top:5px; width:100%;" ${ok && !busy ? '' : 'disabled'} onclick="enhanceGear('${id}')">🔨 ENHANCE</button>`;
+      body = `+${cur} → <b>+${cur + 1}</b>: ${statLine(id, cur + 1)}<br/>Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}`;
+      actions = `<span class="info-price">🪙 <b style="color:${save.coins >= cost.coins ? 'inherit' : 'var(--berry-d)'};">${cost.coins}</b> 🪨 <b style="color:${have.st >= cost.stones ? 'inherit' : 'var(--berry-d)'};">${have.st}/${cost.stones}</b>${cost.stars ? ` ⭐ <b style="color:${have.sf >= cost.stars ? 'inherit' : 'var(--berry-d)'};">${have.sf}/${cost.stars}</b>` : ''}</span>
+        ${salvage}<button class="px-btn btn-gold" ${ok && !busy ? '' : 'disabled'} onclick="enhanceGear('${id}')">🔨 ENHANCE</button>`;
     }
-    const equipped = Object.values(save.equipped).includes(id);
-    card = `<div class="px-inset" style="padding:6px 8px; margin-top:6px;">
-      <div style="font-size:15px; font-weight:700;">${gearName(id)} <span style="font-size:12px; color:${RARITY_COLOR[r]};">${r.toUpperCase()}</span> <span style="font-size:12px; color:var(--ink-muted);">(${SLOT_SHORT[it.slot]})</span></div>
-      <div style="font-size:13px; color:var(--ink-muted);">Now: ${statLine(id, cur)}</div>
-      ${action}
-      ${equipped ? '' : `<button class="px-btn" style="font-size:12px; padding:4px 8px; margin-top:5px;" ${busy ? 'disabled' : ''} onclick="salvageGear('${id}')">SALVAGE → 🪨 x${salvageValue(id)}</button>`}
-    </div>`;
+    info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${gearName(id)}</b><span class="info-tag" style="color:${RARITY_COLOR[r]};">${r.toUpperCase()} • ${SLOT_SHORT[it.slot]}</span></div>
+      <div class="info-text"><span style="color:var(--ink-muted);">Now: ${statLine(id, cur)}</span><br/>${body}</div>
+      <div class="info-actions">${actions}</div>`;
   }
   container.innerHTML = subTabs + `
-    <div class="smith-stage"><canvas id="smithCanvas" class="px" width="48" height="36"></canvas></div>
-    <div style="font-size:12.5px; color:var(--ink-muted); margin:4px 0;">Forge LV.${forgeLv}: gear can reach +${maxPlusForForge(forgeLv)}. Stones drop in the Wilds or come from salvaged gear; +7 and up also need ⭐ Star Fragments.</div>
-  ` + gridHtml('enh', entries, id || '') + card;
+    <div class="smith-stage small"><canvas id="smithCanvas" class="px" width="48" height="36"></canvas>
+      <div class="smith-note">MAX <b>+${maxPlusForForge(forgeLv)}</b><br/>🪨 ${have.st}<br/>⭐ ${have.sf}</div></div>
+    <div class="fit-scroll">${iconGridHtml('enh', entries, id || '')}</div>
+    <div class="px-inset info-panel">${info}</div>`;
   drawGrid('enh', entries);
+  if (id) drawItemIcon16(document.getElementById('infoIco') as HTMLCanvasElement | null, id);
   mountSmith(document.getElementById('smithCanvas') as HTMLCanvasElement | null, id || '');
 }
 
@@ -1316,10 +1314,10 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   const isGear = uiFlags.craftSubTab === 'gear';
   const shortSlot: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
   const subTabs = `
-    <div class="inv-filter-row" style="margin-bottom:6px;">
-      <button class="inv-filter-btn ${isGear ? 'active' : ''}" onclick="setCraftSubTab('gear')">FORGE GEAR</button>
+    <div class="fit-tabs">
+      <button class="inv-filter-btn ${isGear ? 'active' : ''}" onclick="setCraftSubTab('gear')">CRAFT</button>
       <button class="inv-filter-btn ${uiFlags.craftSubTab === 'enhance' ? 'active' : ''}" onclick="setCraftSubTab('enhance')">🔨 ENHANCE</button>
-      <button class="inv-filter-btn ${uiFlags.craftSubTab === 'units' ? 'active' : ''}" onclick="setCraftSubTab('units')">UPGRADE UNITS</button>
+      <button class="inv-filter-btn ${uiFlags.craftSubTab === 'units' ? 'active' : ''}" onclick="setCraftSubTab('units')">UNITS</button>
     </div>
   `;
 
@@ -1332,95 +1330,57 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const craftables = Object.values(ITEMS).filter(it => it.cost);
     const reqForgeLv = (id: string) =>
       id === 'wpn_krampaxe' ? 3 : id === 'head_antler' || id === 'outfit_yukata' ? 2 : 1;
-    const gearSel = pickSel('gear', craftables);
-    const gearEntries: GridEntry[] = craftables.map(it => ({
-      id: it.id, label: it.name, locked: forgeLv < reqForgeLv(it.id),
-      badge: save.inventory.includes(it.id) ? '✓' : undefined,
-      draw: el => drawItemIcon16(el, it.id)
+    const it = pickSel('gear', craftables);
+    const entries: GridEntry[] = craftables.map(x => ({
+      id: x.id, label: x.name, locked: forgeLv < reqForgeLv(x.id),
+      badge: save.inventory.includes(x.id) ? '✓' : undefined,
+      draw: el => drawItemIcon16(el, x.id)
     }));
-    container.innerHTML = subTabs + gridHtml('gear', gearEntries, gearSel.id) + `<div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">` + [gearSel].map(it => {
-      const owned = save.inventory.includes(it.id);
-      const reqLv = reqForgeLv(it.id);
-      const lockedByLv = forgeLv < reqLv;
-      const cost = it.cost!;
-      const canAfford = !lockedByLv && save.coins >= cost.coins && save.gems >= cost.gems;
-      if (lockedByLv) {
-        return `<div class="list-card mystery-card">
-          <div class="px-surface mystery-icon-frame" style="padding:3px;">
-            <canvas id="crIco_${it.id}" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas>
-            <span class="mystery-q-badge">?</span>
-          </div>
-          <div style="flex:1; min-width:0;">
-            <div style="font-size:15px; font-weight:700; color:var(--ink-muted);">??? (Secret blueprint • ${shortSlot[it.slot]})</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Rare gear is revealed when you upgrade the furnace!</div>
-            <div style="font-size:13px; font-weight:700; color:var(--berry-d);">🔒 Upgrade the Forge to LV.${reqLv} to unlock</div>
-          </div>
-          <button class="px-btn" style="font-size:12.5px; padding:5px 7px;" disabled>🔒 LV.${reqLv}</button>
-        </div>`;
-      }
-      return `<div class="list-card">
-        <div class="px-surface" style="padding:3px; background-color:var(--stage-slate);">
-          <canvas id="crIco_${it.id}" class="px ic-16-2x" width="16" height="16"></canvas>
-        </div>
-        <div style="flex:1; min-width:0;">
-          <div style="font-size:15px; font-weight:700;">${it.name} <span style="font-size:12.5px; color:var(--ink-muted);">(${shortSlot[it.slot]})</span></div>
-          <div style="font-size:12.5px; color:var(--ink-muted);">HP+${it.hp} ATK+${it.atk} DEF+${it.def} SPD+${it.spd || 0}</div>
-          <div style="font-size:13px; font-weight:700; color:var(--gold-d);">${cost.coins} coins • ${cost.gems} gems</div>
-        </div>
-        ${owned
-          ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">OWNED</span>`
-          : `<button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}
-      </div>`;
-    }).join('') + `</div>`;
-    craftables.forEach(it => drawItemIcon16(document.getElementById('crIco_' + it.id) as HTMLCanvasElement | null, it.id));
-    drawGrid('gear', gearEntries);
+    const owned = save.inventory.includes(it.id);
+    const reqLv = reqForgeLv(it.id);
+    const cost = it.cost!;
+    let info: string;
+    if (forgeLv < reqLv) {
+      info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>??? Secret blueprint</b><span class="info-tag">${shortSlot[it.slot]}</span></div>
+        <div class="info-text">Rare gear is revealed when you upgrade the furnace!</div>
+        <div class="info-actions"><button class="px-btn" disabled>🔒 FORGE LV.${reqLv}</button></div>`;
+    } else {
+      const canAfford = save.coins >= cost.coins && save.gems >= cost.gems;
+      info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${it.name}</b><span class="info-tag" style="color:${RARITY_COLOR[itemRarity(it.id)]};">${itemRarity(it.id).toUpperCase()} • ${shortSlot[it.slot]}</span></div>
+        <div class="info-text">${statLine(it.id, 0)}${gearExtraHtml(it.id)}</div>
+        <div class="info-actions"><span class="info-price">🪙 ${cost.coins} 💎 ${cost.gems}</span>
+          ${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `<button class="px-btn btn-gold" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}</div>`;
+    }
+    container.innerHTML = subTabs + `<div class="fit-scroll">${iconGridHtml('gear', entries, it.id)}</div><div class="px-inset info-panel">${info}</div>`;
+    drawGrid('gear', entries);
+    drawItemIcon16(document.getElementById('infoIco') as HTMLCanvasElement | null, it.id);
   } else {
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
     const maxLv = getForgeMaxUnitLv(forgeLv);
     const discPct = Math.round((1 - getForgeDiscountMult(forgeLv)) * 100);
-    const upSel = pickSel('upunit', ownedUnits);
-    const upEntries: GridEntry[] = ownedUnits.map(u => ({
-      id: u.id, label: u.name, ...unitTile(u), badge: `${Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1)}`,
-      draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); }
+    const u = pickSel('upunit', ownedUnits);
+    const entries: GridEntry[] = ownedUnits.map(x => ({
+      id: x.id, label: x.name, ...unitTile(x), badge: `${Math.min(MAX_UNIT_LV, save.unitLevels[x.id] || 1)}`,
+      draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(x.id), 0, 0); }
     }));
-    container.innerHTML = subTabs +
-      `<div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">Forge LV.${forgeLv}/${MAX_FACILITY_LV}: units can reach LV.${maxLv}/${MAX_UNIT_LV}${discPct > 0 ? ` • ${discPct}% off` : ''}${forgeLv >= 8 ? ' • Unit power +15%!' : ''}</div>` +
-      gridHtml('upunit', upEntries, upSel.id) +
-      `<div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">` +
-      [upSel].map(u => {
-        const lv = Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1);
-        const rk = getUnitRankInfo(lv);
-        const nextRk = getUnitRankInfo(lv + 1);
-        const pwr = getUnitPower(u, lv);
-        const nextPwr = getUnitPower(u, lv + 1);
-        const rawCost = getUnitUpgradeCost(u, lv);
-        const cost = Math.round(rawCost * getForgeDiscountMult(forgeLv));
-        const canAfford = save.coins >= cost && lv < maxLv;
-        const milestoneNote = lv < MAX_UNIT_LV && nextRk.badge !== rk.badge ? ` (${nextRk.badge} skill bonus +${nextRk.effectBonusPct}%!)` : '';
-        return `<div class="list-card">
-          <div class="px-surface" style="padding:3px; ${unitTileStyle(u)}">
-            <canvas id="upUnit_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
-          </div>
-          <div style="flex:1; min-width:0;">
-            <div style="font-size:11.5px; font-weight:700;">${u.name} <span class="px-font" style="font-size:7px; color:var(--berry-d);">LV.${lv}/${MAX_UNIT_LV}</span> ${rk.badge ? `<span style="font-size:9.5px; color:var(--gold-d);">${rk.badge}</span>` : ''}</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">DMG ${pwr}${lv < MAX_UNIT_LV ? ` → ${nextPwr}` : ' (MAX)'} • ${u.trait}${rk.effectBonusPct > 0 ? ` (+${rk.effectBonusPct}%)` : ''}</div>
-            <div style="font-size:12.5px; font-weight:700; color:var(--gold-d);">${lv >= maxLv ? (maxLv >= MAX_UNIT_LV ? '👑 MAX LEVEL!' : `🔒 Upgrade the Forge to LV.${forgeLv + 1} to unlock`) : `Upgrade ${cost} coins${milestoneNote}`}</div>
-          </div>
-          ${lv >= maxLv
-            ? `<span class="px-font" style="font-size:7px; color:var(--sage-d);">${lv >= MAX_UNIT_LV ? 'MAX' : 'CAP'}</span>`
-            : `<button class="px-btn btn-gold" style="font-size:13px; padding:6px 8px;" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">LV UP</button>`}
-        </div>`;
-      }).join('') + `</div>`;
-    drawGrid('upunit', upEntries);
-    ownedUnits.forEach(u => {
-      const el = document.getElementById('upUnit_' + u.id) as HTMLCanvasElement | null;
-      if (el) {
-        const c = el.getContext('2d')!;
-        c.imageSmoothingEnabled = false;
-        c.clearRect(0, 0, 16, 16);
-        c.drawImage(getUnitSprite16(u.id), 0, 0);
-      }
-    });
+    const lv = Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1);
+    const rk = getUnitRankInfo(lv);
+    const nextRk = getUnitRankInfo(lv + 1);
+    const pwr = getUnitPower(u, lv);
+    const nextPwr = getUnitPower(u, lv + 1);
+    const cost = Math.round(getUnitUpgradeCost(u, lv) * getForgeDiscountMult(forgeLv));
+    const canAfford = save.coins >= cost && lv < maxLv;
+    const milestone = lv < MAX_UNIT_LV && nextRk.badge !== rk.badge ? `<br/><b style="color:var(--gold-d);">Next: ${nextRk.badge} skill bonus +${nextRk.effectBonusPct}%!</b>` : '';
+    const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b> ${unitColorTag(u)}<span class="info-tag">LV.${lv}/${MAX_UNIT_LV} ${rk.badge || ''}</span></div>
+      <div class="info-text">DMG <b>${pwr}</b>${lv < MAX_UNIT_LV ? ` → <b style="color:var(--sage-d);">${nextPwr}</b>` : ' (MAX)'} • ${u.trait}${rk.effectBonusPct > 0 ? ` (+${rk.effectBonusPct}%)` : ''}${milestone}</div>
+      <div class="info-actions">${lv >= maxLv
+        ? `<button class="px-btn" disabled>${lv >= MAX_UNIT_LV ? '👑 MAX' : `🔒 FORGE LV.${forgeLv + 1}`}</button>`
+        : `<span class="info-price">🪙 ${cost}</span><button class="px-btn btn-gold" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">⬆ LV UP</button>`}</div>`;
+    container.innerHTML = subTabs.replace('</div>\n  ', `<span class="fit-tabs-note">MAX LV.${maxLv}${discPct > 0 ? ` • -${discPct}%` : ''}</span></div>\n  `) +
+      `<div class="fit-scroll">${iconGridHtml('upunit', entries, u.id)}</div><div class="px-inset info-panel">${info}</div>`;
+    drawGrid('upunit', entries);
+    const ic = document.getElementById('infoIco') as HTMLCanvasElement | null;
+    if (ic) { const c = ic.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(getUnitSprite16(u.id), 0, 0); }
   }
 }
 
@@ -1434,8 +1394,10 @@ export function setShopTab(t: 'buy' | 'sell'): void {
 /** Icon-only grid (PATCH 114, user UI rule): the name + details live in the info panel below. */
 function iconGridHtml(kind: string, entries: GridEntry[], selId: string): string {
   return `<div class="icon-grid">${entries.map(e => `
-    <button class="icon-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''}" onclick="selectGridItem('${kind}','${e.id}')" title="${e.locked ? '???' : e.label}">
-      ${e.emoji
+    <button class="icon-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''}" style="${e.bg ? `background-color:${e.bg};` : ''}${e.rim ? `border-color:${e.rim};` : ''}" onclick="selectGridItem('${kind}','${e.id}')" title="${e.locked ? '???' : e.label}">
+      ${e.draw
+        ? `<canvas id="gtl_${kind}_${e.id}" class="px ic-16-2x ${e.locked ? 'mystery-silhouette' : ''}" width="16" height="16"></canvas>`
+        : e.emoji
         ? `<span class="icon-emoji">${e.emoji}</span>`
         : `<canvas class="px ic-12-2x" data-icon="${e.dataIcon || 'potion'}" width="12" height="12"></canvas>`}
       ${e.locked ? '<span class="slot-lock">🔒</span>' : ''}
