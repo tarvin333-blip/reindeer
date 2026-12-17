@@ -1,10 +1,10 @@
 # TODO — งานค้างของเกม Reindeer (อัปเดตทุกครั้งที่ทำเสร็จ/มีงานใหม่)
 
-สถานะล่าสุด: PATCH 78 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
+สถานะล่าสุด: PATCH 79 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
 
 ## 🔴 รอผู้ใช้ (ต้องได้ข้อมูล/ภาพก่อน)
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน
-- [ ] Chibi sprite ของ Archer / Scythe + เจน Vanguard ใหม่ให้สัดส่วนเหมือน Ice Mage / Striker (หัวใหญ่ ตัวเล็ก) — Cleric ได้ชุดใหม่แล้ว (PATCH 77)
+- [ ] Chibi sprite ของ Archer / Scythe (ใช้ PixelLab generate-with-style แบบ Vanguard) — Cleric ชุด PixelLab #5 พร้อมท่าเคลื่อนไหวเก็บไว้แล้ว ยังไม่ได้ใส่ (ตัวเดิมยังโอเค)
 - [ ] Striker: เฟรม windup / cast เพิ่ม
 - [ ] บอส 2–5 แบบสวยขึ้น (pose set แบบบอส 1) — มอนลูกกระจ๊อกปล่อยไว้
 - [ ] แมพหมู่บ้านแนวตั้ง (~9:16) ให้เต็มจอมือถือสูง
@@ -24,6 +24,7 @@
 - [ ] เห็นผู้เล่นอื่นเดินในแมพป่า (realtime presence)
 
 ## ✅ เสร็จล่าสุด
+- PATCH 79 Vanguard ชุดใหม่จาก PixelLab (สไตล์เดียวกับ Ice Mage / Striker, หน้าขรึมแบบลุง, เกราะไหล่ม่วง) ทั้งฉากต่อสู้และเดินในแมพ
 - PATCH 78 เอาตัวละครบอต (RIVAL AI) ออกจาก Hall of Fame / Matchmaking เหลือแต่ผู้เล่นจริง
 - PATCH 77 Cleric ชุดใหม่ (หัวโตแบบ chibi เข้ากับ Ice Mage / Striker) ทั้งฉากต่อสู้และเดินในแมพ
 - PATCH 76 เก็บสี sprite Vanguard / Cleric (ลดสีจาก JPG, เส้นขอบสีเดียว) ระหว่างรอภาพใหม่

@@ -15,8 +15,8 @@ def masks(cls, base):
     body=op&(ys<=26)&~staff&~hair
     return dict(body=body, lag=hair, fixed=op&~body&~hair)
   if cls=='vanguard':
-    shield=op&(xs>=18)&(ys>=16)             # planted shield stays put
-    cape=op&(xs<=9)&(ys>=17)&(ys<=27)       # cape + left arm = follow-through
+    shield=op&(xs>=20)&(ys>=19)             # planted shield stays put (PixelLab v2 art)
+    cape=op&(xs<=7)&(ys>=19)&(ys<=27)       # cape = follow-through
     body=op&(ys<=26)&~shield&~cape
     return dict(body=body, lag=cape, fixed=op&~body&~cape)
   if cls=='frost':
