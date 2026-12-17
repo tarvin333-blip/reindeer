@@ -465,7 +465,107 @@ export async function vanguardGroundPound(perCellDmg: number, rows = 2): Promise
 }
 
 // ─────────────────────────── Cleric: Sanctify ───────────────────────────
-export async function clericSanctify(nCols = 3): Promise<number | null> {
+/** Warm Milk: a pixel heart flies (eased arc) from the milk splash on the stage to the top of a board column. */
+function flyHeart(from: { x: number; y: number }, col: number, ms: number): void {
+  const cv = document.getElementById('gameCanvas') as HTMLCanvasElement | null;
+  if (!cv) return;
+  const r = cv.getBoundingClientRect();
+  const tx = r.left + ((phys.gridX + col * phys.cellSize + phys.cellSize / 2) / phys.cw) * r.width;
+  const ty = r.top + (phys.gridY / phys.ch) * r.height;
+  const px = 4;
+  const el = document.createElement('canvas');
+  el.width = 7; el.height = 6;
+  const g = el.getContext('2d')!;
+  const rows = ['.HH.HH.', 'HWPPPPH', 'HPPPPPH', '.HPPPH.', '..HPH..', '...H...'];
+  const col2: Record<string, string> = { H: '#d9537f', P: '#ff9ec4', W: '#ffffff' };
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (col2[ch]) { g.fillStyle = col2[ch]; g.fillRect(x, y, 1, 1); } }));
+  el.style.cssText = `position:fixed;left:0;top:0;width:${7 * px}px;height:${6 * px}px;image-rendering:pixelated;pointer-events:none;z-index:60;`;
+  document.body.appendChild(el);
+  const t0 = performance.now();
+  const step = (now: number): void => {
+    const k = Math.min(1, (now - t0) / ms);
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;   // ease-in-out
+    const x = from.x + (tx - from.x) * e;
+    const y = from.y + (ty - from.y) * e - Math.sin(Math.PI * k) * 70;  // arcs up over the stage
+    el.style.transform = `translate(${Math.round(x / px) * px - 14}px, ${Math.round(y / px) * px - 12}px)`;
+    if (k < 1) requestAnimationFrame(step); else el.remove();
+  };
+  requestAnimationFrame(step);
+}
+
+/** Warm Milk on the board: a cream stream (white core, caramel edge) falls with ease-in onto the column's top
+ *  block, then a crown splash + droplets that arc out under gravity and land on neighbouring blocks, and the milk
+ *  runs down the column (the recolour). Whole pixels (unit()) only, no outlines on the effect pixels. */
+function milkPour(col: number, dur: number, land: number): void {
+  const cs = phys.cellSize, u = unit();
+  let topR = ROWS;
+  for (let r = 0; r < ROWS; r++) if (phys.grid[r][col]) { topR = r; break; }
+  const x0 = phys.gridX + col * cs, cx = Math.round((x0 + cs / 2) / u) * u;
+  const top = phys.gridY - cs, hitY = phys.gridY + topR * cs, boardBot = phys.gridY + ROWS * cs;
+  // droplets: fixed per pour (seeded by column) so every frame draws the same arcs
+  let seed = col * 977 + 13;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const drops = Array.from({ length: 14 }, (_, i) => ({
+    vx: (i % 2 ? 1 : -1) * (0.6 + rnd() * 2.2) * cs, vy: -(1.2 + rnd() * 2.0) * cs,
+    sz: rnd() < 0.35 ? 2 : 1, col: i % 4 === 0 ? '#ffffff' : i % 4 === 1 ? '#d9a66a' : '#fff0d6'
+  }));
+  const G = 9 * cs;   // gravity, board px / s^2
+  addFx(dur * 1.6, (ctx, kk) => {
+    const k = kk * 1.6;   // 0..1.6 : 0..land falls, land..1 pours, after 1 only droplets / drips finish
+    const w = Math.max(u, Math.round(cs * 0.34 / u) * u);
+    if (k < 1) {
+      const fall = Math.min(1, k / land);
+      const bottom = top + (hitY - top) * (fall * fall);       // ease-in
+      const thin = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+      const ww = Math.max(u, Math.round((w * thin) / u) * u);
+      ctx.fillStyle = '#d9a66a';
+      ctx.fillRect(cx - ww / 2 - u, top, ww + 2 * u, bottom - top);
+      ctx.fillStyle = '#fff0d6';
+      ctx.fillRect(cx - ww / 2, top, ww, bottom - top);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - u, top, u, bottom - top);
+    }
+    if (k < land) return;
+    const t = (k - land) * dur / 1000;                        // seconds since the milk hit the block
+    // crown splash on the top block: pixel columns pop up and fall back
+    const crown = Math.max(0, 1 - t / 0.35);
+    if (crown > 0) {
+      for (let j = -3; j <= 3; j++) {
+        const hgt = Math.round(((4 - Math.abs(j)) * 1.3 * Math.sin(Math.PI * (1 - crown)) * (j % 2 ? 0.7 : 1))) * u;
+        if (hgt <= 0) continue;
+        ctx.fillStyle = Math.abs(j) === 3 ? '#d9a66a' : '#fff0d6';
+        ctx.fillRect(cx + j * u * 2 - u, hitY - hgt, u * 2, hgt);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - cs * 0.45, hitY - u, cs * 0.9, u);
+    }
+    // droplets fly out under gravity and vanish where they meet a block top or the board floor
+    for (const d of drops) {
+      const x = cx + d.vx * t, y = hitY - u + d.vy * t + 0.5 * G * t * t;
+      if (t > 0.1 && d.vy + G * t > 0) {
+        const c2 = Math.floor((x - phys.gridX) / cs), r2 = Math.floor((y - phys.gridY) / cs);
+        if (y >= boardBot || (c2 >= 0 && c2 < COLS && r2 >= 0 && r2 < ROWS && phys.grid[r2][c2])) continue;
+      }
+      if (t > 0.9) continue;
+      ctx.fillStyle = d.col;
+      const sz = d.sz * u;
+      ctx.fillRect(Math.round(x / u) * u, Math.round(y / u) * u, sz, sz);
+    }
+    // milk runs down both sides of the column
+    const run = Math.min(1, t / 0.45), fade = t > 0.6 ? Math.max(0, 1 - (t - 0.6) / 0.3) : 1;
+    if (fade > 0) {
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.fillStyle = '#fff0d6';
+      const yEnd = hitY + (boardBot - hitY) * run;
+      ctx.fillRect(x0 + u, hitY, u * 2, yEnd - hitY);
+      ctx.fillRect(x0 + cs - 3 * u, hitY, u * 2, (yEnd - hitY) * 0.8);
+      ctx.fillRect(x0 + u, hitY, cs - 2 * u, u * 2);
+      ctx.globalAlpha = 1;
+    }
+  });
+}
+
+export async function clericSanctify(nCols = 3, from?: { x: number; y: number }): Promise<number | null> {
   const cs = phys.cellSize;
   const u = unit();
   // Most common colour on the board -> the deck slot that carries it most
@@ -492,8 +592,12 @@ export async function clericSanctify(nCols = 3): Promise<number | null> {
   const cols = colCount.map((n, c) => ({ n, c })).filter(o => o.n > 0).sort((a, b) => b.n - a.n).slice(0, nCols).map(o => o.c);
 
   const LAND = 0.42;
+  const FLY = from ? 480 : 0;
+  if (from) cols.forEach((col, i) => setTimeout(() => flyHeart(from, col, FLY), i * 140));
   cols.forEach((col, i) => {
     setTimeout(() => {
+      // Warm Milk: a stream of milk pours into the column and SPLASHES on its top block (user request)
+      if (from) { milkPour(col, 900, LAND); } else
       // Pillar: needle-thin from the sky, swells to full column width as it lands, then thins out
       addFx(900, (ctx, k) => {
         const x0 = phys.gridX + col * cs;
@@ -504,19 +608,22 @@ export async function clericSanctify(nCols = 3): Promise<number | null> {
         const w = Math.max(u, Math.round((cs * swell) / u) * u);
         const cx = x0 + cs / 2;
         ctx.globalAlpha = k < LAND ? 0.9 : 0.9 * (1 - (k - LAND) / (1 - LAND));
-        ctx.fillStyle = '#bff2c8';
+        ctx.fillStyle = '#ffe6c2';
         ctx.fillRect(Math.round((cx - w / 2) / u) * u, top, w, bottom - top);
         ctx.fillStyle = '#ffffff';
         const cw = Math.max(u, Math.round(w / 3 / u) * u);
         ctx.fillRect(Math.round((cx - cw / 2) / u) * u, top, cw, bottom - top);
         // rising + crosses after landing
         if (k > LAND) {
-          ctx.fillStyle = '#3fc860';
+          ctx.fillStyle = '#ff7fae';
           for (let j = 0; j < 3; j++) {
-            const yy = phys.gridY + ROWS * cs - ((k - LAND) / (1 - LAND)) * cs * (3 + j * 2) - j * cs;
+            const yy = Math.round((phys.gridY + ROWS * cs - ((k - LAND) / (1 - LAND)) * cs * (3 + j * 2) - j * cs) / u) * u;
             const xx = Math.round((cx + (j - 1) * u * 4) / u) * u;
-            ctx.fillRect(xx, yy - u, u, u * 3);
-            ctx.fillRect(xx - u, yy, u * 3, u);
+            // rising pixel heart (5 x 4)
+            ctx.fillRect(xx - 2 * u, yy - u, u * 2, u); ctx.fillRect(xx + u, yy - u, u * 2, u);
+            ctx.fillRect(xx - 2 * u, yy, u * 5, u);
+            ctx.fillRect(xx - u, yy + u, u * 3, u);
+            ctx.fillRect(xx, yy + 2 * u, u, u);
           }
         }
         ctx.globalAlpha = 1;
@@ -531,15 +638,15 @@ export async function clericSanctify(nCols = 3): Promise<number | null> {
             cell.slotIdx = slot;
             cell.cursed = false;
             cell.impactT = 0.8;
-            spawnParticles(px, py, '#bff2c8', 5);
+            spawnParticles(px, py, '#ffd0e2', 5);
           }
         }
         SFX.iceShatter(i);
         phys.canvasShake = 5;
       }, 900 * LAND);
-    }, i * 140);
+    }, FLY + i * 140);
   });
-  await sleep(cols.length * 140 + 900);
+  await sleep(FLY + cols.length * 140 + 900);
   void battle;
   return slot;
 }

@@ -591,12 +591,35 @@ export function triggerAppShake(heavy = false): void {
   a.classList.add(heavy ? 'shake-heavy' : 'shake-px');
 }
 
+/** Split a label into graphemes (emoji with variation selectors stay whole). */
+export function splitChars(text: string): string[] {
+  const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
+  if (Seg) return Array.from(new Seg(undefined, { granularity: 'grapheme' }).segment(text), x => x.segment);
+  return Array.from(text);
+}
+/** Stagger between characters of a battle number / label: 40 ms, the whole label in at most ~0.36 s. */
+export function charStagger(n: number): number { return n > 1 ? Math.min(40, 360 / (n - 1)) : 0; }
+/** User rule (PATCH 107): every battle number / label appears ONE CHARACTER AT A TIME, left to right (biggest
+ *  digit first), each dropping in a few pixel steps and bouncing once (.fd-ch keyframes in theme.css). */
+export function fillDropChars(el: HTMLElement, text: string): void {
+  el.textContent = '';
+  const chars = splitChars(text), st = charStagger(chars.length);
+  chars.forEach((ch, i) => {
+    const sp = document.createElement('span');
+    sp.className = i === chars.length - 1 ? 'fd-ch fd-last' : 'fd-ch';
+    sp.textContent = ch === ' ' ? '\u00a0' : ch;
+    const d = `${Math.round(i * st)}ms`;
+    sp.style.animationDelay = `${d}, ${d}`;
+    el.appendChild(sp);
+  });
+}
+
 export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'): void {
   const layer = document.getElementById('battleFxLayer');
   if (!layer) return;
   const el = document.createElement('div');
   el.className = `float-dmg ${variant}`;
-  el.textContent = text;
+  fillDropChars(el, text);
   el.style.left = onBoss ? `${50 + Math.random() * 14}%` : `${10 + Math.random() * 14}%`;
   el.style.top = `${26 + Math.random() * 16}%`;
   layer.appendChild(el);
@@ -649,7 +672,7 @@ export function spawnFlyOrb(
     const numEl = document.createElement('div');
     numEl.className = 'burst-pop-num';
     numEl.style.color = bgColor;
-    numEl.textContent = label;
+    fillDropChars(numEl, label);
     layer.appendChild(numEl);
 
     const popHoldMs = 340;
@@ -1844,15 +1867,28 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     ctx.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz);
   }
   for (const ct of phys.canvasTexts) {
+    // one character at a time, each dropping in pixel steps (same rule as the DOM floats)
     ctx.font = `${Math.round((ct.size ?? 11) * 1.5)}px "Jersey 15", monospace`;
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#43394f';
-    ctx.fillText(ct.text, ct.x + 2, ct.y + 2);
-    ctx.fillText(ct.text, ct.x - 1, ct.y);
-    ctx.fillText(ct.text, ct.x + 1, ct.y);
-    ctx.fillStyle = '#faecc2';
-    ctx.fillText(ct.text, ct.x, ct.y);
+    const chars = splitChars(ct.text), st = charStagger(chars.length) / 1000;
+    const widths = chars.map(c => ctx.measureText(c).width);
+    let x = ct.x - widths.reduce((a, b) => a + b, 0) / 2;
+    const age = ct.maxLife - ct.life, u = Math.max(1, Math.round((ct.size ?? 11) / 5));
+    chars.forEach((c, i) => {
+      const t = age - i * st;
+      if (t >= 0) {
+        const dy = (t < 0.05 ? -8 : t < 0.1 ? -4 : t < 0.14 ? 0 : t < 0.18 ? -2 : 0) * u / 2;
+        const y = ct.y + dy;
+        ctx.fillStyle = '#43394f';
+        ctx.fillText(c, x + 2, y + 2);
+        ctx.fillText(c, x - 1, y);
+        ctx.fillText(c, x + 1, y);
+        ctx.fillStyle = '#faecc2';
+        ctx.fillText(c, x, y);
+      }
+      x += widths[i];
+    });
   }
   ctx.restore();
 }

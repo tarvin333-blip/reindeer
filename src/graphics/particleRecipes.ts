@@ -238,11 +238,21 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       gather(C().x, C().y, { count: 30, radius: 38, ms: dur * 0.25, pal: PAL.gold });
       at(dur * 0.7, () => { const a = T(); burst(a.x, a.y, { count: 44, speed: 160, pal: PAL.gold, ground: a.ground, life: 1.1 }); });
       break;
-    case 'cleric_skill': { // healer ult targets the hero: gather on the hero, holy burst on the boss
-      const h = anchorOf('hero');
-      gather(h.x, h.y, { count: 36, radius: 42, ms: dur * 0.25, pal: PAL.holy });
-      float(h.x, h.ground, h.w, { count: 20, pal: PAL.green, life: 1.2 });
-      at(dur * 0.6, () => { const b = anchorOf('boss'); burst(b.x, b.ground - 4, { count: 44, speed: 150, pal: PAL.holy, angle: -Math.PI / 2, spread: 2.4, ground: b.ground, life: 1.1 }); });
+    case 'cleric_skill': { // Warm Milk, synced to the user's frames: gold sparkles as the mug pops in above the head,
+      // droplets as it starts to pour, a big creamy splash + side splashes on the crown (the heal), steam + pink motes
+      // rising with the heart, a last puff of hearts as it drifts away. The pour lands about one body width in front of the hero.
+      const M = () => { const a = anchorOf('hero'); return { ...a, x: a.x + a.w * 1.1 }; };
+      at(0, () => { const a = M(); burst(a.x - a.w * 0.3, a.ground - a.h * 1.25, { count: 12, speed: 60, pal: PAL.gold, spread: Math.PI * 2, gravity: 30, drag: 3, life: 0.6 }); });
+      at(dur * 0.2, () => { const a = M(); burst(a.x, a.ground - 1, { count: 8, speed: 70, pal: PAL.milk, angle: -Math.PI / 2, spread: 1.8, gravity: 260, ground: a.ground, life: 0.5 }); });
+      at(dur * 0.34, () => { const a = M(); burst(a.x, a.ground - 1, { count: 14, speed: 100, pal: PAL.milk, angle: -Math.PI / 2, spread: 2.2, gravity: 280, ground: a.ground, life: 0.6, big: 0.5 }); });
+      at(dur * 0.5, () => { const a = M();
+        burst(a.x, a.ground - 2, { count: 26, speed: 170, pal: PAL.milk, angle: -Math.PI / 2, spread: 1.6, gravity: 320, ground: a.ground, life: 0.8, big: 0.5 });
+        burst(a.x - a.w * 0.5, a.ground - 1, { count: 8, speed: 100, pal: PAL.milk, angle: Math.PI, spread: 0.5, gravity: 260, ground: a.ground, life: 0.5 });
+        burst(a.x + a.w * 0.5, a.ground - 1, { count: 8, speed: 100, pal: PAL.milk, angle: 0, spread: 0.5, gravity: 260, ground: a.ground, life: 0.5 });
+        float(a.x, a.ground, a.w * 0.8, { count: 12, pal: PAL.pink, life: 1.2 });
+      });
+      at(dur * 0.62, () => { const a = M(); float(a.x, a.ground, a.w * 0.6, { count: 10, pal: PAL.milk, life: 1.0 }); });
+      at(dur * 0.82, () => { const a = M(); burst(a.x, a.ground - a.h * 0.8, { count: 10, speed: 40, pal: PAL.pink, spread: Math.PI * 2, gravity: -20, drag: 2.5, life: 1.0 }); });
       break;
     }
   }

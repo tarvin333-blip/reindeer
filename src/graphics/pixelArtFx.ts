@@ -28,7 +28,9 @@ export const PAL: Record<string, Palette> = {
   steel: { hot: '#ffffff', light: '#eef4ff', body: '#b8c8e0', dark: '#6a7a98' },
   green: { hot: '#ffffff', light: '#c8f8c0', body: '#3fc860', dark: '#1f8a40' },
   earth: { hot: '#f0e2c4', light: '#c9b08a', body: '#7d6d5e', dark: '#4a3e37' },
-  reaper:{ hot: '#ffffff', light: '#d8e8ff', body: '#7a90f0', dark: '#3a3a9a' }
+  reaper:{ hot: '#ffffff', light: '#d8e8ff', body: '#7a90f0', dark: '#3a3a9a' },
+  milk:  { hot: '#ffffff', light: '#fff3dc', body: '#f0d3a4', dark: '#b9844e' },
+  pink:  { hot: '#ffffff', light: '#ffd3e4', body: '#ff8fb8', dark: '#d9537f' }
 };
 
 function plot(c: Ctx, x: number, y: number, col: string): void {

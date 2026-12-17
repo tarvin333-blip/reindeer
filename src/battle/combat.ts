@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, WARM_MS, WARM_HIT, warmMilkSplash, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -724,35 +724,46 @@ export async function useClassSkill(): Promise<void> {
   } else if (c === 'cleric') {
     const cLv = ultLevel('cleric');
     const heal = Math.round(battle.playerMaxHp * (cLv >= 3 ? 0.5 : 0.35)); // ULT LV.3: bigger heal + shield
-    battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
-    if (cLv >= 3) {
-      const sh = Math.round(heal * 0.25);
-      battle.playerShield += sh;
-      setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 420);
-    }
-    zealSmite(heal);
-    battle.playerStage = Math.max(0, battle.playerStage - 1);
-    battle.playerSlowTimer = 0;
-    spawnCombatVfx('hero', 'cleric_skill', 2400);
-    spawnFloat(`♥ +${heal}`, false, 'dmg-heal');
-    setTimeout(() => spawnFloat('✨ CLEANSE & REPAIR!', false, 'dmg-shield'), 220);
-    for (let r = 0; r < ROWS; r++) {
-      for (let col = 0; col < COLS; col++) {
-        const cell = phys.grid[r][col];
-        if (!cell) continue;
-        if (cell.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice')) {
-          phys.grid[r][col] = null;
-        } else if (cell.kind === 'unit' && cell.cursed) {
-          cell.cursed = false;
-          cell.overcharged = true;
+    // Warm Milk (user art): the mug pours, the heal lands on the crown splash (WARM_HIT), then hearts from the
+    // milk fly to the board and its light turns the fullest columns one colour.
+    spawnCombatVfx('hero', 'cleric_skill', WARM_MS);
+    window.setTimeout(() => {
+      if (!battle.active) return;
+      battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
+      if (cLv >= 3) {
+        const sh = Math.round(heal * 0.25);
+        battle.playerShield += sh;
+        setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 420);
+      }
+      zealSmite(heal);
+      battle.playerStage = Math.max(0, battle.playerStage - 1);
+      battle.playerSlowTimer = 0;
+      SFX.heal();
+      spawnFloat(`♥ +${heal}`, false, 'dmg-heal');
+      setTimeout(() => spawnFloat('✨ CLEANSE & REPAIR!', false, 'dmg-shield'), 220);
+      for (let r = 0; r < ROWS; r++) {
+        for (let col = 0; col < COLS; col++) {
+          const cell = phys.grid[r][col];
+          if (!cell) continue;
+          if (cell.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice')) {
+            phys.grid[r][col] = null;
+          } else if (cell.kind === 'unit' && cell.cursed) {
+            cell.cursed = false;
+            cell.overcharged = true;
+          }
         }
       }
-    }
-    applyGravity();
-    void clericSanctify(cLv >= 2 ? 4 : 3).then(slot => {
-      if (slot !== null) phys.curPiece = { kind: 'crash', slotIdx: slot };
-    });
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bPlayerWrap', '#7ea890', '#537a64', `♥ +${heal}`, 820, 0);
+      applyGravity();
+      notifyHudUpdate();
+    }, Math.round(WARM_MS * WARM_HIT));
+    window.setTimeout(() => {
+      if (!battle.active) return;
+      const m = warmMilkSplash();
+      const from = m.x ? { x: m.x, y: m.y - 40 } : undefined;
+      void clericSanctify(cLv >= 2 ? 4 : 3, from).then(slot => {
+        if (slot !== null) phys.curPiece = { kind: 'crash', slotIdx: slot };
+      });
+    }, Math.round(WARM_MS * 0.62));
     showToast(`✨ Warm Milk! Heal +${heal} HP • light turns ${cLv >= 2 ? 4 : 3} columns one colour • next piece is its Crash Orb!`);
   }
   notifyHudUpdate();

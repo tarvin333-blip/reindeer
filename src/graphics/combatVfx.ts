@@ -456,6 +456,46 @@ function holyLight(p: number): boolean {
   front.drawImage(holyImg, f * 64, HOLY_MID, 64, HOLY_H - HOLY_MID, x, y + HOLY_MID * half2, 64 * half2, (HOLY_H - HOLY_MID) * half2);
   return true;
 }
+// Cleric ULT Warm Milk (user art, 7 x 72x128, half a hero pixel per sheet pixel; frame 0 mirrored so the handle
+// stays on the left):
+// mug pops in with sparkles, tilts, pours, the milk hits the floor (WARM_HIT = crown splash + big heart = the heal),
+// the heart rises over a ripple, small hearts drift away. The mug part was moved 48 rows down in the sheet (only
+// stream-only rows dropped; in frame 4 the heart stays in front of the mug) so it fits the one-hero-tall stage.
+// The puddle's far half (rows WM_BACK..WM_FEET) is on the back layer, the near half in front.
+const milkImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/warm_milk.png`);
+export const WARM_MS = 2400;
+export const WARM_HIT = 0.5;
+const WARM_T = [0, 0.1, 0.2, 0.34, 0.5, 0.66, 0.82, 1];
+const WM_W = 72, WM_H = 128, WM_FEET = 118, WM_BACK = 98;
+let milkAt = { x: 0, y: 0 };   // screen px (CSS, viewport) of the splash, for the hearts that fly to the board
+export function warmMilkSplash(): { x: number; y: number } { return milkAt; }
+function warmMilk(p: number): boolean {
+  if (!milkImg.complete || !milkImg.naturalWidth) return false;
+  if (p < 0 || p >= 1) return true;
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const back = hdLayer('stageBackFxCanvas'), front = hdLayer('stageFrontFxCanvas');
+  if (!hero || !back || !front) return false;
+  const lr = rectOf(front.canvas), hr = rectOf(hero);
+  const k = front.canvas.width / lr.width;
+  const hp = Math.max(1, Math.round((hr.width / 32) * k));
+  const half = Math.max(1, Math.round(hp / 2));
+  const hb = bodyBox('bPlayerCanvas', front.canvas);
+  if (!hb) return false;
+  let f = 0;
+  for (let i = 0; i < 7; i++) if (p >= WARM_T[i]) f = i;
+  if (f === 6 && Math.floor(p * 50) % 2 === 0) return true;       // last frame blinks out
+  // the mug hangs just in front of her face (its left edge 2 hero px inside her body's front edge) and pours toward
+  // the enemy; the stage is only about one hero tall, so there is no room above her head
+  const x = Math.min(Math.round(hb.cx + hb.w / 2 - 2 * hp - 3 * half), front.canvas.width - WM_W * half);
+  const y = Math.max(-WM_BACK * half, Math.round(hb.bottom) - WM_FEET * half);
+  milkAt = { x: lr.left + (x + 36 * half) / k, y: lr.top + (y + WM_FEET * half) / k };
+  hdDirty = true;
+  const sx = f * WM_W;
+  front.drawImage(milkImg, sx, 0, WM_W, WM_BACK, x, y, WM_W * half, WM_BACK * half);
+  back.drawImage(milkImg, sx, WM_BACK, WM_W, WM_FEET - WM_BACK, x, y + WM_BACK * half, WM_W * half, (WM_FEET - WM_BACK) * half);
+  front.drawImage(milkImg, sx, WM_FEET, WM_W, WM_H - WM_FEET, x, y + WM_FEET * half, WM_W * half, (WM_H - WM_FEET) * half);
+  return true;
+}
 const beamRows = new Map<string, Uint8Array>();
 function beamRow(sh: PillarSheet, f: number): Uint8Array {
   const key = sh.img.src + f;
@@ -670,7 +710,7 @@ function tickVfx(now: number): void {
         rayBurst(cx, { x: BOSS_X, y: CENTER_Y, rays: 10, len: 30, width: 5, pal: PAL.ice, seed: 201 }, (clampedP - 0.5) / 0.4);
         break;
       case 'cleric_skill':
-        drawClericWingsHealUltimate(cx, clampedP);
+        if (!warmMilk(clampedP)) drawClericWingsHealUltimate(cx, clampedP);
         break;
       case 'striker_skill':
         drawStrikerFlurryUltimate(cx, clampedP);
