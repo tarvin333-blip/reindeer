@@ -3978,3 +3978,15 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .meal-strip .px-btn { font-size: 12px; padding: 4px 7px; flex-shrink: 0; }
 .gift-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .gift-row .px-btn { font-size: 11px; padding: 3px 2px; line-height: 1.2; }
+/* PATCH 119: Cabin DECK + SKILLS on one screen */
+.deck-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; flex-shrink: 0; }
+.deck-row .icon-tile { position: relative; }
+.deck-row .icon-tile .eq-lbl { position: absolute; top: 1px; left: 2px; font-size: 10px; font-weight: 700; color: var(--ink); line-height: 1; }
+.fit-body .skill-tree { margin: 0; }
+.fit-body .st-node { min-height: 40px; padding: 3px 5px; }
+.fit-body .st-link { font-size: 11px; }
+.ult-node { font-size: 13px; padding: 4px 8px; }
+.ult-node.sel { box-shadow: 0 0 0 2px var(--gold); }
+.ult-node span { font-size: 12px; margin-left: 4px; }
+.sk-pip { display: inline-block; width: 11px; height: 11px; margin-right: 2px; border: 2px solid var(--ink); background: var(--cream); vertical-align: -1px; }
+.sk-pip.on { background: var(--gold); }

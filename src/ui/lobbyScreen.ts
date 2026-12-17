@@ -377,28 +377,20 @@ function skillTreeHtml(defs: SkillDef[], selId: string): string {
     </div>`;
 }
 
-function ultCardHtml(): string {
+function ultInfoHtml(): string {
   const c = save.classId;
   const lines = ULT_UPGRADABLE[c];
   const cores = save.bossCores || 0;
-  if (!lines) {
-    return `<div class="list-card" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:2px;">
-      <b style="font-size:15px;">⚡ ULTIMATE</b>
-      <div style="font-size:13px; color:var(--ink-muted);">Ultimate upgrades for this class are coming soon. 💠 Boss Cores: ${cores}</div></div>`;
-  }
+  const cls = CLASSES[c];
+  if (!lines) return `<div class="info-head">⚡ <b>${cls.activeName}</b><span class="info-tag">💠 ${cores}</span></div>
+    <div class="info-text">${cls.activeDesc}<br/><span style="color:var(--ink-muted);">ULT upgrades for this class are coming soon.</span></div>`;
   const lv = ultLevel(c);
   const next = lv + 1;
   const cost = ULT_COST[next];
-  const rows = lines.map((t, i) => `<div style="font-size:13px; ${i + 1 <= lv ? 'color:var(--ink);' : 'color:var(--ink-muted);'}">${i + 1 <= lv ? '✅' : '▫️'} ${t}</div>`).join('');
-  return `<div class="list-card" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:3px;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <b style="font-size:15px;">⚡ ULTIMATE LV.${lv}/${ULT_MAX_LV}</b>
-        <span style="font-size:13px;">💠 Boss Cores: <b>${cores}</b></span>
-      </div>
-      ${rows}
-      <button class="px-btn btn-gold" ${lv >= ULT_MAX_LV || cores < (cost || 99) ? 'disabled' : ''} onclick="upgradeUltClick()">${lv >= ULT_MAX_LV ? 'ULTIMATE MAXED' : `UPGRADE TO LV.${next} (💠 ${cost})`}</button>
-      <div style="font-size:12px; color:var(--ink-muted);">Boss Cores drop from zone bosses: 2 on the first win, 1 on every rematch.</div>
-    </div>`;
+  return `<div class="info-head">⚡ <b>${cls.activeName}</b><span class="info-tag">LV.${lv}/${ULT_MAX_LV} • 💠 ${cores}</span></div>
+    <div class="info-text">${lines.map((t, i) => `<div style="${i + 1 <= lv ? '' : 'color:var(--ink-muted);'}">${i + 1 <= lv ? '✓' : '▫'} ${t}</div>`).join('')}
+      <span style="color:var(--ink-muted); font-size:12px;">💠 Boss Cores: zone bosses drop 2 on the first win, 1 on rematches.</span></div>
+    <div class="info-actions"><button class="px-btn btn-gold" ${lv >= ULT_MAX_LV || cores < (cost || 99) ? 'disabled' : ''} onclick="upgradeUltClick()">${lv >= ULT_MAX_LV ? 'MAXED' : `⬆ LV.${next} (💠 ${cost})`}</button></div>`;
 }
 
 export function upgradeUltClick(): void {
@@ -410,12 +402,9 @@ export function upgradeUltClick(): void {
 }
 
 function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
-  if (fixSkillTreeSave()) {
-    persistSave();
-    showToast('The skill tree changed: all your skill points were refunded!');
-  }
   const defs = SKILLS[save.classId];
   const tree = hasSkillTree();
+  const isUlt = gridSel.skill === '__ult';
   const sel = pickSel('skill', defs);
   const sp = availableSkillPoints();
   const entries: GridEntry[] = defs.map(d => ({
@@ -423,35 +412,32 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
     bg: d.kind === 'active' ? '#e8c9a0' : '#bcd4c4',
     badge: skillLevel(d.id) > 0 ? `${skillLevel(d.id)}` : undefined
   }));
-  const lv = skillLevel(sel.id);
-  const pips = Array.from({ length: MAX_SKILL_LV }, (_, i) => `<span style="display:inline-block; width:12px; height:12px; margin-right:3px; border:2px solid var(--ink); background:${i < lv ? 'var(--gold)' : 'var(--cream)'};"></span>`).join('');
-  const isActive = sel.kind === 'active';
-  const nextTxt = lv < MAX_SKILL_LV ? skillValueText(sel, lv + 1) : '';
-  const color = sel.color ? ({ crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' } as Record<string, string>)[sel.color] : '';
+  let info: string;
+  if (isUlt) info = ultInfoHtml();
+  else {
+    const lv = skillLevel(sel.id);
+    const pips = Array.from({ length: MAX_SKILL_LV }, (_, i) => `<span class="sk-pip ${i < lv ? 'on' : ''}"></span>`).join('');
+    const isActive = sel.kind === 'active';
+    const nextTxt = lv < MAX_SKILL_LV ? skillValueText(sel, lv + 1) : '';
+    const color = sel.color ? ({ crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' } as Record<string, string>)[sel.color] : '';
+    info = `<div class="info-head"><span class="icon-emoji small">${sel.icon}</span><b>${sel.capstone ? '★ ' : ''}${sel.name}</b>
+        <span class="info-tag" style="color:${isActive ? 'var(--berry-d)' : 'var(--sage-d)'};">${isActive ? `AUTO • ${sel.need} ${color}` : 'PASSIVE'}</span></div>
+      <div class="info-text">${pips} LV.${lv}/${MAX_SKILL_LV}<br/>${lv > 0 ? `<b>Now:</b> ${skillValueText(sel, lv)}` : `<b>Locked.</b> ${skillValueText(sel, 1)}`}
+        ${!skillReqMet(sel) ? `<br/><span style="color:var(--berry-d);">🔒 Needs <b>${defs.find(d => d.id === sel.req)?.name}</b> at LV.${sel.reqLv}</span>` : ''}
+        ${nextTxt && lv > 0 ? `<br/><span style="color:var(--sage-d);"><b>Next:</b> ${nextTxt}</span>` : ''}
+        <br/><span style="color:var(--ink-muted); font-size:12px;">${isActive ? `Fires by itself when you break ${sel.need} ${color} blocks.` : 'Always on: changes how the board or your strikes work.'}</span></div>
+      <div class="info-actions"><button class="px-btn" onclick="respecSkillsClick()">↺ RESET</button>
+        <button class="px-btn btn-gold" ${lv >= MAX_SKILL_LV || sp < 1 || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv === 0 ? 'UNLOCK (1 SP)' : lv >= MAX_SKILL_LV ? 'MAX' : '⬆ LV UP (1 SP)'}</button></div>`;
+  }
+  const ultLv = ULT_UPGRADABLE[save.classId] ? ultLevel(save.classId) : 0;
   container.innerHTML = subTabsHtml + `
-    <div class="px-inset" style="padding:6px 8px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
-      <b style="font-size:15px;">🌟 SKILL POINTS: <span style="color:${sp > 0 ? 'var(--berry-d)' : 'var(--ink)'};">${sp}</span></b>
-      <span style="font-size:12.5px; color:var(--ink-muted);">+1 per hero level</span>
+    <div class="fit-tabs">
+      <button class="px-btn ult-node ${isUlt ? 'sel' : ''}" onclick="selectGridItem('skill','__ult')">⚡ ULT LV.${ultLv} <span>💠${save.bossCores || 0}</span></button>
+      <span class="fit-tabs-note" style="color:${sp > 0 ? 'var(--berry-d)' : 'var(--ink-muted)'};">🌟 ${sp} SP</span>
     </div>
-    <div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;"><b>ACTIVE</b> skills fire <b>automatically</b> when you break enough blocks of their color. <b>PASSIVE</b> skills change how the game plays (more drops of a color, special blocks, thorns, healing, strike effects). Your ULTIMATE (the ULT button in battle) stays as the big finisher.</div>
-    ${tree ? skillTreeHtml(defs, sel.id) : gridHtml('skill', entries, sel.id)}
-    <div class="list-card" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:4px;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <b style="font-size:16px;">${sel.name}</b>
-        <span class="px-font" style="font-size:7px; color:${isActive ? 'var(--berry-d)' : 'var(--sage-d)'};">${isActive ? `AUTO • ${sel.need} ${color}` : 'PASSIVE'}</span>
-      </div>
-      <div>${pips} <span style="font-size:13px; color:var(--ink-muted);">LV.${lv}/${MAX_SKILL_LV}</span></div>
-      <div style="font-size:14px;">${lv > 0 ? `<b>Now:</b> ${skillValueText(sel, lv)}` : `<b>Locked.</b> ${skillValueText(sel, 1)}`}</div>
-      ${!skillReqMet(sel) ? `<div style="font-size:13px; color:var(--berry-d);">🔒 Needs <b>${defs.find(d => d.id === sel.req)?.name}</b> at LV.${sel.reqLv}</div>` : ''}
-      ${nextTxt && lv > 0 ? `<div style="font-size:13px; color:var(--sage-d);"><b>Next:</b> ${nextTxt}</div>` : ''}
-      <div style="display:flex; gap:6px;">
-        <button class="px-btn btn-gold" style="flex:1;" ${lv >= MAX_SKILL_LV || sp < 1 || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv === 0 ? 'UNLOCK (1 SP)' : lv >= MAX_SKILL_LV ? 'MAX LEVEL' : 'LEVEL UP (1 SP)'}</button>
-        <button class="px-btn" style="font-size:13px;" onclick="respecSkillsClick()">RESET ALL</button>
-      </div>
-    </div>
-    ${ultCardHtml()}`;
+    <div class="fit-scroll">${tree ? skillTreeHtml(defs, isUlt ? '' : sel.id) : iconGridHtml('skill', entries, isUlt ? '' : sel.id)}</div>
+    <div class="px-inset info-panel">${info}</div>`;
   void activeValue;
-  if (!tree) drawGrid('skill', entries);
 }
 
 export function upgradeSkillClick(id: string): void {
@@ -1018,7 +1004,7 @@ export function renderLobby(): void {
     drawerHeaderBar.innerHTML = upgradeBarHtml;
   }
 
-  drawerBody.classList.toggle('fit-body', fid === 'shop' || fid === 'forge' || fid === 'tavern' || (fid === 'cabin' && uiFlags.cabinSubTab === 'hero'));
+  drawerBody.classList.toggle('fit-body', fid === 'shop' || fid === 'forge' || fid === 'tavern' || fid === 'cabin');
   if (fid === 'cabin') {
     renderCabinContent(drawerBody);
   } else if (fid === 'forge') {
@@ -1036,22 +1022,17 @@ export function renderLobby(): void {
 }
 
 function renderCabinContent(container: HTMLElement): void {
+  if (fixSkillTreeSave()) {
+    persistSave();
+    showToast('The skill tree changed: all your skill points were refunded!');
+  }
   const isHero = uiFlags.cabinSubTab === 'hero';
   const isSkills = uiFlags.cabinSubTab === 'skills';
   const pSt = getPlayerStats();
   const curHp = Math.max(1, Math.min(pSt.maxHp, save.currentHp ?? pSt.maxHp));
   const needsHeal = curHp < pSt.maxHp;
-  const restBanner = `
-    <div class="list-card" style="padding:6px 8px; margin-bottom:6px; background:${needsHeal ? 'rgba(223,185,110,0.22)' : 'rgba(126,168,144,0.14)'};">
-      <div style="flex:1; min-width:0;">
-        <div style="font-size:14.5px; font-weight:700; color:var(--ink);">🛏️ Recovery bed in the cabin <span style="color:${needsHeal ? 'var(--berry-d)' : 'var(--sage-d)'};">(❤️ ${curHp}/${pSt.maxHp})</span></div>
-        <div style="font-size:12.5px; color:var(--ink-muted);">${needsHeal ? 'Rest for free and restore HP to 100%!' : 'HP is 100% — ready to set out'}</div>
-      </div>
-      <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" style="font-size:13px; padding:5px 8px; flex-shrink:0;" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()">${needsHeal ? '🛏️ REST (FREE)' : '✓ FULL'}</button>
-    </div>
-  `;
-  const subTabsHtml = (isHero ? '' : restBanner) + `
-    <div class="inv-filter-row ${isHero ? 'fit-tabs' : ''}" style="margin-bottom:${isHero ? 0 : 6}px;">
+  const subTabsHtml = `
+    <div class="inv-filter-row fit-tabs" style="margin-bottom:0;">
       <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">HERO & GEAR</button>
       <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'deck' ? 'active' : ''}" onclick="setCabinSubTab('deck')">DECK</button>
       <button class="inv-filter-btn ${isSkills ? 'active' : ''}" onclick="setCabinSubTab('skills')">SKILLS${availableSkillPoints() > 0 ? ` (${availableSkillPoints()} SP!)` : ''}</button>
@@ -1148,74 +1129,43 @@ function renderCabinContent(container: HTMLElement): void {
   } else if (isSkills) {
     renderSkillsPanel(container, subTabsHtml);
   } else {
-    // Cabin Deck Builder (5-slot active deck from unlocked units)
+    // Cabin Deck Builder (PATCH 119, one screen): 5 team slots fixed, owned units grid scrolls, info panel sets the slot.
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
-    const rosSel = pickSel('roster', ownedUnits);
-    const rosEntries: GridEntry[] = ownedUnits.map(u => {
-      const di = save.deck.indexOf(u.id);
-      return { id: u.id, label: u.name, ...unitTile(u), badge: di !== -1 ? `T${di + 1}` : undefined, draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); } };
+    const u = pickSel('roster', ownedUnits);
+    const rosEntries: GridEntry[] = ownedUnits.map(x => {
+      const di = save.deck.indexOf(x.id);
+      return { id: x.id, label: x.name, ...unitTile(x), badge: di !== -1 ? `T${di + 1}` : undefined, draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(x.id), 0, 0); } };
     });
+    const slotN = uiFlags.selectedDeckSlot;
+    const inDeckIdx = save.deck.indexOf(u.id);
+    const lv = save.unitLevels[u.id] || 1;
+    const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b> ${unitColorTag(u)}<span class="info-tag">LV.${lv}</span></div>
+      <div class="info-text">DMG ${getUnitPower(u, lv)} • ${u.trait}<br/><span style="color:var(--ink-muted);">Tile colour = block colour in battle. ⚔ = your STRIKE colour.</span></div>
+      <div class="info-actions">${inDeckIdx === slotN
+        ? `<button class="px-btn" disabled>✓ IN T${slotN + 1}</button>`
+        : `<button class="px-btn btn-sage" onclick="assignUnitToDeck('${u.id}')">${inDeckIdx !== -1 ? `⇄ T${inDeckIdx + 1} ↔ T${slotN + 1}` : `SET T${slotN + 1}`}</button>`}</div>`;
     container.innerHTML = subTabsHtml + `
-      <div style="font-size:13.5px; font-weight:700; margin-bottom:2px;">5-unit team (tap a slot T1–T5, then pick a unit below)</div>
-      <div style="font-size:12px; color:var(--ink-muted); margin-bottom:4px;">Tile colour = block colour in battle. ⚔ ${COLOR_GROUP_LABEL[CLASSES[save.classId].atkColor]} powers your STRIKE.</div>
-      <div class="active-deck-grid">
+      <div class="deck-row">
         ${save.deck.map((uid, idx) => {
-          const u = getUnitById(uid);
-          const lv = save.unitLevels[uid] || 1;
-          const isSel = uiFlags.selectedDeckSlot === idx;
-          return `<div class="deck-slot-card ${isSel ? 'selected' : ''}" onclick="selectDeckSlot(${idx})">
-            <span class="px-font" style="font-size:6.5px; color:${isSel ? 'var(--berry-d)' : 'var(--ink-muted)'};">T${idx + 1}</span>
-            <div class="px-surface" style="padding:2px; ${unitTileStyle(u)}">
-              <canvas id="dkSlot_${idx}" class="px ic-16-2x" width="16" height="16"></canvas>
-            </div>
-            <span style="font-size:11.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${u.name}</span>
-            <span class="px-font" style="font-size:6px; color:var(--sage-d);">LV.${lv}</span>
-            ${unitColorTag(u)}
-          </div>`;
+          const du = getUnitById(uid);
+          return `<button class="icon-tile deck-slot-card ${slotN === idx ? 'sel selected' : ''}" style="${unitTileStyle(du)}" onclick="selectDeckSlot(${idx})">
+            <span class="eq-lbl">T${idx + 1}</span>
+            <canvas id="dkSlot_${idx}" class="px ic-16-2x" width="16" height="16"></canvas>
+            <span class="slot-badge">${save.unitLevels[uid] || 1}</span>
+          </button>`;
         }).join('')}
       </div>
-      <div style="font-size:13px; font-weight:700; color:var(--ink-muted); margin:6px 0 4px;">Owned units (${ownedUnits.length}/20 • recruit more at the Reindeer Tavern)</div>
-      ${gridHtml('roster', rosEntries, rosSel.id)}
-      <div style="display:flex; flex-direction:column; gap:5px; margin-top:6px;">
-        ${[rosSel].map(u => {
-          const inDeckIdx = save.deck.indexOf(u.id);
-          const lv = save.unitLevels[u.id] || 1;
-          const pwr = getUnitPower(u, lv);
-          return `<div class="list-card" style="padding:5px 7px;">
-            <div class="px-surface" style="padding:2px; ${unitTileStyle(u)}">
-              <canvas id="dkRos_${u.id}" class="px ic-16-2x" width="16" height="16"></canvas>
-            </div>
-            <div style="flex:1; min-width:0;">
-              <div style="font-size:14.5px; font-weight:700;">${u.name} <span style="font-size:11px; color:var(--ink-muted);">(${u.gender})</span> ${unitColorTag(u)}</div>
-              <div style="font-size:12.5px; color:var(--ink-muted);">DMG ${pwr} (LV.${lv}) • ${u.trait}</div>
-            </div>
-            ${inDeckIdx !== -1
-              ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">T${inDeckIdx + 1} IN</span>`
-              : `<button class="px-btn btn-sage" style="font-size:12.5px; padding:5px 7px; flex-shrink:0;" onclick="assignUnitToDeck('${u.id}')">SET T${uiFlags.selectedDeckSlot + 1}</button>`}
-          </div>`;
-        }).join('')}
-      </div>
+      <div class="fit-tabs"><span style="font-size:13px; font-weight:700;">Pick a slot, then a unit</span><span class="fit-tabs-note">${ownedUnits.length}/20</span></div>
+      <div class="fit-scroll">${iconGridHtml('roster', rosEntries, u.id)}</div>
+      <div class="px-inset info-panel">${info}</div>
     `;
-
     save.deck.forEach((uid, idx) => {
       const el = document.getElementById('dkSlot_' + idx) as HTMLCanvasElement | null;
-      if (el) {
-        const c = el.getContext('2d')!;
-        c.imageSmoothingEnabled = false;
-        c.clearRect(0, 0, 16, 16);
-        c.drawImage(getUnitSprite16(uid), 0, 0);
-      }
+      if (el) { const c = el.getContext('2d')!; c.imageSmoothingEnabled = false; c.clearRect(0, 0, 16, 16); c.drawImage(getUnitSprite16(uid), 0, 0); }
     });
     drawGrid('roster', rosEntries);
-    ownedUnits.forEach(u => {
-      const el = document.getElementById('dkRos_' + u.id) as HTMLCanvasElement | null;
-      if (el) {
-        const c = el.getContext('2d')!;
-        c.imageSmoothingEnabled = false;
-        c.clearRect(0, 0, 16, 16);
-        c.drawImage(getUnitSprite16(u.id), 0, 0);
-      }
-    });
+    const ic = document.getElementById('infoIco') as HTMLCanvasElement | null;
+    if (ic) { const c = ic.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(getUnitSprite16(u.id), 0, 0); }
   }
 }
 
