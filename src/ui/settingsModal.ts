@@ -6,6 +6,7 @@
 import { SFX } from '../audio/sfx';
 import { openCloudModal } from '../online/cloudSave';
 import { openAccount, settingsAccountRow } from './accountUi';
+import { openHeroSelect } from './heroSelect';
 import { cycleSwapOpacity, cycleSwapSize, getSwapPrefs, toggleSwapButton } from './swapButton';
 import { isAdultMode, save } from '../state/saveStore';
 import { PATCH } from '../version';
@@ -90,7 +91,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '☁️ Save',
     lines: [
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
-      'Settings > 👤 SIGN IN links your hero to your Google account: it saves to the cloud and loads on any device you sign in on. An old hero is linked the first time you sign in.',
+      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a hero to play, an empty slot to create one, 🗑 to delete (asks again). In the village: ⚙️ > 👥 SWITCH.',
+      'Settings > 👤 SIGN IN links all your heroes to your Google account: they save to the cloud and load on any device you sign in on. Heroes already on this device are linked the first time you sign in.',
       'Settings > CLOUD SAVE gives a recovery code to move your hero to another phone.'
     ]
   }
@@ -114,6 +116,7 @@ function settingsHtml(): string {
     ${row('🔞 18+ mode', `<button class="px-btn ${adult ? 'btn-berry' : ''}" onclick="settingsAct('adult')">${adult ? 'ON' : 'OFF'}</button>`)}
     ${row('☁️ Cloud save', `<button class="px-btn btn-frost" onclick="settingsAct('cloud')">OPEN</button>`)}
     ${onScreen('titleScreen') ? row('🎬 Intro', `<button class="px-btn" onclick="settingsAct('intro')">REPLAY</button>`) : ''}
+    ${onScreen('lobbyScreen') ? row('👥 Heroes', `<button class="px-btn" onclick="settingsAct('heroes')">SWITCH</button>`) : ''}
     ${onScreen('lobbyScreen') ? row('📖 Village guide', `<button class="px-btn" onclick="settingsAct('guide')">REPLAY</button>`) : ''}
     <div class="set-ver">PATCH ${PATCH}</div>`;
 }
@@ -153,7 +156,11 @@ export function settingsAct(what: string): void {
   else if (what === 'swapSize') cycleSwapSize();
   else if (what === 'swapOp') cycleSwapOpacity();
   else if (what === 'adult') toggleAdultMode();
-  else if (what === 'account') {
+  else if (what === 'heroes') {
+    document.getElementById('settingsModal')?.classList.remove('open');
+    openHeroSelect();
+    return;
+  } else if (what === 'account') {
     document.getElementById('settingsModal')?.classList.remove('open');
     openAccount();
     return;

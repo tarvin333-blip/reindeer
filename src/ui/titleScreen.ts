@@ -4,6 +4,7 @@ import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES } from '../data/racesAndClasses';
 import { drawFFEmblem, introState } from '../graphics/panoramaIntro';
 import { save, setCcDraft, uiFlags } from '../state/saveStore';
+import { rosterCount } from '../state/roster';
 import { startPrologueIntro } from './prologueScreen';
 import { enterLobbyWithPreload, showScreen, showToast, updateSoundIcons } from './screenManager';
 
@@ -12,12 +13,15 @@ export function renderTitleScreen(): void {
   updateSoundIcons();
   const btnC = document.getElementById('btnContinue');
   const subC = document.getElementById('continueSub');
-  if (save.hasSave && btnC) {
-    const cls = CLASSES[save.classId] || CLASSES.striker;
+  // PATCH 95: one PLAY button -> hero select (up to 4 heroes); the sub line shows the last hero
+  if (btnC) {
     btnC.style.display = 'inline-flex';
-    if (subC) subC.textContent = `${save.name} • LV.${save.level} ${cls.en}`;
-  } else if (btnC) {
-    btnC.style.display = 'none';
+    const n = rosterCount();
+    if (subC) {
+      subC.textContent = save.hasSave
+        ? `${save.name} • LV.${save.level} ${(CLASSES[save.classId] || CLASSES.striker).en}${n > 1 ? ` (+${n - 1})` : ''}`
+        : n ? `${n} hero${n > 1 ? 'es' : ''}` : 'Create your first hero';
+    }
   }
 }
 
@@ -70,7 +74,7 @@ export function continueGame(): void {
   });
 }
 
-export function startNewGameFlow(): void {
+export function startNewGameFlow(skipPrologue = false): void {
   ensureAudio();
   SFX.click();
   uiFlags.isRecustomize = false;
@@ -82,7 +86,15 @@ export function startNewGameFlow(): void {
     trimColor: TRIM_COLORS[0],
     classId: 'striker'
   });
+  updateClassSelectBack();
+  if (skipPrologue) { showScreen('classSelectScreen'); return; }
   startPrologueIntro(() => {
     showScreen('classSelectScreen');
   });
+}
+
+/** The class select BACK button only shows while creating a new hero (back to the hero list). */
+export function updateClassSelectBack(): void {
+  const b = document.getElementById('csBackBtn');
+  if (b) b.style.display = uiFlags.isRecustomize ? 'none' : '';
 }

@@ -3,8 +3,8 @@
  * whoever doesn't bind stays a guest").
  *
  * - Guests: nothing changes, the save lives on this device only (+ the optional recovery code).
- * - Signed in: the hero is stored at Firebase RTDB /accounts/{uid} = { v, ts, name, level, classId, data }
- *   (data = the whole save as a JSON string). Rules must allow only the owner:
+ * - Signed in: the ROSTER (up to 4 heroes, PATCH 95) is stored at Firebase RTDB /accounts/{uid} =
+ *   { v: 2, ts, active, slots: [SlotHero|null x4], deleted: [pvpId], prev? } (SlotHero.data = a whole save as JSON). Rules must allow only the owner:
  *   "accounts": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
  * - Binding an old hero: signing in on a device that already has a hero uploads it when the account is empty.
  *   When both exist and are different heroes (different pvpId) the player chooses which one to keep; the
@@ -12,7 +12,8 @@
  * - Same hero on both sides: the newer copy (save.savedAt) wins.
  * - The Firebase SDK is loaded lazily (dynamic import): guests never download it.
  */
-import { persistSave, save, SAVE_KEY } from '../state/saveStore';
+import { persistSave } from '../state/saveStore';
+import { getRoster, heroKey, MAX_HEROES, replaceRoster, writeRoster, type Roster, type SlotHero } from '../state/roster';
 import { FIREBASE_WEB_CONFIG } from './firebaseConfig';
 import type { Auth, User } from 'firebase/auth';
 
@@ -22,7 +23,6 @@ const PENDING_KEY = 'xmas_account_redirect_v1'; // a redirect sign-in is in flig
 const BACKUP_KEY = 'xmas_merge_rpg_device_backup_v1';
 const UPLOAD_EVERY = 45_000;
 
-export interface CloudHero { v: number; ts: number; name: string; level: number; classId: string; data: string; prev?: string }
 export interface AccountInfo { uid: string; name: string; email: string }
 
 type AuthMod = typeof import('firebase/auth');
@@ -31,11 +31,11 @@ let auth: Auth | null = null;
 let loading: Promise<Auth> | null = null;
 let fbUser: User | null = null;
 let token = '';
-let lastUpTs = 0;
+let lastSig = '';
 let timer = 0;
 let busy = false;
 let handledUid = '';
-let conflict: { cloud: CloudHero; local: string } | null = null;
+let conflict: { roster: Roster; extra: SlotHero[] } | null = null;
 const listeners = new Set<() => void>();
 
 export function accountEnabled(): boolean {
@@ -142,51 +142,60 @@ async function idToken(): Promise<string> {
   return token;
 }
 
-async function readCloud(uid: string): Promise<CloudHero | null> {
+/** Cloud doc v2 = the whole roster. v1 (PATCH 90, one hero) is read as slot 1. */
+interface CloudDoc { v: number; ts: number; active?: number; slots?: unknown; deleted?: string[]; data?: string; prev?: unknown }
+
+async function readCloud(uid: string): Promise<Roster | null> {
   const t = await idToken();
   const res = await fetch(`${DB}/accounts/${uid}.json?auth=${encodeURIComponent(t)}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`Account read failed (${res.status})`);
-  const j = await res.json();
-  return j && typeof j.data === 'string' ? (j as CloudHero) : null;
+  const j = (await res.json()) as CloudDoc | null;
+  if (!j) return null;
+  if (typeof j.data === 'string') {                      // v1: one hero
+    let h: SlotHero | null = null;
+    try { const sv = JSON.parse(j.data); h = { name: sv.name, level: sv.level, classId: sv.classId, pvpId: sv.pvpId, savedAt: sv.savedAt || j.ts, data: j.data }; } catch { /* ignore */ }
+    return { active: 0, slots: [h, null, null, null], deleted: [] };
+  }
+  const slots: (SlotHero | null)[] = [];
+  for (let i = 0; i < MAX_HEROES; i++) {
+    const h = Array.isArray(j.slots) ? j.slots[i] : (j.slots as Record<string, unknown> | undefined)?.[i];
+    slots.push(h && typeof (h as SlotHero).data === 'string' ? (h as SlotHero) : null);
+  }
+  return { active: Math.max(0, Math.min(MAX_HEROES - 1, (j.active ?? 0) | 0)), slots, deleted: Array.isArray(j.deleted) ? j.deleted : [] };
 }
 
-function heroOf(raw: string): { name: string; level: number; classId: string; pvpId?: string; savedAt?: number; hasSave?: boolean } | null {
-  try { return JSON.parse(raw); } catch { return null; }
+function signature(r: Roster): string {
+  return r.slots.map(h => (h ? `${heroKey(h)}@${h.savedAt || 0}` : '-')).join('|') + '#' + r.deleted.join(',');
 }
 
-async function writeCloud(prev?: string, keepalive = false): Promise<void> {
-  if (!fbUser || !save.hasSave) return;
+async function writeCloud(r: Roster, extra?: { prev?: SlotHero[] }, keepalive = false): Promise<void> {
+  if (!fbUser) return;
   const t = keepalive ? token : await idToken();
   if (!t) return;
-  const body: CloudHero = {
-    v: 1, ts: save.savedAt || Date.now(), name: save.name, level: save.level, classId: save.classId, data: JSON.stringify(save)
-  };
-  if (prev) body.prev = prev;
+  const body: CloudDoc = { v: 2, ts: Date.now(), active: r.active, slots: r.slots.map(h => h || null), deleted: r.deleted.slice(-50) };
+  if (extra?.prev?.length) body.prev = extra.prev;
   const res = await fetch(`${DB}/accounts/${fbUser.uid}.json?auth=${encodeURIComponent(t)}`, {
-    method: prev ? 'PUT' : 'PATCH',
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     keepalive
   });
   if (!res.ok) throw new Error(`Account save failed (${res.status})`);
-  lastUpTs = body.ts;
+  lastSig = signature(r);
 }
 
 async function uploadIfNewer(keepalive: boolean): Promise<void> {
-  if (!fbUser || conflict || !save.hasSave) return;
+  if (!fbUser || conflict) return;
   if (!keepalive) persistSave();
-  if ((save.savedAt || 0) <= lastUpTs) return;
-  await writeCloud(undefined, keepalive).catch(() => undefined);
+  const r = getRoster();
+  if (signature(r) === lastSig) return;
+  if (!keepalive) writeRoster(r);
+  await writeCloud(r, undefined, keepalive).catch(() => undefined);
 }
 
-/** Replace this device's save with the account's and reload (the old device save is kept as a backup). */
-function applyCloud(c: CloudHero): void {
-  try {
-    const cur = localStorage.getItem(SAVE_KEY);
-    if (cur) localStorage.setItem(BACKUP_KEY, cur);
-    localStorage.setItem(SAVE_KEY, c.data);
-  } catch { /* ignore */ }
-  location.reload();
+/** Hero select / delete calls this so the account copy follows at once. */
+export function notifyRosterChanged(): void {
+  void uploadIfNewer(false);
 }
 
 function startAutoUpload(): void {
@@ -194,60 +203,96 @@ function startAutoUpload(): void {
   timer = window.setInterval(() => { void uploadIfNewer(false); }, UPLOAD_EVERY);
 }
 
-const onTitle = (): boolean => !!document.getElementById('titleScreen')?.classList.contains('active');
+const safeToReload = (): boolean => {
+  const id = document.querySelector('.screen.active')?.id || '';
+  return id === 'titleScreen' || id === 'heroSelectScreen' || id === 'lobbyScreen';
+};
+
+/**
+ * Merge this device's heroes with the account's: same hero (pvpId) = newer copy wins, deleted heroes
+ * (tombstones from either side) stay deleted, device heroes keep their slots, account-only heroes fill
+ * empty slots. More than 4 in total = the player picks which 4 to keep.
+ */
+function mergeRosters(local: Roster, cloud: Roster): { roster: Roster; extra: SlotHero[] } {
+  const deleted = Array.from(new Set([...local.deleted, ...cloud.deleted]));
+  const dead = (h: SlotHero): boolean => !!h.pvpId && deleted.includes(h.pvpId);
+  const slots: (SlotHero | null)[] = local.slots.map(h => (h && !dead(h) ? h : null));
+  const extra: SlotHero[] = [];
+  for (const c of cloud.slots) {
+    if (!c || dead(c)) continue;
+    const i = slots.findIndex(h => h && heroKey(h) === heroKey(c));
+    if (i >= 0) { if ((c.savedAt || 0) > (slots[i]!.savedAt || 0) + 2000) slots[i] = c; continue; }
+    const empty = slots.findIndex(h => !h);
+    if (empty >= 0) slots[empty] = c;
+    else extra.push(c);
+  }
+  let active = local.slots[local.active] ? local.active : cloud.active;
+  if (!slots[active]) active = Math.max(0, slots.findIndex(Boolean));
+  return { roster: { active, slots, deleted }, extra };
+}
 
 async function onSignedIn(u: User, fresh: boolean): Promise<void> {
   fbUser = u;
   handledUid = u.uid;
   try { localStorage.setItem(LINK_KEY, u.uid); } catch { /* ignore */ }
   changed();
-  let cloud: CloudHero | null;
+  let cloud: Roster | null;
   try { cloud = await readCloud(u.uid); } catch { startAutoUpload(); return; }
-  const local = save.hasSave ? JSON.stringify(save) : '';
-  if (!cloud) {                                    // empty account: bind this device's hero (if any)
-    if (save.hasSave) await writeCloud().catch(() => undefined);
+  persistSave();
+  const local = getRoster();
+  if (!cloud) {                                    // empty account: link every hero of this device
+    writeRoster(local);
+    await writeCloud(local).catch(() => undefined);
     startAutoUpload();
     changed();
     return;
   }
-  lastUpTs = cloud.ts;
-  const ch = heroOf(cloud.data);
-  if (!save.hasSave) { applyCloud(cloud); return; } // nothing here: play the account hero
-  if (ch && ch.pvpId && ch.pvpId === save.pvpId) {   // same hero: newer copy wins
-    if (cloud.ts > (save.savedAt || 0) + 2000) {
-      if (fresh || onTitle()) { applyCloud(cloud); return; }
-    } else await writeCloud().catch(() => undefined);
-    startAutoUpload();
+  const { roster, extra } = mergeRosters(local, cloud);
+  if (extra.length) {                              // more than 4 heroes in total: the player picks
+    conflict = { roster, extra };
+    changed();
+    window.dispatchEvent(new CustomEvent('account-conflict'));
     return;
   }
-  conflict = { cloud, local };                     // two different heroes: the player chooses
+  await applyMerged(roster, fresh);
+}
+
+async function applyMerged(roster: Roster, fresh: boolean, prev?: SlotHero[]): Promise<void> {
+  const activeChanged = replaceRoster(roster);
+  await writeCloud(roster, prev ? { prev } : undefined).catch(() => undefined);
+  startAutoUpload();
   changed();
-  window.dispatchEvent(new CustomEvent('account-conflict'));
+  if (activeChanged && (fresh || safeToReload())) location.reload();
 }
 
-export function accountConflict(): { account: CloudHero; device: { name: string; level: number; classId: string } } | null {
+/** For the "pick 4" screen: every hero involved, the ones currently kept first. */
+export function accountConflict(): { heroes: SlotHero[]; keep: number } | null {
   if (!conflict) return null;
-  return { account: conflict.cloud, device: { name: save.name, level: save.level, classId: save.classId } };
+  return { heroes: [...conflict.roster.slots.filter((h): h is SlotHero => !!h), ...conflict.extra], keep: MAX_HEROES };
 }
 
-/** Conflict answer: 'account' = play the account hero here, 'device' = link this device's hero (account hero kept as `prev`). */
-export async function resolveConflict(keep: 'account' | 'device'): Promise<string | null> {
-  if (!conflict) return null;
-  const c = conflict;
-  if (keep === 'account') { conflict = null; applyCloud(c.cloud); return null; }
+/** Keep the heroes at these indexes of accountConflict().heroes (max 4); the rest are backed up in the cloud (`prev`). */
+export async function resolveConflict(keepIdx: number[]): Promise<string | null> {
+  const c = accountConflict();
+  if (!c || !conflict) return null;
+  const keep = keepIdx.slice(0, MAX_HEROES).map(i => c.heroes[i]).filter(Boolean);
+  if (!keep.length) return 'Pick at least one hero.';
+  const dropped = c.heroes.filter(h => !keep.includes(h));
+  const slots: (SlotHero | null)[] = [null, null, null, null];
+  keep.forEach((h, i) => { slots[i] = h; });
+  const activeHero = conflict.roster.slots[conflict.roster.active];
+  const active = Math.max(0, keep.findIndex(h => activeHero && heroKey(h) === heroKey(activeHero)));
+  conflict = null;
   try {
-    persistSave();
-    await writeCloud(c.cloud.data);
-    conflict = null;
-    startAutoUpload();
-    changed();
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(dropped));
+    await applyMerged({ active, slots, deleted: getRoster().deleted }, true, dropped);
     return null;
   } catch (e) {
     return (e as Error).message;
   }
 }
 
-/** Cancel the choice: sign out, the device hero stays a guest. */
+/** Cancel the choice: sign out, the device heroes stay guests. */
 export async function cancelConflict(): Promise<void> {
   conflict = null;
   await signOutAccount();

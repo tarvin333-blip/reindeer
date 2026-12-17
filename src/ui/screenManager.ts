@@ -7,6 +7,7 @@ import { clearTutorialSpotlight } from './tutorialSpotlight';
 
 export type ScreenId =
   | 'titleScreen'
+  | 'heroSelectScreen'
   | 'charCreateScreen'
   | 'classSelectScreen'
   | 'lobbyScreen'

@@ -485,3 +485,15 @@ export function pickMatchmakingOpponents(list: PvpHeroProfile[], myId: string, m
   }
   return picks.sort((a, b) => a.rating - b.rating);
 }
+
+/**
+ * Remove a deleted hero's online avatar (PATCH 95). Needs the /pvp_profiles write rule to allow deletes
+ * (".write": true); with the older "newData.exists()" rule this fails quietly and the avatar ages out
+ * after 30 days (mergeAndSortHallOfFame). Also drops it from the local cache.
+ */
+export async function deleteMyOnlineAvatar(pvpId: string): Promise<void> {
+  const fb = getFirebaseConfig();
+  if (fb) {
+    try { await fetch(`${fb.dbUrl}/pvp_profiles/${encodeURIComponent(pvpId)}.json`, { method: 'DELETE' }); } catch { /* offline */ }
+  }
+}

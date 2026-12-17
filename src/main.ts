@@ -1,5 +1,7 @@
 import { initDesktopScale } from './ui/desktopScale';
 import { initAccount } from './online/account';
+import { classSelectBackToHeroes, heroSelectAct, heroSelectBack, openHeroSelect, renderHeroSelect } from './ui/heroSelect';
+import { AUTOPLAY_KEY } from './state/roster';
 import { accountAct, closeAccount, initAccountUi, openAccount } from './ui/accountUi';
 import { showPatchLabel } from './version';
 import { startUpdateCheck } from './updateCheck';
@@ -28,7 +30,7 @@ import { battle, phys } from './battle/physics';
 import { drawHero24 } from './graphics/heroRenderer';
 import { drawLodgeHeader, drawStageBg, renderCinematicTitle } from './graphics/panoramaIntro';
 import { updateAndDrawSplatter } from './graphics/splatterFx';
-import { loadSave, uiFlags } from './state/saveStore';
+import { loadSave, save, uiFlags } from './state/saveStore';
 import {
   ccGoBack,
   confirmClassAndEnterLobby,
@@ -154,6 +156,10 @@ Object.assign(window, {
   openAccount,
   closeAccount,
   accountAct,
+  openHeroSelect,
+  heroSelectBack,
+  heroSelectAct,
+  classSelectBackToHeroes,
   closeSettings,
   setSettingsTab,
   settingsAct,
@@ -247,6 +253,7 @@ Object.assign(window, {
 });
 
 registerScreenRenderer('titleScreen', renderTitleScreen);
+registerScreenRenderer('heroSelectScreen', renderHeroSelect);
 registerScreenRenderer('charCreateScreen', renderCharCreate);
 registerScreenRenderer('classSelectScreen', renderClassSelect);
 registerScreenRenderer('lobbyScreen', renderLobby);
@@ -331,6 +338,10 @@ function bootstrap(): void {
     },
     () => {
       showScreen('titleScreen');
+      // Switched hero in Hero Select (PATCH 95): the page reloaded with the new save, go straight to the village
+      let autoplay = false;
+      try { autoplay = sessionStorage.getItem(AUTOPLAY_KEY) === '1'; sessionStorage.removeItem(AUTOPLAY_KEY); } catch { /* ignore */ }
+      if (autoplay && save.hasSave) { completeIntro(); continueGame(); return; }
       startPrelude();
       openAgeGateIfNeeded();
     }

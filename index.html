@@ -29,16 +29,12 @@
       </div>
 
       <div id="titleMenuPanel" class="px-panel title-menu-wrap" onclick="event.stopPropagation()">
-        <button id="btnContinue" class="px-btn btn-sage" style="display:none; flex-direction:column; gap:3px; padding:9px;" onclick="continueGame()">
+        <button id="btnContinue" class="px-btn btn-sage" style="display:inline-flex; flex-direction:column; gap:3px; padding:9px;" onclick="openHeroSelect()">
           <span style="display:flex; align-items:center; gap:6px; font-size:17.6px;">
             <canvas class="px ic-12-1x" data-icon="play" width="12" height="12"></canvas>
-            <span>CONTINUE</span>
+            <span>PLAY</span>
           </span>
           <span id="continueSub" style="font-size:13.7px;"></span>
-        </button>
-        <button class="px-btn btn-gold" style="font-size:17.6px; padding:9px;" onclick="startNewGameFlow()">
-          <canvas class="px ic-12-1x" data-icon="sparkles" width="12" height="12"></canvas>
-          <span>NEW GAME</span>
         </button>
         <button class="px-btn btn-frost" style="font-size:14.3px; padding:7px 8px;" onclick="openSettings()">⚙️ SETTINGS &amp; MANUAL</button>
         <button id="titleAccount" class="title-account" style="display:none;" onclick="openAccount()"></button>
@@ -96,11 +92,23 @@
       </div>
     </section>
 
+    <!-- HERO SELECT (PATCH 95): up to 4 heroes per player / account, src/ui/heroSelect.ts -->
+    <section id="heroSelectScreen" class="screen">
+      <div class="px-panel top-header">
+        <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="heroSelectBack()">◀ TITLE</button>
+        <span style="font-size:16px; font-weight:700; color:var(--berry-d);">YOUR HEROES</span>
+        <span id="hsCount" style="font-size:15px; font-weight:700;">0/4</span>
+      </div>
+      <div id="hsGrid" class="hs-grid"></div>
+      <div id="hsAccount" class="hs-account"></div>
+    </section>
+
     <!-- ============================================================
          SCREEN 3: CLASS SELECTION (REINDEER 4 FIXED-GENDER CLASSES)
          ============================================================ -->
     <section id="classSelectScreen" class="screen">
       <div class="px-panel top-header">
+        <button id="csBackBtn" class="px-btn" style="font-size:13px; padding:3px 7px; display:none;" onclick="classSelectBackToHeroes()">◀ HEROES</button>
         <span class="px-font" style="font-size:9px;">CHOOSE CLASS</span>
         <div style="display:flex; align-items:center; gap:6px;">
           <span style="font-size:14.3px; font-weight:700; color:var(--berry-d);">CHOOSE YOUR REINDEER CLASS</span>
