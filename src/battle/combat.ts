@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -826,8 +826,22 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   if (!battle.active) return;
   const val = activeValue(d, lv);
   const bWrap = document.getElementById('bBossWrap');
-  heroCast();
-  spawnCombatVfx('hero', 'staff_crystal', 740);
+  // Shield Slam: the hero charges shield-first (bash frame + lunge) instead of the casting pose;
+  // the sonic boom flies ahead and bursts on the enemy at SHIELD_SLAM_HIT of the 1.1 s effect.
+  const pWrap = document.getElementById('bPlayerWrap');
+  const slam = d.vfx === 'skill_shieldslam';
+  if (slam && pWrap && !battle.swing && pWrap.className === 'fighter-slot') {
+    pWrap.className = 'fighter-slot strike-p-heavy';
+    battle.swing = true;
+    window.setTimeout(() => {
+      battle.swing = false;
+      if (pWrap.className === 'fighter-slot strike-p-heavy') pWrap.className = 'fighter-slot return-p';
+    }, 380);
+  } else if (!slam) {
+    heroCast();
+    spawnCombatVfx('hero', 'staff_crystal', 740);
+  }
+  const hitDelay = slam ? Math.round(1100 * SHIELD_SLAM_HIT) : 0;
   spawnFloat(`${d.name}!`, false, 'dmg-magic');
   const mom = passiveValue('momentum');
   if (mom > 0) {
@@ -841,13 +855,15 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'chill': {
       const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 8 * lv);
       if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
-      SFX.boom();
-      triggerAppShake(d.effect === 'heavy');
-      if (bWrap) {
-        bWrap.className = 'fighter-slot recoil-heavy';
-        window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
-      }
-      window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), 260);
+      window.setTimeout(() => {
+        SFX.boom();
+        triggerAppShake(d.effect === 'heavy');
+        if (bWrap) {
+          bWrap.className = 'fighter-slot recoil-heavy';
+          window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
+        }
+      }, hitDelay);
+      window.setTimeout(() => spawnFloat(`-${dmg}`, true, 'dmg-heavy'), Math.max(260, hitDelay));
       if (d.effect === 'chill') battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 * lng);
       break;
     }

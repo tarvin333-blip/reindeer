@@ -24,6 +24,7 @@ export type CombatVfxType =
   | 'vanguard_skill'
   | 'skill_slash'
   | 'skill_flurry'
+  | 'skill_shieldslam'
   | 'skill_wind'
   | 'skill_adrenaline'
   | 'skill_ice'
@@ -193,6 +194,39 @@ function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number)
   return true;
 }
 import { bodyBox, rectOf, type BodyBox } from './bodyAnchor';
+// Shield Slam (user art, 6 x 32px): wind ring forms at the shield, sonic-boom ring, widest ring parting
+// the air (these fly from the hero's shield to the enemy), star burst on impact, fading shards, last sparkles.
+const slamImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/shield_slam.png`);
+export const SHIELD_SLAM_HIT = 0.3;
+function shieldSlam(cx: CanvasRenderingContext2D, p: number): boolean {
+  if (!slamImg.complete || !slamImg.naturalWidth) return false;
+  const hb = bodyBox('bPlayerCanvas', cx.canvas);
+  const bb = bodyBox('bBossCanvas', cx.canvas);
+  const k = (b: BodyBox | null): number => b ? Math.max(1, Math.round((Math.max(b.w, b.h) * 0.85) / 26)) : 2;
+  const draw = (f: number, x: number, y: number, scale: number, a = 1): void => {
+    const s = 32 * scale;
+    cx.save();
+    cx.globalAlpha *= Math.max(0, Math.min(1, a));
+    cx.drawImage(slamImg, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+    cx.restore();
+  };
+  const sx = hb ? hb.cx + hb.w * 0.45 : HERO_X + 20, sy = hb ? hb.cy : CENTER_Y; // the shield front
+  const ex = bb ? bb.cx : BOSS_X, ey = bb ? bb.cy : CENTER_Y;
+  const nx = bb ? bb.cx - bb.w * 0.45 : BOSS_X - 20;                          // enemy's near edge
+  if (p < SHIELD_SLAM_HIT) {   // rings grow while the boom rushes forward (ease-in = accelerates)
+    const t = p / SHIELD_SLAM_HIT;
+    const f = t < 0.3 ? 0 : t < 0.62 ? 1 : 2;
+    const e = t * t;
+    draw(f, sx + (nx - sx) * e, sy + (ey - sy) * e, k(hb));
+  } else {                     // burst on the body, then shards fade, then the last sparkles blink out
+    const t = (p - SHIELD_SLAM_HIT) / (1 - SHIELD_SLAM_HIT);
+    const f = t < 0.32 ? 3 : t < 0.66 ? 4 : 5;
+    if (f === 5 && Math.floor(t * 24) % 2 === 0) return true;
+    draw(f, ex, ey, k(bb), f === 5 ? 1 - (t - 0.66) / 0.34 : 1);
+  }
+  return true;
+}
+
 import { ultLevel } from '../data/skills';
 
 // Ice ball (user art, 4 x 32px: swirl charge, ball, flying ball with trail, shatter).
@@ -391,6 +425,9 @@ function tickVfx(now: number): void {
       case 'skill_holy':
         pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
         healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.25) / 0.75, '#f2cf72', 5);
+        break;
+      case 'skill_shieldslam':
+        if (!shieldSlam(cx, clampedP)) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
         break;
       case 'skill_quake':
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);

@@ -24,6 +24,9 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'smash': case 'skill_quake':
       at(dur * 0.25, () => { const a = T(); burst(a.x, a.ground - 2, { count: 26, speed: 120, pal: type === 'smash' ? PAL.fire : PAL.gold, angle: -Math.PI / 2, spread: 2.4, ground: a.ground, life: 0.9, big: 0.5 }); });
       break;
+    case 'skill_shieldslam': // white shards blown away from the hero on the star burst
+      at(dur * 0.3, () => { const a = T(); burst(a.x, a.y, { count: 22, speed: 130, pal: PAL.ice, angle: 0, spread: 2.0, ground: a.ground, life: 0.8, big: 0.4 }); });
+      break;
     case 'ice_bolt': { // charge motes into the staff tip, trail behind the ball, burst on impact
       const h = anchorOf('hero');
       gather(h.x + h.w * 0.5 + 6, h.ground - h.h * 0.54, { count: 14, radius: 22, ms: dur * 0.34, pal: PAL.ice });
