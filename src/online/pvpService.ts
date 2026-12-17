@@ -215,7 +215,7 @@ function loadLocalProfiles(): PvpHeroProfile[] {
   } catch {
     // ignore
   }
-  return SEED_RIVALS.map(b => ({ ...b, equipped: { ...b.equipped }, stats: { ...b.stats } }));
+  return [];
 }
 
 function persistLocalProfiles(list: PvpHeroProfile[]): void {
@@ -234,13 +234,13 @@ function isStaleProfile(p: PvpHeroProfile): boolean {
 
 function mergeAndSortHallOfFame(remoteOrLocal: PvpHeroProfile[], me: PvpHeroProfile): PvpHeroProfile[] {
   const map = new Map<string, PvpHeroProfile>();
-  // Keep seed rivals as baseline so low/high brackets always have opponents
-  for (const bot of SEED_RIVALS) map.set(bot.id, bot);
+  // PATCH 78 (user): no mock-up AI rivals any more — only real players' heroes are listed.
   const friends = new Set(save.friends || []);
   for (const p of remoteOrLocal) {
     if (!p || !p.id || !p.name) continue;
+    if (p.isBot || p.id.startsWith('BOT-')) continue;
     // PATCH 68: avatars whose owner has not played for 30+ days are hidden (village, Hall of Fame,
-    // matchmaking). Bots and friends always stay. The data stays in Firebase; it comes back once they play.
+    // matchmaking). Friends always stay. The data stays in Firebase; it comes back once they play.
     if (!p.isBot && !friends.has(p.id) && isStaleProfile(p)) continue;
     map.set(p.id, p);
   }

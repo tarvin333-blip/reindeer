@@ -1,6 +1,6 @@
 # TODO — งานค้างของเกม Reindeer (อัปเดตทุกครั้งที่ทำเสร็จ/มีงานใหม่)
 
-สถานะล่าสุด: PATCH 77 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
+สถานะล่าสุด: PATCH 78 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
 
 ## 🔴 รอผู้ใช้ (ต้องได้ข้อมูล/ภาพก่อน)
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน
@@ -24,6 +24,7 @@
 - [ ] เห็นผู้เล่นอื่นเดินในแมพป่า (realtime presence)
 
 ## ✅ เสร็จล่าสุด
+- PATCH 78 เอาตัวละครบอต (RIVAL AI) ออกจาก Hall of Fame / Matchmaking เหลือแต่ผู้เล่นจริง
 - PATCH 77 Cleric ชุดใหม่ (หัวโตแบบ chibi เข้ากับ Ice Mage / Striker) ทั้งฉากต่อสู้และเดินในแมพ
 - PATCH 76 เก็บสี sprite Vanguard / Cleric (ลดสีจาก JPG, เส้นขอบสีเดียว) ระหว่างรอภาพใหม่
 - PATCH 75 ดวลสด: ปุ่ม 🎲 RANDOM MATCH จับคู่กับใครก็ได้ที่กำลังหาอยู่ (ไม่ต้องใช้โค้ด) + คู่มือ Settings อัปเดต

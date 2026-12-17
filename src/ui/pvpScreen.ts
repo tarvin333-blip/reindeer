@@ -250,6 +250,7 @@ export function renderPvpScreen(): void {
         <b>⚔️ Online PvP (Fair Deck AI):</b> Rivals use the <b>real skills of the 5 units in their owner\'s deck</b> to simulate blast combos + send nuisance blocks to your board! Win to earn <b>ELO + coins + gems</b>
       </div>
       <div style="display:flex; flex-direction:column; gap:8px;">
+        ${picks.length ? '' : '<div class="px-inset" style="padding:10px; font-size:14px; text-align:center; line-height:1.5;">No other heroes online yet.<br>Invite a friend, or try 🔴 LIVE DUEL > 🎲 RANDOM MATCH.</div>'}
         ${picks
           .map((p, idx) => {
             const cls = CLASSES[p.classId] || CLASSES.striker;
