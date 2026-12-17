@@ -201,7 +201,8 @@ import { bodyBox, rectOf, type BodyBox } from './bodyAnchor';
 const slamImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/shield_slam.png`);
 export const SHIELD_SLAM_HIT = 0.3;
 const SHIELD_PX: [number, number] = [20, 23.5]; // shield centre in the Vanguard bash frame (32px sprite)
-const SLAM_C: [number, number] = [14.5, 15];      // ring centre inside a slam frame
+const SLAM_C: [number, number] = [14.5, 15];
+let slamBreak: [number, number] | null = null;   // where the hero tore through the ring      // ring centre inside a slam frame
 function shieldSlam(cx: CanvasRenderingContext2D, p: number): boolean {
   if (!slamImg.complete || !slamImg.naturalWidth) return false;
   const cv = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
@@ -222,16 +223,18 @@ function shieldSlam(cx: CanvasRenderingContext2D, p: number): boolean {
     cx.drawImage(slamImg, f * 32, 0, 32, 32, Math.round(x - SLAM_C[0] * scale), Math.round(y - SLAM_C[1] * scale), 32 * scale, 32 * scale);
     cx.restore();
   };
-  if (p < 0.13) draw(0, shX, shY);                 // wind gathers around the shield
-  else if (p < 0.21) draw(1, shX, shY);            // sonic boom on the shield at full lunge
-  else if (p < SHIELD_SLAM_HIT) {                  // widest ring leaves the shield, ease-in to the enemy
-    const t = (p - 0.21) / (SHIELD_SLAM_HIT - 0.21), e = t * t;
-    draw(2, shX + (nx - shX) * e, shY + (ey - shY) * e);
-  } else {
+  if (p < 0.07) { draw(0, shX, shY); slamBreak = null; }  // wind gathers around the shield
+  else if (p < 0.13) { draw(1, shX, shY); slamBreak = [shX, shY]; } // sonic boom about to tear
+  if (p >= 0.13 && p < 0.5) {                      // the hero has broken through: the widest ring stays
+    const [bx, by] = slamBreak || [shX, shY];      // where the barrier tore and fades behind the charge
+    const k = (p - 0.13) / 0.37;
+    if (!(k > 0.6 && Math.floor(k * 30) % 2 === 0)) draw(2, bx + 4 * scale, by, 1 - Math.max(0, k - 0.4) / 0.6);
+  }
+  if (p >= SHIELD_SLAM_HIT) {                      // the shield hits: burst at the contact point
     const t = (p - SHIELD_SLAM_HIT) / (1 - SHIELD_SLAM_HIT);
     const f = t < 0.32 ? 3 : t < 0.66 ? 4 : 5;
     if (f === 5 && Math.floor(t * 24) % 2 === 0) return true;
-    draw(f, ex, ey, f === 5 ? 1 - (t - 0.66) / 0.34 : 1);
+    draw(f, (ex + nx) / 2, ey, f === 5 ? 1 - (t - 0.66) / 0.34 : 1);
   }
   return true;
 }

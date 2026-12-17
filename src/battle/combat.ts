@@ -822,21 +822,50 @@ function ironCounter(): void {
   }, 360);
 }
 
+/** Shield Slam charge (sonic boom): wind ring forms on the shield (0-140 ms), the hero breaks THROUGH it
+ *  and dashes all the way to the enemy (ease-in, whole 4px steps, afterimages) landing on the hit at
+ *  SHIELD_SLAM_HIT, holds, then eases back. The burst ring stays where the barrier was broken (combatVfx). */
+function shieldCharge(pWrap: HTMLElement): void {
+  const boss = document.getElementById('bBossCanvas');
+  const hero = document.getElementById('bPlayerCanvas');
+  if (!boss || !hero) return;
+  const hr = hero.getBoundingClientRect(), br = boss.getBoundingClientRect();
+  const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
+  const dist = Math.max(0, (br.left + br.width * 0.12 - (hr.left + hr.width * 0.7)) / zoom);
+  const t0 = performance.now(), FORM = 140, HIT = Math.round(1100 * SHIELD_SLAM_HIT), HOLD = 150, BACK = 280;
+  battle.swing = true;
+  pWrap.style.animation = 'none';
+  let trail = false;
+  const step = (now: number): void => {
+    const t = now - t0;
+    let x = 0;
+    if (t < FORM) x = -8 * (t / FORM);                                      // anticipation: lean back
+    else if (t < HIT) { const k = (t - FORM) / (HIT - FORM); x = -8 + (dist + 8) * k * k; // ease-in charge
+      if (!trail) { trail = true; spawnAfterimages('bPlayerCanvas', 3, 40); } }
+    else if (t < HIT + HOLD) x = dist;
+    else if (t < HIT + HOLD + BACK) { const k = (t - HIT - HOLD) / BACK; x = dist * (1 - (1 - (1 - k) * (1 - k))); battle.swing = false; }
+    else {
+      battle.swing = false;
+      pWrap.style.transform = '';
+      pWrap.style.animation = '';
+      return;
+    }
+    pWrap.style.transform = `translateX(${Math.round(x / 4) * 4}px)`;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   if (!battle.active) return;
   const val = activeValue(d, lv);
   const bWrap = document.getElementById('bBossWrap');
-  // Shield Slam: the hero charges shield-first (bash frame + lunge) instead of the casting pose;
-  // the sonic boom flies ahead and bursts on the enemy at SHIELD_SLAM_HIT of the 1.1 s effect.
+  // Shield Slam: the hero breaks through the sonic-boom ring and charges into the enemy (shieldCharge)
+  // instead of the casting pose; the hit lands at SHIELD_SLAM_HIT of the 1.1 s effect.
   const pWrap = document.getElementById('bPlayerWrap');
   const slam = d.vfx === 'skill_shieldslam';
   if (slam && pWrap && !battle.swing && pWrap.className === 'fighter-slot') {
-    pWrap.className = 'fighter-slot strike-p-heavy';
-    battle.swing = true;
-    window.setTimeout(() => {
-      battle.swing = false;
-      if (pWrap.className === 'fighter-slot strike-p-heavy') pWrap.className = 'fighter-slot return-p';
-    }, 380);
+    shieldCharge(pWrap);
   } else if (!slam) {
     heroCast();
     spawnCombatVfx('hero', 'staff_crystal', 740);
