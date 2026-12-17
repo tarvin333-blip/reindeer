@@ -110,7 +110,12 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
   let tier = tiers[0];
   for (const r of tiers) { roll -= w[r]; if (roll <= 0) { tier = r; break; } }
   const pool = pools[tier];
-  const it = pool[Math.floor(Math.random() * pool.length)];
+  // Set weapons come in one variant per class: each variant counts 1/6 so a set weapon is as
+  // likely as any other piece. Drops are never filtered by the player's class (market / selling).
+  const wOf = (x: ItemDef) => (x.classes ? 1 / 6 : 1);
+  let pr = Math.random() * pool.reduce((a, x) => a + wOf(x), 0);
+  let it = pool[pool.length - 1];
+  for (const x of pool) { pr -= wOf(x); if (pr <= 0) { it = x; break; } }
   if (save.inventory.includes(it.id)) {
     // Already owned: it is broken down into Enhance Stones for that item instead.
     const stones = [2, 5, 12, 30][RARITY_ORDER[tier]];

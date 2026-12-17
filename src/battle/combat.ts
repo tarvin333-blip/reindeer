@@ -3,6 +3,8 @@ import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, BR_MS, BR_HIT, WARM_MS, WARM_HIT, warmMilkSplash, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '../data/gearSets';
+import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -193,6 +195,7 @@ export async function runPlayerAction(): Promise<void> {
   const liveCritChance = Math.min(92, battle.playerCrit + (save.classId === 'scythe' && (battle.bossChillTimer > 0 || battle.bossFrozen) ? 15 : 0) + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
 
   let anyCrit = false;
+  const sureCrit = baseTotal > 0 && takeSureCrit();
   let triggeredEnrageThisTurn = false;
   let rem = baseTotal;
   for (let h = 1; h <= hits; h++) {
@@ -200,7 +203,7 @@ export async function runPlayerAction(): Promise<void> {
     const rawHit = isFinisher ? rem : Math.max(1, Math.round((baseTotal * 0.52) / (hits - 1)));
     rem -= rawHit;
 
-    const isCrit = Math.random() * 100 < (isFinisher ? liveCritChance + 10 : liveCritChance);
+    const isCrit = (sureCrit && isFinisher) || Math.random() * 100 < (isFinisher ? liveCritChance + 10 : liveCritChance);
     if (isCrit) anyCrit = true;
     const isHeavy = isCrit || (isFinisher && hits >= 2);
     const critApplied = isCrit ? Math.round(rawHit * battle.playerCritMult) : rawHit;
@@ -773,7 +776,8 @@ export async function useClassSkill(): Promise<void> {
 /** Damage from an auto skill: hits shield first, never kills outright and never skips the 30% Last-Stand gate. */
 /** Ice Mage ULT LV.3: a frozen boss takes +25% damage from everything. */
 function frozenVuln(): number {
-  return save.classId === 'frost' && ultLevel('frost') >= 3 && battle.bossFreezeTimer > 0 ? 1.25 : 1;
+  const queen = (battle.bossChillTimer > 0 || battle.bossFrozen) && hasSetP2('frozenVuln') ? 1.2 : 1;
+  return (save.classId === 'frost' && ultLevel('frost') >= 3 && battle.bossFreezeTimer > 0 ? 1.25 : 1) * queen;
 }
 
 function applyAutoSkillDamage(raw: number): number {
@@ -1135,7 +1139,166 @@ export function onBlocksBroken(group: string, count: number): void {
       void fireAutoSkill(d, lv);
     }
   }
+  onGearBlocksBroken(group as GearColor, count);
   notifyHudUpdate();
+}
+
+// ───────── Gear colour bonuses + gear sets (PATCH 109) ─────────
+
+/** Rare+ gear of the broken colour adds its bonus; a full set fires its skill on a 6+ clear. */
+function onGearBlocksBroken(color: GearColor, count: number): void {
+  if (count <= 0) return;
+  const v = gearColorBonus(color);
+  if (v > 0) {
+    if (color === 'crimson') {
+      battle.atkCharge += count * v / 100;
+      battle.playerAtb = Math.min(100, (battle.atkCharge / CLASSES[save.classId].atkNeed) * 100);
+    } else if (color === 'frost') {
+      if (count >= 3 && Math.random() * 100 < v) {
+        battle.bossChillTimer = Math.max(battle.bossChillTimer, 2);
+        spawnFloat('❄ CHILL', true, 'dmg-magic');
+      }
+    } else if (color === 'emerald') {
+      gearHeal(battle.playerMaxHp * count * v / 100, false);
+    } else if (color === 'gold') {
+      const sh = Math.round(battle.playerMaxHp * count * v / 100);
+      if (sh > 0) {
+        battle.playerShield += sh;
+        spawnFloat(`🛡 +${sh}`, false, 'dmg-shield');
+      }
+    }
+  }
+  if (color === 'crimson' && count >= 4 && hasSetP2('redCrit') && !setState.sureCrit) {
+    setState.sureCrit = true;
+    spawnFloat('NEXT: CRIT', false, 'dmg-crit skill-name');
+  }
+  if (count < SET_MIN_CLEAR) return;
+  const now = performance.now() / 1000;
+  for (const set of fullSets()) {
+    if (set.color !== color || (setState.cd[set.id] || 0) > now) continue;
+    setState.cd[set.id] = now + SET_COOLDOWN;
+    fireSetSkill(set);
+  }
+}
+
+function gearHeal(amount: number, big: boolean): number {
+  const heal = Math.min(battle.playerMaxHp - battle.playerHp, Math.round(amount));
+  if (heal <= 0) return 0;
+  battle.playerHp += heal;
+  battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
+  spawnFloat(`♥ +${heal}`, false, 'dmg-heal');
+  if (big) { SFX.heal(); spawnCombatVfx('hero', 'heal', 800); }
+  zealSmite(heal);
+  return heal;
+}
+
+function setFreeze(sec: number): void {
+  if (battle.liveDuel) { battle.bossChillTimer = Math.max(battle.bossChillTimer, sec); return; }
+  battle.bossFrozen = true;
+  battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, sec);
+  battle.bossChillTimer = Math.max(battle.bossChillTimer, sec + 2);
+}
+
+function setHit(raw: number, vfx: CombatVfxType, delay = 0): void {
+  window.setTimeout(() => {
+    if (!battle.active) return;
+    const dmg = applyAutoSkillDamage(raw);
+    spawnCombatVfx('boss', vfx, 700);
+    SFX.boom();
+    triggerAppShake(true);
+    const bWrap = document.getElementById('bBossWrap');
+    if (bWrap) {
+      bWrap.className = 'fighter-slot recoil-heavy';
+      window.setTimeout(() => { if (bWrap.classList.contains('recoil-heavy')) bWrap.className = 'fighter-slot'; }, 420);
+    }
+    spawnFloat(`-${dmg}`, true, 'dmg-heavy');
+    notifyHudUpdate();
+  }, delay);
+}
+
+/** Full-set skill (3 pieces). Uses existing effects until the user's set VFX art arrives. */
+function fireSetSkill(set: GearSetDef): void {
+  heroCast();
+  spawnCombatVfx('hero', 'staff_crystal', 740);
+  spawnFloat(`★ ${set.p3.name}`, false, 'dmg-magic skill-name');
+  const atk = battle.playerAtk, mag = battle.playerMag, max = battle.playerMaxHp;
+  switch (set.p3.kind) {
+    case 'cookieWall': {
+      const sh = Math.round(max * 0.2);
+      battle.playerShield += sh;
+      spawnCombatVfx('hero', 'shield', 800);
+      SFX.shield();
+      window.setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 200);
+      break;
+    }
+    case 'hollyBloom': {
+      gearHeal(max * 0.15, true);
+      for (let r = 0; r < ROWS; r++) {
+        for (let col = 0; col < COLS; col++) {
+          const cell = phys.grid[r][col];
+          if (cell?.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice')) phys.grid[r][col] = null;
+          else if (cell?.kind === 'unit' && cell.cursed) cell.cursed = false;
+        }
+      }
+      applyGravity();
+      break;
+    }
+    case 'avalanche':
+      setHit(atk * 1.5, 'skill_ice', 250);
+      window.setTimeout(() => { if (battle.active) { setFreeze(2.5); notifyHudUpdate(); } }, 300);
+      break;
+    case 'queensPrison':
+      setHit(mag * 2, 'skill_ice', 250);
+      window.setTimeout(() => { if (battle.active) { setFreeze(4); notifyHudUpdate(); } }, 300);
+      break;
+    case 'cannonVolley':
+      for (let i = 0; i < 3; i++) setHit(atk * 0.7, 'smash', 200 + i * 260);
+      break;
+    case 'wishingStar':
+      gearHeal(max * 0.1, true);
+      battle.skillGauge = Math.min(100, battle.skillGauge + 20);
+      window.setTimeout(() => spawnFloat('ULT +20%', false, 'dmg-magic'), 240);
+      break;
+    case 'bloodFeast': {
+      const cost = Math.min(battle.playerHp - 1, Math.round(battle.playerHp * 0.08));
+      if (cost > 0) {
+        battle.playerHp -= cost;
+        spawnFloat(`-${cost}`, false, 'dmg-boss');
+      }
+      setHit(atk * 3, 'smash', 280);
+      break;
+    }
+  }
+  notifyHudUpdate();
+}
+
+/** Called every battle frame: Holly regen + Snow King longer chill. */
+export function tickGearSets(dt: number): void {
+  if (!battle.active) return;
+  if (hasSetP2('greenRegen')) {
+    setState.regenT += dt;
+    if (setState.regenT >= 3) {
+      setState.regenT -= 3;
+      const heal = Math.min(battle.playerMaxHp - battle.playerHp, Math.round(battle.playerMaxHp * 0.01));
+      if (heal > 0) { battle.playerHp += heal; notifyHudUpdate(); }
+    }
+  }
+  const c = battle.bossChillTimer;
+  if (c > setState.lastChill + 0.05 && hasSetP2('chillLonger')) battle.bossChillTimer = c + (c - setState.lastChill) * 0.5;
+  setState.lastChill = battle.bossChillTimer;
+}
+
+/** Battle start: reset set cooldowns, Gingerbread Guard opening shield. */
+export function gearSetBattleStart(): void {
+  resetSetState();
+  if (hasSetP2('startShield')) battle.playerShield += Math.round(battle.playerMaxHp * 0.1);
+}
+
+/** Marshal Nutcracker 2 pieces: a red clear of 4+ makes the next strike a sure crit. */
+function takeSureCrit(): boolean {
+  if (!setState.sureCrit) return false;
+  setState.sureCrit = false;
+  return true;
 }
 
 /**

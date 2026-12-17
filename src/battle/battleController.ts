@@ -37,7 +37,9 @@ import {
   runBossAction,
   onBlocksBroken,
   runPlayerAction,
-  tickFrostbite
+  tickFrostbite,
+  tickGearSets,
+  gearSetBattleStart
 } from './combat';
 import {
   battle,
@@ -864,6 +866,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
   battle.playerShield = 0;
+  gearSetBattleStart();
   const hpRatioStart = battle.playerHp / Math.max(1, battle.playerMaxHp);
   battle.playerStage = hpRatioStart <= 0.25 ? 3 : hpRatioStart <= 0.55 ? 2 : hpRatioStart <= 0.8 ? 1 : 0;
 
@@ -1603,6 +1606,7 @@ export function tickBattle(dt: number): void {
       void pMult; // player strikes are charged by breaking blocks now, not by time
 
       tickFrostbite(dt);
+      tickGearSets(dt);
       if (battle.bossFreezeTimer > 0) {
         battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);
         battle.bossFrozen = battle.bossFreezeTimer > 0;

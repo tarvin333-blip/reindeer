@@ -67,6 +67,15 @@ const MANUAL: { title: string; lines: string[] }[] = [
     ]
   },
   {
+    title: '🛡 Gear colours & sets',
+    lines: [
+      'Every piece has a block colour (RED / BLUE / GREEN / GOLD, shown on the item card). RARE and better pieces add a colour bonus whenever blocks of that colour break: RED charges your strike faster, BLUE can CHILL the enemy, GREEN heals a little per block, GOLD adds a small shield per block. Epic and Legendary give more.',
+      'SETS: head + body + weapon of the same set. 2 pieces = a set passive. All 3 = a SET SKILL that fires when you break 6 or more blocks of the set colour in ONE clear (15 s cooldown).',
+      'Sets: Gingerbread Guard and Holly Warden (zone 1), Snow King (zone 2), Marshal Nutcracker (zone 3), Star Festival and Frozen Queen (zone 4), Krampus\' Pact (zone 5, cursed: less HP, more damage).',
+      'Set weapons only work for their class, but they drop for every class. Keep spares to sell later.'
+    ]
+  },
+  {
     title: '❤️ HP',
     lines: [
       'Max HP: hero level, Cabin level, gear with HP, meal buff (+12% for one fight).',

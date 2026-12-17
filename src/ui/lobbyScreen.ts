@@ -12,6 +12,8 @@ import {
 } from '../data/campFacilities';
 import { ITEMS, MAX_PLUS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, plusMult, type EquipSlot } from '../data/itemsAndStages';
 import { enhanceCost, enhanceRate, FORGE_MATS, gearPlus, maxPlusForForge, PITY_STEP, salvageItem, salvageValue, tryEnhance } from '../data/gear';
+import { GEAR_COLOR_HEX, GEAR_COLOR_NAME, GEAR_SETS, SET_COOLDOWN, SET_MIN_CLEAR, colorBonusText, colorOfItem } from '../data/gearSets';
+import { canEquipItem, setCounts } from '../battle/gearSetFx';
 import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { LOOT_BY_ID } from '../data/exploreData';
 import { BAG_STACK } from './bagModal';
@@ -1070,8 +1072,11 @@ function renderCabinContent(container: HTMLElement): void {
       const it = ITEMS[uiFlags.selectedInvId];
       const isEq = save.equipped[it.slot] === uiFlags.selectedInvId;
       const r = itemRarity(it.id);
-      invInfoHtml = `<div style="min-width:0;"><b>${gearName(it.id)}</b> <span style="font-size:11px; color:${RARITY_COLOR[r]};">${r.toUpperCase()}</span> (${shortSlot[it.slot]})<br/>${statLine(it.id, gearPlus(it.id))}</div>` +
-        (isEq ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">EQUIPPED</span>` : `<button class="px-btn btn-sage" style="font-size:10px; padding:5px 8px; flex-shrink:0;" onclick="equipItem('${it.id}')">EQUIP</button>`);
+      const usable = canEquipItem(it);
+      invInfoHtml = `<div style="min-width:0;"><b>${gearName(it.id)}</b> <span style="font-size:11px; color:${RARITY_COLOR[r]};">${r.toUpperCase()}</span> (${shortSlot[it.slot]})<br/>${statLine(it.id, gearPlus(it.id))}${gearExtraHtml(it.id)}</div>` +
+        (isEq ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">EQUIPPED</span>`
+          : usable ? `<button class="px-btn btn-sage" style="font-size:10px; padding:5px 8px; flex-shrink:0;" onclick="equipItem('${it.id}')">EQUIP</button>`
+          : `<span class="px-font" style="font-size:7px; color:var(--berry-d); flex-shrink:0; text-align:center;">${(it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join('/').toUpperCase()}<br/>ONLY</span>`);
     }
 
     container.innerHTML = subTabsHtml + `
@@ -1117,6 +1122,7 @@ function renderCabinContent(container: HTMLElement): void {
             </div>`;
           }).join('')}
         </div>
+        ${activeSetsHtml()}
       </div>
 
       <div style="margin-top:6px;">
@@ -1780,6 +1786,10 @@ export function selectInv(id: string): void {
 export function equipItem(id: string): void {
   const it = ITEMS[id];
   if (!it) return;
+  if (!canEquipItem(it)) {
+    showToast(`Only ${(it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join(' / ')} can use this. Sell it or keep it for the market!`);
+    return;
+  }
   uiFlags.selectedInvId = id;
   save.equipped[it.slot] = id;
   SFX.craft();
@@ -1863,6 +1873,34 @@ export function craftItem(id: string): void {
   persistSave();
   renderLobby();
   showToast(`Crafted and equipped ${it.name}!`);
+}
+
+/** Block colour chip, colour bonus and set bonuses for the item card (PATCH 109). */
+function gearExtraHtml(id: string): string {
+  const it = ITEMS[id];
+  if (!it) return '';
+  const c = colorOfItem(it);
+  const chip = `<span style="display:inline-block; padding:0 4px; margin-right:4px; color:#fff; background:${GEAR_COLOR_HEX[c]}; font-size:11px;">${GEAR_COLOR_NAME[c]}</span>`;
+  const bonus = colorBonusText(it);
+  let html = `<div style="font-size:12px; line-height:1.35; margin-top:2px;">${chip}${bonus ? bonus : '<span style="color:var(--ink-muted);">Rare+ gear gets a colour bonus</span>'}</div>`;
+  const set = it.set ? GEAR_SETS[it.set] : null;
+  if (set) {
+    const n = setCounts()[set.id] || 0;
+    const on = (k: number) => (n >= k ? 'color:var(--sage-d); font-weight:700;' : 'color:var(--ink-muted);');
+    html += `<div style="font-size:12px; line-height:1.35; margin-top:2px;"><b style="color:${GEAR_COLOR_HEX[set.color]};">${set.cursed ? '☠ ' : ''}${set.name.toUpperCase()} ${n}/3</b>
+      <div style="${on(2)}">2: ${set.p2.text}</div>
+      <div style="${on(3)}">3: ★ ${set.p3.name}: break ${SET_MIN_CLEAR}+ ${GEAR_COLOR_NAME[set.color]} blocks at once → ${set.p3.text} (${SET_COOLDOWN}s)</div></div>`;
+  }
+  return html;
+}
+
+function activeSetsHtml(): string {
+  const counts = setCounts();
+  const rows = Object.entries(counts).filter(([, n]) => n >= 2).map(([sid, n]) => {
+    const s = GEAR_SETS[sid];
+    return `<div><b style="color:${GEAR_COLOR_HEX[s.color]};">${s.name} ${n}/3</b> — ${n >= 3 ? `★ ${s.p3.name} ready` : s.p2.text}</div>`;
+  });
+  return rows.length ? `<div class="px-inset" style="margin-top:4px; padding:4px 8px; font-size:12.5px; line-height:1.4;">${rows.join('')}</div>` : '';
 }
 
 export { walkToFacility };

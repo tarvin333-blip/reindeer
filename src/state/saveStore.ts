@@ -343,6 +343,14 @@ export function getPlayerStats(): PlayerStats {
     }
   });
 
+  // Krampus' Pact set (2+ pieces, cursed): max HP -25%, ATK / MAG +30%
+  const pact = (['head', 'outfit', 'weapon'] as const).filter(sl => ITEMS[save.equipped[sl]]?.set === 'krampus').length;
+  if (pact >= 2) {
+    maxHp = Math.round(maxHp * 0.75);
+    atk = Math.round(atk * 1.3);
+    mag = Math.round(mag * 1.3);
+  }
+
   // Skill-tree passives
 
   return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };

@@ -39,6 +39,8 @@ const LOADING_TIPS: string[] = [
   'Upgrading units and weapons at the Forge & Tavern greatly boosts your starting power.',
   'Forge > ENHANCE takes gear up to +10. Up to +5 never fails, and a failed try never breaks the item.',
   'Elites and bosses in the Wilds drop RARE, EPIC and even LEGENDARY gear. Owned duplicates turn into Enhance Stones.',
+  'Wear all 3 pieces of a gear SET, then break 6+ blocks of its colour at once to fire the set skill.',
+  'Rare+ gear matches a block colour: break that colour to trigger its bonus (faster strike, chill, heal or shield).',
   'Long DOMINO chains multiply your damage and charge your skill faster!'
 ];
 

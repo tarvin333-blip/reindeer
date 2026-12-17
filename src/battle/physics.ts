@@ -1,3 +1,4 @@
+import { hasSetP2 } from './gearSetFx';
 import { SFX } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
@@ -442,7 +443,7 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
   const zone = sObj.zone || 1;
   const orbOdds = pvpFight ? 0.18 : Math.min(0.6, onBoardSlots.length * orbPerBlock(zone));
   const minGap = pvpFight ? 4 : zone <= 2 ? 2 : zone <= 3 ? 3 : 4;
-  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= minGap && onBoardSlots.length >= 2 && Math.random() < orbOdds * (1 + passiveValue('orb') / 100)));
+  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= minGap && onBoardSlots.length >= 2 && Math.random() < orbOdds * (1 + passiveValue('orb') / 100) * (hasSetP2('orbLuck') ? 1.25 : 1)));
 
   if (rollCrash) {
     phys.dropsSinceCrash = 0;

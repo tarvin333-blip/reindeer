@@ -1,3 +1,4 @@
+import { buildSetItems, type GearColor } from './gearSets';
 export type EquipSlot = 'head' | 'outfit' | 'weapon';
 
 export interface ItemDef {
@@ -14,6 +15,9 @@ export interface ItemDef {
   rarity?: Rarity; // default 'common'
   look?: string; // drop-only gear reuses an existing item's pixel art
   dropZone?: number; // first Wilds zone where it can drop (drop-only gear)
+  color?: GearColor; // block colour (set pieces); others derive it from their stats (colorOfItem)
+  set?: string; // GEAR_SETS id
+  classes?: string[]; // set weapons: only these classes can equip it (drops are never filtered)
 }
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -120,7 +124,9 @@ export const ITEMS: Record<string, ItemDef> = {
   wpn_krampusmaw:   { id: 'wpn_krampusmaw',   slot: 'weapon', name: 'Krampus Maw',          hp: 36, atk: 42, def: 8,  mag: 12, crit: 24, spd: 4, rarity: 'legendary', look: 'wpn_krampaxe', dropZone: 3 },
   wpn_eternalfrost: { id: 'wpn_eternalfrost', slot: 'weapon', name: 'Eternal Frost Reaper', hp: 30, atk: 26, def: 6,  mag: 36, crit: 22, spd: 4, rarity: 'legendary', look: 'wpn_scythe', dropZone: 4 },
   head_northstar:   { id: 'head_northstar',   slot: 'head',   name: 'North Star Antlers',   hp: 80, atk: 20, def: 12, mag: 18, crit: 18, spd: 5, rarity: 'legendary', look: 'head_antler', dropZone: 4 },
-  outfit_aurora:    { id: 'outfit_aurora',    slot: 'outfit', name: 'Aurora Festival Robe', hp: 110, atk: 24, def: 16, mag: 20, crit: 16, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 4 }
+  outfit_aurora:    { id: 'outfit_aurora',    slot: 'outfit', name: 'Aurora Festival Robe', hp: 110, atk: 24, def: 16, mag: 20, crit: 16, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 4 },
+  // ── Gear sets (PATCH 109): head + outfit + one weapon per class, built from GEAR_SETS ──
+  ...buildSetItems()
 };
 
 export const STAGES: StageDef[] = [

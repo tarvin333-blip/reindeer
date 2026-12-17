@@ -1,0 +1,51 @@
+/** Gear sets + colour bonuses: equipped-gear queries used by combat / physics (PATCH 109). */
+import { ITEMS, type ItemDef } from '../data/itemsAndStages';
+import { GEAR_SETS, colorBonusValue, colorOfItem, RARITY_FACTOR, type GearColor, type GearSetDef, type SetP2 } from '../data/gearSets';
+import { save } from '../state/saveStore';
+
+function equippedItems(): ItemDef[] {
+  const eq = save.equipped || ({} as typeof save.equipped);
+  return [eq.head, eq.outfit, eq.weapon].map(id => ITEMS[id]).filter((x): x is ItemDef => !!x);
+}
+
+/** How many pieces of each set are worn. */
+export function setCounts(items: ItemDef[] = equippedItems()): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const it of items) if (it.set) out[it.set] = (out[it.set] || 0) + 1;
+  return out;
+}
+
+export function hasSetP2(kind: SetP2): boolean {
+  const c = setCounts();
+  return Object.values(GEAR_SETS).some(s => s.p2.kind === kind && (c[s.id] || 0) >= 2);
+}
+
+/** Sets worn as a full 3 pieces (their skill is armed). */
+export function fullSets(): GearSetDef[] {
+  const c = setCounts();
+  return Object.values(GEAR_SETS).filter(s => (c[s.id] || 0) >= 3);
+}
+
+/** Summed colour bonus of every rare+ worn piece of this colour. */
+export function gearColorBonus(color: GearColor): number {
+  let v = 0;
+  for (const it of equippedItems()) {
+    const r = it.rarity || 'common';
+    if (RARITY_FACTOR[r] > 0 && colorOfItem(it) === color) v += colorBonusValue(color, r);
+  }
+  return v;
+}
+
+/** Can the current class equip this item? (only set weapons are class-locked) */
+export function canEquipItem(it: ItemDef | undefined, classId: string = save.classId): boolean {
+  return !!it && (!it.classes || it.classes.includes(classId));
+}
+
+// ── per-battle state ──
+export const setState = { cd: {} as Record<string, number>, sureCrit: false, regenT: 0, lastChill: 0 };
+export function resetSetState(): void {
+  setState.cd = {};
+  setState.sureCrit = false;
+  setState.regenT = 0;
+  setState.lastChill = 0;
+}
