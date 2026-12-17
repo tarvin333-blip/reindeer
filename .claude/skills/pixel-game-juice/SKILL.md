@@ -119,3 +119,13 @@ Check each new effect against the checklist at the end before showing it.
 4. **Prompts for generated VFX:** say "EFFECT ONLY asset, no characters / floor / background"; describe positions inside the frame (centre, bottom edge = floor contact, empty centre for auras), never "hero on the left, enemy on the right" — the generator will draw them.
 
 - **Held-item effects (user correction, Shield Slam):** an effect described as "around the shield / at the blade / at the staff" is anchored on that ITEM's pixel in the frame being shown (store it per frame like `castTip`), and follows the sprite's live position during lunges (CSS transforms move the canvas). Body centre or bbox edge is wrong for these. Draw it at the hero's pixel size.
+
+## 6f. Recipe: "Bulwark" ground-to-sky pillar (user loved it, reuse for similar effects)
+Reference implementation: `bulwark()` in `src/graphics/combatVfx.ts`, sheet `public/assets/vfx/bulwark.png` (PATCH 83–85).
+Use it for any buff/heal/shield/summon that rises from the floor around the caster (light pillar, holy column, fire geyser, ice tower...).
+1. **Art (user draws it):** 6 frames, coarse, transparent: (0) ring forms on the floor, (1) column sprouts with spiral ribbons, (2) full column reaching the top of the frame, (3–5) sparkles drifting up and dissolving (each frame sparser).
+2. **Convert:** split into 6 equal squares, BOTTOM-aligned (floor = bottom), premultiplied BOX downscale to 32px, keep a pixel when coverage ≥ 0.3 — lower it for the sparse sparkle frames (0.2 / 0.1 / 0.06) or they vanish — then median-cut ~12 colours (`scratchpad/bw/conv.py`).
+3. **Hero grid:** draw on the screen-resolution layers `#stageFrontFxCanvas` / `#stageBackFxCanvas` (`hdLayer()`), one sheet pixel = one hero pixel, frame row 30 = the hero's feet row, x snapped to whole hero pixels around the body centroid. Never on the 240×120 stage canvas (pixels come out uneven).
+4. **Front or back:** default = the body stays visible (column behind, near edge of the floor ring + sparkles in front, optional 30% see-through copy). The user may say an effect may cover the hero (Bulwark does) → draw everything in front.
+5. **Timing (of ~1.1 s):** ring 0–0.1, sprout 0.1–0.2, full column held 0.2–0.55, sparkles 0.55–0.7–0.85, last frame blinks out.
+6. **To the top of the screen:** while the full-column frame shows, repeat the column's top row (just its pillar columns, alternating two rows for shimmer) upward in whole hero pixels to the top of the stage; shoot it up with ease-out (~80 ms) as the frame lands, fade it during the last ~90 ms of the frame.
