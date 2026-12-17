@@ -1,6 +1,6 @@
 # TODO — งานค้างของเกม Reindeer (อัปเดตทุกครั้งที่ทำเสร็จ/มีงานใหม่)
 
-สถานะล่าสุด: PATCH 95
+สถานะล่าสุด: PATCH 96
 
 > ✅ ตัวละคร 4 ตัวต่อไอดี + หน้าเลือก/ลบตัวละคร (PATCH 95)
 > ✅ ล็อกอิน Google เปิดใช้แล้ว (PATCH 93) — รอทดสอบบนมือถือจริง (ต้องเปิด Google provider + Authorized domain + rule `accounts`) · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
