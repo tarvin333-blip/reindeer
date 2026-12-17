@@ -62,7 +62,7 @@ npm run build        # Production build (dist/)
 ---
 
 ## 4. Suggested Next Ideas / Pending Items
-- **The live backlog is `TODO.md` (Thai, user-facing). Update it whenever work is finished or new requests come in.**
+- **The live backlog is `TODO.md` (Thai, user-facing). Update it whenever work is finished or new requests come in.** RULE (user was angry it got lost): every request or idea the user mentions — even "later" / "เก็บไว้ก่อน" — goes into TODO.md in the SAME turn, and the remaining-work list at the end of each reply is read from TODO.md, never from memory. Big open areas: Wilds map art + POI art (user generates, I auto-tile/place; I still owe them the asset list), gear art/sets/set passives/drop sources/gear on sprite.
 - Confirm Firebase Realtime Database Rules are published in Firebase Console (`reindeer-7a802`) for `/pvp_profiles`.
 - Potential online expansions: Firebase Anonymous Auth + stricter rules, Cloud Save sync, or Co-op World Boss raid.
 - Optional UI polish: enemy unit damage/heal numbers or additional village NPC events.
