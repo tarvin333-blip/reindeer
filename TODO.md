@@ -22,6 +22,20 @@
 - [ ] จุดสนใจแบบใหม่เพิ่ม + เควสเล็กๆ จากจุดสนใจ / มอนแปลกๆ / อีเวนต์ (ผู้ใช้ขอตอนออกแบบแมพ roguelike)
 - [ ] NPC เนื้อเรื่องในป่า + บทพูดบอสก่อนเข้าห้องบอส
 
+## 👹 บอส: sprite ในฉากต่อสู้ + VFX ท่าบอสให้อลังการ (ผู้ใช้ขอ หลัง PATCH 108)
+สถานะตอนนี้: บอสในฉากต่อสู้ยังเป็นตัววาดด้วยโค้ด 24px ทุกตัว / มีภาพคัตอินชุดเต็มแค่บอส 1 / ท่าบอสทุกท่าใช้เอฟเฟกต์กลาง 4 แบบ (ข่วน, ทุบ, ฮีล, โล่)
+- [ ] sprite บอสในฉากต่อสู้ 5 ตัว (ยืน 2, ง้าง, ตี, ท่าหนัก, ร่าย/บัฟ, เจ็บ, แพ้) ขนาดใหญ่กว่าฮีโร่ (ทับแถบ HP ได้ตามที่ผู้ใช้อนุญาต)
+  - Gingerbread General (โซน 1), Snowman King (โซน 2), Marshal Nutcracker (โซน 3), Frozen Snow Queen (โซน 4), Demon Lord Krampus (โซน 5)
+- [ ] VFX เฉพาะท่าของบอสแต่ละตัว (ตอนนี้ท่าโจมตี/หนัก/ฮีล/โล่/โยนขยะ ใช้เอฟเฟกต์กลางเหมือนกันหมด):
+  - Gingerbread: Gingerbread Axe, Throw Obstacles, Heavy Icing Smash!
+  - Snowman King: Ice Club Smash, Thick Snow Armor, Ice Storm + Slow, Avalanche!
+  - Nutcracker: Golden Saber Slayer!, Curse + Armor Slime, Shield of Honor, Rally the Army
+  - Snow Queen: Ice Spear Rain + Curse, Deadly Crystal Spear!, Snow Glass Veil, Frost Drain
+  - Krampus: Krampus Chain Lash, Freezing Curse Rain, Demon Lord Armor, Winterflame Hammer!
+- [ ] ท่าหนักของบอส (heavy) มีท่าเต้นแบบ choreography แบบ ULT ฮีโร่ (พุ่ง/กระโดด/ร่าย) + จอสั่น + hit-stop
+- [ ] เอฟเฟกต์ตอนบอสโยนขยะลงกระดาน (hazard) ให้เห็นของบินจากบอสลงบล็อก
+- [ ] ภาพคัตอิน (pose set) บอส 2–5 แบบบอส 1
+
 ## ⚔️ อุปกรณ์ + ไอเทมดรอป (ผู้ใช้ขอ: ดรอปจากมอน ด่าน เควส หรือเงื่อนไขพิเศษ อยากเห็นหน้าตา + สเตตัส + พาสซีฟของแต่ละเซ็ต)
 สถานะตอนนี้: ✅ ความแรร์ 4 ระดับ, มอน/อีลีท/บอสดรอปของ, ตีบวก +10, ย่อยเป็นแร่ (PATCH 98)
 - [ ] อุปกรณ์ที่ดรอปยังไม่มีภาพของตัวเอง (ยืมภาพของชิ้นเดิม) → ต้องมีภาพไอคอนแยกทุกชิ้น
@@ -42,7 +56,6 @@
 - [ ] Striker: เฟรม windup / cast (ตอนนี้ร่ายสกิลใช้ท่าฟัน)
 - [ ] ชุดภาพคัตอิน (pose set) ของ Ice Mage / Vanguard / Cleric / Archer / Scythe แบบที่ Striker มี
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน
-- [ ] บอส 2–5 แบบสวย (pose set แบบบอส 1): Snowman King (12 ภาพ) → Nutcracker → Snow Queen → Krampus
 - [ ] แมพหมู่บ้านแนวตั้ง (~9:16) ให้เต็มจอมือถือสูง
 - [ ] ท่าที่ยังไม่ได้ใช้ (`ice`, `crouch` ฯลฯ) → ใส่ในฉากชนะ / lobby
 
