@@ -10,7 +10,7 @@ def masks(cls, base):
     torso=op&(ys>=21)&(ys<=25)&~arms
     return dict(body=head|torso, lag=arms, fixed=op&~head&~arms&~torso)
   if cls=='cleric':
-    staff=op&(xs>=22)                       # planted staff stays put
+    staff=op&(xs>=20)&(ys>=5)               # planted staff stays put (map sheet: xs>=21)
     hair=op&(xs<=8)&(ys>=8)&(ys<=26)        # long hair = follow-through
     body=op&(ys<=26)&~staff&~hair
     return dict(body=body, lag=hair, fixed=op&~body&~hair)

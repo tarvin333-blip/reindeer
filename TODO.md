@@ -1,10 +1,10 @@
 # TODO — งานค้างของเกม Reindeer (อัปเดตทุกครั้งที่ทำเสร็จ/มีงานใหม่)
 
-สถานะล่าสุด: PATCH 75 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
+สถานะล่าสุด: PATCH 77 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
 
 ## 🔴 รอผู้ใช้ (ต้องได้ข้อมูล/ภาพก่อน)
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน
-- [ ] Chibi sprite ของ Archer / Scythe + เจน Vanguard / Cleric ใหม่ให้สัดส่วนเหมือน Ice Mage / Striker (หัวใหญ่ ตัวเล็ก)
+- [ ] Chibi sprite ของ Archer / Scythe + เจน Vanguard ใหม่ให้สัดส่วนเหมือน Ice Mage / Striker (หัวใหญ่ ตัวเล็ก) — Cleric ได้ชุดใหม่แล้ว (PATCH 77)
 - [ ] Striker: เฟรม windup / cast เพิ่ม
 - [ ] บอส 2–5 แบบสวยขึ้น (pose set แบบบอส 1) — มอนลูกกระจ๊อกปล่อยไว้
 - [ ] แมพหมู่บ้านแนวตั้ง (~9:16) ให้เต็มจอมือถือสูง
@@ -24,6 +24,7 @@
 - [ ] เห็นผู้เล่นอื่นเดินในแมพป่า (realtime presence)
 
 ## ✅ เสร็จล่าสุด
+- PATCH 77 Cleric ชุดใหม่ (หัวโตแบบ chibi เข้ากับ Ice Mage / Striker) ทั้งฉากต่อสู้และเดินในแมพ
 - PATCH 76 เก็บสี sprite Vanguard / Cleric (ลดสีจาก JPG, เส้นขอบสีเดียว) ระหว่างรอภาพใหม่
 - PATCH 75 ดวลสด: ปุ่ม 🎲 RANDOM MATCH จับคู่กับใครก็ได้ที่กำลังหาอยู่ (ไม่ต้องใช้โค้ด) + คู่มือ Settings อัปเดต
 - PATCH 74 Skill tree Archer (MARKSMAN / TRAPPER) + Scythe (REAPER / WINTER SOUL) + อัปเกรด ULT, ULT ของ Archer/Scythe ทำลายบล็อกบนกระดานด้วย → ครบทั้ง 6 คลาส
