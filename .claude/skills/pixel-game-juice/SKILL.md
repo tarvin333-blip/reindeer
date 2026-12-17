@@ -101,3 +101,19 @@ Check each new effect against the checklist at the end before showing it.
 6. Lasting effects visible for their whole duration?  7. Trapped targets shown as a silhouette inside?
 8. Contact sheet / in-game screenshot checked before sending?
 9. Spells: casting pose + crystal on the weapon tip?  10. Ultimates: do they also touch the board?
+
+## 6e. Placement mistakes I kept making (user called them out — check every effect against this)
+1. **Ground pieces (dust, shockwave ring, splash, crack, pillar base):** they belong to the FLOOR, not the body.
+   - Anchor = the target's feet line (`bodyBox().bottom`), never the body centre or the canvas middle.
+   - The sheet's floor-contact row must be the BOTTOM row of the frame; empty padding rows below = it floats. Trim them.
+   - A ring on the floor is a flat ellipse in perspective (height ≈ 1/3–1/4 of the width), never a round circle standing up.
+   - Dust rolls sideways along the floor and only rises a little; it never puffs in mid-air at chest height.
+2. **Auras / rings around a body (buffs, shields, heals, halos):** never one flat sticker pasted over the sprite.
+   - Split into BACK (drawn behind the sprite) and FRONT (in front): a ring around the waist/feet passes behind the body at the top of the ellipse and in front at the bottom. PixelLab `/vfx` `game_pack` already delivers behind/in-front pieces.
+   - Centre on the body centroid, size from the body bbox (~90%), rise from the feet up.
+   - The face and most of the body stay visible: outlines, side rays and sparks only — no filled panel over the character.
+3. **Attack effects:** land where the hit lands, when it lands.
+   - Position = the target's body centroid / the edge facing the attacker, not the image centre or a fixed constant.
+   - Timing = the strike's impact frame (anticipation before, burst on the hit, debris after); projectiles start at the weapon tip during the wind-up.
+   - Direction follows the attack (left → right toward the enemy); any ground part of the impact goes on the TARGET's feet line.
+4. **Prompts for generated VFX:** say "EFFECT ONLY asset, no characters / floor / background"; describe positions inside the frame (centre, bottom edge = floor contact, empty centre for auras), never "hero on the left, enemy on the right" — the generator will draw them.
