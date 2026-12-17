@@ -69,12 +69,15 @@ export function heroSpritePath(classId: string): string | null {
   return set ? `${import.meta.env.BASE_URL}${set.file}` : null;
 }
 
-const poseT = { swing: 0, hurt: 0, cast: 0 };
+const poseT: PoseT = { swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
+interface PoseT { swing: number; hurt: number; cast: number; holdF: number; holdUntil: number }
+/** User (PATCH 111): poses flashed by too fast to read. Each action pose stays at least this long. */
+const POSE_HOLD = { atk: 380, hurt: 560, windup: 260 };
 /** A choreographed move (Vanguard ULT dive) can pin the main hero to one sheet frame; null = normal poses. */
 let forcedFrame: number | null = null;
 export function heroForceFrame(f: number | null): void { forcedFrame = f; }
 /** Pose timers per extra canvas (the PvP avatar on the enemy side has its own). */
-const otherPoseT = new Map<string, { swing: number; hurt: number; cast: number }>();
+const otherPoseT = new Map<string, PoseT>();
 
 /** Play the hero's spell-casting pose once (call when an auto skill or the ULT fires). */
 export function heroCast(): void {
@@ -106,7 +109,7 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   const isMain = canvasEl.id === 'bPlayerCanvas';
   let pt = poseT;
   if (!isMain) {
-    pt = otherPoseT.get(canvasEl.id) || { swing: 0, hurt: 0, cast: 0 };
+    pt = otherPoseT.get(canvasEl.id) || { swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
     otherPoseT.set(canvasEl.id, pt);
   }
   const classId = opts.classId || save.classId;
@@ -132,12 +135,24 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   if (opts.swing) { if (!pt.swing) pt.swing = now; } else pt.swing = 0;
   if (hurt) { if (!pt.hurt) pt.hurt = now; } else pt.hurt = 0;
   const once = (list: number[], t0: number, ms: number): number => list[Math.min(list.length - 1, Math.floor((now - t0) / ms))];
-  const frame = isMain && forcedFrame !== null ? forcedFrame
+  const base = isMain && forcedFrame !== null ? forcedFrame
     : opts.swing ? once(set.atk, pt.swing, set.atkMs)
     : hurt ? once(!isAdultMode() && set.hurtSfw ? set.hurtSfw : set.hurt, pt.hurt, set.hurtMs)
     : set.cast && now - pt.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, pt.cast, set.castMs || 90)
     : windup && set.windup !== undefined ? set.windup
-    : set.idle[Math.floor(now / set.idleMs) % set.idle.length];
+    : -1;
+  // Hold each action pose for a readable minimum, even if the CSS recoil / swing ends sooner.
+  let frame = base;
+  if (base >= 0) {
+    const kind = opts.swing ? 'atk' : hurt ? 'hurt' : windup ? 'windup' : '';
+    if (kind && pt.holdF !== base) { pt.holdF = base; pt.holdUntil = now + POSE_HOLD[kind]; }
+    else if (!kind) pt.holdF = -1;
+  } else if (pt.holdF >= 0 && now < pt.holdUntil) {
+    frame = pt.holdF;
+  } else {
+    pt.holdF = -1;
+    frame = set.idle[Math.floor(now / set.idleMs) % set.idle.length];
+  }
   // Shield aura drawn IN the canvas (a CSS filter re-rendered every frame lagged phones):
   // a 1px light-blue rim around the silhouette that pulses in 4 steps.
   const pulse = shielded ? Math.floor(((Math.sin(now / 220) + 1) / 2) * 3.99) : -1;
