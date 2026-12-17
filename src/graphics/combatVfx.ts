@@ -279,13 +279,8 @@ function bulwark(p: number): boolean {
   const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.55 ? 2 : p < 0.7 ? 3 : p < 0.85 ? 4 : 5;
   if (f === 5 && Math.floor(p * 40) % 2 === 0) return true;
   const x = Math.round(left + off * px), y = Math.round(top), s = Math.round(32 * px);
-  back.drawImage(bulwarkImg, f * 32, 0, 32, 32, x, y, s, s);
-  if (f === 1 || f === 2) {        // a see-through copy over the body so the water reads as wrapping him
-    front.save();
-    front.globalAlpha = 0.3;
-    front.drawImage(bulwarkImg, f * 32, 0, 32, 32, x, y, s, s);
-    front.restore();
-  }
+  // user rule (PATCH 84): Bulwark may cover the hero, so the whole effect goes on the FRONT layer
+  front.drawImage(bulwarkImg, f * 32, 0, 32, 32, x, y, s, s);
   front.drawImage(bulwarkImg, f * 32, 32, 32, 32, x, y, s, s);
   hdDirty = true;
   return true;
