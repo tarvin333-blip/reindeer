@@ -29,6 +29,7 @@ export type CombatVfxType =
   | 'skill_earthsplit'
   | 'skill_smite'
   | 'skill_judgement'
+  | 'skill_holylight'
   | 'skill_wind'
   | 'skill_adrenaline'
   | 'skill_ice'
@@ -403,6 +404,56 @@ function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET): boolean {
   front.drawImage(img, f * 64, 0, 64, sh.h, x, y, 64 * half, sh.h * half);
   return true;
 }
+// Holy Light (user art, 8 x 64x88, 64 grid = HALF a hero pixel per sheet pixel; frame 3 was mirrored so the ring
+// keeps drawing itself the same way round): a halo ring draws itself on the floor around the HERO (ring middle
+// row 77 = the feet line), sparkles rise, angel wings unfold above the head with a soft light column (HOLY_HIT =
+// the heal lands), the wings spread and shed feathers, then everything scatters. Rows above the ring's middle go
+// BEHIND the hero (wings, back half of the ring), the near half of the ring in FRONT.
+const holyImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/holy_light.png`);
+export const HOLY_MS = 1500;
+export const HOLY_HIT = 0.34;
+const HOLY_T = [0, 0.07, 0.14, 0.22, 0.34, 0.5, 0.68, 0.84, 1];
+const HOLY_H = 88, HOLY_MID = 77;
+function holyLight(p: number): boolean {
+  if (!holyImg.complete || !holyImg.naturalWidth) return false;
+  if (p < 0 || p >= 1) return true;
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const back = hdLayer('stageBackFxCanvas'), front = hdLayer('stageFrontFxCanvas');
+  if (!hero || !back || !front) return false;
+  const lr = rectOf(front.canvas), hr = rectOf(hero);
+  const k = front.canvas.width / lr.width;
+  const hp = Math.max(1, Math.round((hr.width / 32) * k));
+  const hb = bodyBox('bPlayerCanvas', front.canvas);
+  if (!hb) return false;
+  let f = 0;
+  for (let i = 0; i < 8; i++) if (p >= HOLY_T[i]) f = i;
+  if (f === 7 && Math.floor(p * 40) % 2 === 0) return true;      // last frame blinks out
+  // drawn a bit bigger than the other 64-grid sheets (~0.625 hero px per sheet px) so the ring is wider than the body; lifted if the near edge of the ring would leave the bottom of the stage
+  const half2 = Math.max(1, Math.round(hp * 0.625));
+  const x = Math.round(hb.cx - 32 * half2);
+  const y = Math.min(Math.round(hb.bottom) - HOLY_MID * half2, front.canvas.height - HOLY_H * half2);
+  hdDirty = true;
+  // The stage has little room above the head, so everything above the ring (wings, sparkles, feathers; sheet rows
+  // < HOLY_RING) is lowered until the wing root (row 30) sits at the hero's shoulders: angel wings on her back.
+  const HOLY_RING = 63;
+  const want = hb.top + hb.h * 0.5, nat = y + 30 * half2;
+  const d = Math.max(0, Math.round((want - nat) / half2)) * half2;
+  if (f === 4 || f === 5) {                                       // soft light column from the ring up to the wings
+    const fade = f === 5 ? Math.max(0, 1 - (p - HOLY_T[5]) / (HOLY_T[6] - HOLY_T[5])) : Math.min(1, (p - HOLY_T[4]) / 0.04);
+    const r0 = Math.round(36 + d / half2), r1 = HOLY_MID;
+    back.save();
+    back.fillStyle = '#ffe28a';
+    for (let r = r0; r < r1; r++) {
+      back.globalAlpha = fade * (0.18 + 0.32 * ((r - r0) / Math.max(1, r1 - r0)));
+      for (let c = 21; c < 43; c++) if ((c + r) % 2 === 0) back.fillRect(x + c * half2, y + r * half2, half2, half2);
+    }
+    back.restore();
+  }
+  back.drawImage(holyImg, f * 64, HOLY_RING, 64, HOLY_MID - HOLY_RING, x, y + HOLY_RING * half2, 64 * half2, (HOLY_MID - HOLY_RING) * half2);
+  back.drawImage(holyImg, f * 64, 0, 64, HOLY_RING, x, y + d, 64 * half2, HOLY_RING * half2);
+  front.drawImage(holyImg, f * 64, HOLY_MID, 64, HOLY_H - HOLY_MID, x, y + HOLY_MID * half2, 64 * half2, (HOLY_H - HOLY_MID) * half2);
+  return true;
+}
 const beamRows = new Map<string, Uint8Array>();
 function beamRow(sh: PillarSheet, f: number): Uint8Array {
   const key = sh.img.src + f;
@@ -658,6 +709,11 @@ function tickVfx(now: number): void {
         break;
       case 'skill_shieldslam':
         if (!shieldSlam(cx, clampedP)) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
+        break;
+      case 'skill_holylight':
+        if (holyLight(clampedP)) break;
+        pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
+        healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.25) / 0.75, '#f2cf72', 5);
         break;
       case 'skill_smite':
         if (smite(clampedP)) break;

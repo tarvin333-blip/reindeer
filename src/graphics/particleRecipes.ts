@@ -145,6 +145,18 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.72, () => { const a = T(); burst(a.x, a.y, { count: 26, speed: 80, pal, gravity: 90, ground: a.ground, life: 0.7, drag: 3 }); });
       break;
     }
+    case 'skill_holylight': { // follows the user's frames: gold motes drawn into the ring while it forms,
+      // an upward spray when the wings open (the heal), rising motes in the light column, feathers drifting down
+      at(0, () => { const a = T(); gather(a.x, a.ground - 2, { count: 14, radius: a.w * 0.9, ms: dur * 0.2, pal: PAL.gold }); });
+      at(dur * 0.34, () => { const a = T();
+        burst(a.x, a.ground - 2, { count: 22, speed: 160, pal: PAL.gold, angle: -Math.PI / 2, spread: 1.4, gravity: 160, ground: a.ground, life: 0.8, big: 0.4 });
+        burst(a.x - a.w * 0.6, a.ground - 1, { count: 6, speed: 90, pal: PAL.gold, angle: Math.PI, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
+        burst(a.x + a.w * 0.6, a.ground - 1, { count: 6, speed: 90, pal: PAL.gold, angle: 0, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
+      });
+      at(dur * 0.4, () => { const a = T(); float(a.x, a.ground, a.w * 0.7, { count: 14, pal: PAL.holy, life: 1.1 }); });
+      at(dur * 0.55, () => { const a = T(); burst(a.x, a.ground - a.h * 1.05, { count: 10, speed: 40, pal: PAL.holy, spread: Math.PI * 2, gravity: 40, drag: 2.5, ground: a.ground, life: 1.2 }); });
+      break;
+    }
     case 'heal': case 'skill_holy': {
       const pal = type === 'heal' ? PAL.green : PAL.holy;
       const a = T();
