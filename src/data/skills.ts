@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_blizzard' | 'skill_shieldslam' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
+  vfx?: 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -51,7 +51,7 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'va_vital', kind: 'passive', name: 'Orb Smith', icon: '💥', pkind: 'orb', perLvStat: 4, branch: 0, req: 'va_heavy', reqLv: 2, desc: 'Crash Orbs arrive {v}% more often.' },
     { id: 'va_quake', kind: 'active', name: 'Earthsplitter', icon: '💢', color: 'gold', need: 9, effect: 'quake', base: 1.6, perLv: 0.45, vfx: 'skill_quake', branch: 0, req: 'va_vital', reqLv: 3, capstone: true, desc: 'Every 9 GOLD blocks: split the ground for {v}% ATK damage and STAGGER the enemy (its attack gauge drops by half).' },
     // Branch B — FORTRESS (shield, hit back, outlast)
-    { id: 'va_bulwark', kind: 'active', name: 'Bulwark', icon: '🛡️', color: 'frost', need: 6, effect: 'shield', base: 45, perLv: 22, vfx: 'skill_ward', branch: 1, desc: 'Every 6 BLUE blocks: gain a {v} point shield.' },
+    { id: 'va_bulwark', kind: 'active', name: 'Bulwark', icon: '🛡️', color: 'frost', need: 6, effect: 'shield', base: 45, perLv: 22, vfx: 'skill_bulwark', branch: 1, desc: 'Every 6 BLUE blocks: gain a {v} point shield.' },
     { id: 'va_hide', kind: 'passive', name: 'Thorns', icon: '🛡️', pkind: 'reflect', perLvStat: 8, branch: 1, req: 'va_bulwark', reqLv: 2, desc: 'Reflect {v}% of damage taken back at the enemy.' },
     { id: 'va_rest', kind: 'active', name: 'Battle Rest', icon: '❤️', color: 'emerald', need: 8, effect: 'heal', base: 5, perLv: 2, vfx: 'skill_holy', branch: 1, req: 'va_hide', reqLv: 2, desc: 'Every 8 GREEN blocks: restore {v}% max HP.' },
     { id: 'va_counter', kind: 'passive', name: 'Iron Counter', icon: '⚔️', pkind: 'counter', perLvStat: 40, branch: 1, req: 'va_rest', reqLv: 3, capstone: true, desc: 'Every enemy hit your shield absorbs is answered with a counter-slam for {v}% ATK damage.' }

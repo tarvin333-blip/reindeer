@@ -25,6 +25,7 @@ export type CombatVfxType =
   | 'skill_slash'
   | 'skill_flurry'
   | 'skill_shieldslam'
+  | 'skill_bulwark'
   | 'skill_wind'
   | 'skill_adrenaline'
   | 'skill_ice'
@@ -239,6 +240,57 @@ function shieldSlam(cx: CanvasRenderingContext2D, p: number): boolean {
   return true;
 }
 
+// Bulwark (user art, 6 x 32px; row 0 = BACK part, row 1 = FRONT part): water ring on the floor, a pillar
+// rising with spiral ribbons, the full pillar, then sparkles drifting away. Drawn on the hero's own pixel
+// grid (frame row 30 = the hero's feet row) on two screen-resolution layers: the pillar and the ribbons go
+// BEHIND the hero (face stays visible), the near edge of the floor ring and the sparkles in FRONT.
+const bulwarkImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/bulwark.png`);
+function hdLayer(id: string): CanvasRenderingContext2D | null {
+  const cv = document.getElementById(id) as HTMLCanvasElement | null;
+  if (!cv) return null;
+  const r = rectOf(cv);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const cx = cv.getContext('2d');
+  if (cx) cx.imageSmoothingEnabled = false;
+  return cx;
+}
+let hdDirty = false;
+function clearHdLayers(): void {
+  if (!hdDirty) return;
+  hdDirty = false;
+  for (const id of ['stageBackFxCanvas', 'stageFrontFxCanvas']) {
+    const cv = document.getElementById(id) as HTMLCanvasElement | null;
+    cv?.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
+  }
+}
+function bulwark(p: number): boolean {
+  if (!bulwarkImg.complete || !bulwarkImg.naturalWidth) return false;
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const back = hdLayer('stageBackFxCanvas'), front = hdLayer('stageFrontFxCanvas');
+  if (!hero || !back || !front) return false;
+  const lr = rectOf(back.canvas), hr = rectOf(hero);
+  const k = back.canvas.width / lr.width;
+  const px = (hr.width / 32) * k;                       // one hero pixel on this layer
+  const left = (hr.left - lr.left) * k, top = (hr.top - lr.top) * k;
+  const body = bodyBox('bPlayerCanvas', back.canvas);
+  const off = body ? Math.round((body.cx - left) / px - 15.5) : 0; // centre on the body, snapped to the hero grid
+  const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.55 ? 2 : p < 0.7 ? 3 : p < 0.85 ? 4 : 5;
+  if (f === 5 && Math.floor(p * 40) % 2 === 0) return true;
+  const x = Math.round(left + off * px), y = Math.round(top), s = Math.round(32 * px);
+  back.drawImage(bulwarkImg, f * 32, 0, 32, 32, x, y, s, s);
+  if (f === 1 || f === 2) {        // a see-through copy over the body so the water reads as wrapping him
+    front.save();
+    front.globalAlpha = 0.3;
+    front.drawImage(bulwarkImg, f * 32, 0, 32, 32, x, y, s, s);
+    front.restore();
+  }
+  front.drawImage(bulwarkImg, f * 32, 32, 32, 32, x, y, s, s);
+  hdDirty = true;
+  return true;
+}
+
 import { ultLevel } from '../data/skills';
 
 // Ice ball (user art, 4 x 32px: swirl charge, ball, flying ball with trail, shatter).
@@ -309,6 +361,8 @@ export function clearStageVfx(): void {
   }
   const cx = getStageCtx();
   if (cx) cx.clearRect(0, 0, W, H);
+  hdDirty = true;
+  clearHdLayers();
 }
 
 export function spawnCombatVfx(
@@ -337,6 +391,7 @@ function tickVfx(now: number): void {
     return;
   }
   cx.clearRect(0, 0, W, H);
+  clearHdLayers();
   cx.imageSmoothingEnabled = false;
   {
     const hb = bodyBox('bPlayerCanvas', cx.canvas);
@@ -466,6 +521,9 @@ function tickVfx(now: number): void {
           drawSkillHaste(cx, tx, ty, clampedP);
         break;
       }
+      case 'skill_bulwark':
+        if (!bulwark(clampedP) && !wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
+        break;
       case 'skill_ward':
         if (!wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.holy, 25, 7);
         break;
@@ -508,6 +566,8 @@ function tickVfx(now: number): void {
     rafId = requestAnimationFrame(tickVfx);
   } else {
     rafId = 0;
+    cx.clearRect(0, 0, W, H);
+    clearHdLayers();
   }
 }
 
