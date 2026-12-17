@@ -259,6 +259,15 @@ export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills'): void {
   renderLobby();
 }
 
+/** Jump from an item card to another facility tab (e.g. Cabin item → Forge ENHANCE with that item selected). */
+export function openFacilityTab(id: FacilityId, sub: string): void {
+  if (id === 'forge') {
+    uiFlags.craftSubTab = sub as 'gear' | 'enhance' | 'units';
+    if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
+  }
+  openFacilityDrawer(id);
+}
+
 export function setCraftSubTab(sub: 'gear' | 'enhance' | 'units'): void {
   SFX.click();
   uiFlags.craftSubTab = sub;
@@ -976,14 +985,9 @@ export function renderLobby(): void {
     const upCost = f.upgradeCosts[lv - 1];
     const canUp = save.coins >= upCost;
     upgradeBarHtml = `
-      <div class="shop-rpg-upgrade-bar">
-        <div style="flex:1; min-width:0;">
-          <div style="font-size:11.5px; font-weight:700; color:#f2cf72;">LV.${lv}: ${f.levelPerks[lv - 1]}</div>
-          <div style="font-size:11px; color:#dcd0e8;">NEXT LV.${lv + 1}: ${f.levelPerks[lv]}</div>
-        </div>
-        <button class="px-btn btn-gold" style="font-size:11.5px; padding:4px 6px; flex-shrink:0;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">
-          LEVEL UP LV.${lv + 1} (${upCost}G)
-        </button>
+      <div class="shop-rpg-upgrade-bar" title="LV.${lv}: ${f.levelPerks[lv - 1]}">
+        <div class="up-next"><b>LV.${lv} ▶ ${lv + 1}:</b> ${f.levelPerks[lv]}</div>
+        <button class="px-btn btn-gold up-btn" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">⬆ ${upCost}G</button>
       </div>
     `;
   } else {
@@ -1014,7 +1018,7 @@ export function renderLobby(): void {
     drawerHeaderBar.innerHTML = upgradeBarHtml;
   }
 
-  drawerBody.classList.toggle('fit-body', fid === 'shop');
+  drawerBody.classList.toggle('fit-body', fid === 'shop' || (fid === 'cabin' && uiFlags.cabinSubTab === 'hero'));
   if (fid === 'cabin') {
     renderCabinContent(drawerBody);
   } else if (fid === 'forge') {
@@ -1046,8 +1050,8 @@ function renderCabinContent(container: HTMLElement): void {
       <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" style="font-size:13px; padding:5px 8px; flex-shrink:0;" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()">${needsHeal ? '🛏️ REST (FREE)' : '✓ FULL'}</button>
     </div>
   `;
-  const subTabsHtml = restBanner + `
-    <div class="inv-filter-row" style="margin-bottom:6px;">
+  const subTabsHtml = (isHero ? '' : restBanner) + `
+    <div class="inv-filter-row ${isHero ? 'fit-tabs' : ''}" style="margin-bottom:${isHero ? 0 : 6}px;">
       <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">HERO & GEAR</button>
       <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'deck' ? 'active' : ''}" onclick="setCabinSubTab('deck')">DECK</button>
       <button class="inv-filter-btn ${isSkills ? 'active' : ''}" onclick="setCabinSubTab('skills')">SKILLS${availableSkillPoints() > 0 ? ` (${availableSkillPoints()} SP!)` : ''}</button>
@@ -1055,98 +1059,82 @@ function renderCabinContent(container: HTMLElement): void {
   `;
 
   if (isHero) {
+    // PATCH 116 (one-screen rule): hero strip + equip row + filter stay fixed, only the bag grid scrolls,
+    // tapping an item / slot / 📖 fills the info panel at the bottom.
     const st = getPlayerStats();
     const cls = CLASSES[save.classId];
-    const toPip = (v: number, max: number) => Math.max(1, Math.min(8, Math.round((v / max) * 8)));
-    const slotNames: Record<EquipSlot, string> = { head: 'Head (Hat)', weapon: 'Hand (Weapon)', outfit: 'Body (Outfit)' };
     const shortSlot: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
     const filteredInv = sortedGear(save.inventory).filter(id => uiFlags.invFilter === 'all' || ITEMS[id].slot === uiFlags.invFilter);
-    const invTotal = Math.max(10, Math.ceil(filteredInv.length / 5) * 5);
+    const sel = uiFlags.selectedInvId === '__class' || (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) ? uiFlags.selectedInvId : save.equipped.weapon;
+    const tiles = filteredInv.map((id, i) => {
+      const r = itemRarity(id);
+      const isEq = save.equipped[ITEMS[id].slot] === id;
+      return `<button class="icon-tile gear-tile ${id === sel ? 'sel' : ''} ${canEquipItem(ITEMS[id]) ? '' : 'locked'}" style="${r === 'common' ? '' : `border-color:${RARITY_COLOR[r]};`}" onpointerdown="onInvPointerDown(event,'${id}')">
+        <canvas id="invIco_${i}" class="px ic-16-2x" width="16" height="16"></canvas>
+        ${isEq ? '<span class="gear-eq">E</span>' : ''}${gearPlus(id) ? `<span class="slot-badge">+${gearPlus(id)}</span>` : ''}
+      </button>`;
+    }).join('');
 
-    const cells: string[] = [];
-    for (let i = 0; i < invTotal; i++) {
-      const id = filteredInv[i];
-      if (id && ITEMS[id]) {
-        const it = ITEMS[id];
-        const isEq = save.equipped[it.slot] === id;
-        const rc = itemRarity(id) === 'common' ? '' : `border-color:${RARITY_COLOR[itemRarity(id)]};`;
-        cells.push(`<div class="inv-cell ${isEq ? 'equipped' : ''} ${uiFlags.selectedInvId === id ? 'selected' : ''}" style="${rc}" onpointerdown="onInvPointerDown(event,'${id}')">
-          <span class="inv-cell-tag">${shortSlot[it.slot]}</span>${gearPlus(id) ? `<span class="inv-cell-plus">+${gearPlus(id)}</span>` : ''}
-          <canvas id="invIco_${i}" class="px ic-16-2x" width="16" height="16"></canvas>
-        </div>`);
-      } else {
-        cells.push(`<div class="inv-cell" style="opacity:0.38; cursor:default;"></div>`);
-      }
-    }
-
-    let invInfoHtml = '<span>Drag an item into the Head/Hand/Body slot, or tap to see its stats</span>';
-    if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) {
-      const it = ITEMS[uiFlags.selectedInvId];
-      const isEq = save.equipped[it.slot] === uiFlags.selectedInvId;
-      const r = itemRarity(it.id);
+    let info = '';
+    if (sel === '__class') {
+      info = `<div class="info-head">📖 <b>${cls.th}</b><span class="info-tag">SPD ${st.spd} • CRIT ${st.crit}%</span></div>
+        <div class="info-text"><b style="color:var(--gold-d);">⚔ STRIKE:</b> ${describeNormalAttack(save.classId)}<br/>
+        <b style="color:var(--berry-d);">⚡ ULT ${cls.activeName}:</b> ${cls.activeDesc}<br/>
+        <b style="color:var(--sage-d);">★ PASSIVE:</b> ${cls.passiveDesc}</div>`;
+    } else if (sel && ITEMS[sel]) {
+      const it = ITEMS[sel];
+      const isEq = save.equipped[it.slot] === sel;
+      const r = itemRarity(sel);
       const usable = canEquipItem(it);
-      invInfoHtml = `<div style="min-width:0;"><b>${gearName(it.id)}</b> <span style="font-size:11px; color:${RARITY_COLOR[r]};">${r.toUpperCase()}</span> (${shortSlot[it.slot]})<br/>${statLine(it.id, gearPlus(it.id))}${gearExtraHtml(it.id)}</div>` +
-        (isEq ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">EQUIPPED</span>`
-          : usable ? `<button class="px-btn btn-sage" style="font-size:10px; padding:5px 8px; flex-shrink:0;" onclick="equipItem('${it.id}')">EQUIP</button>`
-          : `<span class="px-font" style="font-size:7px; color:var(--berry-d); flex-shrink:0; text-align:center;">${(it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join('/').toUpperCase()}<br/>ONLY</span>`);
+      info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${gearName(sel)}</b>
+          <span class="info-tag" style="color:${RARITY_COLOR[r]};">${r.toUpperCase()} • ${shortSlot[it.slot]}</span></div>
+        <div class="info-text">${statLine(sel, gearPlus(sel))}${gearExtraHtml(sel)}</div>
+        <div class="info-actions">
+          <button class="px-btn" onclick="openFacilityTab('forge','enhance')">🔨 ENHANCE</button>
+          ${isEq ? '<button class="px-btn" disabled>✓ EQUIPPED</button>'
+            : usable ? `<button class="px-btn btn-sage" onclick="equipItem('${sel}')">EQUIP</button>`
+            : `<button class="px-btn" disabled>${(it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join('/').toUpperCase()} ONLY</button>`}
+        </div>`;
     }
+    const sets = activeSetsHtml();
 
     container.innerHTML = subTabsHtml + `
-      <div class="hero-top">
-        <div class="hero-box">
-          <canvas id="lobbyHeroCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
-          <div style="font-size:11px; font-weight:700; color:var(--hi); background:var(--ink); padding:1px 4px;">ARMOR BREAK</div>
+      <div class="hero-strip">
+        <div class="hs-art">
+          <canvas id="lobbyHeroCanvas" class="px sp-24-3x" width="24" height="24"></canvas>
           <div class="ab-row">
-            <button id="abBtn0" class="ab-btn ${uiFlags.lobbyAbPreview === 0 ? 'active' : ''}" onclick="setAbPreview(0)">1</button>
-            <button id="abBtn1" class="ab-btn ${uiFlags.lobbyAbPreview === 1 ? 'active' : ''}" onclick="setAbPreview(1)">2</button>
-            <button id="abBtn2" class="ab-btn ${uiFlags.lobbyAbPreview === 2 ? 'active' : ''}" onclick="setAbPreview(2)">3</button>
+            ${[0, 1, 2].map(i => `<button id="abBtn${i}" class="ab-btn ${uiFlags.lobbyAbPreview === i ? 'active' : ''}" onclick="setAbPreview(${i})">${i + 1}</button>`).join('')}
             ${isAdultMode() && HERO_POSE_SETS[save.classId] ? `<button id="abBtn3" class="ab-btn ${uiFlags.lobbyAbPreview === 3 ? 'active' : ''}" onclick="setAbPreview(3)">★</button>` : ''}
           </div>
         </div>
-        <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; min-width:0;">
-          <div>
-            <div style="font-size:15.5px; font-weight:700;">${save.name} — ${cls.th} (${cls.genderLabel})</div>
-            <div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">LV.${save.level} • XP ${save.xp}/${xpToNext(save.level)} • SPD ${st.spd}</div>
-            ${segBar('HP', toPip(st.maxHp, 360), 'hp')}
-            ${segBar('ATK', toPip(st.atk, 70), 'atk')}
-            ${segBar('DEF', toPip(st.def, 36), 'def')}
-            ${segBar('MAG', toPip(st.mag, 55), 'mag')}
+        <div class="hs-stats">
+          <div class="hs-name">${save.name} <span>LV.${save.level} ${cls.th}</span></div>
+          <div class="hs-xp"><i style="width:${Math.min(100, Math.round(save.xp / xpToNext(save.level) * 100))}%"></i></div>
+          <div class="hs-grid">
+            <span>❤ ${curHp}/${pSt.maxHp}</span><span>⚔ ${st.atk}</span>
+            <span>🛡 ${st.def}</span><span>✨ ${st.mag}</span>
           </div>
-          <button class="px-btn" style="font-size:13px; padding:4px 6px; margin-top:4px;" onclick="openRecustomize()">CUSTOMIZE HAIR/NAME</button>
+        </div>
+        <div class="hs-btns">
+          <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()" title="Rest: free full heal">🛏</button>
+          <button class="px-btn ${sel === '__class' ? 'btn-gold' : ''}" onclick="selectInv('__class')" title="Class skills">📖</button>
+          <button class="px-btn" onclick="openRecustomize()" title="Hair / name">✏</button>
         </div>
       </div>
-
-      <div class="px-inset" style="margin-top:6px; padding:6px 8px; font-size:13px; line-height:1.45;">
-        <div style="margin-bottom:2px;"><b style="color:var(--gold-d);">⚔ NORMAL ATTACK:</b> ${describeNormalAttack(save.classId)}</div>
-        <div><b style="color:var(--berry-d);">⚡ ULTIMATE (${cls.activeName}):</b> ${cls.activeDesc}</div>
-        <div style="margin-top:2px;"><b style="color:var(--sage-d);">★ CLASS PASSIVE:</b> ${cls.passiveDesc}</div>
+      <div class="eq-row">
+        ${(['head', 'weapon', 'outfit'] as const).map(sl => `<button id="eqDrop_${sl}" class="icon-tile eq-tile ${save.equipped[sl] === sel ? 'sel' : ''}" data-slot="${sl}" onclick="selectInv('${save.equipped[sl]}')">
+            <span class="eq-lbl">${shortSlot[sl].toUpperCase()}</span>
+            <canvas id="eqIco_${sl}" class="px ic-16-2x" width="16" height="16"></canvas>
+            ${gearPlus(save.equipped[sl]) ? `<span class="slot-badge">+${gearPlus(save.equipped[sl])}</span>` : ''}
+          </button>`).join('')}
+        <div class="eq-sets">${sets || '<span style="color:var(--ink-muted);">Wear 2+ pieces of a set for a bonus</span>'}</div>
       </div>
-
-      <div style="margin-top:6px;">
-        <div style="font-size:13.5px; font-weight:700; margin-bottom:4px;">EQUIPPED GEAR — 3 SLOTS (drag items in)</div>
-        <div class="equip-3-grid">
-          ${(['head', 'weapon', 'outfit'] as const).map(sl => {
-            const it = ITEMS[save.equipped[sl]];
-            return `<div id="eqDrop_${sl}" class="eq-slot" data-slot="${sl}" onclick="selectInv('${save.equipped[sl]}')">
-              <span class="eq-slot-lbl">${slotNames[sl]}</span>
-              <div class="eq-slot-icon-box"><canvas id="eqIco_${sl}" class="px ic-16-2x" width="16" height="16"></canvas></div>
-              <span class="eq-slot-name">${it ? gearName(it.id) : '-'}</span>
-            </div>`;
-          }).join('')}
-        </div>
-        ${activeSetsHtml()}
+      <div class="fit-tabs">
+        ${(['all', 'head', 'weapon', 'outfit'] as const).map(f => `<button class="inv-filter-btn ${uiFlags.invFilter === f ? 'active' : ''}" onclick="setInvFilter('${f}')">${f === 'all' ? 'ALL' : shortSlot[f].toUpperCase()}</button>`).join('')}
+        <span class="fit-tabs-note">${filteredInv.length}</span>
       </div>
-
-      <div style="margin-top:6px;">
-        <div class="inv-filter-row">
-          <button class="inv-filter-btn ${uiFlags.invFilter === 'all' ? 'active' : ''}" onclick="setInvFilter('all')">ALL</button>
-          <button class="inv-filter-btn ${uiFlags.invFilter === 'head' ? 'active' : ''}" onclick="setInvFilter('head')">HEAD</button>
-          <button class="inv-filter-btn ${uiFlags.invFilter === 'weapon' ? 'active' : ''}" onclick="setInvFilter('weapon')">HAND</button>
-          <button class="inv-filter-btn ${uiFlags.invFilter === 'outfit' ? 'active' : ''}" onclick="setInvFilter('outfit')">BODY</button>
-        </div>
-        <div class="inv-grid">${cells.join('')}</div>
-        <div class="px-inset" style="margin-top:5px; padding:6px 8px; font-size:13.5px; display:flex; justify-content:space-between; align-items:center; gap:6px;">${invInfoHtml}</div>
-      </div>
+      <div class="fit-scroll"><div class="icon-grid">${tiles || '<div class="info-text">No gear here yet.</div>'}</div></div>
+      <div class="px-inset info-panel">${info}</div>
     `;
 
     drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview) });
@@ -1156,6 +1144,7 @@ function renderCabinContent(container: HTMLElement): void {
     filteredInv.forEach((id, i) =>
       drawItemIcon16(document.getElementById('invIco_' + i) as HTMLCanvasElement | null, id)
     );
+    if (sel && ITEMS[sel]) drawItemIcon16(document.getElementById('infoIco') as HTMLCanvasElement | null, sel);
   } else if (isSkills) {
     renderSkillsPanel(container, subTabsHtml);
   } else {

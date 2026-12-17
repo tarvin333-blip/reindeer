@@ -50,7 +50,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🏡 Village',
     lines: [
-      'Cabin: gear, deck, skills, recovery bed. Upgrading it raises Max HP and DEF.',
+      'Cabin: gear, deck, skills, recovery bed (🛏). Tap a gear icon to see it, then EQUIP or 🔨 ENHANCE. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
       'Item Shop: buffs and food (go into your 🎒 Bag), sell Wilds loot.',
       'Forge: craft and ENHANCE gear (+1 to +10), upgrade units. Tavern: recruit units, bonds, crit.',
       'Village Gate: World Map, explore the Wilds, boss challenges.'

@@ -3930,3 +3930,38 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .info-actions { display: flex; align-items: center; gap: 5px; justify-content: flex-end; flex-wrap: wrap; }
 .info-actions .px-btn { font-size: 12.5px; padding: 5px 8px; }
 .info-price { margin-right: auto; font-size: 13.5px; font-weight: 700; color: var(--gold-d); }
+
+/* ===== PATCH 116: Cabin HERO & GEAR on one screen ===== */
+.hero-strip { display: flex; gap: 6px; align-items: stretch; flex-shrink: 0; }
+.hs-art { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--stage-slate, #3a4660); padding: 2px; }
+.hs-art .ab-row { gap: 2px; }
+.hs-art .ab-btn { min-width: 16px; padding: 0 3px; font-size: 10px; }
+.hs-stats { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hs-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-name span { font-size: 12.5px; color: var(--ink-muted); font-weight: 400; }
+.hs-xp { height: 6px; background: rgba(0,0,0,0.18); }
+.hs-xp i { display: block; height: 100%; background: var(--gold); }
+.hs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 6px; font-size: 14px; font-weight: 700; }
+.hs-btns { display: flex; flex-direction: column; gap: 3px; }
+.hs-btns .px-btn { width: 34px; height: 28px; padding: 0; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+.eq-row { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
+.eq-tile { width: 54px; height: 54px; flex-shrink: 0; flex-direction: column; position: relative; }
+.eq-tile .eq-lbl { position: absolute; top: 1px; left: 2px; font-size: 9px; color: var(--ink-muted); line-height: 1; }
+.eq-tile.drop-ready { box-shadow: 0 0 0 2px var(--sage-d); }
+.eq-sets { flex: 1; min-width: 0; font-size: 11.5px; line-height: 1.3; max-height: 54px; overflow: hidden; }
+.eq-sets .px-inset { margin: 0 !important; padding: 2px 5px !important; font-size: 11.5px !important; }
+.gear-tile { position: relative; }
+.gear-tile .gear-eq { position: absolute; left: 2px; top: 1px; font-size: 10px; font-weight: 700; color: #fff; background: var(--sage-d); padding: 0 2px; line-height: 1.2; }
+.fit-body .fit-tabs .inv-filter-btn { min-width: 0; flex: 1; }
+.fit-body .fit-tabs .fit-tabs-note { flex: 0 0 auto; }
+.info-head canvas.ic-16-2x { width: 32px; height: 32px; }
+/* PATCH 116: compact facility header (≈ half the old height) */
+.shop-rpg-npc-col { height: 92px; width: 92px; }
+.shop-rpg-npc-col .shop-rpg-npc-img, .shop-rpg-npc-col .shop-rpg-npc-img.cabin-hero-art { height: 190px; }
+.shop-rpg-info-col { gap: 4px; }
+.shop-rpg-bubble { font-size: 12px; line-height: 1.25; padding: 3px 7px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shop-rpg-upgrade-bar { padding: 3px 5px; gap: 5px; }
+.shop-rpg-upgrade-bar .up-next { flex: 1; min-width: 0; font-size: 11px; line-height: 1.2; color: #dcd0e8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shop-rpg-upgrade-bar .up-next b { color: #f2cf72; }
+.shop-rpg-upgrade-bar .up-btn { font-size: 12px; padding: 4px 6px; flex-shrink: 0; }
+.shop-rpg-stage { min-height: 0; padding: 4px 6px 4px 4px; }
