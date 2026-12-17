@@ -1,7 +1,8 @@
-import { ITEMS } from '../data/itemsAndStages';
+import { ITEMS, lookOf } from '../data/itemsAndStages';
 import { px, shadeHex } from './pixelPrimitives';
 
-export function drawItemIcon16(canvasEl: HTMLCanvasElement | null, itemId: string): void {
+export function drawItemIcon16(canvasEl: HTMLCanvasElement | null, realId: string): void {
+  const itemId = lookOf(realId);
   if (!canvasEl) return;
   const c = canvasEl.getContext('2d');
   if (!c) return;

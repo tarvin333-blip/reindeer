@@ -10,7 +10,9 @@ import {
   SHOP_CONSUMABLES,
   type FacilityId
 } from '../data/campFacilities';
-import { ITEMS, STAGES, type EquipSlot } from '../data/itemsAndStages';
+import { ITEMS, MAX_PLUS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, plusMult, type EquipSlot } from '../data/itemsAndStages';
+import { enhanceCost, enhanceRate, FORGE_MATS, gearPlus, maxPlusForForge, PITY_STEP, salvageItem, salvageValue, tryEnhance } from '../data/gear';
+import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { LOOT_BY_ID } from '../data/exploreData';
 import { BAG_STACK } from './bagModal';
 import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
@@ -255,7 +257,7 @@ export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills'): void {
   renderLobby();
 }
 
-export function setCraftSubTab(sub: 'gear' | 'units'): void {
+export function setCraftSubTab(sub: 'gear' | 'enhance' | 'units'): void {
   SFX.click();
   uiFlags.craftSubTab = sub;
   renderLobby();
@@ -476,7 +478,7 @@ export function sellLoot(id: string): void {
 
 export function sellAllLoot(): void {
   let total = 0;
-  for (const id of Object.keys(save.loot || {})) total += sellLootInternal(id);
+  for (const id of Object.keys(save.loot || {})) if (!FORGE_MATS.includes(id)) total += sellLootInternal(id);
   if (!total) return;
   SFX.click();
   persistSave();
@@ -1044,7 +1046,7 @@ function renderCabinContent(container: HTMLElement): void {
     const toPip = (v: number, max: number) => Math.max(1, Math.min(8, Math.round((v / max) * 8)));
     const slotNames: Record<EquipSlot, string> = { head: 'Head (Hat)', weapon: 'Hand (Weapon)', outfit: 'Body (Outfit)' };
     const shortSlot: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
-    const filteredInv = save.inventory.filter(id => ITEMS[id] && (uiFlags.invFilter === 'all' || ITEMS[id].slot === uiFlags.invFilter));
+    const filteredInv = sortedGear(save.inventory).filter(id => uiFlags.invFilter === 'all' || ITEMS[id].slot === uiFlags.invFilter);
     const invTotal = Math.max(10, Math.ceil(filteredInv.length / 5) * 5);
 
     const cells: string[] = [];
@@ -1053,8 +1055,9 @@ function renderCabinContent(container: HTMLElement): void {
       if (id && ITEMS[id]) {
         const it = ITEMS[id];
         const isEq = save.equipped[it.slot] === id;
-        cells.push(`<div class="inv-cell ${isEq ? 'equipped' : ''} ${uiFlags.selectedInvId === id ? 'selected' : ''}" onpointerdown="onInvPointerDown(event,'${id}')">
-          <span class="inv-cell-tag">${shortSlot[it.slot]}</span>
+        const rc = itemRarity(id) === 'common' ? '' : `border-color:${RARITY_COLOR[itemRarity(id)]};`;
+        cells.push(`<div class="inv-cell ${isEq ? 'equipped' : ''} ${uiFlags.selectedInvId === id ? 'selected' : ''}" style="${rc}" onpointerdown="onInvPointerDown(event,'${id}')">
+          <span class="inv-cell-tag">${shortSlot[it.slot]}</span>${gearPlus(id) ? `<span class="inv-cell-plus">+${gearPlus(id)}</span>` : ''}
           <canvas id="invIco_${i}" class="px ic-16-2x" width="16" height="16"></canvas>
         </div>`);
       } else {
@@ -1066,7 +1069,8 @@ function renderCabinContent(container: HTMLElement): void {
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) {
       const it = ITEMS[uiFlags.selectedInvId];
       const isEq = save.equipped[it.slot] === uiFlags.selectedInvId;
-      invInfoHtml = `<div style="min-width:0;"><b>${it.name}</b> (${shortSlot[it.slot]})<br/>HP+${it.hp} ATK+${it.atk} DEF+${it.def} MAG+${it.mag} SPD+${it.spd || 0}</div>` +
+      const r = itemRarity(it.id);
+      invInfoHtml = `<div style="min-width:0;"><b>${gearName(it.id)}</b> <span style="font-size:11px; color:${RARITY_COLOR[r]};">${r.toUpperCase()}</span> (${shortSlot[it.slot]})<br/>${statLine(it.id, gearPlus(it.id))}</div>` +
         (isEq ? `<span class="px-font" style="font-size:7px; color:var(--sage-d); flex-shrink:0;">EQUIPPED</span>` : `<button class="px-btn btn-sage" style="font-size:10px; padding:5px 8px; flex-shrink:0;" onclick="equipItem('${it.id}')">EQUIP</button>`);
     }
 
@@ -1109,7 +1113,7 @@ function renderCabinContent(container: HTMLElement): void {
             return `<div id="eqDrop_${sl}" class="eq-slot" data-slot="${sl}" onclick="selectInv('${save.equipped[sl]}')">
               <span class="eq-slot-lbl">${slotNames[sl]}</span>
               <div class="eq-slot-icon-box"><canvas id="eqIco_${sl}" class="px ic-16-2x" width="16" height="16"></canvas></div>
-              <span class="eq-slot-name">${it ? it.name : '-'}</span>
+              <span class="eq-slot-name">${it ? gearName(it.id) : '-'}</span>
             </div>`;
           }).join('')}
         </div>
@@ -1208,15 +1212,114 @@ function renderCabinContent(container: HTMLElement): void {
   }
 }
 
+const SLOT_SHORT: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
+
+/** Owned gear, best first (rarity, then + level). */
+function sortedGear(ids: string[]): string[] {
+  return ids.filter(id => ITEMS[id]).sort((a, b) =>
+    RARITY_ORDER[itemRarity(b)] - RARITY_ORDER[itemRarity(a)] || gearPlus(b) - gearPlus(a));
+}
+
+const statLine = (id: string, plus: number): string => {
+  const it = ITEMS[id];
+  const m = plusMult(plus);
+  const f = (v: number) => Math.round(v * m);
+  return `HP+${f(it.hp)} ATK+${f(it.atk)} DEF+${f(it.def)} MAG+${f(it.mag)} CRIT+${f(it.crit)}`;
+};
+
+export const gearName = (id: string): string => {
+  const p = gearPlus(id);
+  return `${p ? `+${p} ` : ''}${ITEMS[id]?.name || id}`;
+};
+
+function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number): void {
+  const ids = sortedGear(save.inventory);
+  const sel = pickSel('enh', ids.map(id => ({ id })));
+  const entries: GridEntry[] = ids.map(id => ({
+    id, label: gearName(id), rim: RARITY_COLOR[itemRarity(id)],
+    badge: gearPlus(id) ? `+${gearPlus(id)}` : undefined,
+    draw: el => drawItemIcon16(el, id)
+  }));
+  const id = sel?.id;
+  let card = '';
+  if (id) {
+    const it = ITEMS[id];
+    const cur = gearPlus(id);
+    const r = itemRarity(id);
+    const cap = maxPlusForForge(forgeLv);
+    const cost = enhanceCost(id);
+    const have = { st: save.loot?.enh_stone || 0, sf: save.loot?.star_frag || 0 };
+    const rate = Math.round(enhanceRate(id) * 100);
+    const pity = save.gearPity?.[id] || 0;
+    const busy = smithBusy();
+    let action = '';
+    if (cur >= MAX_PLUS) action = `<div style="font-weight:700; color:var(--gold-d);">👑 MAX +${MAX_PLUS}!</div>`;
+    else if (cur >= cap) action = `<div style="font-weight:700; color:var(--berry-d);">🔒 Upgrade the Forge to LV.${forgeLv + 1} to reach +${cur + 1}</div>`;
+    else {
+      const ok = save.coins >= cost.coins && have.st >= cost.stones && have.sf >= cost.stars;
+      action = `
+        <div style="font-size:13px;">+${cur} → <b>+${cur + 1}</b>: ${statLine(id, cur + 1)}</div>
+        <div style="font-size:13px; margin-top:2px;">Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}</div>
+        <div style="font-size:13px; margin-top:2px;">🪙 <b style="color:${save.coins >= cost.coins ? 'inherit' : 'var(--berry-d)'};">${cost.coins}</b> • 🪨 <b style="color:${have.st >= cost.stones ? 'inherit' : 'var(--berry-d)'};">${have.st}/${cost.stones}</b>${cost.stars ? ` • ⭐ <b style="color:${have.sf >= cost.stars ? 'inherit' : 'var(--berry-d)'};">${have.sf}/${cost.stars}</b>` : ''}</div>
+        <button class="px-btn btn-gold" style="font-size:14px; padding:6px 10px; margin-top:5px; width:100%;" ${ok && !busy ? '' : 'disabled'} onclick="enhanceGear('${id}')">🔨 ENHANCE</button>`;
+    }
+    const equipped = Object.values(save.equipped).includes(id);
+    card = `<div class="px-inset" style="padding:6px 8px; margin-top:6px;">
+      <div style="font-size:15px; font-weight:700;">${gearName(id)} <span style="font-size:12px; color:${RARITY_COLOR[r]};">${r.toUpperCase()}</span> <span style="font-size:12px; color:var(--ink-muted);">(${SLOT_SHORT[it.slot]})</span></div>
+      <div style="font-size:13px; color:var(--ink-muted);">Now: ${statLine(id, cur)}</div>
+      ${action}
+      ${equipped ? '' : `<button class="px-btn" style="font-size:12px; padding:4px 8px; margin-top:5px;" ${busy ? 'disabled' : ''} onclick="salvageGear('${id}')">SALVAGE → 🪨 x${salvageValue(id)}</button>`}
+    </div>`;
+  }
+  container.innerHTML = subTabs + `
+    <div class="smith-stage"><canvas id="smithCanvas" class="px" width="48" height="36"></canvas></div>
+    <div style="font-size:12.5px; color:var(--ink-muted); margin:4px 0;">Forge LV.${forgeLv}: gear can reach +${maxPlusForForge(forgeLv)}. Stones drop in the Wilds or come from salvaged gear; +7 and up also need ⭐ Star Fragments.</div>
+  ` + gridHtml('enh', entries, id || '') + card;
+  drawGrid('enh', entries);
+  mountSmith(document.getElementById('smithCanvas') as HTMLCanvasElement | null, id || '');
+}
+
+export function enhanceGear(id: string): void {
+  if (smithBusy()) return;
+  const forgeLv = save.facilities.forge || 0;
+  const res = tryEnhance(id, forgeLv);
+  if (res === 'ok' || res === 'fail') {
+    persistSave();
+    renderLobby(); // shows the spent materials; the button stays disabled while the smith works
+    playSmith(res, gearPlus(id), () => {
+      showToast(res === 'ok' ? `${gearName(id)}! The forge sings.` : `It didn't take... ${ITEMS[id].name} stays +${gearPlus(id)} (next try +${Math.round(PITY_STEP * 100)}%)`);
+      renderLobby();
+    });
+  } else if (res === 'cap') showToast('Upgrade the Forge to go higher!');
+  else if (res === 'poor') showToast('Not enough coins or materials!');
+}
+
+export function salvageGear(id: string): void {
+  if (Object.values(save.equipped).includes(id)) { showToast('Take it off first!'); return; }
+  const name = gearName(id);
+  const n = salvageItem(id);
+  if (!n) { showToast('Keep at least 3 items!'); return; }
+  SFX.crunch(2);
+  persistSave();
+  showToast(`${name} salvaged → 🪨 Enhance Stone x${n}`);
+  renderLobby();
+}
+
 function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   const isGear = uiFlags.craftSubTab === 'gear';
   const shortSlot: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
   const subTabs = `
     <div class="inv-filter-row" style="margin-bottom:6px;">
       <button class="inv-filter-btn ${isGear ? 'active' : ''}" onclick="setCraftSubTab('gear')">FORGE GEAR</button>
-      <button class="inv-filter-btn ${!isGear ? 'active' : ''}" onclick="setCraftSubTab('units')">UPGRADE UNITS (COINS)</button>
+      <button class="inv-filter-btn ${uiFlags.craftSubTab === 'enhance' ? 'active' : ''}" onclick="setCraftSubTab('enhance')">🔨 ENHANCE</button>
+      <button class="inv-filter-btn ${uiFlags.craftSubTab === 'units' ? 'active' : ''}" onclick="setCraftSubTab('units')">UPGRADE UNITS</button>
     </div>
   `;
+
+  if (uiFlags.craftSubTab === 'enhance') {
+    renderEnhance(container, subTabs, forgeLv);
+    return;
+  }
 
   if (isGear) {
     const craftables = Object.values(ITEMS).filter(it => it.cost);
@@ -1325,7 +1428,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
 
   const lootMult = 1 + 0.05 * shopLv;
   const lootEntries = Object.entries(save.loot || {}).filter(([id, n]) => n > 0 && LOOT_BY_ID[id]);
-  const lootTotal = lootEntries.reduce((a, [id, n]) => a + Math.round(LOOT_BY_ID[id].price * lootMult) * n, 0);
+  const lootTotal = lootEntries.filter(([id]) => !FORGE_MATS.includes(id)).reduce((a, [id, n]) => a + Math.round(LOOT_BY_ID[id].price * lootMult) * n, 0);
   const lootHtml = lootEntries.length === 0
     ? `<div class="px-inset" style="padding:6px 8px; font-size:13px; margin-bottom:6px; color:var(--ink-muted);">🎒 <b>SELL LOOT:</b> nothing to sell yet — explore the wilds to collect materials!</div>`
     : `<div class="px-inset" style="padding:6px 8px; margin-bottom:6px;">

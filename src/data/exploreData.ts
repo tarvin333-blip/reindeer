@@ -22,7 +22,9 @@ export const LOOT: LootDef[] = [
   { id: 'coal', name: 'Glowing Coal', icon: '🔥', price: 42, zone: 5 },
   { id: 'thread', name: 'Shadow Thread', icon: '🧵', price: 48, zone: 5 },
   { id: 'bauble', name: 'Golden Bauble', icon: '🔔', price: 90, zone: 0, rare: true },
-  { id: 'star_frag', name: 'Star Fragment', icon: '⭐', price: 160, zone: 0, rare: true }
+  { id: 'star_frag', name: 'Star Fragment', icon: '⭐', price: 160, zone: 0, rare: true },
+  // Forge > ENHANCE material: monster drops, chests and salvaged gear (never in the random pool)
+  { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1 }
 ];
 
 export const LOOT_BY_ID: Record<string, LootDef> = Object.fromEntries(LOOT.map(l => [l.id, l]));

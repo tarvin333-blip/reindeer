@@ -2,6 +2,7 @@ import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { HAIR_STYLES, RACES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { isAdultMode, save } from '../state/saveStore';
 import { px, shadeHex } from './pixelPrimitives';
+import { lookOf } from '../data/itemsAndStages';
 
 export interface HeroRenderOptions {
   raceId?: RaceId;
@@ -179,7 +180,7 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
   }
 
   // 5) DISTINCT BODY SILHOUETTES & LEGS
-  const outId = naked ? 'casual' : (eq && eq.outfit) || 'outfit_striker';
+  const outId = naked ? 'casual' : lookOf((eq && eq.outfit) || 'outfit_striker');
   const outMap: Record<string, { main: string; hi: string; sh: string; acc: string }> = {
     casual:          { main: '#9b91a8', hi: '#bdb4c9', sh: '#786e85', acc: trim },
     outfit_striker:  { main: '#cf7278', hi: '#e69ea3', sh: '#9c4d54', acc: trim },
@@ -258,7 +259,7 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
   // 6) HEADGEAR LAYER
   const hOff = isDeer ? 1 : 0;
   if (hasHat && eq.head) {
-    const hid = eq.head;
+    const hid = lookOf(eq.head);
     if (hid === 'head_beanie') {
       px(c, 6, 3 + hOff + dy, '#cf7278', 12, 4); px(c, 8, 2 + hOff + dy, '#e69ea3', 8, 2);
       px(c, 6, 6 + hOff + dy, '#efe6d8', 12, 2); px(c, 11, 1 + hOff + dy, '#efe6d8', 2, 2);
@@ -290,7 +291,7 @@ export function drawHero24(canvasEl: HTMLCanvasElement | null, opts: HeroRenderO
 
   // 7) WEAPON LAYER
   if (!naked && eq && eq.weapon) {
-    const wid = eq.weapon;
+    const wid = lookOf(eq.weapon);
     const wx = swing ? 19 : 18;
     const wy = (swing ? 13 : 15) + hOff + dy;
 

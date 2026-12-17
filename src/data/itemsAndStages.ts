@@ -11,6 +11,22 @@ export interface ItemDef {
   crit: number;
   spd?: number;
   cost?: { coins: number; gems: number };
+  rarity?: Rarity; // default 'common'
+  look?: string; // drop-only gear reuses an existing item's pixel art
+  dropZone?: number; // first Wilds zone where it can drop (drop-only gear)
+}
+
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export const RARITY_COLOR: Record<Rarity, string> = { common: '#8f8a80', rare: '#3f8fd0', epic: '#9a5cc8', legendary: '#e0962a' };
+export const RARITY_ORDER: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+export const MAX_PLUS = 10;
+export const itemRarity = (id: string): Rarity => ITEMS[id]?.rarity || 'common';
+/** Pixel art id used to draw an item (drop gear borrows an existing look). */
+export const lookOf = (id: string): string => ITEMS[id]?.look || id;
+/** Stat multiplier of a +N item: +8% per level, +7 and up give an extra +6% each (+10 = x2.04). */
+export function plusMult(plus: number): number {
+  const p = Math.max(0, Math.min(MAX_PLUS, plus | 0));
+  return 1 + p * 0.08 + Math.max(0, p - 6) * 0.06;
 }
 
 export type BossIntentType = 'attack' | 'heavy' | 'heal' | 'hazard' | 'shield';
@@ -69,8 +85,8 @@ export const ITEMS: Record<string, ItemDef> = {
   head_hood:   { id: 'head_hood',   slot: 'head', name: 'Elf Barista Hood', hp: 24, atk: 1, def: 4, mag: 7, crit: 3, spd: 2 },
   head_elfcap: { id: 'head_elfcap', slot: 'head', name: 'Antlered Elf Cap', hp: 14, atk: 4, def: 2, mag: 0, crit: 6, spd: 2 },
   head_frostantler: { id: 'head_frostantler', slot: 'head', name: 'Frostbitten Antlers', hp: 12, atk: 3, def: 2, mag: 6, crit: 5, spd: 1 },
-  head_crown:  { id: 'head_crown',  slot: 'head', name: 'Golden Reindeer Crown',    hp: 55, atk: 12, def: 8, mag: 10, crit: 10, spd: 3, cost: { coins: 180, gems: 3 } },
-  head_antler: { id: 'head_antler', slot: 'head', name: 'Berry Antler Crown', hp: 42, atk: 14, def: 5, mag: 6, crit: 12, spd: 4, cost: { coins: 230, gems: 4 } },
+  head_crown:  { id: 'head_crown',  slot: 'head', name: 'Golden Reindeer Crown',    hp: 55, atk: 12, def: 8, mag: 10, crit: 10, spd: 3, cost: { coins: 180, gems: 3 }, rarity: 'rare' },
+  head_antler: { id: 'head_antler', slot: 'head', name: 'Berry Antler Crown', hp: 42, atk: 14, def: 5, mag: 6, crit: 12, spd: 4, cost: { coins: 230, gems: 4 }, rarity: 'rare' },
 
   // Outfits
   outfit_striker:  { id: 'outfit_striker',  slot: 'outfit', name: 'Berry Coat',    hp: 26, atk: 7, def: 3, mag: 0, crit: 4, spd: 2 },
@@ -79,8 +95,8 @@ export const ITEMS: Record<string, ItemDef> = {
   outfit_cleric:   { id: 'outfit_cleric',   slot: 'outfit', name: 'Sage Barista Outfit',      hp: 40, atk: 1, def: 6, mag: 9, crit: 3, spd: 1 },
   outfit_archer:   { id: 'outfit_archer',   slot: 'outfit', name: 'Furred Archer Vest', hp: 24, atk: 6, def: 3, mag: 0, crit: 5, spd: 3 },
   outfit_reaper:   { id: 'outfit_reaper',   slot: 'outfit', name: 'Reaper Winter Coat', hp: 22, atk: 4, def: 3, mag: 7, crit: 4, spd: 2 },
-  outfit_apron:    { id: 'outfit_apron',    slot: 'outfit', name: 'Chef Apron Outfit',   hp: 68, atk: 14, def: 8, mag: 8, crit: 8, spd: 3, cost: { coins: 220, gems: 4 } },
-  outfit_yukata:   { id: 'outfit_yukata',   slot: 'outfit', name: 'New Year Yukata',   hp: 84, atk: 18, def: 10, mag: 12, crit: 11, spd: 4, cost: { coins: 310, gems: 5 } },
+  outfit_apron:    { id: 'outfit_apron',    slot: 'outfit', name: 'Chef Apron Outfit',   hp: 68, atk: 14, def: 8, mag: 8, crit: 8, spd: 3, cost: { coins: 220, gems: 4 }, rarity: 'rare' },
+  outfit_yukata:   { id: 'outfit_yukata',   slot: 'outfit', name: 'New Year Yukata',   hp: 84, atk: 18, def: 10, mag: 12, crit: 11, spd: 4, cost: { coins: 310, gems: 5 }, rarity: 'rare' },
 
   // Weapons
   wpn_sword:     { id: 'wpn_sword',     slot: 'weapon', name: 'Gilded Silver Sword',    hp: 4,  atk: 12, def: 1, mag: 1, crit: 8, spd: 2 },
@@ -89,8 +105,22 @@ export const ITEMS: Record<string, ItemDef> = {
   wpn_bellwand:  { id: 'wpn_bellwand',  slot: 'weapon', name: 'Golden Star Bell Wand',   hp: 14, atk: 5,  def: 2, mag: 12, crit: 5, spd: 2 },
   wpn_bow:       { id: 'wpn_bow',       slot: 'weapon', name: 'Holly Longbow',          hp: 4,  atk: 11, def: 1, mag: 0, crit: 10, spd: 3 },
   wpn_scythe:    { id: 'wpn_scythe',    slot: 'weapon', name: 'Rime Reaper Scythe',     hp: 4,  atk: 12, def: 1, mag: 8, crit: 9, spd: 2 },
-  wpn_candygs:   { id: 'wpn_candygs',   slot: 'weapon', name: 'Candy Greatsword',     hp: 18, atk: 20, def: 3, mag: 6, crit: 14, spd: 2, cost: { coins: 240, gems: 4 } },
-  wpn_krampaxe:  { id: 'wpn_krampaxe',  slot: 'weapon', name: 'Pastel Krampus Axe',  hp: 26, atk: 28, def: 5, mag: 8, crit: 18, spd: 3, cost: { coins: 340, gems: 6 } }
+  wpn_candygs:   { id: 'wpn_candygs',   slot: 'weapon', name: 'Candy Greatsword',     hp: 18, atk: 20, def: 3, mag: 6, crit: 14, spd: 2, cost: { coins: 240, gems: 4 }, rarity: 'rare' },
+  wpn_krampaxe:  { id: 'wpn_krampaxe',  slot: 'weapon', name: 'Pastel Krampus Axe',  hp: 26, atk: 28, def: 5, mag: 8, crit: 18, spd: 3, cost: { coins: 340, gems: 6 }, rarity: 'epic' },
+
+  // ── Drop-only gear (monsters in the Wilds; rarer = harder to find) ──
+  wpn_frostfang:    { id: 'wpn_frostfang',    slot: 'weapon', name: 'Frostfang Blade',      hp: 6,  atk: 18, def: 2,  mag: 4,  crit: 10, spd: 2, rarity: 'rare', look: 'wpn_sword', dropZone: 1 },
+  wpn_aurorastaff:  { id: 'wpn_aurorastaff',  slot: 'weapon', name: 'Aurora Staff',         hp: 8,  atk: 8,  def: 2,  mag: 20, crit: 9,  spd: 2, rarity: 'rare', look: 'wpn_icestaff', dropZone: 1 },
+  head_wolfhood:    { id: 'head_wolfhood',    slot: 'head',   name: 'Wolfpelt Hood',        hp: 30, atk: 6,  def: 6,  mag: 4,  crit: 6,  spd: 2, rarity: 'rare', look: 'head_hood', dropZone: 2 },
+  outfit_snowmail:  { id: 'outfit_snowmail',  slot: 'outfit', name: 'Snowdrift Mail',       hp: 64, atk: 6,  def: 14, mag: 2,  crit: 3,  spd: 1, rarity: 'rare', look: 'outfit_vanguard', dropZone: 2 },
+  wpn_nutblade:     { id: 'wpn_nutblade',     slot: 'weapon', name: 'Nutcracker Blade',     hp: 20, atk: 30, def: 4,  mag: 8,  crit: 16, spd: 3, rarity: 'epic', look: 'wpn_candygs', dropZone: 2 },
+  wpn_starscepter:  { id: 'wpn_starscepter',  slot: 'weapon', name: 'Starfall Scepter',     hp: 20, atk: 10, def: 4,  mag: 30, crit: 12, spd: 3, rarity: 'epic', look: 'wpn_bellwand', dropZone: 3 },
+  head_toycrown:    { id: 'head_toycrown',    slot: 'head',   name: 'Toy King Crown',       hp: 60, atk: 14, def: 9,  mag: 12, crit: 12, spd: 3, rarity: 'epic', look: 'head_crown', dropZone: 3 },
+  outfit_queenrobe: { id: 'outfit_queenrobe', slot: 'outfit', name: 'Ice Queen Robe',       hp: 70, atk: 8,  def: 10, mag: 22, crit: 8,  spd: 3, rarity: 'epic', look: 'outfit_frost', dropZone: 3 },
+  wpn_krampusmaw:   { id: 'wpn_krampusmaw',   slot: 'weapon', name: 'Krampus Maw',          hp: 36, atk: 42, def: 8,  mag: 12, crit: 24, spd: 4, rarity: 'legendary', look: 'wpn_krampaxe', dropZone: 3 },
+  wpn_eternalfrost: { id: 'wpn_eternalfrost', slot: 'weapon', name: 'Eternal Frost Reaper', hp: 30, atk: 26, def: 6,  mag: 36, crit: 22, spd: 4, rarity: 'legendary', look: 'wpn_scythe', dropZone: 4 },
+  head_northstar:   { id: 'head_northstar',   slot: 'head',   name: 'North Star Antlers',   hp: 80, atk: 20, def: 12, mag: 18, crit: 18, spd: 5, rarity: 'legendary', look: 'head_antler', dropZone: 4 },
+  outfit_aurora:    { id: 'outfit_aurora',    slot: 'outfit', name: 'Aurora Festival Robe', hp: 110, atk: 24, def: 16, mag: 20, crit: 16, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 4 }
 };
 
 export const STAGES: StageDef[] = [

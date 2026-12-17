@@ -1,6 +1,6 @@
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
-import { ITEMS } from '../data/itemsAndStages';
+import { ITEMS, plusMult } from '../data/itemsAndStages';
 import { DEFAULT_DECK_IDS, UNIT_MAP } from '../data/units';
 import type { FacilityId } from '../data/campFacilities';
 
@@ -56,6 +56,8 @@ export interface SaveState {
   bossCores?: number; // dropped by zone bosses, spent on ultimate upgrades
   skills?: Record<string, number>; // skill id -> level (1..5); skill points = hero level - spent
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
+  gearPlus?: Record<string, number>; // item id -> enhance level (+0..+10, Forge > ENHANCE)
+  gearPity?: Record<string, number>; // item id -> failed enhance tries since the last success
   bag?: Record<string, number>; // owned consumables (shop potions / food), used from the bag
   expedition?: ExpeditionSave | null; // current wilds expedition (resumable from a warp point)
 }
@@ -170,7 +172,7 @@ export const uiFlags = {
   selectedInvId: null as string | null,
   selectedDeckSlot: 0,
   cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills',
-  craftSubTab: 'gear' as 'gear' | 'units',
+  craftSubTab: 'gear' as 'gear' | 'enhance' | 'units',
   tavernSubTab: 'recruit' as 'recruit' | 'quests' | 'bond',
   activeDrawer: null as FacilityId | null,
   nextStagePerk: null as string | null
@@ -242,6 +244,8 @@ export function loadSave(): void {
   if (!Array.isArray(save.claimedQuests)) save.claimedQuests = [];
   if (!save.questStats || typeof save.questStats !== 'object') save.questStats = { wins: 0, combos: 0 };
   if (!save.loot || typeof save.loot !== 'object') save.loot = {};
+  if (!save.gearPlus || typeof save.gearPlus !== 'object') save.gearPlus = {};
+  if (!save.gearPity || typeof save.gearPity !== 'object') save.gearPity = {};
   if (!save.bag || typeof save.bag !== 'object') save.bag = {};
   if (!save.skills || typeof save.skills !== 'object') save.skills = {};
 }
@@ -329,12 +333,13 @@ export function getPlayerStats(): PlayerStats {
   (['head', 'outfit', 'weapon'] as const).forEach(sl => {
     const it = ITEMS[save.equipped[sl]];
     if (it) {
-      maxHp += it.hp || 0;
-      atk += it.atk || 0;
-      def += it.def || 0;
-      mag += it.mag || 0;
-      crit += it.crit || 0;
-      spd += it.spd || 0;
+      const m = plusMult(save.gearPlus?.[it.id] || 0);
+      maxHp += Math.round((it.hp || 0) * m);
+      atk += Math.round((it.atk || 0) * m);
+      def += Math.round((it.def || 0) * m);
+      mag += Math.round((it.mag || 0) * m);
+      crit += Math.round((it.crit || 0) * m);
+      spd += (it.spd || 0) * m;
     }
   });
 

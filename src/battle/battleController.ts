@@ -4,7 +4,8 @@ import { resetUltBoard } from './ultBoard';
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
 import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
-import { FINAL_STAGE_ID, PERKS, STAGES, type StageDef } from '../data/itemsAndStages';
+import { FINAL_STAGE_ID, ITEMS, PERKS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, type StageDef } from '../data/itemsAndStages';
+import { rollGearDrop, rollStoneDrop } from '../data/gear';
 import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { SKILLS, skillLevel } from '../data/skills';
 import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
@@ -747,6 +748,19 @@ function handleEncounterWin(sObj: StageDef): void {
     save.loot[d.id] = (save.loot[d.id] || 0) + 1;
     drops.push(`${d.icon} ${d.name}`);
   }
+  const stones = rollStoneDrop(encounter.elite, sObj.isBoss);
+  if (stones) {
+    save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;
+    drops.push(`🪨 Enhance Stone x${stones}`);
+  }
+  const gear = rollGearDrop(sObj.zone, encounter.elite, sObj.isBoss, sObj.id);
+  let gearHtml = '';
+  if (gear) {
+    const it = ITEMS[gear.id];
+    const r = itemRarity(gear.id);
+    gearHtml = `<div class="win-loot-pill gear-drop" style="border-color:${RARITY_COLOR[r]};">⚔ <b style="color:${RARITY_COLOR[r]};">${r.toUpperCase()}</b> ${it.name}${gear.dup ? ` (owned → 🪨 x${gear.stones})` : ' — equip it in Cabin!'}</div>`;
+    if (!gear.dup && RARITY_ORDER[r] >= 2) setTimeout(() => SFX.win(), 700);
+  }
   save.coins += rewardCoins;
   save.gems += sObj.gems;
   const prevLv = save.level;
@@ -774,6 +788,7 @@ function handleEncounterWin(sObj: StageDef): void {
       <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}G</b></div>
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="win-loot-pill">🎒 LOOT: ${drops.join(' • ')}</div>
+      ${gearHtml}
       ${coresWon ? `<div class="win-loot-pill">💠 BOSS CORE +${coresWon} (upgrade your ULT in Cabin > SKILLS)</div>` : ''}
       ${save.level > prevLv ? `<div class="win-loot-pill" style="background:#f4e7c9;">🌟 +${save.level - prevLv} SKILL POINT${save.level - prevLv > 1 ? 'S' : ''}! Spend it in Cabin → SKILLS</div>` : ''}`;
   }

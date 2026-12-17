@@ -37,6 +37,8 @@ const LOADING_TIPS: string[] = [
   'Talk to villagers marked [!] for special events and gifts!',
   'Watch the boss gauge. When it fills, the boss attacks, so use your ultimate or raise a shield!',
   'Upgrading units and weapons at the Forge & Tavern greatly boosts your starting power.',
+  'Forge > ENHANCE takes gear up to +10. Up to +5 never fails, and a failed try never breaks the item.',
+  'Elites and bosses in the Wilds drop RARE, EPIC and even LEGENDARY gear. Owned duplicates turn into Enhance Stones.',
   'Long DOMINO chains multiply your damage and charge your skill faster!'
 ];
 

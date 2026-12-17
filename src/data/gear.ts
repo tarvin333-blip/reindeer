@@ -1,0 +1,132 @@
+// Gear enhancement (+0..+10) and gear drops from Wilds monsters.
+import { ITEMS, MAX_PLUS, RARITY_ORDER, itemRarity, plusMult, type ItemDef, type Rarity } from './itemsAndStages';
+import { save } from '../state/saveStore';
+
+/** Materials the Forge uses: never sold by SELL ALL. */
+export const FORGE_MATS = ['enh_stone', 'star_frag'];
+
+export const gearPlus = (id: string): number => save.gearPlus?.[id] || 0;
+
+/** Highest + the Forge can reach: Forge LV.1 = +4 … LV.7+ = +10. */
+export function maxPlusForForge(forgeLv: number): number {
+  return Math.max(0, Math.min(MAX_PLUS, forgeLv + 3));
+}
+
+/** Base success chance of going from +cur to +cur+1 (before pity). */
+const BASE_RATE = [1, 1, 1, 1, 1, 0.8, 0.65, 0.5, 0.38, 0.25];
+/** Each failed try on an item adds this much until it succeeds. */
+export const PITY_STEP = 0.08;
+
+export function enhanceRate(id: string): number {
+  const cur = gearPlus(id);
+  if (cur >= MAX_PLUS) return 0;
+  return Math.min(1, BASE_RATE[cur] + (save.gearPity?.[id] || 0) * PITY_STEP);
+}
+
+const RARITY_COST: Record<Rarity, number> = { common: 1, rare: 1.5, epic: 2.2, legendary: 3.2 };
+
+export interface EnhanceCost { coins: number; stones: number; stars: number }
+
+export function enhanceCost(id: string): EnhanceCost {
+  const cur = gearPlus(id);
+  const k = RARITY_COST[itemRarity(id)];
+  return {
+    coins: Math.round((40 + 30 * Math.pow(cur + 1, 1.7)) * k / 5) * 5,
+    stones: Math.ceil((1 + cur) * k),
+    stars: cur >= 6 ? cur - 5 : 0 // +7 and up also need Star Fragments
+  };
+}
+
+export type EnhanceResult = 'ok' | 'fail' | 'max' | 'cap' | 'poor';
+
+export function tryEnhance(id: string, forgeLv: number): EnhanceResult {
+  if (!ITEMS[id] || !save.inventory.includes(id)) return 'poor';
+  const cur = gearPlus(id);
+  if (cur >= MAX_PLUS) return 'max';
+  if (cur >= maxPlusForForge(forgeLv)) return 'cap';
+  const c = enhanceCost(id);
+  const loot = save.loot || (save.loot = {});
+  if (save.coins < c.coins || (loot.enh_stone || 0) < c.stones || (loot.star_frag || 0) < c.stars) return 'poor';
+  save.coins -= c.coins;
+  loot.enh_stone -= c.stones;
+  if (c.stars) loot.star_frag -= c.stars;
+  if (!loot.enh_stone) delete loot.enh_stone;
+  if (!loot.star_frag) delete loot.star_frag;
+  if (!save.gearPlus) save.gearPlus = {};
+  if (!save.gearPity) save.gearPity = {};
+  // Failing never breaks or downgrades the item: only the materials are lost.
+  if (Math.random() < enhanceRate(id)) {
+    save.gearPlus[id] = cur + 1;
+    delete save.gearPity[id];
+    return 'ok';
+  }
+  save.gearPity[id] = (save.gearPity[id] || 0) + 1;
+  return 'fail';
+}
+
+/** Enhance Stones you get back for salvaging (or a duplicate drop of) an item. */
+export function salvageValue(id: string): number {
+  const base = [2, 5, 12, 30][RARITY_ORDER[itemRarity(id)]];
+  return base + Math.floor(gearPlus(id) * 1.5);
+}
+
+export function salvageItem(id: string): number {
+  if (!ITEMS[id] || !save.inventory.includes(id)) return 0;
+  if (Object.values(save.equipped).includes(id)) return 0;
+  if (save.inventory.length <= 3) return 0;
+  const n = salvageValue(id);
+  save.inventory = save.inventory.filter(x => x !== id);
+  if (save.gearPlus) delete save.gearPlus[id];
+  if (save.gearPity) delete save.gearPity[id];
+  if (!save.loot) save.loot = {};
+  save.loot.enh_stone = (save.loot.enh_stone || 0) + n;
+  return n;
+}
+
+export interface GearDrop { id: string; dup: boolean; stones: number }
+
+/**
+ * Roll a gear drop after a Wilds win. Chance and rarity depend on the monster:
+ * elites and bosses drop more often, deeper zones raise the odds of epic /
+ * legendary. Legendary gear only drops from elites or bosses in zone 3+.
+ */
+export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monsterLv: number): GearDrop | null {
+  const chance = boss ? 0.35 : elite ? 0.15 : 0.04 + Math.min(0.03, monsterLv * 0.0015);
+  if (Math.random() >= chance) return null;
+  const z = Math.max(1, zone);
+  const w: Record<Rarity, number> = {
+    common: Math.max(10, 60 - z * 8),
+    rare: 28 + z * 2,
+    epic: (boss || elite ? 12 : 6) * (1 + 0.35 * (z - 1)),
+    legendary: (boss ? 4 : elite ? 1.5 : 0) * (z >= 3 ? 1 + 0.5 * (z - 3) : 0)
+  };
+  const pools: Record<Rarity, ItemDef[]> = { common: [], rare: [], epic: [], legendary: [] };
+  for (const it of Object.values(ITEMS)) {
+    const r = it.rarity || 'common';
+    if (r === 'common' ? !it.cost : (it.dropZone || 99) <= z) pools[r].push(it);
+  }
+  const tiers = (Object.keys(w) as Rarity[]).filter(r => pools[r].length && w[r] > 0);
+  let roll = Math.random() * tiers.reduce((a, r) => a + w[r], 0);
+  let tier = tiers[0];
+  for (const r of tiers) { roll -= w[r]; if (roll <= 0) { tier = r; break; } }
+  const pool = pools[tier];
+  const it = pool[Math.floor(Math.random() * pool.length)];
+  if (save.inventory.includes(it.id)) {
+    // Already owned: it is broken down into Enhance Stones for that item instead.
+    const stones = [2, 5, 12, 30][RARITY_ORDER[tier]];
+    if (!save.loot) save.loot = {};
+    save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;
+    return { id: it.id, dup: true, stones };
+  }
+  save.inventory.push(it.id);
+  return { id: it.id, dup: false, stones: 0 };
+}
+
+/** Enhance Stones dropped by a normal win (on top of the zone loot). */
+export function rollStoneDrop(elite: boolean, boss: boolean): number {
+  if (boss) return 3 + Math.floor(Math.random() * 3);
+  if (elite) return 1 + (Math.random() < 0.5 ? 1 : 0);
+  return Math.random() < 0.3 ? 1 : 0;
+}
+
+export const plusStat = (id: string, v: number): number => Math.round(v * plusMult(gearPlus(id)));
