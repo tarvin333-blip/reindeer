@@ -213,27 +213,34 @@ export async function runPlayerAction(): Promise<void> {
     const coldBoost = ((battle.bossChillTimer > 0 || battle.bossFrozen) ? 1 + passiveValue('shatter') / 100 : 1) * frozenVuln();
     const finalDmg = Math.max(8, Math.round(critApplied * coldBoost * (1 - baseDefPct) * (1 - enrageDefPct)));
 
+    // PATCH 115 (user: slower beats that hold): slow anticipation, fast strike, the impact is HELD,
+    // then a slow eased return. Inner hits of a combo stay snappier; the finisher / heavy hits linger.
+    const big = isHeavy || isFinisher;
+    const windMs = isHeavy ? 460 : big ? 300 : 220;
+    const strikeMs = isHeavy ? 140 : 105;
+    const holdMs = isCrit ? 640 : isHeavy ? 480 : big ? 400 : 240;
+    const backMs = big ? 540 : 280;
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
     // Ice Mage: the ice ball charges during the wind-up and lands exactly on the strike
     if (save.classId === 'frost') {
-      const wind = isHeavy ? 320 : 190, strike = isHeavy ? 140 : 105;
+      const wind = windMs, strike = strikeMs;
       spawnCombatVfx('boss', 'ice_bolt', Math.round((wind + strike) / ICE_BOLT_HIT));
     }
     // Cleric: the star orb (user art) charges at the staff during the wind-up and bursts on the strike; crits are bigger
     if (save.classId === 'cleric') {
-      const wind = isHeavy ? 320 : 190, strike = isHeavy ? 140 : 105;
+      const wind = windMs, strike = strikeMs;
       spawnCombatVfx('boss', isCrit ? 'star_bolt_big' : 'star_bolt', Math.round((wind + strike) / STAR_BOLT_HIT));
     }
     // the attack sample builds up (whoosh) and peaks ~0.25-0.4s in: start it with the wind-up so the peak lands on the hit
     SFX.classAttack(save.classId, h);
-    await sleep(isHeavy ? 320 : 190);
+    await sleep(windMs);
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'strike-p-heavy' : 'strike-p');
     spawnAfterimages('bPlayerCanvas', isHeavy ? 3 : 2, isHeavy ? 45 : 40);
     battle.swing = true;
     drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
-    await sleep(isHeavy ? 140 : 105);
+    await sleep(strikeMs);
 
     // Distinct Pixel-Art Combat VFX per class & hit type (Slash / Pierce / Smash / Magic!)
     const hitVfx: CombatVfxType =
@@ -303,12 +310,12 @@ export async function runPlayerAction(): Promise<void> {
 
     battle.bossHp = nextHp;
     notifyHudUpdate();
-    await sleep(isCrit ? 420 : isHeavy ? 310 : 210);
+    await sleep(holdMs);
 
     battle.swing = false;
     if (pWrap) pWrap.className = 'fighter-slot return-p';
     drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: false });
-    await sleep(isHeavy ? 320 : 210);
+    await sleep(backMs);
     if (bWrap) bWrap.className = 'fighter-slot';
 
     if (battle.bossHp <= 0 || triggeredEnrageThisTurn) break;
@@ -401,7 +408,7 @@ async function bossActionBody(): Promise<void> {
 
   if (bWrap) bWrap.className = 'fighter-slot windup-b';
   SFX.windup();
-  await sleep(280);
+  await sleep(400); // PATCH 115: slower anticipation
 
   // FAIR ASYNC PVP (PLAN A): Rival AI simulates bursting one of their actual 5 defense deck units!
   let pvpDmgBoost = 1.0;
@@ -513,9 +520,9 @@ async function bossActionBody(): Promise<void> {
     }
     notifyHudUpdate();
 
-    await sleep(220);
+    await sleep(420); // PATCH 115: hold the hit
     if (bWrap) bWrap.className = 'fighter-slot return-b';
-    await sleep(180);
+    await sleep(320);
     if (pWrap) pWrap.className = 'fighter-slot';
 
     const newPStage = getAbStage(battle.playerHp, battle.bossMaxHp > 0 ? battle.playerMaxHp : 1);
@@ -1349,8 +1356,8 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
     callbacks?.onLose(`${who} knocked you out!`);
     return;
   }
-  await sleep(220);
+  await sleep(420);
   if (bWrap?.classList.contains('strike-b')) bWrap.className = 'fighter-slot return-b';
-  await sleep(180);
+  await sleep(320);
   if (pWrap?.classList.contains('recoil-p')) pWrap.className = 'fighter-slot';
 }

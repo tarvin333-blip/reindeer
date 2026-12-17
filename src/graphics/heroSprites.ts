@@ -72,7 +72,7 @@ export function heroSpritePath(classId: string): string | null {
 const poseT: PoseT = { swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
 interface PoseT { swing: number; hurt: number; cast: number; holdF: number; holdUntil: number }
 /** User (PATCH 111): poses flashed by too fast to read. Each action pose stays at least this long. */
-const POSE_HOLD = { atk: 380, hurt: 560, windup: 260 };
+const POSE_HOLD = { atk: 480, hurt: 720, windup: 300 }; // PATCH 115: longer
 /** A choreographed move (Vanguard ULT dive) can pin the main hero to one sheet frame; null = normal poses. */
 let forcedFrame: number | null = null;
 export function heroForceFrame(f: number | null): void { forcedFrame = f; }

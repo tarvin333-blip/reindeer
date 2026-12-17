@@ -599,7 +599,7 @@ export function splitChars(text: string): string[] {
   return Array.from(text);
 }
 /** Stagger between characters of a battle number / label: 40 ms, the whole label in at most ~0.36 s. */
-export function charStagger(n: number): number { return n > 1 ? Math.min(90, 720 / (n - 1)) : 0; } // PATCH 112: slower, user
+export function charStagger(n: number): number { return n > 1 ? Math.min(130, 1000 / (n - 1)) : 0; } // PATCH 112/115: slower, user
 /** User rule (PATCH 107): every battle number / label appears ONE CHARACTER AT A TIME, left to right (biggest
  *  digit first), each dropping in a few pixel steps and bouncing once (.fd-ch keyframes in theme.css). */
 export function fillDropChars(el: HTMLElement, text: string): void {
@@ -1880,7 +1880,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     chars.forEach((c, i) => {
       const t = age - i * st;
       if (t >= 0) {
-        const dy = (t < 0.09 ? -8 : t < 0.18 ? -4 : t < 0.25 ? 0 : t < 0.32 ? -2 : 0) * u / 2;
+        const dy = (t < 0.13 ? -8 : t < 0.26 ? -4 : t < 0.36 ? 0 : t < 0.46 ? -2 : 0) * u / 2;
         const y = ct.y + dy;
         ctx.fillStyle = '#43394f';
         ctx.fillText(c, x + 2, y + 2);
