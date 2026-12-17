@@ -101,6 +101,15 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       });
       break;
     }
+    case 'star_bolt': case 'star_bolt_big': { // gold motes into the staff, then a ring of sparks on the burst
+      const h = anchorOf('hero'), big = type === 'star_bolt_big';
+      gather(h.x + h.w * 0.5 + 6, h.ground - h.h * 0.54, { count: big ? 16 : 10, radius: 22, ms: dur * 0.28, pal: PAL.gold });
+      at(dur * 0.45, () => { const a = T();
+        burst(a.x, a.y, { count: big ? 30 : 18, speed: big ? 160 : 120, pal: PAL.gold, spread: Math.PI * 2, gravity: 140, drag: 2.4, ground: a.ground, life: 0.7, big: big ? 0.5 : 0.3 });
+      });
+      at(dur * 0.7, () => { const a = T(); float(a.x, a.y + a.h * 0.3, a.w * 0.6, { count: big ? 10 : 6, pal: PAL.gold, life: 0.8 }); });
+      break;
+    }
     case 'ice_bolt': { // charge motes into the staff tip, trail behind the ball, burst on impact
       const h = anchorOf('hero');
       gather(h.x + h.w * 0.5 + 6, h.ground - h.h * 0.54, { count: 14, radius: 22, ms: dur * 0.34, pal: PAL.ice });

@@ -9,6 +9,8 @@ import { save } from '../state/saveStore';
 export type CombatVfxType =
   | 'slash'
   | 'ice_bolt'
+  | 'star_bolt'
+  | 'star_bolt_big'
   | 'skill_blizzard'
   | 'glacier_armor'
   | 'staff_crystal'
@@ -533,6 +535,41 @@ function iceBolt(cx: CanvasRenderingContext2D, p: number): void {
     draw(3, ex, ey, 22, 16, 2);
   }
 }
+// Star bolt (user art, 8 x 64x54 on a 64 grid = HALF a hero pixel per sheet pixel; crit = a whole hero pixel):
+// the Cleric's normal attack. Spawned at the wind-up like the ice ball: sparkles gather just ahead of her staff,
+// cluster, spin into a star orb (0 -> 0.3), the orb flies with its sparkle tail (ease-in, slight arc) and bursts
+// on the enemy at STAR_BOLT_HIT, then a ring of light orbs, a ring of stars and gold dust centred on the body.
+const starImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/star_bolt.png`);
+export const STAR_BOLT_HIT = 0.45;
+const STAR_T = [0, 0.1, 0.2, 0.3, STAR_BOLT_HIT, 0.57, 0.71, 0.85, 1];
+function starBolt(p: number, big: boolean): boolean {
+  if (!starImg.complete || !starImg.naturalWidth) return false;
+  if (p < 0 || p >= 1) return true;
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const front = hdLayer('stageFrontFxCanvas');
+  if (!hero || !front) return false;
+  const lr = rectOf(front.canvas), hr = rectOf(hero);
+  const hp = Math.max(1, Math.round((hr.width / 32) * (front.canvas.width / lr.width)));
+  const u = big ? hp : Math.max(1, Math.round(hp / 2));
+  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
+  if (!hb || !bb) return false;
+  let f = 0;
+  for (let i = 0; i < 8; i++) if (p >= STAR_T[i]) f = i;
+  if (f === 7 && Math.floor(p * 50) % 2 === 0) return true;
+  const sx = hb.cx + hb.w * 0.5 + 2 * hp, sy = hb.top + hb.h * 0.46;   // just ahead of the staff
+  const ex = bb.cx, ey = bb.cy;
+  const draw = (ax: number, ay: number, x: number, y: number): void => {
+    front.drawImage(starImg, f * 64, 0, 64, 54, Math.round(x - ax * u), Math.round(y - ay * u), 64 * u, 54 * u);
+  };
+  hdDirty = true;
+  if (f < 3) draw(32, 26.5, sx, sy);
+  else if (f === 3) {                                             // flight: ease-in toward the body, small arc
+    const k = (p - STAR_T[3]) / (STAR_BOLT_HIT - STAR_T[3]), e = k * k;
+    draw(47, 26.5, sx + (ex - bb.w * 0.15 - sx) * e, sy + (ey - sy) * e - Math.sin(k * Math.PI) * 4 * hp);
+  } else if (f === 4) draw(47, 27, ex - bb.w * 0.15, ey);         // burst at the contact point
+  else draw(32, 26, ex, ey);                                       // rings + dust centred on the body
+  return true;
+}
 import { particlesFor } from './particleRecipes';
 import { clearParticles, setLandingX } from './pixelParticles';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
@@ -660,6 +697,9 @@ function tickVfx(now: number): void {
           rayBurst(cx, { x: tx, y: ty, rays: 7, len: 16, width: 3, pal: PAL.ice, seed: 300 + k }, (clampedP - t0 - 0.1) / 0.2);
         }
         motes(cx, tx, GROUND_Y - 4, clampedP, PAL.ice, 12, 30, 311);
+        break;
+      case 'star_bolt': case 'star_bolt_big': // Cleric normal attack: user's star orb
+        if (!starBolt(clampedP, fx.type === 'star_bolt_big')) rayBurst(cx, { x: tx, y: ty, rays: 8, len: 18, width: 4, pal: PAL.gold, delay: 0.4, seed: 72 }, clampedP);
         break;
       case 'ice_bolt': // Ice Mage normal attack: user's ice ball — charge at the staff, fly, shatter on the body
         iceBolt(cx, clampedP);

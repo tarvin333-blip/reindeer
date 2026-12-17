@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -217,6 +217,11 @@ export async function runPlayerAction(): Promise<void> {
       const wind = isHeavy ? 320 : 190, strike = isHeavy ? 140 : 105;
       spawnCombatVfx('boss', 'ice_bolt', Math.round((wind + strike) / ICE_BOLT_HIT));
     }
+    // Cleric: the star orb (user art) charges at the staff during the wind-up and bursts on the strike; crits are bigger
+    if (save.classId === 'cleric') {
+      const wind = isHeavy ? 320 : 190, strike = isHeavy ? 140 : 105;
+      spawnCombatVfx('boss', isCrit ? 'star_bolt_big' : 'star_bolt', Math.round((wind + strike) / STAR_BOLT_HIT));
+    }
     // the attack sample builds up (whoosh) and peaks ~0.25-0.4s in: start it with the wind-up so the peak lands on the hit
     SFX.classAttack(save.classId, h);
     await sleep(isHeavy ? 320 : 190);
@@ -234,9 +239,9 @@ export async function runPlayerAction(): Promise<void> {
         : save.classId === 'frost'
           ? 'ice_bolt'
           : save.classId === 'cleric'
-            ? isCrit ? 'pierce' : 'magic'
+            ? 'star_bolt'
             : isCrit || h % 2 === 0 ? 'pierce' : 'slash';
-    if (hitVfx !== 'ice_bolt') spawnCombatVfx('boss', hitVfx, isHeavy ? 480 : 380);
+    if (hitVfx !== 'ice_bolt' && hitVfx !== 'star_bolt') spawnCombatVfx('boss', hitVfx, isHeavy ? 480 : 380);
     if (isCrit && save.classId === 'striker') {
       spawnCombatVfx('boss', 'slash', 460);
     }
