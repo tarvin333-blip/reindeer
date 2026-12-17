@@ -1,3 +1,4 @@
+import { initSwapButton, updateSwapFab } from '../ui/swapButton';
 import { rectOf } from '../graphics/bodyAnchor';
 import { resetUltBoard } from './ultBoard';
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
@@ -57,6 +58,7 @@ import {
   spawnTurnEnemyObstacles,
   stepGridAnimations,
   tickPairAutoSwap,
+  swapCurrentPair,
   type TutorialEvent
 } from './physics';
 
@@ -1466,24 +1468,44 @@ export function initBattleInputs(): void {
     return Math.max(0, Math.min(COLS - 1, col));
   };
 
+  // Multi-touch safe (PATCH 94): only the finger that started on the board aims and drops, so a second
+  // finger can tap the SWAP button without dropping the piece.
+  let boardPointer = -1;
   canvas.addEventListener('pointerdown', e => {
     if (!battle.active || battle.phase !== 'PUZZLE') return;
+    if (boardPointer !== -1 && boardPointer !== e.pointerId) return;
     ensureAudio();
+    boardPointer = e.pointerId;
     phys.isDown = true;
     phys.hoverCol = getColFromEvent(e);
   });
 
   canvas.addEventListener('pointermove', e => {
-    if (battle.active && battle.phase === 'PUZZLE') {
+    if (battle.active && battle.phase === 'PUZZLE' && (boardPointer === -1 || boardPointer === e.pointerId)) {
       phys.hoverCol = getColFromEvent(e);
     }
   });
 
-  window.addEventListener('pointerup', () => {
+  const boardUp = (e: PointerEvent): void => {
+    if (e.pointerId !== boardPointer) return;
+    boardPointer = -1;
     if (!phys.isDown) return;
     phys.isDown = false;
+    if (e.type === 'pointercancel') return;
     if (!battle.active || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
     void dropPieceInColumn(phys.hoverCol);
+  };
+  window.addEventListener('pointerup', boardUp);
+  window.addEventListener('pointercancel', boardUp);
+
+  const canPlay = (): boolean =>
+    battle.active && battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction)
+    && !!document.getElementById('battleScreen')?.classList.contains('active');
+  initSwapButton({
+    active: canPlay,
+    swap: () => swapCurrentPair(),
+    aim: dir => { phys.hoverCol = Math.max(0, Math.min(COLS - 1, phys.hoverCol + dir)); },
+    drop: () => { if (phys.dropCD <= 0 && !phys.isDown) { ensureAudio(); void dropPieceInColumn(phys.hoverCol); } }
   });
 
   window.addEventListener('resize', () => {
@@ -1541,6 +1563,7 @@ export function tickBattle(dt: number): void {
     // Rhythmic left <-> right auto-swap for 2-block paired pieces while hovering
     const canSwapPair = battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction);
     tickPairAutoSwap(dt, canSwapPair);
+    updateSwapFab(canSwapPair && !!phys.curPiece.partner && phys.curPiece.kind !== 'star_bomb');
 
     // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
     // Blocks piled above the dashed line = instant defeat.

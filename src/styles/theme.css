@@ -3799,3 +3799,20 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .acc-hero-t { font-size: 11.5px; color: var(--ink-muted); letter-spacing: 1px; }
 .acc-hero-n { font-size: 17px; font-weight: 700; word-break: break-all; }
 .acc-hero-s { font-size: 13.5px; }
+
+/* SWAP button (PATCH 94): bottom-left of the board, size/opacity from Settings (--swap-size / --swap-op) */
+.swap-fab {
+  position: absolute; left: 4px; bottom: 4px; z-index: 6;
+  width: var(--swap-size, 60px); height: var(--swap-size, 60px);
+  opacity: calc(var(--swap-op, 0.7) * 0.55);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: var(--gold, #f2cf72); color: var(--ink, #3d3347);
+  border: 3px solid var(--ink, #3d3347); box-shadow: inset -3px -3px 0 rgba(0,0,0,0.18), inset 3px 3px 0 rgba(255,255,255,0.35);
+  font-family: inherit; padding: 0; cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.swap-fab.ready { opacity: var(--swap-op, 0.7); }
+.swap-fab .swap-arrows { font-size: calc(var(--swap-size, 60px) * 0.42); line-height: 1; font-weight: 700; }
+.swap-fab .swap-lbl { font-family: 'Press Start 2P', monospace; font-size: calc(var(--swap-size, 60px) * 0.13); }
+.swap-fab.hit { animation: swapHit 0.18s steps(3) 1; }
+@keyframes swapHit { 0% { transform: translateY(4px); } 100% { transform: translateY(0); } }

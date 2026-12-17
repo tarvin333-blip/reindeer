@@ -25,6 +25,7 @@ const LOADING_TIPS: string[] = [
   'Blocks only break when a ROUND Crash Orb of the same color touches them. Then the whole connected group shatters!',
   'There is no minimum group size: 2 blocks or 12 both break. Bigger groups deal multiplied damage.',
   'Crash Orbs usually come in the color of your biggest pile, and a color that has waited too long is guaranteed one soon.',
+  'Tap SWAP (bottom-left of the board) to flip a pair. On PC: arrows / numpad aim, swap (up) and drop (down).',
   'The more blocks on your board, the more often Crash Orbs come. Early zones are generous; later zones much less.',
   'Keep the board below the red dashed line: a block resting above it ends the fight. Clear tall columns first!',
   'Merge same-colored blocks into 2×2 to spark combos and charge your attack!',

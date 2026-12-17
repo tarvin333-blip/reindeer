@@ -6,6 +6,7 @@
 import { SFX } from '../audio/sfx';
 import { openCloudModal } from '../online/cloudSave';
 import { openAccount, settingsAccountRow } from './accountUi';
+import { cycleSwapOpacity, cycleSwapSize, getSwapPrefs, toggleSwapButton } from './swapButton';
 import { isAdultMode, save } from '../state/saveStore';
 import { PATCH } from '../version';
 import { startGuidedTutorial } from './guidedTutorial';
@@ -21,6 +22,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🧩 Battle board',
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
+      'Pairs: tap ⇄ SWAP (bottom-left of the board) to flip the two blocks. It works with a second finger while you aim. Size / opacity in Settings.',
+      'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
       'More blocks on the board = Crash Orbs come more often (early zones a lot, later zones less).',
       'Blocks piled above the dashed line = instant defeat. Keep the top clear!',
@@ -99,11 +102,15 @@ function onScreen(id: string): boolean {
 
 function settingsHtml(): string {
   const adult = isAdultMode();
+  const sw = getSwapPrefs();
   const row = (label: string, btn: string) =>
     `<div class="set-row"><span>${label}</span>${btn}</div>`;
   return `
     ${settingsAccountRow()}
     ${row('🔊 Sound', `<button class="px-btn ${save.muted ? '' : 'btn-sage'}" onclick="settingsAct('mute')">${save.muted ? 'OFF' : 'ON'}</button>`)}
+    ${row('⇄ Swap button', `<button class="px-btn ${sw.on ? 'btn-sage' : ''}" onclick="settingsAct('swapOn')">${sw.on ? 'ON' : 'OFF'}</button>`)}
+    ${sw.on ? row('⇄ Swap size', `<button class="px-btn" onclick="settingsAct('swapSize')">${({ S: 'SMALL', M: 'MEDIUM', L: 'LARGE' } as Record<string, string>)[sw.size]}</button>`) : ''}
+    ${sw.on ? row('⇄ Swap opacity', `<button class="px-btn" onclick="settingsAct('swapOp')">${sw.op}%</button>`) : ''}
     ${row('🔞 18+ mode', `<button class="px-btn ${adult ? 'btn-berry' : ''}" onclick="settingsAct('adult')">${adult ? 'ON' : 'OFF'}</button>`)}
     ${row('☁️ Cloud save', `<button class="px-btn btn-frost" onclick="settingsAct('cloud')">OPEN</button>`)}
     ${onScreen('titleScreen') ? row('🎬 Intro', `<button class="px-btn" onclick="settingsAct('intro')">REPLAY</button>`) : ''}
@@ -142,6 +149,9 @@ export function setSettingsTab(t: Tab): void {
 }
 export function settingsAct(what: string): void {
   if (what === 'mute') toggleMute();
+  else if (what === 'swapOn') toggleSwapButton();
+  else if (what === 'swapSize') cycleSwapSize();
+  else if (what === 'swapOp') cycleSwapOpacity();
   else if (what === 'adult') toggleAdultMode();
   else if (what === 'account') {
     document.getElementById('settingsModal')?.classList.remove('open');
