@@ -194,35 +194,44 @@ function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number)
   return true;
 }
 import { bodyBox, rectOf, type BodyBox } from './bodyAnchor';
-// Shield Slam (user art, 6 x 32px): wind ring forms at the shield, sonic-boom ring, widest ring parting
-// the air (these fly from the hero's shield to the enemy), star burst on impact, fading shards, last sparkles.
+// Shield Slam (user art, 6 x 32px): wind ring forms AROUND THE SHIELD, sonic-boom ring, widest ring
+// parting the air, star burst on impact, fading shards, last sparkles. Drawn at the hero's own pixel size.
+// The first two rings ride on the shield through the lunge (live rect: the wrapper is CSS-translated),
+// the widest ring leaves the shield and rushes to the enemy, the burst lands on its body at SHIELD_SLAM_HIT.
 const slamImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/shield_slam.png`);
 export const SHIELD_SLAM_HIT = 0.3;
+const SHIELD_PX: [number, number] = [20, 23.5]; // shield centre in the Vanguard bash frame (32px sprite)
+const SLAM_C: [number, number] = [14.5, 15];      // ring centre inside a slam frame
 function shieldSlam(cx: CanvasRenderingContext2D, p: number): boolean {
   if (!slamImg.complete || !slamImg.naturalWidth) return false;
-  const hb = bodyBox('bPlayerCanvas', cx.canvas);
+  const cv = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  if (!cv) return false;
+  const lr = rectOf(cx.canvas);
+  const r = cv.getBoundingClientRect(); // live: follows the lunge transform (only while this effect runs)
+  const sxk = cx.canvas.width / lr.width, syk = cx.canvas.height / lr.height;
+  const heroPx = (r.width / 32) * sxk;            // one hero pixel in layer units
+  const scale = Math.max(1, Math.round(heroPx));
+  const shX = (r.left - lr.left + (SHIELD_PX[0] / 32) * r.width) * sxk;
+  const shY = (r.top - lr.top + (SHIELD_PX[1] / 32) * r.height) * syk;
   const bb = bodyBox('bBossCanvas', cx.canvas);
-  const k = (b: BodyBox | null): number => b ? Math.max(1, Math.round((Math.max(b.w, b.h) * 0.85) / 26)) : 2;
-  const draw = (f: number, x: number, y: number, scale: number, a = 1): void => {
-    const s = 32 * scale;
+  const ex = bb ? bb.cx : BOSS_X, ey = bb ? bb.cy : CENTER_Y;
+  const nx = bb ? bb.cx - bb.w * 0.4 : BOSS_X - 20;
+  const draw = (f: number, x: number, y: number, a = 1): void => {
     cx.save();
     cx.globalAlpha *= Math.max(0, Math.min(1, a));
-    cx.drawImage(slamImg, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+    cx.drawImage(slamImg, f * 32, 0, 32, 32, Math.round(x - SLAM_C[0] * scale), Math.round(y - SLAM_C[1] * scale), 32 * scale, 32 * scale);
     cx.restore();
   };
-  const sx = hb ? hb.cx + hb.w * 0.45 : HERO_X + 20, sy = hb ? hb.cy : CENTER_Y; // the shield front
-  const ex = bb ? bb.cx : BOSS_X, ey = bb ? bb.cy : CENTER_Y;
-  const nx = bb ? bb.cx - bb.w * 0.45 : BOSS_X - 20;                          // enemy's near edge
-  if (p < SHIELD_SLAM_HIT) {   // rings grow while the boom rushes forward (ease-in = accelerates)
-    const t = p / SHIELD_SLAM_HIT;
-    const f = t < 0.3 ? 0 : t < 0.62 ? 1 : 2;
-    const e = t * t;
-    draw(f, sx + (nx - sx) * e, sy + (ey - sy) * e, k(hb));
-  } else {                     // burst on the body, then shards fade, then the last sparkles blink out
+  if (p < 0.13) draw(0, shX, shY);                 // wind gathers around the shield
+  else if (p < 0.21) draw(1, shX, shY);            // sonic boom on the shield at full lunge
+  else if (p < SHIELD_SLAM_HIT) {                  // widest ring leaves the shield, ease-in to the enemy
+    const t = (p - 0.21) / (SHIELD_SLAM_HIT - 0.21), e = t * t;
+    draw(2, shX + (nx - shX) * e, shY + (ey - shY) * e);
+  } else {
     const t = (p - SHIELD_SLAM_HIT) / (1 - SHIELD_SLAM_HIT);
     const f = t < 0.32 ? 3 : t < 0.66 ? 4 : 5;
     if (f === 5 && Math.floor(t * 24) % 2 === 0) return true;
-    draw(f, ex, ey, k(bb), f === 5 ? 1 - (t - 0.66) / 0.34 : 1);
+    draw(f, ex, ey, f === 5 ? 1 - (t - 0.66) / 0.34 : 1);
   }
   return true;
 }

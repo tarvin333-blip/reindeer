@@ -117,3 +117,5 @@ Check each new effect against the checklist at the end before showing it.
    - Timing = the strike's impact frame (anticipation before, burst on the hit, debris after); projectiles start at the weapon tip during the wind-up.
    - Direction follows the attack (left → right toward the enemy); any ground part of the impact goes on the TARGET's feet line.
 4. **Prompts for generated VFX:** say "EFFECT ONLY asset, no characters / floor / background"; describe positions inside the frame (centre, bottom edge = floor contact, empty centre for auras), never "hero on the left, enemy on the right" — the generator will draw them.
+
+- **Held-item effects (user correction, Shield Slam):** an effect described as "around the shield / at the blade / at the staff" is anchored on that ITEM's pixel in the frame being shown (store it per frame like `castTip`), and follows the sprite's live position during lunges (CSS transforms move the canvas). Body centre or bbox edge is wrong for these. Draw it at the hero's pixel size.

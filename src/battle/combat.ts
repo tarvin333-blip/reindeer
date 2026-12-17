@@ -842,7 +842,7 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     spawnCombatVfx('hero', 'staff_crystal', 740);
   }
   const hitDelay = slam ? Math.round(1100 * SHIELD_SLAM_HIT) : 0;
-  spawnFloat(`${d.name}!`, false, 'dmg-magic');
+  spawnFloat(d.name, false, 'dmg-magic skill-name');
   const mom = passiveValue('momentum');
   if (mom > 0) {
     battle.atkCharge += mom;
