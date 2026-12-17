@@ -1,6 +1,6 @@
 # TODO — งานค้างของเกม Reindeer (อัปเดตทุกครั้งที่ทำเสร็จ/มีงานใหม่)
 
-สถานะล่าสุด: PATCH 85 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
+สถานะล่าสุด: PATCH 86 · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
 
 ## 🔴 รอผู้ใช้ (ต้องได้ข้อมูล/ภาพก่อน)
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน
@@ -31,6 +31,7 @@
 - PATCH 83 Bulwark ของ Vanguard ใช้ VFX ที่คุณเจน (วงน้ำที่พื้น → เสาน้ำเกลียว → ประกายสลาย) เสาอยู่หลังตัว วงพื้นด้านหน้าอยู่หน้าเท้า หน้ายังเห็น
 - PATCH 84 Bulwark: เสาน้ำบังตัวละครได้เต็มๆ ตามที่คุณบอก
 - PATCH 85 Bulwark: เสาแสงพุ่งต่อขึ้นไปจนสุดจอ
+- PATCH 86 เพิ่มพิกเซลฟิสิกส์ของผมเองลงบนทุกสกิลที่ใช้ภาพของคุณ (Shield Slam, Bulwark, Flurry, Wind Veil, Adrenaline, Blizzard) ให้ตรงจังหวะเฟรม
 - PATCH 78 เอาตัวละครบอต (RIVAL AI) ออกจาก Hall of Fame / Matchmaking เหลือแต่ผู้เล่นจริง
 - PATCH 77 Cleric ชุดใหม่ (หัวโตแบบ chibi เข้ากับ Ice Mage / Striker) ทั้งฉากต่อสู้และเดินในแมพ
 - PATCH 76 เก็บสี sprite Vanguard / Cleric (ลดสีจาก JPG, เส้นขอบสีเดียว) ระหว่างรอภาพใหม่

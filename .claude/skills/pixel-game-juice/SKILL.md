@@ -129,3 +129,10 @@ Use it for any buff/heal/shield/summon that rises from the floor around the cast
 4. **Front or back:** default = the body stays visible (column behind, near edge of the floor ring + sparkles in front, optional 30% see-through copy). The user may say an effect may cover the hero (Bulwark does) → draw everything in front.
 5. **Timing (of ~1.1 s):** ring 0–0.1, sprout 0.1–0.2, full column held 0.2–0.55, sparkles 0.55–0.7–0.85, last frame blinks out.
 6. **To the top of the screen:** while the full-column frame shows, repeat the column's top row (just its pillar columns, alternating two rows for shimmer) upward in whole hero pixels to the top of the stage; shoot it up with ease-out (~80 ms) as the frame lands, fade it during the last ~90 ms of the frame.
+
+## 6g. Every user-drawn effect gets my physics particles on top (user rule, PATCH 86)
+The user's sheet is the hero shot; my particles (`particleRecipes.ts`) make it grand. For each sheet: list its frame
+times, then add particles that obey physics AT those moments: gather before a charge, a spray when something tears or
+lands (direction = away from the force), streams while it holds (float for rising energy, side bursts for wind), a
+radial burst + floor dust on impact (falling with gravity, bouncing on the feet line), a slow drift-out when it breaks.
+Saturated palette colours only (pale/white particles disappear on the snow stage). Check them in a real battle capture.
