@@ -24,6 +24,23 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'smash': case 'skill_quake':
       at(dur * 0.25, () => { const a = T(); burst(a.x, a.ground - 2, { count: 26, speed: 120, pal: type === 'smash' ? PAL.fire : PAL.gold, angle: -Math.PI / 2, spread: 2.4, ground: a.ground, life: 0.9, big: 0.5 }); });
       break;
+    case 'skill_smite': case 'skill_judgement': { // follows the user's frames, once per pillar
+      const shifts = type === 'skill_judgement' ? [-0.6, 0.3, 0] : [0];
+      const one = type === 'skill_judgement' ? 1200 : dur;
+      shifts.forEach((sh, i) => {
+        const t0 = i * 300;
+        const P = () => { const a = T(); return { ...a, x: a.x + sh * a.w }; };
+        at(t0, () => { const a = P(); gather(a.x, a.ground - 3, { count: 10, radius: 26, ms: one * 0.2, pal: PAL.gold }); });
+        at(t0 + one * 0.28, () => { const a = P(); burst(a.x, a.ground - 2, { count: 8, speed: 70, pal: PAL.gold, angle: -Math.PI / 2, spread: 2.6, gravity: 160, ground: a.ground, life: 0.4 }); });
+        at(t0 + one * 0.36, () => { const a = P();                 // the burst: sparks fly up and out, some bounce
+          burst(a.x, a.ground - 3, { count: 28, speed: 200, pal: PAL.gold, angle: -Math.PI / 2, spread: 2.2, gravity: 380, ground: a.ground, life: 0.8, bounce: 0.45, big: 0.4 });
+          burst(a.x, a.ground - 1, { count: 8, speed: 120, pal: PAL.gold, angle: Math.PI, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
+          burst(a.x, a.ground - 1, { count: 8, speed: 120, pal: PAL.gold, angle: 0, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
+        });
+        at(t0 + one * 0.66, () => { const a = P(); float(a.x, a.ground, a.w * 0.6, { count: 10, pal: PAL.gold }); });
+      });
+      break;
+    }
     case 'skill_earthsplit': { // follows the user's frames: dust along the running crack, rocks thrown up on the
       // eruption, chunks dropping off when the pillars crack and crumble, dust settling at the end
       const h0 = anchorOf('hero');

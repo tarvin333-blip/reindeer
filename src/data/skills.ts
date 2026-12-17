@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
+  vfx?: 'skill_smite' | 'skill_judgement' | 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -94,10 +94,10 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
   ],
   cleric: [
     // Branch A — JUDGEMENT (light that hurts)
-    { id: 'cl_smite', kind: 'active', name: 'Smite', icon: '⚡', color: 'gold', need: 7, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_holy', branch: 0, desc: 'Every 7 GOLD blocks: a pillar of light for {v}% ATK damage.' },
+    { id: 'cl_smite', kind: 'active', name: 'Smite', icon: '⚡', color: 'gold', need: 7, effect: 'dmg', base: 1.4, perLv: 0.5, vfx: 'skill_smite', branch: 0, desc: 'Every 7 GOLD blocks: a pillar of light for {v}% ATK damage.' },
     { id: 'cl_devotion', kind: 'passive', name: 'Verdant Grove', icon: '🌿', pkind: 'drop', pcolor: 'emerald', perLvStat: 10, branch: 0, req: 'cl_smite', reqLv: 2, desc: 'GREEN blocks drop {v}% more often.' },
     { id: 'cl_zeal', kind: 'passive', name: 'Zeal', icon: '🔥', pkind: 'zeal', perLvStat: 20, branch: 0, req: 'cl_devotion', reqLv: 2, desc: 'Every heal also smites the enemy for {v}% of the HP healed.' },
-    { id: 'cl_judge', kind: 'active', name: 'Judgement', icon: '⚖️', color: 'crimson', need: 8, effect: 'judgement', base: 0.6, perLv: 0.18, vfx: 'skill_holy', branch: 0, req: 'cl_zeal', reqLv: 3, capstone: true, desc: 'Every 8 RED blocks: 3 pillars of judgement, {v}% ATK each; every pillar also restores 3% max HP.' },
+    { id: 'cl_judge', kind: 'active', name: 'Judgement', icon: '⚖️', color: 'crimson', need: 8, effect: 'judgement', base: 0.6, perLv: 0.18, vfx: 'skill_judgement', branch: 0, req: 'cl_zeal', reqLv: 3, capstone: true, desc: 'Every 8 RED blocks: 3 pillars of judgement, {v}% ATK each; every pillar also restores 3% max HP.' },
     // Branch B — SANCTUARY (heal, protect, refuse to fall)
     { id: 'cl_light', kind: 'active', name: 'Holy Light', icon: '✨', color: 'emerald', need: 6, effect: 'heal', base: 6, perLv: 2.5, vfx: 'skill_holy', branch: 1, desc: 'Every 6 GREEN blocks: restore {v}% max HP.' },
     { id: 'cl_grace', kind: 'passive', name: 'Blessing', icon: '✨', pkind: 'healamp', perLvStat: 8, branch: 1, req: 'cl_light', reqLv: 2, desc: 'All healing is {v}% stronger.' },

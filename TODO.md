@@ -1,6 +1,6 @@
 # TODO — งานค้างของเกม Reindeer (อัปเดตทุกครั้งที่ทำเสร็จ/มีงานใหม่)
 
-สถานะล่าสุด: PATCH 98
+สถานะล่าสุด: PATCH 99
 
 > ✅ ตีบวกอุปกรณ์ +1~+10 + ช่างตีเหล็กตีทั่ง + มอนดรอปอุปกรณ์ตามความแรร์ (PATCH 98)
 
@@ -8,7 +8,7 @@
 > ✅ ล็อกอิน Google เปิดใช้แล้ว (PATCH 93) — รอทดสอบบนมือถือจริง (ต้องเปิด Google provider + Authorized domain + rule `accounts`) · เล่นได้ที่ https://tarvin333-blip.github.io/reindeer/
 
 ## 🔴 รอผู้ใช้ (ต้องได้ข้อมูล/ภาพก่อน)
-- [ ] VFX สกิลคลีริก (Smite, Judgement, Holy Light, ULT Warm Milk) — ผู้ใช้กำลังเจน
+- [ ] VFX สกิลคลีริกที่เหลือ: Holy Light, ULT Warm Milk (Smite + Judgement ✅ PATCH 99)
 - [ ] คัตอินที่หันผิดทาง — รอบอกว่าตัวไหน
 - [ ] Chibi sprite ของ Archer / Scythe (ใช้ PixelLab generate-with-style แบบ Vanguard) — Cleric ชุด PixelLab #5 พร้อมท่าเคลื่อนไหวเก็บไว้แล้ว ยังไม่ได้ใส่ (ตัวเดิมยังโอเค)
 - [ ] Striker: เฟรม windup / cast เพิ่ม

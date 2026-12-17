@@ -2,7 +2,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_GAP, JUDGE_MS, POUND, setPoundLanding, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -932,7 +932,8 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     heroCast();
     spawnCombatVfx('hero', 'staff_crystal', 740);
   }
-  const hitDelay = slam ? Math.round(1100 * SHIELD_SLAM_HIT) : 0;
+  const smiteVfx = d.vfx === 'skill_smite';
+  const hitDelay = slam ? Math.round(1100 * SHIELD_SLAM_HIT) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : 0;
   spawnFloat(d.name, false, 'dmg-magic skill-name');
   const mom = passiveValue('momentum');
   if (mom > 0) {
@@ -945,10 +946,10 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'heavy':
     case 'chill': {
       const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 8 * lv);
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, smiteVfx ? SMITE_MS : 1100);
       window.setTimeout(() => {
         SFX.boom();
-        triggerAppShake(d.effect === 'heavy');
+        triggerAppShake(d.effect === 'heavy' || smiteVfx);
         if (bWrap) {
           bWrap.className = 'fighter-slot recoil-heavy';
           window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
@@ -979,7 +980,8 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       break;
     }
     case 'judgement': { // 3 pillars of light: each hits and restores 3% max HP
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1300);
+      const judge = d.vfx === 'skill_judgement';
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, judge ? JUDGE_MS : 1300);
       for (let k = 0; k < 3; k++) {
         window.setTimeout(() => {
           if (!battle.active) return;
@@ -990,8 +992,12 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
           triggerAppShake(k === 2);
           spawnFloat(`-${dmg}`, true, k === 2 ? 'dmg-crit' : 'dmg-heavy');
           spawnFloat(`♥ +${hp}`, false, 'dmg-heal');
+          if (bWrap) {
+            bWrap.className = 'fighter-slot recoil-heavy';
+            window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 380);
+          }
           notifyHudUpdate();
-        }, 200 + k * 300);
+        }, judge ? Math.round(SMITE_MS * SMITE_HIT) + k * JUDGE_GAP : 200 + k * 300);
       }
       break;
     }

@@ -27,6 +27,8 @@ export type CombatVfxType =
   | 'skill_shieldslam'
   | 'skill_bulwark'
   | 'skill_earthsplit'
+  | 'skill_smite'
+  | 'skill_judgement'
   | 'skill_wind'
   | 'skill_adrenaline'
   | 'skill_ice'
@@ -349,6 +351,62 @@ function earthSplit(p: number): boolean {
   return true;
 }
 
+// Smite (user art, 8 x 64x72, drawn on a 64 grid = HALF a hero pixel per sheet pixel): a halo ring forms on the
+// floor under the enemy, sparkles rise, a pillar of light falls from the sky (its top row is repeated up to the top
+// of the stage so it really comes from above), bursts on the ground (SMITE_HIT), then scatters into gold dust.
+const smiteImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/smite.png`);
+export const SMITE_MS = 1200;
+export const SMITE_HIT = 0.36;                                    // frame 4 = the burst
+const SMITE_T = [0, 0.1, 0.2, 0.28, 0.36, 0.5, 0.66, 0.82, 1];
+/** Judgement = 3 smites, one every JUDGE_GAP ms, left / right / centre of the enemy. */
+export const JUDGE_GAP = 300;
+export const JUDGE_MS = SMITE_MS + 2 * JUDGE_GAP;
+function smite(p: number, xShift = 0): boolean {
+  if (!smiteImg.complete || !smiteImg.naturalWidth) return false;
+  if (p < 0 || p >= 1) return true;
+  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const front = hdLayer('stageFrontFxCanvas');
+  if (!hero || !front) return false;
+  const lr = rectOf(front.canvas), hr = rectOf(hero);
+  const k = front.canvas.width / lr.width;
+  const hp = Math.max(1, Math.round((hr.width / 32) * k));
+  const half = Math.max(1, Math.round(hp / 2));
+  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
+  if (!hb || !bb) return false;
+  const gy = Math.round(Math.max(hb.bottom, bb.bottom));
+  let f = 0;
+  for (let i = 0; i < 8; i++) if (p >= SMITE_T[i]) f = i;
+  const x = Math.round(bb.cx + xShift * bb.w - 32 * half);
+  const y = gy - 71 * half;                                       // sheet row 71 = the feet line
+  hdDirty = true;
+  if (f >= 2 && f <= 5) {                                         // the beam continues up to the top of the stage
+    let x0 = 64, x1 = 0;                                          // beam columns = opaque pixels of row 3
+    const d = smiteRow(f);
+    for (let i = 0; i < 64; i++) if (d[i]) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); }
+    if (x1 >= x0) {
+      const fade = f === 5 ? Math.max(0, 1 - (p - SMITE_T[5]) / (SMITE_T[6] - SMITE_T[5])) : 1;
+      front.save();
+      front.globalAlpha = fade;
+      for (let yy = y + 3 * half - half; yy > -half; yy -= half)
+        front.drawImage(smiteImg, f * 64 + x0, 3 + (Math.floor((y - yy) / half + p * 40) % 2), x1 - x0 + 1, 1, x + x0 * half, yy, (x1 - x0 + 1) * half, half);
+      front.restore();
+    }
+  }
+  front.drawImage(smiteImg, f * 64, 0, 64, 72, x, y, 64 * half, 72 * half);
+  return true;
+}
+const smiteRows: Record<number, Uint8Array> = {};
+function smiteRow(f: number): Uint8Array {
+  if (smiteRows[f]) return smiteRows[f];
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 1;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(smiteImg, f * 64, 3, 64, 1, 0, 0, 64, 1);
+  const px = g.getImageData(0, 0, 64, 1).data, out = new Uint8Array(64);
+  for (let i = 0; i < 64; i++) out[i] = px[i * 4 + 3] > 0 ? 1 : 0;
+  return (smiteRows[f] = out);
+}
+
 // Vanguard ULT ground pound (user art, 7 frames of 96x72, half a hero pixel each). User choreography: the hero
 // stands, raises the shield, leaps off the top of the screen (frame 0 = take-off dust at the hero's feet), then dives
 // shield-first into the ground in front of the enemy; on that impact (POUND.impact) the rock spikes erupt under the
@@ -590,6 +648,17 @@ function tickVfx(now: number): void {
       case 'skill_shieldslam':
         if (!shieldSlam(cx, clampedP)) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
         break;
+      case 'skill_smite':
+        if (smite(clampedP)) break;
+        pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
+        break;
+      case 'skill_judgement': {
+        const ms = clampedP * JUDGE_MS;
+        let ok = true;
+        [-0.6, 0.3, 0].forEach((sh, i) => { ok = smite((ms - i * JUDGE_GAP) / SMITE_MS, sh) && ok; });
+        if (!ok) pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
+        break;
+      }
       case 'skill_earthsplit':
         if (earthSplit(clampedP)) break;
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);
