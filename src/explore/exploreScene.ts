@@ -1,4 +1,4 @@
-import { meadowBase, meadowGate, meadowHut, meadowProps, meadowSteps } from './meadow';
+import { meadowBase, meadowGate, meadowHut, meadowPOI, meadowProps, meadowSteps } from './meadow';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest } from '../state/questState';
 /**
@@ -386,7 +386,7 @@ function renderBase(st: ExploreState, rnd: () => number, trail: Uint8Array): voi
   }
   for (const lm of st.landmarks) {
     if (st.zone === 1 && lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
-    else drawLandmarkGround(c, lm, bm);
+    else if (st.zone !== 1 || lm.kind === 'ruins') drawLandmarkGround(c, lm, bm);
   }
   // gate pad
   const gx = (MW >> 1) * T;
@@ -1159,6 +1159,22 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     } });
   }
   for (const lm of st.landmarks) {
+    const kind = lm.kind;
+    if (st.zone === 1 && kind !== 'hut') {
+      const x = lm.tx * T + 8 - camX, y = lm.ty * T + 8 - camY;
+      const depth = landmarkTallY(lm);
+      if (x < -64 || x > VW + 64 || y < -16 || y > VH + 100) continue;
+      const draw = () => {
+        const behind = depth !== null && st.hy < depth && Math.abs(st.hx - lm.tx * T - 8) < 52 && st.hy > lm.ty * T - 90;
+        if (behind) c.globalAlpha = 0.52;
+        meadowPOI(c, kind, x, y, tSec);
+        if (behind) c.globalAlpha = 1;
+      };
+      if (depth === null) draw();
+      else q.push({ y: depth, draw });
+      drawLandmarkFx(c, lm, camX, camY, tSec);
+      continue;
+    }
     drawLandmarkFx(c, lm, camX, camY, tSec);
     const ty = landmarkTallY(lm);
     if (ty !== null && st.zone === 1 && lm.kind === 'hut') {

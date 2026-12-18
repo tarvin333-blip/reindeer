@@ -182,8 +182,162 @@ function arch(c: C, f: number) {
   box(c, '#922c47', 26, 13, 5, 8);
   box(c, gold, 27, 13, 3, 4);
 }
+// Native pixel landmarks. Coordinates are local to each reusable transparent strip.
+function oval(c: C, col: string, x: number, y: number, rx: number, ry: number) {
+  for (let j = -ry; j <= ry; j++) {
+    const w = Math.round(rx * Math.sqrt(1 - (j * j) / (ry * ry)));
+    box(c, col, x - w, y + j, 2 * w + 1);
+  }
+}
+function glint(c: C, x: number, y: number, t: number) {
+  if (t % 8 > 4) return;
+  const r = 1 + Math.min(t % 8, 4 - (t % 8));
+  box(c, frost, x - r, y, 2 * r + 1);
+  box(c, frost, x, y - r, 1, 2 * r + 1);
+  box(c, '#fff1a5', x, y);
+}
+function ruins(c: C, f: number) {
+  for (const [x, y, h] of [
+    [12, 68, 30],
+    [44, 52, 39],
+    [76, 52, 37],
+    [108, 68, 24],
+  ]) {
+    oval(c, '#52456750', x, y, 11, 3);
+    box(c, ink, x - 7, y - h, 15, h);
+    box(c, '#777194', x - 6, y - h, 12, h - 2);
+    for (let j = 0; j < h - 3; j += 6) {
+      box(c, '#b1acc1', x - 6, y - h + j, 9, 5);
+      box(c, '#e1d8d2', x - 5, y - h + j, 2, 5);
+      box(c, '#6a6386', x + 2, y - h + j, 1, 5);
+    }
+    for (const top of [y - h, y - 5]) {
+      box(c, ink, x - 9, top, 19, 6);
+      box(c, '#9694b2', x - 8, top + 1, 17, 3);
+      box(c, '#ead4aa', x - 7, top + 1, 12);
+    }
+    box(c, ice, x - 9, y - h - 2, 19, 4);
+    box(c, frost, x - 8, y - h - 4, 15, 4);
+    box(c, frost, x - 6, y - h, 2, 5);
+    box(c, '#554268', x - 3, y - h + 7, 7, 8);
+    const glow = (f + x / 4) % 8 < 4 ? '#8dffff' : '#43bcc6';
+    for (let j = -2; j <= 2; j++)
+      for (const sign of [-1, 1]) box(c, glow, x + sign * (2 - Math.abs(j)), y - h + 11 + j);
+    glint(c, x + 4, y - h - 4, Math.floor(f + x / 8));
+  }
+}
+function crown(c: C, f: number) {
+  oval(c, '#52608152', 48, 87, 27, 5);
+  for (let i = 0; i < 31; i++) {
+    const w = 10 + Math.floor(Math.max(0, i - 20) * 1.1);
+    box(c, ink, 48 - w, 58 + i, 2 * w);
+    box(c, '#804344', 50 - w, 58 + i, w + 3);
+    box(c, '#c67948', 52 - w, 58 + i, 3);
+    box(c, '#9c5542', 53 + Math.floor(i / 8), 58 + i, 3);
+  }
+  oval(c, ink, 46, 80, 5, 7);
+  oval(c, '#ffaa4a', 46, 80, 2, 3);
+  const sway = [0, 0, 1, 1, 0, 0, -1, -1][f];
+  for (const [dx, y, r] of [
+    [0, 49, 25],
+    [-22, 51, 18],
+    [23, 48, 19],
+    [-13, 32, 21],
+    [14, 31, 18],
+    [0, 20, 16],
+    [0, 49, 18],
+  ]) {
+    const x = 48 + dx + (y < 40 ? sway : 0);
+    oval(c, '#183952', x, y, r, r - 1);
+    oval(c, '#21605f', x, y - 2, r - 1, r - 3);
+    for (let j = -2; j <= 2; j++) {
+      const bx = x + j * 6,
+        by = y - Math.floor(r / 3) + Math.abs(j) * 2;
+      oval(c, '#338777', bx, by + 3, 6, 7);
+      oval(c, '#87bcce', bx, by, 6, 6);
+      oval(c, frost, bx, by - 3, 6, 5);
+      if (j % 2 === 0) {
+        const fy = by + 12,
+          lit = (f + j + dx + 32) % 8 < 4;
+        box(c, ink, bx, fy - 4, 1, 4);
+        oval(c, '#9f3540', bx, fy, 3, 3);
+        oval(c, lit ? gold : '#ef6742', bx, fy - 1, 2, 2);
+        box(c, frost, bx - 1, fy - 2);
+      }
+    }
+  }
+  glint(c, 23, 44, f);
+  glint(c, 73, 59, f + 4);
+}
+function basin(c: C, f: number) {
+  for (let i = 0; i < 22; i++) {
+    const a = (i * Math.PI) / 11,
+      x = 48 + Math.round(43 * Math.cos(a)),
+      y = 35 + Math.round(26 * Math.sin(a));
+    oval(c, '#495475', x, y, 5, 4);
+    oval(c, '#8294b0', x, y - 1, 5, 3);
+    oval(c, frost, x - 1, y - 3, 4, 2);
+  }
+  for (const [x, y, h] of [
+    [18, 21, 11],
+    [24, 15, 14],
+    [72, 18, 11],
+    [80, 23, 9],
+  ]) {
+    for (let j = 0; j < h; j++) {
+      const w = Math.min(4, j);
+      box(c, '#4357a2', x - w, y - h + j, w * 2 + 1);
+      box(c, '#67e6ed', x - w, y - h + j, w + 1);
+    }
+    glint(c, x, y - h, f + x);
+  }
+  for (let i = 0; i < 3; i++) {
+    const t = (f + i * 3) % 8,
+      x = 32 + i * 16,
+      y = 37 + (i % 2) * 7;
+    box(c, '#b7fffa', x - t, y, 2 * t + 1);
+    box(c, frost, x - 2, y - 1 - t, 2, 2);
+  }
+}
+function abyss(c: C, f: number) {
+  const layers = ['#545074', '#978499', '#544267', '#372a50', '#211c39', '#141630'];
+  layers.forEach((color, i) => oval(c, color, 32, 32 + i, 30 - i * 3, 28 - i * 3));
+  for (let i = 0; i < 20; i++) {
+    const a = (i * Math.PI) / 10,
+      x = 32 + Math.round(27 * Math.cos(a)),
+      y = 32 + Math.round(25 * Math.sin(a));
+    oval(c, '#76647d', x, y, 4, 4);
+    oval(c, '#a89aa9', x, y - 1, 4, 3);
+    oval(c, frost, x - 1, y - 3, 3, 2);
+  }
+  for (const x of [26, 38]) {
+    box(c, ink, x - 1, 35, 4, 27);
+    box(c, '#cc8553', x, 35, 2, 25);
+  }
+  for (let y = 37; y <= 59; y += 5) {
+    box(c, '#86483c', 26, y, 14, 3);
+    box(c, '#ffcf86', 27, y, 12);
+  }
+  for (let i = 0; i < 4; i++) {
+    const t = (f + 2 * i) % 8,
+      x = 15 + i * 10;
+    box(c, '#ac87da', x, 31 - t * 2, 2, 2);
+    glint(c, x, 31 - t * 2, t);
+  }
+}
+export function meadowPOI(c: C, kind: 'ruins' | 'tree' | 'spring' | 'pit', x: number, y: number, t: number) {
+  const k = meadowKit(),
+    f = Math.floor(t * 4);
+  const [dx, dy] = { ruins: [60, 94], tree: [56, 96], spring: [48, 67], pit: [32, 48] }[kind];
+  stamp(c, k[kind], f, x - dx, y - dy);
+}
+
 function makeKit() {
   return {
+    ruins: strip(120, 72, 8, ruins),
+    tree: strip(96, 96, 8, crown),
+    spring: strip(96, 68, 8, basin),
+    pit: strip(64, 64, 8, abyss),
     snow: strip(16, 16, 8, snow),
     trail: strip(16, 16, 16, (c, i) => terrain(c, i, false)),
     lake: strip(16, 16, 16, (c, i) => terrain(c, i, true)),
