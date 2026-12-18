@@ -386,10 +386,15 @@ export async function playCutIn({
   titleEl.textContent = title;
   subEl.textContent = sub;
 
-  // Speedline direction only. The portrait stays still:
+  // Speedlines and portrait travel toward the opponent on attack, away on hurt:
   // Hero Attack / Boss Hurt  -> +1 (Left to Right)
   // Hero Hurt   / Boss Attack -> -1 (Right to Left)
   const dir = (who === 'hero') === isSkill ? 1 : -1;
+  const toward = who === 'hero' ? 40 : -40;
+  const slideFrom = isSkill ? 0 : toward;
+  const slideTo = isSkill ? toward : 0;
+  strip.style.setProperty('--cutin-from', slideFrom + 'px');
+  strip.style.setProperty('--cutin-to', slideTo + 'px');
 
   // Draw crisp dynamic anime speedlines on #cutinCanvas flowing strictly in `dir`!
   const drawSpeedlines = (frame: number) => {
@@ -485,12 +490,15 @@ export async function playCutIn({
   ov.classList.add('active');
 
   // The speedline canvas fills a variable-width band. Keep fallback sprites square.
-  const drawFallbackSprite = () => {
+  const drawFallbackSprite = (progress: number) => {
     if (!fallback || !cv.clientWidth) return;
     const w = 66 * cv.width * cv.clientHeight / (cv.height * cv.clientWidth);
-    cx.drawImage(fallback, who === 'boss' ? cv.width - w - 4 : 4, 4, w, 66);
+    const glide = Math.max(0, Math.min(1, (progress - 0.1) / 0.8));
+    const offset = Math.round((slideFrom + (slideTo - slideFrom) * glide) / 4) * 4;
+    const x = (who === 'boss' ? cv.width - w - 4 : 4) + offset * cv.width / cv.clientWidth;
+    cx.drawImage(fallback, x, 4, w, 66);
   };
-  drawFallbackSprite();
+  drawFallbackSprite(0);
 
   // Animate speedlines continuously during the 2.3s cut-in so text & full-art are easy to read!
   // Speed lines rush in fast with the strip, ease down to a readable drift, then whip up again on exit.
@@ -502,7 +510,7 @@ export async function playCutIn({
     animFrame += rush;
     drawSpeedlines(Math.round(animFrame));
     if (!hasPortraitPng) {
-      drawFallbackSprite();
+      drawFallbackSprite(k);
     }
   }, 45);
 

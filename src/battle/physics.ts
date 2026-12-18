@@ -1803,31 +1803,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       ctx.restore();
     }
 
-    // Rhythmic swap badge + beat progress bar between the 2 paired blocks
-    if (hoverCells.length === 2) {
-      const lx = gx + ((hoverCells[0].col + hoverCells[1].col + 1) / 2) * cs;
-      const ly = baseY + previewSz / 2;
-      const beatFrac = Math.min(1, phys.pairSwapTimer / PAIR_SWAP_INTERVAL);
-      // Small pixel swap emblem
-      ctx.fillStyle = '#43394f';
-      ctx.fillRect(Math.round(lx - 7), Math.round(ly - 6), 14, 12);
-      ctx.fillStyle = swapPop > 0.25 ? '#fff3c4' : '#f2cf72';
-      ctx.fillRect(Math.round(lx - 6), Math.round(ly - 5), 12, 10);
-      ctx.fillStyle = '#43394f';
-      ctx.font = '14px "Jersey 15", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('⇄', lx, ly + 0.5);
-
-      // Tiny rhythm countdown bar below the badge so player can time the drop!
-      const barW = 24;
-      const bx0 = Math.round(lx - barW / 2);
-      const by0 = Math.round(baseY + previewSz - 3);
-      ctx.fillStyle = 'rgba(42, 35, 54, 0.85)';
-      ctx.fillRect(bx0 - 1, by0 - 1, barW + 2, 4);
-      ctx.fillStyle = beatFrac > 0.78 ? '#ff7a85' : '#f2cf72';
-      ctx.fillRect(bx0, by0, Math.max(1, Math.round(barW * beatFrac)), 2);
-    }
+    // The dedicated SWAP button handles swapping. Keep the preview unobstructed.
   }
 
   // 3) Draw Power Blocks (fused 2x2+ units) with impact squash/tilt + HEARTBEAT (PATCH 92, user):
