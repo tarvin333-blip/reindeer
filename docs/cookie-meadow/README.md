@@ -27,3 +27,12 @@ Eight frames per strip at 4 fps. Anchors measured from the top left to the landm
 | ruins | 120 × 72 | 60, 94 |
 | spring | 96 × 68 | 48, 67 |
 | pit | 64 × 64 | 32, 48 |
+
+## Wilds events · PATCH 126
+
+![Shared and zone-specific events](events.gif)
+
+events.png has four 24×24 frames per row at 4 fps, anchor (12,18).
+Rows in order: merchant, traveler, campfire, altar, well, oven, sled, clockwork robin, prism, forge.
+The preview pairs shared events (left) with local attractions (right).
+The game draws ? and the gold star separately. Source: src/explore/eventArt.ts.

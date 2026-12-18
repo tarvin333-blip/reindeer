@@ -1,3 +1,5 @@
+import { onAccountChange, verifyWildsTester } from '../online/account';
+import { drawEvent, eventNames, localEvents } from './eventArt';
 import { meadowBase, meadowGate, meadowHut, meadowPOI, meadowProps, meadowSteps } from './meadow';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest } from '../state/questState';
@@ -347,6 +349,11 @@ function tryGenerate(seed: number, zone: number, force = false, difficulty: Diff
     const extra = pick(Math.floor(maxD * 0.35), maxD, 35);
     if (extra) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], extra.x, extra.y, true));
   }
+  // Append only after all existing seeded spawns so old chest/event/monster IDs remain stable.
+  if (localEvents[zone]) {
+    const site = pick(12, maxD, 56) ?? pick(10, maxD, 32);
+    if (site) st.events.push({id:106, ...site, kind:localEvents[zone],done:false,armed:true});
+  }
   renderBase(st, rnd, trail);
   return st;
 }
@@ -386,7 +393,7 @@ function renderBase(st: ExploreState, rnd: () => number, trail: Uint8Array): voi
   }
   for (const lm of st.landmarks) {
     if (st.zone === 1 && lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
-    else if (st.zone !== 1 || lm.kind === 'ruins') drawLandmarkGround(c, lm, bm);
+    else if (lm.kind !== 'pit' && (st.zone !== 1 || lm.kind === 'ruins')) drawLandmarkGround(c, lm, bm);
   }
   // gate pad
   const gx = (MW >> 1) * T;
@@ -567,7 +574,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
       '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
       '• 💀 A <b>zone boss</b> waits in a boss room far to the north. Find it and win to unlock the next zone!',
       '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
-      '• 📦 chests, <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
+      '• A <b>gold star</b> marks a unique local event in each zone. Choose one reward or leave. 📦 Chests, <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
       '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
       '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
@@ -673,6 +680,36 @@ function runEvent(ev: EventPoi): void {
   const finish = (): void => { ev.done = true; persistExpedition(); };
   const leave: ModalBtn = { label: 'LEAVE', fn: () => { ev.armed = false; } };
   switch (ev.kind) {
+    case 'oven':
+    case 'sled':
+    case 'clock':
+    case 'prism':
+    case 'forge': {
+      const collect = (label:string, reward:()=>void):ModalBtn => ({label,cls:'btn-sage',fn:()=>{
+        if (ev.done) return;
+        reward(); bumpQuest('local_site'); finish();
+      }});
+      const loot = () => { const item = rollLoot(z, 0.35); addLoot(item.id); showToast('Found '+item.name); };
+      const heal = (part:number) => () => showToast('+' + healPct(part) + ' HP');
+      const coins = () => { save.coins += 12*z; showToast('+' + 12*z + 'G'); };
+      const scout = () => {
+        const st=ex!;
+        for(let i=0;i<st.explored.length;i++){
+          if(Math.hypot(i%MW-Math.floor(ev.x/T), Math.floor(i/MW)-Math.floor(ev.y/T))<=15)st.explored[i]=1;
+        }
+        st.miniDirty=true; showToast('Nearby terrain revealed');
+      };
+      const options: Record<string,[string,ModalBtn,ModalBtn]> = {
+        oven:['A tray of gingerbread is still warm.',collect('EAT (+25% HP)',heal(0.25)),collect('SELL THE BATCH (+12G)',coins)],
+        sled:['A snowbound sled holds a map and a sealed crate.',collect('READ THE MAP (reveal area)',scout),collect('OPEN CRATE (loot)',loot)],
+        clock:['The clockwork robin needs one last turn of the key.',collect('REPAIR (+60 XP)',()=>{save.xp+=60;showToast('+60 XP');}),collect('SALVAGE (loot)',loot)],
+        prism:['The crystal hums in time with your heartbeat.',collect('FOCUS (reveal area)',scout),collect('RESTORE (+30% HP)',heal(0.30))],
+        forge:['A handful of embers still burns in the forge.',collect('SELL EMBERS (+60G)',coins),collect('SEARCH THE ASH (loot)',loot)]
+      };
+      const [info,a,b]=options[ev.kind];
+      showModal(eventNames[ev.kind].toUpperCase(),info,[a,b,leave]);
+      break;
+    }
     case 'merchant':
       showModal('🧳 WANDERING MERCHANT', 'A bundled-up trader offers a steaming mug of cocoa. "Restores a third of your health, friend!"', [
         { label: `BUY COCOA (${40 + z * 10}G) +35% HP`, cls: 'btn-gold', fn: () => {
@@ -893,7 +930,68 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
   ex.walking = ex.path.length > 0;
 }
 
+// Travel helpers use the active expedition and never edit account, PvP or progression flags.
+function bindDevTravel(): void {
+  const button = document.createElement('button');
+  button.className = 'px-btn btn-gold';
+  button.id = 'wildsDev';
+  button.textContent = 'DEV';
+  button.style.cssText = 'position:absolute;left:6px;top:6px;z-index:3;padding:5px;font-size:14px';
+  let revision = 0;
+  const refresh = async () => {
+    const id = ++revision;
+    button.remove();
+    if (await verifyWildsTester() && revision === id) document.getElementById('exViewport')?.append(button);
+  };
+  onAccountChange(() => { void refresh(); });
+  window.addEventListener('online', () => { void refresh(); });
+  void refresh();
+  button.onclick = async () => {
+    const st = ex;
+    const active = () => st === ex && !encounter.active && document.getElementById('exploreScreen')?.classList.contains('active');
+    if (!st || !active() || st.paused || button.disabled) return;
+    const id = revision;
+    button.disabled = true;
+    const allowed = await verifyWildsTester();
+    button.disabled = false;
+    if (id !== revision || !active() || st.paused) return;
+    if (!allowed) { showToast('Owner verification failed. Check your connection.'); return; }
+    const targets = [
+      ...st.landmarks.filter(l => !l.done).map(l => ({label: LANDMARK_NAME[l.kind], point:l})),
+      ...st.events.filter(e => !e.done).map(e => ({label:eventNames[e.kind], point:e})),
+      ...st.monsters.filter(m=>m.boss&&!m.dead).map(m=>({label:'ZONE BOSS',point:m}))
+    ];
+    showModal('DEV • WILDS', 'Live hero • progress saves normally.<br>Zone '+st.zone+' / '+st.difficulty+' • Seed '+st.seed+
+      '<br><select id="devTarget" style="width:100%;font:inherit;padding:8px;margin-top:8px">'+
+      targets.map((o,i)=>'<option value="'+i+'">'+o.label+'</option>').join('')+'</select>', [{label:'CLOSE'}]);
+    const menu = document.getElementById('exploreModalBtns')!;
+    const select = document.getElementById('devTarget') as HTMLSelectElement;
+    const action = (title:string, run:()=>void) => {
+      const el=document.createElement('button');
+      el.className='px-btn btn-sage';el.textContent=title;el.style.width='100%';
+      el.onclick=async()=>{
+        el.disabled=true;
+        const ok=await verifyWildsTester();
+        if(!el.isConnected||!active()||!st.paused||!document.getElementById('exploreModal')?.classList.contains('open'))return;
+        closeModal();
+        if(!ok||revision!==id){showToast('Owner verification required');return;}
+        run();
+      };
+      menu.prepend(el);
+    };
+    action('REVEAL MAP',()=>{st.explored.fill(1);st.miniDirty=true;});
+    if(targets.length) action('TRAVEL',()=>{
+      const target=targets[select.selectedIndex]?.point;
+      if(!target)return;
+      st.path=[];st.keys.clear();st.walking=false;st.hx=target.x;st.hy=target.y;
+      target.armed=true;st.grace=2;reveal(st);
+      if('boss' in target && target.boss){target.armed=false;bossModal(target);}
+    });
+  };
+}
+
 export function initExploreInputs(): void {
+  bindDevTravel();
   const canvas = document.getElementById('exploreCanvas') as HTMLCanvasElement | null;
   if (!canvas) return;
   window.addEventListener('resize', () => { fitW = 0; fitBox(); });
@@ -1048,6 +1146,10 @@ function tick(st: ExploreState, dt: number): void {
     for (const ev of st.events) {
       const d = Math.hypot(ev.x - st.hx, ev.y - st.hy);
       if (d > 30) ev.armed = true;
+      if (ev.id === 106 && !ev.done && d < 72 && !save.seenHints?.includes('local_site')) {
+        (save.seenHints ??= []).push('local_site');
+        showToast('Gold star: ' + eventNames[ev.kind] + ' • choose one reward');
+      }
       if (!ev.done && ev.armed && d < 14) { ev.armed = false; runEvent(ev); return; }
     }
     for (const lm of st.landmarks) {
@@ -1160,7 +1262,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   }
   for (const lm of st.landmarks) {
     const kind = lm.kind;
-    if (st.zone === 1 && kind !== 'hut') {
+    if ((st.zone === 1 && kind !== 'hut') || kind === 'pit') {
       const x = lm.tx * T + 8 - camX, y = lm.ty * T + 8 - camY;
       const depth = landmarkTallY(lm);
       if (x < -64 || x > VW + 64 || y < -16 || y > VH + 100) continue;
@@ -1198,10 +1300,15 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const x = Math.round(ev.x - camX);
       const y = Math.round(ev.y - camY);
       const bob = Math.round(Math.sin(tSec * 3 + ev.id) * 1.5);
-      c.fillStyle = 'rgba(61,51,71,0.3)'; c.fillRect(x - 5, y + 3, 10, 3);
-      c.fillStyle = '#3d3347'; c.fillRect(x - 5, y - 9 + bob, 10, 12);
-      c.fillStyle = '#e0a93a'; c.fillRect(x - 4, y - 8 + bob, 8, 10);
-      drawText(c, '?', x, y - 11 + bob, '#fffaf0');
+      drawEvent(c, ev.kind, x, y, tSec);
+      if (ev.id === 106) {
+        const rows = [8, 8, 28, 127, 62, 28, 54, 34];
+        for (let r = 0; r < rows.length; r++) for (let i = 0; i < 7; i++) {
+          if (!(rows[r] & (1 << i))) continue;
+          c.fillStyle = '#814047'; c.fillRect(x + i - 3, y - 27 + r + bob, 1, 2);
+          c.fillStyle = r < 4 ? '#ffe671' : '#ffae37'; c.fillRect(x + i - 3, y - 27 + r + bob, 1, 1);
+        }
+      } else drawText(c, '?', x, y - 20 + bob, '#fffaf0');
     } });
   }
   for (const m of st.monsters) {
@@ -1328,6 +1435,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
   dot(st.gate.x, st.gate.y, '#f6c94a', 1);
   for (const w of st.warps) if (seen(w.x, w.y)) dot(w.x, w.y, '#7fe0e8');
   for (const ch of st.chests) if (!ch.opened && seen(ch.x, ch.y)) dot(ch.x, ch.y, '#e0a93a', 0);
+  for (const ev of st.events) if (!ev.done && seen(ev.x, ev.y)) dot(ev.x, ev.y, ev.id === 106 ? '#ffb22c' : '#fffaf0', ev.id === 106 ? 1 : 0);
   for (const lm of st.landmarks) if (seen(lm.x, lm.y)) dot(lm.x, lm.y, lm.done ? '#8a8098' : '#c9a0ff', 1);
   if (!st.bossDead && seen(st.bossRoom.cx * T, st.bossRoom.cy * T)) dot(st.bossRoom.cx * T, st.bossRoom.cy * T, '#ff3a55', 2);
   if (Math.floor(tSec * 3) % 2 === 0) dot(st.hx, st.hy, '#ffffff', 1);

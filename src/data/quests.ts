@@ -14,7 +14,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'landmark' | 'pvp' | 'facility' | 'meal';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -141,6 +141,9 @@ export const QUESTS: QuestDef[] = [
     goal: 'Unlock or upgrade buildings 3 times', reward: { coins: 150, gems: 2 } },
 
   // ── Elder's second chain: the Wilds, bosses, PvP (shown on the Elder after his first chain) ──
+  { chain: 'local_sites', id: 'qw_local', npc: 'elder', title: 'A Local Secret', target: 1, key: 'local_site',
+    teach: 'Look for the gold star above a local attraction. Every zone has a different one. Choose a reward to complete the visit.',
+    goal: 'Complete a gold-star event', reward: { gems: 1, coins: 60 }, go: 'wilds' },
   { chain: 'wilds', id: 'qw_chest', npc: 'elder', title: 'Into the Wilds', target: 3, key: 'chest',
     teach: 'The <b>Village Gate</b> leads to the Wilds. Monsters chase you; chests hide loot. Dying only costs XP.',
     goal: 'Open 3 chests in the Wilds', reward: { coins: 90 }, go: 'wilds' },

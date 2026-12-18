@@ -297,3 +297,18 @@ export async function cancelConflict(): Promise<void> {
   conflict = null;
   await signOutAccount();
 }
+
+// Owner-only local QA controls. No server privileges or extra database access.
+// Pin the Firebase identity, never a device ID, display name, or local account link.
+const TESTER_HASH = '64ae0e529c7d6bece0a7132a8ddc4018703e1cdd1d8127b307905c4a7be6403b';
+export async function verifyWildsTester(): Promise<boolean> {
+  const u = fbUser;
+  if (!u || u !== auth?.currentUser || u.isAnonymous) return false;
+  try {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.uid));
+    if (Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('') !== TESTER_HASH) return false;
+    const tokenInfo = await u.getIdTokenResult(true);
+    return u === fbUser && u === auth?.currentUser && tokenInfo.signInProvider === 'google.com'
+      && tokenInfo.claims.sub === u.uid && tokenInfo.claims.email_verified === true;
+  } catch { return false; }
+}

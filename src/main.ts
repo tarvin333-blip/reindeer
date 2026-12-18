@@ -146,6 +146,16 @@ import {
   openQuestLog, closeQuestLog, setQuestTab, selectQuest, acceptQuestClick, claimQuestClick,
   claimBountyClick, trackQuestClick, questGo, initQuestLog, openQuestLogWilds
 } from './ui/questLog';
+if (import.meta.env.DEV) Object.assign(window, {
+  __battleDbg: () => battle,
+  __physDbg: () => phys,
+  __dropDbg: (c: number) => dropPieceInColumn(c),
+  __stageDbg: () => getActiveStageObj(),
+  __blocksBroken: onBlocksBroken,
+  __forceWin: () => handleWin(getActiveStageObj()),
+  exploreDebug,
+});
+
 Object.assign(window, {
   openQuestLog,
   openQuestLogWilds,
@@ -162,13 +172,6 @@ Object.assign(window, {
   useBagItem,
   setBagTab,
   selectBagItem,
-  __battleDbg: () => battle,
-  __physDbg: () => phys,
-  __dropDbg: (c: number) => dropPieceInColumn(c),
-  __stageDbg: () => getActiveStageObj(),
-  __blocksBroken: onBlocksBroken,
-  __forceWin: () => handleWin(getActiveStageObj()),
-  exploreDebug,
   startExploration,
   hasExpeditionSave: hasExpedition,
   exploreGoHome,
