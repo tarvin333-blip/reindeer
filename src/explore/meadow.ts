@@ -6,11 +6,11 @@ const frost = '#fffef2',
   ink = '#40304b',
   red = '#c53443',
   gold = '#ffbb49';
-function box(c: C, color: string, x: number, y: number, w = 1, h = 1) {
+export function box(c: C, color: string, x: number, y: number, w = 1, h = 1) {
   c.fillStyle = color;
   c.fillRect(x, y, w, h);
 }
-function strip(w: number, h: number, n: number, paint: (c: C, i: number) => void) {
+export function strip(w: number, h: number, n: number, paint: (c: C, i: number) => void) {
   const image = document.createElement('canvas');
   image.width = w * n;
   image.height = h;
@@ -26,92 +26,13 @@ function strip(w: number, h: number, n: number, paint: (c: C, i: number) => void
   }
   return { image, w, h, n };
 }
-function stamp(c: C, s: ReturnType<typeof strip>, i: number, x: number, y: number) {
+export function stamp(c: C, s: ReturnType<typeof strip>, i: number, x: number, y: number) {
   c.drawImage(s.image, (i % s.n) * s.w, 0, s.w, s.h, x, y, s.w, s.h);
 }
-function hash(i: number) {
+export function hash(i: number) {
   const v = Math.imul(i ^ (i >>> 16), 0x45d9f3b);
   const mixed = Math.imul(v ^ (v >>> 16), 0x45d9f3b);
   return (mixed ^ (mixed >>> 16)) >>> 0;
-}
-function snow(c: C, i: number) {
-  box(c, '#dfedf9', 0, 0, 16, 16);
-  for (let j = 0; j < 6; j++) {
-    const v = hash(i * 17 + j);
-    box(c, j % 2 ? '#f8fcff' : '#d0e4f6', v % 14, (v >>> 9) % 16, 1 + (v % 3));
-  }
-  if (i === 6) {
-    box(c, '#c0dbef', 2, 10, 11, 2);
-    box(c, '#8baac5', 4, 7, 7, 4);
-    box(c, '#afcce1', 5, 6, 5, 4);
-    box(c, frost, 4, 6, 6, 2);
-    box(c, ice, 10, 9, 3, 2);
-  }
-  if (i === 3) {
-    for (let j = 0; j < 5; j++) {
-      const x = 3 + j * 2,
-        y = 10 - (j % 3);
-      box(c, '#9bb8d0', x, y, 1, 3);
-      box(c, '#648fa6', x - 1, y, 1, 2);
-      box(c, j % 3 ? frost : red, x - 1, y - 1, 2, 1);
-    }
-  }
-}
-// Mask bits N,E,S,W indicate exposed edges. Matching tiles share a flat edge.
-function terrain(c: C, mask: number, water: boolean) {
-  const palette = water
-    ? [frost, ice, '#537da8', '#4bb8cf', '#76dfde', '#38a4c8']
-    : ['#dfedf9', '#c6d4e2', '#cfaa95', '#e3bea1', '#efd1ad', '#eac39f'];
-  for (let y = 0; y < 16; y++)
-    for (let x = 0; x < 16; x++) {
-      const a = Math.min(mask & 1 ? y : 16, mask & 4 ? 15 - y : 16);
-      const b = Math.min(mask & 8 ? x : 16, mask & 2 ? 15 - x : 16);
-      const d = Math.min(a, b, Math.floor((a + b - 2) * 0.75));
-      const j = hash(x + 16 * y);
-      const band = Math.max(0, d - (j % 11 === 0 ? 1 : 0));
-      box(c, palette[band < 5 ? band : !water && j % 9 === 0 ? 4 : 5], x, y);
-    }
-}
-function fir(c: C, i: number) {
-  const swing = [0, 1, 0, -1][i % 4],
-    decorated = i < 4;
-  box(c, '#53749955', 2, 26, 20, 3);
-  box(c, ink, 9, 21, 6, 8);
-  box(c, '#ad6244', 10, 22, 2, 6);
-  for (let tier = 2; tier >= 0; tier--) {
-    const cx = 12 + (tier === 2 ? 0 : swing),
-      top = 1 + tier * 6;
-    for (let y = 0; y < 13; y++) {
-      const w = Math.floor((y * (6 + tier * 2)) / 12);
-      for (let x = -w; x <= w; x++) {
-        const edge = Math.abs(x) === w;
-        const cap = y + Math.floor(Math.abs(x) / 3) + (Math.abs(x + 2) % 4 === 0 ? -2 : 0);
-        const tone =
-          edge || y === 12
-            ? '#194259'
-            : cap < 7
-              ? x > 1
-                ? ice
-                : frost
-              : cap < 9
-                ? '#85bbcd'
-                : x > 1
-                  ? '#1c5966'
-                  : y % 3 === 1
-                    ? '#399488'
-                    : '#267674';
-        box(c, tone, cx + x, top + y + (Math.abs(x) % 3 === 2 ? 1 : 0));
-      }
-    }
-    if (decorated) {
-      for (const x of [-3, 1, 4]) {
-        const y = top + 9 - (x === 1 ? 0 : 2);
-        box(c, ink, cx + x - 1, y, 3, 3);
-        box(c, (x + tier + i) % 3 ? red : gold, cx + x - 1, y, 2, 2);
-        box(c, frost, cx + x - 1, y);
-      }
-    }
-  }
 }
 function windowLight(c: C, x: number, y: number, f: number) {
   box(c, ink, x - 2, y - 2, 12, 14);
@@ -183,7 +104,7 @@ function arch(c: C, f: number) {
   box(c, gold, 27, 13, 3, 4);
 }
 // Native pixel landmarks. Coordinates are local to each reusable transparent strip.
-function oval(c: C, col: string, x: number, y: number, rx: number, ry: number) {
+export function oval(c: C, col: string, x: number, y: number, rx: number, ry: number) {
   for (let j = -ry; j <= ry; j++) {
     const w = Math.round(rx * Math.sqrt(1 - (j * j) / (ry * ry)));
     box(c, col, x - w, y + j, 2 * w + 1);
@@ -338,17 +259,8 @@ function makeKit() {
     tree: strip(96, 96, 8, crown),
     spring: strip(96, 68, 8, basin),
     pit: strip(64, 64, 8, abyss),
-    snow: strip(16, 16, 8, snow),
-    trail: strip(16, 16, 16, (c, i) => terrain(c, i, false)),
-    lake: strip(16, 16, 16, (c, i) => terrain(c, i, true)),
-    pine: strip(24, 32, 8, fir),
     hut: strip(64, 72, 8, cottage),
     gate: strip(56, 40, 4, arch),
-    ripple: strip(16, 16, 8, (c, f) => {
-      const x = 4 + Math.round(2 * Math.sin((f * Math.PI) / 4));
-      box(c, '#bcf9fa', x, 7, 5);
-      box(c, '#82dee9', 11 - x, 9, 3);
-    }),
   };
 }
 let kit: ReturnType<typeof makeKit> | undefined;
@@ -356,69 +268,6 @@ export function meadowKit() {
   return (kit ??= makeKit());
 }
 
-export function meadowBase(c: C, kind: Uint8Array, trail: Uint8Array, seed: number) {
-  const k = meadowKit(),
-    w = c.canvas.width / 16;
-  for (let i = 0; i < kind.length; i++) {
-    const x = (i % w) * 16,
-      y = Math.floor(i / w) * 16;
-    const wet = kind[i] === 2;
-    if (wet || (!kind[i] && trail[i])) {
-      const same = (j: number) => (wet ? kind[j] === 2 : !kind[j] && trail[j]);
-      const mask = (same(i - w) ? 0 : 1) | (same(i + 1) ? 0 : 2) | (same(i + w) ? 0 : 4) | (same(i - 1) ? 0 : 8);
-      stamp(c, wet ? k.lake : k.trail, mask, x, y);
-    } else {
-      const v = hash(i ^ seed);
-      stamp(c, k.snow, v % 3 === 0 ? v % 8 : [0, 1, 2, 4, 5, 7][(v >>> 8) % 6], x, y);
-    }
-    if (wet) {
-      const distance = Math.min(x, y, c.canvas.width - x - 16, c.canvas.height - y - 16);
-      if (distance >= 16 && [i - w, i - 1, i + 1, i + w].every((j) => kind[j] === 2)) {
-        for (let dy = 0; dy < 16; dy++)
-          for (let dx = 0; dx < 16; dx++) {
-            const shallow = (dx < 8 ? 8 - dx : dx - 7) + (dy < 8 ? 8 - dy : dy - 7);
-            const corner = i + (dx < 8 ? -1 : 1) + (dy < 8 ? -w : w);
-            if (kind[corner] === 2 || shallow < 12) box(c, '#298eb9', x + dx, y + dy);
-          }
-      }
-    }
-    if (kind[i] === 1) box(c, '#98bbd6', x, y, 16, 16);
-  }
-}
-export function meadowProps(
-  c: C,
-  st: { kind: Uint8Array; seed: number; hx: number; hy: number; explored: Uint8Array },
-  q: { y: number; draw: () => void }[],
-  cx: number,
-  cy: number,
-  w: number,
-  h: number,
-  cols: number,
-  t: number,
-) {
-  const k = meadowKit(),
-    frame = Math.floor(t * 4);
-  for (let y = Math.max(0, cy >> 4); y <= (cy + h + 24) >> 4; y++) {
-    for (let x = Math.max(0, (cx - 4) >> 4); x < cols && x <= (cx + w + 4) >> 4; x++) {
-      const i = y * cols + x;
-      if (!st.explored[i]) continue;
-      const v = hash(i ^ st.seed),
-        px = x * 16 - cx,
-        py = y * 16 - cy;
-      if (st.kind[i] === 2 && v % 3 === 0) stamp(c, k.ripple, frame + v, px, py);
-      if (st.kind[i] !== 1) continue;
-      q.push({
-        y: y * 16 + 8,
-        draw: () => {
-          const behind = Math.abs(st.hx - x * 16 - 8) < 19 && st.hy < y * 16 + 8 && st.hy > y * 16 - 24;
-          if (behind) c.globalAlpha = 0.5;
-          stamp(c, k.pine, (v % 5 ? 4 : 0) + ((frame + v) % 4), px - 4, py - 14);
-          if (behind) c.globalAlpha = 1;
-        },
-      });
-    }
-  }
-}
 export function meadowSteps(c: C, x: number, y: number) {
   for (let i = 0; i < 5; i++) {
     const left = x - 5 + (i % 2 ? 2 : -2);

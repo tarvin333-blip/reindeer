@@ -10,7 +10,7 @@
  * synth ambience. Either missing -> the synthesised layer keeps playing.
  */
 import { save } from '../state/saveStore';
-import { ensureAudio, getAudioContext, stopBgm } from './sfx';
+import { audioBus, ensureAudio, getAudioContext, stopBgm } from './sfx';
 
 interface ChordDef { root: number; notes: number[] } // root in semitones above zone root, notes = intervals
 interface ZoneMusic {
@@ -454,7 +454,7 @@ export function startZoneAudio(zone: number): void {
   if (!ctx) return;
   const master = ctx.createGain();
   master.gain.value = 0.0001;
-  master.connect(ctx.destination);
+  master.connect(audioBus(ctx, 'bgm'));
   const music = ctx.createGain();
   music.gain.value = 0.9;
   music.connect(master);

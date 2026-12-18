@@ -1,6 +1,7 @@
 import { onAccountChange, verifyWildsTester } from '../online/account';
 import { drawEvent, eventNames, localEvents } from './eventArt';
-import { meadowBase, meadowGate, meadowHut, meadowPOI, meadowProps, meadowSteps } from './meadow';
+import { paintTerrain, paintForest } from './forest';
+import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest } from '../state/questState';
 /**
@@ -14,7 +15,7 @@ import { bumpQuest } from '../state/questState';
 import { SFX } from '../audio/sfx';
 import { startZoneAudio } from '../audio/zoneAudio';
 import { encounter, startEncounterBattle } from '../battle/battleController';
-import { drawGroundDecor, drawObstacle, drawPond, drawWeather } from './biomeArt';
+import { drawWeather } from './biomeArt';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -24,7 +25,7 @@ import { drawMinion24 } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { getPlayerStats, persistSave, save } from '../state/saveStore';
 import {
-  drawLandmarkFx, drawLandmarkGround, drawLandmarkTall, LANDMARK_ICON, LANDMARK_KINDS, LANDMARK_NAME,
+  drawLandmarkFx, drawLandmarkGround, LANDMARK_ICON, LANDMARK_KINDS, LANDMARK_NAME,
   landmarkFootprint, landmarkPoint, landmarkTallY, type Landmark, type LandmarkKind
 } from './landmarks';
 import { showScreen, showToast } from '../ui/screenManager';
@@ -354,7 +355,7 @@ function tryGenerate(seed: number, zone: number, force = false, difficulty: Diff
     const site = pick(12, maxD, 56) ?? pick(10, maxD, 32);
     if (site) st.events.push({id:106, ...site, kind:localEvents[zone],done:false,armed:true});
   }
-  renderBase(st, rnd, trail);
+  renderBase(st, trail);
   return st;
 }
 
@@ -362,25 +363,14 @@ function newMonster(st: ExploreState, type: MinionType, x: number, y: number, el
   return { id: st.nextMonsterId++, type, x, y, hx: x, hy: y, tx: x, ty: y, wanderT: Math.random() * 2, elite, dead: false, chasing: false, face: -1 };
 }
 
-function renderBase(st: ExploreState, rnd: () => number, trail: Uint8Array): void {
+function renderBase(st: ExploreState, trail: Uint8Array): void {
   const bm = BIOMES[st.zone] || BIOMES[1];
   const cv = st.base;
   cv.width = WW;
   cv.height = WH;
   const c = cv.getContext('2d')!;
   c.imageSmoothingEnabled = false;
-  if (st.zone === 1) meadowBase(c, st.kind, trail, st.seed);
-  else for (let ty = 0; ty < MH; ty++) {
-    for (let tx = 0; tx < MW; tx++) {
-      c.fillStyle = bm.ground[(tx + ty) & 1];
-      c.fillRect(tx * T, ty * T, T, T);
-      if (rnd() < 0.18) {
-        c.fillStyle = bm.speck;
-        c.fillRect(tx * T + Math.floor(rnd() * 13), ty * T + Math.floor(rnd() * 13), 2, 1);
-      }
-      if (st.kind[tileIdx(tx, ty)] === 0) drawGroundDecor(c, tx * T, ty * T, bm, rnd);
-    }
-  }
+  paintTerrain(c, st, trail);
   // boss room: dark crimson floor + glyph
   {
     const bx = MW >> 1, by = 9;
@@ -392,25 +382,15 @@ function renderBase(st: ExploreState, rnd: () => number, trail: Uint8Array): voi
     c.fillRect(bx * T - 20, by * T + 4, 56, 4);
   }
   for (const lm of st.landmarks) {
-    if (st.zone === 1 && lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
-    else if (lm.kind !== 'pit' && (st.zone !== 1 || lm.kind === 'ruins')) drawLandmarkGround(c, lm, bm);
+    if (lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
+    else if (lm.kind === 'ruins') drawLandmarkGround(c, lm, bm);
   }
   // gate pad
   const gx = (MW >> 1) * T;
   const gy = (MH - 5) * T;
   c.fillStyle = 'rgba(61,51,71,0.14)';
   c.fillRect(gx - 16, gy - 8, 48, 32);
-  if (st.zone === 1) return;
-  for (let ty = 0; ty < MH; ty++) {
-    for (let tx = 0; tx < MW; tx++) {
-      const k = st.kind[tileIdx(tx, ty)];
-      const x = tx * T;
-      const y = ty * T;
-      if (k === 1) drawObstacle(c, x, y, bm, tx, ty);
-      else if (k === 3) continue; // landmark structure: drawn below / in the y-sorted queue
-      else if (k === 2) drawPond(c, x, y, bm, ty > 0 && st.kind[tileIdx(tx, ty - 1)] !== 2, (tx * 5 + ty * 3) % 3);
-    }
-  }
+
 }
 
 // ───────────────────────── helpers ─────────────────────────
@@ -1231,20 +1211,13 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
 
   const q: { y: number; draw: () => void }[] = [];
-  if (st.zone === 1) meadowProps(c, st, q, camX, camY, VW, VH, MW, tSec);
+  paintForest(c, st, q, camX, camY, VW, VH, MW, tSec);
   // gate arch
   q.push({ y: st.gate.y - 40, draw: () => {
     const x = Math.round(st.gate.x - camX);
     const y = Math.round(st.gate.y - camY);
-    if (st.zone === 1) {
-      meadowGate(c, x, y, tSec);
-      drawText(c, 'VILLAGE', x, y - 32, '#fffaf0');
-      return;
-    }
-    c.fillStyle = '#6a4a38'; c.fillRect(x - 18, y - 18, 5, 26); c.fillRect(x + 13, y - 18, 5, 26);
-    c.fillStyle = '#8a6448'; c.fillRect(x - 20, y - 22, 40, 6);
-    c.fillStyle = '#f4f9fc'; c.fillRect(x - 20, y - 24, 40, 2);
-    drawText(c, 'VILLAGE', x, y - 28, '#fffaf0');
+    meadowGate(c, x, y, tSec);
+    drawText(c, 'VILLAGE', x, y - 32, '#fffaf0');
   } });
   for (const w of st.warps) {
     q.push({ y: w.y - 30, draw: () => {
@@ -1262,7 +1235,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   }
   for (const lm of st.landmarks) {
     const kind = lm.kind;
-    if ((st.zone === 1 && kind !== 'hut') || kind === 'pit') {
+    if (kind !== 'hut') {
       const x = lm.tx * T + 8 - camX, y = lm.ty * T + 8 - camY;
       const depth = landmarkTallY(lm);
       if (x < -64 || x > VW + 64 || y < -16 || y > VH + 100) continue;
@@ -1279,9 +1252,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     }
     drawLandmarkFx(c, lm, camX, camY, tSec);
     const ty = landmarkTallY(lm);
-    if (ty !== null && st.zone === 1 && lm.kind === 'hut') {
+    if (ty !== null) {
       q.push({ y: ty, draw: () => meadowHut(c, lm.tx * T + 8 - camX, lm.ty * T - camY, tSec) });
-    } else if (ty !== null) q.push({ y: ty, draw: () => drawLandmarkTall(c, lm, camX, camY, tSec, BIOMES[st.zone] || BIOMES[1]) });
+    }
   }
   for (const ch of st.chests) {
     q.push({ y: ch.y, draw: () => {

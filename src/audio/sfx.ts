@@ -2,6 +2,48 @@ import { save } from '../state/saveStore';
 
 let audioCtx: AudioContext | null = null;
 
+// Device preferences survive hero switches. 100% preserves the original mix.
+export type Channel = 'bgm' | 'sfx';
+const mixKey = 'reindeer_mix_v1';
+const mix = { bgm: { level: 100, off: false }, sfx: { level: 100, off: false } };
+const channels = ['bgm', 'sfx'] as const;
+try {
+  const stored = JSON.parse(localStorage.getItem(mixKey) || '{}');
+  for (const key of channels) {
+    const v = stored?.[key];
+    if (Number.isInteger(v?.level) && v.level >= 0 && v.level <= 100) mix[key].level = v.level;
+    mix[key].off = v?.off === true;
+  }
+} catch { /* use defaults */ }
+
+export function audioPreference(key: Channel): Readonly<typeof mix.bgm> { return mix[key]; }
+function level(key: Channel): number {
+  return save.muted || mix[key].off ? 0 : mix[key].level / 100;
+}
+const buses: Partial<Record<Channel, GainNode>> = {};
+export function audioBus(ctx: AudioContext, key: Channel): GainNode {
+  let bus = buses[key];
+  if (!bus) {
+    bus = buses[key] = ctx.createGain();
+    bus.connect(ctx.destination);
+  }
+  bus.gain.value = level(key);
+  return bus;
+}
+
+export function adjustAudio(key: Channel, value?: number): void {
+  const pref = mix[key];
+  if (value === undefined) {
+    if (!pref.level) { pref.level = 100; pref.off = false; }
+    else pref.off = !pref.off;
+  } else {
+    pref.level = Math.round(Math.max(0, Math.min(100, value)));
+    pref.off = false;
+  }
+  try { localStorage.setItem(mixKey, JSON.stringify(mix)); } catch { /* session only */ }
+  syncBgmMute();
+}
+
 export type BgmTrack = 'intro' | 'story' | 'main' | 'battle_calm' | 'battle' | 'boss' | 'danger' | 'victory';
 
 const BGM_FILES: Record<BgmTrack, string> = {
@@ -19,6 +61,28 @@ const TARGET_BGM_VOL = 0.30;
 let bgmAudio: HTMLAudioElement | null = null;
 let currentBgmTrack: BgmTrack | null = null;
 
+// Keep track fades independent of channel gain, including on mobile Safari.
+const tracks = new Map<HTMLAudioElement, { volume: number; node?: MediaElementAudioSourceNode }>();
+function setTrackVolume(audio: HTMLAudioElement, volume: number): void {
+  const track = tracks.get(audio);
+  if (!track) return;
+  track.volume = volume;
+  if (audioCtx && !track.node) {
+    try {
+      track.node = audioCtx.createMediaElementSource(audio);
+      track.node.connect(audioBus(audioCtx, 'bgm'));
+    } catch { /* HTML audio fallback */ }
+  }
+  audio.muted = !level('bgm');
+  audio.volume = volume * (track.node ? 1 : level('bgm'));
+}
+function releaseTrack(audio: HTMLAudioElement): void {
+  audio.pause();
+  audio.currentTime = 0;
+  tracks.get(audio)?.node?.disconnect();
+  tracks.delete(audio);
+}
+
 /** Shared AudioContext (null until the first user gesture calls ensureAudio). */
 export function getAudioContext(): AudioContext | null {
   return audioCtx;
@@ -27,7 +91,10 @@ export function getAudioContext(): AudioContext | null {
 export function ensureAudio(): void {
   if (!audioCtx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (AC) audioCtx = new AC();
+    if (AC) {
+      audioCtx = new AC();
+      for (const [audio, t] of tracks) setTrackVolume(audio, t.volume);
+    }
   }
   if (audioCtx && audioCtx.state === 'suspended') {
     void audioCtx.resume();
@@ -42,15 +109,15 @@ export function ensureAudio(): void {
 
 function fadeAudioVolume(audio: HTMLAudioElement, from: number, to: number, durMs: number, stopAtEnd = false): void {
   const t0 = performance.now();
-  audio.volume = Math.max(0, Math.min(1, from));
+  setTrackVolume(audio, from);
   function step(now: number): void {
     const p = Math.min(1, (now - t0) / Math.max(1, durMs));
-    audio.volume = Math.max(0, Math.min(1, from + (to - from) * p));
+    if (!tracks.has(audio) || (!stopAtEnd && bgmAudio !== audio)) return;
+    setTrackVolume(audio, from + (to - from) * p);
     if (p < 1) {
       requestAnimationFrame(step);
     } else if (stopAtEnd) {
-      audio.pause();
-      audio.currentTime = 0;
+      releaseTrack(audio);
     }
   }
   requestAnimationFrame(step);
@@ -63,7 +130,7 @@ export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: num
   const rate = opts.rate ?? 1.0;
 
   if (currentBgmTrack === track && bgmAudio) {
-    bgmAudio.muted = save.muted;
+    syncBgmMute();
     if (Math.abs(bgmAudio.playbackRate - rate) > 0.01) {
       bgmAudio.playbackRate = rate;
     }
@@ -80,16 +147,15 @@ export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: num
     const audio = new Audio(src);
     audio.loop = true;
     audio.playbackRate = rate;
-    audio.muted = save.muted;
-    audio.volume = opts.crossfade && prevAudio ? 0.01 : TARGET_BGM_VOL;
+    tracks.set(audio, { volume: TARGET_BGM_VOL });
+    setTrackVolume(audio, TARGET_BGM_VOL);
     bgmAudio = audio;
 
     if (prevAudio) {
       if (opts.crossfade && !save.muted) {
-        fadeAudioVolume(prevAudio, prevAudio.volume, 0, 550, true);
+        fadeAudioVolume(prevAudio, tracks.get(prevAudio)?.volume ?? TARGET_BGM_VOL, 0, 550, true);
       } else {
-        prevAudio.pause();
-        prevAudio.currentTime = 0;
+        releaseTrack(prevAudio);
       }
     }
 
@@ -114,20 +180,22 @@ export function stopBgm(): void {
   stopCozyFantasyBgm();
   stopVictoryBgm();
   if (bgmAudio) {
-    bgmAudio.pause();
-    bgmAudio.currentTime = 0;
+    for (const audio of tracks.keys()) releaseTrack(audio);
     bgmAudio = null;
   }
   currentBgmTrack = null;
 }
 
 export function syncBgmMute(): void {
+  for (const key of channels) {
+    const bus = buses[key];
+    if (bus) bus.gain.value = level(key);
+  }
+  for (const [audio, t] of tracks) setTrackVolume(audio, t.volume);
   if (!bgmAudio) return;
-  bgmAudio.muted = save.muted;
   if (save.muted) {
     bgmAudio.pause();
-  } else if (currentBgmTrack) {
-    bgmAudio.volume = TARGET_BGM_VOL;
+  } else if (currentBgmTrack && bgmAudio.paused) {
     void bgmAudio.play().catch(() => {});
   }
 }
@@ -150,7 +218,7 @@ function noiseBurst(
   filterType: BiquadFilterType = 'bandpass',
   delay = 0
 ): void {
-  if (save.muted) return;
+  if (!level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
@@ -166,7 +234,7 @@ function noiseBurst(
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     src.connect(flt);
     flt.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(audioBus(audioCtx, 'sfx'));
     src.start(t0);
     src.stop(t0 + dur + 0.02);
   } catch {
@@ -182,7 +250,7 @@ export function tone(
   slideTo: number | null = null,
   delay = 0
 ): void {
-  if (save.muted) return;
+  if (!level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
@@ -198,7 +266,7 @@ export function tone(
     gain.gain.linearRampToValueAtTime(vol, t0 + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(audioBus(audioCtx, 'sfx'));
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   } catch {
@@ -332,7 +400,7 @@ function playSfxSample(
   rate = 1.0,
   fallback?: () => void
 ): void {
-  if (save.muted) return;
+  if (!level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
@@ -351,7 +419,7 @@ function playSfxSample(
     const gain = audioCtx.createGain();
     gain.gain.value = Math.max(0.01, Math.min(1.0, vol));
     src.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(audioBus(audioCtx, 'sfx'));
     src.start(0, Math.min(buf.duration * 0.5, SAMPLE_LEAD[key] ?? 0));
   } catch {
     if (fallback) fallback();

@@ -1,5 +1,7 @@
 # Cookie Meadow · Zone 1 prototype
 
+PATCH 127 uses the [five-zone kit](../wilds/) for terrain and trees. The original prototype is archived below.
+
 ![Animated sample layout](preview.gif)
 
 This sample uses a small arranged layout to show the kit. Actual maps are generated from the expedition seed. The game's source of truth is `src/explore/meadow.ts`. These PNG strips are exported from its canvases for reuse and art review. Editing the PNGs alone does not change the game.

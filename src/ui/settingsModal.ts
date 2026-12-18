@@ -3,7 +3,7 @@
  * the village top bar opens this modal. SETTINGS tab = sound, 18+ mode, cloud save, replay intro /
  * village guide. MANUAL tab = a short how-to for every system (keep it short; in-game text is English).
  */
-import { SFX } from '../audio/sfx';
+import { adjustAudio, audioPreference, type Channel, SFX } from '../audio/sfx';
 import { openCloudModal } from '../online/cloudSave';
 import { openAccount, settingsAccountRow } from './accountUi';
 import { openHeroSelect } from './heroSelect';
@@ -133,6 +133,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '☁️ Save',
     lines: [
+      'All sound mutes everything. BGM includes Wilds ambience. Adjust SFX for actions and buttons. Your levels stay on this device.',
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
       'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a hero to play, an empty slot to create one, 🗑 to delete (asks again). In the village: ⚙️ > 👥 SWITCH.',
       'Settings > 👤 SIGN IN links all your heroes to your Google account: they save to the cloud and load on any device you sign in on. Heroes already on this device are linked the first time you sign in.',
@@ -145,6 +146,18 @@ function onScreen(id: string): boolean {
   return !!document.getElementById(id)?.classList.contains('active');
 }
 
+function mixerRow(key: Channel): string {
+  const { level, off } = audioPreference(key);
+  const on = !off && level > 0;
+  const name = key.toUpperCase();
+  return `<div class="set-row set-mix">
+    <label for="mix-${key}">${name}</label>
+    <input type="range" min="0" max="100" id="mix-${key}" value="${level}">
+    <output for="mix-${key}">${level}%</output>
+    <button class="px-btn ${on ? 'btn-sage' : ''}" aria-label="${name}" aria-pressed="${on}" onclick="settingsAct('${key}')">${on ? 'ON' : 'OFF'}</button>
+  </div>`;
+}
+
 function settingsHtml(): string {
   const adult = isAdultMode();
   const sw = getSwapPrefs();
@@ -152,7 +165,9 @@ function settingsHtml(): string {
     `<div class="set-row"><span>${label}</span>${btn}</div>`;
   return `
     ${settingsAccountRow()}
-    ${row('🔊 Sound', `<button class="px-btn ${save.muted ? '' : 'btn-sage'}" onclick="settingsAct('mute')">${save.muted ? 'OFF' : 'ON'}</button>`)}
+    ${row('🔊 All sound', `<button class="px-btn ${save.muted ? '' : 'btn-sage'}" onclick="settingsAct('mute')">${save.muted ? 'OFF' : 'ON'}</button>`)}
+    ${mixerRow('bgm')}
+    ${mixerRow('sfx')}
     ${row('⇄ Swap button', `<button class="px-btn ${sw.on ? 'btn-sage' : ''}" onclick="settingsAct('swapOn')">${sw.on ? 'ON' : 'OFF'}</button>`)}
     ${sw.on ? row('⇄ Swap size', `<button class="px-btn" onclick="settingsAct('swapSize')">${({ S: 'SMALL', M: 'MEDIUM', L: 'LARGE' } as Record<string, string>)[sw.size]}</button>`) : ''}
     ${sw.on ? row('⇄ Swap opacity', `<button class="px-btn" onclick="settingsAct('swapOp')">${sw.op}%</button>`) : ''}
@@ -175,6 +190,21 @@ function render(): void {
   if (!body) return;
   document.querySelectorAll('#settingsModal .set-tab').forEach(b => b.classList.toggle('btn-gold', (b as HTMLElement).dataset.tab === tab));
   body.innerHTML = tab === 'settings' ? settingsHtml() : manualHtml();
+  for (const key of ['bgm', 'sfx'] as const) {
+    const input = body.querySelector<HTMLInputElement>('#mix-' + key);
+    if (!input) continue;
+    input.oninput = () => {
+      adjustAudio(key, input.valueAsNumber);
+      const row = input.parentElement!;
+      row.querySelector('output')!.value = input.value + '%';
+      const btn = row.querySelector('button')!;
+      const on = input.valueAsNumber > 0;
+      btn.textContent = on ? 'ON' : 'OFF';
+      btn.classList.toggle('btn-sage', on);
+      btn.setAttribute('aria-pressed', String(on));
+    };
+    if (key === 'sfx') input.onchange = () => SFX.click();
+  }
   hydrateAllIcons();
 }
 
@@ -195,6 +225,10 @@ export function setSettingsTab(t: Tab): void {
 }
 export function settingsAct(what: string): void {
   if (what === 'mute') toggleMute();
+  else if (what === 'bgm' || what === 'sfx') {
+    adjustAudio(what);
+    if (what === 'sfx') SFX.click();
+  }
   else if (what === 'swapOn') toggleSwapButton();
   else if (what === 'swapSize') cycleSwapSize();
   else if (what === 'swapOp') cycleSwapOpacity();
