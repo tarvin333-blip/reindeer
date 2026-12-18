@@ -9,7 +9,7 @@ import { rollGearDrop, rollStoneDrop } from '../data/gear';
 import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { SKILLS, skillLevel } from '../data/skills';
 import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
-import { getUnitById, getUnitColorGroup, getUnitPower } from '../data/units';
+import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup, getUnitPower, type UnitColorGroup } from '../data/units';
 import { battleSheetPaths, BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
@@ -377,7 +377,7 @@ function updateSidePanels(): void {
   const act = SKILLS[save.classId].filter(d => d.kind === 'active' && skillLevel(d.id) > 0);
   const intent = getCurrentBossIntent();
   const sig = [
-    battle.turnCombo, Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
+    battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
     Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
     act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active,
     Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
@@ -387,6 +387,8 @@ function updateSidePanels(): void {
   const card = (top: string, big: string, extra = '', cls = ''): string => `<div class="side-card ${cls}"><small>${top}</small>${big}${extra}</div>`;
   const left: string[] = [];
   left.push(card('COMBO', battle.turnCombo > 0 ? `x${getComboMult().toFixed(1)}` : '-'));
+  // PRISM (PATCH 120): one pip per block colour broken since the last strike; 3+ colours add to the combo
+  if (battle.turnColors.length) left.push(card('PRISM', `<span class="prism-pips">${battle.turnColors.map(c => `<i style="background:${COLOR_GROUP_STYLE[c as UnitColorGroup].rim}"></i>`).join('')}</span>`, '', battle.turnColors.length >= 3 ? 'prism-on' : ''));
   if (battle.playerHasteTimer > 0) left.push(card('HASTE', `⚡${Math.ceil(battle.playerHasteTimer)}s`));
   if (battle.playerSlowTimer > 0) left.push(card('SLOW', `❄${Math.ceil(battle.playerSlowTimer)}s`, '', 'danger'));
   if (battle.playerShield > 0) left.push(card('SHIELD', `🛡${battle.playerShield}`));
@@ -904,6 +906,8 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.turnHeal = 0;
   battle.turnShield = 0;
   battle.turnCombo = 0;
+  battle.turnColors = [];
+  battle.dropChain = 0;
   battle.turnCritBonus = 0;
   battle.dashRush = false;
   battle.turnCount = 1;

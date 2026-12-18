@@ -351,6 +351,8 @@ export async function runPlayerAction(): Promise<void> {
   battle.turnHeal = 0;
   battle.turnShield = 0;
   battle.turnCombo = 0;
+  battle.turnColors = [];
+  battle.dropChain = 0;
   battle.turnCritBonus = 0;
   battle.dashRush = false;
 

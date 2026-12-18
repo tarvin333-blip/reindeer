@@ -3990,3 +3990,7 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .ult-node span { font-size: 12px; margin-left: 4px; }
 .sk-pip { display: inline-block; width: 11px; height: 11px; margin-right: 2px; border: 2px solid var(--ink); background: var(--cream); vertical-align: -1px; }
 .sk-pip.on { background: var(--gold); }
+/* PATCH 120: PRISM pips in the battle side panel */
+.prism-pips { display: flex; gap: 2px; justify-content: center; margin-top: 2px; }
+.prism-pips i { width: 7px; height: 7px; display: block; border: 1px solid var(--ink); }
+.side-card.prism-on { box-shadow: 0 0 0 2px #9a5cc6; }

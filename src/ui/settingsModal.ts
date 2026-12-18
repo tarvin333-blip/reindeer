@@ -36,6 +36,9 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Your hero strikes after you break enough blocks of your class colour (shown on the STRIKE bar). Other colours count 1/3.',
       'Chain clears in a row to raise COMBO = more damage.',
+      'CHAIN: when one drop sets off several clears in a row, each extra clear boosts heal / shield / gold / ULT gauge +30%.',
+      'PURE: a group made of ONE unit only (3+ blocks) hits x1.5 and its unit effect is x1.5. Same-colour groups from different units still break, without the bonus.',
+      'PRISM: break 3 colours before your strike = combo +0.5, all 4 colours = +1.0. Teams with more colours get more out of it.',
       'Auto skills fire by themselves when you break N blocks of their colour (side panel shows progress).',
       'ULT button: fills over the fight. Every ULT also smashes blocks on your board.'
     ]

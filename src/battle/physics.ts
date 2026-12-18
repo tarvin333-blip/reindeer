@@ -123,6 +123,10 @@ export const battle = {
   turnHeal: 0,
   turnShield: 0,
   turnCombo: 0,
+  /** Clears inside the cascade of ONE drop (PATCH 120 CHAIN). */
+  dropChain: 0,
+  /** Block colours broken since the last strike (PATCH 120 PRISM). */
+  turnColors: [] as string[],
   turnCritBonus: 0,
   dashRush: false,
   turnCount: 0,
@@ -566,6 +570,9 @@ export function spawnShockwave(x: number, y: number, maxR: number, color = '#e6c
 }
 
 export function spawnCanvasText(x: number, y: number, text: string, color = '#3d3347', size = 11, life = 1.9): void {
+  // board banners (CHAIN / PRISM) replace their previous copy instead of stacking on top of it
+  const banner = /^(CHAIN|PRISM) /.exec(text)?.[1];
+  if (banner) phys.canvasTexts = phys.canvasTexts.filter(t => !t.text.startsWith(banner + ' '));
   phys.canvasTexts.push({
     x: Math.max(58, Math.min(phys.cw - 58, x)),
     y: Math.max(44, y),
@@ -581,7 +588,12 @@ export function getComboMult(): number {
   const c = battle.turnCombo;
   const base = c <= 1 ? 1.0 : c === 2 ? 1.6 : c === 3 ? 2.4 : 2.4 + (c - 3) * 0.9;
   const clsBonus = c >= 2 ? (c - 1) * CLASSES[save.classId].comboBonus : 0;
-  return base + clsBonus + (battle.dashRush ? 0.35 : 0);
+  return base + clsBonus + prismBonus() + (battle.dashRush ? 0.35 : 0);
+}
+
+/** PRISM (PATCH 120): breaking 3 / 4 different block colours before the strike adds +0.5 / +1.0 to the combo. */
+export function prismBonus(): number {
+  return Math.max(0, battle.turnColors.length - 2) * 0.5;
 }
 
 export function triggerAppShake(heavy = false): void {
@@ -1196,6 +1208,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
   let powerCellCount = 0;
   let barCellCount = 0;
   let overchargedCount = 0;
+  let unitCells = 0;
   const adjacentStarBombs: [number, number][] = [];
 
   while (queue.length > 0) {
@@ -1205,6 +1218,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
     cluster.push([cr, cc]);
     if (cell.kind === 'unit' && cell.slotIdx !== undefined) {
       clusterUnitIds.add(getDeckUnitId(cell.slotIdx));
+      unitCells++;
     }
     const kCell = `${cr},${cc}`;
     if (powerCells.has(kCell)) powerCellCount++;
@@ -1239,6 +1253,14 @@ async function executeOneDetonationWave(): Promise<boolean> {
   const unit = getUnitById(unitId);
   const unitLv = save.unitLevels[unitId] || 1;
   const isGiant = powerCellCount >= 4 || cluster.length >= 4;
+  // PATCH 120: CHAIN = clears in the cascade of one drop; PURE = the whole group is ONE unit (3+ blocks).
+  battle.dropChain++;
+  const dropChain = battle.dropChain;
+  const isPure = clusterUnitIds.size === 1 && unitCells >= 3;
+  const effMult = (isPure ? 1.5 : 1) * (1 + 0.3 * (dropChain - 1));
+  const clearColor = getUnitColorGroup(unit);
+  const prismBefore = battle.turnColors.length;
+  if (!battle.turnColors.includes(clearColor)) battle.turnColors.push(clearColor);
 
   // Group cells into concentric Manhattan distance rings from the Crash Orb impact point [trigger.r, trigger.c]
   const ringMap = new Map<number, [number, number][]>();
@@ -1299,9 +1321,17 @@ async function executeOneDetonationWave(): Promise<boolean> {
     spawnShockwave(avgX, avgY, phys.cellSize * (1.6 + cluster.length * 0.25), '#dfb96e', 6);
   }
 
-  if (chain >= 2) {
+  if (dropChain >= 2) {
+    // centred banner over the board so it never piles onto the damage numbers at the group
+    spawnCanvasText(phys.gridX + phys.cellSize * COLS / 2, phys.gridY + phys.cellSize * 2.4, `CHAIN x${dropChain}!!`, '#b53a46', 18, 1.7);
+  }
+  if (isPure) spawnCanvasText(avgX, avgY + 26, 'PURE!', '#3f7fae', 14, 1.5);
+  if (battle.turnColors.length >= 3 && battle.turnColors.length > prismBefore) {
+    spawnCanvasText(phys.gridX + phys.cellSize * COLS / 2, phys.gridY + phys.cellSize * 1.2, `PRISM x${battle.turnColors.length} +${prismBonus().toFixed(1)}`, '#9a5cc6', 15, 1.8);
+  }
+  if (chain >= 2 && dropChain < 2) {
     spawnCanvasText(avgX, avgY - 12, `x${chain}!!`, '#b53a46');
-  } else if (isGiant) {
+  } else if (isGiant && dropChain < 2) {
     spawnCanvasText(avgX, avgY - 10, `x${cluster.length}!`, '#ba954a');
   }
 
@@ -1310,12 +1340,12 @@ async function executeOneDetonationWave(): Promise<boolean> {
   const forgeMasterMult = (save.facilities?.forge || 0) >= 8 ? 1.15 : 1.0;
   const rankEffectMult = 1 + getUnitRankInfo(unitLv).effectBonusPct / 100;
   const powerMult = 1 + powerCellCount * 0.22 + barCellCount * 0.1 + overchargedCount * 0.5;
-  let dmg = Math.round(getUnitPower(unit, unitLv) * bondMult * forgeMasterMult * cluster.length * 0.72 * powerMult) + battle.playerAtk;
+  let dmg = Math.round((getUnitPower(unit, unitLv) * bondMult * forgeMasterMult * cluster.length * 0.72 * powerMult) * (isPure ? 1.5 : 1)) + battle.playerAtk;
   let extraSkill = 0;
 
   // Apply unit's unique RPG skill scaled by cluster size & Unit Rank (with bespoke SFX per skill!)
   SFX.unitSkill(unit.effectType);
-  const scaleFactor = Math.min(2.8, (0.8 + cluster.length * 0.25) * rankEffectMult);
+  const scaleFactor = Math.min(2.8, (0.8 + cluster.length * 0.25) * rankEffectMult) * effMult;
   switch (unit.effectType) {
     case 'gold': {
       const goldGain = Math.round((unit.effectValue + (unitLv - 1) * 2) * scaleFactor);
@@ -1360,7 +1390,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
     }
   }
 
-  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult);
+  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult * effMult);
   battle.turnDmg += dmg;
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
   // Normal attack charge: class color counts 1 per block, other colors 1/3. Speed stat, Haste and Slow scale it.
@@ -1451,6 +1481,7 @@ async function waitForFallToSettle(maxMs = 460): Promise<void> {
  */
 export async function dropPieceInColumn(col: number): Promise<void> {
   if (!battle.active || battle.phase !== 'PUZZLE' || phys.dropCD > 0) return;
+  battle.dropChain = 0;
   const piece = phys.curPiece;
   const { cells } = resolvePairPlacement(col, piece);
 
