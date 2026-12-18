@@ -110,6 +110,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🌲 The Wilds',
     lines: [
       'Tap to walk. Monsters chase you when they see you: touch = fight.',
+      'New trips lead through Whiteout Pass, Glacier Cavern and Frost Rift to the Ice Citadel. Look for crossings in the rift. Blizzards do not damage you.',
       'A gold star marks a local event unique to each zone. Choose one reward per expedition. Look for ? events, chests and 5 landmarks (ruins, hut, giant tree, spring, deep pit).',
       'Beat the zone boss in the far north to unlock the next zone. Dying only costs XP.'
     ]

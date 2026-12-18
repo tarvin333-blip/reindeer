@@ -248,7 +248,7 @@ export function drawGroundDecor(c: Ctx, x: number, y: number, bm: Biome, rnd: ()
 
 // ───────────────────────── weather (screen space) ─────────────────────────
 interface Particle { x: number; y: number; s: number; ph: number; col: string; life: number }
-const W_COUNT: Record<BiomeWeather, number> = { snow: 36, blizzard: 70, confetti: 22, sparkle: 18, embers: 30 };
+const W_COUNT: Record<BiomeWeather, number> = { snow: 36, blizzard: 115, confetti: 22, sparkle: 18, embers: 30 };
 const CONFETTI = ['#d6525e', '#f6c94a', '#7fe0e8', '#8fd07a', '#b58ae0'];
 let parts: Particle[] = [];
 let curWeather: BiomeWeather | null = null;
@@ -291,12 +291,13 @@ export function drawWeather(c: Ctx, w: BiomeWeather, dt: number, tSec: number, c
         break;
       }
       case 'blizzard': {
-        const gust = 0.75 + 0.25 * Math.sin(tSec * 0.7); // gusts swell and ease off
-        p.x += (55 + p.s * 40) * gust * dt;
+        const gust = 0.85 + 0.48 * Math.sin(tSec * 1.4); // gusts swell and ease off
+        p.x += (100 + p.s * 74) * gust * dt;
         p.y += (30 + p.s * 18) * dt;
         wrap(p);
         c.fillStyle = `rgba(255,255,255,${(0.45 + p.s * 0.35).toFixed(2)})`;
-        c.fillRect(Math.round(p.x), Math.round(p.y), p.s > 1.1 ? 3 : 2, 1);
+        c.fillRect(Math.round(p.x), Math.round(p.y), p.s > 1.1 ? Math.round(6 * gust) : 2, 1);
+        if (p.s > 1.22 && gust > 0.9) px(c, '#d6edff99', Math.round(p.x) - 5, Math.round(p.y) - 1, 5, 1);
         break;
       }
       case 'confetti': {

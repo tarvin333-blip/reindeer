@@ -73,10 +73,10 @@ export type BiomeWeather = 'snow' | 'blizzard' | 'confetti' | 'sparkle' | 'ember
 
 export const BIOMES: Record<number, Biome> = {
   1: { name: 'COOKIE MEADOW', ground: ['#dfe9f0', '#d3e0ea'], speck: '#f4f9fc', treeDark: '#3f7a5a', treeLight: '#5fa07a', snow: '#f4f9fc', pond: '#8fc0e0', pondHi: '#bfe0f4', bg: '#43394f', style: 'meadow', weather: 'snow' },
-  2: { name: 'FROST FIELD', ground: ['#c9dcec', '#bcd2e6'], speck: '#eaf4fc', treeDark: '#2f6a7a', treeLight: '#4f93a4', snow: '#eaf4fc', pond: '#7fb0e0', pondHi: '#b0d8f8', bg: '#33405a', style: 'frost', weather: 'blizzard' },
-  3: { name: 'TOY WORKSHOP WOODS', ground: ['#d6d0c8', '#c8c0b6'], speck: '#ece6dc', treeDark: '#6a5a46', treeLight: '#8c7a5e', snow: '#ece6dc', pond: '#9aa8b8', pondHi: '#c4d0dc', bg: '#3f3a40', style: 'toy', weather: 'confetti' },
-  4: { name: 'CRYSTAL HOLLOW', ground: ['#d4cce8', '#c6bce0'], speck: '#f0eaff', treeDark: '#6a58a0', treeLight: '#8f7cc8', snow: '#f0eaff', pond: '#a0b4f0', pondHi: '#ccd8ff', bg: '#352f54', style: 'crystal', weather: 'sparkle' },
-  5: { name: 'ASHEN PEAK', ground: ['#b8aab0', '#a89aa2'], speck: '#d8ccd0', treeDark: '#4a3a46', treeLight: '#6e5668', snow: '#d8ccd0', pond: '#c0505a', pondHi: '#e88a8a', bg: '#2a2030', style: 'ash', weather: 'embers' }
+  2: { name: 'WHITEOUT PASS', ground: ['#94abc7', '#bcd2e6'], speck: '#eaf4fc', treeDark: '#2f6a7a', treeLight: '#4f93a4', snow: '#eaf4fc', pond: '#7fb0e0', pondHi: '#b0d8f8', bg: '#33405a', style: 'frost', weather: 'blizzard' },
+  3: { name: 'GLACIER CAVERN', ground: ['#6599b9', '#c8c0b6'], speck: '#ece6dc', treeDark: '#183760', treeLight: '#8c7a5e', snow: '#ece6dc', pond: '#16488a', pondHi: '#c4d0dc', bg: '#3f3a40', style: 'toy', weather: 'sparkle' },
+  4: { name: 'FROST RIFT', ground: ['#796ca3', '#c6bce0'], speck: '#f0eaff', treeDark: '#343164', treeLight: '#8f7cc8', snow: '#f0eaff', pond: '#100c29', pondHi: '#ccd8ff', bg: '#352f54', style: 'crystal', weather: 'sparkle' },
+  5: { name: 'ICE CITADEL', ground: ['#c5deed', '#a89aa2'], speck: '#d8ccd0', treeDark: '#304879', treeLight: '#6e5668', snow: '#d8ccd0', pond: '#3583b4', pondHi: '#e88a8a', bg: '#2a2030', style: 'ash', weather: 'snow' }
 };
 
 let encounterSeq = 0;

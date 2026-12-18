@@ -1,4 +1,4 @@
-// PATCH 127. Static terrain is baked once; only the visible canopy and glints animate.
+// PATCH 128. Static terrain is baked once; only the visible canopy and glints animate.
 import { box, hash, oval, stamp, strip } from './meadow';
 type C = CanvasRenderingContext2D;
 const white = '#fffdf1',
@@ -23,64 +23,64 @@ const themes = [
     '#faffff',
   ],
   [
-    '#cce2f5',
-    '#aac8e6',
-    '#effaff',
-    '#aac5df',
-    '#779abc',
-    '#6faad8',
-    '#4276ad',
+    '#93adc9',
+    '#819bbe',
+    '#b9d3e3',
+    '#8399b3',
+    '#566989',
+    '#679cc0',
+    '#3d648e',
     '#91eafa',
     '#f5ffff',
-    '#233d68',
-    '#306386',
-    '#609fb0',
-    '#f4ffff',
+    '#172d4b',
+    '#244566',
+    '#52839c',
+    '#d5ecfa',
   ],
   [
-    '#ecdcc3',
-    '#dfc6a9',
-    '#fff2d5',
-    '#c6946a',
-    '#956248',
-    '#619e9e',
-    '#3c778a',
-    '#93c8b7',
-    '#eaffe5',
-    '#303d43',
-    '#426443',
-    '#87a356',
-    '#ffe1a1',
+    '#517fa5',
+    '#42668e',
+    '#689ec0',
+    '#78bec9',
+    '#367799',
+    '#0e809b',
+    '#10416b',
+    '#24e5ed',
+    '#b5fff9',
+    '#142b53',
+    '#165787',
+    '#449eb4',
+    '#afffff',
   ],
   [
-    '#d6c7ea',
-    '#c3b2dc',
-    '#fff0ff',
-    '#afa1d7',
-    '#8867ad',
-    '#8271cf',
-    '#594bb0',
-    '#58dfd7',
-    '#ccfff8',
-    '#382555',
-    '#61468c',
-    '#ad6db5',
-    '#fae9ff',
+    '#736594',
+    '#5b507e',
+    '#877bab',
+    '#9485ab',
+    '#49456d',
+    '#241941',
+    '#100e27',
+    '#494579',
+    '#91efff',
+    '#231d48',
+    '#403a78',
+    '#8263b0',
+    '#bac3ff',
   ],
   [
-    '#ad96a0',
-    '#927d8e',
-    '#dbc0ac',
-    '#887380',
-    '#624b60',
-    '#f56c36',
-    '#c33036',
-    '#ffb446',
-    '#fff18c',
-    '#2d243f',
-    '#533750',
-    '#975154',
-    '#d78262',
+    '#c6ddec',
+    '#93b6d5',
+    '#e5faff',
+    '#9b274f',
+    '#edbf6d',
+    '#448ac2',
+    '#295b97',
+    '#71daf9',
+    '#d5feff',
+    '#233665',
+    '#416397',
+    '#80b3ce',
+    '#f7ffff',
   ],
 ];
 function spark(c: C, x: number, y: number, f: number, col: string) {
@@ -158,7 +158,7 @@ function shard(c: C, x: number, y: number, h: number, r: number, tilt: number, c
 function prop(c: C, z: number, v: number, f: number) {
   const p = themes[z - 1];
   oval(c, '#35294c44', 16, 39, 13, 3);
-  if ((z === 1 && v < 5) || (z === 2 && v < 3) || (z === 3 && v < 3) || (z === 4 && v === 1)) {
+  if ((z === 1 && v < 5) || (z === 2 && v < 3)) {
     evergreen(c, z, v, f);
     return;
   }
@@ -174,58 +174,101 @@ function prop(c: C, z: number, v: number, f: number) {
     }
     return;
   }
-  if (z === 3) {
-    for (let j = 0; j < 3; j++) {
-      const x = [3, 15, 9][j],
-        y = 26 - (j === 2 ? 12 : 0);
-      const color = [ruby, '#3f8497', '#cc8541'][(v + j) % 3];
-      box(c, ink, x, y, 13, 14);
-      box(c, color, x + 1, y + 1, 11, 11);
-      box(c, white, x + 1, y + 1, 11, 2);
-      if (v === 4) {
-        box(c, gold, x + 5, y + 2, 3, 11);
-        box(c, gold, x + 1, y + 6, 11, 2);
-      } else {
-        box(c, gold, x + 3, y + 4, 7, 6);
-        box(c, color, x + 4, y + 5, 5, 4);
-        box(c, white, x + 6, y + 6, 1, 2);
+  if (z === 5) {
+    // Alternating crenellated walls and pointed watchtowers.
+    const tower = v >= 4,
+      top = tower ? 15 : 22,
+      x = tower ? 6 : 8,
+      w = 32 - x * 2;
+    box(c, p[9], x, top, w, 40 - top);
+    for (let y = top + 2; y < 38; y += 5) {
+      box(c, p[10], x + 1, y, w - 2, 4);
+      box(c, p[11], x + 1, y, w - 2, 1);
+      box(c, p[9], x + 4 + (y % 2) * 7, y, 1, 4);
+    }
+    for (const y of [top, 37]) {
+      box(c, p[9], x - 1, y - 1, w + 2, 4);
+      box(c, p[11], x - 1, y, w + 2, 2);
+      box(c, p[12], x - 1, y, w + 2);
+    }
+    if (tower) {
+      for (let j = 0; j < 13; j++) {
+        const r = Math.floor(j * 0.8);
+        box(c, p[9], 16 - r, j + 2, 2 * r + 1);
+        box(c, p[7], 16 - r, j + 2, r + 1);
+        box(c, p[12], 16 - r, j + 2, 2);
+      }
+      box(c, gold, 15, 1, 3, 3);
+      box(c, p[9], 12, 22, 8, 12);
+      box(c, p[9], 14, 20, 4, 3);
+      box(c, f === 2 ? white : gold, 14, 23, 4, 9);
+      box(c, p[9], 15, 23, 1, 9);
+      box(c, p[9], 13, 26, 6);
+    } else {
+      for (const xx of [8, 14, 20]) {
+        box(c, p[9], xx, top - 6, 4, 5);
+        box(c, p[11], xx, top - 6, 3, 4);
+        box(c, white, xx, top - 6, 4);
+      }
+      if (v === 1) {
+        box(c, p[3], 12, 23, 8, 11);
+        box(c, gold, 15, 24, 2, 7);
+        box(c, gold, 13, 26, 6, 2);
       }
     }
-    spark(c, 15, 12, f, gold);
     return;
   }
-  if (z === 5 && v < 3) {
-    for (let side of [-1, 1])
-      for (let j = 0; j < 11; j++) {
-        const x = 15 + side * j,
-          y = 28 - j - (side > 0 ? 5 : 0);
-        box(c, p[9], x, y, 3, 5);
-        box(c, p[10], x, y, 2);
-        if (j === 7) box(c, p[9], x, y - 6, 2, 8);
-      }
-    for (let j = 0; j < 30; j++) {
-      const x = 14 + Math.round(Math.sin(j * 0.22 + v) * 2);
-      box(c, p[9], x, 40 - j, j < 8 ? 7 : 4);
-      box(c, p[10], x, 40 - j, 2);
-      if (j % 9 < 5) box(c, p[11], x + 2, 40 - j);
+  if (z === 2 || (z === 3 && v < 3) || (z === 4 && v < 4)) {
+    // Layered ice shelves, vertical fractures and hanging icicles.
+    const top = 7 + (v % 3) * 4;
+    for (let j = 0; j < 22; j++) {
+      const h = top + Math.floor(Math.abs(10 - j) / 3) + (hash(j + v) % 3);
+      const x = j + 5;
+      box(c, p[9], x, h, 1, 40 - h);
+      box(c, p[10], x, h, 1, 34 - h - (j % 5));
+      if (j % 7 < 4) box(c, p[11], x, h, 1, 28 - h + (j % 6));
+      box(c, p[12], x, h, 1, 3 + (j % 4));
+      if (j % 5 === 0) box(c, p[12], x, h + 3, 1, 5 + (j % 7));
     }
-    spark(c, 10 + v * 5, 13 - f * 2, f, gold);
+    if (z === 2 && v !== 3) {
+      // Trapped hare or wrecked cart under a blue sheet of ice.
+      const dark = '#132747';
+      box(c, '#74b9d0', 6, 15, 19, 20);
+      box(c, '#bcecf5', 7, 16, 2, 16);
+      box(c, '#5284a2', 22, 16, 3, 18);
+      if (v === 4) {
+        oval(c, dark, 14, 29, 6, 4);
+        oval(c, dark, 19, 25, 4, 4);
+        box(c, dark, 17, 15, 2, 8);
+        box(c, dark, 14, 17, 2, 4);
+        box(c, dark, 15, 20, 2, 4);
+        box(c, '#d8ffff', 20, 24);
+        box(c, dark, 8, 25, 3, 3);
+        box(c, dark, 16, 32, 6, 2);
+      } else {
+        box(c, dark, 8, 24, 15, 6);
+        box(c, p[10], 9, 26, 13);
+        for (const x of [10, 20]) {
+          oval(c, dark, x, 31, 3, 3);
+          oval(c, p[11], x, 31, 1, 1);
+        }
+        for (let j = 0; j < 9; j++) box(c, dark, 10 + j, 25 - j, 2, 2);
+      }
+      box(c, '#96f4ff31', 6, 15, 19, 20);
+      for (let j = 0; j < 10; j++) box(c, '#deffff99', 7 + j, 24 - j, 2);
+    }
+    spark(c, 10 + v, top + 3, f, p[8]);
     return;
   }
   const col =
-    z === 2
-      ? ['#496da9', '#70c6e2', '#befbff']
-      : z === 4
-        ? v % 2
-          ? ['#3f468d', '#2999bb', '#6dffee']
-          : ['#573689', '#a466dc', '#f4aeff']
-        : ['#362b42', '#604052', '#aa5c54'];
+    z === 3
+      ? ['#156088', '#19b4bf', '#a2fff7']
+      : v % 2
+        ? ['#3f468d', '#2999bb', '#6dffee']
+        : ['#573689', '#a466dc', '#f4aeff'];
   shard(c, 15, 37, 20 + v * 3, 7, v % 2 ? 3 : -2, col);
   shard(c, 11, 39, 13 + v, 5, -6, col);
   shard(c, 21, 40, 16 + v, 5, 5, col);
-  if (z === 5) {
-    for (let j = 0; j < 9; j++) box(c, j % 4 === f ? gold : '#fa632e', 12 + (j % 4), 30 + j, 2);
-  }
   spark(c, 14, 17 - v * 3, f, p[8]);
   spark(c, 23, 25, (f + 2) % 4, p[8]);
 }
@@ -256,18 +299,17 @@ function ornament(c: C, z: number, i: number) {
       box(c, white, 3, 7, 4, 1);
     }
   } else if (z === 3) {
-    oval(c, '#8c5038', 8, 9, 5, 5);
-    oval(c, gold, 8, 9, 4, 4);
-    oval(c, '#996248', 8, 9, 2, 2);
-    for (const x of [-1, 1]) {
-      box(c, '#8c5038', 7 + x * 5, 8, 3, 3);
-      box(c, '#8c5038', 7, 8 + x * 5, 3, 3);
+    for (const x of [4, 9]) {
+      box(c, p[9], x, 7 + (x % 3), 2, 6);
+      oval(c, p[7], x, 6 + (x % 3), 3, 2);
+      box(c, p[8], x - 1, 5 + (x % 3), 2);
     }
   } else if (z === 5) {
-    oval(c, p[9], 7, 11, 6, 3);
-    box(c, '#ff7534', 5, 9, 7, 2);
-    box(c, gold, 7, 8, 2, 2);
-    box(c, p[9], 11, 5, 2, 2);
+    box(c, p[9], 5, 10, 6, 4);
+    box(c, gold, 7, 4, 2, 7);
+    box(c, p[9], 4, 6, 8, 2);
+    oval(c, p[7], 8, 4, 2, 3);
+    box(c, white, 7, 3, 1, 3);
   } else {
     const col = z === 4 ? ['#7c529c', '#cb82db', '#fff1ff'] : ['#6497ba', '#96deef', '#ffffff'];
     shard(c, 6, 13, 6 + i, 2, -2, col);
@@ -285,7 +327,17 @@ function build(z: number) {
         const v = hash(98 + i * 7 + j);
         box(c, j % 2 ? p[1] : p[2], v % 14, (v >>> 9) % 16, 1 + (v % 3));
       }
-      if (i === 7) {
+      if (z === 5) {
+        box(c, p[1], 0, 0, 16);
+        box(c, p[1], 0, 0, 1, 16);
+        box(c, p[2], 1, 1, 15);
+        box(c, p[2], 1, 1, 1, 15);
+        for (let j = 0; j < 4; j++) {
+          box(c, p[1], 6 + j, 8 - j);
+          box(c, p[1], 6 + j, 8 + j);
+        }
+      }
+      if (i === 7 && z !== 5) {
         box(c, p[1], 2, 10, 10, 2);
         box(c, p[2], 4, 9, 8);
         box(c, p[1], 10, 7, 3);
@@ -299,21 +351,8 @@ function build(z: number) {
             b = Math.min(i & 8 ? x : 16, i & 2 ? 15 - x : 16);
           const d = Math.min(a, b, Math.floor((a + b - 2) * 0.75)),
             v = hash(x + 16 * y);
-          let col = wet
-            ? d < 1
-              ? p[2]
-              : d === 1
-                ? p[4]
-                : d < 4
-                  ? p[7]
-                  : p[5]
-            : d < 1
-              ? p[0]
-              : d === 1
-                ? p[4]
-                : p[3];
-          if (!wet && d > 2 && (v % 19 === 1 || (z === 3 && y % 5 === 0) || (z === 5 && x % 7 === y % 5)))
-            col = p[4];
+          let col = wet ? (d < 1 ? p[2] : d === 1 ? p[4] : d < 4 ? p[7] : p[5]) : d < 1 ? p[0] : d === 1 ? p[4] : p[3];
+          if (!wet && d > 2 && (v % 19 === 1 || (z === 5 && (x === 3 || x === 12 || (x === 8 && y === 7))))) col = p[4];
           box(c, col, x, y);
         }
     }),
@@ -355,27 +394,51 @@ export function paintTerrain(c: C, st: MapArt, trail: Uint8Array) {
       stamp(c, k.edges, mask + (wet ? 16 : 0), x, y);
       // Distance to adjacent banks, including inside corners. Dither only the transition.
       if (wet) {
-        for (let dy = 0; dy < 16; dy++)
-          for (let dx = 0; dx < 16; dx++) {
-            const u = dx < 8 ? dx : 15 - dx,
-              b = dy < 8 ? dy : 15 - dy;
-            const di = dx < 8 ? -1 : 1,
-              dj = dy < 8 ? -w : w;
-            const d = Math.min(
-              same(i + di) ? 16 : u,
-              same(i + dj) ? 16 : b,
-              same(i + di + dj) ? 16 : Math.max(u, b) + Math.min(u, b) * 0.5,
-            );
-            const n = hash(x + dx + 2048 * (y + dy));
-            if (d >= 5 && d >= 7 + (n % 4)) box(c, p[6], x + dx, y + dy);
-            else if (d >= 4 && d < 7 && n % 8 === 0) box(c, p[7], x + dx, y + dy);
+        if (mask === 0 && same(i - w - 1) && same(i - w + 1) && same(i + w - 1) && same(i + w + 1)) {
+          box(c, p[6], x, y, 16, 16);
+          if (z === 4 && v % 6 === 0) box(c, p[10], x + (v % 14), y + 6, 1, 2);
+        } else
+          for (let dy = 0; dy < 16; dy++)
+            for (let dx = 0; dx < 16; dx++) {
+              const u = dx < 8 ? dx : 15 - dx,
+                b = dy < 8 ? dy : 15 - dy;
+              const di = dx < 8 ? -1 : 1,
+                dj = dy < 8 ? -w : w;
+              const d = Math.min(
+                same(i + di) ? 16 : u,
+                same(i + dj) ? 16 : b,
+                same(i + di + dj) ? 16 : Math.max(u, b) + Math.min(u, b) * 0.5,
+              );
+              const n = hash(x + dx + 2048 * (y + dy));
+              if (d >= 5 && d >= 7 + (n % 4)) box(c, p[6], x + dx, y + dy);
+              else if (d >= 4 && d < 7 && n % 8 === 0) box(c, p[7], x + dx, y + dy);
+            }
+        if (z === 4 && mask & 1) {
+          for (let j = 0; j < 16; j++) {
+            const h = 4 + (hash(x + j) % 8);
+            box(c, p[9], x + j, y + 2, 1, h);
+            box(c, p[10], x + j, y + 2, 1, Math.floor(h / 2));
           }
+        }
         if (z === 2 && v % 3 === 1)
           for (let j = 0; j < 9; j++) box(c, p[8], x + 4 + j, y + 10 - Math.floor(j / 3), 1, 1);
       }
       continue;
     }
     stamp(c, k.ground, v % 8, x, y);
+    if (z === 4 && !kind[i] && ty % 18 < 3 && [1, 2, 3].some((d) => kind[i - d * w] === 2 || kind[i + d * w] === 2)) {
+      for (let j = 0; j < 16; j += 4) {
+        box(c, p[9], x + j, y, 4, 16);
+        box(c, '#b58a74', x + j, y, 3, 16);
+        box(c, '#dfb798', x + j, y, 1, 16);
+        if (ty % 18 !== 1) {
+          const rail = y + (ty % 18 === 0 ? 1 : 12);
+          box(c, p[9], x + j, rail, 4, 3);
+          box(c, gold, x + j, rail, 4);
+          if (j === 0) box(c, p[9], x, rail - 2, 3, 6);
+        }
+      }
+    }
     if (kind[i] === 1) {
       box(c, p[9] + '44', x, y, 16, 16);
       continue;
@@ -422,16 +485,19 @@ export function paintForest(
       const v = hash(i ^ st.seed),
         px = x * 16 - cx,
         py = y * 16 - cy;
-      if (st.kind[i] === 2 && v % 3 === 0) {
+      if (st.kind[i] === 2 && st.zone !== 4 && v % 3 === 0) {
         const u = (v + frame) % 8;
         box(c, p[8], px + 3 + Math.min(u, 8 - u), py + 6, 5);
         box(c, p[7], px + 5, py + 9, 3);
         if (u === 2) spark(c, px + 6, py + 5, 0, p[8]);
       }
       if (st.kind[i] !== 1) continue;
-      const type = (v >>> 8) % 6,
-        dx = (v % 5) - 2,
-        dy = ((v >>> 16) % 5) - 2;
+      let type = (v >>> 8) % 6;
+      if (st.zone === 2 && type >= 4 && (st.kind[i + cols] === 1 || v % 4 !== 0)) type = 3;
+      if (st.zone === 5) type = y % 6 === 0 && x % 3 !== 0 ? 4 : v % 4;
+      const aligned = st.zone === 5;
+      const dx = aligned ? 0 : (v % 5) - 2,
+        dy = aligned ? 0 : ((v >>> 16) % 5) - 2;
       q.push({
         y: y * 16 + 8,
         draw: () => {

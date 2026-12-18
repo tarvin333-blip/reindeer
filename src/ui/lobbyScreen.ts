@@ -18,7 +18,7 @@ import { enhanceCost, enhanceRate, FORGE_MATS, gearPlus, maxPlusForForge, PITY_S
 import { GEAR_COLOR_HEX, GEAR_COLOR_NAME, GEAR_SETS, SET_COOLDOWN, SET_MIN_CLEAR, colorBonusText, colorOfItem } from '../data/gearSets';
 import { canEquipItem, setCounts } from '../battle/gearSetFx';
 import { mountSmith, playSmith, smithBusy } from './smithAnim';
-import { LOOT_BY_ID } from '../data/exploreData';
+import { BIOMES, LOOT_BY_ID } from '../data/exploreData';
 import { BAG_STACK } from './bagModal';
 import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
@@ -1658,7 +1658,6 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 
 function renderGateContent(container: HTMLElement, gateLv: number): void {
   const bonusPct = gateLv >= 3 ? 30 : gateLv === 2 ? 15 : 0;
-  const names = ['COOKIE MEADOW', 'FROST FIELD', 'TOY WORKSHOP WOODS', 'CRYSTAL HOLLOW', 'ASHEN PEAK'];
   const cards = [1, 2, 3, 4, 5].map(z => {
     const mode = save.hardUnlocked ? normalizeDifficulty(save.zoneDifficulty?.[z]) : 'normal';
     const base = zoneBossStage(z);
@@ -1673,7 +1672,7 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
         </div>
         <div style="flex:1; min-width:0;">
           <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : mode === 'hard' ? '#a45735' : 'var(--berry-d)'};">ZONE ${z} • ${mode.toUpperCase()}${cleared ? ' • CLEARED' : ''}</div>
-          <div style="font-size:15px; font-weight:700;">${names[z - 1]}</div>
+          <div style="font-size:15px; font-weight:700;">${BIOMES[z].name}</div>
           <div style="font-size:12px; color:var(--ink-muted);">${open ? `${boss.boss} · HP ${boss.hp}` : `Beat ${mode.toUpperCase()} Zone ${z - 1} first`}</div>
         </div>
       </div>

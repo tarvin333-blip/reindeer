@@ -66,6 +66,7 @@ interface EventPoi { id: number; x: number; y: number; kind: string; done: boole
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
+  iceLayout: boolean;
   seed: number;
   zone: number;
   difficulty: Difficulty;
@@ -147,15 +148,15 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout);
     if (st) return st;
   }
-  return tryGenerate(seed, zone, true, difficulty)!;
+  return tryGenerate(seed, zone, true, difficulty, iceLayout)!;
 }
 
-function tryGenerate(seed: number, zone: number, force = false, difficulty: Difficulty = 'normal'): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -172,6 +173,31 @@ function tryGenerate(seed: number, zone: number, force = false, difficulty: Diff
       for (let x = cx - r; x <= cx + r; x++) {
         if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) continue;
         if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r + rnd() * 2) kind[tileIdx(x, y)] = k;
+      }
+    }
+  }
+  // Only new expeditions change topology. Cut the guaranteed route and POI clearings afterwards.
+  const biome = iceLayout ? zone : 0;
+  if (biome >= 2 && biome <= 5) {
+    const phase = (seed % 83) / 13;
+    for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+      const i = tileIdx(x, y);
+      if (biome === 2) {
+        // Wind-scoured ridges, broken by long passes.
+        if ((y + Math.floor(x / 3) + seed) % 19 < 2 && (x + y) % 17 > 6) kind[i] = 1;
+      } else if (biome === 3) {
+        const d = Math.abs(x - sx - Math.round(9 * Math.sin(y / 9 + phase)));
+        if (d > 24 || (d === 15 && y % 16 > 6)) kind[i] = 1;
+      } else if (biome === 4) {
+        const bank = Math.round(4 * Math.sin(y / 6 + phase));
+        const edge = Math.abs(Math.abs(x - sx - bank) - 9);
+        if (y % 18 < 3 && edge <= 4) kind[i] = 0;
+        else if (edge <= 2) kind[i] = 2;
+      } else {
+        // Symmetrical galleries, reflecting pools and an axial carpet.
+        const d = Math.abs(x - sx);
+        kind[i] = d > 27 || (d % 9 === 5 && y % 12 > 2) || (y % 12 === 0 && d % 9 > 2 && d > 3)
+          ? 1 : d >= 7 && d <= 10 && (y + seed) % 16 < 7 ? 2 : 0;
       }
     }
   }
@@ -193,7 +219,13 @@ function tryGenerate(seed: number, zone: number, force = false, difficulty: Diff
     while (ty > by + 5 && guard++ < 4000) {
       carve(tx, ty, 1);
       const r = rnd();
-      if (r < 0.5) ty--;
+      if (biome === 5) ty--;
+      else if (biome === 3) {
+        const target = bx + Math.round(9 * Math.sin(ty / 9 + (seed % 83) / 13));
+        if (tx === target) ty--;
+        else tx += Math.sign(target - tx);
+      }
+      else if (r < 0.5) ty--;
       else if (r < 0.8) tx += tx < bx ? 1 : -1;
       else tx += rnd() < 0.5 ? 1 : -1;
       tx = Math.max(3, Math.min(MW - 4, tx));
@@ -298,7 +330,7 @@ function tryGenerate(seed: number, zone: number, force = false, difficulty: Diff
   };
 
   const st: ExploreState = {
-    seed, zone, difficulty, kind, dist,
+    seed, zone, difficulty, iceLayout, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
@@ -480,7 +512,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
+  save.expedition = { iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -524,7 +556,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout);
     for (const ch of ex.chests) ch.opened = exp.used.includes(ch.id);
     for (const ev of ex.events) ev.done = exp.used.includes(ev.id);
     for (const lm of ex.landmarks) lm.done = exp.used.includes(lm.id);
@@ -539,7 +571,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     const seed = Math.floor(Math.random() * 1e9);
     ex = generate(seed, zone, mode);
-    save.expedition = { seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   ex.grace = 2;
