@@ -22,6 +22,7 @@ import {
 import { sleep } from '../graphics/pixelPrimitives';
 import { spawnGoreDebrisBurst, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { save } from '../state/saveStore';
+import { MONSTER_HAZARDS } from '../data/monsterHazards';
 
 export type BattlePhase = 'PUZZLE' | 'RESOLVING' | 'ACTION' | 'CUTIN';
 
@@ -167,7 +168,11 @@ export const phys = {
   shockwaves: [] as Shockwave[],
   canvasTexts: [] as CanvasText[],
   flash: 0, // white impact flash (0..1) drawn over the grid
-  flashRect: null as { x: number; y: number; r: number } | null
+  flashRect: null as { x: number; y: number; r: number } | null,
+  /** Enemy turns left per column while a boss SEALS it (PATCH 121 squeeze): no drops allowed there. */
+  lockedCols: Array<number>(COLS).fill(0),
+  /** How many hazard moves this enemy has used (cycles through its MONSTER_HAZARDS moves). */
+  hazMoveIdx: 0
 };
 
 export type TutorialEvent =
@@ -178,7 +183,9 @@ export type TutorialEvent =
   | 'skill_ready'
   | 'obstacle_bomb'
   | 'obstacle_armor'
-  | 'obstacle_curse';
+  | 'obstacle_curse'
+  | 'hazard_row'
+  | 'hazard_seal';
 
 let hudUpdater: (() => void) | null = null;
 let actionTrigger: (() => void) | null = null;
@@ -188,10 +195,10 @@ export function registerHudUpdater(fn: () => void): void {
   hudUpdater = fn;
 }
 let blocksBrokenHook: ((group: string, count: number) => void) | null = null;
-let boardOverlay: ((ctx: CanvasRenderingContext2D) => void) | null = null;
+const boardOverlays: ((ctx: CanvasRenderingContext2D) => void)[] = [];
 /** Extra drawing on top of the blocks (ULT board effects in ultBoard.ts). */
 export function registerBoardOverlay(fn: (ctx: CanvasRenderingContext2D) => void): void {
-  boardOverlay = fn;
+  boardOverlays.push(fn);
 }
 
 /**
@@ -956,7 +963,7 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
 
     const openCols: number[] = [];
     for (let c = 0; c < COLS; c++) {
-      if (!phys.grid[0][c]) openCols.push(c);
+      if (!phys.grid[0][c] && !phys.lockedCols[c]) openCols.push(c);
     }
     if (!openCols.length) break;
     const col = openCols[Math.floor(Math.random() * openCols.length)];
@@ -965,7 +972,10 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
 
     const roll = Math.random();
     let enemyType: 'ice' | 'bomb' | 'armor' = 'ice';
-    if (sObj.zone === 1) {
+    const sig = MONSTER_HAZARDS[sObj.type];
+    if (sig && !isOpening && Math.random() < 0.7) {
+      enemyType = sig.regular; // PATCH 121: each enemy mostly drops its own obstacle kind
+    } else if (sObj.zone === 1) {
       enemyType = roll < 0.6 ? 'ice' : 'bomb';
     } else if (sObj.zone === 2) {
       enemyType = roll < 0.38 ? 'ice' : roll < 0.72 ? 'bomb' : 'armor';
@@ -1484,6 +1494,12 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   battle.dropChain = 0;
   const piece = phys.curPiece;
   const { cells } = resolvePairPlacement(col, piece);
+  if (cells.some(c => phys.lockedCols[c.col] > 0)) {
+    SFX.lose();
+    const pt = cellCenter(1, cells.find(c => phys.lockedCols[c.col] > 0)!.col);
+    spawnCanvasText(pt.x, pt.y, 'SEALED!', '#7a5aa0', 13, 1.1);
+    return;
+  }
 
   // Pre-validate every cell has an open landing row
   const targets: { row: number; col: number; kind: 'unit' | 'crash' | 'star_bomb'; slotIdx: number }[] = [];
@@ -1876,7 +1892,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     }
   }
 
-  boardOverlay?.(ctx);
+  for (const fn of boardOverlays) fn(ctx);
 
   // 5) Impact flash (radial white burst at the blast point), shockwaves, particles, floating texts
   if (phys.flash > 0.02 && phys.flashRect) {

@@ -30,6 +30,8 @@ const LOADING_TIPS: string[] = [
   'Keep the board below the red dashed line: a block resting above it ends the fight. Clear tall columns first!',
   'Merge same-colored blocks into 2×2 to spark combos and charge your attack!',
   'PURE! A group of blocks from ONE unit only hits x1.5 and doubles down on that unit\'s effect.',
+  'Every enemy has its own board move. Watch the NEXT card and the faded tiles on the board: they show where junk will land before it does.',
+  'Bosses can drop a junk row from the top, push one up from below, or seal a column with iron bars. Rows always leave a gap, so keep your stack low.',
   'PRISM: break 3 or 4 different colours before your hero strikes for a big combo bonus.',
   'CHAIN: stack an orb behind another colour so it falls onto its own colour after the first clear. Every chain step boosts heal, shield, gold and ULT gauge.',
   'Monsters attack the moment their gauge fills: the board never pauses, so keep dropping!',

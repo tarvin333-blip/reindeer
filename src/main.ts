@@ -26,7 +26,7 @@ import {
   winNext
 } from './battle/battleController';
 import { onBlocksBroken, useClassSkill } from './battle/combat';
-import { battle, dropPieceInColumn, phys } from './battle/physics';
+import { battle, dropPieceInColumn, getActiveStageObj, phys } from './battle/physics';
 import { drawHero24 } from './graphics/heroRenderer';
 import { drawLodgeHeader, drawStageBg, renderCinematicTitle } from './graphics/panoramaIntro';
 import { updateAndDrawSplatter } from './graphics/splatterFx';
@@ -151,6 +151,7 @@ Object.assign(window, {
   __battleDbg: () => battle,
   __physDbg: () => phys,
   __dropDbg: (c: number) => dropPieceInColumn(c),
+  __stageDbg: () => getActiveStageObj(),
   __blocksBroken: onBlocksBroken,
   __forceWin: () => handleWin(battle.pvpStageObj!),
   exploreDebug,

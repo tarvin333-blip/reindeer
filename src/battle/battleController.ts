@@ -1,3 +1,4 @@
+import { nextHazardText, resetHazardPlan } from './bossHazards';
 import { initSwapButton, updateSwapFab } from '../ui/swapButton';
 import { rectOf } from '../graphics/bodyAnchor';
 import { resetUltBoard } from './ultBoard';
@@ -130,6 +131,16 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
     pointer: '⚠️ New board hazard!',
     title: '💀 Cursed Skull (slows your strike charge)',
     body: 'Cursed Skulls slow how fast your STRIKE counter charges! <b>Blast the blocks next to them</b> to lift the curse and gain a skill-gauge bonus right away!'
+  },
+  hazard_row: {
+    pointer: '⚠️ Boss board move!',
+    title: '⚠️ Junk Row',
+    body: 'Each enemy has its own board move. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+  },
+  hazard_seal: {
+    pointer: '⚠️ Boss board move!',
+    title: '🔒 Sealed Column',
+    body: 'Some bosses <b>seal a column</b> with iron bars: you cannot drop into it until the number runs out (it counts down each enemy turn). Plan your piles in the other columns.'
   }
 };
 
@@ -248,7 +259,7 @@ export function openBattleTutorial(): void {
 
 function handleTutorialEvent(ev: TutorialEvent): void {
   // Contextual obstacle help (triggers once per obstacle type when actually encountered!)
-  if (ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse') {
+  if (ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse' || ev === 'hazard_row' || ev === 'hazard_seal') {
     if (!save.seenHints) save.seenHints = [];
     // never in a live duel: a popup would pause my board while the other player keeps going
     if (!battle.liveDuel && !save.seenHints.includes(ev) && tutorialStep < 0 && !activeContextHint && battle.active) {
@@ -404,7 +415,7 @@ function updateSidePanels(): void {
     const secs = (performance.now() - battle.pvpStartT) / 1000;
     const ot = secs > 60 ? 1 + Math.floor((secs - 60) / 10) * 0.08 : 1;
     right.push(card('LIVE', '🔴', ot > 1 ? `<small style="font-size:10px; color:inherit;">OT x${ot.toFixed(2)}</small>` : '', ot > 1 ? 'danger' : ''));
-  } else right.push(card('NEXT', ic, `<small style="font-size:10px; color:inherit;">${intent.type === 'attack' || intent.type === 'heavy' || intent.type === 'heal' || intent.type === 'shield' ? intent.value : intent.label}</small>`, danger ? 'danger' : ''));
+  } else right.push(card('NEXT', ic, `<small style="font-size:10px; color:inherit;">${intent.type === 'attack' || intent.type === 'heavy' || intent.type === 'heal' || intent.type === 'shield' ? intent.value : (intent.type === 'hazard' && nextHazardText()) || intent.label}</small>`, danger ? 'danger' : ''));
   act.forEach(d => {
     const c = Math.min(d.need!, Math.floor(battle.skillCtr[d.id] || 0));
     right.push(card(d.icon, `${c}/${d.need}`, `<div class="sbar"><i style="width:${(c / d.need!) * 100}%; background:${CHIP_COL[d.color!]};"></i></div>`));
@@ -888,6 +899,9 @@ function launchBattleInternal(sObj: StageDef): void {
   resetUltBoard();
   battle.bossChillTimer = 0;
   battle.bossIntentIdx = 0;
+  phys.lockedCols.fill(0);
+  phys.hazMoveIdx = 0;
+  resetHazardPlan();
   { const bc = document.getElementById('bBossCanvas'); if (bc) delete bc.dataset.bossKey; } // new fight: repaint the enemy
   if (battle.liveDuel) {
     // LIVE duel: both players get the PvP avatar HP pool (strikes are tuned for it), always full

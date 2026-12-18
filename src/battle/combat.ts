@@ -1,3 +1,4 @@
+import { runSignatureHazard, tickColumnLocks } from './bossHazards';
 import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
@@ -559,7 +560,8 @@ async function bossActionBody(): Promise<void> {
   } else if (intent.type === 'hazard') {
     SFX.bossHazard();
     spawnCombatVfx('hero', 'magic', 520);
-    spawnTurnEnemyObstacles(battle.stageId, false);
+    // PATCH 121: the enemy's own signature board move (falls back to the generic drop)
+    if (!runSignatureHazard()) spawnTurnEnemyObstacles(battle.stageId, false);
     if (sObj.zone >= 2) {
       battle.playerSlowTimer = Math.max(battle.playerSlowTimer, 4.0);
       spawnFloat('❄', false, 'dmg-shield');
@@ -584,6 +586,7 @@ async function bossActionBody(): Promise<void> {
     spawnTurnEnemyObstacles(battle.stageId, false);
   }
 
+  tickColumnLocks();
   // Advance Boss to next telegraphed Intent!
   battle.bossIntentIdx = (battle.bossIntentIdx + 1) % sObj.intents.length;
 

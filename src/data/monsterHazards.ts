@@ -1,0 +1,55 @@
+/**
+ * Signature board hazards per enemy type (PATCH 121, user: "every monster should mess with the board
+ * in its own, readable way; bosses go big"). Pure data: the runtime lives in src/battle/bossHazards.ts.
+ *
+ * - `regular`: the obstacle kind this enemy drops on its ordinary turns (70%; the rest follows the zone mix).
+ * - `moves`: what its HAZARD intent does, cycling through the list each time the intent comes up.
+ */
+export type HazObstacle = 'ice' | 'bomb' | 'armor';
+
+export type HazOp =
+  | { op: 'drop'; kind: HazObstacle; n: number; aim: 'tall' | 'short' | 'random' | 'center' }
+  | { op: 'curse'; n: number }
+  | { op: 'rowTop'; kind: HazObstacle; gaps: number }
+  | { op: 'rowBottom'; kind: HazObstacle }
+  | { op: 'squeeze'; where: 'edge' | 'edges' | 'random'; turns: number };
+
+export interface MonsterHazard {
+  regular: HazObstacle;
+  moves: HazOp[];
+}
+
+export const MONSTER_HAZARDS: Record<string, MonsterHazard> = {
+  // Zone 1
+  cookie: { regular: 'ice', moves: [{ op: 'drop', kind: 'ice', n: 2, aim: 'tall' }] },
+  candyslime: { regular: 'ice', moves: [{ op: 'curse', n: 2 }] },
+  ginger: { regular: 'ice', moves: [{ op: 'rowBottom', kind: 'ice' }] },
+  // Zone 2
+  snowimp: { regular: 'bomb', moves: [{ op: 'drop', kind: 'bomb', n: 2, aim: 'random' }] },
+  frostwolf: { regular: 'ice', moves: [{ op: 'drop', kind: 'ice', n: 3, aim: 'short' }] },
+  snowman: { regular: 'ice', moves: [{ op: 'rowTop', kind: 'ice', gaps: 1 }] },
+  // Zone 3
+  toysoldier: { regular: 'armor', moves: [{ op: 'drop', kind: 'armor', n: 2, aim: 'center' }] },
+  ratknight: { regular: 'bomb', moves: [{ op: 'drop', kind: 'bomb', n: 3, aim: 'random' }] },
+  nutcracker: { regular: 'armor', moves: [{ op: 'squeeze', where: 'edges', turns: 2 }, { op: 'rowBottom', kind: 'ice' }] },
+  // Zone 4
+  icewisp: { regular: 'ice', moves: [{ op: 'curse', n: 3 }] },
+  crystalgolem: { regular: 'armor', moves: [{ op: 'rowBottom', kind: 'ice' }] },
+  icequeen: { regular: 'ice', moves: [{ op: 'rowTop', kind: 'ice', gaps: 1 }, { op: 'squeeze', where: 'random', turns: 2 }] },
+  // Zone 5
+  coalimp: { regular: 'bomb', moves: [{ op: 'drop', kind: 'bomb', n: 3, aim: 'tall' }] },
+  shadowelf: { regular: 'ice', moves: [{ op: 'squeeze', where: 'random', turns: 2 }, { op: 'curse', n: 2 }] },
+  krampus: { regular: 'bomb', moves: [{ op: 'rowTop', kind: 'bomb', gaps: 2 }, { op: 'rowBottom', kind: 'armor' }, { op: 'squeeze', where: 'edges', turns: 2 }] }
+};
+
+/** Short English line for the side panel / manual. */
+export function hazOpText(m: HazOp): string {
+  // short: it sits in the narrow NEXT card beside the board
+  switch (m.op) {
+    case 'drop': return `${m.n} ${m.kind.toUpperCase()} ${m.aim === 'tall' ? 'TALL' : m.aim === 'short' ? 'LOW' : m.aim === 'center' ? 'MID' : 'RAND'}`;
+    case 'curse': return `CURSE ${m.n}`;
+    case 'rowTop': return `${m.kind.toUpperCase()} ROW TOP`;
+    case 'rowBottom': return `${m.kind.toUpperCase()} ROW UP`;
+    case 'squeeze': return `SEAL ${m.where === 'edges' ? 2 : 1} COL`;
+  }
+}
