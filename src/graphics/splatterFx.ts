@@ -375,7 +375,7 @@ export async function playCutIn({
   titleEl.textContent = title;
   subEl.textContent = sub;
 
-  // Direction of impact & motion:
+  // Speedline direction only. The portrait stays still:
   // Hero Attack / Boss Hurt  -> +1 (Left to Right)
   // Hero Hurt   / Boss Attack -> -1 (Right to Left)
   const dir = (who === 'hero') === isSkill ? 1 : -1;
@@ -448,39 +448,37 @@ export async function playCutIn({
       portraitImg.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.toggle('pvp-flip', isPvpBoss);
       captionEl?.classList.toggle('boss-side', who === 'boss');
-      portraitImg.classList.remove('show', 'dir-ltr', 'dir-rtl');
-      void portraitImg.offsetWidth;
-      portraitImg.classList.add('show', dir > 0 ? 'dir-ltr' : 'dir-rtl');
+      portraitImg.classList.toggle('axe-pose', chosenPath.endsWith('/bosses/b1/atk_0.webp'));
+      portraitImg.classList.add('show');
     } else {
       strip.classList.toggle('boss-side', who === 'boss');
-      portraitImg.classList.remove('show', 'boss-side', 'pvp-flip', 'dir-ltr', 'dir-rtl');
+      portraitImg.classList.remove('show', 'boss-side', 'pvp-flip', 'axe-pose');
       captionEl?.classList.toggle('boss-side', who === 'boss');
     }
   }
 
-  const drawFallbackSprite = () => {
-    const tmp = document.createElement('canvas');
+  const fallback = !hasPortraitPng ? document.createElement('canvas') : null;
+  if (fallback) {
+    const tmp = fallback;
     tmp.width = 24;
     tmp.height = 24;
     if (who === 'boss' && !isPvpBoss && stageObj && isChibi(stageObj)) {
       drawChibi(tmp, stageObj.type, abStage, false, isSkill ? 'attack' : 'idle');
     } else if (who === 'boss') drawBoss24(tmp, stageObj, abStage, false);
     else drawHero24(tmp, { abStage, swing: isSkill });
-    const boxX = who === 'boss' ? 102 : 4;
-    cx.fillStyle = '#43394f';
-    cx.fillRect(boxX, 2, 74, 70);
-    cx.fillStyle = '#9eb2c0';
-    cx.fillRect(boxX + 2, 4, 70, 66);
-    cx.drawImage(tmp, boxX + 1, 1, 72, 72);
-  };
-
-  if (!hasPortraitPng) {
-    drawFallbackSprite();
   }
 
   ov.classList.remove('active');
   void strip.offsetWidth;
   ov.classList.add('active');
+
+  // The speedline canvas fills a variable-width band. Keep fallback sprites square.
+  const drawFallbackSprite = () => {
+    if (!fallback || !cv.clientWidth) return;
+    const w = 66 * cv.width * cv.clientHeight / (cv.height * cv.clientWidth);
+    cx.drawImage(fallback, who === 'boss' ? cv.width - w - 4 : 4, 4, w, 66);
+  };
+  drawFallbackSprite();
 
   // Animate speedlines continuously during the 2.3s cut-in so text & full-art are easy to read!
   // Speed lines rush in fast with the strip, ease down to a readable drift, then whip up again on exit.
@@ -500,6 +498,6 @@ export async function playCutIn({
   clearInterval(speedTimer);
   ov.classList.remove('active');
   strip.classList.remove('boss-side');
-  portraitImg?.classList.remove('show', 'boss-side', 'pvp-flip', 'dir-ltr', 'dir-rtl');
+  portraitImg?.classList.remove('show', 'boss-side', 'pvp-flip', 'axe-pose');
   captionEl?.classList.remove('boss-side');
 }

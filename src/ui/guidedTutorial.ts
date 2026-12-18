@@ -167,6 +167,7 @@ function renderGuidedModal(): void {
   if (ptr) ptr.textContent = st.pointer;
   ttl.textContent = st.title;
   body.innerHTML = st.body;
+  body.scrollTop = 0;
   if (okBtn) {
     const isLast = activeIdx === activeSteps.length - 1;
     okBtn.textContent = isLast ? (st.finishLabel || (activeKey === 'story' ? 'LET\'S GO! ⚔️' : 'OK (GOT IT!)')) : 'NEXT →';

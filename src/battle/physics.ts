@@ -267,15 +267,17 @@ export function resizeBattleCanvas(): void {
   const canvas = getGameCanvas();
   if (!box || !canvas) return;
   const rect = box.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
   phys.cw = Math.max(200, Math.floor(rect.width));
-  phys.ch = Math.max(200, Math.floor(rect.height));
+  phys.ch = Math.max(1, Math.floor(rect.height));
   canvas.width = phys.cw;
   canvas.height = phys.ch;
 
   // Reserve a full 1x cellSize strip at top so hovering preview piece matches landed block size 1:1!
   const availW = phys.cw - 12;
-  const availH = Math.max(180, phys.ch - 12);
-  phys.cellSize = Math.max(22, Math.floor(Math.min(availW / COLS, availH / (ROWS + 1.15))));
+  const availH = phys.ch - 12;
+  // A fixed minimum can push the bottom row below the canvas on short screens.
+  phys.cellSize = Math.max(1, Math.floor(Math.min(availW / COLS, availH / (ROWS + 1.15))));
   const topPreviewH = phys.cellSize + 6;
   const gridH = phys.cellSize * ROWS;
   phys.gridX = Math.floor((phys.cw - phys.cellSize * COLS) / 2);

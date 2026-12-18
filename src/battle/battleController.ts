@@ -1581,9 +1581,10 @@ export function initBattleInputs(): void {
     drop: () => { if (phys.dropCD <= 0 && !phys.isDown) { ensureAudio(); void dropPieceInColumn(phys.hoverCol); } }
   });
 
-  window.addEventListener('resize', () => {
-    if (battle.active) resizeBattleCanvas();
-  });
+  const board = document.getElementById('gameCanvas')?.parentElement;
+  const resizeBoard = () => { if (battle.active) resizeBattleCanvas(); };
+  if (board && typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeBoard).observe(board);
+  else window.addEventListener('resize', resizeBoard);
 }
 
 let shieldMoteT = 0;

@@ -11,7 +11,11 @@ function applyScale(): void {
   const app = document.getElementById('app');
   if (!app) return;
   const vw = window.innerWidth;
-  const vh = window.innerHeight;
+  const visual = window.visualViewport;
+  const vh = Math.floor(Math.min(window.innerHeight, visual?.height ?? window.innerHeight));
+  const root = document.documentElement.style;
+  root.setProperty('--visible-height', vh + 'px');
+  root.setProperty('--visible-top', Math.max(0, Math.floor(visual?.offsetTop ?? 0)) + 'px');
   // Mouse/trackpad screens only: phones and tablets (touch, no hover) always stay at 1
   const desktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   let z = desktop ? vh / DESIGN_H : 1;
@@ -25,4 +29,7 @@ function applyScale(): void {
 export function initDesktopScale(): void {
   applyScale();
   window.addEventListener('resize', applyScale);
+  window.visualViewport?.addEventListener('resize', applyScale);
+  window.visualViewport?.addEventListener('scroll', applyScale);
+  window.addEventListener('pageshow', applyScale);
 }

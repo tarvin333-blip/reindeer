@@ -45,7 +45,7 @@ html, body {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   background-color: var(--app-bg);
   font-family: 'Jersey 15', 'VT323', monospace;
   color: var(--ink);
@@ -66,12 +66,32 @@ canvas.px {
   letter-spacing: 0.5px;
 }
 
-/* MOBILE-FIRST SHELL (100dvh, ZERO DEAD SPACE) */
+/* Use the smaller of the layout and visual viewports. Reserve a real footer
+   for the build label so it never sits over controls inside #app. */
+body {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --visible-height: 100vh;
+  position: relative;
+  top: var(--visible-top, 0px);
+  height: var(--visible-height);
+  height: min(100dvh, var(--visible-height));
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+           var(--safe-bottom) env(safe-area-inset-left, 0px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+/* Some standalone Android shells report a zero inset over the navigation bar. */
+@media (display-mode: standalone) and (pointer: coarse) {
+  body { padding-bottom: max(28px, var(--safe-bottom)); }
+}
+
 #app {
   position: relative;
   width: 100%;
   max-width: 430px;
-  height: 100dvh;
+  flex: 1 1 0;
+  min-height: 0;
   margin: 0 auto;
   background-color: var(--cream);
   border-left: 3px solid var(--ink);
@@ -1370,7 +1390,7 @@ canvas.px {
 .ice-arena {
   position: relative;
   flex: 1;
-  min-height: 170px;
+  min-height: 0;
   background-color: var(--stage-slate);
   border: 2px solid var(--frost-d);
   box-shadow:
@@ -1514,70 +1534,64 @@ canvas.px {
 }
 #cutinOverlay.active { display: flex; }
 
+/* The band is stationary. Only the opening and the two horizontal rails move. */
 .cutin-strip {
   position: relative;
   width: 100%;
   height: 126px;
-  overflow: visible;
-  border-top: 4px solid var(--ink);
-  border-bottom: 4px solid var(--ink);
-  background-color: var(--berry-d);
-  box-shadow:
-    inset 0 4px 0 0 var(--gold),
-    inset 0 -4px 0 0 var(--gold),
-    0 6px 0 0 var(--ink);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  transform: translateX(-100%);
+  flex: none;
+  isolation: isolate;
 }
 #cutinOverlay.active .cutin-strip {
-  animation: cutinSlide 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cutinShutter 2.25s ease-in-out both;
 }
-#cutinOverlay.active .cutin-strip.boss-side {
-  animation: cutinSlideRTL 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@keyframes cutinShutter {
+  0%, 100% { clip-path: inset(50% 0); }
+  10%, 90% { clip-path: inset(0); }
+  18%, 82% { clip-path: inset(-152px 0 -48px); }
 }
-@keyframes cutinSlide {
-  0% { transform: translateX(-100%); }
-  10% { transform: translateX(0); }
-  88% { transform: translateX(0); }
-  100% { transform: translateX(100%); }
+.cutin-strip::before, .cutin-strip::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 6px;
+  background: linear-gradient(var(--ink) 50%, var(--gold) 50%);
+  z-index: 2;
 }
-@keyframes cutinSlideRTL {
-  0% { transform: translateX(100%); }
-  10% { transform: translateX(0); }
-  88% { transform: translateX(0); }
-  100% { transform: translateX(-100%); }
+.cutin-strip::before { top: 0; --closed: 57px; }
+.cutin-strip::after {
+  bottom: 0;
+  --closed: -57px;
+  background: linear-gradient(var(--gold) 50%, var(--ink) 50%);
 }
-#cutinCanvas {
-  width: 100%;
-  height: 100%;
-  display: block;
+#cutinOverlay.active .cutin-strip::before,
+#cutinOverlay.active .cutin-strip::after { animation: cutinRail 2.25s ease-in-out both; }
+@keyframes cutinRail {
+  0%, 100% { transform: translateY(var(--closed)); }
+  10%, 90% { transform: translateY(0); }
 }
+#cutinCanvas { display: block; width: 100%; height: 100%; }
 .cutin-portrait-img {
   position: absolute;
-  left: -12px;
-  right: auto;
-  top: -66px;
-  height: 244px;
+  left: 2px;
+  bottom: 6px;
   width: auto;
-  max-width: none;
+  height: auto;
+  max-height: 244px;
+  max-width: 78%;
   pointer-events: none;
   display: none;
   z-index: 3;
-  filter: drop-shadow(4px 5px 0 rgba(54, 45, 66, 0.85)) drop-shadow(0 0 12px rgba(242, 207, 114, 0.45));
-  transform-origin: center center;
+  filter: drop-shadow(3px 2px 0 rgba(54, 45, 66, 0.68));
 }
-.cutin-portrait-img.show {
-  display: block;
-  animation: cutinHeroPop 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-@keyframes cutinHeroPop {
-  0% { transform: translateX(-44px) scale(0.88); opacity: 0; }
-  10% { transform: translateX(0) scale(1.03); opacity: 1; }
-  88% { transform: translateX(12px) scale(1.01); opacity: 1; }
-  100% { transform: translateX(36px) scale(0.95); opacity: 0; }
+.cutin-portrait-img.show { display: block; }
+.cutin-portrait-img.pvp-flip { transform: scaleX(-1); }
+/* b1 attack artwork has the axe on the left and both legs on the right.
+   Only the blade may cross the lower rail. All other poses sit above it. */
+.cutin-portrait-img.axe-pose {
+  height: 244px;
+  bottom: -48px;
+  clip-path: polygon(0 0, 100% 0, 100% 190px, 48% 190px, 48% 100%, 0 100%);
 }
 .cutin-caption {
   position: absolute;
@@ -1585,8 +1599,8 @@ canvas.px {
   left: auto;
   bottom: 10px;
   background-color: rgba(242, 234, 220, 0.95);
-  border: 3px solid var(--ink);
-  box-shadow: 3px 3px 0 0 var(--ink);
+  border-block: 3px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
   padding: 5px 10px;
   max-width: 58%;
   z-index: 4;
@@ -2172,11 +2186,7 @@ canvas.px {
   object-position: center bottom;
   filter: drop-shadow(-2px 2px 0 rgba(54, 45, 66, 0.72));
 }
-.cutin-portrait-img.boss-side {
-  left: auto;
-  right: -12px;
-  filter: drop-shadow(-4px 5px 0 rgba(54, 45, 66, 0.85)) drop-shadow(0 0 12px rgba(242, 207, 114, 0.45));
-}
+.cutin-portrait-img.boss-side { left: auto; right: 2px; }
 .cutin-caption.boss-side {
   right: auto;
   left: 10px;
@@ -2556,44 +2566,6 @@ canvas.px {
   z-index: 4;
 }
 
-/* ===== DIRECTIONAL FULL-ART CUT-IN MOTION (LTR / RTL + PVP FLIP) ===== */
-.cutin-portrait-img.show.dir-ltr {
-  animation: cutinGlideLTR 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-}
-.cutin-portrait-img.show.dir-rtl {
-  animation: cutinGlideRTL 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-}
-.cutin-portrait-img.show.pvp-flip.dir-ltr {
-  animation: cutinGlideLTRFlip 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-}
-.cutin-portrait-img.show.pvp-flip.dir-rtl {
-  animation: cutinGlideRTLFlip 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-}
-@keyframes cutinGlideLTR {
-  0%   { transform: translateX(-48px) scale(0.9); opacity: 0; }
-  10%  { transform: translateX(-6px) scale(1.03); opacity: 1; }
-  88%  { transform: translateX(16px) scale(1.01); opacity: 1; }
-  100% { transform: translateX(46px) scale(0.96); opacity: 0; }
-}
-@keyframes cutinGlideRTL {
-  0%   { transform: translateX(48px) scale(0.9); opacity: 0; }
-  10%  { transform: translateX(6px) scale(1.03); opacity: 1; }
-  88%  { transform: translateX(-16px) scale(1.01); opacity: 1; }
-  100% { transform: translateX(-46px) scale(0.96); opacity: 0; }
-}
-@keyframes cutinGlideLTRFlip {
-  0%   { transform: translateX(-48px) scaleX(-0.9) scaleY(0.9); opacity: 0; }
-  10%  { transform: translateX(-6px) scaleX(-1.03) scaleY(1.03); opacity: 1; }
-  88%  { transform: translateX(16px) scaleX(-1.01) scaleY(1.01); opacity: 1; }
-  100% { transform: translateX(46px) scaleX(-0.96) scaleY(0.96); opacity: 0; }
-}
-@keyframes cutinGlideRTLFlip {
-  0%   { transform: translateX(48px) scaleX(-0.9) scaleY(0.9); opacity: 0; }
-  10%  { transform: translateX(6px) scaleX(-1.03) scaleY(1.03); opacity: 1; }
-  88%  { transform: translateX(-16px) scaleX(-1.01) scaleY(1.01); opacity: 1; }
-  100% { transform: translateX(-46px) scaleX(-0.96) scaleY(0.96); opacity: 0; }
-}
-
 /* ===== ENLARGED WORLD MAP BOSS FULL-ART & LORE CARD ===== */
 .wm-boss-art-box.is-boss {
   width: 112px;
@@ -2732,6 +2704,16 @@ canvas.px {
   align-items: flex-end;
   padding: 12px 8px 16px;
 }
+#guidedTutModal .vn-modal-wrap { height: 100%; min-height: 0; justify-content: flex-end; }
+#gtVnStage { min-height: 0; flex: 0 1 236px; }
+#gtModalBox { flex: 0 1 auto; min-height: 0; max-height: 100%; }
+#gtModalBox > :not(#gtBody), #winModal .modal-box > :last-child, #exploreModalBtns { flex: none; }
+#gtBody, #exploreModalBody, #winPerkWrap, #winRewards, .settings-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.modal-bg > .modal-box { max-height: 100%; }
 .vn-modal-wrap {
   width: 100%;
   max-width: 374px;
@@ -3470,7 +3452,11 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 
 /* ===== PATCH LABEL (bottom-right) ===== */
 #patchLabel {
-  position: fixed; right: 6px; bottom: 4px; z-index: 99999;
+  flex: 0 0 17px;
+  line-height: 17px;
+  width: min(100%, 430px);
+  text-align: right;
+  padding-right: 6px;
   font-family: 'Jersey 15', monospace; font-size: 13px; letter-spacing: 1px;
   color: rgba(255,255,255,0.7); text-shadow: 1px 1px 0 rgba(0,0,0,0.8);
   pointer-events: none;
@@ -3582,100 +3568,10 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
   mask-composite: intersect;
 }
 
-/* ===== CUT-IN MOTION v2 (PATCH 26): anticipation, smear, impact squash, overshoot, eased drift ===== */
-@keyframes cutinGlideLTR {
-  0% { transform: translateX(-90px) skewX(-14deg) scale(1.18,0.86); opacity: 0; animation-timing-function: cubic-bezier(0.2,0.9,0.3,1.25); }
-  8% { transform: translateX(4px) skewX(6deg) scale(0.94,1.07); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  13% { transform: translateX(-4px) skewX(-2deg) scale(1.03,0.98); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  18% { transform: translateX(0px) skewX(0deg) scale(1,1); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  50% { transform: translateX(8px) skewX(0deg) scale(1.015,1.015); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  82% { transform: translateX(14px) skewX(0deg) scale(1.01,1.01); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  88% { transform: translateX(6px) skewX(3deg) scale(0.97,1.03); opacity: 1; animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  100% { transform: translateX(110px) skewX(-16deg) scale(1.2,0.85); opacity: 0; }
-}
-@keyframes cutinGlideRTL {
-  0% { transform: translateX(90px) skewX(14deg) scale(1.18,0.86); opacity: 0; animation-timing-function: cubic-bezier(0.2,0.9,0.3,1.25); }
-  8% { transform: translateX(-4px) skewX(-6deg) scale(0.94,1.07); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  13% { transform: translateX(4px) skewX(2deg) scale(1.03,0.98); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  18% { transform: translateX(0px) skewX(0deg) scale(1,1); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  50% { transform: translateX(-8px) skewX(0deg) scale(1.015,1.015); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  82% { transform: translateX(-14px) skewX(0deg) scale(1.01,1.01); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  88% { transform: translateX(-6px) skewX(-3deg) scale(0.97,1.03); opacity: 1; animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  100% { transform: translateX(-110px) skewX(16deg) scale(1.2,0.85); opacity: 0; }
-}
-@keyframes cutinGlideLTRFlip {
-  0% { transform: translateX(-90px) skewX(-14deg) scale(-1.18,0.86); opacity: 0; animation-timing-function: cubic-bezier(0.2,0.9,0.3,1.25); }
-  8% { transform: translateX(4px) skewX(6deg) scale(-0.94,1.07); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  13% { transform: translateX(-4px) skewX(-2deg) scale(-1.03,0.98); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  18% { transform: translateX(0px) skewX(0deg) scale(-1,1); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  50% { transform: translateX(8px) skewX(0deg) scale(-1.015,1.015); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  82% { transform: translateX(14px) skewX(0deg) scale(-1.01,1.01); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  88% { transform: translateX(6px) skewX(3deg) scale(-0.97,1.03); opacity: 1; animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  100% { transform: translateX(110px) skewX(-16deg) scale(-1.2,0.85); opacity: 0; }
-}
-@keyframes cutinGlideRTLFlip {
-  0% { transform: translateX(90px) skewX(14deg) scale(-1.18,0.86); opacity: 0; animation-timing-function: cubic-bezier(0.2,0.9,0.3,1.25); }
-  8% { transform: translateX(-4px) skewX(-6deg) scale(-0.94,1.07); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  13% { transform: translateX(4px) skewX(2deg) scale(-1.03,0.98); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  18% { transform: translateX(0px) skewX(0deg) scale(-1,1); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  50% { transform: translateX(-8px) skewX(0deg) scale(-1.015,1.015); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  82% { transform: translateX(-14px) skewX(0deg) scale(-1.01,1.01); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  88% { transform: translateX(-6px) skewX(-3deg) scale(-0.97,1.03); opacity: 1; animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  100% { transform: translateX(-110px) skewX(16deg) scale(-1.2,0.85); opacity: 0; }
-}
-@keyframes cutinHeroPop {
-  0% { transform: translateX(-90px) skewX(-14deg) scale(1.18,0.86); opacity: 0; animation-timing-function: cubic-bezier(0.2,0.9,0.3,1.25); }
-  8% { transform: translateX(4px) skewX(6deg) scale(0.94,1.07); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  13% { transform: translateX(-4px) skewX(-2deg) scale(1.03,0.98); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  18% { transform: translateX(0px) skewX(0deg) scale(1,1); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  50% { transform: translateX(8px) skewX(0deg) scale(1.015,1.015); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  82% { transform: translateX(14px) skewX(0deg) scale(1.01,1.01); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  88% { transform: translateX(6px) skewX(3deg) scale(0.97,1.03); opacity: 1; animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  100% { transform: translateX(110px) skewX(-16deg) scale(1.2,0.85); opacity: 0; }
-}
-@keyframes cutinSlide {
-  0% { transform: translateX(-100%) skewX(-18deg); animation-timing-function: cubic-bezier(0.2,0.9,0.3,1.25); }
-  8% { transform: translateX(calc(10px)) skewX(5deg); animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  12% { transform: translateX(calc(-3px)) skewX(-1deg); animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  16% { transform: translateX(calc(0px)) skewX(0deg); }
-  86% { transform: translateX(calc(0px)) skewX(0deg); animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  89% { transform: translateX(calc(-8px)) skewX(-3deg); animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  100% { transform: translateX(100%) skewX(18deg); }
-}
-@keyframes cutinSlideRTL {
-  0% { transform: translateX(100%) skewX(18deg); animation-timing-function: cubic-bezier(0.2,0.9,0.3,1.25); }
-  8% { transform: translateX(calc(-10px)) skewX(-5deg); animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  12% { transform: translateX(calc(3px)) skewX(1deg); animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  16% { transform: translateX(calc(0px)) skewX(0deg); }
-  86% { transform: translateX(calc(0px)) skewX(0deg); animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  89% { transform: translateX(calc(8px)) skewX(3deg); animation-timing-function: cubic-bezier(0.55,0,0.9,0.4); }
-  100% { transform: translateX(-100%) skewX(-18deg); }
-}
-/* impact flash on the strip as the portrait lands */
-.cutin-strip::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: #fffaf0;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 5;
-}
-#cutinOverlay.active .cutin-strip::after { animation: cutinFlash 2.25s linear forwards; }
-@keyframes cutinFlash {
-  0%, 6% { opacity: 0; }
-  8% { opacity: 0.75; }
-  14% { opacity: 0; }
-  100% { opacity: 0; }
-}
-/* caption slams in after the portrait lands (delayed, overshoot), leaves with the strip */
-#cutinOverlay.active .cutin-caption { animation: cutinCaption 2.25s linear forwards; transform-origin: 50% 100%; }
+#cutinOverlay.active .cutin-caption { animation: cutinCaption 2.25s ease both; }
 @keyframes cutinCaption {
-  0%, 11% { transform: scale(0.2, 0.2) rotate(-6deg); opacity: 0; animation-timing-function: cubic-bezier(0.2,0.9,0.3,1.4); }
-  17% { transform: scale(1.12, 0.9) rotate(2deg); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  22% { transform: scale(0.96, 1.05) rotate(-1deg); opacity: 1; animation-timing-function: cubic-bezier(0.45,0,0.55,1); }
-  27%, 86% { transform: scale(1, 1) rotate(0deg); opacity: 1; }
-  100% { transform: scale(1, 1) rotate(0deg); opacity: 1; }
+  0%, 9%, 91%, 100% { opacity: 0; }
+  16%, 84% { opacity: 1; }
 }
 #cutinOverlay.active { animation: cutinDim 2.25s ease forwards; }
 @keyframes cutinDim {
@@ -3726,7 +3622,7 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 /* Big-screen scaling (PATCH 61, desktopScale.ts): zoom the phone column to fill tall monitors */
 body.app-zoomed #app {
   zoom: var(--app-zoom, 1);
-  height: calc(100dvh / var(--app-zoom, 1));
+
 }
 /* Body-level overlays outside #app: scale the readable parts too (the shade strips/ring use real rects) */
 body.app-zoomed .tut-spotlight-label,
@@ -4026,7 +3922,9 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .q-tag { font-size: 10px; padding: 1px 4px; background: #d9c9a6; color: var(--ink); }
 .q-tag.new { background: #7ea890; color: #fff; }
 .q-tag.ready { background: var(--gold-d); color: #fff; }
+#questModalBody .fit-tabs .inv-filter-btn { min-width: 0; flex: 1 1 auto; padding-inline: 1px; }
 .q-info { max-height: 52%; overflow-y: auto; }
+.q-info .info-actions:not(:empty) { position: sticky; bottom: 0; background: var(--inset); }
 .q-teach { font-size: 13px; opacity: .85; }
 .q-prog { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .q-bar { flex: 1; height: 7px; background: #d9c9a6; }
@@ -4065,3 +3963,44 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 #bBossWrap.recoil-light:has(.boss-chibi) { animation:recoilL .5s steps(1,end); }
 #bBossWrap.recoil-heavy:has(.boss-chibi) { animation:recoilH .8s steps(1,end); }
 .battle-stage.chibi-stage:not(.spotlight) { height:212px; }
+
+@media (max-height: 620px) {
+  .battle-stage.chibi-stage:not(.spotlight) { height: 180px; }
+  #bBossCanvas.boss-chibi { width: 108px; height: 108px; margin-top: -12px; }
+  #gtVnStage { flex-shrink: 0; height: auto; flex-basis: min(30%, 150px); }
+  .vn-frame .vn-art-img { height: min(280px, 50vh); }
+}
+
+/* After the shutter closes, impact at 130 ms, hold through 234 ms, then
+   recover to returnB's first frame. Only whole 4px steps, no pose scaling. */
+#bBossWrap.strike-b[class*="finisher-"]:has(.boss-chibi) {
+  animation: bossFinisher 520ms steps(1, end) forwards;
+}
+.finisher-ginger {
+  --lift: translate(4px,-8px); --swing: translate(-24px,-8px);
+  --impact: translate(-52px,4px); --follow: translate(-44px,0);
+}
+.finisher-snowman {
+  --lift: translate(12px,-4px); --swing: translate(-4px,-8px);
+  --impact: translate(-32px,4px); --follow: translate(-32px,0);
+}
+.finisher-nutcracker {
+  --lift: translate(8px,0); --swing: translate(-20px,0);
+  --impact: translate(-64px,0); --follow: translate(-52px,0);
+}
+.finisher-icequeen {
+  --lift: translate(12px,-4px); --swing: translate(4px,-8px);
+  --impact: translate(-8px,-8px); --follow: translate(-20px,-4px);
+}
+.finisher-krampus {
+  --lift: translate(8px,-4px); --swing: translate(-16px,-8px);
+  --impact: translate(-48px,4px); --follow: translate(-48px,0);
+}
+@keyframes bossFinisher {
+  0% { transform: translateX(16px); }
+  7% { transform: var(--lift); }
+  16% { transform: var(--swing); }
+  25%, 45% { transform: var(--impact); }
+  52% { transform: var(--follow); }
+  80%, 100% { transform: translateX(-36px); }
+}

@@ -492,7 +492,10 @@ async function bossActionBody(): Promise<void> {
     const snare = battle.bossChillTimer > 0 || battle.bossFrozen ? 1 - passiveValue('snare') / 100 : 1;
     const bdmg = Math.max(5, Math.round(rawDmg * snare * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
     if (snare < 1) window.setTimeout(() => spawnFloat('SNARED', false, 'dmg-shield'), 150);
-    if (bWrap) bWrap.className = 'fighter-slot strike-b';
+    if (bWrap) {
+      bWrap.className = 'fighter-slot strike-b';
+      if (chibi && intent.type === 'heavy') bWrap.classList.add('finisher-' + sObj.type);
+    }
     if (chibi) bossCast(sObj, intent.type);
     spawnAfterimages('bBossCanvas', 2, 45);
     if (intent.type === 'heavy') SFX.hurtHeavy();
