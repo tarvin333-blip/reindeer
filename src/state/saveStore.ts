@@ -79,6 +79,7 @@ export interface ExpeditionSave {
   used: number[]; // consumed chest / event ids (300 = zone boss beaten)
   fog?: string; // explored-tile bitmap (hex)
   passMarked?: boolean;
+  siteLots?: boolean; // PATCH 131 full-size local attractions
   bossPass?: boolean; // PATCH 130, keep earlier expedition layouts intact
   winding?: boolean; // PATCH 129, never reroute an existing trip
   iceLayout?: boolean; // absent on pre-128 expeditions, preserve their seeded positions

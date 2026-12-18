@@ -109,7 +109,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Gold-star sites can reveal the hidden boss pass. Finish the story to unlock Hard Mode.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Tap a courtyard star to discover the hidden boss pass. Finish the story to unlock Hard Mode.'
   }
 ];
 
@@ -138,7 +138,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'Enemy ATB fills faster in Hard Mode. Visit gold stars for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'Enemy ATB fills faster in Hard Mode. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',

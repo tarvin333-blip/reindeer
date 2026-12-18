@@ -1,4 +1,22 @@
-# Wilds · PATCH 130
+# Wilds · PATCH 131
+
+![สถานที่ดาวทอง 15 แบบ](sites.gif)
+
+[แผ่นภาพสถานที่](sites.png) พื้นโปร่งใส 448×1680 พิกเซล แถวละ 4 เฟรม ช่องละ 112×112 พิกเซล 4 เฟรมต่อวินาที ไม่มีขอบคั่น จุดแตะอยู่ที่ (56,88) ของแต่ละช่อง แยกไอคอนกับดาวออกเพื่อให้เปลี่ยนสถานะหลังสำรวจได้ โค้ดต้นฉบับอยู่ใน src/explore/siteArt.ts
+
+| แถว | สถานที่ตามลำดับ |
+| --- | --- |
+| 1–3 | Gingerbread Oven, Holly Post, Bell Choir |
+| 4–6 | Lost Sled, Storm Beacon, Scout Tent |
+| 7–9 | Clockwork Robin, Glowcap Garden, Crystal Harp |
+| 10–12 | Echo Prism, Lost Hoist, Rift Mirror |
+| 13–15 | Ember Forge, Royal Reliquary, Frost Organ |
+
+ภาพจากเซฟทดสอบใน Chromium เปิดหมอกเพื่อดูบริบท แถวบนก่อนเลือก แถวล่างหลังรับรางวัล
+
+![ลานสำรวจทั้งห้าโซน](courtyards.png)
+
+## PATCH 130
 
 ![ทางเข้าลานบอสและจุดสนใจ](approach.png)
 

@@ -1,3 +1,4 @@
+import { siteLots, drawSite } from './siteArt';
 import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
 import { paintArena, paintChest, livingGround, livingActors, type LivingState } from './livingWilds';
 import { onAccountChange, verifyWildsTester } from '../online/account';
@@ -68,6 +69,8 @@ interface EventPoi { id: number; x: number; y: number; kind: string; done: boole
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
+  largeSites: boolean;
+  visit?: number;
   pass?: BossPass;
   passMarked?: boolean;
   winding: boolean;
@@ -154,15 +157,15 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites);
     if (st) return st;
   }
-  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass)!;
+  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites)!;
 }
 
-function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -292,6 +295,8 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     for (const f of landmarkFootprint(s.kind)) kind[tileIdx(s.tx + f.dx, s.ty + f.dy)] = f.k;
   }
 
+  const lots = largeSites ? siteLots(kind, trail, MW, seed, lmSites) : [];
+  if (largeSites && lots.length < 2 && !force) return null;
   const pass = bossPass ? cutPass(kind, trail, MW, zone, seed) : undefined;
   // BFS from the gate
   let dist = new Int16Array(MW * MH);
@@ -319,7 +324,10 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   if (pass) {
     const protectedTiles = new Set<number>();
     for (const s of lmSites) for (const f of landmarkFootprint(s.kind)) protectedTiles.add(tileIdx(s.tx+f.dx,s.ty+f.dy));
-    const goals = [tileIdx(pass.mouth,bank), ...lmSites.map(s => {
+    for (const {tx,ty} of lots) {
+      for (let y=ty-3;y<=ty-2;y++) for(let x=tx-2;x<=tx+2;x++) protectedTiles.add(tileIdx(x,y));
+    }
+    const goals = [tileIdx(pass.mouth,bank), ...lots.map(l=>tileIdx(l.tx,l.ty)), ...lmSites.map(s => {
       const pt = landmarkPoint(s.kind,s.tx,s.ty);
       return tileIdx(Math.floor(pt.x/T), Math.floor(pt.y/T));
     })];
@@ -373,6 +381,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
       const py = ((idx / MW) | 0) * T + 8;
       if (Math.abs(px - (bx * T + 8)) < 10 * T && Math.abs(py - (by * T + 8)) < 7 * T) continue; // keep the boss room clean
       if (lmSites.some(s => Math.hypot(px - (s.tx * T + 8), py - (s.ty * T + 8)) < 6 * T)) continue; // and the landmarks
+      if (lots.some(l => Math.abs(px-(l.tx*T+8)) < 5*T && Math.abs(py-((l.ty-2)*T+8)) < 6*T)) continue;
       if (used.some(u => Math.hypot(u.x - px, u.y - py) < sep)) continue;
       used.push({ x: px, y: py });
       return { x: px, y: py };
@@ -381,7 +390,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   };
 
   const st: ExploreState = {
-    seed, zone, difficulty, iceLayout, winding, pass, life: { steps: [], hares: [] }, kind, dist,
+    seed, zone, difficulty, iceLayout, winding, pass, largeSites, life: { steps: [], hares: [] }, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
@@ -441,7 +450,8 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     const choice = Math.floor(rnd()*2);
     const types = [pair[choice], rnd()<0.5 ? localEvents[zone] : pair[1-choice]];
     for (const [j,kind] of types.entries()) {
-      const site = pick(12,maxD,72) ?? pick(10,maxD,32);
+      const lot = lots[j];
+      const site = lot ? {x:lot.tx*T+8, y:lot.ty*T+8} : pick(12,maxD,72) ?? pick(10,maxD,32);
       if (site) st.events.push({id:106+j,...site,kind,done:false,armed:true});
     }
   } else if (localEvents[zone]) {
@@ -567,7 +577,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
+  save.expedition = { siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -611,7 +621,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots);
     ex.passMarked = exp.passMarked;
     for (const ch of ex.chests) {
       ch.opened = ch.raised = exp.used.includes(ch.id);
@@ -630,7 +640,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     const seed = Math.floor(Math.random() * 1e9);
     ex = generate(seed, zone, mode);
-    save.expedition = { bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   ex.grace = 2;
@@ -645,7 +655,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
       '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
       '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
       '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
-      '• Visit <b>gold stars</b> for rewards or a map clue. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
+      '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward or a map clue. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
       '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
       '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
@@ -1020,7 +1030,21 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
   const { cx, cy } = camPos(ex);
   const wx = cx + ((e.clientX - r.left) / Math.max(1, r.width)) * VW;
   const wy = cy + ((e.clientY - r.top) / Math.max(1, r.height)) * VH;
+  ex.visit = undefined;
   if (e.type === 'pointerdown') {
+    const site = ex.events.find(ev => ev.id >= 106 && !ev.done && Math.abs(wx-ev.x)<=16 && wy>=ev.y-33 && wy<=ev.y+22 && ex!.explored[tileIdx(ev.x>>4,ev.y>>4)]);
+    if (site) {
+      pointerDown = false;
+      ex.path = [];
+      if (Math.hypot(site.x-ex.hx,site.y-ex.hy) < 22) {
+        site.armed = false;
+        runEvent(site);
+      } else {
+        ex.path = findPath(ex,ex.hx,ex.hy,site.x,site.y);
+        if (ex.path.length) ex.visit = site.id;
+      }
+      return;
+    }
     const chest = ex.chests.find(ch => ch.opened && Math.hypot(ch.x - wx, ch.y - 4 - wy) < 14 && Math.hypot(ch.x - ex!.hx, ch.y - ex!.hy) <= 40);
     if (chest) {
       chest.raised = !chest.raised;
@@ -1091,7 +1115,7 @@ function bindDevTravel(): void {
     if(targets.length) action('TRAVEL',()=>{
       const target=targets[select.selectedIndex]?.point;
       if(!target)return;
-      st.path=[];st.keys.clear();st.walking=false;st.hx=target.x;st.hy=target.y;
+      st.visit=undefined;st.path=[];st.keys.clear();st.walking=false;st.hx=target.x;st.hy=target.y;
       target.armed=true;st.grace=2;reveal(st);
       if('boss' in target && target.boss){target.armed=false;bossModal(target);}
     });
@@ -1109,7 +1133,11 @@ export function initExploreInputs(): void {
   window.addEventListener('keydown', e => {
     if (!document.getElementById('exploreScreen')?.classList.contains('active') || !ex) return;
     const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { ex.keys.add(k); ex.path = []; }
+    if (k === 'e' && !e.repeat && !ex.paused) {
+      const site = ex.events.find(ev=>ev.id>=106 && !ev.done && Math.hypot(ev.x-ex!.hx,ev.y-ex!.hy)<22);
+      if (site) { ex.visit=undefined; ex.path=[]; site.armed=false; runEvent(site); }
+    }
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { ex.keys.add(k); ex.path = []; ex.visit=undefined; }
   });
   window.addEventListener('keyup', e => { ex?.keys.delete(e.key.toLowerCase()); });
 }
@@ -1257,7 +1285,13 @@ function tick(st: ExploreState, dt: number): void {
       if (d > 30) ev.armed = true;
       if (ev.id >= 106 && !ev.done && d < 72 && !save.seenHints?.includes('local_site')) {
         (save.seenHints ??= []).push('local_site');
-        showToast('Gold star: ' + eventNames[ev.kind] + ' • choose one reward');
+        showToast(eventNames[ev.kind] + ' • tap the star to explore');
+      }
+      if (st.largeSites && ev.id >= 106) {
+        if (!ev.done && st.visit === ev.id && d < 14) {
+          st.visit=undefined; st.path=[]; st.walking=false; ev.armed=false; runEvent(ev); return;
+        }
+        continue;
       }
       if (!ev.done && ev.armed && d < 14) { ev.armed = false; runEvent(ev); return; }
     }
@@ -1321,6 +1355,21 @@ function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: numbe
   c.fillText(text, x + 1, y + 1);
   c.fillStyle = color;
   c.fillText(text, x, y);
+}
+
+const starRows = [16, 16, 56, 511, 254, 124, 124, 198, 130];
+function drawStar(c: CanvasRenderingContext2D, x: number, y: number, bob: number): void {
+  for (const outline of [true, false]) {
+    for (let row = 0; row < starRows.length; row++) {
+      c.fillStyle = outline ? '#49243c' : row < 4 ? '#fff798' : '#ffaf21';
+      for (let i = 0; i < 9; i++) {
+        if (!(starRows[row] & (1 << i))) continue;
+        const u = x + i - 4, v = y - 29 + row + bob;
+        if (outline) c.fillRect(u - 1, v - 1, 3, 3);
+        else c.fillRect(u, v, 1, 1);
+      }
+    }
+  }
 }
 
 export function tickAndRenderExplore(dt: number, tSec: number): void {
@@ -1393,19 +1442,25 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     q.push({ y: ch.y, draw: () => paintChest(c, st.zone, ch.x - camX, ch.y - camY, ch.lid, ch.opened, tSec) });
   }
   for (const ev of st.events) {
-    if (ev.done) continue;
+    if (ev.id>=106 && st.largeSites) {
+      const x=ev.x-camX, y=ev.y-camY;
+      if (x < -56 || x > VW+56 || y < -24 || y > VH+88) continue;
+      const depth=ev.y-24;
+      q.push({y:depth,draw:()=>{
+        const behind=st.hy<depth && st.hy>ev.y-90 && Math.abs(st.hx-ev.x)<54;
+        if(behind)c.globalAlpha=0.48;
+        drawSite(c,ev.kind,x,y,tSec);
+        if(behind)c.globalAlpha=1;
+      }});
+    }
+    if (ev.done || (ev.id >= 106 && !st.explored[tileIdx(ev.x >> 4, ev.y >> 4)])) continue;
     q.push({ y: ev.y, draw: () => {
       const x = Math.round(ev.x - camX);
       const y = Math.round(ev.y - camY);
       const bob = Math.round(Math.sin(tSec * 3 + ev.id) * 1.5);
       drawEvent(c, ev.kind, x, y, tSec);
       if (ev.id >= 106) {
-        const rows = [8, 8, 28, 127, 62, 28, 54, 34];
-        for (let r = 0; r < rows.length; r++) for (let i = 0; i < 7; i++) {
-          if (!(rows[r] & (1 << i))) continue;
-          c.fillStyle = '#814047'; c.fillRect(x + i - 3, y - 27 + r + bob, 1, 2);
-          c.fillStyle = r < 4 ? '#ffe671' : '#ffae37'; c.fillRect(x + i - 3, y - 27 + r + bob, 1, 1);
-        }
+        if (!st.largeSites) drawStar(c, x, y, bob);
       } else drawText(c, '?', x, y - 20 + bob, '#fffaf0');
     } });
   }
@@ -1476,6 +1531,13 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   }
   q.sort((a, b) => a.y - b.y).forEach(o => o.draw());
 
+  if (st.largeSites) for (const ev of st.events) {
+    if (ev.id < 106 || ev.done || !st.explored[tileIdx(ev.x>>4,ev.y>>4)]) continue;
+    const x=ev.x-camX, y=ev.y-camY;
+    const bob=Math.round(Math.sin(tSec*3)*1.5);
+    drawStar(c,x,y,bob);
+    if (Math.hypot(st.hx-ev.x,st.hy-ev.y)<32) drawText(c,'EXPLORE',x,y+16,'#fff2a0');
+  }
   // fog of war
   {
     const x0 = Math.max(0, Math.floor(camX / T));
