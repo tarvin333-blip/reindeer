@@ -1,3 +1,4 @@
+import { boardCast, type BoardImpact } from '../graphics/bossFx';
 import { bumpQuest, hasPerk } from '../state/questState';
 import { hasSetP2 } from './gearSetFx';
 import { SFX } from '../audio/sfx';
@@ -941,6 +942,7 @@ export function getDropRow(col: number): number {
  */
 export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): void {
   const sObj = getActiveStageObj();
+  const impacts: BoardImpact[] = [];
   const count = isOpening ? 2 : Math.max(1, sObj.iceDrops);
 
   for (let i = 0; i < count; i++) {
@@ -954,6 +956,10 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
       }
       if (candidates.length > 0) {
         const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        if (sObj.isBoss && !battle.pvpOpponent) {
+          const r = phys.grid.findIndex(row => row.includes(pick));
+          impacts.push({...cellCenter(r,phys.grid[r].indexOf(pick)),kind:'curse'});
+        }
         pick.cursed = true;
         pick.impactT = 0.85;
         pick.tiltDir = Math.random() < 0.5 ? -1 : 1;
@@ -997,10 +1003,12 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
       tiltDir: Math.random() < 0.5 ? -1 : 1
     };
     if (!isOpening) {
+      if (sObj.isBoss && !battle.pvpOpponent) impacts.push({...cellCenter(0,col),kind:enemyType});
       if (enemyType === 'bomb') emitTutorialEvent('obstacle_bomb');
       else if (enemyType === 'armor') emitTutorialEvent('obstacle_armor');
     }
   }
+  boardCast(sObj,impacts);
 }
 
 /**

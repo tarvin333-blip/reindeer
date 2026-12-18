@@ -4054,3 +4054,13 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .cs-strip-4.with-future-class .class-card-art canvas { width: 32px; height: 32px; }
 .future-class { cursor: default; }
 .future-class .class-card-tag { font-size: 9px !important; line-height: 1.0; }
+
+/* Boss poses breathe on the pixel grid. Keep the existing feet baseline. */
+#bBossCanvas.boss-chibi { width:144px; height:144px; margin-top:-48px; }
+#bBossWrap:has(.boss-chibi) { animation:none; }
+#bBossWrap.windup-b:has(.boss-chibi) { animation:windupB .4s steps(4,end) forwards; }
+#bBossWrap.strike-b:has(.boss-chibi) { animation:strikeB .11s steps(7,end) forwards; }
+#bBossWrap.return-b:has(.boss-chibi) { animation:returnB .6s steps(1,end); }
+#bBossWrap.recoil-light:has(.boss-chibi) { animation:recoilL .5s steps(1,end); }
+#bBossWrap.recoil-heavy:has(.boss-chibi) { animation:recoilH .8s steps(1,end); }
+.battle-stage.chibi-stage:not(.spotlight) { height:212px; }

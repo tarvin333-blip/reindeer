@@ -1,3 +1,4 @@
+import { boardCast, type BoardImpact } from '../graphics/bossFx';
 /**
  * Signature board hazards (PATCH 121). Each enemy type has its own HAZARD move (src/data/monsterHazards.ts):
  * drops aimed at the tallest / lowest / middle columns, curses, a row falling from the top (with gaps),
@@ -150,6 +151,7 @@ export function runSignatureHazard(): boolean {
   if (battle.pvpOpponent) return false;
   const p = ensurePlan();
   if (!p) return false;
+  const impacts: BoardImpact[] = [];
   const m = p.move;
   const mid = cellCenter(ROWS / 2, COLS / 2 - 0.5);
   SFX.bossHazard();
@@ -164,7 +166,7 @@ export function runSignatureHazard(): boolean {
     }
     emitTutorialEvent('obstacle_curse');
   } else if (m.op === 'rowTop') {
-    for (let c = 0; c < COLS; c++) if (!p.gaps.includes(c)) dropInto(c, m.kind);
+    for (let c = 0; c < COLS; c++) if (!p.gaps.includes(c) && dropInto(c, m.kind)) impacts.push({...cellCenter(0,c),kind:m.kind});
     spawnCanvasText(mid.x, phys.gridY + phys.cellSize * 1.4, `${m.kind.toUpperCase()} ROW!`, '#b53a46', 16, 1.4);
     emitTutorialEvent('hazard_row');
   } else if (m.op === 'rowBottom') {
@@ -181,6 +183,7 @@ export function runSignatureHazard(): boolean {
       for (let r = 0; r < ROWS - 1; r++) { const k = phys.grid[r][c]; if (k) k.impactT = Math.max(k.impactT, 0.5); }
       const pt = cellCenter(ROWS - 1, c);
       spawnParticles(pt.x, pt.y + phys.cellSize * 0.4, '#9ec6e0', 8);
+      impacts.push({...pt,kind:'rise'});
       pushed++;
     }
     if (pushed) {
@@ -193,12 +196,14 @@ export function runSignatureHazard(): boolean {
     for (const c of p.cols) {
       phys.lockedCols[c] = Math.max(phys.lockedCols[c], m.turns + 1); // +1: this cycle's tick runs right after
       const pt = cellCenter(ROWS / 2, c);
+      impacts.push({...pt,kind:'seal'});
       spawnParticles(pt.x, pt.y, '#7a5aa0', 14);
     }
     phys.canvasShake = 7;
     spawnCanvasText(mid.x, phys.gridY + phys.cellSize * 1.4, 'COLUMN SEALED!', '#7a5aa0', 15, 1.4);
     emitTutorialEvent('hazard_seal');
   }
+  boardCast(getActiveStageObj(), impacts);
   phys.hazMoveIdx++;
   plan = null;
   return true;

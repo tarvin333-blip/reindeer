@@ -1,3 +1,5 @@
+import { bossCast } from '../graphics/bossFx';
+import { isChibi } from '../graphics/chibiBoss';
 import { bumpQuest } from '../state/questState';
 import { runSignatureHazard, tickColumnLocks } from './bossHazards';
 import { SFX } from '../audio/sfx';
@@ -454,6 +456,11 @@ async function bossActionBody(): Promise<void> {
     await sleep(340);
   }
 
+  const chibi = !battle.pvpOpponent && isChibi(sObj);
+  if (chibi && intent.type !== 'attack' && intent.type !== 'heavy') {
+    bWrap?.classList.replace('windup-b', 'cast-b');
+    if (intent.type !== 'hazard') bossCast(sObj, intent.type);
+  }
   if (intent.type === 'attack' || intent.type === 'heavy') {
     if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
       const pausePuzzle = battle.phase === 'PUZZLE';
@@ -486,13 +493,14 @@ async function bossActionBody(): Promise<void> {
     const bdmg = Math.max(5, Math.round(rawDmg * snare * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
     if (snare < 1) window.setTimeout(() => spawnFloat('SNARED', false, 'dmg-shield'), 150);
     if (bWrap) bWrap.className = 'fighter-slot strike-b';
+    if (chibi) bossCast(sObj, intent.type);
     spawnAfterimages('bBossCanvas', 2, 45);
     if (intent.type === 'heavy') SFX.hurtHeavy();
     else SFX.bossHit();
     await sleep(130);
 
     if (pWrap) pWrap.className = 'fighter-slot recoil-p';
-    spawnCombatVfx('hero', intent.type === 'heavy' ? 'smash' : 'boss_hit', intent.type === 'heavy' ? 480 : 400);
+    if (!chibi) spawnCombatVfx('hero', intent.type === 'heavy' ? 'smash' : 'boss_hit', intent.type === 'heavy' ? 480 : 400);
     triggerAppShake(true);
     let left = bdmg;
     // Glacier Armor (Ice Mage capstone): with a shield up, take less damage and chill the attacker
@@ -560,7 +568,7 @@ async function bossActionBody(): Promise<void> {
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'hazard') {
     SFX.bossHazard();
-    spawnCombatVfx('hero', 'magic', 520);
+    if (!chibi) spawnCombatVfx('hero', 'magic', 520);
     // PATCH 121: the enemy's own signature board move (falls back to the generic drop)
     if (!runSignatureHazard()) spawnTurnEnemyObstacles(battle.stageId, false);
     if (sObj.zone >= 2) {

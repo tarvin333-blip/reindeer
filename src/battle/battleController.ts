@@ -1,3 +1,4 @@
+import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest, hasPerk } from '../state/questState';
 import { nextHazardText, resetHazardPlan } from './bossHazards';
@@ -545,6 +546,13 @@ export function updateBattleHUD(): void {
 
   drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
   const bossCv = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
+  if (bossCv && ((battle.pvpOpponent && bossCv.classList.contains('boss-chibi')) ||
+      (!battle.pvpOpponent && !isChibi(sObj) && bossCv.width !== 24))) {
+    bossCv.width = bossCv.height = 24;
+    bossCv.classList.remove('boss-chibi', 'hero-sprite');
+    delete bossCv.dataset.bossKey;
+    delete bossCv.dataset.heroKey;
+  }
   if (battle.pvpOpponent) {
     const opp = battle.pvpOpponent;
     // PvP avatar: the same battle sprite set as a player hero of that class, facing left (PATCH 63)
@@ -560,6 +568,8 @@ export function updateBattleHUD(): void {
       swing: !!bossCv?.closest('.strike-b'),
       frozen: battle.bossFreezeTimer > 0
     });
+  } else if (isChibi(sObj)) {
+    if (bossCv) drawChibi(bossCv, sObj.type, battle.bossStage, battle.bossFreezeTimer > 0);
   } else {
     drawBoss24(bossCv, sObj, battle.bossStage, battle.bossFreezeTimer > 0);
   }
@@ -988,6 +998,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battleCombosStart = save.questStats?.combos || 0;
 
   playBgm(sObj.isBoss || sObj.zone >= 4 ? 'battle' : 'battle_calm');
+  document.getElementById('battleStage')?.classList.toggle('chibi-stage', !battle.pvpOpponent && isChibi(sObj));
   showScreen('battleScreen');
 
   setTimeout(() => {
@@ -1593,6 +1604,11 @@ export function tickBattle(dt: number): void {
   if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing, frozen: battle.duelFrozenT > 0 });
   if (battle.liveDuel && !battle.tutorialPaused) tickDuel(dt);
   const oppP = battle.pvpOpponent;
+  const foe = getActiveStageObj();
+  if (!oppP && isChibi(foe)) {
+    const cv = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
+    if (cv) drawChibi(cv, foe.type, battle.bossStage, battle.bossFreezeTimer > 0);
+  }
   if (oppP && heroSpritePath(oppP.classId)) {
     const bc = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
     drawBattleHero(bc, { classId: oppP.classId, abStage: battle.bossStage, flipX: true, swing: !!bc?.closest('.strike-b'), frozen: battle.bossFreezeTimer > 0 });
