@@ -2,14 +2,14 @@
 
 เกมนี้คือ pixel-art Christmas puzzle-RPG (Vite 6 + TypeScript + vanilla canvas). เจ้าของโปรเจกต์เป็นสถาปนิก ใช้ they/them ตอบเป็น **ภาษาไทย** กระชับ เป็นกันเอง.
 
-**ไฟล์ที่ต้องอ่านก่อน:** `CLAUDE.md` (คู่มือวิศวกรรม + ประวัติทุก PATCH ล่าสุด 122) · `TODO.md` (งานค้าง ภาษาไทย) · `HANDOFF.md` (สถานะ ณ ตอนส่งต่อ + prompt เริ่มงาน)
+**ไฟล์ที่ต้องอ่านก่อน:** `CLAUDE.md` (คู่มือวิศวกรรม + ประวัติทุก PATCH) · `TODO.md` (งานค้าง ภาษาไทย) · `HANDOFF.md` (สถานะ ณ ตอนส่งต่อ + prompt เริ่มงาน)
 
 ## กฎที่ห้ามพลาด
 1. ตอบผู้ใช้เป็นภาษาไทยเท่านั้น. ข้อความในเกมทั้งหมดเป็นภาษาอังกฤษ.
 2. แย้งอย่างตรงไปตรงมาถ้าไอเดียทำให้จังหวะเกม/ประสิทธิภาพ/UX แย่ อย่าเออออทุกอย่าง.
 3. **ทุกคำขอ/ไอเดียของผู้ใช้ แม้ "ไว้ก่อน" ต้องลง `TODO.md` ในเทิร์นเดียวกัน.** ท้ายทุกคำตอบสรุปงานค้างจาก `TODO.md` (เรียงความสำคัญ) + ลิงก์เล่น https://tarvin333-blip.github.io/reindeer/
 4. ก่อน commit: `npx tsc --noEmit && npm run build` ต้องผ่าน แล้ว `git checkout package-lock.json`.
-5. Merge เข้า `main` ได้หลังงานเสร็จแต่ละชิ้น (ผู้ใช้อนุญาตแล้ว) → GitHub Pages deploy เอง. **เพิ่มเลข `PATCH` ใน `src/version.ts` ทุกครั้งที่โค้ดเปลี่ยน** (ตอนนี้ 122 → ถัดไป 123) และเพิ่มบูลเล็ตในหัวข้อ PATCH ของ `CLAUDE.md`.
+5. ผู้ใช้อนุมัติล่วงหน้าให้ merge งานที่สั่งใน Reindeer เข้า `main` เมื่อทำเสร็จและผ่านการตรวจตามข้อ 4 โดยไม่ต้องถามซ้ำ เว้นแต่ผู้ใช้สั่งให้รอเฉพาะงานนั้น แล้วตรวจผล deploy ของ GitHub Pages ทุกครั้ง. **เพิ่มเลข `PATCH` ใน `src/version.ts` ทุกครั้งที่โค้ดเปลี่ยน** และเพิ่มบูลเล็ตในหัวข้อ PATCH ของ `CLAUDE.md`.
 6. เมื่อเปลี่ยนเกมเพลย์ ให้อัปเดตข้อความสอนในชุดเดียวกัน: `TUTORIAL_STEPS`/`CONTEXT_HINTS` (battleController.ts), `LOADING_TIPS` (src/ui/loadingScreen.ts), `MANUAL` (src/ui/settingsModal.ts).
 7. อีโมจิใหม่ในข้อความ UI ต้องมีกริดพิกเซลใน `src/ui/pixelIconsExtra.ts`.
 8. **ห้ามใส่ความลับใน git** (PixelLab key, token). Firebase web apiKey เป็นค่าสาธารณะ ไม่เป็นไร.
