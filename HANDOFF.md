@@ -1,6 +1,6 @@
 # HANDOFF — ส่งต่องานไป ChatGPT (Codex/Agent) แล้วส่งกลับ Claude
 
-สถานะ ณ ส่งต่อ: **PATCH 137** — โจมตีใน Wilds / Quick Kill / First Strike
+สถานะ ณ ส่งต่อ: **PATCH 138** — ระยะโจมตีตามอาวุธและ VFX ใน Wilds
 
 ## 1) วิธีเริ่ม (ผู้ใช้ทำ)
 1. ให้ ChatGPT/Codex เข้าถึง repo `tarvin333-blip/reindeer` (หรือ clone แล้วชี้โฟลเดอร์).
@@ -8,7 +8,7 @@
 3. ให้ทำงานบน branch ใหม่จาก `main` เช่น `chatgpt/<งาน>` แล้ว merge เข้า `main` เมื่อเสร็จ (build ผ่าน).
 
 ### Prompt เริ่มงาน (คัดลอกไปวาง)
-> อ่าน `AGENTS.md`, `CLAUDE.md` (โดยเฉพาะบูลเล็ต PATCH ล่าสุด), `TODO.md`, `HANDOFF.md` ใน repo นี้ก่อน แล้วทำงานต่อจาก PATCH 137 ตามกฎใน AGENTS.md (ตอบไทย, แย้งตรงๆ, อัปเดต TODO.md ทุกครั้ง, tsc+build ผ่านก่อน commit, เพิ่ม PATCH). งานแรกที่ขอ: <ใส่งานจากข้อ 2>
+> อ่าน `AGENTS.md`, `CLAUDE.md` (โดยเฉพาะบูลเล็ต PATCH ล่าสุด), `TODO.md`, `HANDOFF.md` ใน repo นี้ก่อน แล้วทำงานต่อจาก PATCH 138 ตามกฎใน AGENTS.md (ตอบไทย, แย้งตรงๆ, อัปเดต TODO.md ทุกครั้ง, tsc+build ผ่านก่อน commit, เพิ่ม PATCH). งานแรกที่ขอ: <ใส่งานจากข้อ 2>
 
 ## 2) งานถัดไปที่ตกลงกันแล้ว (ลำดับแนะนำ)
 ดูรายละเอียดใน `TODO.md` หัวข้อ "🏁 โครงเกมหลังจบ" และ "🏔️ คอนเทนต์ใหม่":
@@ -81,8 +81,11 @@
 - PATCH 137 (chatgpt/wilds-strike) ATTACK/Space ระยะ 32 (บอส 58) cooldown .65s, Quick Kill ต่าง ≥3 เลเวลเฉพาะมอนปกติ Normal, รางวัลร่วมกับชนะไฟต์, ดาเมจ First Strike 1× ATK หักเกราะเดิมไม่ฆ่าศัตรู สตัน 3s หลังเริ่มเล่นกระดาน ไม่ใช้ freeze; เลเวลมอน 1/2,5/6,9/10,13/14,17/18; Elite +2, Boss base+3, Hard +8 min22. เซฟ defeated optional สำหรับมอนเกิดตอนสร้างแมพ, เควส Strike First, สไปรต์เดิม + VFX โค้ดพิกเซล
 - Chromium เซฟจำลอง 390×784, 320×568 ทดสอบ Quick Kill ที่ต่าง 3 ได้ 28G / 21XP ของ Cookie ตามสูตรเดิม, HP ไม่เปลี่ยนและไม่เปิดผลชนะ, โหลดแมพเดิมไม่คืนมอน, ต่าง 2 / Elite / Hard / Boss เข้าฉากสู้จริง HP ลดและ ATB หยุด 3s หลัง READY, ไม่มี pageerror; ยังไม่ทดสอบมือถือจริง/คลาวด์/การฟาร์มระยะยาว/PvP ออนไลน์
 
+- PATCH 138 (chatgpt/wilds-range-fx) ระยะโจมตี 32/32/40/72/80/88 world px (Striker/Vanguard/Scythe/Cleric/Frost/Archer) บอส +26 ไม่ทะลุกำแพง; VFX .68s ประชิด .90s ระยะไกล ใช้ภาพ ice_bolt, star_bolt, shield_slam เดิม วงฟันแนวนอน Striker และลูกธนู/เคียวแยก Vanguard พุ่งภาพ 4px แล้วคืนจุดเดิม ไม่เปลี่ยนรางวัล/ดาเมจ/สตัน/กฎ Quick Kill
+- Chromium 390×784 เซฟจำลอง ตรวจเกินระยะ/ในระยะครบ 6 คลาส, ภาพตอนเดินทางและกระทบ, กำแพงบล็อก Frost, Quick Kill รางวัล 28G, First Strike HP ลดและสตัน 3s ยังไม่ได้ทดสอบมือถือจริงหรือบาลานซ์ฟาร์มระยะยาว ต่อไป Stage B Hell Mode
+
 ## 6) กระดานงาน (กันสองคนทำชนกัน) — ทุกคนต้องอ่านก่อนเริ่ม และเขียนก่อนหยุด
 กติกา: **ทำทีละคน** คนเริ่มงานให้แก้บรรทัด "ตอนนี้ใครทำ" เป็นชื่อตัวเอง + งานที่ทำ + branch แล้ว commit/push ก่อนแตะโค้ด เมื่อหยุดให้ merge เข้า main, ตั้งเป็น "ว่าง", และเขียนสรุปในข้อ 5 ถ้าบรรทัดนี้ไม่ใช่ "ว่าง" ห้ามเริ่มงานอื่น ให้ถามผู้ใช้ก่อน
-- ตอนนี้ใครทำ: **ChatGPT — Wilds range and VFX PATCH 138** · branch `chatgpt/wilds-range-fx`
-- PATCH ล่าสุดที่ merge เข้า main: 137
+- ตอนนี้ใครทำ: **ว่าง**
+- PATCH ล่าสุดที่ merge เข้า main: 138
 - งานที่ห้ามทำซ้อนกัน: Stage A และระบบเซฟ, การต่อสู้, Wilds, Village Gate, คลาสลับ, เควสที่เกี่ยวข้อง
