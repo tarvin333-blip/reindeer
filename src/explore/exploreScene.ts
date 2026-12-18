@@ -1,3 +1,4 @@
+import { paintArena, paintChest, livingGround, livingActors, type LivingState } from './livingWilds';
 import { onAccountChange, verifyWildsTester } from '../online/account';
 import { drawEvent, eventNames, localEvents } from './eventArt';
 import { paintTerrain, paintForest } from './forest';
@@ -61,11 +62,13 @@ interface Monster {
   /** extra reward when beaten (deep pit, ambushes) */
   onWin?: () => void;
 }
-interface Chest { id: number; x: number; y: number; opened: boolean }
+interface Chest { id: number; x: number; y: number; opened: boolean; lid: number; raised: boolean }
 interface EventPoi { id: number; x: number; y: number; kind: string; done: boolean; armed: boolean }
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
+  winding: boolean;
+  life: LivingState;
   iceLayout: boolean;
   seed: number;
   zone: number;
@@ -148,15 +151,15 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding);
     if (st) return st;
   }
-  return tryGenerate(seed, zone, true, difficulty, iceLayout)!;
+  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding)!;
 }
 
-function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -212,7 +215,33 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     }
   };
   for (let y = by - 5; y <= by + 5; y++) for (let x = bx - 8; x <= bx + 8; x++) if (x > 1 && y > 1 && x < MW - 2 && y < MH - 2) kind[tileIdx(x, y)] = 0;
-  {
+  if (winding) {
+    // Three staggered passes. Leave the far flanks open for alternate routes.
+    const side = seed % 2 ? 1 : -1;
+    const amplitude = [0, 5, 7, 8, 5, 7][zone] ?? 6;
+    const passes = [73, 50, 27].map((y, j) => ({
+      x: sx + side * (j === 1 ? -1 : 1) * (amplitude + ((seed >>> (j * 3)) % 3)), y
+    }));
+    for (const pass of passes) {
+      for (let x = sx - 16; x <= sx + 16; x++) {
+        const ridge = pass.y + (zone === 5 ? 0 : Math.round(1.5 * Math.sin((x - pass.x) / 4)));
+        if (Math.abs(x - pass.x) > 1) kind[tileIdx(x, ridge)] = zone === 4 ? 2 : 1;
+      }
+    }
+    let x = sx, y = sy;
+    for (const stop of [...passes, { x: bx, y: by + 5 }]) {
+      const startX = x, startY = y;
+      while (y > stop.y) {
+        const t = (startY - y) / (startY - stop.y);
+        const blend = zone === 5 ? Number(t >= 0.5) : 0.5 - Math.cos(t * Math.PI) * 0.5;
+        const target = Math.round(startX + (stop.x - startX) * blend);
+        carve(x, y, 1);
+        while (x !== target) { x += Math.sign(target - x); carve(x, y, 1); }
+        y--;
+      }
+    }
+    carve(bx, by + 5, 1);
+  } else {
     let tx = sx;
     let ty = sy;
     let guard = 0;
@@ -236,7 +265,15 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
 
   // Landmarks: 5 points of interest, each in its own clearing, spread over the map
   const lmSites: { kind: LandmarkKind; tx: number; ty: number }[] = [];
-  for (const lk of [...LANDMARK_KINDS].sort(() => rnd() - 0.5)) {
+  const order = [...LANDMARK_KINDS];
+  if (winding) {
+    // Array.sort with a random comparator consumes an engine-dependent number of draws.
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+  } else order.sort(() => rnd() - 0.5); // keep the legacy RNG sequence
+  for (const lk of order) {
     for (let tries = 0; tries < 200; tries++) {
       const tx = 7 + Math.floor(rnd() * (MW - 14));
       const ty = by + 13 + Math.floor(rnd() * (sy - by - 26));
@@ -304,6 +341,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     }
     if (carved) bfs();
   }
+  if (winding && !force && (dist[tileIdx(bx, by - 1)] < 0 || lmSites.length < 5)) return null;
   if (!force && lmSites.some(s => { const pt = landmarkPoint(s.kind, s.tx, s.ty); return dist[tileIdx(Math.floor(pt.x / T), Math.floor(pt.y / T))] < 0; })) return null;
   const freeCount = kind.reduce((a, k) => a + (k === 0 ? 1 : 0), 0);
   if (!force && q.length < freeCount * 0.9) return null;
@@ -330,7 +368,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   };
 
   const st: ExploreState = {
-    seed, zone, difficulty, iceLayout, kind, dist,
+    seed, zone, difficulty, iceLayout, winding, life: { steps: [], hares: [] }, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
@@ -363,7 +401,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   }
   for (let i = 0; i < 14; i++) {
     const p = pick(14, maxD, 48);
-    if (p) st.chests.push({ id: i, x: p.x, y: p.y, opened: false });
+    if (p) st.chests.push({ id: i, x: p.x, y: p.y, opened: false, lid: 0, raised: false });
   }
   const kinds = ['merchant', 'traveler', 'campfire', 'altar', 'well'];
   for (let i = 0; i < 6; i++) {
@@ -403,16 +441,7 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
   const c = cv.getContext('2d')!;
   c.imageSmoothingEnabled = false;
   paintTerrain(c, st, trail);
-  // boss room: dark crimson floor + glyph
-  {
-    const bx = MW >> 1, by = 9;
-    c.fillStyle = 'rgba(90,30,60,0.22)';
-    c.fillRect((bx - 8) * T, (by - 5) * T, 17 * T, 11 * T);
-    c.fillStyle = 'rgba(214,82,94,0.35)';
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; c.fillRect(bx * T + 8 + Math.cos(a) * 62 - 2, by * T + 8 + Math.sin(a) * 40 - 2, 4, 4); }
-    c.fillStyle = 'rgba(214,82,94,0.28)';
-    c.fillRect(bx * T - 20, by * T + 4, 56, 4);
-  }
+  paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8);
   for (const lm of st.landmarks) {
     if (lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
     else if (lm.kind === 'ruins') drawLandmarkGround(c, lm, bm);
@@ -512,7 +541,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
+  save.expedition = { winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -556,8 +585,11 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout);
-    for (const ch of ex.chests) ch.opened = exp.used.includes(ch.id);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding);
+    for (const ch of ex.chests) {
+      ch.opened = ch.raised = exp.used.includes(ch.id);
+      ch.lid = ch.raised ? 1 : 0;
+    }
     for (const ev of ex.events) ev.done = exp.used.includes(ev.id);
     for (const lm of ex.landmarks) lm.done = exp.used.includes(lm.id);
     ex.monsters = ex.monsters.filter(mm => !(mm.guardOf && ex!.landmarks.find(l => l.id === mm.guardOf)?.done));
@@ -571,7 +603,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     const seed = Math.floor(Math.random() * 1e9);
     ex = generate(seed, zone, mode);
-    save.expedition = { iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   ex.grace = 2;
@@ -586,7 +618,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
       '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
       '• 💀 A <b>zone boss</b> waits in a boss room far to the north. Find it and win to unlock the next zone!',
       '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
-      '• A <b>gold star</b> marks a unique local event in each zone. Choose one reward or leave. 📦 Chests, <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
+      '• A <b>gold star</b> marks a unique local event in each zone. Choose one reward or leave. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
       '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
       '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
@@ -664,7 +696,8 @@ function engage(m: Monster): void {
 
 // ───────────────────────── rewards / events ─────────────────────────
 function openChest(ch: Chest): void {
-  if (!ex) return;
+  if (!ex || ch.opened) return;
+  ch.raised = true;
   ch.opened = true;
   bumpQuest('chest');
   const z = ex.zone;
@@ -935,6 +968,16 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
   const { cx, cy } = camPos(ex);
   const wx = cx + ((e.clientX - r.left) / Math.max(1, r.width)) * VW;
   const wy = cy + ((e.clientY - r.top) / Math.max(1, r.height)) * VH;
+  if (e.type === 'pointerdown') {
+    const chest = ex.chests.find(ch => ch.opened && Math.hypot(ch.x - wx, ch.y - 4 - wy) < 14 && Math.hypot(ch.x - ex!.hx, ch.y - ex!.hy) <= 40);
+    if (chest) {
+      chest.raised = !chest.raised;
+      ex.path = [];
+      pointerDown = false;
+      SFX.click();
+      return;
+    }
+  }
   const ti = tileIdx(Math.max(0, Math.min(MW - 1, Math.floor(wx / T))), Math.max(0, Math.min(MH - 1, Math.floor(wy / T))));
   if (ti === lastTargetTile) return;
   lastTargetTile = ti;
@@ -1242,8 +1285,10 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   const camY = Math.round(cy);
   c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
 
+  livingGround(c, st, camX, camY, VW, VH, MW, tSec);
   const q: { y: number; draw: () => void }[] = [];
   paintForest(c, st, q, camX, camY, VW, VH, MW, tSec);
+  livingActors(c, st, camX, camY, VW, VH, MW, tSec, dt, q);
   // gate arch
   q.push({ y: st.gate.y - 40, draw: () => {
     const x = Math.round(st.gate.x - camX);
@@ -1289,15 +1334,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     }
   }
   for (const ch of st.chests) {
-    q.push({ y: ch.y, draw: () => {
-      const x = Math.round(ch.x - camX);
-      const y = Math.round(ch.y - camY);
-      c.fillStyle = 'rgba(61,51,71,0.3)'; c.fillRect(x - 7, y + 3, 14, 3);
-      c.fillStyle = '#3d3347'; c.fillRect(x - 7, y - 7, 14, 11);
-      c.fillStyle = ch.opened ? '#8a7a6a' : '#b0703c'; c.fillRect(x - 6, y - 6, 12, 9);
-      c.fillStyle = ch.opened ? '#6a5a4a' : '#8a5428'; c.fillRect(x - 6, y - 6, 12, 3);
-      if (!ch.opened) { c.fillStyle = '#f6c94a'; c.fillRect(x - 1, y - 4, 2, 4); }
-    } });
+    ch.lid = Math.max(0, Math.min(1, ch.lid + (ch.raised ? 1 : -1) * dt * 4));
+    if (Math.abs(ch.x - camX - VW / 2) > VW / 2 + 20 || Math.abs(ch.y - camY - VH / 2) > VH / 2 + 28) continue;
+    q.push({ y: ch.y, draw: () => paintChest(c, st.zone, ch.x - camX, ch.y - camY, ch.lid, ch.opened, tSec) });
   }
   for (const ev of st.events) {
     if (ev.done) continue;

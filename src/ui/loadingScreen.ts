@@ -10,6 +10,8 @@ const LOADING_TIPS: string[] = [
   'LIVE DUEL: in the PvP Arena, CREATE ROOM and send the 4-letter code to a friend. You both play your own board and every hit lands on the other for real!',
   'In Cabin > DECK each unit tile shows its block colour in battle. Units marked ⚔ share your class STRIKE colour.',
   'Find the gold star in the Wilds. Each zone has its own event, from a gingerbread oven to an ember forge.',
+  'Sparkling chests still hold treasure. Tap a looted chest nearby to move its lid.',
+  'Crystal light marks the caverns. Ice melts under your feet, then freezes again.',
   'Follow the cave trail north. In Frost Rift, cross the chasms on narrow stone bridges.',
   'Each Wilds map hides 5 landmarks. Beat the guardians of the Ancient Ruins to open their relic chest, or climb down the Deep Pit for a hard fight and a big hoard.',
   'Low on HP in the Wilds? Look for the Crystal Spring (full heal) or rest under the Giant Tree.',
