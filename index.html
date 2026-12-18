@@ -193,6 +193,7 @@
       </div>
 
       <div id="campQuestBanner" class="camp-quest-banner"></div>
+      <button id="questTracker" class="quest-tracker" onclick="openQuestLog()"></button>
 
       <div id="campViewport" class="camp-viewport">
         <div id="campStageBox" class="aspect-stage-box">
@@ -298,6 +299,7 @@
         </div>
       </div>
       <div id="exHpBar" style="height:5px; background:#3d3347;"><div id="exHpFill" style="height:100%; width:100%; background:#e0546a;"></div></div>
+      <button id="exQuestTracker" class="quest-tracker" onclick="openQuestLogWilds()"></button>
       <div id="exViewport" class="camp-viewport">
         <div id="exStageBox" class="aspect-stage-box">
           <canvas id="exploreCanvas" class="px" width="480" height="640"></canvas>
@@ -577,6 +579,17 @@
           <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="closeBag()">✕ CLOSE</button>
         </div>
         <div id="bagModalBody" style="display:flex; flex-direction:column; gap:5px; flex:1; min-height:0;"></div>
+      </div>
+    </div>
+
+    <!-- QUEST LOG (PATCH 122) -->
+    <div id="questModal" class="modal-bg" style="z-index:46;" onclick="if(event.target===this) closeQuestLog()">
+      <div class="px-panel modal-box" style="max-width:360px; height:min(620px, 88vh); overflow:hidden; display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:17px; font-weight:700; color:var(--sage-d);">📜 QUEST LOG</span>
+          <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="closeQuestLog()">✕ CLOSE</button>
+        </div>
+        <div id="questModalBody" style="display:flex; flex-direction:column; gap:5px; flex:1; min-height:0;"></div>
       </div>
     </div>
 

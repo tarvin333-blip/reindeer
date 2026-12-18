@@ -136,7 +136,7 @@ export function spentSkillPoints(): number {
 
 /** Skill points available: 1 per hero level (level 1 starts with 1) minus points spent. */
 export function availableSkillPoints(): number {
-  return Math.max(0, save.level - spentSkillPoints());
+  return Math.max(0, save.level + (save.questSp || 0) - spentSkillPoints());
 }
 
 export function upgradeSkill(id: string): boolean {

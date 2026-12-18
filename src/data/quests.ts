@@ -1,0 +1,176 @@
+/**
+ * Village quests (PATCH 122, user design): "?" over a villager = a real quest with a clear goal and a
+ * reward shown up front ("!" stays for free gifts / events). Each villager has a CHAIN that teaches one
+ * area of the game: Elder = blocks & combat, Smith = gear / forge / units, Shopkeeper = items & bag,
+ * Innkeeper = units, bonds, skills, Scout (Elder's 2nd chain via the Gate) = Wilds, bosses, PvP.
+ * Rewards are things you cannot farm: skill points, Boss Cores, quest-only gear and board perks.
+ */
+import type { SaveState } from '../state/saveStore';
+import type { VillageNpcId } from './campEvents';
+import type { FacilityId } from './campFacilities';
+import { getBondLevel } from './tavernData';
+
+/** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
+export type QKey =
+  | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
+  | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'landmark' | 'pvp' | 'facility' | 'meal';
+
+/** Quest-only perks ("special blocks" that never drop). */
+export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
+export const PERK_TEXT: Record<QuestPerk, { name: string; desc: string }> = {
+  opening_star: { name: 'Opening Star', desc: 'Every battle starts with a ★ Star Bomb on the board.' },
+  chain_star: { name: 'Chain Star', desc: 'CHAIN x2 already spawns a ★ Star Bomb (normally CHAIN x3 or 5+ blocks).' },
+  orb_magnet: { name: 'Orb Magnet', desc: 'Crash Orbs come 15% more often.' }
+};
+
+export interface QuestReward {
+  coins?: number;
+  gems?: number;
+  sp?: number; // bonus skill points
+  cores?: number; // Boss Cores (ULT upgrades)
+  item?: string; // quest-only gear id
+  loot?: Record<string, number>; // e.g. enh_stone
+  perk?: QuestPerk;
+}
+
+export interface QuestDef {
+  id: string;
+  npc: VillageNpcId;
+  /** Quests of one chain unlock one after another (default: the npc id). */
+  chain?: string;
+  title: string;
+  /** What the villager teaches (dialogue + info panel). */
+  teach: string;
+  /** One-line goal shown in the HUD tracker. */
+  goal: string;
+  target: number;
+  /** Count actions done AFTER accepting (save.qc[key] - base)... */
+  key?: QKey;
+  /** ...or read a state of the save (gear +N, bond level, boss beaten). */
+  state?: (s: SaveState) => number;
+  minLevel?: number;
+  needStar?: number; // stage id that must be beaten first
+  reward: QuestReward;
+  /** Where the GO button sends the player. */
+  go?: { fac: FacilityId; sub?: string } | 'wilds' | 'pvp';
+}
+
+const maxPlus = (s: SaveState) => Math.max(0, ...Object.values(s.gearPlus || {}));
+const beat = (id: number) => (s: SaveState) => ((s.stars?.[id] || 0) > 0 ? 1 : 0);
+
+export const QUESTS: QuestDef[] = [
+  // ── Reindeer Elder: blocks & combat ──
+  { id: 'qe_win', npc: 'elder', title: 'First Snowfall', target: 1, key: 'win',
+    teach: 'Blocks only break when a round <b>Crash Orb</b> of the SAME colour touches them. The whole connected group shatters, and bigger groups hit harder. Win one battle to show me!',
+    goal: 'Win 1 battle', reward: { coins: 60 }, go: 'wilds' },
+  { id: 'qe_power', npc: 'elder', title: 'Bigger Is Better', target: 1, key: 'power',
+    teach: 'Stack 4 blocks of the same unit into a <b>2×2 square</b> and they fuse into a beating <b>Power Block</b>. Break it with an orb for a huge hit.',
+    goal: 'Make 1 Power Block (2×2)', reward: { sp: 1 }, go: 'wilds' },
+  { id: 'qe_chain', npc: 'elder', title: 'Chain Reaction', target: 2, key: 'chain',
+    teach: 'Hide an orb behind another colour. When the first group breaks, the orb falls onto its own colour and breaks it too: a <b>CHAIN</b>. Every chain step boosts heal, shield, gold and ULT gauge.',
+    goal: 'Get CHAIN x2 or more, 2 times', reward: { coins: 90, gems: 1 }, go: 'wilds' },
+  { id: 'qe_swap', npc: 'elder', title: 'Quick Hands', target: 8, key: 'swap',
+    teach: 'A falling PAIR can be flipped with the <b>SWAP</b> button (or flick up / ↑ key). Put the right colour on the right side!',
+    goal: 'SWAP a pair 8 times', reward: { coins: 70 }, go: 'wilds' },
+  { id: 'qe_pure', npc: 'elder', title: 'Pure Heart', target: 3, key: 'pure', minLevel: 3,
+    teach: 'A group made of ONE unit only (3+ blocks) is <b>PURE</b>: damage and the unit effect x1.5. Two units of the same colour still break together, but pure groups pay more.',
+    goal: 'Break 3 PURE groups', reward: { sp: 1 }, go: 'wilds' },
+  { id: 'qe_prism', npc: 'elder', title: 'Prism Hunter', target: 2, key: 'prism', minLevel: 4,
+    teach: 'Break <b>3 or 4 different colours</b> before your hero strikes and you get a <b>PRISM</b> combo bonus. Colourful teams love this.',
+    goal: 'Trigger PRISM (3+ colours) 2 times', reward: { perk: 'chain_star' }, go: 'wilds' },
+  { id: 'qe_junk', npc: 'elder', title: 'Clean the Board', target: 10, key: 'junk', minLevel: 5,
+    teach: 'Every enemy throws its own junk: ice, bombs, armor, curses, whole rows... Break the blocks NEXT to junk to destroy it. The NEXT card and faded tiles warn you before it lands.',
+    goal: 'Destroy 10 enemy junk blocks', reward: { sp: 1 }, go: 'wilds' },
+  { id: 'qe_ult', npc: 'elder', title: 'Unleash It', target: 3, key: 'ult', minLevel: 5,
+    teach: 'When the purple gauge fills, press <b>ULT</b>. Every class ULT also hits the board!',
+    goal: 'Use your ULT 3 times', reward: { cores: 1 }, go: 'wilds' },
+
+  // ── Winter Blacksmith: gear, forge, units ──
+  { id: 'qf_equip', npc: 'forge', title: 'Suit Up', target: 1, key: 'equip',
+    teach: 'Gear is worn in the <b>Cabin → HERO & GEAR</b>. Tap an item to see it, then EQUIP. Each item also has a block colour bonus.',
+    goal: 'Equip 1 item', reward: { coins: 60 }, go: { fac: 'cabin', sub: 'hero' } },
+  { id: 'qf_unit', npc: 'forge', title: 'Train the Team', target: 3, key: 'unit_up',
+    teach: 'In the <b>Forge → UNITS</b> you level up your units: more damage, and their skills grow at LV.3 / 5 / 7.',
+    goal: 'Level up units 3 times', reward: { coins: 100, loot: { enh_stone: 2 } }, go: { fac: 'forge', sub: 'units' } },
+  { id: 'qf_craft', npc: 'forge', title: 'Light the Forge', target: 1, key: 'craft',
+    teach: 'The <b>Forge → CRAFT</b> tab makes new gear from coins and gems.',
+    goal: 'Craft 1 item', reward: { loot: { enh_stone: 3 } }, go: { fac: 'forge', sub: 'gear' } },
+  { id: 'qf_enh', npc: 'forge', title: 'Strike the Anvil', target: 3, key: 'enhance_ok',
+    teach: '<b>Forge → ENHANCE</b> raises gear from +1 to +10 with Enhance Stones. Up to +5 never fails; after that every fail makes the next try likelier. Nothing ever breaks.',
+    goal: 'Enhance gear successfully 3 times', reward: { item: 'head_elderwreath' }, go: { fac: 'forge', sub: 'enhance' } },
+  { id: 'qf_plus5', npc: 'forge', title: 'A Fine Edge', target: 5, state: maxPlus, minLevel: 6,
+    teach: 'Bring one piece of gear to <b>+5</b>. Higher Forge levels raise the + cap.',
+    goal: 'Own a +5 item', reward: { sp: 1, loot: { star_frag: 1 } }, go: { fac: 'forge', sub: 'enhance' } },
+  { id: 'qf_plus8', npc: 'forge', title: 'Master Smith', target: 8, state: maxPlus, minLevel: 12,
+    teach: '+7 and up need Star Fragments and luck. Show me a <b>+8</b> and I will give you my own apron.',
+    goal: 'Own a +8 item', reward: { item: 'outfit_smithapron' }, go: { fac: 'forge', sub: 'enhance' } },
+
+  // ── Shopkeeper: items & bag ──
+  { id: 'qs_buy', npc: 'shop', title: 'Pack Your Bag', target: 1, key: 'buy',
+    teach: 'Buffs and food from the <b>Item Shop</b> go into your <b>🎒 Bag</b>. Nothing is used automatically.',
+    goal: 'Buy 1 item', reward: { coins: 50 }, go: { fac: 'shop' } },
+  { id: 'qs_bag', npc: 'shop', title: 'Use It Wisely', target: 1, key: 'bag',
+    teach: 'Open the <b>🎒 Bag</b> (top bar or the Wilds HUD) and USE an item: buffs fire at the start of your next fight, food heals now.',
+    goal: 'Use 1 item from the Bag', reward: { coins: 60, gems: 1 } },
+  { id: 'qs_sell', npc: 'shop', title: 'Trader', target: 8, key: 'sell',
+    teach: 'Monster materials from the Wilds sell in the <b>Item Shop → SELL</b>. Keep Enhance Stones and Star Fragments for the Forge!',
+    goal: 'Sell 8 materials', reward: { sp: 1 }, go: { fac: 'shop', sub: 'sell' } },
+  { id: 'qs_rest', npc: 'shop', title: 'Rest Is Power', target: 2, key: 'rest',
+    teach: 'Your HP carries between fights. Rest in the <b>Cabin 🛏</b> or eat a meal at the <b>Tavern</b> before a boss.',
+    goal: 'Rest or eat a meal 2 times', reward: { perk: 'orb_magnet' }, go: { fac: 'cabin', sub: 'hero' } },
+
+  // ── Innkeeper: units, bonds, skills ──
+  { id: 'qt_recruit', npc: 'tavern', title: 'New Friend', target: 1, key: 'recruit',
+    teach: 'The <b>Tavern → RECRUIT</b> tab has new units. Each unit has a colour and a special effect when its blocks break.',
+    goal: 'Recruit 1 unit', reward: { coins: 80 }, go: { fac: 'tavern', sub: 'recruit' } },
+  { id: 'qt_skill', npc: 'tavern', title: 'Hero Training', target: 2, key: 'skill',
+    teach: 'Every hero level gives a <b>skill point</b>. Spend them in <b>Cabin → SKILLS</b>: auto skills fire when you break enough blocks of their colour.',
+    goal: 'Spend 2 skill points', reward: { sp: 1 }, go: { fac: 'cabin', sub: 'skills' } },
+  { id: 'qt_gift', npc: 'tavern', title: 'Bonds of Winter', target: 3, key: 'gift',
+    teach: 'Give gifts in <b>Tavern → BOND</b>. Hearts make units stronger in battle.',
+    goal: 'Give 3 gifts', reward: { coins: 90, gems: 1 }, go: { fac: 'tavern', sub: 'bond' } },
+  { id: 'qt_bond3', npc: 'tavern', title: 'Best Friends', target: 1, minLevel: 6,
+    state: s => (Object.values(s.unitBonds || {}).some(xp => getBondLevel(xp) >= 3) ? 1 : 0),
+    teach: 'Raise one unit to <b>Heart LV.3</b>.', goal: 'Any unit at Heart LV.3', reward: { sp: 1 }, go: { fac: 'tavern', sub: 'bond' } },
+  { id: 'qt_ultup', npc: 'tavern', title: 'Boss Cores', target: 1, key: 'ult_up', minLevel: 6,
+    teach: 'Zone bosses drop <b>💠 Boss Cores</b>. Spend them in <b>Cabin → SKILLS → ⚡ ULT</b> to upgrade your ultimate.',
+    goal: 'Upgrade your ULT once', reward: { sp: 1 }, go: { fac: 'cabin', sub: 'skills' } },
+  { id: 'qt_facility', npc: 'tavern', title: 'Grow the Village', target: 3, key: 'facility', minLevel: 4,
+    teach: 'Every building can be upgraded (the ⬆ button in its header): better prices, more slots, higher caps.',
+    goal: 'Unlock or upgrade buildings 3 times', reward: { coins: 150, gems: 2 } },
+
+  // ── Elder's second chain: the Wilds, bosses, PvP (shown on the Elder after his first chain) ──
+  { chain: 'wilds', id: 'qw_chest', npc: 'elder', title: 'Into the Wilds', target: 3, key: 'chest',
+    teach: 'The <b>Village Gate</b> leads to the Wilds. Monsters chase you; chests hide loot. Dying only costs XP.',
+    goal: 'Open 3 chests in the Wilds', reward: { coins: 90 }, go: 'wilds' },
+  { chain: 'wilds', id: 'qw_landmark', npc: 'elder', title: 'Places of Power', target: 3, key: 'landmark',
+    teach: 'Every map has 5 landmarks (purple dots on the minimap): ruins, a hut, a big tree, a spring and a pit.',
+    goal: 'Complete 3 landmarks', reward: { sp: 1 }, go: 'wilds' },
+  { chain: 'wilds', id: 'qw_elite', npc: 'elder', title: 'Elite Hunter', target: 3, key: 'elite', minLevel: 5,
+    teach: 'Glowing <b>elite</b> monsters hit harder but drop better gear.',
+    goal: 'Defeat 3 elite monsters', reward: { item: 'head_hunterhorns' }, go: 'wilds' },
+  { chain: 'wilds', id: 'qw_boss2', npc: 'elder', title: 'The Snowman King', target: 1, state: beat(6), minLevel: 5,
+    teach: 'Each zone boss waits at the far north of its map. Beat the Zone 2 boss!',
+    goal: 'Beat the Zone 2 boss', reward: { cores: 1, gems: 2 }, go: 'wilds' },
+  { chain: 'wilds', id: 'qw_pvp', npc: 'elder', title: 'Arena Debut', target: 1, key: 'pvp', minLevel: 6,
+    teach: 'The <b>PvP Arena</b> (top bar) lets you fight other players\' heroes, or a friend live.',
+    goal: 'Win 1 PvP battle', reward: { gems: 2, coins: 120 }, go: 'pvp' },
+  { chain: 'wilds', id: 'qw_boss4', npc: 'elder', title: 'The Frozen Queen', target: 1, state: beat(12), minLevel: 10,
+    teach: 'Beat the Zone 4 boss and I will give you my old lantern.',
+    goal: 'Beat the Zone 4 boss', reward: { item: 'wpn_elderlantern', perk: 'opening_star' }, go: 'wilds' }
+];
+
+export const QUEST_MAP: Record<string, QuestDef> = Object.fromEntries(QUESTS.map(q => [q.id, q]));
+
+export function rewardText(r: QuestReward, itemName?: (id: string) => string, lootName?: (id: string) => string): string[] {
+  const out: string[] = [];
+  if (r.sp) out.push(`🌟 +${r.sp} Skill Point`);
+  if (r.cores) out.push(`💠 +${r.cores} Boss Core`);
+  if (r.item) out.push(`🎁 ${itemName ? itemName(r.item) : r.item} (quest only)`);
+  if (r.perk) out.push(`★ ${PERK_TEXT[r.perk].name}: ${PERK_TEXT[r.perk].desc}`);
+  if (r.coins) out.push(`💰 ${r.coins}G`);
+  if (r.gems) out.push(`💎 ${r.gems}`);
+  for (const [id, n] of Object.entries(r.loot || {})) out.push(`${lootName ? lootName(id) : id} x${n}`);
+  return out;
+}

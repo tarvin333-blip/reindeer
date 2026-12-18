@@ -1,3 +1,4 @@
+import { bumpQuest, hasPerk } from '../state/questState';
 import { nextHazardText, resetHazardPlan } from './bossHazards';
 import { initSwapButton, updateSwapFab } from '../ui/swapButton';
 import { rectOf } from '../graphics/bodyAnchor';
@@ -63,7 +64,8 @@ import {
   stepGridAnimations,
   tickPairAutoSwap,
   swapCurrentPair,
-  type TutorialEvent
+  type TutorialEvent,
+  getDropRow
 } from './physics';
 
 let tutorialStep = -1;
@@ -758,6 +760,8 @@ function handleEncounterWin(sObj: StageDef): void {
   }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
+  bumpQuest('win');
+  if (encounter.elite) bumpQuest('elite');
   const gateMults = getGateRewardMults(save.facilities?.gate || 1);
   const rewardCoins = Math.round(sObj.coins * gateMults.coin);
   const rewardXp = Math.round(sObj.xp * gateMults.xp);
@@ -978,6 +982,14 @@ function launchBattleInternal(sObj: StageDef): void {
     resizeBattleCanvas();
     resetGrid();
     spawnTurnEnemyObstacles(sObj.id, true);
+    // quest perk Opening Star (PATCH 122): a ready Star Bomb in the bottom middle (not in live duels)
+    if (hasPerk('opening_star') && !battle.liveDuel) {
+      const col = [2, 3, 1, 4, 0, 5].find(c => getDropRow(c) >= ROWS - 3);
+      if (col !== undefined) {
+        const row = getDropRow(col);
+        phys.grid[row][col] = { id: phys.nextUid++, kind: 'star_bomb', animY: -(row + 1.5) * phys.cellSize, animVy: 55, impactT: 0.9, tiltDir: 1 };
+      }
+    }
     updateBattleHUD();
     if (battle.liveDuel) {
       void runReadyFightIntro(sObj); // no dialogue: the other player is already playing
@@ -1112,6 +1124,7 @@ export function handleWin(sObj: StageDef): void {
   }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
+  bumpQuest(isPvp ? 'pvp' : 'win');
 
   const pvpResult = isPvp && opp && !battle.liveDuel ? recordPvpMatchResult(opp, true) : null; // friend duels never touch ELO
 

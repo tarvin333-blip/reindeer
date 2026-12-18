@@ -1,3 +1,4 @@
+import { bumpQuest, hasPerk } from '../state/questState';
 import { hasSetP2 } from './gearSetFx';
 import { SFX } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
@@ -454,7 +455,7 @@ export function generateNextPiece(allowCrash = true): QueuePiece {
   const zone = sObj.zone || 1;
   const orbOdds = pvpFight ? 0.18 : Math.min(0.6, onBoardSlots.length * orbPerBlock(zone));
   const minGap = pvpFight ? 4 : zone <= 2 ? 2 : zone <= 3 ? 3 : 4;
-  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= minGap && onBoardSlots.length >= 2 && Math.random() < orbOdds * (1 + passiveValue('orb') / 100) * (hasSetP2('orbLuck') ? 1.25 : 1)));
+  const rollCrash = allowCrash && (mustCrash || (phys.dropsSinceCrash >= minGap && onBoardSlots.length >= 2 && Math.random() < orbOdds * (1 + passiveValue('orb') / 100) * (hasSetP2('orbLuck') ? 1.25 : 1) * (hasPerk('orb_magnet') ? 1.15 : 1)));
 
   if (rollCrash) {
     phys.dropsSinceCrash = 0;
@@ -510,6 +511,7 @@ export function swapCurrentPair(): boolean {
     piece.partner.kind = prevKind;
     piece.partner.slotIdx = prevSlot;
     phys.pairSwapPulse = 1.0;
+    bumpQuest('swap');
     notifyHudUpdate();
     SFX.click();
     return true;
@@ -1065,6 +1067,7 @@ function hitAdjacentObstacles(
         neighbor.hp = (neighbor.hp || 1) - dmgHit;
         if (neighbor.hp <= 0) {
           phys.grid[nr][nc] = null;
+          bumpQuest('junk');
           if (neighbor.enemyType === 'ice') {
             battle.turnShield += 14;
             SFX.shield();
@@ -1336,6 +1339,9 @@ async function executeOneDetonationWave(): Promise<boolean> {
     spawnCanvasText(phys.gridX + phys.cellSize * COLS / 2, phys.gridY + phys.cellSize * 2.4, `CHAIN x${dropChain}!!`, '#b53a46', 18, 1.7);
   }
   if (isPure) spawnCanvasText(avgX, avgY + 26, 'PURE!', '#3f7fae', 14, 1.5);
+  if (dropChain === 2) bumpQuest('chain');
+  if (isPure) bumpQuest('pure');
+  if (battle.turnColors.length >= 3 && prismBefore < 3) bumpQuest('prism');
   if (battle.turnColors.length >= 3 && battle.turnColors.length > prismBefore) {
     spawnCanvasText(phys.gridX + phys.cellSize * COLS / 2, phys.gridY + phys.cellSize * 1.2, `PRISM x${battle.turnColors.length} +${prismBonus().toFixed(1)}`, '#9a5cc6', 15, 1.8);
   }
@@ -1444,7 +1450,9 @@ async function executeOneDetonationWave(): Promise<boolean> {
 
   // Reward BIG clusters (5+ cells) or Chain x3+ by spawning a Special Rainbow Star Bomb!
   const bombLuck = cluster.length >= 3 && Math.random() * 100 < passiveValue('bomb');
-  if ((cluster.length >= 5 || chain === 3 || bombLuck) && adjacentStarBombs.length === 0 && !phys.grid[trigger.r][trigger.c]) {
+  // quest perk Chain Star (PATCH 122): CHAIN x2 already makes a Star Bomb
+  const chainStar = dropChain === 2 && hasPerk('chain_star');
+  if ((cluster.length >= 5 || chain === 3 || bombLuck || chainStar) && adjacentStarBombs.length === 0 && !phys.grid[trigger.r][trigger.c]) {
     phys.grid[trigger.r][trigger.c] = {
       id: phys.nextUid++,
       kind: 'star_bomb',
@@ -1567,6 +1575,7 @@ export async function dropPieceInColumn(col: number): Promise<void> {
     const sparkCol = COLOR_GROUP_STYLE[getUnitColorGroup(u)].sparkle;
     SFX.fuse(mult, joined.isPower);
     emitTutorialEvent('fuse');
+    if (joined.isPower) bumpQuest('power');
     spawnParticles(cx, cy, joined.isPower ? '#dfb96e' : sparkCol, joined.isPower ? 18 : 11);
     if (joined.isPower) {
       spawnShockwave(cx, cy, phys.cellSize * 1.5, '#dfb96e', 4);

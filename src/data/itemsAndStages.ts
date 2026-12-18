@@ -18,6 +18,7 @@ export interface ItemDef {
   color?: GearColor; // block colour (set pieces); others derive it from their stats (colorOfItem)
   set?: string; // GEAR_SETS id
   classes?: string[]; // set weapons: only these classes can equip it (drops are never filtered)
+  quest?: boolean; // quest reward only: never dropped, crafted or sold (PATCH 122)
 }
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -125,6 +126,11 @@ export const ITEMS: Record<string, ItemDef> = {
   wpn_eternalfrost: { id: 'wpn_eternalfrost', slot: 'weapon', name: 'Eternal Frost Reaper', hp: 30, atk: 26, def: 6,  mag: 36, crit: 22, spd: 4, rarity: 'legendary', look: 'wpn_scythe', dropZone: 4 },
   head_northstar:   { id: 'head_northstar',   slot: 'head',   name: 'North Star Antlers',   hp: 80, atk: 20, def: 12, mag: 18, crit: 18, spd: 5, rarity: 'legendary', look: 'head_antler', dropZone: 4 },
   outfit_aurora:    { id: 'outfit_aurora',    slot: 'outfit', name: 'Aurora Festival Robe', hp: 110, atk: 24, def: 16, mag: 20, crit: 16, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 4 },
+  // ── Quest rewards only (PATCH 122): never drop, never in the shop/forge ──
+  head_elderwreath: { id: 'head_elderwreath', slot: 'head',   name: "Elder's Holly Wreath",  hp: 42, atk: 8,  def: 7,  mag: 10, crit: 8,  spd: 3, rarity: 'rare', look: 'head_hood', color: 'emerald', quest: true },
+  outfit_smithapron:{ id: 'outfit_smithapron',slot: 'outfit', name: "Smith's Ember Apron",   hp: 80, atk: 14, def: 14, mag: 6,  crit: 8,  spd: 2, rarity: 'epic', look: 'outfit_vanguard', color: 'crimson', quest: true },
+  wpn_elderlantern: { id: 'wpn_elderlantern', slot: 'weapon', name: "Elder's Star Lantern",  hp: 24, atk: 22, def: 4,  mag: 22, crit: 14, spd: 3, rarity: 'epic', look: 'wpn_bellwand', color: 'gold', quest: true },
+  head_hunterhorns: { id: 'head_hunterhorns', slot: 'head',   name: "Hunter's Silver Antlers",hp: 70, atk: 18, def: 10, mag: 14, crit: 16, spd: 4, rarity: 'epic', look: 'head_antler', color: 'frost', quest: true },
   // ── Gear sets (PATCH 109): head + outfit + one weapon per class, built from GEAR_SETS ──
   ...buildSetItems()
 };

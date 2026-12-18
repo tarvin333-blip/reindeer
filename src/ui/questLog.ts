@@ -1,0 +1,252 @@
+/**
+ * Quest Log + HUD tracker (PATCH 122, user: "quests need their own HUD and screen").
+ * One-screen layout: tabs fixed on top, quest list scrolls, info panel with goal / progress / reward / buttons.
+ */
+import { SFX } from '../audio/sfx';
+import { QUESTS, QUEST_MAP, type QuestDef } from '../data/quests';
+import { TAVERN_QUESTS } from '../data/tavernData';
+import { VILLAGE_NPC_MAP } from '../data/campEvents';
+import { save } from '../state/saveStore';
+import {
+  acceptQuest,
+  claimQuest,
+  lockReason,
+  questBadge,
+  questProgress,
+  questRewardLines,
+  questStatus,
+  setQuestHooks,
+  trackQuest,
+  trackedQuest,
+  type QuestStatus
+} from '../state/questState';
+import { showToast } from './screenManager';
+import { setExplorePaused } from '../explore/exploreScene';
+import { claimTavernQuest, closeFacilityDrawer, openFacilityDrawer, openFacilityTab, renderLobby } from './lobbyScreen';
+
+type Tab = 'active' | 'new' | 'bounty' | 'done';
+let tab: Tab = 'active';
+let sel = '';
+let inWilds = false; // opened from the Wilds HUD: the explore scene is paused and GO is hidden
+
+const NPC_ICON: Record<string, string> = { elder: '🦌', forge: '🔨', shop: '💰', tavern: '🍲', wilds: '🌲' };
+const iconOf = (q: QuestDef): string => NPC_ICON[q.chain || q.npc] || '📜';
+const npcName = (q: QuestDef): string => (q.chain === 'wilds' ? 'Elder (Wilds)' : VILLAGE_NPC_MAP[q.npc]?.shortName || q.npc);
+
+function esc(t: string): string {
+  return t.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
+}
+
+function listFor(t: Tab): QuestDef[] {
+  const want: Record<Tab, QuestStatus[]> = {
+    active: ['ready', 'active'],
+    new: ['available', 'locked'],
+    bounty: [],
+    done: ['claimed']
+  };
+  const order: Record<QuestStatus, number> = { ready: 0, active: 1, available: 0, locked: 1, claimed: 0 };
+  const out = QUESTS.filter(q => want[t].includes(questStatus(q)));
+  if (t === 'new') {
+    // show only the NEXT quest of each chain (locked ones beyond it stay hidden as a surprise)
+    const seen = new Set<string>();
+    return out
+      .sort((a, b) => order[questStatus(a)] - order[questStatus(b)])
+      .filter(q => {
+        const c = q.chain || q.npc;
+        if (seen.has(c)) return false;
+        seen.add(c);
+        return true;
+      });
+  }
+  return out.sort((a, b) => order[questStatus(a)] - order[questStatus(b)]);
+}
+
+function bar(cur: number, max: number): string {
+  const pct = Math.round((cur / Math.max(1, max)) * 100);
+  return `<div class="q-bar"><div style="width:${pct}%"></div></div>`;
+}
+
+function rowHtml(q: QuestDef): string {
+  const st = questStatus(q);
+  const p = questProgress(q);
+  const tag = st === 'ready' ? '<span class="q-tag ready">DONE!</span>' : st === 'locked' ? `<span class="q-tag">🔒</span>` : st === 'available' ? '<span class="q-tag new">NEW</span>' : '';
+  const prog = st === 'active' || st === 'ready' ? `<span class="q-num">${p}/${q.target}</span>` : '';
+  return `<button class="q-row ${sel === q.id ? 'sel' : ''} ${st}" onclick="selectQuest('${q.id}')">
+    <span class="q-ic">${iconOf(q)}</span><span class="q-title">${esc(q.title)}</span>${prog}${tag}</button>`;
+}
+
+function infoHtml(q: QuestDef | undefined): string {
+  if (!q) return '<div class="info-text" style="opacity:.7">Tap a quest to see its goal and reward. Villagers with a <b>?</b> over their head have a quest for you.</div>';
+  const st = questStatus(q);
+  const p = questProgress(q);
+  const rew = questRewardLines(q).map(l => `<div class="q-rew">${l}</div>`).join('');
+  let btns = '';
+  if (st === 'available') btns = `<button class="px-btn btn-sage" onclick="acceptQuestClick('${q.id}')">✅ ACCEPT</button>`;
+  else if (st === 'ready') btns = `<button class="px-btn btn-gold" onclick="claimQuestClick('${q.id}')">🎁 CLAIM</button>`;
+  else if (st === 'active') {
+    btns = (save.questTrack === q.id ? '' : `<button class="px-btn" onclick="trackQuestClick('${q.id}')">TRACK</button>`) +
+      (q.go && !inWilds ? `<button class="px-btn btn-sage" onclick="questGo('${q.id}')">GO ▶</button>` : '');
+  }
+  const lock = st === 'locked' ? `<div class="q-lock">🔒 ${esc(lockReason(q))}</div>` : '';
+  const prog = st === 'active' || st === 'ready' ? `<div class="q-prog"><b>${p}/${q.target}</b>${bar(p, q.target)}</div>` : '';
+  return `<div class="info-head"><span>${iconOf(q)} ${esc(q.title)}</span><span class="info-tag">${esc(npcName(q))}</span></div>
+    <div class="info-text"><b>GOAL:</b> ${esc(q.goal)}</div>
+    ${prog}${lock}
+    <div class="info-text q-teach">${q.teach}</div>
+    <div class="q-rewbox"><div class="q-rewlbl">REWARD</div>${rew}</div>
+    <div class="info-actions">${btns}</div>`;
+}
+
+function bountyHtml(): string {
+  const rows = TAVERN_QUESTS.map(q => {
+    const p = Math.min(q.target, q.getProgress(save));
+    const claimed = save.claimedQuests.includes(q.id);
+    const ready = !claimed && p >= q.target;
+    return `<div class="q-bounty ${claimed ? 'claimed' : ''}">
+      <div class="q-bt"><b>${esc(q.title)}</b><span>${claimed ? '✅' : `${p}/${q.target}`}</span></div>
+      <div class="q-bd">${esc(q.desc)} • 💰 ${q.rewardCoins}G 💎 ${q.rewardGems}</div>
+      ${ready ? `<button class="px-btn btn-gold" style="font-size:12px;padding:2px 8px" onclick="claimBountyClick('${q.id}')">🎁 CLAIM</button>` : bar(p, q.target)}
+    </div>`;
+  }).join('');
+  return `<div class="fit-scroll q-list">${rows}</div>`;
+}
+
+function render(): void {
+  const body = document.getElementById('questModalBody');
+  if (!body) return;
+  const b = questBadge();
+  const bountyReady = TAVERN_QUESTS.filter(q => !save.claimedQuests.includes(q.id) && q.getProgress(save) >= q.target).length;
+  const tabBtn = (t: Tab, label: string, badge = 0) =>
+    `<button class="inv-filter-btn ${tab === t ? 'active' : ''}" onclick="setQuestTab('${t}')">${label}${badge ? ` (${badge})` : ''}</button>`;
+  const tabs = `<div class="fit-tabs">${tabBtn('active', 'ACTIVE', b.ready)}${tabBtn('new', 'NEW', b.offers)}${tabBtn('bounty', 'BOUNTY', bountyReady)}${tabBtn('done', 'DONE')}</div>`;
+  if (tab === 'bounty') {
+    body.innerHTML = tabs + bountyHtml();
+    return;
+  }
+  const list = listFor(tab);
+  if (!list.find(q => q.id === sel)) sel = list[0]?.id || '';
+  const empty = tab === 'active' ? 'No active quests. Check the NEW tab or talk to villagers with a <b>?</b>.' : tab === 'new' ? 'No new quests right now. Level up or finish your active ones!' : 'Nothing finished yet.';
+  body.innerHTML = `${tabs}<div class="fit-scroll q-list">${list.length ? list.map(rowHtml).join('') : `<div class="info-text" style="padding:8px;opacity:.75">${empty}</div>`}</div>
+    <div class="px-inset info-panel q-info">${infoHtml(QUEST_MAP[sel])}</div>`;
+}
+
+/** From the Wilds HUD: pause the map while the log is open. */
+export function openQuestLogWilds(): void {
+  inWilds = true;
+  setExplorePaused(true);
+  openQuestLog();
+}
+
+export function openQuestLog(t?: Tab): void {
+  SFX.click();
+  const b = questBadge();
+  tab = t || (b.ready || trackedQuest() ? 'active' : b.offers ? 'new' : 'active');
+  sel = tab === 'active' ? trackedQuest()?.id || '' : '';
+  document.getElementById('questModal')?.classList.add('open');
+  render();
+}
+
+export function closeQuestLog(): void {
+  SFX.click();
+  document.getElementById('questModal')?.classList.remove('open');
+  if (inWilds) setExplorePaused(false);
+  inWilds = false;
+}
+
+export function setQuestTab(t: Tab): void {
+  SFX.click();
+  tab = t;
+  sel = '';
+  render();
+}
+
+export function selectQuest(id: string): void {
+  SFX.click();
+  sel = id;
+  render();
+}
+
+export function acceptQuestClick(id: string): void {
+  acceptQuest(id);
+  SFX.craft();
+  showToast(`📜 Quest accepted: ${QUEST_MAP[id]?.title}`);
+  tab = 'active';
+  sel = id;
+  render();
+}
+
+export function claimQuestClick(id: string): void {
+  const lines = claimQuest(id);
+  if (!lines) return;
+  SFX.win();
+  showToast(`🎁 ${QUEST_MAP[id]?.title}: ${lines.map(l => l.split(':')[0]).join(' • ')}`);
+  renderLobby();
+  render();
+}
+
+export function claimBountyClick(id: string): void {
+  claimTavernQuest(id);
+  render();
+}
+
+export function trackQuestClick(id: string): void {
+  SFX.click();
+  trackQuest(id);
+  render();
+}
+
+/** GO ▶: jump to the place where the quest is done. */
+export function questGo(id: string): void {
+  const q = QUEST_MAP[id];
+  if (!q?.go) return;
+  document.getElementById('questModal')?.classList.remove('open');
+  if (q.go === 'wilds') openFacilityDrawer('gate');
+  else if (q.go === 'pvp') (window as unknown as { openPvpArena?: () => void }).openPvpArena?.();
+  else {
+    closeFacilityDrawer();
+    openFacilityTab(q.go.fac, q.go.sub || '');
+  }
+}
+
+/** HUD trackers in the village and the Wilds (DOM touched only when the text changes). */
+export function renderQuestTrackers(): void {
+  const q = trackedQuest();
+  const b = questBadge();
+  let html: string;
+  let cls = 'quest-tracker';
+  if (q) {
+    const st = questStatus(q);
+    const p = questProgress(q);
+    const rew = questRewardLines(q)[0]?.split(':')[0] || '';
+    if (st === 'ready') cls += ' ready';
+    html = `<span class="qt-ic">📜</span><span class="qt-main"><b>${esc(q.title)}</b> ${st === 'ready' ? '— DONE! tap to claim' : `— ${esc(q.goal)}`}</span>` +
+      `<span class="qt-num">${st === 'ready' ? '🎁' : `${p}/${q.target}`}</span><span class="qt-rew">${rew}</span>`;
+  } else if (b.ready || b.offers) {
+    html = `<span class="qt-ic">📜</span><span class="qt-main">${b.ready ? `<b>${b.ready} quest${b.ready > 1 ? 's' : ''} done!</b> tap to claim` : `<b>${b.offers} new quest${b.offers > 1 ? 's' : ''}</b> — talk to villagers with a ?`}</span>`;
+    if (b.ready) cls += ' ready';
+  } else {
+    html = `<span class="qt-ic">📜</span><span class="qt-main">QUESTS</span>`;
+  }
+  for (const id of ['questTracker', 'exQuestTracker']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (el.dataset.qh !== html) {
+      el.dataset.qh = html;
+      el.innerHTML = html;
+    }
+    if (el.className !== cls) el.className = cls;
+  }
+}
+
+export function initQuestLog(): void {
+  setQuestHooks(
+    () => {
+      renderQuestTrackers();
+      if (document.getElementById('questModal')?.classList.contains('open')) render();
+    },
+    msg => showToast(msg)
+  );
+  // state quests (gear +N, bond, boss beaten) can finish without a counter: re-check now and then
+  setInterval(() => renderQuestTrackers(), 1500);
+  renderQuestTrackers();
+}

@@ -1,3 +1,4 @@
+import { bumpQuest } from '../state/questState';
 /**
  * Free-roam "Wilds" exploration (Final-Fantasy style visible monsters, roguelike procedural maps).
  * - A fresh map is generated every time you leave the village (seeded, so warp points can resume it).
@@ -624,6 +625,7 @@ function engage(m: Monster): void {
 function openChest(ch: Chest): void {
   if (!ex) return;
   ch.opened = true;
+  bumpQuest('chest');
   const z = ex.zone;
   const coins = 30 * z + Math.floor(Math.random() * 25 * z);
   save.coins += coins;
@@ -711,7 +713,7 @@ function runLandmark(lm: Landmark): void {
   const st = ex;
   const z = st.zone;
   const types = ZONE_MONSTERS[z] || ZONE_MONSTERS[1];
-  const finish = (): void => { lm.done = true; persistExpedition(); st.miniDirty = true; };
+  const finish = (): void => { if (!lm.done) bumpQuest('landmark'); lm.done = true; persistExpedition(); st.miniDirty = true; };
   const leave: ModalBtn = { label: 'LEAVE', fn: () => { lm.armed = false; } };
   const lootLines = (n: number, rare: number): string => {
     const out: string[] = [];

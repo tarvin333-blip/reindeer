@@ -142,7 +142,21 @@ import {
 } from './world/worldMapScene';
 
 import { openBag, closeBag, useBagItem, setBagTab, selectBagItem } from './ui/bagModal';
+import {
+  openQuestLog, closeQuestLog, setQuestTab, selectQuest, acceptQuestClick, claimQuestClick,
+  claimBountyClick, trackQuestClick, questGo, initQuestLog, openQuestLogWilds
+} from './ui/questLog';
 Object.assign(window, {
+  openQuestLog,
+  openQuestLogWilds,
+  closeQuestLog,
+  setQuestTab,
+  selectQuest,
+  acceptQuestClick,
+  claimQuestClick,
+  claimBountyClick,
+  trackQuestClick,
+  questGo,
   openBag,
   closeBag,
   useBagItem,
@@ -153,7 +167,7 @@ Object.assign(window, {
   __dropDbg: (c: number) => dropPieceInColumn(c),
   __stageDbg: () => getActiveStageObj(),
   __blocksBroken: onBlocksBroken,
-  __forceWin: () => handleWin(battle.pvpStageObj!),
+  __forceWin: () => handleWin(getActiveStageObj()),
   exploreDebug,
   startExploration,
   hasExpeditionSave: hasExpedition,
@@ -313,6 +327,7 @@ function bootstrap(): void {
   drawStageBg();
   initPixelIcons();
   initDesktopScale();
+  initQuestLog();
   initAccountUi();
   initAccount();
   showPatchLabel();

@@ -1,3 +1,4 @@
+import { bumpQuest } from '../state/questState';
 import { runSignatureHazard, tickColumnLocks } from './bossHazards';
 import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
@@ -602,6 +603,7 @@ export async function useClassSkill(): Promise<void> {
   if (battle.phase !== 'PUZZLE' || battle.skillGauge < 100) return;
   // ULT LV.4: the gauge restarts at 25% instead of 0
   battle.skillGauge = ultLevel(save.classId) >= 4 ? 25 : 0;
+  bumpQuest('ult');
   battle.phase = 'CUTIN';
   notifyHudUpdate();
 

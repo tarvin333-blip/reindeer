@@ -54,6 +54,11 @@ export interface SaveState {
   claimedNpcEvents?: string[]; // completed Village NPC special ! events
   ultLv?: Record<string, number>; // class id -> ultimate level (1..4), bought with boss cores
   bossCores?: number; // dropped by zone bosses, spent on ultimate upgrades
+  quests?: Record<string, { s: 'active' | 'done'; b: number }>; // village quests (PATCH 122): b = counter value when accepted
+  qc?: Record<string, number>; // lifetime action counters that quests read (bumpQuest)
+  questTrack?: string; // quest shown in the HUD tracker
+  questSp?: number; // bonus skill points from quests
+  questPerks?: string[]; // quest-only rewards (special blocks / board perks)
   skills?: Record<string, number>; // skill id -> level (1..5); skill points = hero level - spent
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
   gearPlus?: Record<string, number>; // item id -> enhance level (+0..+10, Forge > ENHANCE)

@@ -1,3 +1,4 @@
+import { acceptQuest, bumpQuest, claimQuest, npcQuestState, questRewardLines } from '../state/questState';
 import { SFX } from '../audio/sfx';
 import {
   FACILITIES,
@@ -264,7 +265,9 @@ export function openFacilityTab(id: FacilityId, sub: string): void {
   if (id === 'forge') {
     uiFlags.craftSubTab = sub as 'gear' | 'enhance' | 'units';
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
-  }
+  } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills';
+  else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'quests' | 'bond';
+  else if (id === 'shop' && (sub === 'buy' || sub === 'sell')) setShopTabSilent(sub);
   openFacilityDrawer(id);
 }
 
@@ -286,6 +289,7 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   }
   save.coins -= cost;
   save.facilities[id] = curLv + 1;
+  bumpQuest('facility');
   SFX.craft();
   persistSave();
   showToast(curLv === 0 ? `${f.name} unlocked!` : `${f.name} upgraded to LV.${curLv + 1}/${MAX_FACILITY_LV}!`);
@@ -395,6 +399,7 @@ function ultInfoHtml(): string {
 
 export function upgradeUltClick(): void {
   if (!upgradeUlt()) return;
+  bumpQuest('ult_up');
   SFX.click();
   persistSave();
   showToast(`⚡ Ultimate upgraded to LV.${ultLevel()}!`);
@@ -442,6 +447,7 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
 
 export function upgradeSkillClick(id: string): void {
   if (!upgradeSkill(id)) return;
+  bumpQuest('skill');
   SFX.click();
   persistSave();
   renderLobby();
@@ -476,8 +482,10 @@ export function sellLoot(id: string, one = false): void {
     return;
   }
   sellConfirm = { id: '', t: 0 };
+  const had = save.loot?.[id] || 0;
   const gold = sellLootInternal(id, one);
   if (!gold) return;
+  bumpQuest('sell', had - (save.loot?.[id] || 0));
   SFX.click();
   persistSave();
   showToast(`Sold for +${gold}G`);
@@ -524,6 +532,7 @@ export function buyShopItem(itemId: string): void {
     save.bag[item.id] = inBag + 1;
     showToast(`${item.name} added to your bag 🎒 (open the bag to use it)`);
   }
+  bumpQuest('buy');
   SFX.craft();
   persistSave();
   renderLobby();
@@ -587,6 +596,7 @@ export function unlockUnit(unitId: string): void {
   save.coins -= cost;
   save.unlockedUnits.push(unitId);
   save.unitLevels[unitId] = 1;
+  bumpQuest('recruit');
   SFX.craft();
   persistSave();
   showToast(`✨ ${u.name} revealed and recruited to your team!`);
@@ -604,6 +614,7 @@ export function restAtCabin(): void {
     return;
   }
   save.currentHp = st.maxHp;
+  bumpQuest('rest');
   SFX.craft();
   persistSave();
   showToast(`🛏️ Slept soundly in the cabin! HP fully restored ${st.maxHp}/${st.maxHp}`);
@@ -625,6 +636,7 @@ export function eatTavernMeal(): void {
   save.coins -= cost;
   save.currentHp = st.maxHp;
   save.mealBuff = true;
+  bumpQuest('rest');
   SFX.win();
   persistSave();
   showToast(`🍲 Delicious winter stew! HP full + +12% Max HP & ATK buff for the next stage!`);
@@ -653,6 +665,7 @@ export function upgradeUnit(unitId: string): void {
   }
   save.coins -= cost;
   save.unitLevels[unitId] = curLv + 1;
+  bumpQuest('unit_up');
   SFX.craft();
   persistSave();
   const rk = getUnitRankInfo(curLv + 1);
@@ -822,6 +835,42 @@ export function interactCampNpc(npcId: VillageNpcId): void {
         showToast(`🎉 Event complete "${ev.title}": ${ev.rewardLabel}!`);
         renderLobby();
       }
+    });
+    return;
+  }
+
+  // PATCH 122: '?' quests — turn in a finished one first, else offer the next one
+  const qs = npcQuestState(npcId);
+  const heroArt = `./assets/portraits/${save.classId}.png`;
+  if (qs.ready) {
+    const q = qs.ready;
+    playStorySequence(null, [{
+      speaker: `🦌 ${npc.name}`, pointer: '📜 Quest complete', title: q.title,
+      body: `You did it! Here is your reward:<br>${questRewardLines(q).map(l => `<b>${l}</b>`).join('<br>')}`,
+      leftArt: heroArt, rightArt: npc.art, activeSide: 'right'
+    }], () => {
+      const lines = claimQuest(q.id);
+      if (lines) {
+        SFX.win();
+        showToast(`🎁 Quest reward: ${lines.map(l => l.split(':')[0]).join(' • ')}`);
+        renderLobby();
+      }
+    });
+    return;
+  }
+  if (qs.offer) {
+    const q = qs.offer;
+    playStorySequence(null, [
+      { speaker: `🦌 ${npc.name}`, pointer: '📜 New quest', title: q.title, body: q.teach, leftArt: heroArt, rightArt: npc.art, activeSide: 'right' },
+      {
+        speaker: `🦌 ${npc.name}`, pointer: '📜 Quest accepted', title: `GOAL: ${q.goal}`,
+        body: `<b>REWARD</b><br>${questRewardLines(q).join('<br>')}<br><br><small>Track it in the 📜 bar at the top. GO in the Quest Log takes you there.</small>`,
+        leftArt: heroArt, rightArt: npc.art, activeSide: 'right'
+      }
+    ], () => {
+      acceptQuest(q.id);
+      showToast(`📜 Quest accepted: ${q.title}`);
+      renderLobby();
     });
     return;
   }
@@ -1239,6 +1288,7 @@ export function enhanceGear(id: string): void {
   const forgeLv = save.facilities.forge || 0;
   const res = tryEnhance(id, forgeLv);
   if (res === 'ok' || res === 'fail') {
+    if (res === 'ok') bumpQuest('enhance_ok');
     persistSave();
     renderLobby(); // shows the spent materials; the button stays disabled while the smith works
     playSmith(res, gearPlus(id), () => {
@@ -1335,6 +1385,10 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
 }
 
 let shopTab: 'buy' | 'sell' = 'buy';
+function setShopTabSilent(t: 'buy' | 'sell'): void {
+  shopTab = t;
+}
+
 export function setShopTab(t: 'buy' | 'sell'): void {
   SFX.click();
   shopTab = t;
@@ -1449,6 +1503,7 @@ export function giveBondGift(unitId: string, giftId: string): void {
 
   save.coins -= gift.costCoins;
   save.unitBonds[unitId] = prevXp + gain;
+  bumpQuest('gift');
   const newLv = getBondLevel(save.unitBonds[unitId]);
   SFX.craft();
   persistSave();
@@ -1635,6 +1690,7 @@ export function equipItem(id: string): void {
   }
   uiFlags.selectedInvId = id;
   save.equipped[it.slot] = id;
+  bumpQuest('equip');
   SFX.craft();
   persistSave();
   renderLobby();
@@ -1712,6 +1768,8 @@ export function craftItem(id: string): void {
   save.inventory.push(id);
   save.equipped[it.slot] = id;
   uiFlags.selectedInvId = id;
+  bumpQuest('craft');
+  bumpQuest('equip');
   SFX.craft();
   persistSave();
   renderLobby();

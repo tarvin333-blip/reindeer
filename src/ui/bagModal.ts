@@ -1,3 +1,4 @@
+import { bumpQuest } from '../state/questState';
 import { save, persistSave, getPlayerStats } from '../state/saveStore';
 import { SHOP_CONSUMABLES } from '../data/campFacilities';
 import { LOOT_BY_ID } from '../data/exploreData';
@@ -107,6 +108,7 @@ export function useBagItem(id: string): void {
   }
   bag[id] -= 1;
   if (bag[id] <= 0) delete bag[id];
+  bumpQuest('bag');
   persistSave();
   render();
 }

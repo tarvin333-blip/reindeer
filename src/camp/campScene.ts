@@ -1,3 +1,4 @@
+import { npcQuestState } from '../state/questState';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { SFX } from '../audio/sfx';
 import { getActiveEventForNpc, VILLAGE_NPCS, type VillageNpcId, type VillageNpcMeta } from '../data/campEvents';
@@ -614,9 +615,13 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
         c.translate(-nx, -(ny + 6));
         drawMiniNpc(c, nx, ny, n.meta.coat, n.meta.hair, n.meta.skin, 0, false);
         c.restore();
+        const bangBob = Math.round(Math.sin(tSec * 6.5 + n.meta.homeX) * 1.6);
         if (getActiveEventForNpc(n.meta.id, save)) {
-          const bangBob = Math.round(Math.sin(tSec * 6.5 + n.meta.homeX) * 1.6);
           drawQuestBang(c, nx, ny - 15 + bangBob);
+        } else {
+          // PATCH 122: '?' = a real quest (gold = ready to turn in, pale = new quest to accept)
+          const qs = npcQuestState(n.meta.id);
+          if (qs.ready || qs.offer) drawQuestMark(c, nx, ny - 15 + bangBob, !!qs.ready);
         }
       }
     });
@@ -714,7 +719,7 @@ function syncCampDomLabels(): void {
   const layer = document.getElementById('campLabelsLayer');
   if (!layer) return;
   const friendsKey = (save.friends || []).join(',');
-  const npcEvKey = strollingNpcs.map(n => `${n.meta.id}:${getActiveEventForNpc(n.meta.id, save)?.id || ''}`).join(',');
+  const npcEvKey = strollingNpcs.map(n => { const q = npcQuestState(n.meta.id); return `${n.meta.id}:${getActiveEventForNpc(n.meta.id, save)?.id || ''}:${q.ready?.id || ''}:${q.offer?.id || ''}`; }).join(',');
   const sig =
     (campState.nearFacility || '') +
     '|' +
@@ -747,10 +752,12 @@ function syncCampDomLabels(): void {
     }).join('');
 
     const npcHtml = strollingNpcs.map(n => {
-      const hasEv = !!getActiveEventForNpc(n.meta.id, save);
+      const qs = npcQuestState(n.meta.id);
+      const hasQ = !!(qs.ready || qs.offer);
+      const hasEv = !!getActiveEventForNpc(n.meta.id, save) || hasQ;
       const leftPct = ((n.x / CAMP_W) * 100).toFixed(2);
       const topPct = (((n.y - (hasEv ? 22 : 12)) / CAMP_H) * 100).toFixed(2);
-      return `<button id="npcTag_${n.meta.id}" class="camp-npc-tag ${hasEv ? 'has-quest' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="interactCampNpc('${n.meta.id}')">${hasEv ? '❗ ' : '💬 '}${n.meta.shortName}</button>`;
+      return `<button id="npcTag_${n.meta.id}" class="camp-npc-tag ${hasEv ? 'has-quest' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="interactCampNpc('${n.meta.id}')">${hasEv ? (hasQ && !getActiveEventForNpc(n.meta.id, save) ? '? ' : '❗ ') : '💬 '}${n.meta.shortName}</button>`;
     }).join('');
 
     layer.innerHTML = facHtml + visHtml + npcHtml;
@@ -790,6 +797,19 @@ function motionOf(o: object, dt: number, walking: boolean, x: number): MotionSta
   m.lx = x;
   m.faceS = easeToward(m.faceS, m.dir, dt);
   return m;
+}
+
+function drawQuestMark(c: CanvasRenderingContext2D, x: number, y: number, ready: boolean): void {
+  // Pixel '?' badge: gold when the quest is done (turn it in), pale blue for a new quest
+  c.fillStyle = '#43394f';
+  c.fillRect(x - 3, y - 5, 7, 10);
+  c.fillStyle = ready ? '#ffd54f' : '#cfe6f5';
+  c.fillRect(x - 2, y - 4, 5, 8);
+  c.fillStyle = ready ? '#8f2d38' : '#2f5f8a';
+  c.fillRect(x - 1, y - 3, 3, 1);
+  c.fillRect(x + 1, y - 2, 1, 1);
+  c.fillRect(x, y - 1, 1, 2);
+  c.fillRect(x, y + 2, 1, 1);
 }
 
 function drawQuestBang(c: CanvasRenderingContext2D, x: number, y: number): void {

@@ -88,6 +88,15 @@ const MANUAL: { title: string; lines: string[] }[] = [
     ]
   },
   {
+    title: '📜 Quests',
+    lines: [
+      'Villagers with a <b>?</b> have a quest (pale ? = new, gold ? = done, come back to claim). <b>!</b> = a free gift or event.',
+      'Each villager teaches one part of the game: Elder = blocks & combat (and later the Wilds), Smith = gear & forge, Shopkeeper = items & bag, Bartender = units, bonds & skills.',
+      'Rewards you cannot get anywhere else: skill points, Boss Cores, quest-only gear and board perks (Opening Star, Chain Star, Orb Magnet).',
+      'The 📜 bar at the top tracks one quest. Tap it for the Quest Log: ACTIVE / NEW / BOUNTY / DONE, with GO to jump to the right place.'
+    ]
+  },
+  {
     title: '🌲 The Wilds',
     lines: [
       'Tap to walk. Monsters chase you when they see you: touch = fight.',
