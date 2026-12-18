@@ -42,6 +42,7 @@ export interface SaveState {
   endingSeen?: boolean;
   hardUnlocked?: boolean;
   hardCleared?: Record<number, boolean>;
+  hellCleared?: Record<number, boolean>;
   zoneDifficulty?: Record<number, Difficulty>;
   pvpId?: string; // stable unique player ID for online Hall of Fame
   savedAt?: number; // ms of the last persistSave (Google account sync picks the newer copy, PATCH 90)
@@ -272,10 +273,14 @@ export function loadSave(): void {
   const cleared = save.hardCleared;
   save.hardCleared = {};
   for (let z = 1; z <= 5; z++) if (cleared?.[z] === true && save.hardUnlocked) save.hardCleared[z] = true;
+  const hellCleared = save.hellCleared;
+  save.hellCleared = {};
+  for (let z = 1; z <= 5; z++) if (hellCleared?.[z] === true && save.hardCleared[z] && (z === 1 || save.hellCleared[z - 1])) save.hellCleared[z] = true;
   const selected = save.zoneDifficulty;
   save.zoneDifficulty = {};
   for (let z = 1; z <= 5; z++) save.zoneDifficulty[z] = save.hardUnlocked ? normalizeDifficulty(selected?.[z]) : 'normal';
   if (save.expedition) save.expedition.difficulty = save.hardUnlocked ? normalizeDifficulty(save.expedition.difficulty) : 'normal';
+  if (save.expedition?.difficulty === 'hell' && (!save.hardCleared[save.expedition.zone] || (save.expedition.zone !== 1 && !save.hellCleared[save.expedition.zone - 1]))) delete save.expedition;
   if (save.hardUnlocked) checkClassUnlocks();
 }
 

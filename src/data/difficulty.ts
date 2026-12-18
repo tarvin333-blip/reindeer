@@ -1,7 +1,7 @@
 import { STAGES, type StageDef } from './itemsAndStages';
 
-export type Difficulty = 'normal' | 'hard';
-export const normalizeDifficulty = (mode: unknown): Difficulty => mode === 'hard' ? 'hard' : 'normal';
+export type Difficulty = 'normal' | 'hard' | 'hell';
+export const normalizeDifficulty = (mode: unknown): Difficulty => mode === 'hell' ? 'hell' : mode === 'hard' ? 'hard' : 'normal';
 
 /** Hard is post-story progression: give earlier zones an endgame floor, without touching Normal. */
 export function hardMultipliers(zone: number): { hp: number; damage: number; atb: number } {
@@ -19,15 +19,18 @@ export function hardMultipliers(zone: number): { hp: number; damage: number; atb
 
 /** Copy stage + intent data; only used by Wilds battle entry and preview. Never mutate STAGES. */
 export function stageForDifficulty(stage: StageDef, difficulty: Difficulty): StageDef {
-  if (difficulty !== 'hard') return stage;
+  if (difficulty === 'normal') return stage;
   const m = hardMultipliers(stage.zone);
+  const hell = difficulty === 'hell';
+  if (hell) { m.hp *= 1.5; m.damage *= 1.3; m.atb *= 1.15; }
   return {
     ...stage,
     hp: Math.round(stage.hp * m.hp),
     atk: Math.round(stage.atk * m.damage),
     atbSpeed: stage.atbSpeed * m.atb,
-    coins: Math.round(stage.coins * 1.5),
-    xp: Math.round(stage.xp * 1.5),
+    iceDrops: stage.iceDrops + (hell ? 1 : 0),
+    coins: Math.round(stage.coins * (hell ? 2 : 1.5)),
+    xp: Math.round(stage.xp * (hell ? 2 : 1.5)),
     intents: stage.intents.map(intent => ({
       ...intent,
       value: intent.type === 'attack' || intent.type === 'heavy'

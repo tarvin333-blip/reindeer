@@ -5,8 +5,10 @@ import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
   'ATTACK in the Wilds: mages and archers can strike from farther away. Normal monsters 3+ levels below you fall for full rewards.',
-  'First Strike on strong enemies, Elites, bosses or Hard enemies: one free hit and 3 seconds of stun when the board is ready.',
+  'First Strike on strong enemies, Elites, bosses or Hard/Hell enemies: one free hit and 3 seconds of stun when the board is ready.',
   'Defeat Krampus in Normal and finish or skip the epilogue to unlock Hard at the Village Gate.',
+  'Hell opens per zone after its Hard guardian and the previous Hell clear. Hell elites and bosses can drop exclusive Legendary gear.',
+  'Hell rewards double Normal battle coins and EXP. Quick Kill is disabled in Hard and Hell; First Strike still works.',
   'Hard zones have faster enemy ATB and more elites. Clear their guardians in order for +50% coins and EXP; Normal and PvP stay unchanged.',
   'Tap ⚙️ (village top bar or title screen) for sound, 18+ mode, cloud save and a short MANUAL of every system.',
   'LIVE DUEL: in the PvP Arena, CREATE ROOM and send the 4-letter code to a friend. You both play your own board and every hit lands on the other for real!',

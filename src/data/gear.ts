@@ -89,11 +89,11 @@ export interface GearDrop { id: string; dup: boolean; stones: number }
 /**
  * Roll a gear drop after a Wilds win. Chance and rarity depend on the monster:
  * elites and bosses drop more often, deeper zones raise the odds of epic /
- * legendary. Legendary gear only drops from elites or bosses in zone 3+.
+ * legendary. Legacy Legendary gear drops from elites/bosses in zone 3+; new Hell gear starts in zone 1.
  */
 export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monsterLv: number, mode: Difficulty = 'normal'): GearDrop | null {
   const normalChance = boss ? 0.35 : elite ? 0.15 : 0.04 + Math.min(0.03, monsterLv * 0.0015);
-  const chance = mode === 'hard' ? (boss ? 0.42 : elite ? 0.19 : 0.09) : normalChance;
+  const chance = mode === 'hell' ? (boss ? 0.52 : elite ? 0.25 : 0.12) : mode === 'hard' ? (boss ? 0.42 : elite ? 0.19 : 0.09) : normalChance;
   if (Math.random() >= chance) return null;
   const z = Math.max(1, zone);
   const w: Record<Rarity, number> = {
@@ -104,6 +104,7 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
   };
   const pools: Record<Rarity, ItemDef[]> = { common: [], rare: [], epic: [], legendary: [] };
   for (const it of Object.values(ITEMS)) {
+    if (it.hellOnly && (mode !== 'hell' || !(elite || boss))) continue;
     const r = it.rarity || 'common';
     if (r === 'common' ? !it.cost : (it.dropZone || 99) <= z) pools[r].push(it);
   }
@@ -116,6 +117,10 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
     w.epic *= 1.35;
     const other = (['common', 'rare', 'epic'] as Rarity[]).reduce((sum, r) => sum + (pools[r].length ? w[r] : 0), 0);
     w.legendary = legendaryP > 0 ? other * legendaryP / (1 - legendaryP) : 0;
+  }
+  if (mode === 'hell') {
+    w.common *= 0.6; w.rare *= 1.3; w.epic *= 1.6;
+    w.legendary = (boss ? 8 : elite ? 3 : 0) * (1 + 0.25 * (z - 1));
   }
   const tiers = (Object.keys(w) as Rarity[]).filter(r => pools[r].length && w[r] > 0);
   let roll = Math.random() * tiers.reduce((a, r) => a + w[r], 0);

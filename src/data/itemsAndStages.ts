@@ -14,6 +14,7 @@ export interface ItemDef {
   cost?: { coins: number; gems: number };
   rarity?: Rarity; // default 'common'
   look?: string; // drop-only gear reuses an existing item's pixel art
+  hellOnly?: boolean; // exclusive to Hell elite and boss drops
   dropZone?: number; // first Wilds zone where it can drop (drop-only gear)
   color?: GearColor; // block colour (set pieces); others derive it from their stats (colorOfItem)
   set?: string; // GEAR_SETS id
@@ -126,6 +127,9 @@ export const ITEMS: Record<string, ItemDef> = {
   wpn_eternalfrost: { id: 'wpn_eternalfrost', slot: 'weapon', name: 'Eternal Frost Reaper', hp: 30, atk: 26, def: 6,  mag: 36, crit: 22, spd: 4, rarity: 'legendary', look: 'wpn_scythe', dropZone: 4 },
   head_northstar:   { id: 'head_northstar',   slot: 'head',   name: 'North Star Antlers',   hp: 80, atk: 20, def: 12, mag: 18, crit: 18, spd: 5, rarity: 'legendary', look: 'head_antler', dropZone: 4 },
   outfit_aurora:    { id: 'outfit_aurora',    slot: 'outfit', name: 'Aurora Festival Robe', hp: 110, atk: 24, def: 16, mag: 20, crit: 16, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 4 },
+  head_hellcrown: { id: 'head_hellcrown', slot: 'head', name: 'Nightfire Crown', hp: 96, atk: 24, def: 15, mag: 22, crit: 20, spd: 5, rarity: 'legendary', look: 'head_antler', dropZone: 1, hellOnly: true },
+  outfit_hellmantle: { id: 'outfit_hellmantle', slot: 'outfit', name: 'Abyssal Mantle', hp: 136, atk: 28, def: 22, mag: 25, crit: 18, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 2, hellOnly: true },
+  wpn_hellbrand: { id: 'wpn_hellbrand', slot: 'weapon', name: "Winter’s End", hp: 45, atk: 50, def: 10, mag: 40, crit: 24, spd: 4, rarity: 'legendary', look: 'wpn_krampaxe', dropZone: 3, hellOnly: true },
   // ── Quest rewards only (PATCH 122): never drop, never in the shop/forge ──
   head_elderwreath: { id: 'head_elderwreath', slot: 'head',   name: "Elder's Holly Wreath",  hp: 42, atk: 8,  def: 7,  mag: 10, crit: 8,  spd: 3, rarity: 'rare', look: 'head_hood', color: 'emerald', quest: true },
   outfit_smithapron:{ id: 'outfit_smithapron',slot: 'outfit', name: "Smith's Ember Apron",   hp: 80, atk: 14, def: 14, mag: 6,  crit: 8,  spd: 2, rarity: 'epic', look: 'outfit_vanguard', color: 'crimson', quest: true },

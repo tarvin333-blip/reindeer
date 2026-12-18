@@ -177,7 +177,15 @@ export const QUESTS: QuestDef[] = [
   { chain: 'postgame', id: 'qe_beyond_blizzard', npc: 'elder', title: 'Beyond the Blizzard', target: 3,
     state: s => Object.values(s.hardCleared || {}).filter(Boolean).length, needStar: 15,
     teach: 'Hard zones open in order. Defeat three different guardians to prove your strength.',
-    goal: 'Clear 3 different Hard zones', reward: { sp: 2, cores: 2 }, go: 'wilds' }
+    goal: 'Clear 3 different Hard zones', reward: { sp: 2, cores: 2 }, go: 'wilds' },
+  { chain: 'hell', id: 'qe_hell_first', npc: 'elder', title: 'A Flame in the Frost', target: 1, needStar: 15,
+    state: s => Object.values(s.hellCleared || {}).filter(Boolean).length,
+    teach: 'Clear Hard Zone 1, then select HELL at the Village Gate. The guardians are fiercer and their elite followers carry exclusive Legendary gear.',
+    goal: 'Clear 1 Hell zone', reward: { sp: 2, cores: 2 }, go: 'wilds' },
+  { chain: 'hell', id: 'qe_hell_three', npc: 'elder', title: 'Winter Without Mercy', target: 3, needStar: 15,
+    state: s => Object.values(s.hellCleared || {}).filter(Boolean).length,
+    teach: 'Each Hell zone requires its Hard guardian and the previous Hell clear. Conquer three distinct Hell guardians.',
+    goal: 'Clear 3 different Hell zones', reward: { sp: 3, cores: 3 }, go: 'wilds' }
 ];
 
 export const QUEST_MAP: Record<string, QuestDef> = Object.fromEntries(QUESTS.map(q => [q.id, q]));

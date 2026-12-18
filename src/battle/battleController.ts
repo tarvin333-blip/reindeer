@@ -110,7 +110,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard guardians open Hell challenges.'
   }
 ];
 
@@ -139,7 +139,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Enemy ATB fills faster in Hard Mode. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Enemy ATB fills faster in Hard and even faster in Hell. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
@@ -533,7 +533,7 @@ export function updateBattleHUD(): void {
   const bBossAbPips = document.getElementById('bBossAbPips');
   const bBossIntent = document.getElementById('bBossIntent');
 
-  if (bBossName) setText(bBossName, encounter.active && encounter.difficulty === 'hard' && !battle.pvpOpponent ? '[HARD] ' + sObj.boss : sObj.boss);
+  if (bBossName) setText(bBossName, encounter.active && encounter.difficulty !== 'normal' && !battle.pvpOpponent ? '[' + encounter.difficulty.toUpperCase() + '] ' + sObj.boss : sObj.boss);
   if (bBossHpTxt) setText(bBossHpTxt, pvpPct
     ? `${pct(battle.bossHp, battle.bossMaxHp)}${battle.bossShield > 0 ? ` (+${pct(battle.bossShield, battle.bossMaxHp)})` : ''}`
     : `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`);
@@ -818,11 +818,15 @@ function handleEncounterWin(sObj: StageDef): void {
   SFX.victory();
   playBgm('victory', { crossfade: true });
   save.currentHp = Math.max(1, Math.round(battle.playerHp));
-  const hard = encounter.difficulty === 'hard';
+  const mode = encounter.difficulty;
   let coresWon = 0;
   if (sObj.isBoss) {
-    // Separate Hard clears; Normal stars and campaign flags remain untouched.
-    if (hard) {
+    // Separate Hell and Hard clears; Normal stars and campaign flags remain untouched.
+    if (mode === 'hell') {
+      if (!save.hellCleared) save.hellCleared = {};
+      coresWon = save.hellCleared[sObj.zone] ? 1 : 3;
+      save.hellCleared[sObj.zone] = true;
+    } else if (mode === 'hard') {
       if (!save.hardCleared) save.hardCleared = {};
       coresWon = save.hardCleared[sObj.zone] ? 1 : 2;
       save.hardCleared[sObj.zone] = true;
@@ -868,7 +872,7 @@ function handleEncounterWin(sObj: StageDef): void {
   uiFlags.nextStagePerk = null;
   if (nextBtn) {
     nextBtn.style.display = 'inline-flex';
-    nextBtn.textContent = !hard && sObj.id === FINAL_STAGE_ID && !save.endingSeen ? 'CONTINUE STORY' : '🧭 KEEP EXPLORING';
+    nextBtn.textContent = mode === 'normal' && sObj.id === FINAL_STAGE_ID && !save.endingSeen ? 'CONTINUE STORY' : '🧭 KEEP EXPLORING';
   }
   const lobbyBtn = document.getElementById('btnWinLobby');
   if (lobbyBtn) lobbyBtn.textContent = '🏠 GO HOME';

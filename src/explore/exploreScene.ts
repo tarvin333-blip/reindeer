@@ -136,10 +136,11 @@ export function zoneBossStage(zone: number): StageDef {
   return STAGES.find(s => s.isBoss && s.zone === zone) || STAGES[STAGES.length - 1];
 }
 export function isZoneCleared(zone: number, mode: Difficulty = 'normal'): boolean {
-  return mode === 'hard' ? save.hardCleared?.[zone] === true : (save.stars[zoneBossStage(zone).id] || 0) > 0;
+  return mode === 'hell' ? save.hellCleared?.[zone] === true : mode === 'hard' ? save.hardCleared?.[zone] === true : (save.stars[zoneBossStage(zone).id] || 0) > 0;
 }
 export function isZoneUnlocked(zone: number, mode: Difficulty = 'normal'): boolean {
-  if (zone < 1 || zone > ZONE_COUNT || (mode === 'hard' && !save.hardUnlocked)) return false;
+  if (zone < 1 || zone > ZONE_COUNT || (mode !== 'normal' && !save.hardUnlocked)) return false;
+  if (mode === 'hell' && !save.hardCleared?.[zone]) return false;
   return zone === 1 || isZoneCleared(zone - 1, mode);
 }
 export function getExplorationZone(): number {
@@ -449,7 +450,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     const p = pick(12, maxD, 40);
     if (p) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], p.x, p.y, false));
   }
-  if (difficulty === 'hard') {
+  for (let i = 0; i < (difficulty === 'hell' ? 2 : difficulty === 'hard' ? 1 : 0); i++) {
     const extra = pick(Math.floor(maxD * 0.35), maxD, 35);
     if (extra) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], extra.x, extra.y, true));
   }
@@ -714,9 +715,14 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
         addLoot('star_frag', 2);
         const nz = ex.zone + 1;
         persistExpedition();
-        if (!home) window.setTimeout(() => showModal('🏆 ZONE CLEARED!', nz <= ZONE_COUNT
-          ? `The guardian falls! <b>${(BIOMES[nz] || BIOMES[1]).name}</b> is now open — pick it on the <b>World Map</b> at the Village Gate.`
-          : ex?.difficulty === 'hard' ? 'All Hard guardians have fallen. The next challenge is coming soon!' : 'The last guardian falls! The whole winter is yours, hero.', [{ label: 'AWESOME!', cls: 'btn-gold' }]), 350);
+        const mode = ex.difficulty;
+        const zone = ex.zone;
+        const nextOpen = nz <= ZONE_COUNT && isZoneUnlocked(nz, mode);
+        const message = nextOpen ? `The guardian falls! <b>${BIOMES[nz].name}</b> is now open in ${mode.toUpperCase()}.`
+          : nz <= ZONE_COUNT ? 'Defeat the next Hard guardian to continue in Hell.'
+          : mode === 'normal' ? 'The last guardian falls! The whole winter is yours, hero.' : `All ${mode.toUpperCase()} guardians have fallen!`;
+        const hellNote = mode === 'hard' ? (isZoneUnlocked(zone, 'hell') ? '<br>HELL is now available for this zone at the Village Gate.' : '<br>Clear the previous Hell zone to open this Hell challenge.') : '';
+        if (!home) window.setTimeout(() => showModal('🏆 ZONE CLEARED!', message + hellNote, [{ label: 'AWESOME!', cls: 'btn-gold' }]), 350);
       } else persistExpedition();
     } else {
       // fled: shove the monster away and give a grace period
@@ -748,10 +754,10 @@ function rememberDefeat(st: ExploreState, m: Monster): void {
   if (!m.boss && m.id < st.seededUntil && !st.defeated.includes(m.id)) st.defeated.push(m.id);
 }
 function enemyLevel(st: ExploreState, m: Monster): number {
-  return wildEnemyLevel(st.zone, m.type, m.elite, !!m.boss, st.difficulty === 'hard');
+  return wildEnemyLevel(st.zone, m.type, m.elite, !!m.boss, st.difficulty !== 'normal') + (st.difficulty === 'hell' ? 6 : 0);
 }
 function quickEligible(st: ExploreState, m: Monster): boolean {
-  return canQuickKill(save.level, enemyLevel(st, m), m.elite, !!m.boss, st.difficulty === 'hard');
+  return canQuickKill(save.level, enemyLevel(st, m), m.elite, !!m.boss, st.difficulty !== 'normal');
 }
 function inStrikeRange(st: ExploreState, m: Monster): boolean {
   if (m.dead) return false;
@@ -1262,7 +1268,7 @@ function updateHud(): void {
   set('exHp', `${hp}/${mx}`);
   set('exCoins', String(save.coins));
   set('exLoot', String(lootCount()));
-  set('exZone', (ex?.difficulty === 'hard' ? '[HARD] ' : '') + (BIOMES[ex?.zone || 1] || BIOMES[1]).name);
+  set('exZone', (ex && ex.difficulty !== 'normal' ? '[' + ex.difficulty.toUpperCase() + '] ' : '') + (BIOMES[ex?.zone || 1] || BIOMES[1]).name);
   const bar = document.getElementById('exHpFill');
   if (bar) bar.style.width = `${Math.max(0, Math.min(100, (hp / mx) * 100))}%`;
 }
@@ -1285,7 +1291,7 @@ function bossModal(m: Monster): void {
   if (!ex) return;
   const bs = stageForDifficulty(zoneBossStage(ex.zone), ex.difficulty);
   void m;
-  showModal(`💀 ${ex.difficulty === 'hard' ? 'HARD ' : ''}ZONE BOSS: ${bs.boss}`, `The guardian of <b>${(BIOMES[ex.zone] || BIOMES[1]).name}</b> blocks the way.<br>HP ${bs.hp} • ATK ${bs.atk}<br>Beat it to unlock the next zone. HP carries over — heal at a warp stone first if you are hurt!`, [
+  showModal(`💀 ${ex.difficulty !== 'normal' ? ex.difficulty.toUpperCase() + ' ' : ''}ZONE BOSS: ${bs.boss}`, `The guardian of <b>${(BIOMES[ex.zone] || BIOMES[1]).name}</b> blocks the way.<br>HP ${bs.hp} • ATK ${bs.atk}<br>Defeat the guardian to advance in this mode. HP carries over — heal at a warp stone first if you are hurt!`, [
     ...(inStrikeRange(ex,m) ? [{ label: 'FIRST STRIKE', cls: 'btn-gold', fn: () => startMapAttack(m) }] : []),
     { label: '⚔️ FIGHT THE BOSS', cls: 'btn-berry', fn: () => engageBoss() },
     { label: 'NOT YET' }

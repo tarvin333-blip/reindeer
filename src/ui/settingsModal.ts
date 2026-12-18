@@ -20,11 +20,12 @@ let tab: Tab = 'settings';
 
 const MANUAL: { title: string; lines: string[] }[] = [
   {
-    title: 'Ending & Hard Mode',
+    title: 'Ending, Hard & Hell',
     lines: [
       'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',
-      'Use NORMAL / HARD on each Village Gate card. Hard guardians unlock the next Hard zone separately.',
+      'Use NORMAL / HARD / HELL at the Village Gate. Hard guardians unlock the next Hard zone. Each Hell zone requires its own Hard clear and the previous Hell clear.',
       'Hard enemies have more HP, stronger attacks, faster ATB and more elites. Battle coins and EXP are +50%; rare and epic gear drops improve.',
+      'Hell adds 50% HP, 30% attack and 15% ATB speed over Hard, one extra obstacle per enemy turn, more elites, double Normal battle coins/XP and exclusive Legendary gear from elites and bosses.',
       'Your saved expedition belongs to its selected mode. Starting a new map replaces the saved trip. New hidden class: Coming soon.',
       'Normal adventures and both PvP modes are unchanged.'
     ]
@@ -110,7 +111,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🌲 The Wilds',
     lines: [
       'Tap to walk. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) within range to strike first. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
-      'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss and Hard enemies always require battle.',
+      'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss, Hard and Hell enemies always require battle.',
       'First Strike: one free ATK-based hit and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',
       'New trips lead through Whiteout Pass, Glacier Cavern and Frost Rift to the Ice Citadel. Look for crossings in the rift. Blizzards do not damage you.',

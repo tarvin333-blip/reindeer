@@ -1672,15 +1672,16 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
           <canvas id="dgBoss_${boss.id}" class="px gate-boss" width="36" height="36" aria-label="${open ? boss.boss : 'Locked boss'}" data-locked="${!open}"></canvas>
         </div>
         <div style="flex:1; min-width:0;">
-          <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : mode === 'hard' ? '#a45735' : 'var(--berry-d)'};">ZONE ${z} • ${mode.toUpperCase()}${cleared ? ' • CLEARED' : ''}</div>
+          <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : mode === 'hell' ? '#a12d49' : mode === 'hard' ? '#a45735' : 'var(--berry-d)'};">ZONE ${z} • ${mode.toUpperCase()}${cleared ? ' • CLEARED' : ''}</div>
           <div style="font-size:15px; font-weight:700;">${BIOMES[z].name}</div>
-          <div style="font-size:12px; color:var(--ink-muted);">${open ? `${boss.boss} · HP ${boss.hp}` : `Beat ${mode.toUpperCase()} Zone ${z - 1} first`}</div>
+          <div style="font-size:12px; color:var(--ink-muted);">${open ? `${boss.boss} · HP ${boss.hp}` : `Beat ${mode === 'hell' && !save.hardCleared?.[z] ? 'HARD Zone ' + z : mode.toUpperCase() + ' Zone ' + (z - 1)} first`}</div>
         </div>
       </div>
       <div class="gate-zone-actions">
         ${save.hardUnlocked ? `<div class="gate-mode-switch" aria-label="Zone ${z} difficulty">
           <button class="px-btn ${mode === 'normal' ? 'btn-sage' : ''}" data-gate-zone="${z}" data-gate-mode="normal" aria-pressed="${mode === 'normal'}">NORMAL</button>
           <button class="px-btn ${mode === 'hard' ? 'btn-berry' : ''}" data-gate-zone="${z}" data-gate-mode="hard" aria-pressed="${mode === 'hard'}">HARD</button>
+          <button class="px-btn ${mode === 'hell' ? 'btn-berry' : ''}" data-gate-zone="${z}" data-gate-mode="hell" aria-pressed="${mode === 'hell'}">HELL</button>
         </div>` : ''}
         ${open ? `<button class="px-btn ${resume ? 'btn-gold' : 'btn-sage'}" onclick="closeFacilityDrawer(); startExploration(${resume ? 'false' : 'true'}, ${z}, '${mode}')">${resume ? 'CONTINUE' : 'EXPLORE'}</button>
         ${resume ? `<button class="px-btn" onclick="closeFacilityDrawer(); startExploration(true, ${z}, '${mode}')">NEW MAP</button>` : ''}` : '<button class="px-btn" disabled>LOCKED</button>'}
@@ -1690,7 +1691,7 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
   container.innerHTML = `
     <div class="gate-map-heading">
       <b>WORLD MAP</b> ${bonusPct > 0 ? `· Gate bonus +${bonusPct}%` : ''}
-      <div>${save.hardUnlocked ? 'Hard: stronger enemies, +50% coins & EXP. Starting a new trip replaces the saved map.' : 'Beat each guardian to open the next zone. Finish the story to unlock Hard.'}</div>
+      <div>${save.hardUnlocked ? 'Hard +50%, Hell +100% coins & EXP. Hell needs the zone’s Hard clear and previous Hell clear. A new trip replaces the saved map.' : 'Beat each guardian to open the next zone. Finish the story to unlock Hard.'}</div>
     </div>
     <div class="fit-scroll gate-zone-list">${cards}</div>
   `;
