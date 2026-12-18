@@ -42,6 +42,7 @@ import {
 } from '../data/units';
 import { startPvpBattle } from '../battle/battleController';
 import { campState, getCampVisitorById, registerCampCallbacks, walkToFacility } from '../camp/campScene';
+import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { drawBoss24, getUnitSprite16 } from '../graphics/bossAndUnitRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
@@ -1668,7 +1669,7 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
     return `<div class="list-card gate-zone-card">
       <div class="gate-zone-row">
         <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
-          <canvas id="dgBoss_${boss.id}" class="px sp-24-2x" width="24" height="24"></canvas>
+          <canvas id="dgBoss_${boss.id}" class="px gate-boss" width="36" height="36" aria-label="${open ? boss.boss : 'Locked boss'}" data-locked="${!open}"></canvas>
         </div>
         <div style="flex:1; min-width:0;">
           <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : mode === 'hard' ? '#a45735' : 'var(--berry-d)'};">ZONE ${z} • ${mode.toUpperCase()}${cleared ? ' • CLEARED' : ''}</div>
@@ -1708,10 +1709,38 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
       if (next) next.scrollTop = scroll;
     };
   });
-  [1, 2, 3, 4, 5].forEach(z => {
+  const idle: (() => void)[] = [];
+  for (const z of [1, 2, 3, 4, 5]) {
     const boss = zoneBossStage(z);
-    drawBoss24(document.getElementById('dgBoss_' + boss.id) as HTMLCanvasElement | null, boss, 0, false);
-  });
+    const cv = container.querySelector<HTMLCanvasElement>('#dgBoss_' + boss.id);
+    if (!cv) continue;
+    const locked = cv.dataset.locked === 'true';
+    if (isChibi(boss)) {
+      const kind = boss.type;
+      drawChibi(cv, kind, 0, false, 'idle');
+      if (!locked) idle.push(() => drawChibi(cv, kind, 0, false));
+    } else {
+      cv.width = cv.height = 24;
+      drawBoss24(cv, boss, 0, false);
+    }
+    if (locked) {
+      const ctx = cv.getContext('2d')!;
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.restore();
+      delete cv.dataset.bossKey;
+    }
+  }
+  // Rebuilding the drawer on a mode switch detaches the old list.
+  const list = container.querySelector('.gate-zone-list');
+  function tickPreviews(): void {
+    if (!list?.isConnected || uiFlags.activeDrawer !== 'gate' || !idle.length) return;
+    idle.forEach(paint => paint());
+    window.setTimeout(tickPreviews, 90);
+  }
+  tickPreviews();
 }
 
 export function setInvFilter(f: 'all' | EquipSlot): void {

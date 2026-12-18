@@ -1,3 +1,4 @@
+import { drawChibi, isChibi } from './chibiBoss';
 import { SFX } from '../audio/sfx';
 import type { StageDef } from '../data/itemsAndStages';
 import { isAdultMode, save } from '../state/saveStore';
@@ -461,7 +462,9 @@ export async function playCutIn({
     const tmp = document.createElement('canvas');
     tmp.width = 24;
     tmp.height = 24;
-    if (who === 'boss') drawBoss24(tmp, stageObj, abStage, false);
+    if (who === 'boss' && !isPvpBoss && stageObj && isChibi(stageObj)) {
+      drawChibi(tmp, stageObj.type, abStage, false, isSkill ? 'attack' : 'idle');
+    } else if (who === 'boss') drawBoss24(tmp, stageObj, abStage, false);
     else drawHero24(tmp, { abStage, swing: isSkill });
     const boxX = who === 'boss' ? 102 : 4;
     cx.fillStyle = '#43394f';

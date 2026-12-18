@@ -1,3 +1,4 @@
+import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { siteLots, drawSite } from './siteArt';
 import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
 import { paintArena, paintChest, livingGround, livingActors, type LivingState } from './livingWilds';
@@ -1322,9 +1323,11 @@ function bossSprite(zone: number): HTMLCanvasElement {
     c = document.createElement('canvas');
     c.width = 24;
     c.height = 24;
-    drawBoss24(c, zoneBossStage(zone), 0, false);
     bossCache.set(zone, c);
   }
+  const stage = zoneBossStage(zone);
+  if (isChibi(stage)) drawChibi(c, stage.type, 0, false);
+  else if (!c.dataset.bossKey) drawBoss24(c, stage, 0, false);
   return c;
 }
 

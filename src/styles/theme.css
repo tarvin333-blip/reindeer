@@ -4046,6 +4046,7 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .gate-map-heading b { color: var(--ink); }
 .gate-zone-list { display: flex; flex-direction: column; gap: 4px; }
 .gate-zone-card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 5px; }
+.gate-boss { display: block; width: 72px; height: 72px; }
 .gate-zone-row, .gate-zone-actions { display: flex; align-items: center; gap: 4px; }
 .gate-zone-actions { flex-wrap: wrap; justify-content: flex-end; }
 .gate-mode-switch { display: flex; gap: 2px; margin-right: auto; }
