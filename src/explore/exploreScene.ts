@@ -1,3 +1,4 @@
+import { meadowBase, meadowGate, meadowHut, meadowProps, meadowSteps } from './meadow';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest } from '../state/questState';
 /**
@@ -174,7 +175,9 @@ function tryGenerate(seed: number, zone: number, force = false, difficulty: Diff
   // boss room (far north) + a winding 3-wide trail from the gate so it is always reachable
   const bx = MW >> 1;
   const by = 9;
+  const trail = new Uint8Array(kind.length);
   const carve = (x: number, y: number, r: number): void => {
+    trail[tileIdx(x, y)] = 1;
     for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) {
       if (xx > 1 && yy > 1 && xx < MW - 2 && yy < MH - 2) kind[tileIdx(xx, yy)] = 0;
     }
@@ -344,7 +347,7 @@ function tryGenerate(seed: number, zone: number, force = false, difficulty: Diff
     const extra = pick(Math.floor(maxD * 0.35), maxD, 35);
     if (extra) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], extra.x, extra.y, true));
   }
-  renderBase(st, rnd);
+  renderBase(st, rnd, trail);
   return st;
 }
 
@@ -352,14 +355,15 @@ function newMonster(st: ExploreState, type: MinionType, x: number, y: number, el
   return { id: st.nextMonsterId++, type, x, y, hx: x, hy: y, tx: x, ty: y, wanderT: Math.random() * 2, elite, dead: false, chasing: false, face: -1 };
 }
 
-function renderBase(st: ExploreState, rnd: () => number): void {
+function renderBase(st: ExploreState, rnd: () => number, trail: Uint8Array): void {
   const bm = BIOMES[st.zone] || BIOMES[1];
   const cv = st.base;
   cv.width = WW;
   cv.height = WH;
   const c = cv.getContext('2d')!;
   c.imageSmoothingEnabled = false;
-  for (let ty = 0; ty < MH; ty++) {
+  if (st.zone === 1) meadowBase(c, st.kind, trail, st.seed);
+  else for (let ty = 0; ty < MH; ty++) {
     for (let tx = 0; tx < MW; tx++) {
       c.fillStyle = bm.ground[(tx + ty) & 1];
       c.fillRect(tx * T, ty * T, T, T);
@@ -380,12 +384,16 @@ function renderBase(st: ExploreState, rnd: () => number): void {
     c.fillStyle = 'rgba(214,82,94,0.28)';
     c.fillRect(bx * T - 20, by * T + 4, 56, 4);
   }
-  for (const lm of st.landmarks) drawLandmarkGround(c, lm, bm);
+  for (const lm of st.landmarks) {
+    if (st.zone === 1 && lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
+    else drawLandmarkGround(c, lm, bm);
+  }
   // gate pad
   const gx = (MW >> 1) * T;
   const gy = (MH - 5) * T;
   c.fillStyle = 'rgba(61,51,71,0.14)';
   c.fillRect(gx - 16, gy - 8, 48, 32);
+  if (st.zone === 1) return;
   for (let ty = 0; ty < MH; ty++) {
     for (let tx = 0; tx < MW; tx++) {
       const k = st.kind[tileIdx(tx, ty)];
@@ -1121,10 +1129,16 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
 
   const q: { y: number; draw: () => void }[] = [];
+  if (st.zone === 1) meadowProps(c, st, q, camX, camY, VW, VH, MW, tSec);
   // gate arch
   q.push({ y: st.gate.y - 40, draw: () => {
     const x = Math.round(st.gate.x - camX);
     const y = Math.round(st.gate.y - camY);
+    if (st.zone === 1) {
+      meadowGate(c, x, y, tSec);
+      drawText(c, 'VILLAGE', x, y - 32, '#fffaf0');
+      return;
+    }
     c.fillStyle = '#6a4a38'; c.fillRect(x - 18, y - 18, 5, 26); c.fillRect(x + 13, y - 18, 5, 26);
     c.fillStyle = '#8a6448'; c.fillRect(x - 20, y - 22, 40, 6);
     c.fillStyle = '#f4f9fc'; c.fillRect(x - 20, y - 24, 40, 2);
@@ -1147,7 +1161,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   for (const lm of st.landmarks) {
     drawLandmarkFx(c, lm, camX, camY, tSec);
     const ty = landmarkTallY(lm);
-    if (ty !== null) q.push({ y: ty, draw: () => drawLandmarkTall(c, lm, camX, camY, tSec, BIOMES[st.zone] || BIOMES[1]) });
+    if (ty !== null && st.zone === 1 && lm.kind === 'hut') {
+      q.push({ y: ty, draw: () => meadowHut(c, lm.tx * T + 8 - camX, lm.ty * T - camY, tSec) });
+    } else if (ty !== null) q.push({ y: ty, draw: () => drawLandmarkTall(c, lm, camX, camY, tSec, BIOMES[st.zone] || BIOMES[1]) });
   }
   for (const ch of st.chests) {
     q.push({ y: ch.y, draw: () => {
