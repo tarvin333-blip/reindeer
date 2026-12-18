@@ -14,6 +14,7 @@ export interface GuidedStep {
   activeSide?: 'left' | 'right' | 'both';
   leftFlip?: boolean;
   rightFlip?: boolean;
+  finishLabel?: string;
 }
 
 const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
@@ -168,7 +169,7 @@ function renderGuidedModal(): void {
   body.innerHTML = st.body;
   if (okBtn) {
     const isLast = activeIdx === activeSteps.length - 1;
-    okBtn.textContent = isLast ? (activeKey === 'story' ? 'LET\'S GO! ⚔️' : 'OK (GOT IT!)') : 'NEXT →';
+    okBtn.textContent = isLast ? (st.finishLabel || (activeKey === 'story' ? 'LET\'S GO! ⚔️' : 'OK (GOT IT!)')) : 'NEXT →';
   }
   if (st.targetId) {
     document.getElementById(st.targetId)?.classList.add('tut-highlight');

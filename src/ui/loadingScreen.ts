@@ -4,6 +4,8 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Defeat Krampus in Normal and finish or skip the epilogue to unlock Hard at the Village Gate.',
+  'Hard zones have faster enemy ATB and more elites. Clear their guardians in order for +50% coins and EXP; Normal and PvP stay unchanged.',
   'Tap ⚙️ (village top bar or title screen) for sound, 18+ mode, cloud save and a short MANUAL of every system.',
   'LIVE DUEL: in the PvP Arena, CREATE ROOM and send the 4-letter code to a friend. You both play your own board and every hit lands on the other for real!',
   'In Cabin > DECK each unit tile shows its block colour in battle. Units marked ⚔ share your class STRIKE colour.',

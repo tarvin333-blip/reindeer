@@ -1,3 +1,5 @@
+import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
+import { getEndingStory } from '../data/storyData';
 import { acceptQuest, bumpQuest, claimQuest, npcQuestState, questRewardLines } from '../state/questState';
 import { SFX } from '../audio/sfx';
 import {
@@ -47,7 +49,7 @@ import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
-import { expeditionZone, hasExpedition, isZoneCleared, isZoneUnlocked, zoneBossStage } from '../explore/exploreScene';
+import { expeditionDifficulty, expeditionZone, hasExpedition, isZoneCleared, isZoneUnlocked, zoneBossStage } from '../explore/exploreScene';
 import { CLASS_QUOTES, segBar } from './charCreateScreen';
 import { getCutInAssetPath, HERO_POSE_SETS, heroPosePath } from '../graphics/assetLoader';
 import { isAdultMode } from '../state/saveStore';
@@ -905,6 +907,26 @@ export function initCampDrawerBridge(): void {
   );
 }
 
+let endingPlaying = false;
+function showPendingEnding(): boolean {
+  if (!save.hasSave || !save.clearedCampaign || save.endingSeen) return false;
+  if (endingPlaying) return true;
+  endingPlaying = true;
+  const hero = save;
+  playStorySequence('campaign_ending_v123',
+    getEndingStory(hero.name, Object.values(hero.stars).reduce((a, b) => a + b, 0), hero.level, hero.questStats?.wins || 0, hero.classId),
+    () => {
+      endingPlaying = false;
+      if (save !== hero) return; // roster changed rather than completing this hero's story
+      save.endingSeen = true;
+      save.hardUnlocked = true;
+      persistSave();
+      renderLobby();
+      showToast('HARD MODE UNLOCKED — Visit the Village Gate!');
+    });
+  return true;
+}
+
 export function renderLobby(): void {
   const cls = CLASSES[save.classId];
 
@@ -942,7 +964,7 @@ export function renderLobby(): void {
   const fid = uiFlags.activeDrawer;
   if (!fid) {
     drawer.classList.remove('open');
-    startGuidedTutorial('camp', false);
+    if (!showPendingEnding()) startGuidedTutorial('camp', false);
     requestAnimationFrame(() => syncCampQuestSpotlight());
     return;
   }
@@ -1053,7 +1075,7 @@ export function renderLobby(): void {
     drawerHeaderBar.innerHTML = upgradeBarHtml;
   }
 
-  drawerBody.classList.toggle('fit-body', fid === 'shop' || fid === 'forge' || fid === 'tavern' || fid === 'cabin');
+  drawerBody.classList.toggle('fit-body', fid === 'shop' || fid === 'forge' || fid === 'tavern' || fid === 'cabin' || fid === 'gate');
   if (fid === 'cabin') {
     renderCabinContent(drawerBody);
   } else if (fid === 'forge') {
@@ -1638,31 +1660,55 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
   const bonusPct = gateLv >= 3 ? 30 : gateLv === 2 ? 15 : 0;
   const names = ['COOKIE MEADOW', 'FROST FIELD', 'TOY WORKSHOP WOODS', 'CRYSTAL HOLLOW', 'ASHEN PEAK'];
   const cards = [1, 2, 3, 4, 5].map(z => {
-    const boss = zoneBossStage(z);
-    const open = isZoneUnlocked(z);
-    const cleared = isZoneCleared(z);
-    const resume = hasExpedition() && expeditionZone() === z;
-    return `<div class="list-card" style="${open ? '' : 'opacity:0.55;'}">
-      <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
-        <canvas id="dgBoss_${boss.id}" class="px sp-24-2x" width="24" height="24"></canvas>
+    const mode = save.hardUnlocked ? normalizeDifficulty(save.zoneDifficulty?.[z]) : 'normal';
+    const base = zoneBossStage(z);
+    const boss = stageForDifficulty(base, mode);
+    const open = isZoneUnlocked(z, mode);
+    const cleared = isZoneCleared(z, mode);
+    const resume = hasExpedition() && expeditionZone() === z && expeditionDifficulty() === mode;
+    return `<div class="list-card gate-zone-card">
+      <div class="gate-zone-row">
+        <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
+          <canvas id="dgBoss_${boss.id}" class="px sp-24-2x" width="24" height="24"></canvas>
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : mode === 'hard' ? '#a45735' : 'var(--berry-d)'};">ZONE ${z} • ${mode.toUpperCase()}${cleared ? ' • CLEARED' : ''}</div>
+          <div style="font-size:15px; font-weight:700;">${names[z - 1]}</div>
+          <div style="font-size:12px; color:var(--ink-muted);">${open ? `${boss.boss} · HP ${boss.hp}` : `Beat ${mode.toUpperCase()} Zone ${z - 1} first`}</div>
+        </div>
       </div>
-      <div style="flex:1; min-width:0;">
-        <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : 'var(--berry-d)'};">ZONE ${z}${cleared ? ' • CLEARED ✔' : ''}</div>
-        <div style="font-size:15.5px; font-weight:700;">${names[z - 1]}</div>
-        <div style="font-size:13px; color:var(--ink-muted);">${open ? `Boss: 👑 ${boss.boss} (HP ${boss.hp})` : `🔒 Beat the Zone ${z - 1} boss to open`}</div>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:4px;">
-        ${open ? `<button class="px-btn ${resume ? 'btn-gold' : 'btn-sage'}" style="font-size:13px; padding:5px 8px;" onclick="closeFacilityDrawer(); startExploration(${resume ? 'false' : 'true'}, ${z})">${resume ? 'CONTINUE' : 'EXPLORE'}</button>
-        ${resume ? `<button class="px-btn" style="font-size:12px; padding:3px 6px;" onclick="closeFacilityDrawer(); startExploration(true, ${z})">NEW MAP</button>` : ''}` : '<button class="px-btn" disabled>🔒</button>'}
+      <div class="gate-zone-actions">
+        ${save.hardUnlocked ? `<div class="gate-mode-switch" aria-label="Zone ${z} difficulty">
+          <button class="px-btn ${mode === 'normal' ? 'btn-sage' : ''}" data-gate-zone="${z}" data-gate-mode="normal" aria-pressed="${mode === 'normal'}">NORMAL</button>
+          <button class="px-btn ${mode === 'hard' ? 'btn-berry' : ''}" data-gate-zone="${z}" data-gate-mode="hard" aria-pressed="${mode === 'hard'}">HARD</button>
+        </div>` : ''}
+        ${open ? `<button class="px-btn ${resume ? 'btn-gold' : 'btn-sage'}" onclick="closeFacilityDrawer(); startExploration(${resume ? 'false' : 'true'}, ${z}, '${mode}')">${resume ? 'CONTINUE' : 'EXPLORE'}</button>
+        ${resume ? `<button class="px-btn" onclick="closeFacilityDrawer(); startExploration(true, ${z}, '${mode}')">NEW MAP</button>` : ''}` : '<button class="px-btn" disabled>LOCKED</button>'}
       </div>
     </div>`;
   }).join('');
   container.innerHTML = `
-    <div style="font-size:14px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">
-      🗺️ WORLD MAP — each zone has its own monsters and a guardian boss hiding in a far-away room. Find it to open the next zone!${bonusPct > 0 ? ` (reward bonus +${bonusPct}%)` : ''}
+    <div class="gate-map-heading">
+      <b>WORLD MAP</b> ${bonusPct > 0 ? `· Gate bonus +${bonusPct}%` : ''}
+      <div>${save.hardUnlocked ? 'Hard: stronger enemies, +50% coins & EXP. Starting a new trip replaces the saved map.' : 'Beat each guardian to open the next zone. Finish the story to unlock Hard.'}</div>
     </div>
-    <div style="display:flex; flex-direction:column; gap:6px;">${cards}</div>
+    <div class="fit-scroll gate-zone-list">${cards}</div>
   `;
+  container.querySelectorAll<HTMLButtonElement>('[data-gate-mode]').forEach(button => {
+    button.onclick = () => {
+      const z = Number(button.dataset.gateZone);
+      const mode: Difficulty = normalizeDifficulty(button.dataset.gateMode);
+      if (!save.hardUnlocked || z < 1 || z > 5) return;
+      if (!save.zoneDifficulty) save.zoneDifficulty = {};
+      save.zoneDifficulty[z] = mode;
+      persistSave();
+      SFX.click();
+      const scroll = container.querySelector('.gate-zone-list')?.scrollTop || 0;
+      renderGateContent(container, gateLv);
+      const next = container.querySelector('.gate-zone-list');
+      if (next) next.scrollTop = scroll;
+    };
+  });
   [1, 2, 3, 4, 5].forEach(z => {
     const boss = zoneBossStage(z);
     drawBoss24(document.getElementById('dgBoss_' + boss.id) as HTMLCanvasElement | null, boss, 0, false);

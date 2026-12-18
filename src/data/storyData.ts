@@ -414,32 +414,28 @@ export function getEndingStory(
   classId: ClassId = 'striker'
 ): GuidedStep[] {
   const heroArt = heroStandArt(classId);
+  const elder = './assets/npcs/cabin.png';
+  const smith = './assets/npcs/forge.png';
+  const krampus = './assets/bosses/boss_5_stand.png';
+  const scene = (speaker: string, title: string, body: string, rightArt: string, activeSide: 'left' | 'right' = 'right'): GuidedStep => ({
+    speaker, title, body, pointer: 'Epilogue — The Christmas Star', leftArt: heroArt, rightArt, activeSide
+  });
   return [
+    scene('Demon Lord Krampus', 'The silence after the storm', 'The Star of Warmth... you have broken my curse.', krampus),
+    scene(heroName, 'A promise kept', 'The snowlands will see the morning again. This battle is over.', krampus, 'left'),
+    scene('Demon Lord Krampus', 'The last guardian', 'I yield. But remember: winter always returns.', krampus),
+    scene('Reindeer Elder', 'Home at last', 'Welcome home, brave hero. Bells ring across all five realms tonight.', elder),
+    scene(heroName, 'The village stands', 'We could never have done it alone. Every reindeer fought for this day.', elder, 'left'),
+    scene('Village Smith', 'A well-earned rest', 'The forge is warm, the cocoa is ready, and your weapons have earned their rest!', smith),
+    scene('Reindeer Elder', 'A new winter', 'The Star has revealed a second path through every realm. The guardians there will be far stronger.', elder),
+    scene(heroName, 'The next journey', 'Then I will return when I am ready. There is still so much worth protecting.', elder, 'left'),
+    scene('Reindeer Elder', 'A new challenge awaits', 'Choose HARD at the Village Gate. Defeat its guardians in order and earn greater rewards. A mysterious ally may one day join us.', elder),
     {
-      speaker: '😈 Demon Lord Krampus',
-      pointer: '✨ Epilogue (1/3)',
-      title: 'The winter storm has faded!',
-      body: `<i>"Ugh... the bonds of the reindeer tribe are this strong...? This Christmas Eve, I yield to you, ${heroName}..."</i>`,
-      leftArt: heroArt,
-      rightArt: './assets/bosses/boss_5_stand.png',
-      activeSide: 'right'
-    },
-    {
-      speaker: '🦌 Reindeer Elder & Villagers',
-      pointer: '🎄 A Warm Ending (2/3)',
-      title: 'The Christmas Star shines once more!',
-      body: `With Krampus defeated, the dark blizzard fades away. Pastel auroras light up the sky above Reindeer Village once more, and the sound of bells and the smell of warm cocoa fill all 5 realms!`,
-      leftArt: heroArt,
-      rightArt: './assets/npcs/cabin.png',
-      activeSide: 'both'
-    },
-    {
-      speaker: '🏆 XMAS MERGE RPG — THE END',
-      pointer: '🌟 Hall of Fame (3/3)',
-      title: `Congratulations, brave ${heroName}!`,
-      body: `<b>• Hero level:</b> LV.${level}<br><b>• Total stars:</b> ${totalStars} / 45 ★<br><b>• Total wins:</b> ${wins}<br><br>Thanks for playing! You can always return to camp to collect all 45 stars, upgrade your units, and keep dueling online in PvP ❤️`,
-      leftArt: heroArt,
-      activeSide: 'left'
+      speaker: 'REINDEER',
+      pointer: 'Epilogue complete',
+      title: 'THE END?',
+      body: '<b>HARD MODE UNLOCKED</b><br>Return to the Village Gate to begin a new journey.<br>New hidden class: Coming soon.',
+      leftArt: heroArt, activeSide: 'left', finishLabel: 'RETURN TO VILLAGE'
     }
   ];
 }

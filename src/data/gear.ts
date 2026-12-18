@@ -1,3 +1,4 @@
+import type { Difficulty } from './difficulty';
 // Gear enhancement (+0..+10) and gear drops from Wilds monsters.
 import { ITEMS, MAX_PLUS, RARITY_ORDER, itemRarity, plusMult, type ItemDef, type Rarity } from './itemsAndStages';
 import { save } from '../state/saveStore';
@@ -90,8 +91,9 @@ export interface GearDrop { id: string; dup: boolean; stones: number }
  * elites and bosses drop more often, deeper zones raise the odds of epic /
  * legendary. Legendary gear only drops from elites or bosses in zone 3+.
  */
-export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monsterLv: number): GearDrop | null {
-  const chance = boss ? 0.35 : elite ? 0.15 : 0.04 + Math.min(0.03, monsterLv * 0.0015);
+export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monsterLv: number, mode: Difficulty = 'normal'): GearDrop | null {
+  const normalChance = boss ? 0.35 : elite ? 0.15 : 0.04 + Math.min(0.03, monsterLv * 0.0015);
+  const chance = mode === 'hard' ? (boss ? 0.42 : elite ? 0.19 : 0.09) : normalChance;
   if (Math.random() >= chance) return null;
   const z = Math.max(1, zone);
   const w: Record<Rarity, number> = {
@@ -104,6 +106,16 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
   for (const it of Object.values(ITEMS)) {
     const r = it.rarity || 'common';
     if (r === 'common' ? !it.cost : (it.dropZone || 99) <= z) pools[r].push(it);
+  }
+  if (mode === 'hard') {
+    // Boost rare and epic, but retain Normal's absolute legendary odds per encounter.
+    const total = (Object.keys(w) as Rarity[]).reduce((sum, r) => sum + (pools[r].length ? w[r] : 0), 0);
+    const legendaryP = total > 0 && pools.legendary.length ? (normalChance / chance) * w.legendary / total : 0;
+    w.common *= 0.8;
+    w.rare *= 1.2;
+    w.epic *= 1.35;
+    const other = (['common', 'rare', 'epic'] as Rarity[]).reduce((sum, r) => sum + (pools[r].length ? w[r] : 0), 0);
+    w.legendary = legendaryP > 0 ? other * legendaryP / (1 - legendaryP) : 0;
   }
   const tiers = (Object.keys(w) as Rarity[]).filter(r => pools[r].length && w[r] > 0);
   let roll = Math.random() * tiers.reduce((a, r) => a + w[r], 0);

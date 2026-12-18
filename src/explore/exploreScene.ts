@@ -1,3 +1,4 @@
+import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest } from '../state/questState';
 /**
  * Free-roam "Wilds" exploration (Final-Fantasy style visible monsters, roguelike procedural maps).
@@ -63,6 +64,7 @@ interface Warp { idx: number; x: number; y: number; armed: boolean }
 interface ExploreState {
   seed: number;
   zone: number;
+  difficulty: Difficulty;
   kind: Uint8Array; // 0 free, 1 tree, 2 pond, 3 landmark structure
   dist: Int16Array;
   base: HTMLCanvasElement;
@@ -110,8 +112,13 @@ function mulberry32(a: number): () => number {
 export function zoneBossStage(zone: number): StageDef {
   return STAGES.find(s => s.isBoss && s.zone === zone) || STAGES[STAGES.length - 1];
 }
-export function isZoneCleared(zone: number): boolean { return (save.stars[zoneBossStage(zone).id] || 0) > 0; }
-export function isZoneUnlocked(zone: number): boolean { return zone <= 1 || isZoneCleared(zone - 1); }
+export function isZoneCleared(zone: number, mode: Difficulty = 'normal'): boolean {
+  return mode === 'hard' ? save.hardCleared?.[zone] === true : (save.stars[zoneBossStage(zone).id] || 0) > 0;
+}
+export function isZoneUnlocked(zone: number, mode: Difficulty = 'normal'): boolean {
+  if (zone < 1 || zone > ZONE_COUNT || (mode === 'hard' && !save.hardUnlocked)) return false;
+  return zone === 1 || isZoneCleared(zone - 1, mode);
+}
 export function getExplorationZone(): number {
   let best = 1;
   for (let z = 1; z <= 5; z++) if (isZoneUnlocked(z)) best = z;
@@ -136,15 +143,15 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty);
     if (st) return st;
   }
-  return tryGenerate(seed, zone, true)!;
+  return tryGenerate(seed, zone, true, difficulty)!;
 }
 
-function tryGenerate(seed: number, zone: number, force = false): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force = false, difficulty: Difficulty = 'normal'): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -285,7 +292,7 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
   };
 
   const st: ExploreState = {
-    seed, zone, kind, dist,
+    seed, zone, difficulty, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
@@ -332,6 +339,10 @@ function tryGenerate(seed: number, zone: number, force = false): ExploreState | 
   for (let i = 0; i < 30; i++) {
     const p = pick(12, maxD, 40);
     if (p) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], p.x, p.y, false));
+  }
+  if (difficulty === 'hard') {
+    const extra = pick(Math.floor(maxD * 0.35), maxD, 35);
+    if (extra) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], extra.x, extra.y, true));
   }
   renderBase(st, rnd);
   return st;
@@ -474,7 +485,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { seed: ex.seed, zone: ex.zone, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
+  save.expedition = { seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -510,13 +521,15 @@ function closeModal(): void {
 }
 
 // ───────────────────────── entry / exit ─────────────────────────
-export function startExploration(fresh: boolean, zoneArg?: number): void {
+export function startExploration(fresh: boolean, zoneArg?: number, requested?: Difficulty): void {
   SFX.click();
-  let zone = zoneArg || getExplorationZone();
-  if (!isZoneUnlocked(zone)) zone = getExplorationZone();
   const exp = save.expedition;
-  if (!fresh && exp) {
-    ex = generate(exp.seed, exp.zone);
+  const mode = normalizeDifficulty(requested ?? (!fresh ? exp?.difficulty : 'normal'));
+  const zone = zoneArg || (!fresh && exp?.zone) || getExplorationZone();
+  if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
+  const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
+  if (!fresh && matching && exp) {
+    ex = generate(exp.seed, exp.zone, mode);
     for (const ch of ex.chests) ch.opened = exp.used.includes(ch.id);
     for (const ev of ex.events) ev.done = exp.used.includes(ev.id);
     for (const lm of ex.landmarks) lm.done = exp.used.includes(lm.id);
@@ -530,8 +543,8 @@ export function startExploration(fresh: boolean, zoneArg?: number): void {
     showToast(exp.warp >= 0 ? 'Resumed at your last warp point' : 'Expedition resumed');
   } else {
     const seed = Math.floor(Math.random() * 1e9);
-    ex = generate(seed, zone);
-    save.expedition = { seed: ex.seed, zone, warp: -1, used: [] };
+    ex = generate(seed, zone, mode);
+    save.expedition = { seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   ex.grace = 2;
@@ -563,6 +576,7 @@ export function setExplorePaused(p: boolean): void {
 }
 export function hasExpedition(): boolean { return !!save.expedition; }
 export function expeditionZone(): number { return save.expedition?.zone || getExplorationZone(); }
+export function expeditionDifficulty(): Difficulty { return normalizeDifficulty(save.expedition?.difficulty); }
 
 export function exploreGoHome(): void {
   closeModal();
@@ -591,9 +605,9 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
         addLoot('star_frag', 2);
         const nz = ex.zone + 1;
         persistExpedition();
-        window.setTimeout(() => showModal('🏆 ZONE CLEARED!', nz <= ZONE_COUNT
+        if (!home) window.setTimeout(() => showModal('🏆 ZONE CLEARED!', nz <= ZONE_COUNT
           ? `The guardian falls! <b>${(BIOMES[nz] || BIOMES[1]).name}</b> is now open — pick it on the <b>World Map</b> at the Village Gate.`
-          : 'The last guardian falls! The whole winter is yours, hero.', [{ label: 'AWESOME!', cls: 'btn-gold' }]), 350);
+          : ex?.difficulty === 'hard' ? 'All Hard guardians have fallen. The next challenge is coming soon!' : 'The last guardian falls! The whole winter is yours, hero.', [{ label: 'AWESOME!', cls: 'btn-gold' }]), 350);
       } else persistExpedition();
     } else {
       // fled: shove the monster away and give a grace period
@@ -618,7 +632,7 @@ function engage(m: Monster): void {
   ex.path = [];
   SFX.click();
   const stage = makeEncounterStage(ex.zone, m.elite);
-  startEncounterBattle(stage, m.elite, onEncounterReturn(m));
+  startEncounterBattle(stage, m.elite, onEncounterReturn(m), ex.difficulty);
 }
 
 // ───────────────────────── rewards / events ─────────────────────────
@@ -907,7 +921,7 @@ function updateHud(): void {
   set('exHp', `${hp}/${mx}`);
   set('exCoins', String(save.coins));
   set('exLoot', String(lootCount()));
-  set('exZone', (BIOMES[ex?.zone || 1] || BIOMES[1]).name);
+  set('exZone', (ex?.difficulty === 'hard' ? '[HARD] ' : '') + (BIOMES[ex?.zone || 1] || BIOMES[1]).name);
   const bar = document.getElementById('exHpFill');
   if (bar) bar.style.width = `${Math.max(0, Math.min(100, (hp / mx) * 100))}%`;
 }
@@ -928,9 +942,9 @@ function reveal(st: ExploreState): void {
 
 function bossModal(m: Monster): void {
   if (!ex) return;
-  const bs = zoneBossStage(ex.zone);
+  const bs = stageForDifficulty(zoneBossStage(ex.zone), ex.difficulty);
   void m;
-  showModal(`💀 ZONE BOSS: ${bs.boss}`, `The guardian of <b>${(BIOMES[ex.zone] || BIOMES[1]).name}</b> blocks the way.<br>HP ${bs.hp} • ATK ${bs.atk}<br>Beat it to unlock the next zone. HP carries over — heal at a warp stone first if you are hurt!`, [
+  showModal(`💀 ${ex.difficulty === 'hard' ? 'HARD ' : ''}ZONE BOSS: ${bs.boss}`, `The guardian of <b>${(BIOMES[ex.zone] || BIOMES[1]).name}</b> blocks the way.<br>HP ${bs.hp} • ATK ${bs.atk}<br>Beat it to unlock the next zone. HP carries over — heal at a warp stone first if you are hurt!`, [
     { label: '⚔️ FIGHT THE BOSS', cls: 'btn-berry', fn: () => engageBoss() },
     { label: 'NOT YET' }
   ]);
@@ -943,7 +957,7 @@ function engageBoss(): void {
   ex.paused = true;
   ex.walking = false;
   ex.path = [];
-  startEncounterBattle(zoneBossStage(ex.zone), true, onEncounterReturn(boss));
+  startEncounterBattle(zoneBossStage(ex.zone), true, onEncounterReturn(boss), ex.difficulty);
 }
 
 function tick(st: ExploreState, dt: number): void {

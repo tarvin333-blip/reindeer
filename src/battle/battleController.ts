@@ -1,3 +1,4 @@
+import { stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest, hasPerk } from '../state/questState';
 import { nextHazardText, resetHazardPlan } from './bossHazards';
 import { initSwapButton, updateSwapFab } from '../ui/swapButton';
@@ -10,7 +11,7 @@ import { FINAL_STAGE_ID, ITEMS, PERKS, RARITY_COLOR, RARITY_ORDER, STAGES, itemR
 import { rollGearDrop, rollStoneDrop } from '../data/gear';
 import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { SKILLS, skillLevel } from '../data/skills';
-import { getEndingStory, getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
+import { getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup, getUnitPower, type UnitColorGroup } from '../data/units';
 import { battleSheetPaths, BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
@@ -108,7 +109,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>!'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Finish the story to unlock Hard Mode.'
   }
 ];
 
@@ -137,7 +138,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'Each enemy has its own board move. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'Each enemy has its own board move. In Hard Mode, enemy ATB fills faster. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
@@ -529,7 +530,7 @@ export function updateBattleHUD(): void {
   const bBossAbPips = document.getElementById('bBossAbPips');
   const bBossIntent = document.getElementById('bBossIntent');
 
-  if (bBossName) setText(bBossName, sObj.boss);
+  if (bBossName) setText(bBossName, encounter.active && encounter.difficulty === 'hard' && !battle.pvpOpponent ? '[HARD] ' + sObj.boss : sObj.boss);
   if (bBossHpTxt) setText(bBossHpTxt, pvpPct
     ? `${pct(battle.bossHp, battle.bossMaxHp)}${battle.bossShield > 0 ? ` (+${pct(battle.bossShield, battle.bossMaxHp)})` : ''}`
     : `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`);
@@ -723,22 +724,26 @@ export function startPvpBattle(opponent: PvpHeroProfile, live = false): void {
 export const encounter = {
   active: false,
   elite: false,
+  difficulty: 'normal' as Difficulty,
   onReturn: null as null | ((won: boolean, home?: boolean) => void)
 };
 
-export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void): void {
+export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void, mode: Difficulty = 'normal'): void {
   battle.pvpOpponent = null;
-  battle.pvpStageObj = stage;
+  const actual = stageForDifficulty(stage, mode);
+  battle.pvpStageObj = actual;
   battle.liveDuel = false;
   encounter.active = true;
   encounter.elite = elite;
+  encounter.difficulty = mode;
   encounter.onReturn = onReturn;
-  preloadAndLaunchBattle(stage);
+  preloadAndLaunchBattle(actual);
 }
 
 function finishEncounter(won: boolean, home = false): void {
   const cb = encounter.onReturn;
   encounter.active = false;
+  encounter.difficulty = 'normal';
   encounter.onReturn = null;
   battle.pvpStageObj = null;
   cb?.(won, home);
@@ -749,14 +754,21 @@ function handleEncounterWin(sObj: StageDef): void {
   SFX.victory();
   playBgm('victory', { crossfade: true });
   save.currentHp = Math.max(1, Math.round(battle.playerHp));
+  const hard = encounter.difficulty === 'hard';
   let coresWon = 0;
   if (sObj.isBoss) {
-    // Boss Cores (ultimate upgrades): 2 on the first clear, 1 on every repeat
-    coresWon = save.stars[sObj.id] ? 1 : 2;
+    // Separate Hard clears; Normal stars and campaign flags remain untouched.
+    if (hard) {
+      if (!save.hardCleared) save.hardCleared = {};
+      coresWon = save.hardCleared[sObj.zone] ? 1 : 2;
+      save.hardCleared[sObj.zone] = true;
+    } else {
+      coresWon = save.stars[sObj.id] ? 1 : 2;
+      const hp = battle.playerHp / battle.playerMaxHp;
+      save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, hp > 0.65 ? 3 : hp > 0.3 ? 2 : 1);
+      if (sObj.id === FINAL_STAGE_ID) save.clearedCampaign = true;
+    }
     save.bossCores = (save.bossCores || 0) + coresWon;
-    const hp = battle.playerHp / battle.playerMaxHp;
-    save.stars[sObj.id] = Math.max(save.stars[sObj.id] || 0, hp > 0.65 ? 3 : hp > 0.3 ? 2 : 1);
-    if (sObj.id === FINAL_STAGE_ID) save.clearedCampaign = true;
   }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
@@ -778,7 +790,7 @@ function handleEncounterWin(sObj: StageDef): void {
     save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;
     drops.push(`🪨 Enhance Stone x${stones}`);
   }
-  const gear = rollGearDrop(sObj.zone, encounter.elite, sObj.isBoss, sObj.id);
+  const gear = rollGearDrop(sObj.zone, encounter.elite, sObj.isBoss, sObj.id, encounter.difficulty);
   let gearHtml = '';
   if (gear) {
     const it = ITEMS[gear.id];
@@ -823,7 +835,7 @@ function handleEncounterWin(sObj: StageDef): void {
   uiFlags.nextStagePerk = null;
   if (nextBtn) {
     nextBtn.style.display = 'inline-flex';
-    nextBtn.textContent = '🧭 KEEP EXPLORING';
+    nextBtn.textContent = !hard && sObj.id === FINAL_STAGE_ID && !save.endingSeen ? 'CONTINUE STORY' : '🧭 KEEP EXPLORING';
   }
   const lobbyBtn = document.getElementById('btnWinLobby');
   if (lobbyBtn) lobbyBtn.textContent = '🏠 GO HOME';
@@ -1258,15 +1270,9 @@ export function handleWin(sObj: StageDef): void {
   if (!isPvp && sObj.id === FINAL_STAGE_ID) {
     save.clearedCampaign = true;
     persistSave();
-    const totalStars = Object.values(save.stars || {}).reduce((acc, v) => acc + v, 0);
-    playStorySequence(
-      null,
-      getEndingStory(save.name, totalStars, save.level, save.questStats?.wins || 1, save.classId),
-      () => {
-        document.getElementById('winModal')?.classList.add('open');
-        hydrateAllIcons();
-      }
-    );
+    if (nextBtn && !save.endingSeen) nextBtn.textContent = 'CONTINUE STORY';
+    document.getElementById('winModal')?.classList.add('open');
+    hydrateAllIcons();
   } else {
     const postStory = !isPvp ? getPostBattleStory(sObj.id, save.name, save.classId) : null;
     if (postStory) {
@@ -1438,7 +1444,8 @@ export function winNext(): void {
   document.getElementById('winModal')?.classList.remove('open');
   if (battle.liveDuel) cancelLiveDuel();
   if (encounter.active) {
-    finishEncounter(true);
+    const endingPending = encounter.difficulty === 'normal' && battle.stageId === FINAL_STAGE_ID && !save.endingSeen;
+    finishEncounter(true, endingPending);
     return;
   }
   if (battle.pvpOpponent) {

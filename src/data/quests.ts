@@ -158,7 +158,20 @@ export const QUESTS: QuestDef[] = [
     goal: 'Win 1 PvP battle', reward: { gems: 2, coins: 120 }, go: 'pvp' },
   { chain: 'wilds', id: 'qw_boss4', npc: 'elder', title: 'The Frozen Queen', target: 1, state: beat(12), minLevel: 10,
     teach: 'Beat the Zone 4 boss and I will give you my old lantern.',
-    goal: 'Beat the Zone 4 boss', reward: { item: 'wpn_elderlantern', perk: 'opening_star' }, go: 'wilds' }
+    goal: 'Beat the Zone 4 boss', reward: { item: 'wpn_elderlantern', perk: 'opening_star' }, go: 'wilds' },
+
+  // Post-story quests use permanent state, so existing heroes get credit and repeats cannot inflate progress.
+  { chain: 'postgame', id: 'qe_final_guardian', npc: 'elder', title: 'The Last Guardian', target: 1, state: beat(15), needStar: 12,
+    teach: 'Defeat Demon Lord Krampus in Normal to restore the Star of Warmth and unlock Hard Mode after the epilogue.',
+    goal: 'Defeat the Zone 5 boss in Normal', reward: { sp: 2, cores: 1 }, go: 'wilds' },
+  { chain: 'postgame', id: 'qe_new_winter', npc: 'elder', title: 'A New Winter', target: 1,
+    state: s => Object.values(s.hardCleared || {}).filter(Boolean).length, needStar: 15,
+    teach: 'Select HARD at the Village Gate. Guardians are stronger and give better rewards. Win your first Hard boss fight.',
+    goal: 'Clear 1 Hard zone', reward: { cores: 2 }, go: 'wilds' },
+  { chain: 'postgame', id: 'qe_beyond_blizzard', npc: 'elder', title: 'Beyond the Blizzard', target: 3,
+    state: s => Object.values(s.hardCleared || {}).filter(Boolean).length, needStar: 15,
+    teach: 'Hard zones open in order. Defeat three different guardians to prove your strength.',
+    goal: 'Clear 3 different Hard zones', reward: { sp: 2, cores: 2 }, go: 'wilds' }
 ];
 
 export const QUEST_MAP: Record<string, QuestDef> = Object.fromEntries(QUESTS.map(q => [q.id, q]));

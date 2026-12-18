@@ -332,7 +332,10 @@ function bootstrap(): void {
   initAccount();
   showPatchLabel();
   startUpdateCheck();
-  window.addEventListener('class-unlocked', () => showToast('🔓 A hidden class has been unlocked! Check class select on a new game.'));
+  window.addEventListener('class-unlocked', (event) => {
+    const ids = (event as CustomEvent<string[]>).detail || [];
+    if (ids.some(id => id !== 'postgame_slot')) showToast('🔓 A hidden class has been unlocked! Check class select on a new game.');
+  });
   initExploreInputs();
   initCampInputs();
   initCampDrawerBridge();

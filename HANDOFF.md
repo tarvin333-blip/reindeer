@@ -33,10 +33,14 @@
 3. เปิด Claude เซสชันใหม่ แล้วพิมพ์: "อ่าน AGENTS.md, CLAUDE.md, TODO.md, HANDOFF.md แล้วทำต่อจาก PATCH <เลขล่าสุด> บน main" — Claude จะ `git pull` main เองและต่อได้ทันที.
 
 ## 5) บันทึกส่งต่อ (ให้ผู้ที่ทำงานต่อเขียนเพิ่มด้านล่าง)
-- (ว่าง)
+- **ChatGPT — PATCH 123 / Stage A (branch `chatgpt/stage-a`, รอผู้ใช้อนุมัติ merge):** ฉากจบ VN 10 ช่วง + THE END? / HARD MODE UNLOCKED, skip/reload/เซฟเก่าที่ชนะ Krampus แล้ว, Hard progress แยก Normal, สวิตช์ Village Gate, บันทึกโหมด expedition และป้าย HUD; ช่องคลาส ??? Coming soon ไม่ให้เลือก; 3 เควส Elder + manual/tips/hints.
+- บาลานซ์: HP ×1.6 / ดาเมจ ×1.25 ขั้นต่ำ + floor ตามโซนเทียบ Krampus Normal (HP 70/80/90/100/100%, ATK 60/70/80/90/100%), HP บอส Hard 8526/9744/10962/13568/19488, ATB ×1.1 (hazard ถี่ขึ้นตาม ATB), อีลิท +1 ต่อแมพ (โดยทั่วไป 2→3), เหรียญ/EXP ต่อไฟต์ ×1.5, เกียร์ 9/19/42% (มอน/อีลิท/บอส) คงโอกาส Legendary เดิมต่อไฟต์. Hard first clear ได้ 2 cores, repeat 1. ไม่เปลี่ยน Normal/PvP.
+- QA: TypeScript + production build; Chromium viewport 390×844 ใช้ debug force-win ทดสอบฉากจบจริง, skip/migration/reload, สวิตช์ Gate, ป้าย Wilds/Battle, Hard บอสโซน 1 HP 8526 ATK 130 ATB 14.52, Elite 3, progression แยกและปลดโซนถัดไป. ตรวจช่อง ??? ที่ disabled, เควสสองข้อแรกพร้อมรับรางวัล/ข้อสามนับ 1 โซน, PvP snapshot local ไม่รับตัวคูณ Hard (HP/ATK/ATB ตรงกับ PvP stage); ไม่มี page error ใหม่ในเส้นทางที่ทดสอบ; build มี warning เดิมเรื่อง asset/bundle. ยังไม่ได้เล่นครบทุกบอสโดยไม่ใช้ debug, มือถือจริง, Firebase/Google/Cloud และดวลสดจริง.
+- รอผู้ใช้: คอนเซ็ปต์คลาสใหม่ (ชื่อ, บทบาท, สีบล็อก, สกิล) + ภาพ chibi/ท่าและพอร์ตเทรต; ภาพโซน 6–10/บอส/แมพป่า. ใช้ภาพเดิมใน epilogue และ placeholder โค้ดสำหรับคลาส.
+- main ยัง PATCH 122; ห้าม merge จนผู้ใช้ตรวจและตอบ OK. หลัง merge พิจารณา Stage B (Hell) ตาม TODO.md.
 
 ## 6) กระดานงาน (กันสองคนทำชนกัน) — ทุกคนต้องอ่านก่อนเริ่ม และเขียนก่อนหยุด
 กติกา: **ทำทีละคน** คนเริ่มงานให้แก้บรรทัด "ตอนนี้ใครทำ" เป็นชื่อตัวเอง + งานที่ทำ + branch แล้ว commit/push ก่อนแตะโค้ด เมื่อหยุดให้ merge เข้า main, ตั้งเป็น "ว่าง", และเขียนสรุปในข้อ 5 ถ้าบรรทัดนี้ไม่ใช่ "ว่าง" ห้ามเริ่มงานอื่น ให้ถามผู้ใช้ก่อน
-- ตอนนี้ใครทำ: **ChatGPT — Stage A (Ending + Hard Mode + ช่องคลาสใหม่)** · branch `chatgpt/stage-a`
+- ตอนนี้ใครทำ: **ChatGPT — Stage A เสร็จใน branch / รอผู้ใช้ตรวจและอนุมัติ merge** · branch `chatgpt/stage-a`
 - PATCH ล่าสุดที่ merge เข้า main: 122
 - งานที่ห้ามทำซ้อนกัน: Stage A และระบบเซฟ, การต่อสู้, Wilds, Village Gate, คลาสลับ, เควสที่เกี่ยวข้อง

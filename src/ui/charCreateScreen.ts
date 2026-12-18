@@ -214,7 +214,20 @@ export function renderClassSelect(): void {
         <div class="px-font class-card-top">${lk ? '???' : short}</div>
         <div class="class-card-tag">${lk ? 'LOCKED' : cls.genderLabel}</div>
       </div>`;
-    }).join('');
+    }).join('') + `<div class="class-card locked future-class" aria-disabled="true" title="Coming soon — ${CLASS_UNLOCKS.postgame_slot.label}">
+      <div class="class-card-art"><canvas id="futureClassIcon" class="px" width="24" height="24"></canvas></div>
+      <div class="px-font class-card-top">???</div>
+      <div class="class-card-tag">${isClassUnlocked('postgame_slot') ? 'Coming soon' : 'LOCKED'}</div>
+    </div>`;
+    classGrid.classList.add('with-future-class');
+    const icon = document.getElementById('futureClassIcon') as HTMLCanvasElement | null;
+    const ctx = icon?.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#101019';
+      ctx.fillRect(8, 2, 3, 4); ctx.fillRect(13, 2, 3, 4);
+      ctx.fillRect(7, 5, 10, 7); ctx.fillRect(5, 12, 14, 8);
+      ctx.fillRect(7, 19, 4, 4); ctx.fillRect(13, 19, 4, 4);
+    }
   }
 
   list.forEach(cls =>

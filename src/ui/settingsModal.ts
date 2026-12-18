@@ -20,6 +20,16 @@ let tab: Tab = 'settings';
 
 const MANUAL: { title: string; lines: string[] }[] = [
   {
+    title: 'Ending & Hard Mode',
+    lines: [
+      'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',
+      'Use NORMAL / HARD on each Village Gate card. Hard guardians unlock the next Hard zone separately.',
+      'Hard enemies have more HP, stronger attacks, faster ATB and more elites. Battle coins and EXP are +50%; rare and epic gear drops improve.',
+      'Your saved expedition belongs to its selected mode. Starting a new map replaces the saved trip. New hidden class: Coming soon.',
+      'Normal adventures and both PvP modes are unchanged.'
+    ]
+  },
+  {
     title: '🧩 Battle board',
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',

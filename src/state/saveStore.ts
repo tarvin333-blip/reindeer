@@ -1,3 +1,4 @@
+import { normalizeDifficulty, type Difficulty } from '../data/difficulty';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { ITEMS, plusMult } from '../data/itemsAndStages';
@@ -37,7 +38,11 @@ export interface SaveState {
   claimedQuests: string[]; // claimed Tavern quest IDs (Phase D)
   questStats: { wins: number; combos: number }; // tracked quest progress
   seenStoryIds?: string[]; // seen zone/boss story scenes
-  clearedCampaign?: boolean; // defeated final Stage 15 boss
+  clearedCampaign?: boolean; // defeated final Stage 15 boss in Normal
+  endingSeen?: boolean;
+  hardUnlocked?: boolean;
+  hardCleared?: Record<number, boolean>;
+  zoneDifficulty?: Record<number, Difficulty>;
   pvpId?: string; // stable unique player ID for online Hall of Fame
   savedAt?: number; // ms of the last persistSave (Google account sync picks the newer copy, PATCH 90)
   pvpRating?: number; // ELO rating (starts at 1000)
@@ -73,6 +78,7 @@ export interface ExpeditionSave {
   warp: number; // -1 = village gate, otherwise warp-point index
   used: number[]; // consumed chest / event ids (300 = zone boss beaten)
   fog?: string; // explored-tile bitmap (hex)
+  difficulty?: Difficulty; // old expeditions default to Normal
 }
 
 export interface CharCreateDraft {
@@ -253,12 +259,29 @@ export function loadSave(): void {
   if (!save.gearPity || typeof save.gearPity !== 'object') save.gearPity = {};
   if (!save.bag || typeof save.bag !== 'object') save.bag = {};
   if (!save.skills || typeof save.skills !== 'object') save.skills = {};
+  // Old clears must play the ending in the village, not silently mark it seen.
+  if ((save.stars[15] || 0) > 0) save.clearedCampaign = true;
+  save.endingSeen = save.endingSeen === true;
+  save.hardUnlocked = save.endingSeen && save.hardUnlocked === true;
+  const cleared = save.hardCleared;
+  save.hardCleared = {};
+  for (let z = 1; z <= 5; z++) if (cleared?.[z] === true && save.hardUnlocked) save.hardCleared[z] = true;
+  const selected = save.zoneDifficulty;
+  save.zoneDifficulty = {};
+  for (let z = 1; z <= 5; z++) save.zoneDifficulty[z] = save.hardUnlocked ? normalizeDifficulty(selected?.[z]) : 'normal';
+  if (save.expedition) save.expedition.difficulty = save.hardUnlocked ? normalizeDifficulty(save.expedition.difficulty) : 'normal';
+  if (save.hardUnlocked) checkClassUnlocks();
 }
 
 const UNLOCK_KEY = 'xmas_merge_rpg_class_unlocks_v1';
 
 /** Hidden classes: shown as a silhouette in class select until the condition has been met once (on any save). */
 export const CLASS_UNLOCKS: Record<string, { label: string; need: number; progress: () => number }> = {
+  postgame_slot: {
+    label: 'Complete the main story',
+    need: 1,
+    progress: () => save.hardUnlocked ? 1 : 0
+  },
   archer: {
     label: 'Hold 10,000 coins at once',
     need: 10000,

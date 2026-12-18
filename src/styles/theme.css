@@ -4037,3 +4037,17 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .q-bt { display: flex; justify-content: space-between; font-size: 14px; }
 .q-bd { font-size: 12px; opacity: .8; }
 .camp-npc-tag.has-q { background: #fbe6a8; border-color: var(--gold-d); }
+
+/* PATCH 123 — compact difficulty selectors inside the Gate list; only the list scrolls. */
+.gate-map-heading { flex: 0 0 auto; font-size: 13px; color: var(--ink-muted); }
+.gate-map-heading b { color: var(--ink); }
+.gate-zone-list { display: flex; flex-direction: column; gap: 4px; }
+.gate-zone-card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 5px; }
+.gate-zone-row, .gate-zone-actions { display: flex; align-items: center; gap: 4px; }
+.gate-zone-actions { flex-wrap: wrap; justify-content: flex-end; }
+.gate-mode-switch { display: flex; gap: 2px; margin-right: auto; }
+.gate-zone-actions .px-btn { font-size: 12px; padding: 4px 5px; min-height: 24px; }
+.cs-strip-4.with-future-class { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; gap: 2px !important; }
+.cs-strip-4.with-future-class .class-card-art canvas { width: 32px; height: 32px; }
+.future-class { cursor: default; }
+.future-class .class-card-tag { font-size: 9px !important; line-height: 1.0; }
