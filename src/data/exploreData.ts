@@ -82,9 +82,9 @@ export const BIOMES: Record<number, Biome> = {
 let encounterSeq = 0;
 
 /** Build a random-encounter StageDef for a zone, scaled down from the campaign stage with that monster. */
-export function makeEncounterStage(zone: number, elite = false): StageDef {
+export function makeEncounterStage(zone: number, elite = false, visibleType?: MinionType): StageDef {
   const types = ZONE_MONSTERS[zone] || ZONE_MONSTERS[1];
-  const type = types[Math.floor(Math.random() * types.length)];
+  const type = visibleType && types.includes(visibleType) ? visibleType : types[Math.floor(Math.random() * types.length)];
   const base = STAGES.find(s => s.type === type && !s.isBoss) || STAGES.find(s => s.zone === zone && !s.isBoss) || STAGES[0];
   const hpMul = elite ? 1.55 : 0.72;
   const atkMul = elite ? 1.15 : 0.88;
@@ -101,4 +101,15 @@ export function makeEncounterStage(zone: number, elite = false): StageDef {
     gems: elite ? 1 : 0,
     xp: Math.round(base.xp * (elite ? 1.3 : 0.55))
   };
+}
+
+/** Independent encounter levels; never derive them from the hero level. */
+export function wildEnemyLevel(zone: number, type: MinionType, elite: boolean, boss: boolean, hard: boolean): number {
+  const base = 1 + (zone - 1) * 4;
+  const level = base + (boss ? 3 : Math.max(0, (ZONE_MONSTERS[zone] || ZONE_MONSTERS[1]).indexOf(type)) + (elite ? 2 : 0));
+  return hard ? Math.max(22, level + 8) : level;
+}
+
+export function canQuickKill(heroLevel: number, enemyLevel: number, elite: boolean, boss: boolean, hard: boolean): boolean {
+  return !elite && !boss && !hard && heroLevel - enemyLevel >= 3;
 }

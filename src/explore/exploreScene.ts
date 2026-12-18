@@ -18,12 +18,12 @@ import { bumpQuest } from '../state/questState';
  */
 import { SFX } from '../audio/sfx';
 import { startZoneAudio } from '../audio/zoneAudio';
-import { encounter, startEncounterBattle } from '../battle/battleController';
+import { encounter, grantQuickKill, startEncounterBattle } from '../battle/battleController';
 import { drawWeather } from './biomeArt';
-import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS } from '../data/exploreData';
+import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS, wildEnemyLevel, canQuickKill } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { drawMapHero, mapHeroReady, mapHeroFrame } from '../graphics/heroSprites';
+import { drawMapHero, mapHeroReady, mapHeroFrame, drawBattleHero } from '../graphics/heroSprites';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { drawMinion24 } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
@@ -98,6 +98,11 @@ interface ExploreState {
   grace: number;
   spawnT: number;
   nextMonsterId: number;
+  seededUntil: number;
+  defeated: number[];
+  attack?: { target: Monster; elapsed: number; quick: boolean };
+  attackCooldown: number;
+  rewardFx?: { x: number; y: number; type: MinionType; elapsed: number; coins: number; xp: number };
   reachable: number[]; // flat tile indices reachable from the gate
   keys: Set<string>;
   explored: Uint8Array; // fog of war: 1 = seen
@@ -111,6 +116,8 @@ interface ExploreState {
 let ex: ExploreState | null = null;
 const heroA = document.createElement('canvas');
 const heroB = document.createElement('canvas');
+const attackHero = document.createElement('canvas');
+attackHero.id = 'wildAttackHero';
 heroA.width = heroB.width = heroA.height = heroB.height = 24;
 let heroSig = '';
 const minionCache = new Map<string, HTMLCanvasElement>();
@@ -397,7 +404,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     monsters: [], chests: [], events: [], warps: [],
     landmarks: lmSites.map((s, i) => ({ id: 400 + i, kind: s.kind, tx: s.tx, ty: s.ty, ...landmarkPoint(s.kind, s.tx, s.ty), done: false, armed: true, seen: false })),
     gate: { x: sx * T + 8, y: sy * T + 8, armed: false },
-    paused: false, grace: 1.5, spawnT: 10, nextMonsterId: 1, reachable: q, keys: new Set(),
+    paused: false, grace: 1.5, spawnT: 10, nextMonsterId: 1, seededUntil: 1, defeated: [], attackCooldown: 0, reachable: q, keys: new Set(),
     explored: new Uint8Array(MW * MH), bossRoom: { cx: bx, cy: by }, bossDead: false,
     mini: document.createElement('canvas'), miniImg: null, miniDirty: true
   };
@@ -460,6 +467,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     if (site) st.events.push({id:106, ...site, kind:localEvents[zone],done:false,armed:true});
   }
   if (pass && !force && (st.events.length !== 8 || st.warps.length !== 4 || st.chests.length !== 14)) return null;
+  st.seededUntil = st.nextMonsterId;
   renderBase(st, trail);
   return st;
 }
@@ -578,7 +586,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
+  save.expedition = { siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -624,6 +632,8 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!fresh && matching && exp) {
     ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots);
     ex.passMarked = exp.passMarked;
+    ex.defeated = Array.isArray(exp.defeated) ? exp.defeated.filter(id => Number.isInteger(id) && id > 0 && id < ex!.seededUntil) : [];
+    ex.monsters = ex.monsters.filter(m => m.boss || !ex!.defeated.includes(m.id));
     for (const ch of ex.chests) {
       ch.opened = ch.raised = exp.used.includes(ch.id);
       ch.lid = ch.raised ? 1 : 0;
@@ -655,7 +665,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     showModal('🧭 WELCOME TO THE WILDS', [
       '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
       '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
-      '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
+      '• <b>ATTACK</b> (Space) hits nearby monsters first. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
       '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward or a map clue. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
       '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
@@ -695,6 +705,7 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
     if (!ex) { showScreen('lobbyScreen'); return; }
     if (won) {
       m.dead = true;
+      rememberDefeat(ex, m);
       if (m.elite) addLoot('star_frag', 1);
       if (m.onWin) window.setTimeout(() => m.onWin?.(), 350);
       if (m.boss) {
@@ -722,14 +733,88 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
   };
 }
 
-function engage(m: Monster): void {
+function engage(m: Monster, firstStrike = false): void {
   if (!ex) return;
   ex.paused = true;
   ex.walking = false;
   ex.path = [];
   SFX.click();
-  const stage = makeEncounterStage(ex.zone, m.elite);
-  startEncounterBattle(stage, m.elite, onEncounterReturn(m), ex.difficulty);
+  const stage = makeEncounterStage(ex.zone, m.elite, m.type);
+  startEncounterBattle(stage, m.elite, onEncounterReturn(m), ex.difficulty, firstStrike);
+}
+
+function rememberDefeat(st: ExploreState, m: Monster): void {
+  if (!m.boss && m.id < st.seededUntil && !st.defeated.includes(m.id)) st.defeated.push(m.id);
+}
+function enemyLevel(st: ExploreState, m: Monster): number {
+  return wildEnemyLevel(st.zone, m.type, m.elite, !!m.boss, st.difficulty === 'hard');
+}
+function quickEligible(st: ExploreState, m: Monster): boolean {
+  return canQuickKill(save.level, enemyLevel(st, m), m.elite, !!m.boss, st.difficulty === 'hard');
+}
+function inStrikeRange(st: ExploreState, m: Monster): boolean {
+  if (m.dead) return false;
+  const dx = m.x - st.hx, dy = m.y - st.hy, d = Math.hypot(dx, dy);
+  if (d > (m.boss ? 58 : 32)) return false;
+  // No hitting through a cliff, forest, unopened fog, or a boss-room wall.
+  const n = Math.max(1, Math.ceil(d / 4));
+  for (let i = 0; i <= n; i++) {
+    const x = st.hx + dx * i/n, y = st.hy + dy * i/n;
+    if (!isFreePx(st,x,y) || !st.explored[tileIdx(x >> 4,y >> 4)]) return false;
+  }
+  return true;
+}
+function attackTarget(st: ExploreState): Monster | undefined {
+  let best: Monster | undefined, distance = Infinity;
+  for (const m of st.monsters) {
+    const d = Math.hypot(m.x-st.hx,m.y-st.hy);
+    if (d < distance && inStrikeRange(st,m)) { distance = d; best = m; }
+  }
+  return best;
+}
+function startMapAttack(target?: Monster): void {
+  const st = ex;
+  if (!st || st.paused || encounter.active || st.attack || st.attackCooldown > 0 ||
+      !document.getElementById('exploreScreen')?.classList.contains('active')) return;
+  const m = target ?? attackTarget(st);
+  if (!m || !inStrikeRange(st,m)) { showToast('Move closer to an enemy.'); return; }
+  st.walking = false; st.path = []; st.keys.clear(); st.visit = undefined;
+  st.face = m.x < st.hx ? -1 : 1;
+  st.attack = { target: m, elapsed: 0, quick: quickEligible(st,m) };
+  st.attackCooldown = 0.65;
+  drawBattleHero(attackHero, { swing: false });
+  SFX.classAttack(save.classId);
+}
+function tickMapAttack(st: ExploreState, dt: number): boolean {
+  st.attackCooldown = Math.max(0, st.attackCooldown - dt);
+  if (st.rewardFx) {
+    st.rewardFx.elapsed += dt;
+    if (st.rewardFx.elapsed > 1.4) st.rewardFx = undefined;
+  }
+  const a = st.attack;
+  if (!a) return false;
+  a.elapsed += dt;
+  if (a.elapsed < 0.34) return true;
+  st.attack = undefined;
+  const m = a.target;
+  if (m.dead || !st.monsters.includes(m)) return true;
+  bumpQuest('wild_attack');
+  if (a.quick && quickEligible(st,m)) {
+    m.dead = true;
+    rememberDefeat(st,m);
+    const r = grantQuickKill(makeEncounterStage(st.zone,false,m.type));
+    bumpQuest('quick_kill');
+    st.rewardFx = { x:m.x, y:m.y, type:m.type, elapsed:0, coins:r.coins, xp:r.xp };
+    st.monsters = st.monsters.filter(m => !m.dead);
+    persistExpedition();
+    m.onWin?.();
+    showToast(`QUICK KILL! +${r.coins}G • +${r.xp} XP${r.levelUp ? ' • LEVEL UP!' : ''} • ${r.items.join(' • ')}`);
+    SFX.win();
+    return true;
+  }
+  if (m.boss) engageBoss(true);
+  else engage(m,true);
+  return true;
 }
 
 // ───────────────────────── rewards / events ─────────────────────────
@@ -1026,7 +1111,7 @@ function fitBox(): void {
 }
 
 function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
-  if (!ex || ex.paused) return;
+  if (!ex || ex.paused || ex.attack) return;
   const r = canvas.getBoundingClientRect();
   const { cx, cy } = camPos(ex);
   const wx = cx + ((e.clientX - r.left) / Math.max(1, r.width)) * VW;
@@ -1128,12 +1213,14 @@ export function initExploreInputs(): void {
   const canvas = document.getElementById('exploreCanvas') as HTMLCanvasElement | null;
   if (!canvas) return;
   window.addEventListener('resize', () => { fitW = 0; fitBox(); });
+  document.getElementById('exAttack')?.addEventListener('click', () => startMapAttack());
   canvas.addEventListener('pointerdown', e => { pointerDown = true; lastTargetTile = -1; pointerToWalk(e, canvas); });
   canvas.addEventListener('pointermove', e => { if (pointerDown) pointerToWalk(e, canvas); });
   window.addEventListener('pointerup', () => { pointerDown = false; });
   window.addEventListener('keydown', e => {
     if (!document.getElementById('exploreScreen')?.classList.contains('active') || !ex) return;
     const k = e.key.toLowerCase();
+    if (k === ' ' && !e.repeat) { e.preventDefault(); startMapAttack(); return; }
     if (k === 'e' && !e.repeat && !ex.paused) {
       const site = ex.events.find(ev=>ev.id>=106 && !ev.done && Math.hypot(ev.x-ex!.hx,ev.y-ex!.hy)<22);
       if (site) { ex.visit=undefined; ex.path=[]; site.armed=false; runEvent(site); }
@@ -1161,6 +1248,13 @@ function updateHud(): void {
   const hp = curHp();
   const mx = maxHp();
   const set = (id: string, v: string): void => { const el = document.getElementById(id); if (el && el.textContent !== v) el.textContent = v; };
+  const target = ex && !ex.paused && !ex.attack && !encounter.active ? attackTarget(ex) : undefined;
+  const button = document.getElementById('exAttack') as HTMLButtonElement | null;
+  if (button) {
+    button.disabled = !target || !!ex?.attackCooldown;
+    button.classList.toggle('quick-ready', !!target && !!ex && quickEligible(ex,target));
+  }
+  set('exAttackHint', target && ex ? `LV.${save.level} vs LV.${enemyLevel(ex,target)} • ${quickEligible(ex,target) ? 'QUICK KILL' : 'FIRST STRIKE'}` : `LV.${save.level} • Move near an enemy`);
   set('exHp', `${hp}/${mx}`);
   set('exCoins', String(save.coins));
   set('exLoot', String(lootCount()));
@@ -1188,24 +1282,26 @@ function bossModal(m: Monster): void {
   const bs = stageForDifficulty(zoneBossStage(ex.zone), ex.difficulty);
   void m;
   showModal(`💀 ${ex.difficulty === 'hard' ? 'HARD ' : ''}ZONE BOSS: ${bs.boss}`, `The guardian of <b>${(BIOMES[ex.zone] || BIOMES[1]).name}</b> blocks the way.<br>HP ${bs.hp} • ATK ${bs.atk}<br>Beat it to unlock the next zone. HP carries over — heal at a warp stone first if you are hurt!`, [
+    ...(inStrikeRange(ex,m) ? [{ label: 'FIRST STRIKE', cls: 'btn-gold', fn: () => startMapAttack(m) }] : []),
     { label: '⚔️ FIGHT THE BOSS', cls: 'btn-berry', fn: () => engageBoss() },
     { label: 'NOT YET' }
   ]);
 }
 
-function engageBoss(): void {
+function engageBoss(firstStrike = false): void {
   if (!ex) return;
   const boss = ex.monsters.find(x => x.boss);
   if (!boss) return;
   ex.paused = true;
   ex.walking = false;
   ex.path = [];
-  startEncounterBattle(zoneBossStage(ex.zone), true, onEncounterReturn(boss), ex.difficulty);
+  startEncounterBattle(zoneBossStage(ex.zone), true, onEncounterReturn(boss), ex.difficulty, firstStrike);
 }
 
 function tick(st: ExploreState, dt: number): void {
   st.grace = Math.max(0, st.grace - dt);
   reveal(st);
+  if (tickMapAttack(st,dt)) return;
   // hero movement
   let dx = 0;
   let dy = 0;
@@ -1467,7 +1563,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       } else drawText(c, '?', x, y - 20 + bob, '#fffaf0');
     } });
   }
+  const marked = st.attack?.target ?? attackTarget(st);
   for (const m of st.monsters) {
+    if (m.dead || Math.abs(m.x-camX-VW/2)>VW/2+40 || Math.abs(m.y-camY-VH/2)>VH/2+40) continue;
     const a = monAnim.get(m) ?? { faceS: m.face > 0 ? -1 : 1, lx: m.x, ly: m.y, moving: 0, chaseT: -9, wasChasing: false };
     monAnim.set(m, a);
     const moved = Math.hypot(m.x - a.lx, m.y - a.ly) > 0.05;
@@ -1497,8 +1595,14 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
         const pop = Math.round((1 - k) * (1 - k) * 7 + Math.sin(tSec * 12) * 0.6);
         drawText(c, '!', x, top - pop, '#e0503a');
       }
-      if (m.boss) drawText(c, '💀 BOSS', x, top, '#ff7a86');
-      else if (m.elite) drawText(c, 'ELITE', x, top - (m.chasing ? 9 : 0), '#f6c94a');
+      const level = enemyLevel(st,m);
+      const label = (m.boss ? 'BOSS ' : m.elite ? 'ELITE ' : '') + 'LV.' + level;
+      drawText(c,label,x,top-(m.chasing?10:0),quickEligible(st,m)?'#a7f0a9':m.boss?'#ff7a86':m.elite?'#f6c94a':'#fffaf0');
+      if (marked === m) {
+        c.fillStyle = quickEligible(st,m) ? '#7de29b' : '#ffdc81';
+        c.fillRect(x-12,footY+3,24,2);
+        c.fillRect(x-12,footY,2,4); c.fillRect(x+10,footY,2,4);
+      }
     } });
   }
   q.push({ y: st.hy, draw: () => {
@@ -1518,7 +1622,11 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     const footY = Math.round(st.hy - camY) + 10;
     const shw = Math.round(12 * (1 - pose.air * 0.4));
     c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(x - Math.round(shw / 2), footY - 3, shw, 3);
-    drawSquash(c, sp, x, footY - pose.lift, sp.width, pose.sx, pose.sy, heroAnim.faceS, heroAnim.moving * 0.07 * st.face);
+    if (st.attack) {
+      const a=st.attack, off=(a.elapsed<0.12?0:a.elapsed<0.25?8:4)*st.face;
+      drawBattleHero(attackHero,{swing:true,flipX:st.face<0});
+      c.drawImage(attackHero,x-sp.width/2+off,footY-sp.width,sp.width,sp.width);
+    } else drawSquash(c, sp, x, footY - pose.lift, sp.width, pose.sx, pose.sy, heroAnim.faceS, heroAnim.moving * 0.07 * st.face);
   } });
   // dust puffs (ground layer details)
   for (let i = dust.length - 1; i >= 0; i--) {
@@ -1533,6 +1641,54 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     } });
   }
   q.sort((a, b) => a.y - b.y).forEach(o => o.draw());
+  if (st.attack && st.attack.elapsed > 0.08) {
+    const m = st.attack.target, p=st.attack.elapsed/0.34, x=Math.round(m.x-camX), y=Math.round(m.y-camY-9);
+    const color = ({striker:'#ffe7a1',vanguard:'#f2b26b',frost:'#9cecff',cleric:'#fff0bc',archer:'#a6e8a1',scythe:'#cbafff'})[save.classId];
+    c.save(); c.globalAlpha=1-p*0.55;
+    for(let i=0;i<9;i++) {
+      const angle=i*Math.PI*2/9, r=5+p*16;
+      c.fillStyle=i%2?color:'#fffaf0';
+      c.fillRect(Math.round(x+Math.cos(angle)*r),Math.round(y+Math.sin(angle)*r),3,3);
+    }
+    c.fillStyle=color;
+    if (save.classId === 'archer') {
+      const f=Math.min(1,(p-.23)*2.3), sx=st.hx-camX, sy=st.hy-camY-10;
+      const ax=Math.round(sx+(x-sx)*f), ay=Math.round(sy+(y-sy)*f);
+      for(let i=0;i<4;i++) c.fillRect(ax-i*3*st.face,ay,4,2);
+      c.fillRect(ax,ay-2,3,6);
+    } else if (save.classId === 'frost' || save.classId === 'cleric') {
+      for(let i=0;i<8;i++) {
+        const a=i*Math.PI/4, r=5+p*12;
+        c.fillRect(Math.round(x+Math.cos(a)*r),Math.round(y+Math.sin(a)*r),4,4);
+      }
+      c.fillRect(x-2,y-9,4,18); c.fillRect(x-7,y-2,14,4);
+    } else if (save.classId === 'vanguard') {
+      for(let i=0;i<5;i++) c.fillRect(x+(i-2)*5,y+Math.abs(i-2)*3,5,4);
+    } else {
+      const curve=save.classId==='scythe'?2:0;
+      for(let i=0;i<7;i++) c.fillRect(x+(i-3)*3,y+(i-3)*-2+curve*Math.abs(i-3),5,3);
+    }
+    c.restore();
+  }
+  if (st.rewardFx) {
+    const r=st.rewardFx, p=r.elapsed/1.4, x=Math.round(r.x-camX), y=Math.round(r.y-camY-12);
+    if (r.elapsed < 0.24) {
+      const sprite=minionSprite(r.type), size=6, t=r.elapsed/0.24;
+      c.save(); c.globalAlpha=1-t;
+      for(let j=0;j<4;j++) for(let i=0;i<4;i++) {
+        const dx=Math.round((i-1.5)*t*8), dy=Math.round((j-1.5)*t*8);
+        c.drawImage(sprite,i*size,j*size,size,size,x-12+i*size+dx,y-12+j*size+dy,size,size);
+      }
+      c.restore();
+    }
+    for(let i=0;i<8;i++) {
+      const a=i*Math.PI/4, k=Math.min(1,p*3), radius=Math.sin(k*Math.PI)*18;
+      const f=Math.max(0,(p-.33)/.67);
+      const cx=Math.round(x+(st.hx-camX-x)*f+Math.cos(a)*radius), cy=Math.round(y+(st.hy-camY-y)*f+Math.sin(a)*radius);
+      c.fillStyle=i%2?'#ffe185':'#a7ebca'; c.fillRect(cx,cy,3,3);
+    }
+    drawText(c,`+${r.coins}G  +${r.xp}XP`,x,y-Math.round(p*18),'#fff0a1');
+  }
 
   if (st.largeSites) for (const ev of st.events) {
     if (ev.id < 106 || ev.done || !st.explored[tileIdx(ev.x>>4,ev.y>>4)]) continue;

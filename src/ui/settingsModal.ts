@@ -109,7 +109,9 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🌲 The Wilds',
     lines: [
-      'Tap to walk. Monsters chase you when they see you: touch = fight.',
+      'Tap to walk. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) within range to strike first.',
+      'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss and Hard enemies always require battle.',
+      'First Strike: one free ATK-based hit and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',
       'New trips lead through Whiteout Pass, Glacier Cavern and Frost Rift to the Ice Citadel. Look for crossings in the rift. Blizzards do not damage you.',
       'Tap the gold star in front of a local site to walk there and explore, or press E nearby. The star disappears after you collect a reward. MARK THE PASS reveals the approach on your mini-map. Look for ? events, chests and 5 landmarks (ruins, hut, giant tree, spring, deep pit).',

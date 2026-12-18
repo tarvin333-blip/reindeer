@@ -78,6 +78,7 @@ export interface ExpeditionSave {
   warp: number; // -1 = village gate, otherwise warp-point index
   used: number[]; // consumed chest / event ids (300 = zone boss beaten)
   fog?: string; // explored-tile bitmap (hex)
+  defeated?: number[]; // defeated seeded Wilds monsters; runtime spawns remain renewable
   passMarked?: boolean;
   siteLots?: boolean; // PATCH 131 full-size local attractions
   bossPass?: boolean; // PATCH 130, keep earlier expedition layouts intact

@@ -4,6 +4,8 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'ATTACK in the Wilds: Normal monsters 3+ levels below you fall immediately for full rewards.',
+  'First Strike on strong enemies, Elites, bosses or Hard enemies: one free hit and 3 seconds of stun when the board is ready.',
   'Defeat Krampus in Normal and finish or skip the epilogue to unlock Hard at the Village Gate.',
   'Hard zones have faster enemy ATB and more elites. Clear their guardians in order for +50% coins and EXP; Normal and PvP stay unchanged.',
   'Tap ⚙️ (village top bar or title screen) for sound, 18+ mode, cloud save and a short MANUAL of every system.',

@@ -110,7 +110,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Tap a courtyard star to discover the hidden boss pass. Finish the story to unlock Hard Mode.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK nearby monsters for a First Strike or a Quick Kill. Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode.'
   }
 ];
 
@@ -139,7 +139,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'Enemy ATB fills faster in Hard Mode. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Enemy ATB fills faster in Hard Mode. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
@@ -336,6 +336,7 @@ function updateHeldUnitBar(): void {
 }
 
 function formatBossIntentBadge(): { text: string; color: string } {
+  if (encounter.active && encounter.stun > 0) return { text: `STUNNED ${encounter.stun.toFixed(1)}s`, color: 'var(--gold-d)' };
   if (battle.bossFreezeTimer > 0) {
     return { text: `❄️ FROZEN ${battle.bossFreezeTimer.toFixed(1)}s`, color: 'var(--frost-d)' };
   }
@@ -393,7 +394,7 @@ function updateSidePanels(): void {
   const intent = getCurrentBossIntent();
   const sig = [
     battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
-    Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
+    Math.ceil(encounter.active ? encounter.stun : 0), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
     act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active,
     Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
   ].join('|');
@@ -408,6 +409,7 @@ function updateSidePanels(): void {
   if (battle.playerSlowTimer > 0) left.push(card('SLOW', `❄${Math.ceil(battle.playerSlowTimer)}s`, '', 'danger'));
   if (battle.playerShield > 0) left.push(card('SHIELD', `🛡${battle.playerShield}`));
   if (battle.duelFrozenT > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.duelFrozenT)}s`, '', 'danger'));
+  if (encounter.active && encounter.stun > 0) left.push(card('STUN', `${Math.ceil(encounter.stun)}s`));
   if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`));
   else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`));
   L.innerHTML = left.join('');
@@ -734,17 +736,21 @@ export function startPvpBattle(opponent: PvpHeroProfile, live = false): void {
 export const encounter = {
   active: false,
   elite: false,
+  firstStrike: false,
+  stun: 0,
   difficulty: 'normal' as Difficulty,
   onReturn: null as null | ((won: boolean, home?: boolean) => void)
 };
 
-export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void, mode: Difficulty = 'normal'): void {
+export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void, mode: Difficulty = 'normal', firstStrike = false): void {
   battle.pvpOpponent = null;
   const actual = stageForDifficulty(stage, mode);
   battle.pvpStageObj = actual;
   battle.liveDuel = false;
   encounter.active = true;
   encounter.elite = elite;
+  encounter.firstStrike = firstStrike;
+  encounter.stun = 0;
   encounter.difficulty = mode;
   encounter.onReturn = onReturn;
   preloadAndLaunchBattle(actual);
@@ -754,9 +760,57 @@ function finishEncounter(won: boolean, home = false): void {
   const cb = encounter.onReturn;
   encounter.active = false;
   encounter.difficulty = 'normal';
+  encounter.firstStrike = false;
+  encounter.stun = 0;
   encounter.onReturn = null;
   battle.pvpStageObj = null;
   cb?.(won, home);
+}
+
+/** Same economy for puzzle victories and map kills. Caller persists the outcome. */
+function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty) {
+  const gateMults = getGateRewardMults(save.facilities?.gate || 1);
+  const rewardCoins = Math.round(sObj.coins * gateMults.coin);
+  const rewardXp = Math.round(sObj.xp * gateMults.xp);
+  const drops: string[] = [];
+  const nDrops = elite ? 3 : 1 + (Math.random() < 0.4 ? 1 : 0);
+  if (!save.loot) save.loot = {};
+  for (let i = 0; i < nDrops; i++) {
+    const d = rollLoot(sObj.zone, elite ? 0.25 : 0.05);
+    save.loot[d.id] = (save.loot[d.id] || 0) + 1;
+    drops.push(`${d.icon} ${d.name}`);
+  }
+  const stones = rollStoneDrop(elite, sObj.isBoss);
+  if (stones) {
+    save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;
+    drops.push(`🪨 Enhance Stone x${stones}`);
+  }
+  const gear = rollGearDrop(sObj.zone, elite, sObj.isBoss, sObj.id, difficulty);
+  let gearHtml = '';
+  if (gear) {
+    const it = ITEMS[gear.id];
+    const r = itemRarity(gear.id);
+    gearHtml = `<div class="win-loot-pill gear-drop" style="border-color:${RARITY_COLOR[r]};">⚔ <b style="color:${RARITY_COLOR[r]};">${r.toUpperCase()}</b> ${it.name}${gear.dup ? ` (owned → 🪨 x${gear.stones})` : ' — equip it in Cabin!'}</div>`;
+    if (!gear.dup && RARITY_ORDER[r] >= 2) setTimeout(() => SFX.win(), 700);
+  }
+  save.coins += rewardCoins;
+  save.gems += sObj.gems;
+  const prevLv = save.level;
+  save.xp += rewardXp;
+  while (save.xp >= xpToNext(save.level)) {
+    save.xp -= xpToNext(save.level);
+    save.level++;
+  }
+  return { rewardCoins, rewardXp, drops, gearHtml, prevLv, gearName: gear ? ITEMS[gear.id].name : '' };
+}
+
+export function grantQuickKill(stage: StageDef): { coins: number; xp: number; items: string[]; levelUp: boolean } {
+  // Defense in depth: only normal, non-boss Wilds encounters invoke this.
+  if (stage.isBoss) throw new Error('Cannot quick-kill a boss');
+  if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
+  save.questStats.wins++;
+  const r = grantWildRewards(stage, false, 'normal');
+  return { coins: r.rewardCoins, xp: r.rewardXp, items: [...r.drops, ...(r.gearName ? [r.gearName] : [])], levelUp: save.level > r.prevLv };
 }
 
 function handleEncounterWin(sObj: StageDef): void {
@@ -784,38 +838,7 @@ function handleEncounterWin(sObj: StageDef): void {
   save.questStats.wins++;
   bumpQuest('win');
   if (encounter.elite) bumpQuest('elite');
-  const gateMults = getGateRewardMults(save.facilities?.gate || 1);
-  const rewardCoins = Math.round(sObj.coins * gateMults.coin);
-  const rewardXp = Math.round(sObj.xp * gateMults.xp);
-  const drops: string[] = [];
-  const nDrops = encounter.elite ? 3 : 1 + (Math.random() < 0.4 ? 1 : 0);
-  if (!save.loot) save.loot = {};
-  for (let i = 0; i < nDrops; i++) {
-    const d = rollLoot(sObj.zone, encounter.elite ? 0.25 : 0.05);
-    save.loot[d.id] = (save.loot[d.id] || 0) + 1;
-    drops.push(`${d.icon} ${d.name}`);
-  }
-  const stones = rollStoneDrop(encounter.elite, sObj.isBoss);
-  if (stones) {
-    save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;
-    drops.push(`🪨 Enhance Stone x${stones}`);
-  }
-  const gear = rollGearDrop(sObj.zone, encounter.elite, sObj.isBoss, sObj.id, encounter.difficulty);
-  let gearHtml = '';
-  if (gear) {
-    const it = ITEMS[gear.id];
-    const r = itemRarity(gear.id);
-    gearHtml = `<div class="win-loot-pill gear-drop" style="border-color:${RARITY_COLOR[r]};">⚔ <b style="color:${RARITY_COLOR[r]};">${r.toUpperCase()}</b> ${it.name}${gear.dup ? ` (owned → 🪨 x${gear.stones})` : ' — equip it in Cabin!'}</div>`;
-    if (!gear.dup && RARITY_ORDER[r] >= 2) setTimeout(() => SFX.win(), 700);
-  }
-  save.coins += rewardCoins;
-  save.gems += sObj.gems;
-  const prevLv = save.level;
-  save.xp += rewardXp;
-  while (save.xp >= xpToNext(save.level)) {
-    save.xp -= xpToNext(save.level);
-    save.level++;
-  }
+  const { rewardCoins, rewardXp, drops, gearHtml, prevLv } = grantWildRewards(sObj, encounter.elite, encounter.difficulty);
   persistSave();
 
   const hpPct = battle.playerHp / battle.playerMaxHp;
@@ -921,6 +944,14 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.bossEnraged = false;
   battle.bossFrozen = false;
   battle.bossFreezeTimer = 0;
+  encounter.stun = 0;
+  if (encounter.active && encounter.firstStrike && !isPvp) {
+    const def = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
+    const hit = Math.max(8, Math.round(st.atk * (1 - def)));
+    battle.bossHp = Math.max(1, sObj.hp - hit);
+    encounter.stun = 3;
+    encounter.firstStrike = false;
+  }
   resetFreezeFx();
   resetUltBoard();
   battle.bossChillTimer = 0;
@@ -1662,11 +1693,17 @@ export function tickBattle(dt: number): void {
 
       tickFrostbite(dt);
       tickGearSets(dt);
+      const stunned = encounter.active && encounter.stun > 0;
+      if (stunned) {
+        const prev = Math.ceil(encounter.stun);
+        encounter.stun = Math.max(0, encounter.stun - dt);
+        if (Math.ceil(encounter.stun) !== prev) updateBattleHUD();
+      }
       if (battle.bossFreezeTimer > 0) {
         battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);
         battle.bossFrozen = battle.bossFreezeTimer > 0;
         if (battle.bossFreezeTimer === 0) updateBattleHUD();
-      } else if (!battle.bossActing && !battle.liveDuel) {
+      } else if (!stunned && !battle.bossActing && !battle.liveDuel) {
         if (battle.bossChillTimer > 0) battle.bossChillTimer = Math.max(0, battle.bossChillTimer - dt);
         // Late-fight enrage: when Boss HP < 35%, Boss ATB speeds up +35%!
         const enrageMult = battle.bossHp / battle.bossMaxHp < 0.35 ? 1.35 : 1.0;
@@ -1679,7 +1716,7 @@ export function tickBattle(dt: number): void {
       if (battle.phase === 'PUZZLE' && battle.playerAtb >= 100 && hasChargedPuzzleAction() && !(battle.duelFrozenT > 0)) {
         void runPlayerAction();
       }
-      if (battle.bossAtb >= 100 && !battle.bossActing && !battle.liveDuel) {
+      if (!stunned && battle.bossAtb >= 100 && !battle.bossActing && !battle.liveDuel) {
         void runBossAction();
       }
     }

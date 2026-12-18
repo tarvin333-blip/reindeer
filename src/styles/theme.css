@@ -4019,3 +4019,9 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   52% { transform: var(--follow); }
   80%, 100% { transform: translateX(-36px); }
 }
+
+/* Wilds attack stays above the lower safe area, independent of map scaling. */
+#exAttackBar { min-height: 48px; font-size: 14px; }
+#exAttackHint { min-width: 0; line-height: 1.15; }
+#exAttack { flex: none; min-width: 94px; min-height: 44px; padding: 7px 10px; }
+#exAttack.quick-ready { background: var(--sage); color: var(--ink); }
