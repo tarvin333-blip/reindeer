@@ -1,6 +1,6 @@
 # HANDOFF — ส่งต่องานไป ChatGPT (Codex/Agent) แล้วส่งกลับ Claude
 
-สถานะ ณ ส่งต่อ: **PATCH 122** (ระบบเควสหมู่บ้านเสร็จ ดีพลอยแล้ว) · branch งานหลัก = `main`
+สถานะ ณ ส่งต่อ: **PATCH 124** — รวม Stage A และต้นแบบ Cookie Meadow
 
 ## 1) วิธีเริ่ม (ผู้ใช้ทำ)
 1. ให้ ChatGPT/Codex เข้าถึง repo `tarvin333-blip/reindeer` (หรือ clone แล้วชี้โฟลเดอร์).
@@ -8,7 +8,7 @@
 3. ให้ทำงานบน branch ใหม่จาก `main` เช่น `chatgpt/<งาน>` แล้ว merge เข้า `main` เมื่อเสร็จ (build ผ่าน).
 
 ### Prompt เริ่มงาน (คัดลอกไปวาง)
-> อ่าน `AGENTS.md`, `CLAUDE.md` (โดยเฉพาะบูลเล็ต PATCH ล่าสุด), `TODO.md`, `HANDOFF.md` ใน repo นี้ก่อน แล้วทำงานต่อจาก PATCH 122 ตามกฎใน AGENTS.md (ตอบไทย, แย้งตรงๆ, อัปเดต TODO.md ทุกครั้ง, tsc+build ผ่านก่อน commit, เพิ่ม PATCH). งานแรกที่ขอ: <ใส่งานจากข้อ 2>
+> อ่าน `AGENTS.md`, `CLAUDE.md` (โดยเฉพาะบูลเล็ต PATCH ล่าสุด), `TODO.md`, `HANDOFF.md` ใน repo นี้ก่อน แล้วทำงานต่อจาก PATCH 124 ตามกฎใน AGENTS.md (ตอบไทย, แย้งตรงๆ, อัปเดต TODO.md ทุกครั้ง, tsc+build ผ่านก่อน commit, เพิ่ม PATCH). งานแรกที่ขอ: <ใส่งานจากข้อ 2>
 
 ## 2) งานถัดไปที่ตกลงกันแล้ว (ลำดับแนะนำ)
 ดูรายละเอียดใน `TODO.md` หัวข้อ "🏁 โครงเกมหลังจบ" และ "🏔️ คอนเทนต์ใหม่":
@@ -33,16 +33,16 @@
 3. เปิด Claude เซสชันใหม่ แล้วพิมพ์: "อ่าน AGENTS.md, CLAUDE.md, TODO.md, HANDOFF.md แล้วทำต่อจาก PATCH <เลขล่าสุด> บน main" — Claude จะ `git pull` main เองและต่อได้ทันที.
 
 ## 5) บันทึกส่งต่อ (ให้ผู้ที่ทำงานต่อเขียนเพิ่มด้านล่าง)
-- **ChatGPT — PATCH 123 / Stage A (branch `chatgpt/stage-a`, รอผู้ใช้อนุมัติ merge):** ฉากจบ VN 10 ช่วง + THE END? / HARD MODE UNLOCKED, skip/reload/เซฟเก่าที่ชนะ Krampus แล้ว, Hard progress แยก Normal, สวิตช์ Village Gate, บันทึกโหมด expedition และป้าย HUD; ช่องคลาส ??? Coming soon ไม่ให้เลือก; 3 เควส Elder + manual/tips/hints.
+- **ChatGPT — PATCH 123 / Stage A (branch `chatgpt/stage-a`, อนุมัติแล้ว):** ฉากจบ VN 10 ช่วง + THE END? / HARD MODE UNLOCKED, skip/reload/เซฟเก่าที่ชนะ Krampus แล้ว, Hard progress แยก Normal, สวิตช์ Village Gate, บันทึกโหมด expedition และป้าย HUD; ช่องคลาส ??? Coming soon ไม่ให้เลือก; 3 เควส Elder + manual/tips/hints.
 - บาลานซ์: HP ×1.6 / ดาเมจ ×1.25 ขั้นต่ำ + floor ตามโซนเทียบ Krampus Normal (HP 70/80/90/100/100%, ATK 60/70/80/90/100%), HP บอส Hard 8526/9744/10962/13568/19488, ATB ×1.1 (hazard ถี่ขึ้นตาม ATB), อีลิท +1 ต่อแมพ (โดยทั่วไป 2→3), เหรียญ/EXP ต่อไฟต์ ×1.5, เกียร์ 9/19/42% (มอน/อีลิท/บอส) คงโอกาส Legendary เดิมต่อไฟต์. Hard first clear ได้ 2 cores, repeat 1. ไม่เปลี่ยน Normal/PvP.
 - QA: TypeScript + production build; Chromium viewport 390×844 ใช้ debug force-win ทดสอบฉากจบจริง, skip/migration/reload, สวิตช์ Gate, ป้าย Wilds/Battle, Hard บอสโซน 1 HP 8526 ATK 130 ATB 14.52, Elite 3, progression แยกและปลดโซนถัดไป. ตรวจช่อง ??? ที่ disabled, เควสสองข้อแรกพร้อมรับรางวัล/ข้อสามนับ 1 โซน, PvP snapshot local ไม่รับตัวคูณ Hard (HP/ATK/ATB ตรงกับ PvP stage); ไม่มี page error ใหม่ในเส้นทางที่ทดสอบ; build มี warning เดิมเรื่อง asset/bundle. ยังไม่ได้เล่นครบทุกบอสโดยไม่ใช้ debug, มือถือจริง, Firebase/Google/Cloud และดวลสดจริง.
 - รอผู้ใช้: คอนเซ็ปต์คลาสใหม่ (ชื่อ, บทบาท, สีบล็อก, สกิล) + ภาพ chibi/ท่าและพอร์ตเทรต; ภาพโซน 6–10/บอส/แมพป่า. ใช้ภาพเดิมใน epilogue และ placeholder โค้ดสำหรับคลาส.
-- main ยัง PATCH 122; ห้าม merge จนผู้ใช้ตรวจและตอบ OK. หลัง merge พิจารณา Stage B (Hell) ตาม TODO.md.
+- ผู้ใช้อนุมัติรวม PATCH 123 และ 124 เข้า main พร้อมกัน ตรวจ GitHub Pages และระบบเตือนอัปเดตเมื่อกลับหมู่บ้านหลังปล่อย
 
-- PATCH 124 ต้นแบบ Cookie Meadow บน chatgpt/cookie-meadow ต่อจาก PATCH 123 เท่านั้น ยังไม่ merge. ใช้กริด 16px และภาพชั่วคราวจากโค้ด ดู docs/cookie-meadow. ตรวจ Chromium 390×844 ที่ประตู กระท่อม บ่อน้ำ โดยเปิดแผนที่และย้ายตัวด้วย debug. ยังไม่ได้ทดสอบมือถือจริง ประสิทธิภาพ หรือทุก seed. รอตรวจโทนก่อนทำ POI ที่เหลือและโซน 2–5.
+- PATCH 124 ต้นแบบ Cookie Meadow บน chatgpt/cookie-meadow ต่อจาก PATCH 123 (อนุมัติแล้ว). ใช้กริด 16px และภาพชั่วคราวจากโค้ด ดู docs/cookie-meadow. ตรวจ Chromium 390×844 ที่ประตู กระท่อม บ่อน้ำ โดยเปิดแผนที่และย้ายตัวด้วย debug. ยังไม่ได้ทดสอบมือถือจริง ประสิทธิภาพ หรือทุก seed. งานถัดไปทำ POI ที่เหลือและโซน 2–5.
 
 ## 6) กระดานงาน (กันสองคนทำชนกัน) — ทุกคนต้องอ่านก่อนเริ่ม และเขียนก่อนหยุด
 กติกา: **ทำทีละคน** คนเริ่มงานให้แก้บรรทัด "ตอนนี้ใครทำ" เป็นชื่อตัวเอง + งานที่ทำ + branch แล้ว commit/push ก่อนแตะโค้ด เมื่อหยุดให้ merge เข้า main, ตั้งเป็น "ว่าง", และเขียนสรุปในข้อ 5 ถ้าบรรทัดนี้ไม่ใช่ "ว่าง" ห้ามเริ่มงานอื่น ให้ถามผู้ใช้ก่อน
-- ตอนนี้ใครทำ: **ChatGPT — รอตรวจต้นแบบ Cookie Meadow** · branch `chatgpt/cookie-meadow` (ต่อจาก Stage A รออนุมัติ)
-- PATCH ล่าสุดที่ merge เข้า main: 122
+- ตอนนี้ใครทำ: **ว่าง**
+- PATCH ล่าสุดที่ merge เข้า main: 124
 - งานที่ห้ามทำซ้อนกัน: Stage A และระบบเซฟ, การต่อสู้, Wilds, Village Gate, คลาสลับ, เควสที่เกี่ยวข้อง
