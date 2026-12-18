@@ -342,6 +342,17 @@ export function clearStageSplatter(): void {
   if (sc) sc.getContext('2d')?.clearRect(0, 0, sc.width, sc.height);
 }
 
+// Owner-approved cut-in review IDs 07, 16, 23, 31, 50, 53, 62.
+const MIRRORED_CUTIN_PATHS = new Set([
+  'heroes/striker/bonus_1.webp',
+  'cutins/frost_s1.png',
+  'cutins/cleric_s1.png',
+  'cutins/archer_s1.png',
+  'bosses/b1/hurt_2.webp',
+  'bosses/boss_2_s1.png',
+  'bosses/boss_5_s1.png',
+].map(path => import.meta.env.BASE_URL + 'assets/' + path));
+
 export async function playCutIn({
   who = 'hero',
   stageObj = null,
@@ -446,13 +457,14 @@ export async function playCutIn({
       portraitImg.src = chosenPath;
       strip.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.toggle('boss-side', who === 'boss');
-      portraitImg.classList.toggle('pvp-flip', isPvpBoss);
+      // A PvP opponent stands on the opposite side. Cancel the two flips if both apply.
+      portraitImg.classList.toggle('cutin-mirror', MIRRORED_CUTIN_PATHS.has(chosenPath) !== isPvpBoss);
       captionEl?.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.toggle('axe-pose', chosenPath.endsWith('/bosses/b1/atk_0.webp'));
       portraitImg.classList.add('show');
     } else {
       strip.classList.toggle('boss-side', who === 'boss');
-      portraitImg.classList.remove('show', 'boss-side', 'pvp-flip', 'axe-pose');
+      portraitImg.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
       captionEl?.classList.toggle('boss-side', who === 'boss');
     }
   }
@@ -498,6 +510,6 @@ export async function playCutIn({
   clearInterval(speedTimer);
   ov.classList.remove('active');
   strip.classList.remove('boss-side');
-  portraitImg?.classList.remove('show', 'boss-side', 'pvp-flip', 'axe-pose');
+  portraitImg?.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
   captionEl?.classList.remove('boss-side');
 }

@@ -1585,7 +1585,7 @@ body {
   filter: drop-shadow(3px 2px 0 rgba(54, 45, 66, 0.68));
 }
 .cutin-portrait-img.show { display: block; }
-.cutin-portrait-img.pvp-flip { transform: scaleX(-1); }
+.cutin-portrait-img.cutin-mirror { transform: scaleX(-1); }
 /* b1 attack artwork has the axe on the left and both legs on the right.
    Only the blade may cross the lower rail. All other poses sit above it. */
 .cutin-portrait-img.axe-pose {
