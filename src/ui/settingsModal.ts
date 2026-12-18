@@ -112,8 +112,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Tap to walk. Monsters chase you when they see you: touch = fight.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',
       'New trips lead through Whiteout Pass, Glacier Cavern and Frost Rift to the Ice Citadel. Look for crossings in the rift. Blizzards do not damage you.',
-      'A gold star marks a local event unique to each zone. Choose one reward per expedition. Look for ? events, chests and 5 landmarks (ruins, hut, giant tree, spring, deep pit).',
-      'Beat the zone boss in the far north to unlock the next zone. Dying only costs XP.'
+      'New trips have two gold-star sites. Choose one reward per site. MARK THE PASS reveals the approach on your mini-map. Look for ? events, chests and 5 landmarks (ruins, hut, giant tree, spring, deep pit).',
+      'Find the narrow crossing along the north bank. Some turns lead to dead ends. Tap only explored ground inside the pass. Beat the zone boss to unlock the next zone. Dying only costs XP.'
     ]
   },
   {

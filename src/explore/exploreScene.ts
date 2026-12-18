@@ -1,6 +1,7 @@
+import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
 import { paintArena, paintChest, livingGround, livingActors, type LivingState } from './livingWilds';
 import { onAccountChange, verifyWildsTester } from '../online/account';
-import { drawEvent, eventNames, localEvents } from './eventArt';
+import { drawEvent, eventNames, localEvents, sitePairs } from './eventArt';
 import { paintTerrain, paintForest } from './forest';
 import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
@@ -67,6 +68,8 @@ interface EventPoi { id: number; x: number; y: number; kind: string; done: boole
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
+  pass?: BossPass;
+  passMarked?: boolean;
   winding: boolean;
   life: LivingState;
   iceLayout: boolean;
@@ -151,15 +154,15 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass);
     if (st) return st;
   }
-  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding)!;
+  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass)!;
 }
 
-function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -276,7 +279,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   for (const lk of order) {
     for (let tries = 0; tries < 200; tries++) {
       const tx = 7 + Math.floor(rnd() * (MW - 14));
-      const ty = by + 13 + Math.floor(rnd() * (sy - by - 26));
+      const ty = bossPass ? 32 + Math.floor(rnd() * (sy - 41)) : by + 13 + Math.floor(rnd() * (sy - by - 26));
       if (lmSites.some(s => Math.hypot(s.tx - tx, (s.ty - ty) * 0.8) < 15)) continue;
       lmSites.push({ kind: lk, tx, ty });
       break;
@@ -289,6 +292,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     for (const f of landmarkFootprint(s.kind)) kind[tileIdx(s.tx + f.dx, s.ty + f.dy)] = f.k;
   }
 
+  const pass = bossPass ? cutPass(kind, trail, MW, zone, seed) : undefined;
   // BFS from the gate
   let dist = new Int16Array(MW * MH);
   let q: number[] = [];
@@ -312,8 +316,16 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     }
   };
   bfs();
-  // a landmark clearing cut off by trees gets a short trail to the nearest reachable tile
-  {
+  if (pass) {
+    const protectedTiles = new Set<number>();
+    for (const s of lmSites) for (const f of landmarkFootprint(s.kind)) protectedTiles.add(tileIdx(s.tx+f.dx,s.ty+f.dy));
+    const goals = [tileIdx(pass.mouth,bank), ...lmSites.map(s => {
+      const pt = landmarkPoint(s.kind,s.tx,s.ty);
+      return tileIdx(Math.floor(pt.x/T), Math.floor(pt.y/T));
+    })];
+    for (const goal of goals) if (joinBank(kind,MW,dist,goal,protectedTiles)) bfs();
+  } else {
+    // Preserve pre-130 trail carving and its placement sequence.
     let carved = false;
     for (const s of lmSites) {
       const pt = landmarkPoint(s.kind, s.tx, s.ty);
@@ -349,11 +361,12 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   for (let i = 0; i < kind.length; i++) if (kind[i] === 0 && dist[i] < 0) kind[i] = 1;
 
   let maxD = 0;
-  for (const i of q) maxD = Math.max(maxD, dist[i]);
+  for (const i of q) if (!pass || i >= bank * MW) maxD = Math.max(maxD, dist[i]);
   const used: { x: number; y: number }[] = [{ x: sx * T + 8, y: sy * T + 8 }, { x: bx * T + 8, y: by * T + 8 }];
   const pick = (minD: number, maxDist: number, sep: number): { x: number; y: number } | null => {
     for (let tries = 0; tries < 400; tries++) {
       const idx = q[Math.floor(rnd() * q.length)];
+      if (pass && idx < (bank + 2) * MW) continue;
       const d = dist[idx];
       if (d < minD || d > maxDist) continue;
       const px = (idx % MW) * T + 8;
@@ -368,7 +381,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   };
 
   const st: ExploreState = {
-    seed, zone, difficulty, iceLayout, winding, life: { steps: [], hares: [] }, kind, dist,
+    seed, zone, difficulty, iceLayout, winding, pass, life: { steps: [], hares: [] }, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
@@ -396,7 +409,9 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   }
   // warps at ~1/3 and ~2/3 of the way
   for (let i = 0; i < 4; i++) {
-    const p = pick(Math.floor(maxD * (0.14 + i * 0.2)), Math.floor(maxD * (0.26 + i * 0.2)), 110);
+    const p = pick(Math.floor(maxD * (0.14 + i * 0.2)), Math.floor(maxD * (0.26 + i * 0.2)), 110)
+      ?? (pass ? pick(Math.floor(maxD * (0.08 + i * 0.2)), Math.floor(maxD * (0.32 + i * 0.2)), 72) : null)
+      ?? (pass ? pick(12,maxD,64) : null);
     if (p) st.warps.push({ idx: i, x: p.x, y: p.y, armed: true });
   }
   for (let i = 0; i < 14; i++) {
@@ -421,10 +436,19 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     if (extra) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], extra.x, extra.y, true));
   }
   // Append only after all existing seeded spawns so old chest/event/monster IDs remain stable.
-  if (localEvents[zone]) {
+  if (pass && sitePairs[zone]) {
+    const pair = sitePairs[zone];
+    const choice = Math.floor(rnd()*2);
+    const types = [pair[choice], rnd()<0.5 ? localEvents[zone] : pair[1-choice]];
+    for (const [j,kind] of types.entries()) {
+      const site = pick(12,maxD,72) ?? pick(10,maxD,32);
+      if (site) st.events.push({id:106+j,...site,kind,done:false,armed:true});
+    }
+  } else if (localEvents[zone]) {
     const site = pick(12, maxD, 56) ?? pick(10, maxD, 32);
     if (site) st.events.push({id:106, ...site, kind:localEvents[zone],done:false,armed:true});
   }
+  if (pass && !force && (st.events.length !== 8 || st.warps.length !== 4 || st.chests.length !== 14)) return null;
   renderBase(st, trail);
   return st;
 }
@@ -441,6 +465,7 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
   const c = cv.getContext('2d')!;
   c.imageSmoothingEnabled = false;
   paintTerrain(c, st, trail);
+  if (st.pass) paintPass(c, st.pass, st.zone, st.kind, MW);
   paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8);
   for (const lm of st.landmarks) {
     if (lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
@@ -502,6 +527,7 @@ function findPath(st: ExploreState, fx: number, fy: number, wx: number, wy: numb
       if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
       const ni = tileIdx(nx, ny);
       if (prev[ni] !== -2 || st.kind[ni] !== 0) continue;
+      if (st.pass && ny < bank && !st.explored[ni]) continue;
       prev[ni] = cur;
       q.push(ni);
     }
@@ -511,7 +537,7 @@ function findPath(st: ExploreState, fx: number, fy: number, wx: number, wy: numb
   for (let cur = goal; cur !== start && cur >= 0; cur = prev[cur]) out.push({ x: (cur % MW) * T + 8, y: ((cur / MW) | 0) * T + 8 });
   out.reverse();
   // final leg goes to the exact tapped pixel when it is on the same free tile
-  if (Math.floor(wx / T) === tx && Math.floor(wy / T) === ty) out.push({ x: wx, y: wy });
+  if ((!st.pass || ty >= bank || canStand(st, wx, wy)) && Math.floor(wx / T) === tx && Math.floor(wy / T) === ty) out.push({ x: wx, y: wy });
   return out;
 }
 
@@ -541,7 +567,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
+  save.expedition = { passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -585,7 +611,8 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass);
+    ex.passMarked = exp.passMarked;
     for (const ch of ex.chests) {
       ch.opened = ch.raised = exp.used.includes(ch.id);
       ch.lid = ch.raised ? 1 : 0;
@@ -603,7 +630,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     const seed = Math.floor(Math.random() * 1e9);
     ex = generate(seed, zone, mode);
-    save.expedition = { winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   ex.grace = 2;
@@ -616,9 +643,9 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     persistSave();
     showModal('🧭 WELCOME TO THE WILDS', [
       '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
-      '• 💀 A <b>zone boss</b> waits in a boss room far to the north. Find it and win to unlock the next zone!',
+      '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
       '• <b>Monsters are visible</b> — touch one to fight, or steer around it. New ones keep spawning!',
-      '• A <b>gold star</b> marks a unique local event in each zone. Choose one reward or leave. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
+      '• Visit <b>gold stars</b> for rewards or a map clue. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
       '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
       '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
@@ -725,6 +752,11 @@ function runEvent(ev: EventPoi): void {
   const finish = (): void => { ev.done = true; persistExpedition(); };
   const leave: ModalBtn = { label: 'LEAVE', fn: () => { ev.armed = false; } };
   switch (ev.kind) {
+    case 'mailbox': case 'choir':
+    case 'beacon': case 'tent':
+    case 'mushroom': case 'harp':
+    case 'winch': case 'mirror':
+    case 'crown': case 'organ':
     case 'oven':
     case 'sled':
     case 'clock':
@@ -744,7 +776,27 @@ function runEvent(ev: EventPoi): void {
         }
         st.miniDirty=true; showToast('Nearby terrain revealed');
       };
+      const revealPass = () => {
+        const st=ex!;
+        if (!st.pass) return;
+        st.passMarked=true;
+        const x=st.pass.mouth;
+        for(let y=bank-2;y<=bank+1;y++) for(let dx=-1;dx<=1;dx++) st.explored[tileIdx(x+dx,y)]=1;
+        st.miniDirty=true;
+        showToast('Green marker to the north' + (x<MW/2?'west':'east'));
+      };
+      const clue = ex.passMarked ? collect('SCOUT NEARBY (map)',scout) : collect('MARK THE PASS (map)',revealPass);
       const options: Record<string,[string,ModalBtn,ModalBtn]> = {
+        mailbox:['A red envelope bears a ranger’s seal. Read the route or trade the stamp?',clue,collect('SELL STAMP (+12G)',coins)],
+        choir:['A choir of bells sings of the hidden bridge. Which tune will you play?',clue,collect('LULLABY (+25% HP)',heal(0.25))],
+        beacon:['A blue signal lamp cuts through the whiteout. Aim it at the pass or check the supply tin.',clue,collect('SEARCH TIN (loot)',loot)],
+        tent:['A scout left a chart and a flask of hot tea inside the tent.',clue,collect('DRINK TEA (+25% HP)',heal(0.25))],
+        mushroom:['Blue spores drift toward a hidden tunnel. Follow them or pick a glowing cap.',clue,collect('PICK CAP (loot)',loot)],
+        harp:['A crystal harp answers every note with an echo. Listen for a passage or a healing chord.',clue,collect('PLAY A CHORD (+25% HP)',heal(0.25))],
+        winch:['A taut rope leads into the mist. Trace its path or haul up the old basket.',clue,collect('LIFT BASKET (loot)',loot)],
+        mirror:['Beyond the glass, a bridge hangs over the void. Study the reflection or take the silver frame.',clue,collect('SELL FRAME (+48G)',coins)],
+        crown:['A crown lies on a velvet cushion. Its jewels form a plan of the citadel.',clue,collect('TAKE A JEWEL (loot)',loot)],
+        organ:['The palace organ can call the gatekeeper or play a hymn of renewal.',clue,collect('PLAY HYMN (+30% HP)',heal(0.30))],
         oven:['A tray of gingerbread is still warm.',collect('EAT (+25% HP)',heal(0.25)),collect('SELL THE BATCH (+12G)',coins)],
         sled:['A snowbound sled holds a map and a sealed crate.',collect('READ THE MAP (reveal area)',scout),collect('OPEN CRATE (loot)',loot)],
         clock:['The clockwork robin needs one last turn of the key.',collect('REPAIR (+60 XP)',()=>{save.xp+=60;showToast('+60 XP');}),collect('SALVAGE (loot)',loot)],
@@ -982,6 +1034,7 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
   if (ti === lastTargetTile) return;
   lastTargetTile = ti;
   ex.path = findPath(ex, ex.hx, ex.hy, wx, wy);
+  if (ex.pass && !ex.path.length && wy < bank*T && e.type==='pointerdown') showToast('Explore the northern pass a few steps at a time.');
   ex.walking = ex.path.length > 0;
 }
 
@@ -1186,6 +1239,7 @@ function tick(st: ExploreState, dt: number): void {
         const idx = st.reachable[Math.floor(Math.random() * st.reachable.length)];
         const px = (idx % MW) * T + 8;
         const py = ((idx / MW) | 0) * T + 8;
+        if (st.pass && py < (bank + 2) * T) continue;
         if (Math.hypot(px - st.hx, py - st.hy) < 160 || Math.hypot(px - st.gate.x, py - st.gate.y) < 110) continue;
         if (Math.abs(px - (st.bossRoom.cx * T + 8)) < 10 * T && Math.abs(py - (st.bossRoom.cy * T + 8)) < 7 * T) continue;
         const types = ZONE_MONSTERS[st.zone] || ZONE_MONSTERS[1];
@@ -1201,7 +1255,7 @@ function tick(st: ExploreState, dt: number): void {
     for (const ev of st.events) {
       const d = Math.hypot(ev.x - st.hx, ev.y - st.hy);
       if (d > 30) ev.armed = true;
-      if (ev.id === 106 && !ev.done && d < 72 && !save.seenHints?.includes('local_site')) {
+      if (ev.id >= 106 && !ev.done && d < 72 && !save.seenHints?.includes('local_site')) {
         (save.seenHints ??= []).push('local_site');
         showToast('Gold star: ' + eventNames[ev.kind] + ' • choose one reward');
       }
@@ -1345,7 +1399,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const y = Math.round(ev.y - camY);
       const bob = Math.round(Math.sin(tSec * 3 + ev.id) * 1.5);
       drawEvent(c, ev.kind, x, y, tSec);
-      if (ev.id === 106) {
+      if (ev.id >= 106) {
         const rows = [8, 8, 28, 127, 62, 28, 54, 34];
         for (let r = 0; r < rows.length; r++) for (let i = 0; i < 7; i++) {
           if (!(rows[r] & (1 << i))) continue;
@@ -1477,9 +1531,13 @@ function drawMinimap(st: ExploreState, tSec: number): void {
   const seen = (x: number, y: number): boolean => !!st.explored[tileIdx(Math.floor(x / T), Math.floor(y / T))];
   const dot = (x: number, y: number, col: string, r = 1): void => { m.fillStyle = col; m.fillRect(Math.floor(x / T) - r, Math.floor(y / T) - r, r * 2 + 1, r * 2 + 1); };
   dot(st.gate.x, st.gate.y, '#f6c94a', 1);
+  if (st.pass && st.passMarked && !st.bossDead) {
+    dot(st.pass.mouth*T, (bank-1)*T, '#193453', 2);
+    dot(st.pass.mouth*T, (bank-1)*T, '#8cff93', 1);
+  }
   for (const w of st.warps) if (seen(w.x, w.y)) dot(w.x, w.y, '#7fe0e8');
   for (const ch of st.chests) if (!ch.opened && seen(ch.x, ch.y)) dot(ch.x, ch.y, '#e0a93a', 0);
-  for (const ev of st.events) if (!ev.done && seen(ev.x, ev.y)) dot(ev.x, ev.y, ev.id === 106 ? '#ffb22c' : '#fffaf0', ev.id === 106 ? 1 : 0);
+  for (const ev of st.events) if (!ev.done && seen(ev.x, ev.y)) dot(ev.x, ev.y, ev.id >= 106 ? '#ffb22c' : '#fffaf0', ev.id >= 106 ? 1 : 0);
   for (const lm of st.landmarks) if (seen(lm.x, lm.y)) dot(lm.x, lm.y, lm.done ? '#8a8098' : '#c9a0ff', 1);
   if (!st.bossDead && seen(st.bossRoom.cx * T, st.bossRoom.cy * T)) dot(st.bossRoom.cx * T, st.bossRoom.cy * T, '#ff3a55', 2);
   if (Math.floor(tSec * 3) % 2 === 0) dot(st.hx, st.hy, '#ffffff', 1);

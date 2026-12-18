@@ -142,7 +142,7 @@ export const QUESTS: QuestDef[] = [
 
   // ── Elder's second chain: the Wilds, bosses, PvP (shown on the Elder after his first chain) ──
   { chain: 'local_sites', id: 'qw_local', npc: 'elder', title: 'A Local Secret', target: 1, key: 'local_site',
-    teach: 'Look for the gold star above a local attraction. Every zone has a different one. Choose a reward to complete the visit.',
+    teach: 'New trips have two gold-star sites. Choose a reward or use MARK THE PASS to find the hidden approach to the boss.',
     goal: 'Complete a gold-star event', reward: { gems: 1, coins: 60 }, go: 'wilds' },
   { chain: 'wilds', id: 'qw_chest', npc: 'elder', title: 'Into the Wilds', target: 3, key: 'chest',
     teach: 'The <b>Village Gate</b> leads to the Wilds. Monsters chase you; chests hide loot. Dying only costs XP.',

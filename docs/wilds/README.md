@@ -1,4 +1,20 @@
-# Wilds · PATCH 129
+# Wilds · PATCH 130
+
+![ทางเข้าลานบอสและจุดสนใจ](approach.png)
+
+แต่ละคอลัมน์เรียงตามโซน แถวบนเป็นประตูด้านใน แถวกลางเป็นปากทางฝั่งใต้ ภาพตัวอย่างจากเซฟทดสอบเปิดหมอกเพื่อดูทาง แถวล่างเป็น POI ใหม่โซนละสองแบบ
+
+[แผ่นภาพเหตุการณ์](events.png) มี 20 แถว ขนาดช่อง 24×24 พิกเซล สี่เฟรมต่อแถว เรียงตาม eventNames ใน src/explore/eventArt.ts แถวที่ 11–20 คือจุดใหม่ที่อาจให้เลือก MARK THE PASS
+
+| โซน | เส้นทาง | คลังดาวทองที่สุ่มมาสองจุด |
+| --- | --- | --- |
+| 1 | สะพานไม้ข้ามแม่น้ำ | Gingerbread Oven, Holly Post, Bell Choir |
+| 2 | สันน้ำแข็ง | Lost Sled, Storm Beacon, Scout Tent |
+| 3 | อุโมงค์ผลึก | Clockwork Robin, Glowcap Garden, Crystal Harp |
+| 4 | สะพานเหว | Echo Prism, Lost Hoist, Rift Mirror |
+| 5 | ระเบียงปราสาท | Ember Forge, Royal Reliquary, Frost Organ |
+
+## PATCH 129
 
 ![ลานบอส แผนที่ และหีบในเกม](living.png)
 

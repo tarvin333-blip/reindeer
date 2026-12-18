@@ -78,6 +78,8 @@ export interface ExpeditionSave {
   warp: number; // -1 = village gate, otherwise warp-point index
   used: number[]; // consumed chest / event ids (300 = zone boss beaten)
   fog?: string; // explored-tile bitmap (hex)
+  passMarked?: boolean;
+  bossPass?: boolean; // PATCH 130, keep earlier expedition layouts intact
   winding?: boolean; // PATCH 129, never reroute an existing trip
   iceLayout?: boolean; // absent on pre-128 expeditions, preserve their seeded positions
   difficulty?: Difficulty; // old expeditions default to Normal
