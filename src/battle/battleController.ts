@@ -110,7 +110,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard guardians open Hell challenges.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9.'
   }
 ];
 
@@ -139,7 +139,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Enemy ATB fills faster in Hard and even faster in Hell. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. Clear Hell Zone 1 for Forge LV.10. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
@@ -895,9 +895,8 @@ export function startBattle(stageId: number): void {
 function launchBattleInternal(sObj: StageDef): void {
   ensureAudio();
   SFX.click();
-  const st = getPlayerStats();
-
   const isPvp = !!battle.pvpOpponent;
+  const st = getPlayerStats(isPvp);
   const hasMealBuff = !isPvp && !!save.mealBuff;
   const boostedMaxHp = hasMealBuff ? Math.round(st.maxHp * 1.12) : st.maxHp;
   const startHp = isPvp

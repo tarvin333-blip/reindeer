@@ -85,7 +85,7 @@ export function computePowerScore(
 
 export function buildLocalPlayerProfile(): PvpHeroProfile {
   const id = ensurePlayerPvpId();
-  const st = getPlayerStats();
+  const st = getPlayerStats(true);
   const deckPower = computeDeckPower();
   const starsTotal = Object.values(save.stars || {}).reduce((acc, v) => acc + v, 0);
   const stats = {

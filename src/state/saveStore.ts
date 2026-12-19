@@ -1,9 +1,9 @@
 import { normalizeDifficulty, type Difficulty } from '../data/difficulty';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
-import { ITEMS, plusMult } from '../data/itemsAndStages';
+import { BASE_PLUS, ITEMS, MAX_PLUS, plusMult } from '../data/itemsAndStages';
 import { DEFAULT_DECK_IDS, UNIT_MAP } from '../data/units';
-import type { FacilityId } from '../data/campFacilities';
+import { BASE_FACILITY_LV, MAX_FACILITY_LV, type FacilityId } from '../data/campFacilities';
 
 export interface SaveState {
   hasSave: boolean;
@@ -32,7 +32,7 @@ export interface SaveState {
   unlockedUnits: string[]; // unlocked unit IDs from the 20-unit roster
   peakCoins?: number; // highest coin total ever held (class unlock progress)
   unitLevels: Record<string, number>; // unitId -> level (1..10)
-  facilities: Record<FacilityId, number>; // 0 = locked, 1..3 = upgraded level
+  facilities: Record<FacilityId, number>; // 0 = locked, 1..10 = upgraded level
   activeBuffs: string[]; // Shop consumables queued for next battle
   unitBonds: Record<string, number>; // unitId -> bond XP (Phase D)
   claimedQuests: string[]; // claimed Tavern quest IDs (Phase D)
@@ -67,7 +67,7 @@ export interface SaveState {
   questPerks?: string[]; // quest-only rewards (special blocks / board perks)
   skills?: Record<string, number>; // skill id -> level (1..5); skill points = hero level - spent
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
-  gearPlus?: Record<string, number>; // item id -> enhance level (+0..+10, Forge > ENHANCE)
+  gearPlus?: Record<string, number>; // item id -> enhance level (+0..+15, Forge > ENHANCE)
   gearPity?: Record<string, number>; // item id -> failed enhance tries since the last success
   bag?: Record<string, number>; // owned consumables (shop potions / food), used from the bag
   expedition?: ExpeditionSave | null; // current wilds expedition (resumable from a warp point)
@@ -348,19 +348,20 @@ export function xpToNext(lv: number): number {
   return 60 + (lv - 1) * 45;
 }
 
-export function getPlayerStats(): PlayerStats {
+export function getPlayerStats(pvp = false): PlayerStats {
+  const limit = pvp ? BASE_FACILITY_LV : MAX_FACILITY_LV;
   const cls = CLASSES[save.classId] || CLASSES.striker;
   const lv = save.level || 1;
-  const cabinLv = Math.max(1, Math.min(8, save.facilities?.cabin || 1));
-  const forgeLv = Math.max(0, Math.min(8, save.facilities?.forge || 0));
-  const tavernLv = Math.max(0, Math.min(8, save.facilities?.tavern || 0));
+  const cabinLv = Math.max(1, Math.min(limit, save.facilities?.cabin || 1));
+  const forgeLv = Math.max(0, Math.min(limit, save.facilities?.forge || 0));
+  const tavernLv = Math.max(0, Math.min(limit, save.facilities?.tavern || 0));
 
-  const cabinHpTable = [0, 0, 25, 55, 90, 130, 175, 225, 290];
-  const cabinDefTable = [0, 0, 0, 2, 4, 7, 10, 14, 18];
-  const cabinSpdTable = [0, 0, 0, 0, 0, 0, 1.0, 1.8, 2.5];
-  const forgeAtkTable = [0, 0, 3, 5, 8, 14, 21, 28, 38];
-  const forgeMagTable = [0, 0, 0, 0, 0, 7, 12, 18, 25];
-  const tavernCritTable = [0, 0, 0, 2, 5, 8, 11, 14, 18];
+  const cabinHpTable = [0, 0, 25, 55, 90, 130, 175, 225, 290, 365, 450];
+  const cabinDefTable = [0, 0, 0, 2, 4, 7, 10, 14, 18, 23, 29];
+  const cabinSpdTable = [0, 0, 0, 0, 0, 0, 1.0, 1.8, 2.5, 3, 3.5];
+  const forgeAtkTable = [0, 0, 3, 5, 8, 14, 21, 28, 38, 46, 55];
+  const forgeMagTable = [0, 0, 0, 0, 0, 7, 12, 18, 25, 32, 40];
+  const tavernCritTable = [0, 0, 0, 2, 5, 8, 11, 14, 18, 20, 22];
 
   let maxHp = 95 + cls.bars.hp * 10 + (lv - 1) * 14 + cabinHpTable[cabinLv];
   let atk = 8 + cls.bars.atk * 2 + (lv - 1) * 3 + forgeAtkTable[forgeLv];
@@ -372,7 +373,7 @@ export function getPlayerStats(): PlayerStats {
   (['head', 'outfit', 'weapon'] as const).forEach(sl => {
     const it = ITEMS[save.equipped[sl]];
     if (it) {
-      const m = plusMult(save.gearPlus?.[it.id] || 0);
+      const m = plusMult(Math.min(pvp ? BASE_PLUS : MAX_PLUS, save.gearPlus?.[it.id] || 0));
       maxHp += Math.round((it.hp || 0) * m);
       atk += Math.round((it.atk || 0) * m);
       def += Math.round((it.def || 0) * m);

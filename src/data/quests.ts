@@ -86,6 +86,13 @@ export const QUESTS: QuestDef[] = [
     teach: 'When the purple gauge fills, press <b>ULT</b>. Every class ULT also hits the board!',
     goal: 'Use your ULT 3 times', reward: { cores: 1 }, go: 'wilds' },
 
+  { id: 'qf_hell_forge', chain: 'hellforge', npc: 'forge', title: 'Beyond the Anvil', target: 9, needStar: 15,
+    state: s => s.facilities.forge || 0,
+    teach: 'Beat Hard Zone 1 to unlock village LV.9. Upgrade the Forge for gear up to +12. Hell Zone 1 unlocks LV.10 and +15 at the Forge.',
+    goal: 'Upgrade the Forge to LV.9', reward: { loot: { enh_stone: 25, star_frag: 5 } }, go: { fac: 'forge', sub: 'enhance' } },
+  { id: 'qf_hell_edge', chain: 'hellforge', npc: 'forge', title: 'Tempered in Hell', target: 11, state: maxPlus, needStar: 15,
+    teach: 'Beyond +10, each rank adds 18% of base stats. Failures keep your rank and raise the next chance by 8 percentage points.',
+    goal: 'Own a +11 item', reward: { sp: 1, cores: 2 }, go: { fac: 'forge', sub: 'enhance' } },
   // ── Winter Blacksmith: gear, forge, units ──
   { id: 'qf_equip', npc: 'forge', title: 'Suit Up', target: 1, key: 'equip',
     teach: 'Gear is worn in the <b>Cabin → HERO & GEAR</b>. Tap an item to see it, then EQUIP. Each item also has a block colour bonus.',
@@ -97,7 +104,7 @@ export const QUESTS: QuestDef[] = [
     teach: 'The <b>Forge → CRAFT</b> tab makes new gear from coins and gems.',
     goal: 'Craft 1 item', reward: { loot: { enh_stone: 3 } }, go: { fac: 'forge', sub: 'gear' } },
   { id: 'qf_enh', npc: 'forge', title: 'Strike the Anvil', target: 3, key: 'enhance_ok',
-    teach: '<b>Forge → ENHANCE</b> raises gear from +1 to +10 with Enhance Stones. Up to +5 never fails; after that every fail makes the next try likelier. Nothing ever breaks.',
+    teach: '<b>Forge → ENHANCE</b> raises gear up to +15 with Enhance Stones. Up to +5 never fails; after that every fail makes the next try likelier. Nothing ever breaks.',
     goal: 'Enhance gear successfully 3 times', reward: { item: 'head_elderwreath' }, go: { fac: 'forge', sub: 'enhance' } },
   { id: 'qf_plus5', npc: 'forge', title: 'A Fine Edge', target: 5, state: maxPlus, minLevel: 6,
     teach: 'Bring one piece of gear to <b>+5</b>. Higher Forge levels raise the + cap.',

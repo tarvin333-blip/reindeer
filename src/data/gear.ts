@@ -1,6 +1,7 @@
 import type { Difficulty } from './difficulty';
-// Gear enhancement (+0..+10) and gear drops from Wilds monsters.
-import { ITEMS, MAX_PLUS, RARITY_ORDER, itemRarity, plusMult, type ItemDef, type Rarity } from './itemsAndStages';
+// Gear enhancement (+0..+15) and gear drops from Wilds monsters.
+import { facilityLimit } from './campFacilities';
+import { ITEMS, BASE_PLUS, MAX_PLUS, RARITY_ORDER, itemRarity, plusMult, type ItemDef, type Rarity } from './itemsAndStages';
 import { save } from '../state/saveStore';
 
 /** Materials the Forge uses: never sold by SELL ALL. */
@@ -8,13 +9,16 @@ export const FORGE_MATS = ['enh_stone', 'star_frag'];
 
 export const gearPlus = (id: string): number => save.gearPlus?.[id] || 0;
 
-/** Highest + the Forge can reach: Forge LV.1 = +4 … LV.7+ = +10. */
+/** Highest + the Forge can reach: Forge LV.1 = +4 … LV.7–8 = +10. Advanced tiers require both village progress and a Forge upgrade. */
 export function maxPlusForForge(forgeLv: number): number {
-  return Math.max(0, Math.min(MAX_PLUS, forgeLv + 3));
+  const level = Math.min(forgeLv, facilityLimit(save));
+  if (level >= 10) return MAX_PLUS;
+  if (level >= 9) return 12;
+  return level > 0 ? Math.min(BASE_PLUS, level + 3) : 0;
 }
 
 /** Base success chance of going from +cur to +cur+1 (before pity). */
-const BASE_RATE = [1, 1, 1, 1, 1, 0.8, 0.65, 0.5, 0.38, 0.25];
+const BASE_RATE = [1, 1, 1, 1, 1, 0.8, 0.65, 0.5, 0.38, 0.25, 0.24, 0.22, 0.20, 0.18, 0.16];
 /** Each failed try on an item adds this much until it succeeds. */
 export const PITY_STEP = 0.08;
 
@@ -44,7 +48,7 @@ export function tryEnhance(id: string, forgeLv: number): EnhanceResult {
   if (!ITEMS[id] || !save.inventory.includes(id)) return 'poor';
   const cur = gearPlus(id);
   if (cur >= MAX_PLUS) return 'max';
-  if (cur >= maxPlusForForge(forgeLv)) return 'cap';
+  if (cur >= maxPlusForForge(Math.min(forgeLv, save.facilities.forge || 0))) return 'cap';
   const c = enhanceCost(id);
   const loot = save.loot || (save.loot = {});
   if (save.coins < c.coins || (loot.enh_stone || 0) < c.stones || (loot.star_frag || 0) < c.stars) return 'poor';

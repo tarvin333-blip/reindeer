@@ -68,18 +68,19 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Cabin: gear, deck, skills, recovery bed (🛏). Tap a gear icon to see it, then EQUIP or 🔨 ENHANCE. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
       'Item Shop: buffs and food (go into your 🎒 Bag), sell Wilds loot.',
-      'Forge: craft and ENHANCE gear (+1 to +10), upgrade units. Tavern: recruit units, bonds, crit.',
+      'Forge: craft and ENHANCE gear (+1 to +15), upgrade units. Tavern: recruit units, bonds, crit.',
       'Village Gate: World Map, explore the Wilds, boss challenges.'
     ]
   },
   {
     title: '🔨 Gear & enhance',
     lines: [
-      'Gear rarity: COMMON (grey), RARE (blue), EPIC (purple), LEGENDARY (orange). Rare gear drops from Wilds monsters: elites and bosses drop more, deeper zones drop better. LEGENDARY only from elites / bosses in zone 3+.',
+      'Gear rarity: COMMON (grey), RARE (blue), EPIC (purple), LEGENDARY (orange). Rare gear drops from Wilds monsters: elites and bosses drop more, deeper zones drop better. Hell elites and bosses can drop exclusive Legendary gear from Zone 1.',
       'A drop you already own becomes 🪨 Enhance Stones.',
-      'Forge > ENHANCE: +1 to +10, every + raises all the item\'s stats (+10 ≈ double). Costs coins + 🪨 stones; +7 and up also ⭐ Star Fragments.',
+      'Forge > ENHANCE: +1 to +15, every + raises all the item\'s stats (+10 ≈ double). Costs coins + 🪨 stones; +7 and up also ⭐ Star Fragments.',
       '+1 to +5 never fail. From +6 a try can fail: you only lose the materials (the item never breaks), and every fail adds +8% to the next try.',
-      'Forge level caps the +: LV.1 = +4 … LV.7 = +10. SALVAGE unused gear for stones. SELL ALL in the Item Shop keeps stones and Star Fragments.'
+      'Hard Zone 1 unlocks village LV.9 (Forge +12). Hell Zone 1 unlocks LV.10 (Forge +15). Each rank above +10 adds 18% of base stats. PvP uses up to LV.8 buildings and +10 gear.',
+      'Forge level caps the +: LV.1 = +4 … LV.7–8 = +10. SALVAGE unused gear for stones. SELL ALL in the Item Shop keeps stones and Star Fragments.'
     ]
   },
   {

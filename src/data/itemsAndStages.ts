@@ -25,14 +25,15 @@ export interface ItemDef {
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export const RARITY_COLOR: Record<Rarity, string> = { common: '#8f8a80', rare: '#3f8fd0', epic: '#9a5cc8', legendary: '#e0962a' };
 export const RARITY_ORDER: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
-export const MAX_PLUS = 10;
+export const BASE_PLUS = 10;
+export const MAX_PLUS = 15;
 export const itemRarity = (id: string): Rarity => ITEMS[id]?.rarity || 'common';
 /** Pixel art id used to draw an item (drop gear borrows an existing look). */
 export const lookOf = (id: string): string => ITEMS[id]?.look || id;
-/** Stat multiplier of a +N item: +8% per level, +7 and up give an extra +6% each (+10 = x2.04). */
+/** Stat multiplier of a +N item: +8% per level, +7 and up give an extra +6% each (+10 = x2.04). Each advanced rank adds 18% of base stats. */
 export function plusMult(plus: number): number {
   const p = Math.max(0, Math.min(MAX_PLUS, plus | 0));
-  return 1 + p * 0.08 + Math.max(0, p - 6) * 0.06;
+  return 1 + p * 0.08 + Math.max(0, p - 6) * 0.06 + Math.max(0, p - BASE_PLUS) * 0.04;
 }
 
 export type BossIntentType = 'attack' | 'heavy' | 'heal' | 'hazard' | 'shield';

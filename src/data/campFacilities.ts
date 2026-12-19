@@ -1,6 +1,12 @@
 export type FacilityId = 'cabin' | 'forge' | 'shop' | 'tavern' | 'gate';
 
-export const MAX_FACILITY_LV = 8;
+export const MAX_FACILITY_LV = 10;
+export const BASE_FACILITY_LV = 8;
+
+export function facilityLimit(s: {hardUnlocked?: boolean; hardCleared?: Record<number, boolean>; hellCleared?: Record<number, boolean>}): number {
+  if (!s.hardUnlocked || !s.hardCleared?.[1]) return BASE_FACILITY_LV;
+  return s.hellCleared?.[1] ? MAX_FACILITY_LV : 9;
+}
 
 export interface FacilityDef {
   id: FacilityId;
@@ -12,8 +18,8 @@ export interface FacilityDef {
   doorX: number;
   doorY: number;
   unlockCost: number; // 0 = unlocked from start
-  upgradeCosts: [number, number, number, number, number, number, number]; // Lv1->2 ... Lv7->8
-  levelPerks: [string, string, string, string, string, string, string, string];
+  upgradeCosts: [number, number, number, number, number, number, number, number, number]; // Lv1->2 ... Lv9->10
+  levelPerks: [string, string, string, string, string, string, string, string, string, string];
 }
 
 export interface ShopConsumableDef {
@@ -41,7 +47,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     doorX: 120,
     doorY: 102,
     unlockCost: 0,
-    upgradeCosts: [120, 220, 360, 540, 780, 1100, 1550],
+    upgradeCosts: [120, 220, 360, 540, 780, 1100, 1550, 3200, 5900],
     levelPerks: [
       'Opens stage routes 1–15',
       'Stage coins +15% • XP +10%',
@@ -50,7 +56,9 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Coins +60% • XP +45% • Start fights with strike charge +8%',
       'Coins +80% • XP +60% • Start fights with strike charge +14%',
       'Coins +100% • XP +80% • Start fights with strike charge +20%',
-      '★ Winter Dimension Gate: Coins x2.25 • XP x2 • Start fights with strike charge +28%'
+      '★ Winter Dimension Gate: Coins x2.25 • XP x2 • Start fights with strike charge +28%',
+      'Coins x2.4 • XP x2.15',
+      'Coins x2.6 • XP x2.3'
     ]
   },
   cabin: {
@@ -63,7 +71,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     doorX: 68,
     doorY: 146,
     unlockCost: 0,
-    upgradeCosts: [100, 190, 320, 490, 720, 1020, 1450],
+    upgradeCosts: [100, 190, 320, 490, 720, 1020, 1450, 3000, 5500],
     levelPerks: [
       'Store gear + 5-slot Deck',
       'Cozy Rest: Max HP +25',
@@ -72,7 +80,9 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Two-Story Cabin: Max HP +130 • DEF +7 • Starting ULT gauge +15%',
       'Grand Pine Lodge: Max HP +175 • DEF +10 • SPD +1.0 • Starting skill +20%',
       'Reindeer Warrior Hall: Max HP +225 • DEF +14 • SPD +1.8 • Starting skill +28%',
-      '★ Reindeer King Manor: Max HP +290 • DEF +18 • SPD +2.5 • Starting skill +35%'
+      '★ Reindeer King Manor: Max HP +290 • DEF +18 • SPD +2.5 • Starting skill +35%',
+      'HP +365 • DEF +23 • SPD +3',
+      'HP +450 • DEF +29 • SPD +3.5'
     ]
   },
   forge: {
@@ -85,7 +95,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     doorX: 168,
     doorY: 146,
     unlockCost: 60,
-    upgradeCosts: [130, 240, 390, 580, 840, 1180, 1650],
+    upgradeCosts: [130, 240, 390, 580, 840, 1180, 1650, 3500, 6500],
     levelPerks: [
       'Craft basic gear • Upgrade units to LV.2',
       'Unlocks rare gear • Units up to LV.3 • ATK +3',
@@ -94,7 +104,9 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Units up to LV.6 (unlocks Rank ★★) • ATK +14 • MAG +7 • Upgrade cost -18%',
       'Units up to LV.7 • ATK +21 • MAG +12 • Upgrade cost -24%',
       'Units up to LV.8 (MAX 👑) • ATK +28 • MAG +18 • Upgrade cost -30%',
-      '★ Legendary Furnace: Unit power +15% • ATK +38 • MAG +25 • Upgrade cost -35%'
+      '★ Legendary Furnace: Unit power +15% • ATK +38 • MAG +25 • Upgrade cost -35%',
+      'Enhance to +12 • ATK +46 • MAG +32',
+      'Enhance to +15 • ATK +55 • MAG +40'
     ]
   },
   shop: {
@@ -107,7 +119,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     doorX: 70,
     doorY: 266,
     unlockCost: 80,
-    upgradeCosts: [140, 250, 410, 610, 880, 1220, 1700],
+    upgradeCosts: [140, 250, 410, 610, 880, 1220, 1700, 3100, 5700],
     levelPerks: [
       'Sells Warm Cocoa & Strike Haste Potion',
       'Adds Crit Tonic & Gem Exchange (x1)',
@@ -116,7 +128,9 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Shop prices -15% • Unlocks North Star Frenzy Potion (+30% ATK/MAG)',
       'Shop prices -20% • Unlocks Value Gem Chest (x3 gems)',
       'Shop prices -25% • Unlocks Divine Reindeer Elixir (Skill 100%!)',
-      '★ Royal Winter Market: Shop prices -35% • Every buff adds a free +30 DEF shield!'
+      '★ Royal Winter Market: Shop prices -35% • Every buff adds a free +30 DEF shield!',
+      'Shop prices -38% • Loot sales +45%',
+      'Shop prices -40% • Loot sales +50%'
     ]
   },
   tavern: {
@@ -129,7 +143,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     doorX: 168,
     doorY: 264,
     unlockCost: 100,
-    upgradeCosts: [150, 270, 430, 640, 920, 1280, 1780],
+    upgradeCosts: [150, 270, 430, 640, 920, 1280, 1780, 3300, 6000],
     levelPerks: [
       'Recruit new units & tavern quests',
       'Recruit cost -10% • Bond XP +15%',
@@ -138,7 +152,9 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Recruit cost -25% • Bond XP +60% • CRIT +8%',
       'Recruit cost -30% • Bond XP +80% • CRIT +11%',
       'Recruit cost -35% • Bond XP +100% • CRIT +14%',
-      '★ Legendary Tavern: Recruit cost -40% • Bond x2.2 • CRIT +18% • Win bonus +25G'
+      '★ Legendary Tavern: Recruit cost -40% • Bond x2.2 • CRIT +18% • Win bonus +25G',
+      'Recruit -43% • Bond x2.5 • CRIT +20%',
+      'Recruit -46% • Bond x2.8 • CRIT +22%'
     ]
   }
 };
@@ -154,25 +170,25 @@ export function getForgeDiscountMult(forgeLv: number): number {
 }
 
 export function getShopDiscountMult(shopLv: number): number {
-  const table = [1, 1, 1, 1, 0.9, 0.85, 0.8, 0.75, 0.65];
-  return table[Math.max(0, Math.min(8, shopLv))] ?? 1;
+  const table = [1, 1, 1, 1, 0.9, 0.85, 0.8, 0.75, 0.65, 0.62, 0.60];
+  return table[Math.max(0, Math.min(MAX_FACILITY_LV, shopLv))] ?? 1;
 }
 
 export function getTavernRecruitDiscountMult(tavernLv: number): number {
-  const table = [1, 1, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6];
-  return table[Math.max(0, Math.min(8, tavernLv))] ?? 1;
+  const table = [1, 1, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.57, 0.54];
+  return table[Math.max(0, Math.min(MAX_FACILITY_LV, tavernLv))] ?? 1;
 }
 
 export function getTavernBondXpMult(tavernLv: number): number {
-  const table = [1, 1, 1.15, 1.3, 1.45, 1.6, 1.8, 2.0, 2.2];
-  return table[Math.max(0, Math.min(8, tavernLv))] ?? 1;
+  const table = [1, 1, 1.15, 1.3, 1.45, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8];
+  return table[Math.max(0, Math.min(MAX_FACILITY_LV, tavernLv))] ?? 1;
 }
 
 export function getGateRewardMults(gateLv: number): { coin: number; xp: number; startAtb: number } {
-  const coins = [1, 1, 1.15, 1.3, 1.45, 1.6, 1.8, 2.0, 2.25];
-  const xps = [1, 1, 1.1, 1.2, 1.3, 1.45, 1.6, 1.8, 2.0];
-  const atbs = [0, 0, 0, 0, 0, 8, 14, 20, 28];
-  const lv = Math.max(1, Math.min(8, gateLv || 1));
+  const coins = [1, 1, 1.15, 1.3, 1.45, 1.6, 1.8, 2.0, 2.25, 2.4, 2.6];
+  const xps = [1, 1, 1.1, 1.2, 1.3, 1.45, 1.6, 1.8, 2.0, 2.15, 2.3];
+  const atbs = [0, 0, 0, 0, 0, 8, 14, 20, 28, 28, 28];
+  const lv = Math.max(1, Math.min(MAX_FACILITY_LV, gateLv || 1));
   return { coin: coins[lv], xp: xps[lv], startAtb: atbs[lv] };
 }
 

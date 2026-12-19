@@ -3980,6 +3980,7 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .battle-stage.chibi-stage:not(.spotlight) { height:212px; }
 
 @media (max-height: 620px) {
+  .smith-stage.small canvas { width: 96px; height: 72px; }
   .battle-stage.chibi-stage:not(.spotlight) { height: 180px; }
   #bBossCanvas.boss-chibi { width: 108px; height: 108px; margin-top: -12px; }
   #gtVnStage { flex-shrink: 0; height: auto; flex-basis: min(30%, 150px); }

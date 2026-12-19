@@ -4,6 +4,8 @@ import { acceptQuest, bumpQuest, claimQuest, npcQuestState, questRewardLines } f
 import { SFX } from '../audio/sfx';
 import {
   FACILITIES,
+  facilityLimit,
+  getGateRewardMults,
   getForgeDiscountMult,
   getForgeMaxUnitLv,
   getShopDiscountMult,
@@ -285,6 +287,10 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   if (!f) return;
   const curLv = save.facilities[id] || 0;
   if (curLv >= MAX_FACILITY_LV) return;
+  if (curLv >= facilityLimit(save)) {
+    showToast(curLv === 8 ? 'Clear Hard Zone 1 first.' : 'Clear Hell Zone 1 first.');
+    return;
+  }
   const cost = curLv === 0 ? f.unlockCost : f.upgradeCosts[curLv - 1];
   if (save.coins < cost) {
     showToast(`Not enough coins (need ${cost}G)`);
@@ -710,8 +716,8 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
     bar.innerHTML = `<span style="font-size:14.5px; font-weight:700;">🔒 ${f.name}</span>
       <button class="px-btn btn-gold" style="font-size:13px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">UNLOCK ${f.unlockCost}G</button>`;
   } else if (nearId === 'gate') {
-    const canUp = lv < MAX_FACILITY_LV && save.coins >= f.upgradeCosts[lv - 1];
-    const upBtn = lv < MAX_FACILITY_LV
+    const canUp = lv < facilityLimit(save) && save.coins >= f.upgradeCosts[lv - 1];
+    const upBtn = lv < facilityLimit(save)
       ? `<button class="px-btn btn-gold" style="font-size:12.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
       : '';
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
@@ -1039,7 +1045,9 @@ export function renderLobby(): void {
 
   // Build Upgrade Strip HTML
   let upgradeBarHtml = '';
-  if (lv < MAX_FACILITY_LV) {
+  if (lv < MAX_FACILITY_LV && lv >= facilityLimit(save)) {
+    upgradeBarHtml = `<div class="shop-rpg-upgrade-bar"><div class="up-next"><b>LV.${lv + 1}</b> • Clear ${lv === 8 ? 'HARD' : 'HELL'} Zone 1 to unlock</div></div>`;
+  } else if (lv < MAX_FACILITY_LV) {
     const upCost = f.upgradeCosts[lv - 1];
     const canUp = save.coins >= upCost;
     upgradeBarHtml = `
@@ -1285,7 +1293,7 @@ function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number)
     const salvage = equipped ? '' : `<button class="px-btn" ${busy ? 'disabled' : ''} onclick="salvageGear('${id}')">♻ 🪨x${salvageValue(id)}</button>`;
     let body = '', actions = '';
     if (cur >= MAX_PLUS) { body = `<b style="color:var(--gold-d);">👑 MAX +${MAX_PLUS}!</b>`; actions = salvage; }
-    else if (cur >= cap) { body = `<b style="color:var(--berry-d);">🔒 Forge LV.${forgeLv + 1} needed for +${cur + 1}</b>`; actions = salvage; }
+    else if (cur >= cap) { body = `<b style="color:var(--berry-d);">🔒 Forge LV.${cur >= 12 ? 10 : cur >= 10 ? 9 : cur - 2} needed for +${cur + 1}</b>`; actions = salvage; }
     else {
       const ok = save.coins >= cost.coins && have.st >= cost.stones && have.sf >= cost.stars;
       body = `+${cur} → <b>+${cur + 1}</b>: ${statLine(id, cur + 1)}<br/>Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}`;
@@ -1313,11 +1321,11 @@ export function enhanceGear(id: string): void {
   if (res === 'ok' || res === 'fail') {
     if (res === 'ok') bumpQuest('enhance_ok');
     persistSave();
-    renderLobby(); // shows the spent materials; the button stays disabled while the smith works
     playSmith(res, gearPlus(id), () => {
       showToast(res === 'ok' ? `${gearName(id)}! The forge sings.` : `It didn't take... ${ITEMS[id].name} stays +${gearPlus(id)} (next try +${Math.round(PITY_STEP * 100)}%)`);
       renderLobby();
     });
+    renderLobby(); // Reflect the cost and disable ENHANCE until the last strike.
   } else if (res === 'cap') showToast('Upgrade the Forge to go higher!');
   else if (res === 'poor') showToast('Not enough coins or materials!');
 }
@@ -1611,7 +1619,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     const nextReq = blv < 5 ? BOND_THRESHOLDS[blv] : BOND_THRESHOLDS[4];
     const prevReq = BOND_THRESHOLDS[blv - 1];
     const pct = blv >= 5 ? 100 : Math.min(100, Math.round(((xp - prevReq) / Math.max(1, nextReq - prevReq)) * 100));
-    const bonusTxt = tavernLv >= 3 ? 'Bond XP +40%' : tavernLv === 2 ? 'Bond XP +20%' : '+6% power per heart';
+    const bonusTxt = tavernLv > 1 ? `Bond XP +${Math.round((getTavernBondXpMult(tavernLv) - 1) * 100)}%` : '+6% power per heart';
     const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b>
         <span class="info-tag">${'♥'.repeat(blv)}<span style="opacity:0.25;">${'♥'.repeat(5 - blv)}</span></span></div>
       <div class="info-text">Bond LV.${blv}${blv > 1 ? ` • power +${(blv - 1) * 6}%` : ''}${blv >= 5 ? ' • ★ MAX' : ''}</div>
@@ -1658,7 +1666,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 }
 
 function renderGateContent(container: HTMLElement, gateLv: number): void {
-  const bonusPct = gateLv >= 3 ? 30 : gateLv === 2 ? 15 : 0;
+  const bonus = getGateRewardMults(gateLv);
   const cards = [1, 2, 3, 4, 5].map(z => {
     const mode = save.hardUnlocked ? normalizeDifficulty(save.zoneDifficulty?.[z]) : 'normal';
     const base = zoneBossStage(z);
@@ -1690,7 +1698,7 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
   }).join('');
   container.innerHTML = `
     <div class="gate-map-heading">
-      <b>WORLD MAP</b> ${bonusPct > 0 ? `· Gate bonus +${bonusPct}%` : ''}
+      <b>WORLD MAP</b> ${gateLv > 1 ? `· Coins x${bonus.coin} · XP x${bonus.xp}` : ''}
       <div>${save.hardUnlocked ? 'Hard +50%, Hell +100% coins & EXP. Hell needs the zone’s Hard clear and previous Hell clear. A new trip replaces the saved map.' : 'Beat each guardian to open the next zone. Finish the story to unlock Hard.'}</div>
     </div>
     <div class="fit-scroll gate-zone-list">${cards}</div>

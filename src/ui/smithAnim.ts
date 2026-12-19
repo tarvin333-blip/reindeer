@@ -11,7 +11,7 @@ import { drawItemIcon16 } from '../graphics/itemRenderer';
 const W = 48, H = 36;
 const SX = 8, SY = 1; // sprite top-left in the canvas
 const ANVIL_X = SX + 20, ANVIL_Y = SY + 24; // anvil face (sprite px 26,23 = strike point)
-type Phase = { t0: number; result: 'ok' | 'fail'; plus: number; done: () => void } | null;
+type Phase = { t0: number; result: 'ok' | 'fail'; plus: number; hits: number; done: () => void } | null;
 
 let canvas: HTMLCanvasElement | null = null;
 let itemId = '';
@@ -36,7 +36,7 @@ export function mountSmith(el: HTMLCanvasElement | null, id: string): void {
 export function smithBusy(): boolean { return !!play; }
 
 export function playSmith(result: 'ok' | 'fail', plus: number, done: () => void): void {
-  play = { t0: performance.now(), result, plus, done };
+  play = { t0: performance.now(), result, plus, hits: 0, done };
   sparks = [];
   if (!raf) raf = requestAnimationFrame(loop);
 }
@@ -98,12 +98,13 @@ function loop(now: number): void {
 
   if (play) {
     STRIKES.forEach((s, i) => {
-      if (ms >= s && (ms - 16.7) < s && !(play as any)['hit' + i]) {
-        (play as any)['hit' + i] = true;
+      if (play && ms >= s && play.hits === i) {
+        play.hits++;
         const last = i === STRIKES.length - 1;
         SFX.crunch(i);
         const n = last ? 18 : 8;
-        const cols = last && play!.result === 'fail' ? ['#9aa0a8', '#c8ccd2'] : ['#ffd24a', '#ff9a3a', '#fff4c0'];
+        const cols = last && play.result === 'fail' ? ['#9aa0a8', '#c8ccd2']
+          : last && play.plus > 10 ? ['#ffc8ff', '#b58aff', '#fff6b7'] : ['#ffd24a', '#ff9a3a', '#fff4c0'];
         for (let k = 0; k < n; k++) {
           const a = -Math.PI * (0.1 + 0.8 * Math.random());
           const v = 0.6 + Math.random() * (last ? 1.6 : 1.1);
@@ -117,6 +118,19 @@ function loop(now: number): void {
     if (r > 0) {
       const ok = play.result === 'ok';
       if (ok && r < 160) { c.fillStyle = `rgba(255,240,180,${0.7 * (1 - r / 160)})`; c.fillRect(0, 0, W, H); }
+      if (ok && play.plus > 10 && r < 680) {
+        // Two rings of violet embers lift off the anvil on advanced successes.
+        const t = r / 680, eased = t * t * (3 - 2 * t);
+        c.save();
+        c.globalAlpha = Math.sin(t * Math.PI);
+        for (let i = 0; i < 16; i++) {
+          const a = i * Math.PI / 8;
+          const x = ANVIL_X + 5 + Math.cos(a) * (4 + eased * 10);
+          const y = ANVIL_Y - 4 - eased * (i % 2 ? 12 : 7) + Math.sin(a) * 3;
+          px(c, x, y, 1, 2, i % 2 ? '#fff5ac' : '#e0a7ff');
+        }
+        c.restore();
+      }
       const rise = Math.min(8, Math.floor(r / 40));
       c.font = '6px "Press Start 2P", monospace';
       c.textAlign = 'center';
