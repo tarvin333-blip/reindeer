@@ -104,6 +104,7 @@ function loop(now: number): void {
         SFX.crunch(i);
         const n = last ? 18 : 8;
         const cols = last && play.result === 'fail' ? ['#9aa0a8', '#c8ccd2']
+          : last && play.plus > 15 ? ['#75efff', '#fff7cc', '#84ffca']
           : last && play.plus > 10 ? ['#ffc8ff', '#b58aff', '#fff6b7'] : ['#ffd24a', '#ff9a3a', '#fff4c0'];
         for (let k = 0; k < n; k++) {
           const a = -Math.PI * (0.1 + 0.8 * Math.random());
@@ -127,7 +128,7 @@ function loop(now: number): void {
           const a = i * Math.PI / 8;
           const x = ANVIL_X + 5 + Math.cos(a) * (4 + eased * 10);
           const y = ANVIL_Y - 4 - eased * (i % 2 ? 12 : 7) + Math.sin(a) * 3;
-          px(c, x, y, 1, 2, i % 2 ? '#fff5ac' : '#e0a7ff');
+          px(c, x, y, 1, 2, i % 2 ? '#fff5ac' : play.plus > 15 ? '#75efff' : '#e0a7ff');
         }
         c.restore();
       }

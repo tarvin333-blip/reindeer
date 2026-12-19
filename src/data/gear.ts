@@ -1,5 +1,6 @@
 import type { Difficulty } from './difficulty';
-// Gear enhancement (+0..+15) and gear drops from Wilds monsters.
+// Gear enhancement (+0..+18) and gear drops from Wilds monsters.
+import { SUMMIT } from './tower';
 import { facilityLimit } from './campFacilities';
 import { ITEMS, BASE_PLUS, MAX_PLUS, RARITY_ORDER, itemRarity, plusMult, type ItemDef, type Rarity } from './itemsAndStages';
 import { save } from '../state/saveStore';
@@ -9,10 +10,21 @@ export const FORGE_MATS = ['enh_stone', 'star_frag'];
 
 export const gearPlus = (id: string): number => save.gearPlus?.[id] || 0;
 
+export const SUMMIT_FLOORS = [SUMMIT, SUMMIT + 4, SUMMIT + 8];
+export function craftLevel(id: string): number {
+  if (ITEMS[id]?.summit) return 10;
+  return id === 'wpn_krampaxe' ? 3 : id === 'head_antler' || id === 'outfit_yukata' ? 2 : 1;
+}
+
+export function blueprintReady(id: string): boolean {
+  return !!ITEMS[id]?.cost && Math.min(save.facilities.forge || 0, facilityLimit(save)) >= craftLevel(id)
+    && (!ITEMS[id].summit || (save.towerBest || 0) >= SUMMIT);
+}
+
 /** Highest + the Forge can reach: Forge LV.1 = +4 … LV.7–8 = +10. Advanced tiers require both village progress and a Forge upgrade. */
 export function maxPlusForForge(forgeLv: number): number {
   const level = Math.min(forgeLv, facilityLimit(save));
-  if (level >= 10) return MAX_PLUS;
+  if (level >= 10) return 15 + SUMMIT_FLOORS.filter(f => (save.towerBest || 0) >= f).length;
   if (level >= 9) return 12;
   return level > 0 ? Math.min(BASE_PLUS, level + 3) : 0;
 }
@@ -25,6 +37,7 @@ export const PITY_STEP = 0.08;
 export function enhanceRate(id: string): number {
   const cur = gearPlus(id);
   if (cur >= MAX_PLUS) return 0;
+  if (cur >= 15) return 1; // Tower milestones replace the success roll.
   return Math.min(1, BASE_RATE[cur] + (save.gearPity?.[id] || 0) * PITY_STEP);
 }
 
@@ -35,6 +48,11 @@ export interface EnhanceCost { coins: number; stones: number; stars: number }
 export function enhanceCost(id: string): EnhanceCost {
   const cur = gearPlus(id);
   const k = RARITY_COST[itemRarity(id)];
+  // One fixed payment per summit rank, no repeated losses.
+  if (cur >= 15) {
+    const step = cur - 15;
+    return { coins: Math.round((4000 + step * 1000) * k), stones: Math.round((20 + step * 5) * k), stars: 10 + step * 2 };
+  }
   return {
     coins: Math.round((40 + 30 * Math.pow(cur + 1, 1.7)) * k / 5) * 5,
     stones: Math.ceil((1 + cur) * k),
@@ -108,6 +126,7 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
   };
   const pools: Record<Rarity, ItemDef[]> = { common: [], rare: [], epic: [], legendary: [] };
   for (const it of Object.values(ITEMS)) {
+    if (it.summit) continue;
     if (it.hellOnly && (mode !== 'hell' || !(elite || boss))) continue;
     const r = it.rarity || 'common';
     if (r === 'common' ? !it.cost : (it.dropZone || 99) <= z) pools[r].push(it);

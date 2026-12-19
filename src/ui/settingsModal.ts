@@ -94,7 +94,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Cabin: gear, deck, skills, recovery bed (🛏). Tap a gear icon to see it, then EQUIP or 🔨 ENHANCE. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
       'Item Shop: buffs and food (go into your 🎒 Bag), sell Wilds loot.',
-      'Forge: craft and ENHANCE gear (+1 to +15), upgrade units. Tavern: recruit units, bonds, crit.',
+      'Forge: craft and ENHANCE gear (+1 to +18), upgrade units. Tavern: recruit units, bonds, crit.',
       'Village Gate: World Map, explore the Wilds, boss challenges.'
     ]
   },
@@ -103,8 +103,10 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Gear rarity: COMMON (grey), RARE (blue), EPIC (purple), LEGENDARY (orange). Rare gear drops from Wilds monsters: elites and bosses drop more, deeper zones drop better. Hell elites and bosses can drop exclusive Legendary gear from Zone 1.',
       'A drop you already own becomes 🪨 Enhance Stones.',
-      'Forge > ENHANCE: +1 to +15, every + raises all the item\'s stats (+10 ≈ double). Costs coins + 🪨 stones; +7 and up also ⭐ Star Fragments.',
-      '+1 to +5 never fail. From +6 a try can fail: you only lose the materials (the item never breaks), and every fail adds +8% to the next try.',
+      'Forge > ENHANCE: +1 to +18, every + raises all the item\'s stats (+10 ≈ double). Costs coins + 🪨 stones; +7 and up also ⭐ Star Fragments.',
+      '+1 to +5 never fail. Only +6 to +15 can fail: you only lose the materials (the item never breaks), and every fail adds +8% to the next try.',
+      'Forge LV.10 and Tower Floor 20 unlock Windrunner Hood (speed), Glacier Plate (defense), Solstice Staff (magic) and +16 for any gear. These Epic blueprints are craft-only.',
+      'Infinity 4 unlocks +17 and Infinity 8 unlocks +18. Ranks +16 to +18 always succeed. Infinity awards 1 Star Fragment per floor or 4 on guardian floors.',
       'Hard Zone 1 unlocks village LV.9 (Forge +12). Hell Zone 1 unlocks LV.10 (Forge +15). Each rank above +10 adds 18% of base stats. PvP uses up to LV.8 buildings and +10 gear.',
       'Forge level caps the +: LV.1 = +4 … LV.7–8 = +10. SALVAGE unused gear for stones. SELL ALL in the Item Shop keeps stones and Star Fragments.'
     ]

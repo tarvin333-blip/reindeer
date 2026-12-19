@@ -14,6 +14,7 @@ export interface ItemDef {
   cost?: { coins: number; gems: number };
   rarity?: Rarity; // default 'common'
   look?: string; // drop-only gear reuses an existing item's pixel art
+  summit?: boolean; // Tower summit blueprints, crafted at Forge 10 only
   hellOnly?: boolean; // exclusive to Hell elite and boss drops
   dropZone?: number; // first Wilds zone where it can drop (drop-only gear)
   color?: GearColor; // block colour (set pieces); others derive it from their stats (colorOfItem)
@@ -26,7 +27,7 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export const RARITY_COLOR: Record<Rarity, string> = { common: '#8f8a80', rare: '#3f8fd0', epic: '#9a5cc8', legendary: '#e0962a' };
 export const RARITY_ORDER: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
 export const BASE_PLUS = 10;
-export const MAX_PLUS = 15;
+export const MAX_PLUS = 18;
 export const itemRarity = (id: string): Rarity => ITEMS[id]?.rarity || 'common';
 /** Pixel art id used to draw an item (drop gear borrows an existing look). */
 export const lookOf = (id: string): string => ITEMS[id]?.look || id;
@@ -115,6 +116,11 @@ export const ITEMS: Record<string, ItemDef> = {
   wpn_scythe:    { id: 'wpn_scythe',    slot: 'weapon', name: 'Rime Reaper Scythe',     hp: 4,  atk: 12, def: 1, mag: 8, crit: 9, spd: 2 },
   wpn_candygs:   { id: 'wpn_candygs',   slot: 'weapon', name: 'Candy Greatsword',     hp: 18, atk: 20, def: 3, mag: 6, crit: 14, spd: 2, cost: { coins: 240, gems: 4 }, rarity: 'rare' },
   wpn_krampaxe:  { id: 'wpn_krampaxe',  slot: 'weapon', name: 'Pastel Krampus Axe',  hp: 26, atk: 28, def: 5, mag: 8, crit: 18, spd: 3, cost: { coins: 340, gems: 6 }, rarity: 'epic' },
+
+  // Summit equipment trades all-round stats for a specific role. Existing art until delivery.
+  head_summit: { id: 'head_summit', slot: 'head', name: 'Windrunner Hood', hp: 42, atk: 16, def: 6, mag: 9, crit: 16, spd: 6, color: 'gold', look: 'head_hood', rarity: 'epic', summit: true, cost: { coins: 4200, gems: 8 } },
+  outfit_summit: { id: 'outfit_summit', slot: 'outfit', name: 'Glacier Plate', hp: 122, atk: 8, def: 24, mag: 5, crit: 4, spd: 0, color: 'crimson', look: 'outfit_vanguard', rarity: 'epic', summit: true, cost: { coins: 5400, gems: 10 } },
+  wpn_summit: { id: 'wpn_summit', slot: 'weapon', name: 'Solstice Staff', hp: 18, atk: 8, def: 3, mag: 43, crit: 10, spd: 2, color: 'frost', look: 'wpn_icestaff', rarity: 'epic', summit: true, cost: { coins: 6000, gems: 12 } },
 
   // ── Drop-only gear (monsters in the Wilds; rarer = harder to find) ──
   wpn_frostfang:    { id: 'wpn_frostfang',    slot: 'weapon', name: 'Frostfang Blade',      hp: 6,  atk: 18, def: 2,  mag: 4,  crit: 10, spd: 2, rarity: 'rare', look: 'wpn_sword', dropZone: 1 },

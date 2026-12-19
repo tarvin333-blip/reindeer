@@ -70,7 +70,7 @@ export interface SaveState {
   questPerks?: string[]; // quest-only rewards (special blocks / board perks)
   skills?: Record<string, number>; // skill id -> level (1..5); skill points = hero level - spent
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
-  gearPlus?: Record<string, number>; // item id -> enhance level (+0..+15, Forge > ENHANCE)
+  gearPlus?: Record<string, number>; // item id -> enhance level (+0..+18, Forge > ENHANCE)
   gearPity?: Record<string, number>; // item id -> failed enhance tries since the last success
   bag?: Record<string, number>; // owned consumables (shop potions / food), used from the bag
   expedition?: ExpeditionSave | null; // current wilds expedition (resumable from a warp point)

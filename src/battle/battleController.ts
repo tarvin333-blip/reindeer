@@ -13,7 +13,7 @@ import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
 import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
 import { FINAL_STAGE_ID, ITEMS, PERKS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, type StageDef } from '../data/itemsAndStages';
-import { rollGearDrop, rollStoneDrop } from '../data/gear';
+import { SUMMIT_FLOORS, rollGearDrop, rollStoneDrop } from '../data/gear';
 import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { SKILLS, skillLevel } from '../data/skills';
 import { getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
@@ -114,7 +114,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes and a Floor 10 class special. Defeat costs part of your current XP.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
   }
 ];
 
@@ -143,7 +143,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. After Tower Floor 10, every 12 STRIKE-color blocks trigger a PvE special. Higher modes risk more XP. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. After Tower Floor 10, every 12 STRIKE-color blocks trigger a PvE special. Floor 20 opens +16 at Forge LV.10. Higher modes risk more XP. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
@@ -784,6 +784,7 @@ function winTower(stage: StageDef, floor: number): void {
   const loot = towerLoot(floor);
   save.loot ??= {};
   save.loot.enh_stone = (save.loot.enh_stone || 0) + loot.stones;
+  if (loot.stars) save.loot.star_frag = (save.loot.star_frag || 0) + loot.stars;
   save.bossCores = (save.bossCores || 0) + loot.cores;
   save.coins += stage.coins;
   save.xp += stage.xp;
@@ -795,6 +796,7 @@ function winTower(stage: StageDef, floor: number): void {
   bumpQuest('win');
   persistSave();
   const next = towerStage(floor + 1);
+  const summitRank = SUMMIT_FLOORS.indexOf(floor);
   const unlocks: string[] = RUNES.filter(r => r.floor === floor).map(r => r.name);
   if (floor === SPECIAL_FLOOR) unlocks.push(SPECIALS[save.classId].name);
   if (slotFloors.includes(floor)) unlocks.push('Rune slot');
@@ -807,6 +809,7 @@ function winTower(stage: StageDef, floor: number): void {
     ${save.level > before ? '<b>LEVEL UP! LV.' + save.level + '</b>' : ''}
     ${unlocks.length ? '<div>Cabin > ' + (floor === SPECIAL_FLOOR ? 'Skills' : 'Runes') + ': ' + unlocks.join(' + ') + '</div>' : ''}
     ${floor === SUMMIT ? '<b>INFINITY UNLOCKED</b>' : ''}
+    ${summitRank >= 0 ? `<div>Forge LV.10: +${16 + summitRank}${summitRank === 0 ? ' and 3 blueprints' : ''}</div>` : ''}
     <div>Next: ${next.boss} · HP ${next.hp}</div>
     <div>Progress saved. Start each floor at full HP.</div>`;
   const btn = document.getElementById('btnWinNext')!;

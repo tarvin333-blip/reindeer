@@ -28,5 +28,6 @@ export function towerStage(floor: number): StageDef {
 export function towerLoot(floor: number) {
   const stones = 4 + Math.floor(Math.min(floor, SUMMIT) / 4);
   const cores = floor === SUMMIT ? 5 : floor % 4 === 0 ? 2 : 0;
-  return { stones, cores, label: stones + ' Stones' + (cores ? ' + ' + cores + ' Boss Cores' : '') };
+  const stars = floor > SUMMIT ? (cores ? 4 : 1) : 0;
+  return { stones, cores, stars, label: stones + ' Stones' + (cores ? ' + ' + cores + ' Boss Cores' : '') + (stars ? ' + ' + stars + ' Star Frag' : '') };
 }

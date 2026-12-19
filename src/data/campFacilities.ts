@@ -106,7 +106,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Units up to LV.8 (MAX 👑) • ATK +28 • MAG +18 • Upgrade cost -30%',
       '★ Legendary Furnace: Unit power +15% • ATK +38 • MAG +25 • Upgrade cost -35%',
       'Enhance to +12 • ATK +46 • MAG +32',
-      'Enhance to +15 • ATK +55 • MAG +40'
+      '+15 / Tower +18 • ATK +55 • MAG +40'
     ]
   },
   shop: {

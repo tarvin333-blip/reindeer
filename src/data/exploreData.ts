@@ -26,7 +26,7 @@ export const LOOT: LootDef[] = [
   { id: 'bauble', name: 'Golden Bauble', icon: '🔔', price: 90, zone: 0, rare: true },
   { id: 'star_frag', name: 'Star Fragment', icon: '⭐', price: 160, zone: 0, rare: true, use: 'Forge ENHANCE +7 and higher' },
   // Forge > ENHANCE material: monster drops, chests and salvaged gear (never in the random pool)
-  { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1, use: 'Forge ENHANCE: raise gear +1 to +15' }
+  { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1, use: 'Forge ENHANCE: raise gear +1 to +18' }
 ];
 
 export const LOOT_BY_ID: Record<string, LootDef> = Object.fromEntries(LOOT.map(l => [l.id, l]));

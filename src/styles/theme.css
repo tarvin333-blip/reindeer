@@ -4082,3 +4082,9 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   20%,75% { opacity:1; transform:translate(-50%,0); }
   100% { opacity:0; transform:translate(-50%,-4px); }
 }
+
+@media (max-height: 665px) {
+  #campDrawer:has(.fit-body) .theme-forge :is(.shop-rpg-bubble,.shop-rpg-npc-col,.shop-rpg-nameplate) { display:none; }
+  #campDrawer:has(.fit-body) .theme-forge .shop-rpg-info-col { flex:1; }
+  .smith-stage ~ .info-panel .info-text { font-size:12px; line-height:1.15; }
+}
