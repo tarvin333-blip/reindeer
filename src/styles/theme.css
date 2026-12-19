@@ -3970,8 +3970,6 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .future-class .class-card-tag { font-size: 9px !important; line-height: 1.0; }
 
 /* Boss poses breathe on the pixel grid. Keep the existing feet baseline. */
-#bBossCanvas.boss-chibi { width:144px; height:144px; margin-top:-48px; }
-#battleStage.realm-stage #bBossCanvas.boss-chibi { width:128px; height:128px; margin-top:-32px; image-rendering:pixelated; }
 .gate-boss.boss-chibi[width="64"] { width:64px; height:64px; margin:4px; image-rendering:pixelated; }
 #bBossWrap:has(.boss-chibi) { animation:none; }
 #bBossWrap.windup-b:has(.boss-chibi) { animation:windupB .4s steps(4,end) forwards; }
@@ -3979,13 +3977,9 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 #bBossWrap.return-b:has(.boss-chibi) { animation:returnB .6s steps(1,end); }
 #bBossWrap.recoil-light:has(.boss-chibi) { animation:recoilL .5s steps(1,end); }
 #bBossWrap.recoil-heavy:has(.boss-chibi) { animation:recoilH .8s steps(1,end); }
-.battle-stage.chibi-stage:not(.spotlight) { height:212px; }
 
 @media (max-height: 620px) {
   .smith-stage.small canvas { width: 96px; height: 72px; }
-  .battle-stage.chibi-stage:not(.spotlight) { height: 180px; }
-  #bBossCanvas.boss-chibi { width: 108px; height: 108px; margin-top: -12px; }
-  #battleStage.realm-stage #bBossCanvas.boss-chibi { width: 108px; height: 108px; margin-top: -12px; }
   #gtVnStage { flex-shrink: 0; height: auto; flex-basis: min(30%, 150px); }
   .vn-frame .vn-art-img { height: min(280px, 50vh); }
 }
@@ -4093,9 +4087,67 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 }
 
 /* Long Echo names and six-digit HP need separate lines on phones. */
-#battleStage.realm-stage .fighter-hud > div:first-child:has(#bBossName) {
+#battleStage.chibi-stage .fighter-hud > div:first-child:has(#bBossName) {
   flex-direction: column-reverse;
   gap: 2px;
   line-height: 1;
 }
-#battleStage.realm-stage #bBossName { font-size: clamp(10px, 2.8vw, 12px); }
+#battleStage.chibi-stage #bBossName { font-size: clamp(10px, 2.8vw, 12px); }
+
+/* Large PvE bosses. The fixed foot line stays independent of HUD height. */
+.battle-stage.chibi-stage {
+  --boss-size: clamp(212px, 33dvh, 256px);
+  height: calc(var(--boss-size) + 8px);
+}
+.chibi-stage .fighters-row {
+  position: absolute;
+  inset: auto 4px 4px;
+  padding: 0;
+}
+.chibi-stage #bPlayerWrap { z-index: 1; }
+.chibi-stage #bBossWrap {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: min(var(--boss-size), 72%);
+  height: 96px;
+}
+#battleStage.chibi-stage #bBossCanvas.boss-chibi {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  flex: none;
+  position: absolute;
+  bottom: 0;
+  image-rendering: pixelated;
+}
+.chibi-stage .battle-hud-row {
+  flex-direction: column;
+  gap: 3px;
+  width: 43%;
+  z-index: 3;
+}
+.chibi-stage .fighter-hud { width: 100%; padding: 2px 4px; }
+.chibi-stage .hp-seg-track { margin: 2px 0; }
+.chibi-stage #bPlayerName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chibi-stage #bPlayerHpTxt { flex-shrink: 0; }
+.chibi-stage #bBossBubble { bottom: 60px; }
+@media (max-height: 755px) {
+  .chibi-stage #bPlayerCanvas.hero-sprite { width: 104px; height: 104px; margin-top: -8px; }
+  .chibi-stage .fighter-hud { line-height: 1; }
+}
+.chibi-stage .fighter-hud:last-child .atb-track { margin-left: 22px; }
+.chibi-stage .fighter-hud > div:has(> #bBossAbPips) { position: relative; }
+.chibi-stage #bBossAbPips {
+  position: absolute;
+  left: 0;
+  top: -8px;
+  margin-top: 0;
+  gap: 2px;
+}
+.chibi-stage #bBossAbPips .ab-pip { width: 5px; }
+.chibi-stage #bBossIntent { max-width: 100%; }
+@media (max-width: 360px) {
+  .chibi-stage #bBossHpTxt { font-size: 6px !important; }
+  .chibi-stage #bBossIntent { font-size: 11px !important; }
+}
