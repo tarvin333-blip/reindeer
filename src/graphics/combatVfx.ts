@@ -372,6 +372,10 @@ export const JUDGE_HIT = 0.38;                                    // judgement f
 /** Judgement = 3 lances, one every JUDGE_GAP ms, left / right / centre of the enemy. */
 export const JUDGE_GAP = 300;
 export const JUDGE_MS = SMITE_MS + 2 * JUDGE_GAP;
+function easeSmite(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
 function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET, level = 1): boolean {
   const img = sh.img;
   if (!img.complete || !img.naturalWidth) return false;
@@ -391,40 +395,33 @@ function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET, level = 1):
   const x = Math.round(bb.cx + xShift * bb.w - 32 * half);
   const y = gy - sh.feet * half;                                  // sheet feet row = the feet line
   hdDirty = true;
-  // Keep the enemy name, HP and intent readable above the falling shafts.
-  const hud = sh === SMITE_SHEET ? document.querySelector<HTMLElement>('#battleStage .battle-hud-row') : null;
-  const top = hud ? Math.max(0, Math.ceil((rectOf(hud).bottom - lr.top) * k)) : 0;
-  if (hud) {
-    front.save();
-    front.beginPath();
-    front.rect(0, top, front.canvas.width, front.canvas.height - top);
-    front.clip();
-  }
+  // Transient VFX may cross the HP bars. Ease from the stage top to the original burst cue.
+  const isSmite = sh === SMITE_SHEET;
+  const drop = easeSmite((p - sh.t[2]) / (SMITE_HIT - sh.t[2]));
+  const height = Math.round(gy * drop);
+  const light = easeSmite((sh.t[6] - p) / (sh.t[6] - sh.t[5]));
   // Smite remains one hit. Narrow flanking shafts land together with frame 4, behind the main burst.
-  if (sh === SMITE_SHEET && level >= 3 && p >= sh.t[2] && p < sh.t[6]) {
+  if (isSmite && level >= 3 && p >= sh.t[2] && p < sh.t[6]) {
     const pairs = level >= 5 ? 2 : 1;
     const center = x + 32 * half;
     const space = Math.min(30 * half, center - 5 * half, front.canvas.width - center - 5 * half);
     const step = Math.floor(space / 2);
-    const drop = Math.min(1, (p - sh.t[2]) / (SMITE_HIT - sh.t[2]));
-    const height = top + Math.round((gy - top) * drop * drop);
-    const fade = Math.min(1, (sh.t[6] - p) / .18);
     front.save();
     for (let i = 1; i <= pairs && step >= 7 * half; i++) {
       for (const sign of [-1, 1]) {
         const cx = center + sign * i * step;
         const radius = (i === 1 ? 3 : 2) * half;
-        front.globalAlpha = .28 * fade;
+        front.globalAlpha = .28 * light;
         front.fillStyle = '#ffa720';
         front.fillRect(cx-radius-half, 0, 2*(radius+half), height);
-        front.globalAlpha = .87 * fade;
+        front.globalAlpha = .87 * light;
         front.fillStyle = '#ffdc63';
         front.fillRect(cx-radius, 0, 2*radius, height);
         front.fillStyle = '#fffbe0';
         front.fillRect(cx-half, 0, 2*half, height);
         // Small travelling flecks break up the straight edges of the secondary beams.
         for (let n = 0; n < 4; n++) {
-          const y = top + Math.floor(((n * .25 + i * .13 + p * 3) % 1) * (height - top));
+          const y = Math.floor(((n * .25 + i * .13 + p * 3) % 1) * height);
           const x = cx + (n % 2 ? 1 : -1) * (radius + 2 * half);
           front.fillRect(x - half, y, 3 * half, half);
           front.fillRect(x, y - half, half, 3 * half);
@@ -437,6 +434,18 @@ function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET, level = 1):
     }
     front.restore();
   }
+  if (isSmite && (f === 2 || f === 3)) {
+    // Keep the floor halo stationary. Slide the hand-drawn tip from frame 2 without
+    // stretching its pixels, repeating the straight shaft above it as it descends.
+    front.drawImage(img, 2 * 64, 43, 64, 29, x, y + 43 * half, 64 * half, 29 * half);
+    const tipY = height - 43 * half;
+    const shaftX = x + 24 * half;
+    if (tipY > 0) front.drawImage(img, 2 * 64 + 24, sh.beamRow, 16, 1, shaftX, 0, 16 * half, tipY);
+    front.drawImage(img, 2 * 64 + 24, 0, 16, 43, shaftX, tipY, 16 * half, 43 * half);
+    return true;
+  }
+  const opacity = !isSmite ? 1 : f === 5 ? light : f >= 6
+    ? easeSmite((1 - p) / (1 - sh.t[7])) : easeSmite(p / sh.t[1]);
   if (sh.beam.includes(f)) {                                      // the beam continues up to the top of the stage
     let x0 = 64, x1 = 0;
     const d = beamRow(sh, f);
@@ -445,14 +454,21 @@ function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET, level = 1):
       const last = sh.beam[sh.beam.length - 1];
       const fade = f === last ? Math.max(0, 1 - (p - sh.t[f]) / (sh.t[f + 1] - sh.t[f])) : 1;
       front.save();
-      front.globalAlpha = fade;
+      front.globalAlpha = isSmite ? opacity : fade;
       for (let yy = y + sh.beamRow * half - half; yy > -half; yy -= half)
         front.drawImage(img, f * 64 + x0, sh.beamRow + (Math.floor((y - yy) / half + p * 40) % 2), x1 - x0 + 1, 1, x + x0 * half, yy, (x1 - x0 + 1) * half, half);
       front.restore();
     }
   }
+  front.save();
+  front.globalAlpha = opacity;
   front.drawImage(img, f * 64, 0, 64, sh.h, x, y, 64 * half, sh.h * half);
-  if (hud) front.restore();
+  if (isSmite && f === 5) {
+    // Crossfade into the gold dust so the recovery does not blink at frame 6.
+    front.globalAlpha = 1 - opacity;
+    front.drawImage(img, 6 * 64, 0, 64, sh.h, x, y, 64 * half, sh.h * half);
+  }
+  front.restore();
   return true;
 }
 // Holy Light (user art, 8 x 64x88, 64 grid = HALF a hero pixel per sheet pixel; frame 3 was mirrored so the ring
