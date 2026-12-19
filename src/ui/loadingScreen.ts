@@ -4,6 +4,7 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Smite gains extra beams at skill levels 3 and 5. One flash, one hit. Judgement lands three separate hits.',
   'ATTACK in the Wilds: mages and archers can strike from farther away. Normal monsters 3+ levels below you fall for full rewards.',
   'First Strike on strong enemies, Elites, bosses or Hard/Hell enemies: one free hit and 3 seconds of stun when the board is ready.',
   'Defeat Krampus in Normal and finish or skip the epilogue to unlock Hard at the Village Gate.',

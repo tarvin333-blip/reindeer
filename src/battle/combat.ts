@@ -991,7 +991,7 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'heavy':
     case 'chill': {
       const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 8 * lv);
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, smiteVfx ? SMITE_MS : 1100);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, smiteVfx ? SMITE_MS : 1100, lv);
       window.setTimeout(() => {
         SFX.boom();
         triggerAppShake(d.effect === 'heavy' || smiteVfx);

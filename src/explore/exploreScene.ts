@@ -1,4 +1,4 @@
-import { drawWildStrikeFx, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
+import { drawWildStrikeFx, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { siteLots, drawSite } from './siteArt';
 import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
@@ -101,7 +101,7 @@ interface ExploreState {
   nextMonsterId: number;
   seededUntil: number;
   defeated: number[];
-  attack?: { target: Monster; elapsed: number; quick: boolean };
+  attack?: { target: Monster; direction: number; elapsed: number; quick: boolean };
   attackCooldown: number;
   rewardFx?: { x: number; y: number; type: MinionType; elapsed: number; coins: number; xp: number };
   reachable: number[]; // flat tile indices reachable from the gate
@@ -786,8 +786,8 @@ function startMapAttack(target?: Monster): void {
   const m = target ?? attackTarget(st);
   if (!m || !inStrikeRange(st,m)) { showToast('Move closer to an enemy.'); return; }
   st.walking = false; st.path = []; st.keys.clear(); st.visit = undefined;
-  st.face = m.x < st.hx ? -1 : 1;
-  st.attack = { target: m, elapsed: 0, quick: quickEligible(st,m) };
+  if (m.x !== st.hx) st.face = m.x < st.hx ? -1 : 1;
+  st.attack = { target: m, direction: wildStrikeDirection(m.x - st.hx, m.y - st.hy), elapsed: 0, quick: quickEligible(st,m) };
   st.attackCooldown = wildStrikeTiming(save.classId).cooldown;
   drawBattleHero(attackHero, { swing: false });
 }
@@ -1708,7 +1708,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     const a = st.attack, m = a.target;
     drawWildStrikeFx(c, save.classId, a.elapsed,
       { x: st.hx-camX, y: st.hy-camY-5 },
-      { x: m.x-camX, y: m.y-camY-(m.boss?19:m.elite?11:6) }, !!m.boss);
+      { x: m.x-camX, y: m.y-camY-(m.boss?19:m.elite?11:6) }, !!m.boss, a.direction);
   }
   drawMinimap(st, tSec);
 

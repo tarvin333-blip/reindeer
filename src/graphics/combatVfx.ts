@@ -47,6 +47,7 @@ export type CombatVfxType =
   | 'scythe_skill';
 
 interface ActiveVfx {
+  skillLevel: number;
   target: 'hero' | 'boss';
   type: CombatVfxType;
   t0: number;
@@ -371,7 +372,7 @@ export const JUDGE_HIT = 0.38;                                    // judgement f
 /** Judgement = 3 lances, one every JUDGE_GAP ms, left / right / centre of the enemy. */
 export const JUDGE_GAP = 300;
 export const JUDGE_MS = SMITE_MS + 2 * JUDGE_GAP;
-function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET): boolean {
+function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET, level = 1): boolean {
   const img = sh.img;
   if (!img.complete || !img.naturalWidth) return false;
   if (p < 0 || p >= 1) return true;
@@ -390,6 +391,52 @@ function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET): boolean {
   const x = Math.round(bb.cx + xShift * bb.w - 32 * half);
   const y = gy - sh.feet * half;                                  // sheet feet row = the feet line
   hdDirty = true;
+  // Keep the enemy name, HP and intent readable above the falling shafts.
+  const hud = sh === SMITE_SHEET ? document.querySelector<HTMLElement>('#battleStage .battle-hud-row') : null;
+  const top = hud ? Math.max(0, Math.ceil((rectOf(hud).bottom - lr.top) * k)) : 0;
+  if (hud) {
+    front.save();
+    front.beginPath();
+    front.rect(0, top, front.canvas.width, front.canvas.height - top);
+    front.clip();
+  }
+  // Smite remains one hit. Narrow flanking shafts land together with frame 4, behind the main burst.
+  if (sh === SMITE_SHEET && level >= 3 && p >= sh.t[2] && p < sh.t[6]) {
+    const pairs = level >= 5 ? 2 : 1;
+    const center = x + 32 * half;
+    const space = Math.min(30 * half, center - 5 * half, front.canvas.width - center - 5 * half);
+    const step = Math.floor(space / 2);
+    const drop = Math.min(1, (p - sh.t[2]) / (SMITE_HIT - sh.t[2]));
+    const height = top + Math.round((gy - top) * drop * drop);
+    const fade = Math.min(1, (sh.t[6] - p) / .18);
+    front.save();
+    for (let i = 1; i <= pairs && step >= 7 * half; i++) {
+      for (const sign of [-1, 1]) {
+        const cx = center + sign * i * step;
+        const radius = (i === 1 ? 3 : 2) * half;
+        front.globalAlpha = .28 * fade;
+        front.fillStyle = '#ffa720';
+        front.fillRect(cx-radius-half, 0, 2*(radius+half), height);
+        front.globalAlpha = .87 * fade;
+        front.fillStyle = '#ffdc63';
+        front.fillRect(cx-radius, 0, 2*radius, height);
+        front.fillStyle = '#fffbe0';
+        front.fillRect(cx-half, 0, 2*half, height);
+        // Small travelling flecks break up the straight edges of the secondary beams.
+        for (let n = 0; n < 4; n++) {
+          const y = top + Math.floor(((n * .25 + i * .13 + p * 3) % 1) * (height - top));
+          const x = cx + (n % 2 ? 1 : -1) * (radius + 2 * half);
+          front.fillRect(x - half, y, 3 * half, half);
+          front.fillRect(x, y - half, half, 3 * half);
+        }
+        // Diamond point on descent and a horizontal flare at the ground.
+        for (let j = 0; j < radius; j += half)
+          front.fillRect(cx-radius+j, height+j, 2*(radius-j), half);
+        if (drop === 1) front.fillRect(cx-6*half, gy-2*half, 12*half, half);
+      }
+    }
+    front.restore();
+  }
   if (sh.beam.includes(f)) {                                      // the beam continues up to the top of the stage
     let x0 = 64, x1 = 0;
     const d = beamRow(sh, f);
@@ -405,6 +452,7 @@ function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET): boolean {
     }
   }
   front.drawImage(img, f * 64, 0, 64, sh.h, x, y, 64 * half, sh.h * half);
+  if (hud) front.restore();
   return true;
 }
 // Holy Light (user art, 8 x 64x88, 64 grid = HALF a hero pixel per sheet pixel; frame 3 was mirrored so the ring
@@ -700,11 +748,13 @@ export function clearStageVfx(): void {
 export function spawnCombatVfx(
   target: 'hero' | 'boss',
   type: CombatVfxType,
-  durationMs = 520
+  durationMs = 520,
+  skillLevel = 1
 ): void {
   particlesFor(target, type, Math.max(240, durationMs));
   if (spawnSpriteFx(target, type)) return;
   activeEffects.push({
+    skillLevel,
     target,
     type,
     t0: performance.now(),
@@ -841,7 +891,7 @@ function tickVfx(now: number): void {
         healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.25) / 0.75, '#f2cf72', 5);
         break;
       case 'skill_smite':
-        if (smite(clampedP)) break;
+        if (smite(clampedP, 0, SMITE_SHEET, fx.skillLevel)) break;
         pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
         break;
       case 'skill_judgement': {

@@ -51,6 +51,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'PURE: a group made of ONE unit only (3+ blocks) hits x1.5 and its unit effect is x1.5. Same-colour groups from different units still break, without the bonus.',
       'ENEMY BOARD MOVES: each monster has its own HAZARD (ice to your tallest columns, bombs, curses...). Bosses also drop a junk row from the top, push a row up from below, or seal columns for a few turns. The NEXT card and faded tiles / red arrows / bars on the board show the move before it lands.',
       'PRISM: break 3 colours before your strike = combo +0.5, all 4 colours = +1.0. Teams with more colours get more out of it.',
+      'Cleric Smite: extra shafts of light appear at skill levels 3 and 5. They land together for one hit. Judgement strikes three times.',
       'Auto skills fire by themselves when you break N blocks of their colour (side panel shows progress).',
       'ULT button: fills over the fight. Every ULT also smashes blocks on your board.'
     ]
@@ -110,7 +111,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🌲 The Wilds',
     lines: [
-      'Tap to walk. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) within range to strike first. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
+      'Tap to walk. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) within range to strike first. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
       'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss, Hard and Hell enemies always require battle.',
       'First Strike: one free ATK-based hit and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',
