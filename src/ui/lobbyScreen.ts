@@ -1,3 +1,4 @@
+import { SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { equippedRunes, RUNES, runeSlots, slotFloors, type Rune } from '../data/runes';
 import { defeatRate } from '../data/defeat';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
@@ -422,6 +423,8 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
   const defs = SKILLS[save.classId];
   const tree = hasSkillTree();
   const isUlt = gridSel.skill === '__ult';
+  const isSpecial = gridSel.skill === '__special';
+  const unlocked = (save.towerBest || 0) >= SPECIAL_FLOOR;
   const sel = pickSel('skill', defs);
   const sp = availableSkillPoints();
   const entries: GridEntry[] = defs.map(d => ({
@@ -430,7 +433,13 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
     badge: skillLevel(d.id) > 0 ? `${skillLevel(d.id)}` : undefined
   }));
   let info: string;
-  if (isUlt) info = ultInfoHtml();
+  if (isSpecial) {
+    const spec = SPECIALS[save.classId];
+    const color = COLOR_GROUP_LABEL[CLASSES[save.classId].atkColor];
+    info = `<div class="info-head"><b>${spec.name}</b><span class="info-tag">PvE · AUTO</span></div>
+      <div class="info-text">${spec.effect}</div>
+      <div class="info-text"><b>${unlocked ? 'READY' : 'Clear Tower F' + SPECIAL_FLOOR}</b> · Every ${SPECIAL_NEED} ${color} blocks. No SP needed.</div>`;
+  } else if (isUlt) info = ultInfoHtml();
   else {
     const lv = skillLevel(sel.id);
     const pips = Array.from({ length: MAX_SKILL_LV }, (_, i) => `<span class="sk-pip ${i < lv ? 'on' : ''}"></span>`).join('');
@@ -450,9 +459,10 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
   container.innerHTML = subTabsHtml + `
     <div class="fit-tabs">
       <button class="px-btn ult-node ${isUlt ? 'sel' : ''}" onclick="selectGridItem('skill','__ult')">⚡ ULT LV.${ultLv} <span>💠${save.bossCores || 0}</span></button>
+      <button class="px-btn ult-node ${isSpecial ? 'sel' : ''}" onclick="selectGridItem('skill','__special')">${unlocked ? 'SPECIAL' : 'SPECIAL F10'}</button>
       <span class="fit-tabs-note" style="color:${sp > 0 ? 'var(--berry-d)' : 'var(--ink-muted)'};">🌟 ${sp} SP</span>
     </div>
-    <div class="fit-scroll">${tree ? skillTreeHtml(defs, isUlt ? '' : sel.id) : iconGridHtml('skill', entries, isUlt ? '' : sel.id)}</div>
+    <div class="fit-scroll">${tree ? skillTreeHtml(defs, isUlt || isSpecial ? '' : sel.id) : iconGridHtml('skill', entries, isUlt || isSpecial ? '' : sel.id)}</div>
     <div class="px-inset info-panel">${info}</div>`;
   void activeValue;
 }

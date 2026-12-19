@@ -58,6 +58,8 @@ const LOADING_TIPS: string[] = [
   'Talk to villagers marked [!] for special events and gifts!',
   'Watch the boss gauge. When it fills, the boss attacks, so use your ultimate or raise a shield!',
   'Upgrading units and weapons at the Forge & Tavern greatly boosts your starting power.',
+  'Clear Frost Tower Floor 10 to unlock your free class special. Find it in Cabin > Skills.',
+  'Break 12 blocks of your STRIKE color in PvE to trigger SPECIAL. Extra blocks carry over within the fight.',
   'Beat Hell Zone 1 to enter the Frost Tower at the Gate. Each floor starts at full HP.',
   'Frost Tower guardians guard every fourth floor. Clear Floor 20 to climb into Infinity.',
   'Clear Hard Zone 1 for village LV.9 and Hell Zone 1 for LV.10. Upgrade the Forge to reach +12 and +15.',

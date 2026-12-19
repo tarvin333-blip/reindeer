@@ -1,3 +1,4 @@
+import { hasSpecial, SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { RUNES, slotFloors } from '../data/runes';
 import { defeatRate } from '../data/defeat';
 import { floorName, SUMMIT, towerLoot, towerStage } from '../data/tower';
@@ -113,7 +114,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Beat Hell Zone 1 for the Frost Tower and earn runes. Defeat costs part of your current XP.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes and a Floor 10 class special. Defeat costs part of your current XP.'
   }
 ];
 
@@ -142,7 +143,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. Clear Hell Zone 1 to climb the Tower for Cabin runes. Higher modes risk more XP. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. After Tower Floor 10, every 12 STRIKE-color blocks trigger a PvE special. Higher modes risk more XP. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
@@ -395,8 +396,10 @@ function updateSidePanels(): void {
   if (w < 24) return;
   const act = SKILLS[save.classId].filter(d => d.kind === 'active' && skillLevel(d.id) > 0);
   const intent = getCurrentBossIntent();
+  const special = hasSpecial(save.towerBest, !!battle.pvpOpponent || battle.liveDuel);
+  const charge = battle.skillCtr.special || 0;
   const sig = [
-    battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
+    special, charge, save.classId, battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
     Math.ceil(encounter.active ? encounter.stun : 0), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
     act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active,
     Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
@@ -406,6 +409,11 @@ function updateSidePanels(): void {
   const card = (top: string, big: string, extra = '', cls = ''): string => `<div class="side-card ${cls}"><small>${top}</small>${big}${extra}</div>`;
   const left: string[] = [];
   left.push(card('COMBO', battle.turnCombo > 0 ? `x${getComboMult().toFixed(1)}` : '-'));
+  if (special) {
+    const color = CHIP_COL[CLASSES[save.classId].atkColor];
+    left.push(card(w < 36 ? 'EX' : 'SPECIAL', `${charge}/${SPECIAL_NEED}`,
+      `<div class="sbar"><i style="width:${charge / SPECIAL_NEED * 100}%; background:${color}"></i></div>`));
+  }
   // PRISM (PATCH 120): one pip per block colour broken since the last strike; 3+ colours add to the combo
   if (battle.turnColors.length) left.push(card('PRISM', `<span class="prism-pips">${battle.turnColors.map(c => `<i style="background:${COLOR_GROUP_STYLE[c as UnitColorGroup].rim}"></i>`).join('')}</span>`, '', battle.turnColors.length >= 3 ? 'prism-on' : ''));
   if (battle.playerHasteTimer > 0) left.push(card('HASTE', `⚡${Math.ceil(battle.playerHasteTimer)}s`));
@@ -788,6 +796,7 @@ function winTower(stage: StageDef, floor: number): void {
   persistSave();
   const next = towerStage(floor + 1);
   const unlocks: string[] = RUNES.filter(r => r.floor === floor).map(r => r.name);
+  if (floor === SPECIAL_FLOOR) unlocks.push(SPECIALS[save.classId].name);
   if (slotFloors.includes(floor)) unlocks.push('Rune slot');
   document.getElementById('winStars')!.textContent = '';
   document.getElementById('winTitle')!.textContent = floorName(floor) + ' CLEARED';
@@ -796,7 +805,7 @@ function winTower(stage: StageDef, floor: number): void {
     <div class="win-summary-row"><b>+${stage.coins}G</b><b>+${stage.xp} XP</b></div>
     <div class="win-loot-pill">${loot.label}</div>
     ${save.level > before ? '<b>LEVEL UP! LV.' + save.level + '</b>' : ''}
-    ${unlocks.length ? '<div>Cabin > Runes: ' + unlocks.join(' + ') + '</div>' : ''}
+    ${unlocks.length ? '<div>Cabin > ' + (floor === SPECIAL_FLOOR ? 'Skills' : 'Runes') + ': ' + unlocks.join(' + ') + '</div>' : ''}
     ${floor === SUMMIT ? '<b>INFINITY UNLOCKED</b>' : ''}
     <div>Next: ${next.boss} · HP ${next.hp}</div>
     <div>Progress saved. Start each floor at full HP.</div>`;

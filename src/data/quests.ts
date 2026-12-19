@@ -12,7 +12,7 @@ import { getBondLevel } from './tavernData';
 
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
-  | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
+  | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill';
 
@@ -185,6 +185,9 @@ export const QUESTS: QuestDef[] = [
     state: s => Object.values(s.hardCleared || {}).filter(Boolean).length, needStar: 15,
     teach: 'Hard zones open in order. Defeat three different guardians to prove your strength.',
     goal: 'Clear 3 different Hard zones', reward: { sp: 2, cores: 2 }, go: 'wilds' },
+  { chain: 'special', id: 'qe_special', npc: 'elder', title: 'A Gift of Winter', target: 3, needStar: 15,
+    key: 'class_special', teach: 'Clear Frost Tower Floor 10. Break 12 blocks of your STRIKE color in PvE to fire your class special. Watch SPECIAL beside the board.',
+    goal: 'Trigger 3 class specials', reward: { sp: 2, cores: 2 }, go: { fac: 'cabin', sub: 'skills' } },
   { chain: 'runes', id: 'qe_rune', npc: 'elder', title: 'A Mark of Winter', target: 1, needStar: 15,
     state: s => s.runes?.length || 0, teach: 'Clear Frost Tower Floor 1, then equip a rune in Cabin > RUNES. Swap for free. Runes only affect PvE.',
     goal: 'Equip a rune', reward: { sp: 1, cores: 1 }, go: { fac: 'cabin', sub: 'runes' } },

@@ -1,3 +1,5 @@
+import { CLASSES, type ClassId } from '../data/racesAndClasses';
+import { SPECIALS } from '../data/classSpecials';
 /**
  * ⚙️ SETTINGS (PATCH 67, user: "fewer buttons on screen"): one gear button on the title screen and
  * the village top bar opens this modal. SETTINGS tab = sound, 18+ mode, cloud save, replay intro /
@@ -19,6 +21,14 @@ type Tab = 'settings' | 'manual';
 let tab: Tab = 'settings';
 
 const MANUAL: { title: string; lines: string[] }[] = [
+  {
+    title: 'Class Specials',
+    lines: [
+      'Clear Frost Tower Floor 10 to unlock a free automatic skill. Check Cabin > Skills > Special. Existing clears count.',
+      'In PvE, every 12 blocks of your STRIKE color trigger it. Extra blocks carry over until battle ends. Other colors only help STRIKE. ULT is separate.',
+      ...Object.entries(SPECIALS).map(([id, s]) => CLASSES[id as ClassId].en + ' · ' + s.name + ' — ' + s.effect)
+    ]
+  },
   {
     title: 'Defeat & Runes',
     lines: [

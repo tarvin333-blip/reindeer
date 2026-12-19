@@ -1,3 +1,6 @@
+import { anchorOf, burst, gather } from '../graphics/pixelParticles';
+import { PAL } from '../graphics/pixelArtFx';
+import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { bossCast } from '../graphics/bossFx';
 import { isChibi } from '../graphics/chibiBoss';
 import { bumpQuest } from '../state/questState';
@@ -1153,7 +1156,12 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
 
 /** Called by the block-detonation code: advances every unlocked auto skill that listens to this color. */
 export function onBlocksBroken(group: string, count: number): void {
-  if (!battle.active) return;
+  if (!battle.active || count <= 0) return;
+  if (group === CLASSES[save.classId].atkColor && hasSpecial(save.towerBest, !!battle.pvpOpponent || battle.liveDuel)) {
+    const total = (battle.skillCtr.special || 0) + count;
+    battle.skillCtr.special = total % SPECIAL_NEED;
+    if (total >= SPECIAL_NEED) fireSpecial(Math.floor(total / SPECIAL_NEED));
+  }
   for (const d of SKILLS[save.classId]) {
     if (d.kind !== 'active' || d.color !== group || !d.need) continue;
     const lv = skillLevel(d.id);
@@ -1166,6 +1174,75 @@ export function onBlocksBroken(group: string, count: number): void {
   }
   onGearBlocksBroken(group as GearColor, count);
   notifyHudUpdate();
+}
+
+// Apply the entire clear synchronously. Only the visual burst is delayed.
+function fireSpecial(times: number): void {
+  const id = save.classId;
+  const spec = SPECIALS[id];
+  const pal = PAL[spec.palette];
+  const hero = anchorOf('hero');
+  gather(hero.x, hero.y, { pal, radius: 32, ms: 240 });
+  const counters = battle.skillCtr;
+  const layer = document.getElementById('battleFxLayer');
+  if (layer) {
+    layer.querySelector('.special-callout')?.remove();
+    const label = document.createElement('div');
+    label.className = 'special-callout';
+    label.style.borderColor = pal.body;
+    label.textContent = spec.name + (times > 1 ? ' x' + times : '');
+    layer.appendChild(label);
+    window.setTimeout(() => label.remove(), 1100);
+  }
+  SFX.unitSkill('skill');
+  bumpQuest('class_special', times);
+  const max = battle.playerMaxHp;
+  const before = battle.bossHp + battle.bossShield;
+  let shield = 0;
+  for (let i = 0; i < times; i++) {
+    switch (id) {
+      case 'striker':
+        applyAutoSkillDamage(battle.playerAtk * 1.8);
+        battle.skillGauge = Math.min(100, battle.skillGauge + 12);
+        break;
+      case 'vanguard':
+        shield += Math.round(max * 0.12);
+        applyAutoSkillDamage(battle.playerDef * 2);
+        break;
+      case 'frost':
+        applyAutoSkillDamage(battle.playerMag * (battle.bossFreezeTimer > 0 ? 2.25 : 1.5));
+        setFreeze(1.5);
+        break;
+      case 'cleric': {
+        const amount = Math.round(max * 0.12);
+        shield += amount - gearHeal(amount, false);
+        battle.playerSlowTimer = 0;
+        break;
+      }
+      case 'archer':
+        applyAutoSkillDamage(battle.playerAtk * 1.6);
+        battle.bossAtb = Math.max(0, battle.bossAtb - 20);
+        break;
+      case 'scythe':
+        applyAutoSkillDamage(battle.playerAtk + battle.playerMag);
+        gearHeal(max * (battle.playerHp < max / 2 ? 0.12 : 0.06), false);
+        break;
+    }
+  }
+  battle.playerShield += shield;
+  const damage = Math.round(before - battle.bossHp - battle.bossShield);
+  window.setTimeout(() => {
+    if (!battle.active || battle.skillCtr !== counters) return;
+    const hit = anchorOf(spec.target);
+    burst(hit.x, hit.y, { pal, count: 26, speed: 115, ground: hit.ground, life: 0.55 });
+    spawnCombatVfx(spec.target, spec.fx, 650);
+    if (id === 'vanguard') spawnCombatVfx('boss', 'smash', 440);
+    if (id === 'cleric') SFX.heal();
+    else if (id === 'vanguard') SFX.shield();
+    else SFX.boom();
+    if (damage > 0) spawnFloat('-' + damage, true, 'dmg-heavy');
+    if (shield > 0) spawnFloat('Shield +' + shield, false, 'dmg-shield');
+  }, 230);
 }
 
 // ───────── Gear colour bonuses + gear sets (PATCH 109) ─────────

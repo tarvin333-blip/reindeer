@@ -4070,3 +4070,15 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   .hero-strip ~ .info-panel { gap:2px; padding:4px; }
   .hero-strip ~ .info-panel .info-text { line-height:1.12; }
 }
+/* Separate specials from the floating heal and damage numbers above each fighter. */
+.special-callout {
+  position:absolute; bottom:5px; left:50%; padding:2px 9px;
+  border-block:2px solid; background:#392c51; color:#fff6dd;
+  font-size:16px; white-space:nowrap; pointer-events:none;
+  animation:specialCallout 1.1s ease-in-out both;
+}
+@keyframes specialCallout {
+  0% { opacity:0; transform:translate(-50%,4px); }
+  20%,75% { opacity:1; transform:translate(-50%,0); }
+  100% { opacity:0; transform:translate(-50%,-4px); }
+}
