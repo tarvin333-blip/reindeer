@@ -4121,13 +4121,9 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   bottom: 0;
   image-rendering: pixelated;
 }
-.chibi-stage .battle-hud-row {
-  flex-direction: column;
-  gap: 3px;
-  width: 43%;
-  z-index: 3;
-}
-.chibi-stage .fighter-hud { width: 100%; padding: 2px 4px; }
+.chibi-stage .battle-hud-row { z-index: 3; }
+.chibi-stage .fighter-hud { padding: 2px 4px; }
+.chibi-stage .fighter-hud:last-child { background-color: rgba(232, 223, 208, .8); }
 .chibi-stage .hp-seg-track { margin: 2px 0; }
 .chibi-stage #bPlayerName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chibi-stage #bPlayerHpTxt { flex-shrink: 0; }
