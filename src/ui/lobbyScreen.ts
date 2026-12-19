@@ -42,7 +42,8 @@ import {
   getUnitColorGroup,
   type UnitDef
 } from '../data/units';
-import { startPvpBattle } from '../battle/battleController';
+import { floorName, SUMMIT, towerLoot, towerStage } from '../data/tower';
+import { startTower, startPvpBattle } from '../battle/battleController';
 import { campState, getCampVisitorById, registerCampCallbacks, walkToFacility } from '../camp/campScene';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { drawBoss24, getUnitSprite16 } from '../graphics/bossAndUnitRenderer';
@@ -1665,6 +1666,92 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   paintInfoUnit(u);
 }
 
+// Pixel route marker. One lit window per completed guardian.
+function drawTowerSky(canvas: HTMLCanvasElement, best: number): void {
+  const ctx = canvas.getContext('2d')!;
+  const box = (x: number, y: number, w: number, h: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+  ['#22204a','#373467','#524d88','#8879ac','#dfa4af'].forEach((c,i) => box(0,i*10,144,10,c));
+  for (let i=0; i<48; i++) box(i*53%144, i*i*17%31, 1, 1, '#f6edde');
+  for (let y=-8; y<=8; y++) {
+    const r = Math.floor(Math.sqrt(72-y*y));
+    box(98-r, 14+y, 2*r, 1, '#fff0b7');
+  }
+  for (let x=0; x<144; x++) {
+    const y = 23 + Math.abs((x+6)%34-17) + Math.floor(3*Math.sin(x*0.5));
+    box(x,y,1,48, x%34 < 11 ? '#66669a' : '#464c80');
+    if (y<30) box(x,y,1,Math.floor((30-y)/2)+1,'#c4def8');
+    for (const k of [0,1]) {
+      const h = 5 + ((x+7*k)%11)*2;
+      if ((x+4*k)%9===0 && Math.abs(x-72)>14) {
+        for(let j=0;j<h;j++) {
+          const depth = h - j;
+          const r = Math.floor((depth%6+depth*.55)/4);
+          box(x-r,49-j-k*3,2*r+1,1,k ? '#24244a' : '#303456');
+        }
+      }
+    }
+  }
+  for (const x of [54,80,65]) {
+    const y = x===65 ? 12 : 26;
+    box(x,y,14,48,'#353357');
+    box(x,y,5,48,'#565681');
+    for(let j=0;j<11;j++) {
+      const r = Math.floor(j*.82);
+      box(x+7-r,y-10+j,2*r+1,1,'#24446c');
+      box(x+7-r,y-10+j,Math.max(1,r),1,'#98d9ee');
+    }
+    for(let j=0;j<5;j++) {
+      const top=y+2+j*7;
+      box(x-1,top,16,1,'#adcbe3');
+      for(const dx of [3,9]) box(x+dx,top+2,2,3,best>=(5-j)*4 ? '#ffcc6c' : '#1e2144');
+    }
+  }
+}
+
+function renderTower(container: HTMLElement, gateLv: number): void {
+  const best = save.towerBest || 0;
+  const floor = best + 1;
+  const stage = towerStage(floor);
+  const loot = towerLoot(floor);
+  const steps = Array.from({ length: SUMMIT }, (_, i) =>
+    `<span class="${i < best ? 'lit' : i === best ? 'next' : ''}">${i+1}</span>`).join('');
+  container.innerHTML = `
+    <div class="tower-sky">
+      <canvas class="tower-view px" width="144" height="48" aria-hidden="true"></canvas>
+      <div class="px-font">FROST TOWER</div>
+      <b>${floorName(floor)} · BEST ${best}</b>
+      <div class="tower-steps">${steps}</div>
+    </div>
+    <div class="fit-scroll">
+      <div class="list-card tower-foe">
+        <canvas class="px gate-boss" width="36" height="36"></canvas>
+        <div><b>${stage.isBoss ? 'GUARDIAN' : floor % 4 === 3 ? 'ICE STORM' : 'CHALLENGE'}</b>
+          <div>${stage.boss}</div>HP ${stage.hp} · ATK ${stage.atk}<br>${stage.iceDrops} obstacles per turn</div>
+      </div>
+      <div class="win-loot-pill">+${stage.coins}G · +${stage.xp} XP · ${loot.label}</div>
+      <div>Full HP each floor. Wins autosave. No XP loss. Clear Floor 20 for Infinity.</div>
+    </div>
+    <div class="tower-actions">
+      <button class="px-btn" data-map>WORLD MAP</button>
+      <button class="px-btn btn-gold" data-climb>CLIMB</button>
+    </div>`;
+  drawTowerSky(container.querySelector('.tower-view')!, best);
+  const canvas = container.querySelector<HTMLCanvasElement>('.gate-boss')!;
+  if (isChibi(stage)) drawChibi(canvas, stage.type, 0, false, 'idle');
+  else {
+    canvas.width = canvas.height = 24;
+    drawBoss24(canvas, stage, 0, false);
+  }
+  container.querySelector<HTMLButtonElement>('[data-map]')!.onclick = () => renderGateContent(container, gateLv);
+  container.querySelector<HTMLButtonElement>('[data-climb]')!.onclick = () => {
+    closeFacilityDrawer();
+    startTower();
+  };
+}
+
 function renderGateContent(container: HTMLElement, gateLv: number): void {
   const bonus = getGateRewardMults(gateLv);
   const cards = [1, 2, 3, 4, 5].map(z => {
@@ -1701,8 +1788,10 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
       <b>WORLD MAP</b> ${gateLv > 1 ? `· Coins x${bonus.coin} · XP x${bonus.xp}` : ''}
       <div>${save.hardUnlocked ? 'Hard +50%, Hell +100% coins & EXP. Hell needs the zone’s Hard clear and previous Hell clear. A new trip replaces the saved map.' : 'Beat each guardian to open the next zone. Finish the story to unlock Hard.'}</div>
     </div>
+    <button class="px-btn tower-entry" ${save.hellCleared?.[1] ? '' : 'disabled'}>FROST TOWER · ${save.hellCleared?.[1] ? floorName((save.towerBest || 0) + 1) : 'Clear Hell Zone 1'}</button>
     <div class="fit-scroll gate-zone-list">${cards}</div>
   `;
+  container.querySelector<HTMLButtonElement>('.tower-entry')!.onclick = () => renderTower(container, gateLv);
   container.querySelectorAll<HTMLButtonElement>('[data-gate-mode]').forEach(button => {
     button.onclick = () => {
       const z = Number(button.dataset.gateZone);

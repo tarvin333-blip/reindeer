@@ -1,3 +1,4 @@
+import { floorName, SUMMIT, towerLoot, towerStage } from '../data/tower';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest, hasPerk } from '../state/questState';
@@ -110,7 +111,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Beat Hell Zone 1 for the Frost Tower.'
   }
 ];
 
@@ -139,7 +140,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. Clear Hell Zone 1 for Forge LV.10. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. Clear Hell Zone 1 for Forge LV.10 and the Frost Tower at the Gate. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
@@ -533,7 +534,7 @@ export function updateBattleHUD(): void {
   const bBossAbPips = document.getElementById('bBossAbPips');
   const bBossIntent = document.getElementById('bBossIntent');
 
-  if (bBossName) setText(bBossName, encounter.active && encounter.difficulty !== 'normal' && !battle.pvpOpponent ? '[' + encounter.difficulty.toUpperCase() + '] ' + sObj.boss : sObj.boss);
+  if (bBossName) setText(bBossName, sObj.towerFloor ? `[${sObj.towerFloor > SUMMIT ? "∞" + (sObj.towerFloor - SUMMIT) : "F" + sObj.towerFloor}] ${sObj.boss}` : encounter.active && encounter.difficulty !== 'normal' && !battle.pvpOpponent ? '[' + encounter.difficulty.toUpperCase() + '] ' + sObj.boss : sObj.boss);
   if (bBossHpTxt) setText(bBossHpTxt, pvpPct
     ? `${pct(battle.bossHp, battle.bossMaxHp)}${battle.bossShield > 0 ? ` (+${pct(battle.bossShield, battle.bossMaxHp)})` : ''}`
     : `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`);
@@ -705,7 +706,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   clearStageVfx();
   runLoading(
     {
-      label: `PREPARING STAGE ${sObj.id}: ${sObj.boss}...`,
+      label: sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `PREPARING STAGE ${sObj.id}: ${sObj.boss}...`,
       images: imgs,
       audio: aud,
       sfxPack: true,
@@ -754,6 +755,51 @@ export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: 
   encounter.difficulty = mode;
   encounter.onReturn = onReturn;
   preloadAndLaunchBattle(actual);
+}
+
+export function startTower(): void {
+  if (!save.hellCleared?.[1] || encounter.active || battle.active) return;
+  const stage = towerStage((save.towerBest || 0) + 1);
+  startEncounterBattle(stage, false, (won, home) => {
+    if (won && !home) startTower();
+    else showScreen('lobbyScreen');
+  });
+}
+
+function winTower(stage: StageDef, floor: number): void {
+  battle.active = false;
+  SFX.victory();
+  playBgm('victory', { crossfade: true });
+  save.towerBest = floor;
+  const loot = towerLoot(floor);
+  save.loot ??= {};
+  save.loot.enh_stone = (save.loot.enh_stone || 0) + loot.stones;
+  save.bossCores = (save.bossCores || 0) + loot.cores;
+  save.coins += stage.coins;
+  save.xp += stage.xp;
+  const before = save.level;
+  while (save.xp >= xpToNext(save.level)) {
+    save.xp -= xpToNext(save.level);
+    save.level++;
+  }
+  bumpQuest('win');
+  persistSave();
+  const next = towerStage(floor + 1);
+  document.getElementById('winStars')!.textContent = '';
+  document.getElementById('winTitle')!.textContent = floorName(floor) + ' CLEARED';
+  document.getElementById('winPerkWrap')!.style.display = 'none';
+  document.getElementById('winRewards')!.innerHTML = `
+    <div class="win-summary-row"><b>+${stage.coins}G</b><b>+${stage.xp} XP</b></div>
+    <div class="win-loot-pill">${loot.label}</div>
+    ${save.level > before ? '<b>LEVEL UP! LV.' + save.level + '</b>' : ''}
+    ${floor === SUMMIT ? '<b>INFINITY UNLOCKED</b>' : ''}
+    <div>Next: ${next.boss} · HP ${next.hp}</div>
+    <div>Progress saved. Start each floor at full HP.</div>`;
+  const btn = document.getElementById('btnWinNext')!;
+  btn.style.display = 'inline-flex';
+  btn.textContent = floorName(floor + 1);
+  document.getElementById('btnWinLobby')!.textContent = 'CAMP';
+  document.getElementById('winModal')!.classList.add('open');
 }
 
 function finishEncounter(won: boolean, home = false): void {
@@ -899,7 +945,7 @@ function launchBattleInternal(sObj: StageDef): void {
   const st = getPlayerStats(isPvp);
   const hasMealBuff = !isPvp && !!save.mealBuff;
   const boostedMaxHp = hasMealBuff ? Math.round(st.maxHp * 1.12) : st.maxHp;
-  const startHp = isPvp
+  const startHp = sObj.towerFloor ? boostedMaxHp : isPvp
     ? st.maxHp
     : hasMealBuff
       ? boostedMaxHp
@@ -1060,7 +1106,7 @@ function launchBattleInternal(sObj: StageDef): void {
         }
       );
     } else {
-      const story = getPreBattleStory(sObj.id, save.name, save.classId);
+      const story = sObj.towerFloor ? null : getPreBattleStory(sObj.id, save.name, save.classId);
       if (story) {
         playBgm('story', { crossfade: true });
         playStorySequence(story.replayable ? null : story.id, story.steps, () => {
@@ -1097,7 +1143,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   if (ov && sub && main) {
     sub.textContent = battle.pvpOpponent
       ? `⚔️ PVP ARENA • VS ${battle.pvpOpponent.name} (ELO ${battle.pvpOpponent.rating})`
-      : `STAGE ${sObj.id} • VS ${sObj.boss}`;
+      : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `STAGE ${sObj.id} • VS ${sObj.boss}`;
     main.textContent = 'READY...';
     main.classList.remove('rf-fight');
     ov.classList.add('show');
@@ -1160,10 +1206,13 @@ function showWinPose(sObj?: StageDef): void {
 const DUEL_DAILY = 5;
 
 export function handleWin(sObj: StageDef): void {
+  if (sObj.towerFloor && (!battle.active || !encounter.active || sObj !== battle.pvpStageObj ||
+      sObj.towerFloor !== (save.towerBest || 0) + 1)) return;
   showWinPose(sObj);
   const perkWrap0 = document.getElementById('winPerkWrap');
   if (perkWrap0) perkWrap0.style.display = '';
   if (encounter.active && !battle.pvpOpponent) {
+    if (sObj.towerFloor) return winTower(sObj, sObj.towerFloor);
     handleEncounterWin(sObj);
     return;
   }
@@ -1438,6 +1487,12 @@ export function handleLose(reason: string): void {
   if (battle.liveDuel) { duelReportLose(); battle.duelFrozenT = 0; }
   battle.active = false;
   SFX.defeat();
+  if (battle.pvpStageObj?.towerFloor) {
+    playBgm('intro', { crossfade: true });
+    document.getElementById('loseReason')!.textContent = floorName(battle.pvpStageObj.towerFloor) + ' • ' + reason + ' Progress saved. Retry at full HP.';
+    document.getElementById('loseModal')!.classList.add('open');
+    return;
+  }
   if (!battle.pvpOpponent) {
     playBgm('intro', { crossfade: true });
     playDeathScene();
@@ -1489,7 +1544,7 @@ export function winNext(): void {
   document.getElementById('winModal')?.classList.remove('open');
   if (battle.liveDuel) cancelLiveDuel();
   if (encounter.active) {
-    const endingPending = encounter.difficulty === 'normal' && battle.stageId === FINAL_STAGE_ID && !save.endingSeen;
+    const endingPending = !battle.pvpStageObj?.towerFloor && encounter.difficulty === 'normal' && battle.stageId === FINAL_STAGE_ID && !save.endingSeen;
     finishEncounter(true, endingPending);
     return;
   }
@@ -1505,6 +1560,11 @@ export function winNext(): void {
 }
 
 export function loseRestart(): void {
+  if (battle.pvpStageObj?.towerFloor) {
+    document.getElementById('loseModal')?.classList.remove('open');
+    finishEncounter(true);
+    return;
+  }
   document.getElementById('loseModal')?.classList.remove('open');
   if (battle.liveDuel) {
     // a live duel can't be retried alone: back to the arena to make a new room

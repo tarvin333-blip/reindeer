@@ -4026,3 +4026,27 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 #exAttackHint { min-width: 0; line-height: 1.15; }
 #exAttack { flex: none; min-width: 94px; min-height: 44px; padding: 7px 10px; }
 #exAttack.quick-ready { background: var(--sage); color: var(--ink); }
+
+.px-btn.tower-entry, .tower-sky {
+  flex-shrink: 0;
+  color: #fff4cb;
+  background: linear-gradient(#29284f 50%, #36375d 50%);
+  border: 3px solid #514365;
+  text-align: center;
+}
+.tower-sky { padding: 10px; line-height: 1.6; }
+.tower-sky .px-font { font-size: 11px; color: #aef2ff; }
+.tower-steps { display: grid; grid-template-columns: repeat(10,1fr); gap: 3px; margin-top: 6px; }
+.tower-steps span { background: #24233f; color: #bbb9d2; font-size: 13px; }
+.tower-steps span:nth-child(4n) { box-shadow: inset 0 -3px #d89670; }
+.tower-steps .lit { background: #86dcdf; color: #212540; }
+.tower-steps .next { background: #ffdb84; color: #392846; }
+.list-card.tower-foe { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.tower-foe canvas { background: var(--stage-slate); width: 72px; height: 72px; }
+.tower-view { display: block; width: 100%; margin: 0 auto 8px; }
+.tower-actions { display: flex; flex: none; gap: 6px; }
+.tower-actions button { flex: 1; min-height: 38px; }
+@media (max-height: 660px) {
+  .tower-sky .tower-view { display: none !important; }
+  .tower-actions button { font-size: 13px; }
+}

@@ -20,6 +20,14 @@ let tab: Tab = 'settings';
 
 const MANUAL: { title: string; lines: string[] }[] = [
   {
+    title: 'Frost Tower',
+    lines: [
+      'Clear Hell Zone 1 and open Frost Tower at the Gate. Each floor starts at full HP. Your saved expedition and village HP stay separate.',
+      'Every third floor in a group of four adds an obstacle. Every fourth floor has a guardian and Boss Cores. Floor 20 opens Infinity.',
+      'Earn fixed coins, XP and Enhance Stones once per floor. Wins save automatically. Retreat or retry without losing XP. Meals and buffs are consumed as usual.'
+    ]
+  },
+  {
     title: 'Ending, Hard & Hell',
     lines: [
       'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',

@@ -54,6 +54,7 @@ export type MinionType =
 export type EnemyType = BossType | MinionType;
 
 export interface StageDef {
+  towerFloor?: number;
   id: number;
   zone: number; // 1..5 region (drives hazard tier, music & story)
   isBoss: boolean;

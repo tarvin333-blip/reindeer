@@ -42,6 +42,7 @@ export interface SaveState {
   endingSeen?: boolean;
   hardUnlocked?: boolean;
   hardCleared?: Record<number, boolean>;
+  towerBest?: number;
   hellCleared?: Record<number, boolean>;
   zoneDifficulty?: Record<number, Difficulty>;
   pvpId?: string; // stable unique player ID for online Hall of Fame
@@ -273,6 +274,7 @@ export function loadSave(): void {
   const cleared = save.hardCleared;
   save.hardCleared = {};
   for (let z = 1; z <= 5; z++) if (cleared?.[z] === true && save.hardUnlocked) save.hardCleared[z] = true;
+  if (!Number.isSafeInteger(save.towerBest) || (save.towerBest ?? 0) < 0) save.towerBest = 0;
   const hellCleared = save.hellCleared;
   save.hellCleared = {};
   for (let z = 1; z <= 5; z++) if (hellCleared?.[z] === true && save.hardCleared[z] && (z === 1 || save.hellCleared[z - 1])) save.hellCleared[z] = true;
