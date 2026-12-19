@@ -1,3 +1,4 @@
+import { REALMS } from '../data/realms';
 // The north bank is generated after POI clearings and before the reachability pass.
 import { box, hash, oval } from './meadow';
 export const bank = 25;
@@ -66,6 +67,7 @@ const paints = [
   ['#241530', '#775165', '#c69878', '#f6d798'],
   ['#261944', '#7d2852', '#ebaf4a', '#fff1ac'],
 ];
+paints.push(...REALMS.map(({palette:p})=>[p[9],p[10],p[11],p[12]]));
 export function paintPass(c: C, pass: BossPass, zone: number, kind: Uint8Array, width: number) {
   const [dark, mid, trim, hi] = paints[zone - 1];
   const bridge = zone === 1 || zone === 4;

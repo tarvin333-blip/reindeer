@@ -49,6 +49,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: 'Ending, Hard & Hell',
     lines: [
       'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',
+      'Use the Gate arrows or zone list to explore Zones 6-100. Zones 71-100 bring back guardians as Echoes with a different attack order.',
       'Use NORMAL / HARD / HELL at the Village Gate. Hard guardians unlock the next Hard zone. Each Hell zone requires its own Hard clear and the previous Hell clear.',
       'Hard enemies have more HP, stronger attacks, faster ATB and more elites. Battle coins and EXP are +50%; rare and epic gear drops improve.',
       'Hell adds 50% HP, 30% attack and 15% ATB speed over Hard, one extra obstacle per enemy turn, more elites, double Normal battle coins/XP and exclusive Legendary gear from elites and bosses.',

@@ -1,3 +1,4 @@
+import { REALMS } from '../data/realms';
 // Native pixels. Ambient state belongs to a single expedition, never its loot RNG.
 import { box, hash, oval } from './meadow';
 type C = CanvasRenderingContext2D;
@@ -27,6 +28,7 @@ const palettes = [
   ['#211537', '#58408a', '#d78aff', '#77ebff', '#483a6c'],
   ['#2d2250', '#882349', '#f6c155', '#bdf6ff', '#7796c8'],
 ];
+palettes.push(...REALMS.map(({palette:p})=>[p[9],p[10],p[11],p[12],p[3]]));
 function shine(c: C, x: number, y: number, t: number, color: string) {
   const r = Math.round(1.5 + 1.4 * Math.sin(t * 5));
   box(c, color, x - r, y, 2 * r + 1);

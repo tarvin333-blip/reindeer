@@ -1,3 +1,5 @@
+import { REALMS } from '../data/realms';
+import { getBossStandAssetPath, sharedImage } from './assetLoader';
 import type { StageDef } from '../data/itemsAndStages';
 
 // Cloth, trim, face and hair. Keep the pixel grid fixed even during a strike.
@@ -8,9 +10,9 @@ const costumes = {
   icequeen: ['#5747a5', '#6397ed', '#88ffff', '#ffe2db', '#b8d9ff'],
   krampus: ['#50205b', '#a93a76', '#ff803f', '#a04b65', '#342643'],
 };
-type Kind = keyof typeof costumes;
+type Kind = keyof typeof costumes | `realm${number}`;
 export function isChibi(s: StageDef): s is StageDef & { type: Kind } {
-  return s.isBoss && Object.hasOwnProperty.call(costumes, s.type);
+  return s.isBoss && (s.type.startsWith("realm") || Object.hasOwnProperty.call(costumes, s.type));
 }
 export type Pose = 'idle' | 'bob' | 'wind' | 'attack' | 'hurt' | 'blink';
 export function drawChibi(
@@ -40,6 +42,32 @@ export function drawChibi(
   const key = [kind, damage, frozen, pose].join('/');
   if (cv.dataset.bossKey === key) return;
   cv.dataset.bossKey = key;
+  if (!(kind in costumes)) {
+    const realm = REALMS[Number(kind.slice(5))-6];
+    const sprite = sharedImage(getBossStandAssetPath(realm));
+    const paint = () => {
+      if (cv.dataset.bossKey && cv.dataset.bossKey !== key) return;
+      if (cv.width !== 128) cv.width = cv.height = 128;
+      cv.classList.remove('hero-sprite');
+      cv.classList.add('boss-chibi');
+      const ctx = cv.getContext('2d')!;
+      ctx.clearRect(0,0,128,128);
+      const ratio = 116 / Math.max(sprite.naturalWidth,sprite.naturalHeight);
+      const w = Math.round(sprite.naturalWidth*ratio), h = Math.round(sprite.naturalHeight*ratio);
+      const dx = pose==='attack' ? -4 : pose==='hurt' || pose==='wind' ? 4 : 0;
+      ctx.drawImage(sprite, Math.round((128-w)/2)+dx, 124-h-(pose==='bob'?2:0), w,h);
+      if (cv.dataset.locked==='true' || frozen || pose==='hurt') {
+        ctx.save();
+        ctx.globalCompositeOperation='source-atop';
+        ctx.fillStyle=cv.dataset.locked==='true'?'#000':frozen?'#66dfff88':'#fff9';
+        ctx.fillRect(0,0,128,128);
+        ctx.restore();
+      }
+    };
+    if (sprite.naturalWidth) paint();
+    else sprite.addEventListener('load',paint,{once:true});
+    return;
+  }
   if (cv.width !== 36) {
     cv.width = cv.height = 36;
     cv.classList.remove('hero-sprite');
@@ -48,7 +76,7 @@ export function drawChibi(
   }
   const c = cv.getContext('2d', { willReadFrequently: true })!;
   c.clearRect(0, 0, 36, 36);
-  const [dark, cloth, gold, skin, hair] = costumes[kind];
+  const [dark, cloth, gold, skin, hair] = costumes[kind as keyof typeof costumes];
   const ink = '#30203e',
     white = '#fffcea',
     ice = '#9cdfff';

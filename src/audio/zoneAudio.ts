@@ -1,3 +1,4 @@
+import { REALMS } from '../data/realms';
 /**
  * Procedural (WebAudio) exploration soundtrack + ambience for the 5 Wilds zones.
  * Nothing here is a recording: music and ambience are synthesised live, so there are
@@ -445,7 +446,7 @@ function loadFiles(zone: number, r: Running): void {
 }
 
 export function startZoneAudio(zone: number): void {
-  const z = Math.max(1, Math.min(5, zone));
+  const z = REALMS[zone-6]?.family ?? Math.max(1, Math.min(5, zone));
   if (run && run.zone === z) return;
   stopZoneAudio();
   stopBgm();

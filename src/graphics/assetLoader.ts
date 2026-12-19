@@ -142,6 +142,7 @@ export function getBossCutInAssetPath(
   abStage = 0,
   isAttack = false
 ): string {
+  if (stage.artId && stage.artId >= 6) return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}_attack.webp`;
   const set = stage.artId ? BOSS_POSE_SETS[stage.artId] : undefined;
   if (set && stage.artId) {
     const st = Math.max(0, Math.min(3, abStage));
@@ -155,6 +156,7 @@ export function getBossCutInAssetPath(
 }
 
 export function getBossStandAssetPath(stage: { artId?: number; type: string }): string {
+  if (stage.artId && stage.artId >= 6) return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}_stand.webp`;
   if (stage.artId) {
     return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}_stand.png`;
   }

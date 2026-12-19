@@ -1,3 +1,4 @@
+import { REALMS } from '../data/realms';
 // PATCH 128. Static terrain is baked once; only the visible canopy and glints animate.
 import { box, hash, oval, stamp, strip } from './meadow';
 type C = CanvasRenderingContext2D;
@@ -83,6 +84,7 @@ const themes = [
     '#f7ffff',
   ],
 ];
+themes.push(...REALMS.map(({palette:p})=>p));
 function spark(c: C, x: number, y: number, f: number, col: string) {
   box(c, col, x, y);
   if (f === 0) {
@@ -155,7 +157,56 @@ function shard(c: C, x: number, y: number, h: number, r: number, tilt: number, c
     if (a > h * 0.75) box(c, white, mid, y - a);
   }
 }
+// Endgame scenery
+function realmProp(c:C,z:number,v:number,f:number) {
+  const {theme,palette:p}=REALMS[z-6];
+  const [dark,mid,light,cap]=p.slice(9);
+  const h=12+v%3*3, x=16, y=40-h;
+  oval(c,p[1],x,39,12,3);
+  box(c,dark,12,y,8,h);
+  box(c,mid,14,y,4,h);
+  if (theme===0 || theme===4) {
+    for (const d of [-7,7,0]) {
+      const top=y-(d===0?15:4)+v%2*3;
+      for(let j=top;j<39;j++){
+        const w=Math.min(d===0?6:4,1+Math.floor((j-top)/2));
+        box(c,dark,x+d-w,j,w*2+1);
+        box(c,mid,x+d-w+1,j,w);
+        box(c,light,x+d-w,j,1);
+        if(j-top<4 || (j+v)%9===0)box(c,cap,x+d-w,j,w);
+      }
+      box(c,cap,x+d+f,top+3-f*2,2,2);
+    }
+  } else if (theme===1) {
+    for(let j=y;j<39;j+=5)box(c,cap,13,j,5,2);
+    oval(c,dark,x,y-3,12,12);
+    oval(c,cap,x,y-4,11,11);
+    for(let j=0;j<64;j++){
+      const a=j*.19+v+f*.09,r=j*.14;
+      box(c,mid,15+Math.round(Math.cos(a)*r),y-5+Math.round(Math.sin(a)*r),3,3);
+    }
+    box(c,'#fff',10,y-11,4,2);
+  } else {
+    if(theme===3)for(let j=0;j<8;j++){
+      const a=j*Math.PI/4+f*.19;
+      box(c,light,14+Math.round(11*Math.cos(a)),y-6+Math.round(11*Math.sin(a)),5,5);
+    }
+    oval(c,dark,x,y-4,11,11);
+    oval(c,light,x,y-4,10,10);
+    oval(c,mid,x,y-4,8,8);
+    if(theme===2){
+      for(let j=-15;j<16;j++)box(c,cap,x+j,y-4-Math.floor(j/3),1,2);
+      box(c,p[7],5+f*6,y-11,3,3);
+    }else{
+      box(c,cap,x,y-10,2,7);
+      box(c,cap,x,y-4,6,2);
+      box(c,dark,13,32,6,6);
+      box(c,cap,13+[0,1,3,1][f],34,3,3);
+    }
+  }
+}
 function prop(c: C, z: number, v: number, f: number) {
+  if (z>5) return realmProp(c,z,v,f);
   const p = themes[z - 1];
   oval(c, '#35294c44', 16, 39, 13, 3);
   if ((z === 1 && v < 5) || (z === 2 && v < 3)) {
@@ -360,6 +411,7 @@ function build(z: number) {
 }
 const kits = new Map<number, ReturnType<typeof build>>();
 export function forestKit(z: number) {
+  if (z > 5) z = 6 + REALMS[z-6].theme;
   if (!kits.has(z)) kits.set(z, build(z));
   return kits.get(z)!;
 }

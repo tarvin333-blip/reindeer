@@ -1,3 +1,4 @@
+import { ZONE_COUNT } from '../data/realms';
 import { equippedRunes, type Rune } from '../data/runes';
 import { normalizeDifficulty, type Difficulty } from '../data/difficulty';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
@@ -275,15 +276,15 @@ export function loadSave(): void {
   save.hardUnlocked = save.endingSeen && save.hardUnlocked === true;
   const cleared = save.hardCleared;
   save.hardCleared = {};
-  for (let z = 1; z <= 5; z++) if (cleared?.[z] === true && save.hardUnlocked) save.hardCleared[z] = true;
+  for (let z = 1; z <= ZONE_COUNT; z++) if (cleared?.[z] === true && save.hardUnlocked) save.hardCleared[z] = true;
   if (!Number.isSafeInteger(save.towerBest) || (save.towerBest ?? 0) < 0) save.towerBest = 0;
   save.runes = equippedRunes(save.runes, save.towerBest).map(r => r.id);
   const hellCleared = save.hellCleared;
   save.hellCleared = {};
-  for (let z = 1; z <= 5; z++) if (hellCleared?.[z] === true && save.hardCleared[z] && (z === 1 || save.hellCleared[z - 1])) save.hellCleared[z] = true;
+  for (let z = 1; z <= ZONE_COUNT; z++) if (hellCleared?.[z] === true && save.hardCleared[z] && (z === 1 || save.hellCleared[z - 1])) save.hellCleared[z] = true;
   const selected = save.zoneDifficulty;
   save.zoneDifficulty = {};
-  for (let z = 1; z <= 5; z++) save.zoneDifficulty[z] = save.hardUnlocked ? normalizeDifficulty(selected?.[z]) : 'normal';
+  for (let z = 1; z <= ZONE_COUNT; z++) save.zoneDifficulty[z] = save.hardUnlocked ? normalizeDifficulty(selected?.[z]) : 'normal';
   if (save.expedition) save.expedition.difficulty = save.hardUnlocked ? normalizeDifficulty(save.expedition.difficulty) : 'normal';
   if (save.expedition?.difficulty === 'hell' && (!save.hardCleared[save.expedition.zone] || (save.expedition.zone !== 1 && !save.hellCleared[save.expedition.zone - 1]))) delete save.expedition;
   if (save.hardUnlocked) checkClassUnlocks();

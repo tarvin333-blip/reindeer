@@ -1,3 +1,4 @@
+import { REALMS } from './realms';
 import { buildSetItems, type GearColor } from './gearSets';
 export type EquipSlot = 'head' | 'outfit' | 'weapon';
 
@@ -45,7 +46,7 @@ export interface BossIntent {
   value: number;
 }
 
-export type BossType = 'ginger' | 'snowman' | 'nutcracker' | 'icequeen' | 'krampus';
+export type BossType = `realm${number}` | 'ginger' | 'snowman' | 'nutcracker' | 'icequeen' | 'krampus';
 export type MinionType =
   | 'cookie' | 'candyslime'
   | 'snowimp' | 'frostwolf'
@@ -57,7 +58,7 @@ export type EnemyType = BossType | MinionType;
 export interface StageDef {
   towerFloor?: number;
   id: number;
-  zone: number; // 1..5 region (drives hazard tier, music & story)
+  zone: number; // region (drives hazard tier, music & story)
   isBoss: boolean;
   artId?: number; // Boss Full-Art index (assets/bosses/boss_N.png) — bosses only
   boss: string; // Enemy display name
@@ -375,3 +376,29 @@ export const PERKS: PerkDef[] = [
   { id: 'spd_up',  label: '⚡ Strike charge speed +25% next stage', apply: b => { b.playerSpd = Math.round(b.playerSpd * 1.25); } },
   { id: 'shield',  label: '🛡️ Start the stage with a 45-point shield', apply: b => { b.playerShield += 45; } }
 ];
+
+// Keep stage 15 as the story ending, independent of the endgame map.
+for (const r of REALMS) {
+  const {zone, boss, type, artId, material, skill} = r;
+  ZONE_NAMES[zone] = r.name;
+  const depth = zone - 5;
+  const hp = 12180 + 540 * depth;
+  const atk = 216 + Math.round(20 * Math.sqrt(depth));
+  const coins = 450 + 14 * depth, xp = 300 + 12 * depth;
+  const atbSpeed = 24.4 + Math.min(3, depth / 16);
+  for (const offset of [2, 1]) {
+    const base = getStage(r.family * 3 - offset);
+    const attack = Math.round(atk * (offset === 2 ? .82 : .9));
+    STAGES.push({...base, zone, id:zone*3-offset, hp:Math.round(hp*(offset === 2 ? .48 : .56)), atk:attack,
+      coins:Math.round(coins*.4), xp:Math.round(xp*.4), atbSpeed:atbSpeed-2,
+      intents:base.intents.map(t=>({...t, value:t.type==='attack' || t.type==='heavy' ? Math.round(attack*t.value/base.atk) : t.value}))});
+  }
+  const ward: BossIntent = zone%2 ? {type:'shield',label:material+' Ward',value:Math.round(hp*.08)}
+    : {type:'heal',label:material+' Renewal',value:Math.round(hp*.05)};
+  const strike: BossIntent = {type:'attack',label:material+' Strike',value:atk};
+  const trap: BossIntent = {type:'hazard',label:material+' Seal',value:3};
+  const special: BossIntent = {type:'heavy',label:skill+'!',value:Math.round(atk*1.4)};
+  STAGES.push({id:zone*3, zone, isBoss:true, boss, type, artId, hp, atk, coins, xp, gems:6, atbSpeed, iceDrops:3,
+    lines:['You have gone far enough!', 'My ward is breaking!', 'The path is yours.'],
+    intents:r.encore ? [trap,strike,special,ward,strike] : zone%3===0 ? [strike,ward,trap,special] : [strike,trap,ward,special]});
+}

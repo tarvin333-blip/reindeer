@@ -1,3 +1,4 @@
+import { ZONE_COUNT, REALMS } from '../data/realms';
 import { drawWildStrikeFx, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { siteLots, drawSite } from './siteArt';
@@ -145,10 +146,10 @@ export function isZoneUnlocked(zone: number, mode: Difficulty = 'normal'): boole
 }
 export function getExplorationZone(): number {
   let best = 1;
-  for (let z = 1; z <= 5; z++) if (isZoneUnlocked(z)) best = z;
+  for (let z = 1; z <= ZONE_COUNT; z++) if (isZoneUnlocked(z)) best = z;
   return best;
 }
-export const ZONE_COUNT = 5;
+export { ZONE_COUNT };
 
 function encodeFog(a: Uint8Array): string {
   let out = '';
@@ -196,7 +197,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     }
   }
   // Only new expeditions change topology. Cut the guaranteed route and POI clearings afterwards.
-  const biome = iceLayout ? zone : 0;
+  const biome = iceLayout ? (REALMS[zone-6]?.layout ?? zone) : 0;
   if (biome >= 2 && biome <= 5) {
     const phase = (seed % 83) / 13;
     for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
@@ -455,18 +456,19 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     if (extra) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], extra.x, extra.y, true));
   }
   // Append only after all existing seeded spawns so old chest/event/monster IDs remain stable.
-  if (pass && sitePairs[zone]) {
-    const pair = sitePairs[zone];
+  const siteZone = REALMS[zone-6]?.family ?? zone;
+  if (pass && sitePairs[siteZone]) {
+    const pair = sitePairs[siteZone];
     const choice = Math.floor(rnd()*2);
-    const types = [pair[choice], rnd()<0.5 ? localEvents[zone] : pair[1-choice]];
+    const types = [pair[choice], rnd()<0.5 ? localEvents[siteZone] : pair[1-choice]];
     for (const [j,kind] of types.entries()) {
       const lot = lots[j];
       const site = lot ? {x:lot.tx*T+8, y:lot.ty*T+8} : pick(12,maxD,72) ?? pick(10,maxD,32);
       if (site) st.events.push({id:106+j,...site,kind,done:false,armed:true});
     }
-  } else if (localEvents[zone]) {
+  } else if (localEvents[siteZone]) {
     const site = pick(12, maxD, 56) ?? pick(10, maxD, 32);
-    if (site) st.events.push({id:106, ...site, kind:localEvents[zone],done:false,armed:true});
+    if (site) st.events.push({id:106, ...site, kind:localEvents[siteZone],done:false,armed:true});
   }
   if (pass && !force && (st.events.length !== 8 || st.warps.length !== 4 || st.chests.length !== 14)) return null;
   st.seededUntil = st.nextMonsterId;
@@ -834,7 +836,8 @@ function openChest(ch: Chest): void {
   ch.opened = true;
   bumpQuest('chest');
   const z = ex.zone;
-  const coins = 30 * z + Math.floor(Math.random() * 25 * z);
+  const tier = Math.min(z,5+Math.floor(z/10));
+  const coins = 30 * tier + Math.floor(Math.random() * 25 * tier);
   save.coins += coins;
   const items: string[] = [];
   const n = 1 + Math.floor(Math.random() * 3);
@@ -855,6 +858,7 @@ function openChest(ch: Chest): void {
 function runEvent(ev: EventPoi): void {
   if (!ex) return;
   const z = ex.zone;
+  const tier = Math.min(z,5+Math.floor(z/10));
   const finish = (): void => { ev.done = true; persistExpedition(); };
   const leave: ModalBtn = { label: 'LEAVE', fn: () => { ev.armed = false; } };
   switch (ev.kind) {
@@ -874,7 +878,7 @@ function runEvent(ev: EventPoi): void {
       }});
       const loot = () => { const item = rollLoot(z, 0.35); addLoot(item.id); showToast('Found '+item.name); };
       const heal = (part:number) => () => showToast('+' + healPct(part) + ' HP');
-      const coins = () => { save.coins += 12*z; showToast('+' + 12*z + 'G'); };
+      const coins = () => { save.coins += 12*tier; showToast('+' + 12*tier + 'G'); };
       const scout = () => {
         const st=ex!;
         for(let i=0;i<st.explored.length;i++){
@@ -915,8 +919,8 @@ function runEvent(ev: EventPoi): void {
     }
     case 'merchant':
       showModal('🧳 WANDERING MERCHANT', 'A bundled-up trader offers a steaming mug of cocoa. "Restores a third of your health, friend!"', [
-        { label: `BUY COCOA (${40 + z * 10}G) +35% HP`, cls: 'btn-gold', fn: () => {
-          const cost = 40 + z * 10;
+        { label: `BUY COCOA (${40 + tier * 10}G) +35% HP`, cls: 'btn-gold', fn: () => {
+          const cost = 40 + tier * 10;
           if (save.coins < cost) { showToast('Not enough coins'); ev.armed = false; return; }
           save.coins -= cost;
           showToast(`+${healPct(0.35)} HP`);
@@ -926,7 +930,7 @@ function runEvent(ev: EventPoi): void {
       break;
     case 'traveler':
       showModal('🥶 FROZEN TRAVELER', 'A traveler is half-buried in snow, shivering beside a heavy pack.', [
-        { label: 'WARM THEM UP (+XP)', cls: 'btn-sage', fn: () => { const xp = 25 * z; save.xp += xp; showToast(`They thank you! +${xp} XP`); finish(); } },
+        { label: 'WARM THEM UP (+XP)', cls: 'btn-sage', fn: () => { const xp = 25 * tier; save.xp += xp; showToast(`They thank you! +${xp} XP`); finish(); } },
         { label: 'RUMMAGE THROUGH THE PACK (loot, -8% HP)', fn: () => {
           save.currentHp = Math.max(1, curHp() - Math.round(maxHp() * 0.08));
           const d = rollLoot(z, 0.15); addLoot(d.id, 2); addLoot(rollLoot(z).id);
@@ -941,9 +945,9 @@ function runEvent(ev: EventPoi): void {
       break;
     case 'altar':
       showModal('🗿 CURSED ALTAR', 'A dark altar hums with Krampus magic. Offer your strength... or pray for luck?', [
-        { label: `OFFER 12% HP → +${70 * z}G`, fn: () => {
+        { label: `OFFER 12% HP → +${70 * tier}G`, fn: () => {
           save.currentHp = Math.max(1, curHp() - Math.round(maxHp() * 0.12));
-          save.coins += 70 * z; showToast(`The altar pays +${70 * z}G`); finish();
+          save.coins += 70 * tier; showToast(`The altar pays +${70 * tier}G`); finish();
         } },
         { label: 'PRAY (rare loot... or ambush!)', cls: 'btn-berry', fn: () => {
           finish();
@@ -974,6 +978,7 @@ function runLandmark(lm: Landmark): void {
   if (!ex) return;
   const st = ex;
   const z = st.zone;
+  const tier = Math.min(z,5+Math.floor(z/10));
   const types = ZONE_MONSTERS[z] || ZONE_MONSTERS[1];
   const finish = (): void => { if (!lm.done) bumpQuest('landmark'); lm.done = true; persistExpedition(); st.miniDirty = true; };
   const leave: ModalBtn = { label: 'LEAVE', fn: () => { lm.armed = false; } };
@@ -1000,7 +1005,7 @@ function runLandmark(lm: Landmark): void {
         showModal(name, `A <b>relic chest</b> sits among the broken pillars, sealed by old magic.<br><b style="color:var(--berry-d);">${guards} guardian${guards > 1 ? 's' : ''}</b> still keep watch. Defeat them all to break the seal.`, [{ label: 'OK', fn: () => { lm.armed = false; } }]);
         return;
       }
-      const coins = 90 * z + Math.floor(Math.random() * 40 * z);
+      const coins = 90 * tier + Math.floor(Math.random() * 40 * tier);
       save.coins += coins;
       addLoot('star_frag', 1);
       const items = lootLines(3, 0.35);
@@ -1016,7 +1021,7 @@ function runLandmark(lm: Landmark): void {
           const r = Math.random();
           if (r < 0.35) ambush(2, false, 'An ambush inside the hut!');
           else if (r < 0.6) {
-            const coins = 70 * z;
+            const coins = 70 * tier;
             save.coins += coins; save.gems += 1; persistExpedition();
             showModal(name, `Under a loose floorboard: a hidden stash!<br><b style="color:var(--gold-d);">+${coins}G</b> • 💎 +1 gem`, [{ label: 'SCORE!', cls: 'btn-gold' }]);
           } else {
@@ -1058,7 +1063,7 @@ function runLandmark(lm: Landmark): void {
         { label: 'DESCEND (hard fight, big reward)', cls: 'btn-berry', fn: () => {
           finish();
           ambush(1, true, 'You climb down into the dark...', () => {
-            const coins = 120 * z;
+            const coins = 120 * tier;
             save.coins += coins;
             addLoot('star_frag', 2);
             const items = lootLines(2, 0.45);

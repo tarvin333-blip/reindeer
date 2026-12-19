@@ -117,7 +117,7 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
   const normalChance = boss ? 0.35 : elite ? 0.15 : 0.04 + Math.min(0.03, monsterLv * 0.0015);
   const chance = mode === 'hell' ? (boss ? 0.52 : elite ? 0.25 : 0.12) : mode === 'hard' ? (boss ? 0.42 : elite ? 0.19 : 0.09) : normalChance;
   if (Math.random() >= chance) return null;
-  const z = Math.max(1, zone);
+  const z = Math.min(5, Math.max(1, zone));
   const w: Record<Rarity, number> = {
     common: Math.max(10, 60 - z * 8),
     rare: 28 + z * 2,

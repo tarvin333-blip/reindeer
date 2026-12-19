@@ -1,3 +1,4 @@
+import { REALMS } from './realms';
 /**
  * Signature board hazards per enemy type (PATCH 121, user: "every monster should mess with the board
  * in its own, readable way; bosses go big"). Pure data: the runtime lives in src/battle/bossHazards.ts.
@@ -52,4 +53,19 @@ export function hazOpText(m: HazOp): string {
     case 'rowBottom': return `${m.kind.toUpperCase()} ROW UP`;
     case 'squeeze': return `SEAL ${m.where === 'edges' ? 2 : 1} COL`;
   }
+}
+
+for (const {zone,type,theme,encore} of REALMS) {
+  const regular = (['bomb','ice','bomb','armor','ice'] as const)[theme];
+  const n = Math.floor((zone-6)/5);
+  const lead: HazOp[] = [
+    {op:'rowTop',kind:regular,gaps:2}, {op:'rowBottom',kind:regular},
+    {op:'squeeze',where:'edges',turns:2}, {op:'curse',n:2}, {op:'drop',kind:regular,n:3,aim:'tall'}
+  ];
+  const follow: HazOp[] = [
+    {op:'squeeze',where:'random',turns:2}, {op:'drop',kind:'ice',n:3,aim:'short'},
+    {op:'rowBottom',kind:'armor'}, {op:'rowTop',kind:'bomb',gaps:3}
+  ];
+  const moves = [lead[(theme+n)%5], follow[Math.floor(n/5)], lead[(theme+n+2)%5]];
+  MONSTER_HAZARDS[type] = {regular,moves:encore ? moves.reverse() : moves};
 }

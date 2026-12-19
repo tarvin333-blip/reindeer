@@ -1,7 +1,9 @@
+import { REALMS } from '../data/realms';
 import type { StageDef, BossIntentType } from '../data/itemsAndStages';
 import { isChibi } from './chibiBoss';
 
-const palettes = {
+const palettes: Record<string,string[]> = {
+  ...Object.fromEntries(REALMS.map(({type,palette:p})=>[type,[p[10],p[11],p[12]]])),
   ginger: ['#ed5146', '#ffb640', '#fff4da'],
   snowman: ['#428bd9', '#65e6ff', '#ffffff'],
   nutcracker: ['#dc4638', '#ffb72f', '#fff7a2'],
@@ -74,6 +76,8 @@ export function bossCast(stage: StageDef, move: BossIntentType) {
     boss = document.getElementById('bBossCanvas'),
     hero = document.getElementById('bPlayerCanvas');
   if (!stageEl || !boss || !hero) return;
+  const family = REALMS[stage.zone-6]?.theme;
+  const pattern = family === undefined ? stage.type : ['ginger','snowman','icequeen','nutcracker','krampus'][family];
   const pal = palettes[stage.type],
     [edge, light, core] = pal;
   const heavy = move === 'heavy',
@@ -106,17 +110,17 @@ export function bossCast(stage: StageDef, move: BossIntentType) {
       for (let i = 0; i < 32; i++) {
         const u = i / 32;
         // Icing crescent, tumbling snow, saber streak, crystal lance, linked chain.
-        if (stage.type === 'ginger') {
+        if (pattern === 'ginger') {
           const a = u * 2.6 - 1.3;
           dot(tip + 42 - 46 * Math.cos(a), y + Math.sin(a) * 50, 3, edge);
           dot(tip + 40 - 46 * Math.cos(a), y + Math.sin(a) * 50, 2, core);
-        } else if (stage.type === 'snowman') {
+        } else if (pattern === 'snowman') {
           dot(tip + u * 55, y + Math.sin(i * 3.4 + t * 15) * 20, 3, light);
           dot(tip + u * 55, y - 3 + Math.sin(i * 3.4 + t * 15) * 20, 2, core);
-        } else if (stage.type === 'nutcracker') {
+        } else if (pattern === 'nutcracker') {
           dot(tip - 25 + u * 100, y + 36 - u * 76, 3, light);
           dot(tip - 25 + u * 100, y + 34 - u * 76, 1, core);
-        } else if (stage.type === 'icequeen') {
+        } else if (pattern === 'icequeen') {
           const w = Math.sin(u * Math.PI) * 12;
           dot(tip + i * 3, y - w - i, 2, light);
           dot(tip + i * 3, y + w - i, 2, edge);
@@ -138,7 +142,7 @@ export function bossCast(stage: StageDef, move: BossIntentType) {
       const cy = y + 42;
       for (let j = 0; j < 18; j++) {
         const u = j / 18;
-        switch (stage.type) {
+        switch (pattern) {
           case 'ginger': // frosting geysers and cookie crumbs
             dot(
               cx + Math.sin(i + u * 4) * 5,

@@ -1,3 +1,4 @@
+import { ZONE_COUNT } from '../data/realms';
 import { SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { equippedRunes, RUNES, runeSlots, slotFloors, type Rune } from '../data/runes';
 import { defeatRate } from '../data/defeat';
@@ -1837,9 +1838,11 @@ function renderTower(container: HTMLElement, gateLv: number): void {
   };
 }
 
-function renderGateContent(container: HTMLElement, gateLv: number): void {
+function renderGateContent(container: HTMLElement, gateLv: number,
+  page = Math.floor((expeditionZone() - 1) / 5)): void {
+  const zones = Array.from({length:5}, (_,i)=>page*5+i+1).filter(z=>z<=ZONE_COUNT);
   const bonus = getGateRewardMults(gateLv);
-  const cards = [1, 2, 3, 4, 5].map(z => {
+  const cards = zones.map(z => {
     const mode = save.hardUnlocked ? normalizeDifficulty(save.zoneDifficulty?.[z]) : 'normal';
     const base = zoneBossStage(z);
     const boss = stageForDifficulty(base, mode);
@@ -1874,26 +1877,37 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
       <div>${save.hardUnlocked ? 'Hard +50%, Hell +100% coins & EXP. Hell needs the zone’s Hard clear and previous Hell clear. A new trip replaces the saved map.' : 'Beat each guardian to open the next zone. Finish the story to unlock Hard.'}</div>
     </div>
     <button class="px-btn tower-entry" ${save.hellCleared?.[1] ? '' : 'disabled'}>FROST TOWER · ${save.hellCleared?.[1] ? floorName((save.towerBest || 0) + 1) : 'Clear Hell Zone 1'}</button>
+    <div style="display:flex;gap:6px;align-items:center;flex:none">
+      <button class="px-btn" data-page="-1" aria-label="Previous zones" ${page===0?'disabled':''}>&lt;</button>
+      <select class="px-btn" style="flex:1;min-width:0" aria-label="Zone group">${Array.from({length:Math.ceil(ZONE_COUNT/5)},(_,i)=>
+        `<option value="${i}" ${page===i?'selected':''}>ZONES ${5*i+1} - ${Math.min(ZONE_COUNT,5*i+5)}</option>`).join('')}</select>
+      <button class="px-btn" data-page="1" aria-label="Next zones" ${zones.includes(ZONE_COUNT)?'disabled':''}>&gt;</button>
+    </div>
     <div class="fit-scroll gate-zone-list">${cards}</div>
   `;
+  const group = container.querySelector('select')!;
+  group.onchange = () => renderGateContent(container,gateLv,Number(group.value));
+  container.querySelectorAll<HTMLButtonElement>('[data-page]').forEach(b=>{
+    b.onclick=()=>renderGateContent(container,gateLv,page+Number(b.dataset.page));
+  });
   container.querySelector<HTMLButtonElement>('.tower-entry')!.onclick = () => renderTower(container, gateLv);
   container.querySelectorAll<HTMLButtonElement>('[data-gate-mode]').forEach(button => {
     button.onclick = () => {
       const z = Number(button.dataset.gateZone);
       const mode: Difficulty = normalizeDifficulty(button.dataset.gateMode);
-      if (!save.hardUnlocked || z < 1 || z > 5) return;
+      if (!save.hardUnlocked || z < 1 || z > ZONE_COUNT) return;
       if (!save.zoneDifficulty) save.zoneDifficulty = {};
       save.zoneDifficulty[z] = mode;
       persistSave();
       SFX.click();
       const scroll = container.querySelector('.gate-zone-list')?.scrollTop || 0;
-      renderGateContent(container, gateLv);
+      renderGateContent(container, gateLv, page);
       const next = container.querySelector('.gate-zone-list');
       if (next) next.scrollTop = scroll;
     };
   });
   const idle: (() => void)[] = [];
-  for (const z of [1, 2, 3, 4, 5]) {
+  for (const z of zones) {
     const boss = zoneBossStage(z);
     const cv = container.querySelector<HTMLCanvasElement>('#dgBoss_' + boss.id);
     if (!cv) continue;

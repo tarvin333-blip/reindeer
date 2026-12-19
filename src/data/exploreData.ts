@@ -1,3 +1,4 @@
+import { REALMS } from './realms';
 import { STAGES, type StageDef } from './itemsAndStages';
 import type { MinionType } from './itemsAndStages';
 
@@ -29,6 +30,7 @@ export const LOOT: LootDef[] = [
   { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1, use: 'Forge ENHANCE: raise gear +1 to +18' }
 ];
 
+for (const r of REALMS) LOOT.push({id:"realm_"+r.zone, zone:r.zone, name:r.name+" Shard", icon:"⭐", price:50+Math.floor(r.zone/3)});
 export const LOOT_BY_ID: Record<string, LootDef> = Object.fromEntries(LOOT.map(l => [l.id, l]));
 
 export function lootForZone(zone: number): LootDef[] {
@@ -79,18 +81,23 @@ export const BIOMES: Record<number, Biome> = {
   5: { name: 'ICE CITADEL', ground: ['#c5deed', '#a89aa2'], speck: '#d8ccd0', treeDark: '#304879', treeLight: '#6e5668', snow: '#d8ccd0', pond: '#3583b4', pondHi: '#e88a8a', bg: '#2a2030', style: 'ash', weather: 'snow' }
 };
 
+for (const {zone,name,family,palette:p,theme} of REALMS) {
+  ZONE_MONSTERS[zone] = ZONE_MONSTERS[family];
+  BIOMES[zone] = {...BIOMES[family],name:name.toUpperCase(),ground:[p[0],p[1]],speck:p[2],treeDark:p[9],treeLight:p[11],snow:p[12],pond:p[5],pondHi:p[8],bg:p[6],weather:(["embers","confetti","sparkle","sparkle","snow"] as const)[theme]};
+}
+
 let encounterSeq = 0;
 
 /** Build a random-encounter StageDef for a zone, scaled down from the campaign stage with that monster. */
 export function makeEncounterStage(zone: number, elite = false, visibleType?: MinionType): StageDef {
   const types = ZONE_MONSTERS[zone] || ZONE_MONSTERS[1];
   const type = visibleType && types.includes(visibleType) ? visibleType : types[Math.floor(Math.random() * types.length)];
-  const base = STAGES.find(s => s.type === type && !s.isBoss) || STAGES.find(s => s.zone === zone && !s.isBoss) || STAGES[0];
+  const base = STAGES.find(s => s.zone === zone && s.type === type && !s.isBoss) || STAGES.find(s => s.zone === zone && !s.isBoss) || STAGES[0];
   const hpMul = elite ? 1.55 : 0.72;
   const atkMul = elite ? 1.15 : 0.88;
   return {
     ...base,
-    id: 100 + zone * 10 + (encounterSeq++ % 9),
+    id: 10000 + zone * 10 + (encounterSeq++ % 9),
     zone,
     isBoss: false,
     artId: undefined,
@@ -105,7 +112,7 @@ export function makeEncounterStage(zone: number, elite = false, visibleType?: Mi
 
 /** Independent encounter levels; never derive them from the hero level. */
 export function wildEnemyLevel(zone: number, type: MinionType, elite: boolean, boss: boolean, hard: boolean): number {
-  const base = 1 + (zone - 1) * 4;
+  const base = zone > 5 ? 21 + Math.floor((zone - 6) / 3) : 1 + (zone - 1) * 4;
   const level = base + (boss ? 3 : Math.max(0, (ZONE_MONSTERS[zone] || ZONE_MONSTERS[1]).indexOf(type)) + (elite ? 2 : 0));
   return hard ? Math.max(22, level + 8) : level;
 }

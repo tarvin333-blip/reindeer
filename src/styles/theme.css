@@ -4088,3 +4088,11 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   #campDrawer:has(.fit-body) .theme-forge .shop-rpg-info-col { flex:1; }
   .smith-stage ~ .info-panel .info-text { font-size:12px; line-height:1.15; }
 }
+
+/* Long Echo names and six-digit HP need separate lines on phones. */
+#battleStage.realm-stage .fighter-hud > div:first-child:has(#bBossName) {
+  flex-direction: column-reverse;
+  gap: 2px;
+  line-height: 1;
+}
+#battleStage.realm-stage #bBossName { font-size: clamp(10px, 2.8vw, 12px); }
