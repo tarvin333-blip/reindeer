@@ -17,6 +17,17 @@ export interface GuidedStep {
   finishLabel?: string;
 }
 
+// Native direction of the standing portraits. NPCs and cut-ins use their own art.
+const portraitFacing: Record<string, 'left' | 'right'> = {
+  striker: 'right', cleric: 'right', scythe: 'right',
+  archer: 'left', frost: 'left', vanguard: 'left',
+};
+
+function portraitFlip(art: string, side: 'left' | 'right'): boolean {
+  const match = art.match(/\/portraits\/([a-z]+)\.png(?:[?#]|$)/);
+  return !!match && portraitFacing[match[1]] === side;
+}
+
 const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
   {
     speaker: '🦌 Reindeer Elder',
@@ -130,7 +141,7 @@ function renderGuidedModal(): void {
 
       if (st.leftArt) {
         leftImg.src = st.leftArt;
-        const shouldFlip = st.leftFlip ?? (st.leftArt.includes('/portraits/') && !st.leftArt.includes('cleric'));
+        const shouldFlip = st.leftFlip ?? portraitFlip(st.leftArt, 'left');
         const leftFlipCls = shouldFlip ? ' vn-flip' : '';
         leftImg.className = `vn-art-img vn-art-left show${leftFlipCls} ${active === 'left' || active === 'both' ? 'vn-speaking' : 'vn-listening'}`;
       } else {
@@ -139,7 +150,8 @@ function renderGuidedModal(): void {
 
       if (st.rightArt) {
         rightImg.src = st.rightArt;
-        const flipCls = st.rightFlip ? ' vn-flip' : '';
+        const shouldFlip = st.rightFlip ?? portraitFlip(st.rightArt, 'right');
+        const flipCls = shouldFlip ? ' vn-flip' : '';
         rightImg.className = `vn-art-img vn-art-right show${flipCls} ${active === 'right' || active === 'both' ? 'vn-speaking' : 'vn-listening'}`;
       } else {
         rightImg.className = 'vn-art-img vn-art-right';

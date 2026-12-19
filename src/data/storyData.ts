@@ -269,7 +269,6 @@ export function getPvpPreBattleStory(
 ): GuidedStep[] {
   const heroArt = heroStandArt(heroClass);
   const rivalArt = heroStandArt(rivalClass);
-  const rivalNeedsFlip = rivalClass === 'cleric';
   return [
     {
       speaker: `⚔️ ${rivalName} (ELO ${rivalRating})`,
@@ -278,8 +277,7 @@ export function getPvpPreBattleStory(
       body: `<i>"My 5-unit deck is ready, ${heroName}! Let's see who is the champion of the Winter Arena!"</i>`,
       leftArt: heroArt,
       rightArt: rivalArt,
-      activeSide: 'right',
-      rightFlip: rivalNeedsFlip
+      activeSide: 'right'
     },
     {
       speaker: `🦌 ${heroName}`,
@@ -288,8 +286,7 @@ export function getPvpPreBattleStory(
       body: `<i>"You're on, ${rivalName}! Watch out for my block-burst combos!"</i>`,
       leftArt: heroArt,
       rightArt: rivalArt,
-      activeSide: 'left',
-      rightFlip: rivalNeedsFlip
+      activeSide: 'left'
     }
   ];
 }
