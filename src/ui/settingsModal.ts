@@ -20,11 +20,19 @@ let tab: Tab = 'settings';
 
 const MANUAL: { title: string; lines: string[] }[] = [
   {
+    title: 'Defeat & Runes',
+    lines: [
+      'Defeat removes a share of XP earned since your last level, rounded down. You keep your level, coins and gear. Retreat costs no XP.',
+      'Live Duel 2%, ranked PvP 5%, Normal Zone 1 12.5%, other Normal zones 25%, Hard 30%, Hell 35%, Frost Tower 40%, Infinity 45%.',
+      'Tower floors 1, 4, 8, 12 and 16 unlock six runes. Equip distinct runes for free in Cabin > RUNES. Slots open at floors 1, 8 and 20. PvP and live duels ignore rune bonuses.'
+    ]
+  },
+  {
     title: 'Frost Tower',
     lines: [
       'Clear Hell Zone 1 and open Frost Tower at the Gate. Each floor starts at full HP. Your saved expedition and village HP stay separate.',
       'Every third floor in a group of four adds an obstacle. Every fourth floor has a guardian and Boss Cores. Floor 20 opens Infinity.',
-      'Earn fixed coins, XP and Enhance Stones once per floor. Wins save automatically. Retreat or retry without losing XP. Meals and buffs are consumed as usual.'
+      'Earn fixed coins, XP and Enhance Stones once per floor. Wins save automatically. Defeat costs XP. Retry at full HP. Meals and buffs are consumed as usual.'
     ]
   },
   {

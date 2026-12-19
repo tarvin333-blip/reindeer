@@ -1,3 +1,5 @@
+import { RUNES, slotFloors } from '../data/runes';
+import { defeatRate } from '../data/defeat';
 import { floorName, SUMMIT, towerLoot, towerStage } from '../data/tower';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { stageForDifficulty, type Difficulty } from '../data/difficulty';
@@ -111,7 +113,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Beat Hell Zone 1 for the Frost Tower.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! In the Wilds, ATTACK monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Beat Hell Zone 1 for the Frost Tower and earn runes. Defeat costs part of your current XP.'
   }
 ];
 
@@ -140,7 +142,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. Clear Hell Zone 1 for Forge LV.10 and the Frost Tower at the Gate. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
+    body: 'A First Strike in the Wilds damages the enemy and stuns it for 3 seconds of active play. Hard and Hell speed up enemy ATB. Clear Hell Zone 1 to climb the Tower for Cabin runes. Higher modes risk more XP. Tap a gold star at a local site for supplies or a clue to the northern pass. Bosses drop a <b>whole row from the top</b> or push one <b>up from below</b> (always with a gap). The faded tiles / red arrows show it <b>before</b> it lands: keep your stack low when the NEXT card says ROW!'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
@@ -785,6 +787,8 @@ function winTower(stage: StageDef, floor: number): void {
   bumpQuest('win');
   persistSave();
   const next = towerStage(floor + 1);
+  const unlocks: string[] = RUNES.filter(r => r.floor === floor).map(r => r.name);
+  if (slotFloors.includes(floor)) unlocks.push('Rune slot');
   document.getElementById('winStars')!.textContent = '';
   document.getElementById('winTitle')!.textContent = floorName(floor) + ' CLEARED';
   document.getElementById('winPerkWrap')!.style.display = 'none';
@@ -792,6 +796,7 @@ function winTower(stage: StageDef, floor: number): void {
     <div class="win-summary-row"><b>+${stage.coins}G</b><b>+${stage.xp} XP</b></div>
     <div class="win-loot-pill">${loot.label}</div>
     ${save.level > before ? '<b>LEVEL UP! LV.' + save.level + '</b>' : ''}
+    ${unlocks.length ? '<div>Cabin > Runes: ' + unlocks.join(' + ') + '</div>' : ''}
     ${floor === SUMMIT ? '<b>INFINITY UNLOCKED</b>' : ''}
     <div>Next: ${next.boss} · HP ${next.hp}</div>
     <div>Progress saved. Start each floor at full HP.</div>`;
@@ -1424,30 +1429,26 @@ function buildLoseCoachTip(): string {
   return `<div class="lose-coach-tip"><b>💡 CAMP PREP TIPS:</b><br>${tips.slice(0, 2).join('<br>')}</div>`;
 }
 
-/**
- * Death penalty (PvE only): lose 25% of current-level XP progress (never de-levels).
- * Coins, loot and gear are always kept. Stage 1-3 and Zone 1 wilds are halved so new players are not crushed.
- */
-function applyDeathPenalty(): { xpLost: number; coinsLost: number } {
-  const soft = battle.stageId <= 3 || (encounter.active && battle.pvpStageObj?.zone === 1) ? 0.5 : 1;
-  const xpLost = Math.floor(save.xp * 0.25 * soft);
-  save.xp = Math.max(0, save.xp - xpLost);
-  save.currentHp = null; // wake up fully healed
-  if (encounter.active) save.expedition = null; // the expedition ends when you fall
+// Called once after the active-battle guard. Only Wilds deaths end a trip.
+function applyDeathPenalty(): string {
+  const stage = getActiveStageObj();
+  const rate = defeatRate(encounter.active ? encounter.difficulty : 'normal', stage.zone,
+    stage.towerFloor, !!battle.pvpOpponent, battle.liveDuel);
+  const lost = Math.floor(save.xp * rate / 100);
+  save.xp -= lost;
+  if (!battle.pvpOpponent && !stage.towerFloor) {
+    save.currentHp = null;
+    if (encounter.active) save.expedition = null;
+  }
   persistSave();
-  return { xpLost, coinsLost: 0 };
+  return `-${lost} XP (${rate}%)`;
 }
 
-function playDeathScene(): void {
+function playDeathScene(loss: string): void {
   const ov = document.getElementById('deathOverlay');
-  if (!ov) return;
-  const { xpLost, coinsLost } = applyDeathPenalty();
+  if (!ov) { deathWakeUp(); return; }
   const lossEl = document.getElementById('deathLoss');
-  if (lossEl) {
-    lossEl.textContent = xpLost === 0
-      ? 'Mercy of the winter: nothing was lost.'
-      : `XP  -${xpLost}\nYour coins and loot are safe.`;
-  }
+  if (lossEl) lossEl.textContent = loss + '\nYour coins and loot are safe.';
   ov.classList.remove('fade', 'show-title', 'show-sub', 'show-loss', 'show-btn');
   ov.classList.toggle('has-art', isAdultMode());
   const hero = document.getElementById('deathHero') as HTMLImageElement | null;
@@ -1487,25 +1488,26 @@ export function handleLose(reason: string): void {
   if (battle.liveDuel) { duelReportLose(); battle.duelFrozenT = 0; }
   battle.active = false;
   SFX.defeat();
+  const loss = applyDeathPenalty();
   if (battle.pvpStageObj?.towerFloor) {
     playBgm('intro', { crossfade: true });
-    document.getElementById('loseReason')!.textContent = floorName(battle.pvpStageObj.towerFloor) + ' • ' + reason + ' Progress saved. Retry at full HP.';
+    document.getElementById('loseReason')!.textContent = floorName(battle.pvpStageObj.towerFloor) + ' • ' + reason + ' ' + loss + ' Progress saved. Retry at full HP.';
     document.getElementById('loseModal')!.classList.add('open');
     return;
   }
   if (!battle.pvpOpponent) {
     playBgm('intro', { crossfade: true });
-    playDeathScene();
+    playDeathScene(loss);
     return;
   }
   playBgm('intro', { crossfade: true });
   const loseReason = document.getElementById('loseReason');
   if (battle.liveDuel) {
-    if (loseReason) loseReason.textContent = `${reason} • Friendly duel: no ELO change.`;
+    if (loseReason) loseReason.textContent = `${reason} • ${loss} • Friendly duel: no ELO change.`;
   } else if (battle.pvpOpponent) {
     const res = recordPvpMatchResult(battle.pvpOpponent, false);
     if (loseReason) {
-      loseReason.textContent = `${reason} • PvP ELO: ${res.oldRating} → ${res.newRating} (${res.delta})`;
+      loseReason.textContent = `${reason} • ${loss} • PvP ELO: ${res.oldRating} → ${res.newRating} (${res.delta})`;
     }
   } else {
     save.currentHp = null; // Revive with full HP when retrying or returning to Camp after defeat

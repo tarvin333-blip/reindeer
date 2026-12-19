@@ -4050,3 +4050,23 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   .tower-sky .tower-view { display: none !important; }
   .tower-actions button { font-size: 13px; }
 }
+.rune-strip { display:flex; justify-content:space-between; background:#36304b; color:#ffdc8c; padding:6px; font-size:14px; }
+.rune-strip span { color:#f3ead9; }
+.rune-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.rune-tile { display:grid; justify-items:center; gap:4px; padding:6px 0; font:14px 'Jersey 15',monospace; color:var(--ink); background:#efe6d5; border:2px solid #aa9c8f; cursor:pointer; }
+.rune-tile canvas { width:45px; height:45px; }
+.rune-tile[aria-pressed=true] { background:#ffdea2; border-color:#844526; }
+@media(max-height:620px) {
+  .rune-tile canvas { width:30px; height:30px; }
+  .rune-tile { padding:3px 0; }
+}
+@media (max-width: 365px) { .cabin-extra { display:none; } }
+/* Keep gear actions above the bottom edge when the four Cabin tabs share a short screen. */
+@media (max-height: 695px) {
+  #campDrawer:has(.hero-strip) .theme-cabin :is(.shop-rpg-bubble,.shop-rpg-npc-col,.shop-rpg-nameplate) { display:none; }
+  #campDrawer:has(.hero-strip) .theme-cabin .shop-rpg-info-col { flex:1; }
+  .hero-strip .hs-art canvas { width:48px; height:48px; }
+  .hero-strip .hs-btns .px-btn { height:23px; }
+  .hero-strip ~ .info-panel { gap:2px; padding:4px; }
+  .hero-strip ~ .info-panel .info-text { line-height:1.12; }
+}

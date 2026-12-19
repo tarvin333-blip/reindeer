@@ -233,7 +233,7 @@ export function renderPvpScreen(): void {
                   ? `<span style="font-size:13px; font-weight:700; color:var(--sage-d); padding:0 4px;">RANK ${rank}</span>`
                   : `<button class="px-btn btn-berry" style="font-size:13px; padding:5px 8px; flex-direction:column; gap:1px;" onclick="challengePvpById('${p.id}')">
                       <span>⚔️ CHALLENGE</span>
-                      <span style="font-size:11px; opacity:0.9;">+${winGain} ELO</span>
+                      <span style="font-size:11px; opacity:0.9;">+${winGain} ELO · KO -5% XP</span>
                     </button>`
               }
             </div>`;
@@ -247,7 +247,7 @@ export function renderPvpScreen(): void {
 
     body.innerHTML = `
       <div class="px-inset" style="padding:7px 9px; font-size:13.5px; line-height:1.45; margin-bottom:8px;">
-        <b>⚔️ Online PvP (Fair Deck AI):</b> Rivals use the <b>real skills of the 5 units in their owner\'s deck</b> to simulate blast combos + send nuisance blocks to your board! Win to earn <b>ELO + coins + gems</b>
+        <b>⚔️ Online PvP (Fair Deck AI):</b> Rivals use the <b>real skills of the 5 units in their owner\'s deck</b> to simulate blast combos + send nuisance blocks to your board! Win to earn <b>ELO + coins + gems</b>. Defeat costs 5% current XP.
       </div>
       <div style="display:flex; flex-direction:column; gap:8px;">
         ${picks.length ? '' : '<div class="px-inset" style="padding:10px; font-size:14px; text-align:center; line-height:1.5;">No other heroes online yet.<br>Invite a friend, or try 🔴 LIVE DUEL > 🎲 RANDOM MATCH.</div>'}
@@ -382,7 +382,7 @@ function liveDuelHtml(): string {
       <div style="font-size:13px; color:var(--ink-muted); line-height:1.45;">
         Both of you play your OWN board at the same time. Every strike, skill and ULT you land hits your opponent for real,
         your freezes hold their strikes, and big hits push junk onto their board. First one knocked out (or overflowed) loses.
-        Friendly match: no ELO change.
+        Defeat: -2% current XP. No ELO change.
       </div>
       ${statusHtml}
       <button class="px-btn btn-gold" style="width:100%; font-size:15.5px; padding:8px;" ${busy || st.status === 'waiting' ? 'disabled' : ''} onclick="randomLiveDuelClick()">🎲 RANDOM MATCH</button>

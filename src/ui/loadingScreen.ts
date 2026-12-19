@@ -4,6 +4,8 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Defeat costs a share of your current XP. Your level, coins, gear and runes are safe.',
+  'Clear Tower floors 1, 8 and 20 for rune slots. Equip free PvE bonuses in Cabin > RUNES.',
   'Smite gains extra beams at skill levels 3 and 5. Watch the halo for the incoming strike. Judgement lands three separate hits.',
   'ATTACK in the Wilds: mages and archers can strike from farther away. Normal monsters 3+ levels below you fall for full rewards.',
   'First Strike on strong enemies, Elites, bosses or Hard/Hell enemies: one free hit and 3 seconds of stun when the board is ready.',

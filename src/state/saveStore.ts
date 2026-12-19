@@ -1,3 +1,4 @@
+import { equippedRunes, type Rune } from '../data/runes';
 import { normalizeDifficulty, type Difficulty } from '../data/difficulty';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
@@ -42,6 +43,7 @@ export interface SaveState {
   endingSeen?: boolean;
   hardUnlocked?: boolean;
   hardCleared?: Record<number, boolean>;
+  runes?: Rune['id'][];
   towerBest?: number;
   hellCleared?: Record<number, boolean>;
   zoneDifficulty?: Record<number, Difficulty>;
@@ -190,7 +192,7 @@ export const uiFlags = {
   invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
   selectedInvId: null as string | null,
   selectedDeckSlot: 0,
-  cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills',
+  cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills' | 'runes',
   craftSubTab: 'gear' as 'gear' | 'enhance' | 'units',
   tavernSubTab: 'recruit' as 'recruit' | 'quests' | 'bond',
   activeDrawer: null as FacilityId | null,
@@ -275,6 +277,7 @@ export function loadSave(): void {
   save.hardCleared = {};
   for (let z = 1; z <= 5; z++) if (cleared?.[z] === true && save.hardUnlocked) save.hardCleared[z] = true;
   if (!Number.isSafeInteger(save.towerBest) || (save.towerBest ?? 0) < 0) save.towerBest = 0;
+  save.runes = equippedRunes(save.runes, save.towerBest).map(r => r.id);
   const hellCleared = save.hellCleared;
   save.hellCleared = {};
   for (let z = 1; z <= 5; z++) if (hellCleared?.[z] === true && save.hardCleared[z] && (z === 1 || save.hellCleared[z - 1])) save.hellCleared[z] = true;
@@ -393,6 +396,16 @@ export function getPlayerStats(pvp = false): PlayerStats {
     mag = Math.round(mag * 1.3);
   }
 
+  if (!pvp) for (const rune of equippedRunes(save.runes, save.towerBest)) {
+    switch (rune.id) {
+      case 'fang': atk += 12; break;
+      case 'star': mag += 12; break;
+      case 'ward': def += 8; break;
+      case 'gale': spd += 2; break;
+      case 'eye': crit += 5; break;
+      case 'crown': atk += 8; mag += 8; break;
+    }
+  }
   // Skill-tree passives
 
   return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };

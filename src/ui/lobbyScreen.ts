@@ -1,3 +1,5 @@
+import { equippedRunes, RUNES, runeSlots, slotFloors, type Rune } from '../data/runes';
+import { defeatRate } from '../data/defeat';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { getEndingStory } from '../data/storyData';
 import { acceptQuest, bumpQuest, claimQuest, npcQuestState, questRewardLines } from '../state/questState';
@@ -260,7 +262,7 @@ export function closeFacilityDrawer(): void {
   renderLobby();
 }
 
-export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills'): void {
+export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills' | 'runes'): void {
   SFX.click();
   uiFlags.cabinSubTab = sub;
   renderLobby();
@@ -271,7 +273,7 @@ export function openFacilityTab(id: FacilityId, sub: string): void {
   if (id === 'forge') {
     uiFlags.craftSubTab = sub as 'gear' | 'enhance' | 'units';
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
-  } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills';
+  } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills' | 'runes';
   else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'quests' | 'bond';
   else if (id === 'shop' && (sub === 'buy' || sub === 'sell')) setShopTabSilent(sub);
   openFacilityDrawer(id);
@@ -1102,6 +1104,58 @@ export function renderLobby(): void {
   requestAnimationFrame(() => syncCampQuestSpotlight());
 }
 
+function renderRunes(container: HTMLElement, tabs: string, selected: Rune = RUNES[0]): void {
+  const best = save.towerBest || 0;
+  const active = equippedRunes(save.runes, best);
+  const slots = runeSlots(best);
+  const locked = best < selected.floor;
+  const wearing = active.includes(selected);
+  const full = active.length >= slots && !wearing;
+  const next = slotFloors[slots];
+  container.innerHTML = tabs + `
+    <div class="rune-strip">PvE · ${active.length}/${slots} SLOTS
+      <span>${next ? 'Next slot: Tower F' + next : 'All slots open'}</span></div>
+    <div class="fit-scroll">
+      <div class="rune-grid">${RUNES.map((r,i) => `
+        <button class="rune-tile" data-rune="${i}" aria-label="${r.name}" aria-pressed="${selected === r}">
+          <canvas class="px" width="15" height="15"></canvas>
+          <span>${active.includes(r) ? 'EQUIPPED' : best < r.floor ? 'F' + r.floor : r.name}</span>
+        </button>`).join('')}</div>
+    </div>
+    <div class="px-inset info-panel">
+      <b>${selected.name} · ${selected.text}</b>
+      <div>${locked ? 'Clear Frost Tower Floor ' + selected.floor + ' to unlock.' : full ? 'Remove another rune to make room.' : 'Free to switch. No effect in PvP.'}</div>
+      <button data-equip class="px-btn btn-gold" ${locked || full ? 'disabled' : ''}>${locked ? 'LOCKED' : wearing ? 'REMOVE' : full ? 'SLOTS FULL' : 'EQUIP'}</button>
+    </div>`;
+  container.querySelectorAll<HTMLButtonElement>('[data-rune]').forEach((button, i) => {
+    const rune = RUNES[i];
+    const c = button.querySelector('canvas')!.getContext('2d')!;
+    const dim = best < rune.floor;
+    for (let y = 0; y < 15; y++) {
+      const edge = Math.max(0, Math.abs(7-y)-3);
+      c.fillStyle = dim ? '#8b8492' : rune.color;
+      c.fillRect(edge,y,15-2*edge,1);
+      if (y > 1 && y < 13) {
+        c.fillStyle = dim ? '#575161' : '#2e2743';
+        c.fillRect(edge+1,y,13-2*edge,1);
+      }
+    }
+    c.fillStyle = dim ? '#aaa6b5' : '#fff4c7';
+    rune.rows.forEach((row,y) => {
+      for (let x=0; x<9; x++) if (row & (1 << x)) c.fillRect(3+x,3+y,1,1);
+    });
+    button.onclick = () => { SFX.click(); renderRunes(container, tabs, rune); };
+  });
+  container.querySelector<HTMLButtonElement>('[data-equip]')!.onclick = () => {
+    if (locked || full) return;
+    save.runes = (wearing ? active.filter(r => r !== selected) : [...active, selected]).map(r => r.id);
+    persistSave();
+    SFX.click();
+    renderLobby();
+    if (container.isConnected) renderRunes(container, tabs, selected);
+  };
+}
+
 function renderCabinContent(container: HTMLElement): void {
   if (fixSkillTreeSave()) {
     persistSave();
@@ -1114,12 +1168,17 @@ function renderCabinContent(container: HTMLElement): void {
   const needsHeal = curHp < pSt.maxHp;
   const subTabsHtml = `
     <div class="inv-filter-row fit-tabs" style="margin-bottom:0;">
-      <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">HERO & GEAR</button>
+      <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">HERO<span class="cabin-extra"> & GEAR</span></button>
       <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'deck' ? 'active' : ''}" onclick="setCabinSubTab('deck')">DECK</button>
-      <button class="inv-filter-btn ${isSkills ? 'active' : ''}" onclick="setCabinSubTab('skills')">SKILLS${availableSkillPoints() > 0 ? ` (${availableSkillPoints()} SP!)` : ''}</button>
+      <button class="inv-filter-btn ${isSkills ? 'active' : ''}" onclick="setCabinSubTab('skills')">SKILLS${availableSkillPoints() > 0 ? ` <span class="cabin-extra">(${availableSkillPoints()} SP</span>!<span class="cabin-extra">)</span>` : ''}</button>
+      <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'runes' ? 'active' : ''}" onclick="setCabinSubTab('runes')">RUNES</button>
     </div>
   `;
 
+  if (uiFlags.cabinSubTab === 'runes') {
+    renderRunes(container, subTabsHtml);
+    return;
+  }
   if (isHero) {
     // PATCH 116 (one-screen rule): hero strip + equip row + filter stay fixed, only the bag grid scrolls,
     // tapping an item / slot / 📖 fills the info panel at the bottom.
@@ -1732,7 +1791,7 @@ function renderTower(container: HTMLElement, gateLv: number): void {
           <div>${stage.boss}</div>HP ${stage.hp} · ATK ${stage.atk}<br>${stage.iceDrops} obstacles per turn</div>
       </div>
       <div class="win-loot-pill">+${stage.coins}G · +${stage.xp} XP · ${loot.label}</div>
-      <div>Full HP each floor. Wins autosave. No XP loss. Clear Floor 20 for Infinity.</div>
+      <div>Full HP each floor. Wins autosave. Defeat: -${defeatRate('normal', 0, floor)}% XP. Clear Floor 20 for Infinity.</div>
     </div>
     <div class="tower-actions">
       <button class="px-btn" data-map>WORLD MAP</button>
@@ -1769,7 +1828,7 @@ function renderGateContent(container: HTMLElement, gateLv: number): void {
         <div style="flex:1; min-width:0;">
           <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : mode === 'hell' ? '#a12d49' : mode === 'hard' ? '#a45735' : 'var(--berry-d)'};">ZONE ${z} • ${mode.toUpperCase()}${cleared ? ' • CLEARED' : ''}</div>
           <div style="font-size:15px; font-weight:700;">${BIOMES[z].name}</div>
-          <div style="font-size:12px; color:var(--ink-muted);">${open ? `${boss.boss} · HP ${boss.hp}` : `Beat ${mode === 'hell' && !save.hardCleared?.[z] ? 'HARD Zone ' + z : mode.toUpperCase() + ' Zone ' + (z - 1)} first`}</div>
+          <div style="font-size:12px; color:var(--ink-muted);">${open ? `${boss.boss} · HP ${boss.hp} · KO -${defeatRate(mode, z)}% XP` : `Beat ${mode === 'hell' && !save.hardCleared?.[z] ? 'HARD Zone ' + z : mode.toUpperCase() + ' Zone ' + (z - 1)} first`}</div>
         </div>
       </div>
       <div class="gate-zone-actions">
