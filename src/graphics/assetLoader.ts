@@ -156,7 +156,7 @@ export function getBossCutInAssetPath(
 }
 
 export function getBossStandAssetPath(stage: { artId?: number; type: string }): string {
-  if (stage.artId && stage.artId >= 6) return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}_stand.webp`;
+  if (stage.artId && stage.artId >= 6) return `${import.meta.env.BASE_URL}assets/bosses/realm-64.webp`;
   if (stage.artId) {
     return `${import.meta.env.BASE_URL}assets/bosses/boss_${stage.artId}_stand.png`;
   }

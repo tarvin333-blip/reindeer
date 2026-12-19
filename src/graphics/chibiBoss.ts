@@ -43,24 +43,29 @@ export function drawChibi(
   if (cv.dataset.bossKey === key) return;
   cv.dataset.bossKey = key;
   if (!(kind in costumes)) {
-    const realm = REALMS[Number(kind.slice(5))-6];
+    const realm = REALMS[Number(kind.slice(5)) - 6];
     const sprite = sharedImage(getBossStandAssetPath(realm));
+    const frame = realm.artId - 6;
+    const size = 64;
+    if (cv.width !== size || cv.height !== size) cv.width = cv.height = size;
+    cv.classList.remove('hero-sprite');
+    cv.classList.add('boss-chibi');
     const paint = () => {
-      if (cv.dataset.bossKey && cv.dataset.bossKey !== key) return;
-      if (cv.width !== 128) cv.width = cv.height = 128;
-      cv.classList.remove('hero-sprite');
-      cv.classList.add('boss-chibi');
+      // A locked Gate card drops its key after drawing the silhouette.
+      const locked = cv.dataset.locked === 'true';
+      if (!locked && cv.dataset.bossKey !== key) return;
       const ctx = cv.getContext('2d')!;
-      ctx.clearRect(0,0,128,128);
-      const ratio = 116 / Math.max(sprite.naturalWidth,sprite.naturalHeight);
-      const w = Math.round(sprite.naturalWidth*ratio), h = Math.round(sprite.naturalHeight*ratio);
-      const dx = pose==='attack' ? -4 : pose==='hurt' || pose==='wind' ? 4 : 0;
-      ctx.drawImage(sprite, Math.round((128-w)/2)+dx, 124-h-(pose==='bob'?2:0), w,h);
-      if (cv.dataset.locked==='true' || frozen || pose==='hurt') {
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, size, size);
+      const cols = sprite.naturalWidth / size;
+      const dx = pose === 'attack' ? -2 : pose === 'hurt' || pose === 'wind' ? 2 : 0;
+      ctx.drawImage(sprite, frame % cols * size, Math.floor(frame / cols) * size,
+        size, size, dx, pose === 'bob' ? -1 : 0, size, size);
+      if (locked || frozen || pose === 'hurt') {
         ctx.save();
-        ctx.globalCompositeOperation='source-atop';
-        ctx.fillStyle=cv.dataset.locked==='true'?'#000':frozen?'#66dfff88':'#fff9';
-        ctx.fillRect(0,0,128,128);
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = locked ? '#000' : frozen ? '#66dfff88' : '#fff9';
+        ctx.fillRect(0, 0, size, size);
         ctx.restore();
       }
     };

@@ -3971,6 +3971,8 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 
 /* Boss poses breathe on the pixel grid. Keep the existing feet baseline. */
 #bBossCanvas.boss-chibi { width:144px; height:144px; margin-top:-48px; }
+#battleStage.realm-stage #bBossCanvas.boss-chibi { width:128px; height:128px; margin-top:-32px; image-rendering:pixelated; }
+.gate-boss.boss-chibi[width="64"] { width:64px; height:64px; margin:4px; image-rendering:pixelated; }
 #bBossWrap:has(.boss-chibi) { animation:none; }
 #bBossWrap.windup-b:has(.boss-chibi) { animation:windupB .4s steps(4,end) forwards; }
 #bBossWrap.strike-b:has(.boss-chibi) { animation:strikeB .11s steps(7,end) forwards; }
@@ -3983,6 +3985,7 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   .smith-stage.small canvas { width: 96px; height: 72px; }
   .battle-stage.chibi-stage:not(.spotlight) { height: 180px; }
   #bBossCanvas.boss-chibi { width: 108px; height: 108px; margin-top: -12px; }
+  #battleStage.realm-stage #bBossCanvas.boss-chibi { width: 108px; height: 108px; margin-top: -12px; }
   #gtVnStage { flex-shrink: 0; height: auto; flex-basis: min(30%, 150px); }
   .vn-frame .vn-art-img { height: min(280px, 50vh); }
 }
