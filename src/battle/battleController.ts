@@ -116,7 +116,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars to discover the hidden pass. Beat Krampus to open Zones 6-100 and finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars for clues or optional Guardian Trials. Beat Krampus to open Zones 6-100 and finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
   }
 ];
 
@@ -908,6 +908,15 @@ function handleEncounterWin(sObj: StageDef): void {
   bumpQuest('win');
   if (encounter.elite) bumpQuest('elite');
   const { rewardCoins, rewardXp, drops, gearHtml, prevLv } = grantWildRewards(sObj, encounter.elite, encounter.difficulty);
+  if (sObj.trial && save.expedition) {
+    // Commit the consumed site with the loot, even if the victory screen is reloaded.
+    save.expedition.used.push(sObj.trial.site);
+    save.loot ??= {};
+    save.loot.star_frag = (save.loot.star_frag || 0) + 1;
+    drops.push('Star Fragment +1');
+    bumpQuest('local_site');
+    bumpQuest('trial_win');
+  }
   persistSave();
 
   const hpPct = battle.playerHp / battle.playerMaxHp;
@@ -1229,6 +1238,8 @@ function showWinPose(sObj?: StageDef): void {
 const DUEL_DAILY = 5;
 
 export function handleWin(sObj: StageDef): void {
+  if (sObj.trial && (!encounter.active || sObj !== battle.pvpStageObj ||
+      save.expedition?.seed !== sObj.trial.seed || save.expedition.used.includes(sObj.trial.site))) return;
   if (sObj.towerFloor && (!battle.active || !encounter.active || sObj !== battle.pvpStageObj ||
       sObj.towerFloor !== (save.towerBest || 0) + 1)) return;
   showWinPose(sObj);

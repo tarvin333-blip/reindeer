@@ -6,6 +6,7 @@ import { siteLots, drawSite } from './siteArt';
 import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
 import { paintArena, paintChest, livingGround, livingActors, type LivingState } from './livingWilds';
 import { onAccountChange, verifyWildsTester } from '../online/account';
+import { siteTrial } from '../data/siteTrials';
 import { drawEvent, eventNames, localEvents, sitePairs } from './eventArt';
 import { paintTerrain, paintForest } from './forest';
 import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
@@ -927,7 +928,27 @@ function runEvent(ev: EventPoi): void {
         forge:['A handful of embers still burns in the forge.',collect('SELL EMBERS (+60G)',coins),collect('SEARCH THE ASH (loot)',loot)]
       };
       const [info,a,b]=options[ev.kind];
-      showModal(eventNames[ev.kind].toUpperCase(),info,[a,b,leave]);
+      const st = ex;
+      const challenge: ModalBtn = {label:'GUARDIAN TRIAL', cls:'btn-gold', fn:()=>{
+        const stage = siteTrial(z,st.seed,ev.id,ev.kind);
+        const duel = () => {
+          if (ev.done || st !== ex || encounter.active) return;
+          st.paused=true; st.path=[]; st.keys.clear(); st.walking=false; st.attack=undefined;
+          startEncounterBattle(stage,true,(won,home)=>{
+            if (st!==ex) return;
+            if (won) ev.done=true;
+            st.grace=2.2; st.paused=false; ev.armed=false; st.miniDirty=true;
+            if (home) { exploreGoHome(); return; }
+            showScreen('exploreScreen'); startZoneAudio(st.zone);
+          },st.difficulty);
+        };
+        showModal(stage.boss.toUpperCase()+' • '+st.difficulty.toUpperCase(),
+          '<canvas id="trialPortrait" class="px" width="24" height="24" style="float:left;width:56px;height:56px;margin-right:8px"></canvas>'+
+          stage.trial!.tell+'<br><b>Win:</b> Elite loot + 1 Star Fragment instead of the site reward.',
+          [{label:'FIGHT',cls:'btn-berry',fn:duel},{label:'BACK',fn:()=>runEvent(ev)}]);
+        drawBoss24(document.querySelector<HTMLCanvasElement>('#trialPortrait'),stage);
+      }};
+      showModal(eventNames[ev.kind].toUpperCase(),info,[a,b,challenge,leave]);
       break;
     }
     case 'merchant':

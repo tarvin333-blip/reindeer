@@ -56,6 +56,7 @@ export type MinionType =
 export type EnemyType = BossType | MinionType;
 
 export interface StageDef {
+  trial?: {seed:number; site:number; color:string; hazards:import('./monsterHazards').MonsterHazard; tell:string};
   siteScene?: number; // Ambush location, retained by difficulty scaling
   towerFloor?: number;
   id: number;

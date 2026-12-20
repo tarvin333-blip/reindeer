@@ -4,6 +4,7 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Gold stars offer Guardian Trials. Read the pattern, then fight for Elite loot and a Star Fragment or go back for a safe reward.',
   'Watch NEXT. After a row, the General targets the middle and the Snowman King fills low columns.',
   'Shop > SKINS changes the puzzle board. Finish A Cozy Board for Cocoa Pals. Skin bonuses never apply in PvP.',
   'Defeat costs a share of your current XP. Your level, coins, gear and runes are safe.',

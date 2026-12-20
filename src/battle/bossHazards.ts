@@ -39,7 +39,8 @@ export function resetHazardPlan(): void {
 }
 
 function currentMove(): HazOp | null {
-  const sig = MONSTER_HAZARDS[getActiveStageObj().type];
+  const stage = getActiveStageObj();
+  const sig = stage.trial?.hazards ?? MONSTER_HAZARDS[stage.type];
   if (!sig || !sig.moves.length) return null;
   return sig.moves[phys.hazMoveIdx % sig.moves.length];
 }
@@ -165,6 +166,10 @@ export function runSignatureHazard(): boolean {
   } else if (m.op === 'curse') {
     for (const cell of curseTargets(p)) {
       cell.cursed = true;
+      if (getActiveStageObj().trial) {
+        const r = phys.grid.findIndex(row => row.includes(cell));
+        if (r >= 0) impacts.push({...cellCenter(r,phys.grid[r].indexOf(cell)),kind:"curse"});
+      }
       cell.impactT = 0.85;
     }
     emitTutorialEvent('obstacle_curse');

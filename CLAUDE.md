@@ -235,6 +235,11 @@ npm run build        # Production build (dist/)
 
 - **Class specials (PATCH 145)** — data/classSpecials.ts defines six free PvE specials from towerBest >= 10. onBlocksBroken counts only class STRIKE color in battle.skillCtr.special, reset by battle launch. Each 12 triggers, including overflow and ULT board breaks. Uses applyAutoSkillDamage for shields and Last Stand. Effects resolve synchronously, delayed particle bursts check battle counter identity. Side gauge, Cabin > Skills > Special, Tower unlock, manual and Elder qe_special (class_special ×3). No new save fields or PvP bonuses.
 
+- **Site guardians (PATCH 154)** — siteTrials.ts assigns 15 existing gold-star
+  POIs to five optional elite variants with two alternating hazards. Preview
+  is free. At victory record the used site alongside its loot before leaving
+  the result screen. Reuse existing minion art with colored sigils. Quest
+  qw_trial follows qw_local. Map generation and save schema stay unchanged.
 - **Illustrated arenas and board skins (PATCH 153)** — graphics/arenaArt.ts
   loads WebP strips on demand for class homes, ten regions, five story bosses
   and site ambushes. StageDef.siteScene preserves encounter context. Particles

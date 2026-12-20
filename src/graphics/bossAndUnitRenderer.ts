@@ -17,7 +17,7 @@ export function drawBoss24(
   if (!canvasEl) return;
   const type = stageObj ? stageObj.type : 'ginger';
   // regular monsters never change between HUD updates unless stage / freeze changes: skip the repaint
-  const mKey = isMinionType(type) ? `${type}|${abStage}|${isFrozen ? 1 : 0}` : '';
+  const mKey = isMinionType(type) ? `${type}|${stageObj?.trial?.color ?? ''}|${abStage}|${isFrozen ? 1 : 0}` : '';
   if (mKey && canvasEl.dataset.bossKey === mKey) return;
   canvasEl.dataset.bossKey = mKey;
   const c = canvasEl.getContext('2d', { willReadFrequently: true });
@@ -32,6 +32,14 @@ export function drawBoss24(
 
   if (isMinionType(type)) {
     drawMinion24(c, type, abStage);
+    if (stageObj?.trial) {
+      const glow = stageObj.trial.color;
+      for (const x of [2,21]) {
+        px(c,x,6,glow,1,5); px(c,x-1,7,glow,3,3); px(c,x,8,'#fff8cd');
+        px(c,x,12,glow); px(c,x,14,glow);
+      }
+      px(c,8,22,glow,8,1);
+    }
   } else if (type === 'ginger') {
     // BOSS 1: ขุนพลขนมปังขิง — Muscular bronze warrior in crimson-icing armor + frosted double battle axe!
     const sk = '#c48654', skL = '#dca06e', skD = '#8f5932', red = '#b84852', ice = '#f0e8dc';

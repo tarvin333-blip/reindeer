@@ -14,7 +14,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -165,6 +165,9 @@ export const QUESTS: QuestDef[] = [
   { chain: 'local_sites', id: 'qw_local', npc: 'elder', title: 'A Local Secret', target: 1, key: 'local_site',
     teach: 'Tap the star at the entrance of a local site. Choose a reward or use MARK THE PASS to find the hidden approach to the boss.',
     goal: 'Complete a gold-star event', reward: { gems: 1, coins: 60 }, go: 'wilds' },
+  { chain: 'local_sites', id: 'qw_trial', npc: 'elder', title: 'A Worthy Rival', target: 1, key: 'trial_win',
+    teach: 'Tap a gold star and preview GUARDIAN TRIAL. Read the attack pattern before you commit. Winning replaces the normal site reward.',
+    goal: 'Win a Guardian Trial', reward: { sp: 1 }, go: 'wilds' },
   { chain: 'wilds', id: 'qw_chest', npc: 'elder', title: 'Into the Wilds', target: 3, key: 'chest',
     teach: 'The <b>Village Gate</b> leads to the Wilds. Monsters chase you; chests hide loot. Dying only costs XP.',
     goal: 'Open 3 chests in the Wilds', reward: { coins: 90 }, go: 'wilds' },
