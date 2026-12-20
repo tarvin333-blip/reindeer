@@ -26,7 +26,7 @@ import { GEAR_COLOR_HEX, GEAR_COLOR_NAME, GEAR_SETS, SET_COOLDOWN, SET_MIN_CLEAR
 import { canEquipItem, setCounts } from '../battle/gearSetFx';
 import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { BIOMES, LOOT_BY_ID } from '../data/exploreData';
-import { BAG_STACK } from './bagModal';
+import { endgameShopOpen, shopCatalog, shopItemIcon, shopPrice, purchaseBlock, purchaseShopItem } from '../data/shop';
 import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
 import {
@@ -529,33 +529,13 @@ export function sellAllLoot(): void {
 export function buyShopItem(itemId: string): void {
   const item = SHOP_CONSUMABLES.find(s => s.id === itemId);
   if (!item) return;
-  const shopLv = save.facilities.shop || 0;
-  if (shopLv < item.minShopLv) {
-    showToast(`Upgrade the Shop to LV.${item.minShopLv} first!`);
-    return;
-  }
-  const inBag = (save.bag || {})[item.id] || 0;
-  if ((item.type === 'buff' || item.type === 'heal') && inBag >= BAG_STACK) {
-    showToast(`Your bag holds at most ${BAG_STACK} of this item`);
-    return;
-  }
-  const finalCost = Math.round(item.costCoins * getShopDiscountMult(shopLv));
-  if (save.coins < finalCost) {
-    showToast(`Not enough coins (need ${finalCost}G)`);
-    return;
-  }
-  save.coins -= finalCost;
-  if (item.type === 'gem') {
-    save.gems += 1;
-    showToast('Exchanged for a Snow Gem: +1 gem!');
-  } else if (item.type === 'gem3') {
-    save.gems += 3;
-    showToast('Opened the Snow Gem Chest: +3 gems!');
-  } else {
-    if (!save.bag) save.bag = {};
-    save.bag[item.id] = inBag + 1;
-    showToast(`${item.name} added to your bag 🎒 (open the bag to use it)`);
-  }
+  const error = purchaseShopItem(save, item);
+  if (error) { showToast(error); return; }
+  if (item.type === 'gem') showToast('Exchanged for a Snow Gem: +1 gem!');
+  else if (item.type === 'gem3') showToast('Opened the Snow Gem Chest: +3 gems!');
+  else if (item.type === 'pack') showToast(`${item.name} delivered to ${item.contents?.loot ? 'materials' : 'your Bag'}!`);
+  else showToast(`${item.name} added to your bag 🎒 (open the bag to use it)`);
+  if (item.postKrampus) bumpQuest('endgame_buy');
   bumpQuest('buy');
   SFX.craft();
   persistSave();
@@ -1531,7 +1511,6 @@ function iconGridHtml(kind: string, entries: GridEntry[], selId: string): string
 
 function renderShopContent(container: HTMLElement, shopLv: number): void {
   const bagCount = (id: string) => (save.bag || {})[id] || 0;
-  const iconOf = (t: string) => (t === 'gem' || t === 'gem3' ? 'gem' : 'potion');
   const activeNames = save.activeBuffs.map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name).filter(Boolean);
   const discMult = getShopDiscountMult(shopLv);
   const discPct = Math.round((1 - discMult) * 100);
@@ -1577,20 +1556,27 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
     return;
   }
   if (shopTab === 'buy') {
-    const item = pickSel('shop', SHOP_CONSUMABLES);
-    grid = iconGridHtml('shop', SHOP_CONSUMABLES.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: iconOf(i.type), badge: bagCount(i.id) ? `x${bagCount(i.id)}` : undefined })), item.id);
+    const catalog = shopCatalog(save);
+    const item = pickSel('shop', catalog);
+    const entries = (list: typeof catalog) => list.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: shopItemIcon(i), badge: bagCount(i.id) ? `x${bagCount(i.id)}` : undefined }));
+    grid = endgameShopOpen(save)
+      ? '<div class="fit-tabs-note" style="margin:3px 0">WINTER MARKET • LV.6–10</div>' +
+        iconGridHtml('shop', entries(catalog.filter(i => i.postKrampus)), item.id) +
+        '<div class="fit-tabs-note" style="margin:7px 0 3px">REGULAR STOCK</div>' +
+        iconGridHtml('shop', entries(catalog.filter(i => !i.postKrampus)), item.id)
+      : iconGridHtml('shop', entries(catalog), item.id);
     const locked = shopLv < item.minShopLv;
     const owned = bagCount(item.id);
-    const full = (item.type === 'buff' || item.type === 'heal') && owned >= BAG_STACK;
-    const cost = Math.round(item.costCoins * discMult);
+    const blocked = purchaseBlock(save, item);
+    const cost = shopPrice(item, shopLv);
     info = locked
-      ? `<div class="info-head"><canvas class="px ic-12-2x mystery-silhouette" data-icon="${iconOf(item.type)}" width="12" height="12"></canvas><b>??? Secret item</b></div>
+      ? `<div class="info-head"><canvas class="px ic-12-2x mystery-silhouette" data-icon="${shopItemIcon(item)}" width="12" height="12"></canvas><b>??? Secret item</b></div>
          <div class="info-text">Upgrade the Shop to LV.${item.minShopLv} to reveal it.</div>
          <div class="info-actions"><button class="px-btn" disabled>🔒 SHOP LV.${item.minShopLv}</button></div>`
-      : `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${iconOf(item.type)}" width="12" height="12"></canvas><b>${item.name}</b>${owned ? `<span class="info-tag">in bag x${owned}</span>` : ''}</div>
-         <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}</span></div>
+      : `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${shopItemIcon(item)}" width="12" height="12"></canvas><b>${item.name}</b>${owned ? `<span class="info-tag">in bag x${owned}</span>` : ''}</div>
+         <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">${item.type === 'pack' ? (item.contents?.loot ? 'Delivered to Forge materials.' : 'All contents delivered immediately; no pack to open.') : item.type === 'gem' || item.type === 'gem3' ? 'Gems delivered immediately.' : `Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}`}</span>${blocked ? `<br/>${blocked}` : ''}</div>
          <div class="info-actions"><span class="info-price">🪙 ${cost}G${discPct > 0 ? ` <s>${item.costCoins}</s>` : ''}</span>
-           ${full ? '<button class="px-btn" disabled>BAG FULL</button>' : `<button class="px-btn btn-gold" ${save.coins >= cost ? '' : 'disabled'} onclick="buyShopItem('${item.id}')">BUY</button>`}</div>`;
+           <button class="px-btn btn-gold" ${blocked ? 'disabled' : ''} onclick="buyShopItem('${item.id}')">BUY</button></div>`;
   } else if (!lootEntries.length) {
     grid = `<div class="info-text" style="padding:10px; text-align:center;">Nothing to sell yet. Explore the Wilds to collect materials!</div>`;
     info = `<div class="info-text">Monster materials and Forge materials you collect show up here.</div>`;

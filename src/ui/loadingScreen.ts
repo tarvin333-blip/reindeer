@@ -31,6 +31,7 @@ const LOADING_TIPS: string[] = [
   'Low on HP in the Wilds? Look for the Crystal Spring (full heal) or rest under the Giant Tree.',
   'Other players\' heroes stroll through your village even when they are offline. Tap one to add a friend or challenge them!',
   'Every ULT also reshapes the board: Ice Mage snow shatters the top blocks, Striker slashes an X, Vanguard smashes the bottom rows, Cleric turns 3 columns one colour.',
+  'Beat Normal Krampus to unlock Winter Market goods at Shop LV.6–10. Supply packs deliver items immediately; Star Fragments are not sold.',
   'Shop items go into your 🎒 bag. Open it from the top bar (or the 🎒 in the Wilds) to eat soup and heal, or arm a buff for your next fight.',
   'Skill trees: unlock a skill to open the next one in its branch. The ★ capstone at the bottom is the strongest.',
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',

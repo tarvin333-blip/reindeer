@@ -14,7 +14,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -122,6 +122,9 @@ export const QUESTS: QuestDef[] = [
     goal: 'Own a +8 item', reward: { item: 'outfit_smithapron' }, go: { fac: 'forge', sub: 'enhance' } },
 
   // ── Shopkeeper: items & bag ──
+  { id: 'qs_winter_market', chain: 'winter_market', npc: 'shop', title: 'The Winter Market', needStar: 15, target: 1, key: 'endgame_buy',
+    teach: 'After Krampus, Shop LV.6–10 reveals new goods. Packs deliver every item at once. Keep enough Bag space; Star Fragments are never sold.',
+    goal: 'Buy one Winter Market item', reward: { coins: 100, loot: { enh_stone: 2 } }, go: { fac: 'shop' } },
   { id: 'qs_board', chain:'boards', npc:'shop', title:'A Cozy Board', target:1, key:'skin_preview',
     teach:'Open Shop > SKINS and tap a design to preview it. Come back to unlock Cocoa Pals for free. Choose EQUIP to wear it.',
     goal:'Preview a board skin', reward:{coins:30,board:'Cocoa Pals'}, go:{fac:'shop',sub:'skins'} },

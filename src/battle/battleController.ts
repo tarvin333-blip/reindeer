@@ -117,7 +117,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Sparkling foes alternate two board moves. Tap courtyard stars for puzzles, clues or optional Guardian Trials. Beat Krampus to open Zones 6-100 and finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Sparkling foes alternate two board moves. Tap courtyard stars for puzzles, clues or optional Guardian Trials. Beat Krampus to reveal Winter Market goods (Shop LV.6–10) and open Zones 6-100 and finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
   }
 ];
 
@@ -1442,7 +1442,7 @@ function buildLoseCoachTip(): string {
   if (shopLv === 0 && battle.stageId >= 2) {
     tips.push('🧪 <b>Unlock the Item Shop</b> in camp to buy cocoa (+ULT gauge/shield) and strike haste potions before a fight!');
   } else if (shopLv > 0 && save.activeBuffs.length === 0 && save.coins >= 50) {
-    tips.push('🧪 Visit the <b>Item Shop</b> for power buffs (warm cocoa / haste potion) — bosses get much easier!');
+    tips.push('🧪 Visit the <b>Item Shop</b> for power buffs (warm cocoa / haste potion) — bosses get much easier! After Krampus, Shop LV.6–10 reveals supply packs.');
   }
 
   const deckColors = new Set(save.deck.map(uid => getUnitColorGroup(getUnitById(uid))));

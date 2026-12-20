@@ -97,6 +97,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Cabin: gear, deck, skills, recovery bed (🛏). Tap a gear icon to see it, then EQUIP or 🔨 ENHANCE. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
       'Item Shop: buffs and food (go into your 🎒 Bag), sell Wilds loot.',
+      'Beat Normal Krampus to reveal Winter Market goods at Shop LV.6–10. Packs deliver supplies to the Bag or materials immediately; all bag slots must have room. Star Fragments remain earned rewards.',
       'Forge: craft and ENHANCE gear (+1 to +18), upgrade units. Tavern: recruit units, bonds, crit.',
       'Village Gate: World Map, explore the Wilds, boss challenges.'
     ]

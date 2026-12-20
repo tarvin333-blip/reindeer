@@ -37,5 +37,10 @@ export const ICONS_12: Record<string, string[]> = {
   sparkles:['.....YY.....','....YLYY....','...YLYYYY...','.YYLYWWYYYD.','YLYYWWWWYYYD','.YYYYWWYYYD.','...YYYYYYD..','....YYYYD...','.....YYD....','............','............','............'],
   craft: ['..BBBBBBBB..','.BLWWWWBBBD.','.BLBBBBBBBD.','..BDDDDDDD..','....BDBD....','...BBDBBD...','..BBBBBDBD..','.BDDDDDDDDD.','............','............','............','............'],
   potion:['....YYYY....','....YDYD....','...WWWWCC...','..WWWWWWCC..','.WWGLGGGGCC.','.WGLGGGGGCC.','.WGGGGGGGCC.','..GGGGGGGD..','...GDDDDD...','............','............','............'],
+  supply_pack: ['....YYYY....', '...YLYYD....', '..GGGGGGGG..', '.GCGGGGGGD..', '.GCGGGGGGD..', '.GYYYYYYGD..', '.GYWYYWYDGD.', '.GYYYYYYGD..', '.GGGGGGGGD..', '.GDDDDDDDD..', '..DD....DD..', '............'],
+  glacier_potion: ['....YYYY....', '....YDYD....', '....WWCC....', '...WWWWCC...', '..WWWWWWCC..', '.WBBBBBBBCC.', '.WBCBWBBBDC.', '.WBWWWWBBDC.', '.WBBWBBBBDC.', '..BBBDDDDD..', '...DDDDDD...', '............'],
+  boss_pack: ['...YYYYYY...', '..YLYYYYYD..', '.YLYYYYYYYD.', 'YYBBBBBBBBYD', 'YLBWWWWBBBYD', 'YLBBWWBBBBYD', 'YLBBWWBBBBYD', 'YLBBBBBBBBYD', 'YYDDDDDDDDYD', '.YDDDDDDDDD.', '............', '............'],
+  royal_feast: ['......W.....', '...W..W.....', '....W..W....', '..YYYYYYYY..', '.YLYYYYYYYD.', 'YLYRRRRRYYYD', 'YLYRWRWRYYYD', 'YLYRRRRRYYYD', '.YLYYYYYYYD.', '..YDDDDDDD..', '...DDDDDD...', '............'],
+  smith_pack: ['.....BB.....', '....BWWB....', '...BWWBBD...', '..BWWBBBBD..', '..BBBDDBBD..', '.DYYYYYYYYD.', 'DYLYYYYYYYDD', 'DYYBBBBBYYDD', 'DYYBBBBBYYDD', 'DYDDDDDDDDDD', '.DDDDDDDDDD.', '............'],
   replay:['...BBBBBB...','.BLBBBBBBBD.','BLBD....BBBD','BLD......BBD','BLD....BBBBD','BLD.....BBBD','BLBD....BBBD','.BDBBBBBBBD.','...BDDDDD...','............','............','............']
 };

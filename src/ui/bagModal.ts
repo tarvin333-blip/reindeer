@@ -1,5 +1,6 @@
 import { bumpQuest } from '../state/questState';
 import { save, persistSave, getPlayerStats } from '../state/saveStore';
+import { BAG_STACK, shopItemIcon } from '../data/shop';
 import { SHOP_CONSUMABLES } from '../data/campFacilities';
 import { LOOT_BY_ID } from '../data/exploreData';
 import { SFX } from '../audio/sfx';
@@ -8,7 +9,7 @@ import { setExplorePaused } from '../explore/exploreScene';
 import { drawPixelIcon } from '../graphics/pixelPrimitives';
 
 /** Max copies of one consumable the bag holds. */
-export const BAG_STACK = 9;
+export { BAG_STACK };
 
 // The bag (🎒): consumables bought in the Item Shop live here until used.
 // Heal food restores HP right away (HP carries over between Wilds fights);
@@ -42,7 +43,7 @@ function render(): void {
         const it = c.kind === 'item' ? SHOP_CONSUMABLES.find(s => s.id === c.id) : null;
         const armed = !!it && save.activeBuffs.includes(c.id);
         return `<button class="icon-tile ${sel && c.id === sel.id ? 'sel' : ''}" onclick="selectBagItem('${c.id}')" title="${it ? it.name : LOOT_BY_ID[c.id].name}">
-          ${it ? `<canvas class="px ic-12-2x" data-icon="${it.type === 'gem' || it.type === 'gem3' ? 'gem' : 'potion'}" width="12" height="12"></canvas>` : `<span class="icon-emoji">${LOOT_BY_ID[c.id].icon}</span>`}
+          ${it ? `<canvas class="px ic-12-2x" data-icon="${shopItemIcon(it)}" width="12" height="12"></canvas>` : `<span class="icon-emoji">${LOOT_BY_ID[c.id].icon}</span>`}
           ${armed ? '<span class="slot-lock">⚡</span>' : ''}
           <span class="slot-badge">x${c.n}</span></button>`;
       }).join('')}</div>`
@@ -54,7 +55,7 @@ function render(): void {
       const isHeal = it.type === 'heal';
       const armed = !isHeal && save.activeBuffs.includes(it.id);
       const full = isHeal && hp >= max;
-      info = `<div class="info-head"><canvas class="px ic-12-2x" data-icon="potion" width="12" height="12"></canvas><b>${it.name}</b><span class="info-tag">x${sel.n}</span></div>
+      info = `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${shopItemIcon(it)}" width="12" height="12"></canvas><b>${it.name}</b><span class="info-tag">x${sel.n}</span></div>
         <div class="info-text">${it.desc}</div>
         <div class="info-actions"><span class="info-price" style="color:var(--ink-muted); font-size:12px;">${isHeal ? 'Heals now' : 'Fires at the start of your next fight'}</span>
           <button class="px-btn btn-gold" ${armed || full ? 'disabled' : ''} onclick="useBagItem('${it.id}')">${armed ? 'ARMED' : full ? 'HP FULL' : 'USE'}</button></div>`;
@@ -92,7 +93,7 @@ export function closeBag(): void {
 export function useBagItem(id: string): void {
   const it = SHOP_CONSUMABLES.find(s => s.id === id);
   const bag = save.bag || (save.bag = {});
-  if (!it || !(bag[id] > 0)) return;
+  if (!it || (it.type !== 'buff' && it.type !== 'heal') || !(bag[id] > 0)) return;
   if (it.type === 'heal') {
     const { hp, max } = hpNow();
     if (hp >= max) { showToast('HP is already full'); return; }

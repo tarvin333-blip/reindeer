@@ -28,7 +28,10 @@ export interface ShopConsumableDef {
   desc: string;
   costCoins: number;
   minShopLv: number;
-  type: 'buff' | 'gem' | 'gem3' | 'heal';
+  type: 'buff' | 'gem' | 'gem3' | 'heal' | 'pack';
+  postKrampus?: boolean;
+  icon?: string;
+  contents?: { bag?: Record<string, number>; loot?: Record<string, number> };
   /** heal items: fraction of max HP restored when used from the bag */
   heal?: number;
 }
@@ -290,5 +293,19 @@ export const SHOP_CONSUMABLES: ShopConsumableDef[] = [
     costCoins: 260,
     minShopLv: 7,
     type: 'buff'
-  }
+  },
+  { id: 'pack_expedition', name: 'Expedition Supply Pack', minShopLv: 6, postKrampus: true, type: 'pack', icon: 'supply_pack',
+    desc: '3 Berry Soups + 2 Warm Cocoas. Supplies go straight to your Bag.', costCoins: 145,
+    contents: { bag: { heal_soup: 3, buff_cocoa: 2 } } },
+  { id: 'heal_glacier', name: 'Glacier Recovery Potion', minShopLv: 7, postKrampus: true, type: 'heal', icon: 'glacier_potion',
+    desc: 'Use from the Bag: restore 70% of max HP.', costCoins: 50, heal: 0.7 },
+  { id: 'pack_boss', name: 'Boss Preparation Pack', minShopLv: 8, postKrampus: true, type: 'pack', icon: 'boss_pack',
+    desc: '1 Snow Crystal Shield + 1 North Star Frenzy Potion + 1 Divine Reindeer Elixir. Arm each from your Bag.', costCoins: 520,
+    contents: { bag: { buff_aegis: 1, buff_starfury: 1, buff_elixir: 1 } } },
+  { id: 'pack_feast', name: 'Royal Winter Feast', minShopLv: 9, postKrampus: true, type: 'pack', icon: 'royal_feast',
+    desc: '2 Reindeer Hot Pots + 1 Golden Reindeer Blessing. Heals and buffs remain separate.', costCoins: 240,
+    contents: { bag: { heal_stew: 2, buff_royal: 1 } } },
+  { id: 'pack_smith', name: 'Master Smith Pack', minShopLv: 10, postKrampus: true, type: 'pack', icon: 'smith_pack',
+    desc: '10 Enhance Stones, sent directly to Forge materials. Star Fragments are earned by playing.', costCoins: 900,
+    contents: { loot: { enh_stone: 10 } } }
 ];
