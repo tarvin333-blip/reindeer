@@ -1,8 +1,9 @@
 // PATCH 131. One 112 x 112 scene per attraction. The visit point is (56,88).
 import { box, oval, hash, strip, stamp } from './meadow';
+import { puzzleKinds, drawPuzzle } from './winterSites';
 type C = CanvasRenderingContext2D;
 type Tile = { tx: number; ty: number };
-export function siteLots(kind: Uint8Array, trail: Uint8Array, width: number, seed: number, landmarks: Tile[]) {
+export function siteLots(kind: Uint8Array, trail: Uint8Array, width: number, seed: number, landmarks: Tile[], count = 2) {
   const lots: Tile[] = [];
   // Leave the main trail, north pass, village and landmark clearings intact.
   const options: (Tile & { cost: number })[] = [];
@@ -28,7 +29,7 @@ export function siteLots(kind: Uint8Array, trail: Uint8Array, width: number, see
         kind[i] = Math.abs(tx - x) <= 2 && y >= ty - 3 && y <= ty - 2 ? 3 : 0;
         trail[i] = 0;
       }
-    if (lots.length === 2) break;
+    if (lots.length === count) break;
   }
   return lots;
 }
@@ -472,5 +473,7 @@ export function siteStrip(kind: string) {
   return (decor[kind] ??= strip(112, 112, 4, (c, f) => draw(c, kind, f)));
 }
 export function drawSite(c: C, kind: string, x: number, y: number, t: number) {
+  const frame = puzzleKinds.indexOf(kind);
+  if (frame >= 0) return drawPuzzle(c,frame,x,y,t);
   stamp(c, siteStrip(kind), Math.floor(t * 4) % 4, x - 56, y - 88);
 }

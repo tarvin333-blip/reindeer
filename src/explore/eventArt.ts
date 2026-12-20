@@ -28,6 +28,8 @@ export const eventNames: Record<string, string> = {
   mirror: 'Rift Mirror',
   crown: 'Royal Reliquary',
   organ: 'Frost Organ',
+  parcels: 'Ribbon Workshop', windmill: 'Rescue Mill', chimes: 'Echo Grotto',
+  gondola: 'Rift Cableway', observatory: 'Royal Observatory',
 };
 const rows = Object.keys(eventNames);
 let atlas: HTMLCanvasElement | undefined;

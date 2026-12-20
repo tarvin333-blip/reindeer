@@ -8,6 +8,7 @@ import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
 import { paintArena, paintChest, livingGround, livingActors, type LivingState } from './livingWilds';
 import { onAccountChange, verifyWildsTester } from '../online/account';
 import { siteTrial } from '../data/siteTrials';
+import { puzzleKinds, mountPuzzle, vignette } from './winterSites';
 import { drawEvent, eventNames, localEvents, sitePairs } from './eventArt';
 import { paintTerrain, paintForest } from './forest';
 import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
@@ -76,6 +77,7 @@ interface EventPoi { id: number; x: number; y: number; kind: string; done: boole
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
+  puzzleSites: boolean;
   wildPack: boolean;
   largeSites: boolean;
   visit?: number;
@@ -174,15 +176,15 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1]): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites);
     if (st) return st;
   }
-  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack)!;
+  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites)!;
 }
 
-function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean, puzzleSites: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -312,8 +314,8 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     for (const f of landmarkFootprint(s.kind)) kind[tileIdx(s.tx + f.dx, s.ty + f.dy)] = f.k;
   }
 
-  const lots = largeSites ? siteLots(kind, trail, MW, seed, lmSites) : [];
-  if (largeSites && lots.length < 2 && !force) return null;
+  const lots = largeSites ? siteLots(kind, trail, MW, seed, lmSites, puzzleSites ? 3 : 2) : [];
+  if (largeSites && lots.length < (puzzleSites ? 3 : 2) && !force) return null;
   const pass = bossPass ? cutPass(kind, trail, MW, zone, seed) : undefined;
   // BFS from the gate
   let dist = new Int16Array(MW * MH);
@@ -378,6 +380,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     }
     if (carved) bfs();
   }
+  if (puzzleSites && !force && lots.some(l => dist[tileIdx(l.tx,l.ty)] < 0)) return null;
   if (winding && !force && (dist[tileIdx(bx, by - 1)] < 0 || lmSites.length < 5)) return null;
   if (!force && lmSites.some(s => { const pt = landmarkPoint(s.kind, s.tx, s.ty); return dist[tileIdx(Math.floor(pt.x / T), Math.floor(pt.y / T))] < 0; })) return null;
   const freeCount = kind.reduce((a, k) => a + (k === 0 ? 1 : 0), 0);
@@ -407,7 +410,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   };
 
   const st: ExploreState = {
-    seed, zone, difficulty, iceLayout, winding, pass, largeSites, wildPack, life: { steps: [], hares: [] }, kind, dist,
+    seed, zone, difficulty, iceLayout, winding, pass, largeSites, wildPack, puzzleSites, life: { steps: [], hares: [] }, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
@@ -476,7 +479,11 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     const site = pick(12, maxD, 56) ?? pick(10, maxD, 32);
     if (site) st.events.push({id:106, ...site, kind:localEvents[siteZone],done:false,armed:true});
   }
-  if (pass && !force && (st.events.length !== 8 || st.warps.length !== 4 || st.chests.length !== 14)) return null;
+  if (puzzleSites && lots[2]) {
+    const {tx,ty} = lots[2];
+    st.events.push({id:108,x:tx*T+8,y:ty*T+8,kind:puzzleKinds[zone-1],done:false,armed:true});
+  }
+  if (pass && !force && (st.events.length !== (puzzleSites ? 9 : 8) || st.warps.length !== 4 || st.chests.length !== 14)) return null;
   st.seededUntil = st.nextMonsterId;
   renderBase(st, trail);
   return st;
@@ -601,7 +608,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], defeated: ex.defeated, fog: encodeFog(ex.explored) };
+  save.expedition = { puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -645,7 +652,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1]);
     ex.passMarked = exp.passMarked;
     ex.defeated = Array.isArray(exp.defeated) ? exp.defeated.filter(id => Number.isInteger(id) && id > 0 && id < ex!.seededUntil) : [];
     ex.monsters = ex.monsters.filter(m => m.boss || !ex!.defeated.includes(m.id));
@@ -666,7 +673,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     const seed = Math.floor(Math.random() * 1e9);
     ex = generate(seed, zone, mode);
-    save.expedition = { wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   ex.grace = 2;
@@ -681,7 +688,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
       '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
       '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
       '• <b>ATTACK</b> (Space) can swing freely. Only a highlighted target can be hit. Mages and archers can strike from farther away. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
-      '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward or a map clue. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
+      '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward, find a clue or solve a puzzle. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
       '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
       '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
@@ -882,6 +889,20 @@ function runEvent(ev: EventPoi): void {
   const tier = Math.min(z,5+Math.floor(z/10));
   const finish = (): void => { ev.done = true; persistExpedition(); };
   const leave: ModalBtn = { label: 'LEAVE', fn: () => { ev.armed = false; } };
+  const frame = puzzleKinds.indexOf(ev.kind);
+  if (frame >= 0) {
+    const current = ex;
+    showModal(eventNames[ev.kind].toUpperCase(), '', [leave]);
+    mountPuzzle(document.getElementById('exploreModalBody')!,frame,current.seed,result=>{
+      if (ev.done || current !== ex) return;
+      addLoot('enh_stone');
+      bumpQuest('winter_puzzle');
+      bumpQuest('local_site');
+      finish();
+      showModal('PUZZLE SOLVED',vignette(5)+result+'<br><b>+1 Enhance Stone</b>',[{label:'COLLECT',cls:'btn-gold'}]);
+    });
+    return;
+  }
   switch (ev.kind) {
     case 'mailbox': case 'choir':
     case 'beacon': case 'tent':
@@ -1176,7 +1197,7 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
   const wy = cy + ((e.clientY - r.top) / Math.max(1, r.height)) * VH;
   ex.visit = undefined;
   if (e.type === 'pointerdown') {
-    const site = ex.events.find(ev => ev.id >= 106 && !ev.done && Math.abs(wx-ev.x)<=16 && wy>=ev.y-33 && wy<=ev.y+22 && ex!.explored[tileIdx(ev.x>>4,ev.y>>4)]);
+    const site = ex.events.find(ev => ev.id >= 106 && !ev.done && Math.abs(wx-ev.x)<=16 && wy>=ev.y-(ev.id===108 ? 44 : 33) && wy<=ev.y+22 && ex!.explored[tileIdx(ev.x>>4,ev.y>>4)]);
     if (site) {
       pointerDown = false;
       ex.path = [];
@@ -1444,7 +1465,10 @@ function tick(st: ExploreState, dt: number): void {
     for (const ev of st.events) {
       const d = Math.hypot(ev.x - st.hx, ev.y - st.hy);
       if (d > 30) ev.armed = true;
-      if (ev.id >= 106 && !ev.done && d < 72 && !save.seenHints?.includes('local_site')) {
+      if (ev.id === 108 && !ev.done && d < 72 && !save.seenHints?.includes('winter_puzzle')) {
+        (save.seenHints ??= []).push('winter_puzzle');
+        showToast('Tap the puzzle star • free retries!');
+      } else if (ev.id >= 106 && ev.id !== 108 && !ev.done && d < 72 && !save.seenHints?.includes('local_site')) {
         (save.seenHints ??= []).push('local_site');
         showToast(eventNames[ev.kind] + ' • tap the star to explore');
       }
@@ -1745,7 +1769,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     const x=ev.x-camX, y=ev.y-camY;
     const bob=Math.round(Math.sin(tSec*3)*1.5);
     drawStar(c,x,y,bob);
-    if (Math.hypot(st.hx-ev.x,st.hy-ev.y)<32) drawText(c,'EXPLORE',x,y+16,'#fff2a0');
+    if (ev.id === 108) drawText(c,'PUZZLE',x,y-36,'#fff2a0');
+    else if (Math.hypot(st.hx-ev.x,st.hy-ev.y)<32) drawText(c,'EXPLORE',x,y+16,'#fff2a0');
   }
   // fog of war
   {

@@ -235,6 +235,13 @@ npm run build        # Production build (dist/)
 
 - **Class specials (PATCH 145)** — data/classSpecials.ts defines six free PvE specials from towerBest >= 10. onBlocksBroken counts only class STRIKE color in battle.skillCtr.special, reset by battle launch. Each 12 triggers, including overflow and ULT board breaks. Uses applyAutoSkillDamage for shields and Last Stand. Effects resolve synchronously, delayed particle bursts check battle counter identity. Side gauge, Cabin > Skills > Special, Tower unlock, manual and Elder qe_special (class_special ×3). No new save fields or PvP bonuses.
 
+- **Winter puzzle courtyards (PATCH 157)** — New Zone 1–5 expeditions set
+  puzzleSites and reserve a third connected lot (event 108). Never infer the
+  flag from the zone on resume. The saved seed drives parcel order, wind,
+  reverse chimes, lift balance and lens alignment in explore/winterSites.ts.
+  The six 112px frames in puzzle_sites.webp follow puzzleKinds then treasure.
+  Retry or leave freely. One Enhance Stone per solved trip, winter_puzzle
+  and local_site credit. Elder's Winter Riddles grants 1 SP once.
 - **Sparkling Wilds foes (PATCH 156)** — data/wildFoes.ts supplies five
   unit-based sprites, pursuit settings and two-step hazard cycles. Fresh
   expeditions in Zones 1–5 draw from three species without extra spawns.

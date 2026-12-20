@@ -6,7 +6,8 @@ import type { RaceId } from '../data/racesAndClasses';
 const LOADING_TIPS: string[] = [
   'Fresh maps in Zones 1 to 5 have sparkling foes. They alternate two board moves. Watch NEXT before you stack.',
   'The Drift Yeti sprints from close range. The Rift Owl spots you from afar. Strike before they reach you!',
-  'Gold stars offer Guardian Trials. Read the pattern, then fight for Elite loot and a Star Fragment or go back for a safe reward.',
+  'Look for PUZZLE in a new Zone 1-5 trip. Solve the clue for an Enhance Stone. Retries are free.',
+  'Some gold stars offer Guardian Trials. Read the pattern, then fight for Elite loot and a Star Fragment or go back for a safe reward.',
   'Watch NEXT. After a row, the General targets the middle and the Snowman King fills low columns.',
   'Shop > SKINS changes the puzzle board. Finish A Cozy Board for Cocoa Pals. Skin bonuses never apply in PvP.',
   'Defeat costs a share of your current XP. Your level, coins, gear and runes are safe.',
