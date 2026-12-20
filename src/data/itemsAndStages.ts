@@ -56,6 +56,7 @@ export type MinionType =
 export type EnemyType = BossType | MinionType;
 
 export interface StageDef {
+  siteScene?: number; // Ambush location, retained by difficulty scaling
   towerFloor?: number;
   id: number;
   zone: number; // region (drives hazard tier, music & story)

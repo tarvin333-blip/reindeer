@@ -24,11 +24,11 @@ export const MONSTER_HAZARDS: Record<string, MonsterHazard> = {
   // Zone 1
   cookie: { regular: 'ice', moves: [{ op: 'drop', kind: 'ice', n: 2, aim: 'tall' }] },
   candyslime: { regular: 'ice', moves: [{ op: 'curse', n: 2 }] },
-  ginger: { regular: 'ice', moves: [{ op: 'rowBottom', kind: 'ice' }] },
+  ginger: { regular: 'ice', moves: [{ op: 'rowBottom', kind: 'ice' }, { op: 'drop', kind: 'ice', n: 2, aim: 'center' }] },
   // Zone 2
   snowimp: { regular: 'bomb', moves: [{ op: 'drop', kind: 'bomb', n: 2, aim: 'random' }] },
   frostwolf: { regular: 'ice', moves: [{ op: 'drop', kind: 'ice', n: 3, aim: 'short' }] },
-  snowman: { regular: 'ice', moves: [{ op: 'rowTop', kind: 'ice', gaps: 1 }] },
+  snowman: { regular: 'ice', moves: [{ op: 'rowTop', kind: 'ice', gaps: 1 }, { op: 'drop', kind: 'ice', n: 3, aim: 'short' }] },
   // Zone 3
   toysoldier: { regular: 'armor', moves: [{ op: 'drop', kind: 'armor', n: 2, aim: 'center' }] },
   ratknight: { regular: 'bomb', moves: [{ op: 'drop', kind: 'bomb', n: 3, aim: 'random' }] },

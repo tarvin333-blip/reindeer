@@ -42,6 +42,8 @@ export interface SaveState {
   seenStoryIds?: string[]; // seen zone/boss story scenes
   clearedCampaign?: boolean; // defeated final Stage 15 boss in Normal
   endingSeen?: boolean;
+  boardSkin?: string;
+  ownedBoards?: string[];
   hardUnlocked?: boolean;
   hardCleared?: Record<number, boolean>;
   runes?: Rune['id'][];
@@ -134,6 +136,7 @@ export function isAdultMode(): boolean {
 export function setAdultMode(enabled: boolean): void {
   try {
     localStorage.setItem(ADULT_MODE_KEY, enabled ? '1' : '0');
+    window.dispatchEvent(new Event('adult-mode-change'));
   } catch {
     // ignore storage errors
   }
@@ -148,6 +151,7 @@ export const DEFAULT_FACILITIES: Record<FacilityId, number> = {
 };
 
 export const DEFAULT_SAVE: SaveState = {
+  boardSkin: 'classic', ownedBoards: [],
   hasSave: false,
   name: 'Noel',
   raceId: 'reindeer_m',

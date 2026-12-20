@@ -156,7 +156,10 @@ export function runSignatureHazard(): boolean {
   const mid = cellCenter(ROWS / 2, COLS / 2 - 0.5);
   SFX.bossHazard();
   if (m.op === 'drop') {
-    for (const c of dropTargets(p)) dropInto(c, m.kind);
+    for (const c of dropTargets(p)) {
+      const row = getDropRow(c);
+      if (dropInto(c, m.kind)) impacts.push({...cellCenter(row,c),kind:m.kind});
+    }
     if (m.kind === 'bomb') emitTutorialEvent('obstacle_bomb');
     else if (m.kind === 'armor') emitTutorialEvent('obstacle_armor');
   } else if (m.op === 'curse') {

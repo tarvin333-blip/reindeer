@@ -61,6 +61,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🧩 Battle board',
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
+      'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free.',
       'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > ATTACK / SWAP > EDIT lets you drag each button and adjust size and opacity.',
       'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
@@ -76,6 +77,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Chain clears in a row to raise COMBO = more damage.',
       'CHAIN: when one drop sets off several clears in a row, each extra clear boosts heal / shield / gold / ULT gauge +30%.',
       'PURE: a group made of ONE unit only (3+ blocks) hits x1.5 and its unit effect is x1.5. Same-colour groups from different units still break, without the bonus.',
+      'Gingerbread General alternates a rising row with two ice drops near the middle. Snowman King alternates a falling row with three ice drops in the lowest columns.',
       'ENEMY BOARD MOVES: each monster has its own HAZARD (ice to your tallest columns, bombs, curses...). Bosses also drop a junk row from the top, push a row up from below, or seal columns for a few turns. The NEXT card and faded tiles / red arrows / bars on the board show the move before it lands.',
       'PRISM: break 3 colours before your strike = combo +0.5, all 4 colours = +1.0. Teams with more colours get more out of it.',
       'Cleric Smite: extra shafts of light appear at skill levels 3 and 5. The beams descend together for one hit. Judgement strikes three times.',

@@ -24,6 +24,8 @@ export function drawChibi(
 ) {
   const now = performance.now(),
     wrap = cv.parentElement?.classList;
+  const breath = kind === 'ginger' ? 780 : kind === 'snowman' ? 1220 :
+    kind === 'nutcracker' ? 680 : kind === 'icequeen' ? 1480 : kind === 'krampus' ? 1140 : 940;
   const pose =
     preview ??
     (wrap?.contains('recoil-heavy') || wrap?.contains('recoil-light')
@@ -36,7 +38,7 @@ export function drawChibi(
             ? 'idle'
             : now % 3300 < 105
               ? 'blink'
-              : now % 940 < 470
+              : now % breath < breath / 2
                 ? 'idle'
                 : 'bob');
   const key = [kind, damage, frozen, pose].join('/');
@@ -116,12 +118,18 @@ export function drawChibi(
     snow = kind === 'snowman',
     demon = kind === 'krampus',
     toy = kind === 'nutcracker';
-  const lift = pose === 'bob' || hit ? 1 : 0;
-  const dx = hurt ? 2 : hit ? -2 : wind ? 1 : 0;
+  // Pixel offsets keep the face and costume rigid. The queen levitates, the
+  // snowman sinks before throwing and the marshal steps into his thrust.
+  const bob = pose === 'bob';
+  const lift = hurt ? (snow ? 2 : -1) : wind ? (snow || demon ? 2 : -1)
+    : hit ? (snow || queen ? -2 : demon ? 2 : toy ? 0 : 1)
+    : bob ? (queen ? -2 : toy ? 0 : 1) : 0;
+  const dx = hurt ? (demon ? 1 : 2) : hit ? (toy ? -4 : queen ? 0 : -2)
+    : wind ? (toy ? 2 : 1) : bob && toy ? 1 : 0;
   rect(8, 34, 24, 1, '#35465c55');
   stamp(
-    hit ? 9 : 12,
-    30,
+    hit && !queen ? (toy ? 8 : 9) : 12,
+    queen ? 30 + lift : 30,
     '.xxxxx....xxxxx/.xhhgx....xghhx/xxdddx....xdddxx/xggggx....xggggx/xxxxxx....xxxxxx',
   );
   c.save();
@@ -230,8 +238,8 @@ export function drawChibi(
       21,
       'xxxxxxxxxxxxxxxxxxx/xpprrrpprrrpprrrppx/.xrrrdrrrdrrrdrrrdxx/..xxxxxxxxxxxxxxrrrpx/................xrrrx/................xpppx',
     );
-  const x = wind ? 6 : hit ? 4 : hurt ? 6 : 4,
-    y = wind ? 3 : hit ? 16 : hurt ? 18 : 11;
+  const x = wind ? (demon ? 9 : 6) : hit ? (snow ? 2 : 4) : hurt ? 6 : 4,
+    y = wind ? (queen ? 1 : 3) : hit ? (snow ? 6 : demon ? 19 : 16) : hurt ? 18 : bob && toy ? 9 : 11;
   if (hit && (toy || queen)) {
     stamp(
       0,
@@ -257,6 +265,15 @@ export function drawChibi(
     );
   }
   c.restore();
+  if (!frozen && (hit || wind || hurt)) {
+    const spark = hurt ? 28 : wind ? 8 : 3;
+    const sy = hurt ? 10 : wind ? 5 : 23;
+    if (snow) stamp(spark-2,sy-3,'..i../i.w.i/.www./i.w.i/..i..');
+    else if (queen) stamp(spark-2,sy-4,'..w/..i/.iwi/ivwvi/.ivi/..i/..v');
+    else if (demon) stamp(spark-1,sy-4,'..p/...a./.pap./.aga.p/pagaga/paawap');
+    else if (toy) stamp(spark-2,sy-2,'..g/..w/gwwwg/..w/..g');
+    else stamp(spark-2,sy-2,'aa...g/gg..../...ww./a..ww./.g...a');
+  }
   if (frozen) {
     c.globalCompositeOperation = 'source-atop';
     rect(0, 0, 36, 36, '#499df69c');

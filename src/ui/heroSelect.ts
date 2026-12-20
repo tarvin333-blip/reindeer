@@ -1,3 +1,4 @@
+import { homeBackground } from '../graphics/arenaArt';
 /**
  * HERO SELECT (PATCH 95): the roster of up to 4 heroes, shown before playing. Tap a hero = play it,
  * empty slot = create a new hero there, 🗑 = delete (asks once more on the card). Roster data: state/roster.ts.
@@ -38,7 +39,7 @@ export function renderHeroSelect(): void {
       continue;
     }
     cards.push(`<div class="hs-card ${i === r.active && save.hasSave ? 'hs-last' : ''}" onclick="heroSelectAct('play',${i})">
-      <div class="hs-art"><img src="${base}assets/portraits/${esc(h.classId)}.png" alt="" draggable="false"></div>
+      <div class="hs-art" style="background:${homeBackground(h.classId)}"><img src="${base}assets/portraits/${esc(h.classId)}.png" alt="" draggable="false"></div>
       <div class="hs-name">${esc(h.name || 'Hero')}</div>
       <div class="hs-sub">LV.${h.level} ${esc(cls?.en || h.classId)}</div>
       ${i === r.active && save.hasSave ? '<div class="hs-tag">LAST PLAYED</div>' : ''}

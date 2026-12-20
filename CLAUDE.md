@@ -235,6 +235,14 @@ npm run build        # Production build (dist/)
 
 - **Class specials (PATCH 145)** — data/classSpecials.ts defines six free PvE specials from towerBest >= 10. onBlocksBroken counts only class STRIKE color in battle.skillCtr.special, reset by battle launch. Each 12 triggers, including overflow and ULT board breaks. Uses applyAutoSkillDamage for shields and Last Stand. Effects resolve synchronously, delayed particle bursts check battle counter identity. Side gauge, Cabin > Skills > Special, Tower unlock, manual and Elder qe_special (class_special ×3). No new save fields or PvP bonuses.
 
+- **Illustrated arenas and board skins (PATCH 153)** — graphics/arenaArt.ts
+  loads WebP strips on demand for class homes, ten regions, five story bosses
+  and site ambushes. StageDef.siteScene preserves encounter context. Particles
+  run at 16 fps with reduced-motion support. chibiBoss and bossFx vary poses
+  and board trails. General alternates rise/center, Snowman top/low.
+  Shop > SKINS uses optional boardSkin/ownedBoards, qs_board and hardUnlocked.
+  Velvet Eve checks isAdultMode, Classic is the fallback. Only battle startup
+  grants equipped Wyrm +1 ATK or Starward +1 DEF outside PvP.
 - **Wilds swings and round controls (PATCH 152)** — exploreScene locks a target
   or an empty aim point on input. Misses follow the last eight-way facing,
   play release FX without impact, and leave pursuit running. Only hits count

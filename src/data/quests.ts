@@ -14,7 +14,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -25,6 +25,7 @@ export const PERK_TEXT: Record<QuestPerk, { name: string; desc: string }> = {
 };
 
 export interface QuestReward {
+  board?: string;
   coins?: number;
   gems?: number;
   sp?: number; // bonus skill points
@@ -121,6 +122,9 @@ export const QUESTS: QuestDef[] = [
     goal: 'Own a +8 item', reward: { item: 'outfit_smithapron' }, go: { fac: 'forge', sub: 'enhance' } },
 
   // ── Shopkeeper: items & bag ──
+  { id: 'qs_board', chain:'boards', npc:'shop', title:'A Cozy Board', target:1, key:'skin_preview',
+    teach:'Open Shop > SKINS and tap a design to preview it. Come back to unlock Cocoa Pals for free. Choose EQUIP to wear it.',
+    goal:'Preview a board skin', reward:{coins:30,board:'Cocoa Pals'}, go:{fac:'shop',sub:'skins'} },
   { id: 'qs_buy', npc: 'shop', title: 'Pack Your Bag', target: 1, key: 'buy',
     teach: 'Buffs and food from the <b>Item Shop</b> go into your <b>🎒 Bag</b>. Nothing is used automatically.',
     goal: 'Buy 1 item', reward: { coins: 50 }, go: { fac: 'shop' } },
@@ -221,6 +225,7 @@ export const QUEST_MAP: Record<string, QuestDef> = Object.fromEntries(QUESTS.map
 
 export function rewardText(r: QuestReward, itemName?: (id: string) => string, lootName?: (id: string) => string): string[] {
   const out: string[] = [];
+  if (r.board) out.push(r.board + ' board skin');
   if (r.sp) out.push(`🌟 +${r.sp} Skill Point`);
   if (r.cores) out.push(`💠 +${r.cores} Boss Core`);
   if (r.item) out.push(`🎁 ${itemName ? itemName(r.item) : r.item} (quest only)`);

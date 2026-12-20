@@ -248,6 +248,7 @@ export function renderClassSelect(): void {
   // Update Showcase Theme Aura
   const stageEl = document.getElementById('csShowcaseStage');
   if (stageEl) {
+    stageEl.dataset.hero = isClassUnlocked(cur.id) ? cur.id : 'striker';
     stageEl.className = `cs-showcase-stage theme-${cur.id}`;
   }
 

@@ -200,9 +200,33 @@ export function boardCast(stage: StageDef, targets: BoardImpact[]) {
       const light = kind === 'curse' ? '#d870ff' : kind === 'bomb' ? '#ff6642' : pal[1];
       if (t < 0.57) {
         for (let j = 0; j < 11; j++) {
-          const u = Math.max(0, t / 0.57 - j * 0.013);
-          const cx = from.x - 34 + (x - from.x + 34) * u,
-            cy = from.y + (y - from.y) * u - 42 * Math.sin(Math.PI * u);
+          const phase = Math.max(0, t / 0.57 - j * 0.013);
+          const u = phase*phase*(3-2*phase);
+          const arc = Math.sin(Math.PI*u);
+          let cx = from.x - 34 + (x - from.x + 34) * u;
+          let cy = from.y + (y - from.y) * u;
+          switch (stage.type) {
+            case 'ginger': // tumbling crumbs
+              cy -= 80*arc;
+              if (j%3===0) dot(cx+arc*6,cy-arc*7,2,'#ffe2a8');
+              break;
+            case 'snowman': // snow spiral
+              cx += 23*arc*Math.sin(phase*13);
+              cy += 9*arc*Math.cos(phase*13);
+              break;
+            case 'nutcracker': // right-angle musket volley
+              cx = x + (from.x-34-x)*Math.max(0,1-u*3);
+              cy = from.y + (y-from.y)*Math.max(0,(u*3-1)/2);
+              break;
+            case 'icequeen': // converging ice lances
+              dot(cx-arc*16,cy,1,pal[1]);dot(cx+arc*16,cy,1,pal[1]);
+              break;
+            case 'krampus': // barbed chain
+              cx += arc*Math.sin(phase*24)*11;
+              if (j%2===0) { dot(cx-4,cy,2,pal[0]);dot(cx+4,cy,2,pal[1]); }
+              break;
+            default: cy -= 42*arc;
+          }
           dot(cx, cy, j < 3 ? 3 : 1, j === 0 ? pal[2] : j < 6 ? light : pal[0]);
         }
       } else {

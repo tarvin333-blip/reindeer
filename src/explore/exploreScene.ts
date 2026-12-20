@@ -64,6 +64,7 @@ interface Monster {
   boss?: boolean;
   armed?: boolean;
   /** landmark id this monster guards (ruins) */
+  siteScene?: number;
   guardOf?: number;
   /** extra reward when beaten (deep pit, ambushes) */
   onWin?: () => void;
@@ -752,6 +753,7 @@ function engage(m: Monster, firstStrike = false): void {
   ex.path = [];
   SFX.click();
   const stage = makeEncounterStage(ex.zone, m.elite, m.type);
+  stage.siteScene = m.guardOf != null ? 11 : m.siteScene;
   startEncounterBattle(stage, m.elite, onEncounterReturn(m), ex.difficulty, firstStrike);
 }
 
@@ -966,6 +968,7 @@ function runEvent(ev: EventPoi): void {
           else {
             showToast('An ambush!');
             const m = newMonster(ex!, (ZONE_MONSTERS[z] || ZONE_MONSTERS[1])[0], ev.x, ev.y + 12, false);
+            m.siteScene = 11;
             ex!.monsters.push(m);
             engage(m);
           }
@@ -1003,6 +1006,7 @@ function runLandmark(lm: Landmark): void {
     let first: Monster | null = null;
     for (let i = 0; i < n; i++) {
       const m = newMonster(st, types[Math.floor(Math.random() * types.length)], lm.x + (i - (n - 1) / 2) * 18, lm.y + 14, elite && i === 0);
+      m.siteScene = lm.kind === 'hut' ? 10 : lm.kind === 'tree' ? 18 : 17;
       st.monsters.push(m);
       if (!first) first = m;
     }

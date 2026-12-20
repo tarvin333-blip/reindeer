@@ -1,3 +1,4 @@
+import { visibleBoards, equippedBoard, ownsBoard, swatch } from '../graphics/boardSkins';
 import { ZONE_COUNT } from '../data/realms';
 import { SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { equippedRunes, RUNES, runeSlots, slotFloors, type Rune } from '../data/runes';
@@ -277,7 +278,7 @@ export function openFacilityTab(id: FacilityId, sub: string): void {
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
   } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills' | 'runes';
   else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'quests' | 'bond';
-  else if (id === 'shop' && (sub === 'buy' || sub === 'sell')) setShopTabSilent(sub);
+  else if (id === 'shop' && (sub === 'buy' || sub === 'sell' || sub === 'skins')) setShopTabSilent(sub);
   openFacilityDrawer(id);
 }
 
@@ -1502,12 +1503,13 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   }
 }
 
-let shopTab: 'buy' | 'sell' = 'buy';
-function setShopTabSilent(t: 'buy' | 'sell'): void {
+type ShopTab = 'buy' | 'sell' | 'skins';
+let shopTab: ShopTab = 'buy';
+function setShopTabSilent(t: ShopTab): void {
   shopTab = t;
 }
 
-export function setShopTab(t: 'buy' | 'sell'): void {
+export function setShopTab(t: ShopTab): void {
   SFX.click();
   shopTab = t;
   renderLobby();
@@ -1540,10 +1542,40 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   const tabs = `<div class="fit-tabs">
       <button class="inv-filter-btn ${shopTab === 'buy' ? 'active' : ''}" onclick="setShopTab('buy')">BUY</button>
       <button class="inv-filter-btn ${shopTab === 'sell' ? 'active' : ''}" onclick="setShopTab('sell')">SELL${lootEntries.length ? ` (${lootEntries.length})` : ''}</button>
-      <span class="fit-tabs-note">${shopTab === 'buy' ? (discPct > 0 ? `🏷️ -${discPct}%` : '') : shopLv > 0 ? `+${Math.round((lootMult - 1) * 100)}% price` : ''}</span>
+      <button class="inv-filter-btn ${shopTab === 'skins' ? 'active' : ''}" onclick="setShopTab('skins')">SKINS</button>
+      <span class="fit-tabs-note">${shopTab === 'skins' ? '' : shopTab === 'buy' ? (discPct > 0 ? `🏷️ -${discPct}%` : '') : shopLv > 0 ? `+${Math.round((lootMult - 1) * 100)}% price` : ''}</span>
     </div>`;
 
   let grid = '', info = '';
+  if (shopTab === 'skins') {
+    const list = visibleBoards();
+    const item = list.find(b=>b.id===gridSel.skin) || equippedBoard();
+    const owned = ownsBoard(item), worn = equippedBoard().id === item.id;
+    const label = worn ? 'EQUIPPED' : owned ? 'EQUIP' : item.price ? 'BUY & EQUIP' : 'LOCKED';
+    container.innerHTML = tabs + `<div class="fit-scroll"><div class="icon-grid">
+      ${list.map(b=>`<button class="icon-tile ${b===item?'sel':''}" data-board="${b.id}" aria-label="${b.name}" style="background:${swatch(b)}">${ownsBoard(b)?'':'<span class="slot-lock">🔒</span>'}</button>`).join('')}
+      </div><div class="board-preview" style="background:${swatch(item,true)}"></div></div>
+      <div class="px-inset info-panel"><div class="info-head"><b>${item.name}</b></div>
+      <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}</div>
+      <div class="info-actions">${!owned && item.price ? item.price+'G' : ''}
+      <button class="px-btn btn-gold" data-equip ${worn || (!owned && (!item.price || save.coins<item.price))?'disabled':''}>${label}</button></div></div>`;
+    container.querySelectorAll<HTMLButtonElement>('[data-board]').forEach(b=>b.onclick=()=>{
+      gridSel.skin=b.dataset.board!;
+      if (save.quests?.qs_board?.s === 'active') { bumpQuest('skin_preview'); persistSave(); }
+      renderLobby();
+    });
+    container.querySelector<HTMLButtonElement>('[data-equip]')!.onclick=()=>{
+      if (!visibleBoards().includes(item)) return;
+      if (!ownsBoard(item)) {
+        if (!item.price || save.coins < item.price) return;
+        save.coins -= item.price;
+        save.ownedBoards = [...(Array.isArray(save.ownedBoards)?save.ownedBoards:[]),item.id];
+      }
+      save.boardSkin=item.id;
+      persistSave(); SFX.click(); renderLobby();
+    };
+    return;
+  }
   if (shopTab === 'buy') {
     const item = pickSel('shop', SHOP_CONSUMABLES);
     grid = iconGridHtml('shop', SHOP_CONSUMABLES.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: iconOf(i.type), badge: bagCount(i.id) ? `x${bagCount(i.id)}` : undefined })), item.id);

@@ -1,3 +1,4 @@
+import { paintBoard } from '../graphics/boardSkins';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
 import { bumpQuest, hasPerk } from '../state/questState';
 import { hasSetP2 } from './gearSetFx';
@@ -1730,11 +1731,14 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   const gx = phys.gridX;
   const gy = phys.gridY;
 
+  const themed = paintBoard(ctx,phys.cw,phys.ch,gx);
   // 1) Crisp subtle pixel checkerboard grid background
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const isHoverCol = battle.phase === 'PUZZLE' && c === phys.hoverCol;
-      ctx.fillStyle = isHoverCol
+      ctx.fillStyle = themed
+        ? isHoverCol ? '#434265c9' : (r+c)%2 ? '#14172bcf' : '#292941cf'
+        : isHoverCol
         ? (r + c) % 2 === 0
           ? '#a9bfcf'
           : '#a1b7c7'
@@ -1746,7 +1750,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   }
 
   // Danger overflow line at top of row 0
-  ctx.strokeStyle = 'rgba(207, 114, 120, 0.75)';
+  ctx.strokeStyle = themed ? '#ff9c97' : 'rgba(207, 114, 120, 0.75)';
   ctx.lineWidth = 2;
   ctx.setLineDash([5, 5]);
   ctx.beginPath();

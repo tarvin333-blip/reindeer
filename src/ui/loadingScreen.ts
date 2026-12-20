@@ -4,6 +4,8 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'Watch NEXT. After a row, the General targets the middle and the Snowman King fills low columns.',
+  'Shop > SKINS changes the puzzle board. Finish A Cozy Board for Cocoa Pals. Skin bonuses never apply in PvP.',
   'Defeat costs a share of your current XP. Your level, coins, gear and runes are safe.',
   'Clear Tower floors 1, 8 and 20 for rune slots. Equip free PvE bonuses in Cabin > RUNES.',
   'Smite gains extra beams at skill levels 3 and 5. Watch the halo for the incoming strike. Judgement lands three separate hits.',

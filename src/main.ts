@@ -1,3 +1,4 @@
+import { drawArena } from './graphics/arenaArt';
 import { initDesktopScale } from './ui/desktopScale';
 import { initAccount } from './online/account';
 import { classSelectBackToHeroes, heroSelectAct, heroSelectBack, openHeroSelect, renderHeroSelect } from './ui/heroSelect';
@@ -28,7 +29,7 @@ import {
 import { onBlocksBroken, useClassSkill } from './battle/combat';
 import { battle, dropPieceInColumn, getActiveStageObj, phys } from './battle/physics';
 import { drawHero24 } from './graphics/heroRenderer';
-import { drawLodgeHeader, drawStageBg, renderCinematicTitle } from './graphics/panoramaIntro';
+import { renderCinematicTitle } from './graphics/panoramaIntro';
 import { updateAndDrawSplatter } from './graphics/splatterFx';
 import { loadSave, save, uiFlags } from './state/saveStore';
 import {
@@ -302,7 +303,7 @@ function loop(ts: number): void {
     renderCinematicTitle(dt, tSec, completeIntro);
   }
   if (document.getElementById('classSelectScreen')?.classList.contains('active')) {
-    drawLodgeHeader(tSec);
+    drawArena(tSec, document.getElementById('csShowcaseStage')?.dataset.hero || 'striker');
   }
   if (document.getElementById('lobbyScreen')?.classList.contains('active')) {
     tickAndRenderCamp(dt, tSec);
@@ -320,6 +321,7 @@ function loop(ts: number): void {
     tickAndRenderWorldMap(dt, tSec);
   }
 
+  if (document.getElementById('battleScreen')?.classList.contains('active')) drawArena(tSec);
   tickBattle(dt);
   updateAndDrawSplatter(dt);
   requestAnimationFrame(loop);
@@ -327,10 +329,13 @@ function loop(ts: number): void {
 
 function bootstrap(): void {
   loadSave();
-  drawStageBg();
+
   initPixelIcons();
   initDesktopScale();
   initQuestLog();
+  window.addEventListener('adult-mode-change', () => {
+    if (uiFlags.activeDrawer === 'shop' && document.getElementById('lobbyScreen')?.classList.contains('active')) renderLobby();
+  });
   initAccountUi();
   initAccount();
   showPatchLabel();
