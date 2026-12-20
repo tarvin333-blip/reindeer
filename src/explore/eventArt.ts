@@ -29,6 +29,7 @@ export const eventNames: Record<string, string> = {
   crown: 'Royal Reliquary',
   organ: 'Frost Organ',
   parcels: 'Ribbon Workshop', windmill: 'Rescue Mill', chimes: 'Echo Grotto',
+  rescue: 'Fox Rescue',
   gondola: 'Rift Cableway', observatory: 'Royal Observatory',
 };
 const rows = Object.keys(eventNames);

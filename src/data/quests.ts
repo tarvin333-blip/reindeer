@@ -14,7 +14,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -171,6 +171,9 @@ export const QUESTS: QuestDef[] = [
   { chain: 'local_sites', id: 'qw_local', npc: 'elder', title: 'A Local Secret', target: 1, key: 'local_site',
     teach: 'Tap the star at the entrance of a local site. Solve a puzzle, choose a reward or use MARK THE PASS to find the hidden approach to the boss.',
     goal: 'Complete a gold-star event', reward: { gems: 1, coins: 60 }, go: 'wilds' },
+  { chain:'rescue', id:'qw_rescue', npc:'elder', title:'Paws in the Snow', target:1, key:'fox_rescue',
+    teach:'Find RESCUE in a fresh Zone 1–5 trip. Guide the fox across snow to the key, then its cabin. You can backtrack freely.',
+    goal:'Bring a lost fox home', reward:{gems:1,coins:50}, go:'wilds' },
   { chain: 'puzzles', id: 'qw_puzzle', npc: 'elder', title: 'Winter Riddles', target: 1, key: 'winter_puzzle',
     teach: 'Start a fresh trip in Zones 1-5. Find the courtyard marked PUZZLE and tap its gold star. Retries are free!',
     goal: 'Solve a winter puzzle', reward: { sp: 1 }, go: 'wilds' },

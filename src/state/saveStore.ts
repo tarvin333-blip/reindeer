@@ -87,6 +87,7 @@ export interface ExpeditionSave {
   fog?: string; // explored-tile bitmap (hex)
   defeated?: number[]; // defeated seeded Wilds monsters; runtime spawns remain renewable
   passMarked?: boolean;
+  rescueSite?: boolean; // Fourth courtyard only on fresh PATCH 160 trips
   puzzleSites?: boolean; // Missing on maps with the original two courtyards
   wildPack?: boolean; // PATCH 156: absent keeps the original pair of enemies
   siteLots?: boolean; // PATCH 131 full-size local attractions
