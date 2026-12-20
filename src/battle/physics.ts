@@ -1,4 +1,4 @@
-import { paintBoard } from '../graphics/boardSkins';
+import { paintBoard, paintBoardEdges } from '../graphics/boardSkins';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
 import { bumpQuest, hasPerk } from '../state/questState';
 import { hasSetP2 } from './gearSetFx';
@@ -1731,7 +1731,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   const gx = phys.gridX;
   const gy = phys.gridY;
 
-  const themed = paintBoard(ctx,phys.cw,phys.ch,gx);
+  const themed = paintBoard(ctx,phys.cw,phys.ch,gx,cs,gx+COLS*cs);
   // 1) Crisp subtle pixel checkerboard grid background
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -1891,6 +1891,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     }
   }
 
+  if (themed) paintBoardEdges(ctx,gx,gx+COLS*cs,tSec);
   for (const fn of boardOverlays) fn(ctx);
 
   // 5) Impact flash (radial white burst at the blast point), shockwaves, particles, floating texts

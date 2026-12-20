@@ -30,71 +30,120 @@ export function swatch(b: Board, full = false) {
 let active = boards[0];
 export function prepareBoard() {
   active = equippedBoard();
+  document.getElementById('iceArena')?.classList.toggle('themed-board', !!active.file);
   if (active.file) sharedImage(root+active.file+'.webp');
   return active.id;
 }
-// Keep both edge illustrations at their original aspect, expanding only the quiet middle.
+
+// The print stays behind the grid. Two small strips of the same print sit in
+// front of the pieces, feathered inward and always below hazard telegraphs.
+const themes: Record<string, [string,string,string]> = {
+  cocoa: ['#241329','#742953','#ffe4bb'],
+  wyrm: ['#160f22','#782531','#ff9941'],
+  astral: ['#090d29','#233e84','#a4eaff'],
+  velvet: ['#1d0a1a','#622038','#ffce87']
+};
 let cache: HTMLCanvasElement | undefined;
 let cachedKey = '';
-export function paintBoard(ctx: CanvasRenderingContext2D,w:number,h:number,gutter:number) {
+let front: HTMLCanvasElement;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter:number,cell:number,right:number) {
   if (!active.file) return false;
   const img = sharedImage(root+active.file+'.webp');
   if (!img.naturalWidth) return false;
-  const key = [active.id,w,h,gutter].join('/');
+  const key = [active.id,w,h,gutter,cell,right].join('/');
   if (!cache || key !== cachedKey) {
     cache = document.createElement('canvas');
     cache.width = w;
     cache.height = h;
-    renderPrint(cache.getContext('2d')!, img, w, h, gutter);
+    front = document.createElement('canvas');
+    front.width = Math.min(8,Math.floor(cell/6),Math.floor(gutter/3))*2;
+    front.height = h;
+    renderPrint(cache.getContext('2d')!,img,w,h,gutter,cell,right);
     cachedKey = key;
   }
   ctx.drawImage(cache,0,0);
   return true;
 }
-function renderPrint(c:CanvasRenderingContext2D,img:HTMLImageElement,w:number,h:number,gutter:number) {
+
+function renderPrint(c:CanvasRenderingContext2D,img:HTMLImageElement,w:number,h:number,gutter:number,cell:number,right:number) {
+  const [sky,glow,light] = themes[active.id];
   const x = active.id==='wyrm'?630:3;
-  const side = Math.min(Math.min(Math.round(w*.42),Math.max(82,Math.round(gutter*1.36))),Math.round(h*.66));
-  const height = Math.round(side*308/200), top = Math.round((h-height)/2);
-  c.fillStyle='#1e132c'; c.fillRect(0,0,w,h);
-  // Decorate the margins without stretching portraits or spilling into the grid.
-  const accent = active.id==='wyrm' ? '#ff8951' : active.id==='astral' ? '#91dfff' : active.id==='cocoa' ? '#ffaad2' : '#ffc678';
-  for (const cx of [gutter/2,w-gutter/2]) {
-    const light=c.createRadialGradient(cx,h/2,0,cx,h/2,h*.62);
-    light.addColorStop(0,accent+'44');light.addColorStop(1,accent+'00');
-    c.fillStyle=light;c.fillRect(cx-gutter/2,0,gutter,h);
-    c.fillStyle=accent;
-    for(let j=0;j<22;j++) {
-      const px=Math.floor(cx+((j*37)%79/79-.5)*gutter), py=Math.round((j*67)%h);
-      c.globalAlpha=.3+(j%4)*.12;
-      c.fillRect(px,py,2,2);
-      if(j%4===0){ c.fillRect(px-2,py,6,1);c.fillRect(px,py-2,1,6); }
-    }
-    c.globalAlpha=1;
+  // Crop only the outer scenery as the margins narrow. Keep faces and props
+  // aligned with the edge of the playfield and avoid scaling the axes separately.
+  const scale = Math.min(h/307,Math.max(.56,gutter/102));
+  const height = Math.round(307*scale);
+  const top = h-height;
+  const face = active.id==='astral' ? 174 : active.id==='cocoa' ? 98 : 138;
+  const offset = Math.min(0,Math.round(gutter*.71+(active.id==='wyrm'?3:0)-face*scale));
+  const side = Math.min(Math.round(286*scale),Math.floor(w/2)-offset);
+  const sw = side/scale;
+  c.drawImage(img,x,3,sw,307,offset,top,side,height);
+  c.drawImage(img,x+621-sw,3,sw,307,w-offset-side,top,side,height);
+  const inner=offset+side;
+  if (2*inner<w) c.drawImage(img,x+sw,3,621-2*sw,307,inner,top,w-2*inner,height);
+  // Fade the top of the art into uninterrupted sky, retaining the bottom edge.
+  c.globalCompositeOperation='destination-in';
+  const fade=c.createLinearGradient(0,top,0,top+height*.14);
+  fade.addColorStop(0,'transparent'); fade.addColorStop(1,'black');
+  c.fillStyle=fade; c.fillRect(0,0,w,h);
+  if(front.width){
+    const f=front.getContext('2d')!;
+    const depth=front.width/2;
+    f.drawImage(c.canvas,gutter,0,depth,h,0,0,depth,h);
+    f.drawImage(c.canvas,right-depth,0,depth,h,depth,0,depth,h);
+    f.globalCompositeOperation='destination-in';
+    const feather=f.createLinearGradient(0,0,depth*2,0);
+    feather.addColorStop(0,'#000'); feather.addColorStop(.5,'transparent'); feather.addColorStop(1,'#000');
+    f.fillStyle=feather;f.fillRect(0,0,depth*2,h);
+    f.clearRect(0,0,depth*2,cell*2.5);
   }
-  c.drawImage(img,x,3,200,307,0,top,side,height);
-  c.drawImage(img,x+200,3,221,307,side,top,w-2*side,height);
-  c.drawImage(img,x+421,3,200,307,w-side,top,side,height);
-  // Blend to the surrounding matte on tall screens instead of cutting off the print.
-  const edge = c.createLinearGradient(0,top,0,top+height);
-  edge.addColorStop(0,'#1e132c');edge.addColorStop(.15,'#1e132c00');
-  edge.addColorStop(.85,'#1e132c00');edge.addColorStop(1,'#1e132c');
-  c.fillStyle=edge;c.fillRect(0,top,w,height);
-  // Fine metal trim marks the top and bottom of each illustrated side panel.
-  for (const left of [0,w-gutter]) {
-    const cx=left+Math.floor(gutter/2);
-    for(const sign of [-1,1]){
-      const y=sign===-1?top:top+height;
-      c.fillStyle=accent;
-      c.fillRect(left,y,gutter,1);
-      for(let i=0;i<6;i++) {
-        c.fillRect(cx-5+i,y+sign*i,11-i*2,1);
-        c.fillRect(left+i,y-sign*i,1,1);
-        c.fillRect(left+gutter-1-i,y-sign*i,1,1);
+  c.globalCompositeOperation='destination-over';
+  const skyFill = c.createLinearGradient(0,0,0,h);
+  skyFill.addColorStop(0,sky); skyFill.addColorStop(.68,glow); skyFill.addColorStop(1,sky);
+  c.fillStyle = skyFill;
+  c.fillRect(0,0,w,h);
+  c.globalCompositeOperation='source-over';
+  c.fillStyle=light;
+  for(let j=0;j<70;j++){
+    const px=(j*137+5)%w, py=Math.floor(((j*83)%173)/173*(top+height*.23));
+    c.globalAlpha=.3+(j%5)*.12;
+    c.fillRect(px,py,2,active.id==='wyrm'?3:2);
+    if(j%4===0 && active.id!=='wyrm'){
+      c.fillRect(px-2,py,6,1);c.fillRect(px,py-2,1,6);
+    }
+  }
+  c.globalAlpha=1;
+}
+
+export function paintBoardEdges(c:CanvasRenderingContext2D,left:number,right:number,t:number) {
+  if (!cache) return;
+  const depth = front.width/2;
+  if(depth){
+    c.drawImage(front,0,0,depth,front.height,left,0,depth,front.height);
+    c.drawImage(front,depth,0,depth,front.height,right-depth,0,depth,front.height);
+  }
+  if (reduced.matches) return;
+  const {width:w,height:h}=cache;
+  const [,,light]=themes[active.id];
+  const ember=active.id==='wyrm';
+  c.save();
+  for(const dir of [1,-1]){
+    const edge=dir===1?left:right;
+    const margin = dir===1 ? left : w-right;
+    c.fillStyle=light;
+    for(let i=0;i<18;i++){
+      const f=(i*.618+t*(ember ? .12 : .046)*(1+i%3*.26))%1;
+      const x=Math.round(edge-dir*margin*(.5+.38*Math.sin(i*7+t*.8)));
+      const y=Math.round(h*(.88-f*.82));
+      if(ember && i%3===0){
+        c.globalAlpha=Math.sin(f*Math.PI)*.32;
+        c.fillRect(x+1,y+3,1,5);
       }
-      c.fillStyle='#fff3cd';
-      c.fillRect(cx-1,y+sign*10,3,3);
-      c.fillRect(cx,y+sign*16,1,7);
+      c.globalAlpha=Math.sin(f*Math.PI)*.92;
+      c.fillRect(x,y,2,ember?4:2);
     }
   }
-  c.fillStyle='#130e241a';c.fillRect(0,0,w,h);
+  c.restore();
 }

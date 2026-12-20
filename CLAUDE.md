@@ -235,6 +235,10 @@ npm run build        # Production build (dist/)
 
 - **Class specials (PATCH 145)** — data/classSpecials.ts defines six free PvE specials from towerBest >= 10. onBlocksBroken counts only class STRIKE color in battle.skillCtr.special, reset by battle launch. Each 12 triggers, including overflow and ULT board breaks. Uses applyAutoSkillDamage for shields and Last Stand. Effects resolve synchronously, delayed particle bursts check battle counter identity. Side gauge, Cabin > Skills > Special, Tower unlock, manual and Elder qe_special (class_special ×3). No new save fields or PvP bonuses.
 
+- **Frameless board skins (PATCH 155)** — boardSkins.ts anchors both sides
+  independently at the bottom. Cached edge strips overlap at most 1/6 cell
+  (8 px cap) after tiles and before hazard overlays. Reduced motion stops
+  drifting lights. Classic Ice retains its original frame and checkerboard.
 - **Site guardians (PATCH 154)** — siteTrials.ts assigns 15 existing gold-star
   POIs to five optional elite variants with two alternating hazards. Preview
   is free. At victory record the used site alongside its loot before leaving

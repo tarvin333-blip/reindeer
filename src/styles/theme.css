@@ -4167,4 +4167,5 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   margin: 3px;
 }
 .control-pad .swap-fab { cursor: grab; pointer-events: none; }
-.board-preview { width: min(100%, 304px); aspect-ratio: 2; margin: 6px auto; border: 2px solid var(--ink); }
+.board-preview { width: min(100%, 304px); aspect-ratio: 2; margin: 6px auto; }
+.ice-arena.themed-board { border: 0; box-shadow: none; }
