@@ -1,3 +1,4 @@
+import { wildFoe } from '../data/wildFoes';
 import { REALMS } from '../data/realms';
 import type { StageDef, BossIntentType } from '../data/itemsAndStages';
 import { isChibi } from './chibiBoss';
@@ -182,14 +183,15 @@ export function bossCast(stage: StageDef, move: BossIntentType) {
 }
 
 export function boardCast(stage: StageDef, targets: BoardImpact[]) {
-  if (!targets.length || (!stage.trial && !isChibi(stage))) return;
+  const color = stage.trial?.color ?? wildFoe(stage.type)?.tint;
+  if (!targets.length || (!color && !isChibi(stage))) return;
   const board = document.getElementById('gameCanvas') as HTMLCanvasElement | null;
   const boss = document.getElementById('bBossCanvas'),
     game = document.getElementById('battleScreen');
   if (!board || !boss || !game) return;
   const box = board.getBoundingClientRect(),
     from = center(boss),
-    pal = stage.trial ? [stage.trial.color,stage.trial.color,'#fff8cd'] : palettes[stage.type];
+    pal = color ? [color,color,'#fff8cd'] : palettes[stage.type];
   const points = targets.map(({ x, y, kind }) => ({
     x: box.left + (x * box.width) / board.width,
     y: box.top + (y * box.height) / board.height,

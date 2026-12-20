@@ -1,13 +1,15 @@
+import { getUnitSprite16 } from './unitSpriteCatalog';
+import { wildFoe, wildKinds } from '../data/wildFoes';
 import type { MinionType } from '../data/itemsAndStages';
 import { px } from './pixelPrimitives';
 
 /**
- * 24×24 Cozy Pastel pixel sprites for the 10 regular (non-boss) enemies.
+ * 24×24 Cozy Pastel pixel sprites for regular (non-boss) enemies.
  * All face LEFT toward the hero. abStage 0..3 = progressive damage (cracks / lost gear).
  * Strict palette rule: no pure #FFFFFF / #000000.
  */
 /** Sprites drawn facing right that need mirroring so they face the hero (left). */
-const MIRROR: ReadonlySet<string> = new Set(['candyslime']);
+const MIRROR: ReadonlySet<string> = new Set(['candyslime','forkimp']);
 
 /** Cached per type + damage stage. Mirroring uses drawImage, never getImageData: a GPU read-back
  *  froze phone frames on every HUD update in Wilds battles (PATCH 66 lag fix). */
@@ -36,6 +38,17 @@ export function drawMinion24(c: CanvasRenderingContext2D, type: MinionType, abSt
 
 function drawMinionRaw(c: CanvasRenderingContext2D, type: MinionType, abStage = 0): void {
   const eye = '#43394f';
+  const foe = wildFoe(type);
+  if (foe) {
+    c.imageSmoothingEnabled=false;
+    c.drawImage(getUnitSprite16(foe.sprite),0,0,24,24);
+    // A hostile aura loses one spark with each damage stage.
+    for(let i=0;i<4-abStage;i++) {
+      const x=i%2 ? 20 : 2, y=[6,10,15,3][i];
+      px(c,x-1,y,foe.tint,3,1); px(c,x,y-1,foe.tint,1,3); px(c,x,y,'#fff6d8');
+    }
+    return;
+  }
   switch (type) {
     case 'cookie': {
       // ทหารคุกกี้ขิง — little gingerbread soldier with candy-cane spear
@@ -201,6 +214,7 @@ function drawMinionRaw(c: CanvasRenderingContext2D, type: MinionType, abStage = 
 }
 
 export const MINION_TYPES: MinionType[] = [
+  ...wildKinds,
   'cookie', 'candyslime', 'snowimp', 'frostwolf', 'toysoldier',
   'ratknight', 'icewisp', 'crystalgolem', 'coalimp', 'shadowelf'
 ];

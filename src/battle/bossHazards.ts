@@ -1,3 +1,4 @@
+import { wildFoe } from '../data/wildFoes';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
 /**
  * Signature board hazards (PATCH 121). Each enemy type has its own HAZARD move (src/data/monsterHazards.ts):
@@ -166,7 +167,7 @@ export function runSignatureHazard(): boolean {
   } else if (m.op === 'curse') {
     for (const cell of curseTargets(p)) {
       cell.cursed = true;
-      if (getActiveStageObj().trial) {
+      if (getActiveStageObj().trial || wildFoe(getActiveStageObj().type)) {
         const r = phys.grid.findIndex(row => row.includes(cell));
         if (r >= 0) impacts.push({...cellCenter(r,phys.grid[r].indexOf(cell)),kind:"curse"});
       }

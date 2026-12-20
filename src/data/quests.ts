@@ -14,7 +14,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -162,6 +162,9 @@ export const QUESTS: QuestDef[] = [
   { chain: 'wild_attack', id: 'qw_attack', npc: 'elder', title: 'Strike First', target: 2, key: 'wild_attack', minLevel: 2,
     teach: 'Use ATTACK near a monster. Misses do not count. Weak Normal monsters (3+ levels below you) fall at once; other enemies are stunned for 3 seconds when battle begins.',
     goal: 'Attack 2 enemies in the Wilds', reward: { coins: 80, sp: 1 }, go: 'wilds' },
+  { chain: 'wild_attack', id: 'qw_spark', npc: 'elder', title: 'Follow the Sparks', target: 3, key: 'wild_spark',
+    teach: 'Look for sparks around roaming enemies on fresh maps in Zones 1 to 5. Their two tricks alternate. Check NEXT before you drop. Quick Kills count too!',
+    goal: 'Defeat 3 sparkling foes', reward: { coins: 100, sp: 1 }, go: 'wilds' },
   { chain: 'local_sites', id: 'qw_local', npc: 'elder', title: 'A Local Secret', target: 1, key: 'local_site',
     teach: 'Tap the star at the entrance of a local site. Choose a reward or use MARK THE PASS to find the hidden approach to the boss.',
     goal: 'Complete a gold-star event', reward: { gems: 1, coins: 60 }, go: 'wilds' },

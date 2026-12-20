@@ -145,6 +145,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Gold-star sites: choose a regular reward or preview GUARDIAN TRIAL. BACK costs nothing. Win the fight for Elite loot and one Star Fragment. The site closes after a win.',
       'Tap to walk. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
+      'Sparkling foes appear on fresh maps in Zones 1 to 5. Thorn Pine ices the middle then curses a block. Drift Yeti seals one edge then targets high stacks. Hex Penguin curses two blocks then drops armor into gaps.',
+      'Rift Owl seals an inner column then ices low stacks. Fork Imp bombs the middle then drops armor on tall stacks. Watch NEXT for their alternating moves.',
       'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss, Hard and Hell enemies always require battle.',
       'First Strike: one free ATK-based hit and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',

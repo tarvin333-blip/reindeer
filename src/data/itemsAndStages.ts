@@ -48,6 +48,7 @@ export interface BossIntent {
 
 export type BossType = `realm${number}` | 'ginger' | 'snowman' | 'nutcracker' | 'icequeen' | 'krampus';
 export type MinionType =
+  | import('./wildFoes').WildKind
   | 'cookie' | 'candyslime'
   | 'snowimp' | 'frostwolf'
   | 'toysoldier' | 'ratknight'

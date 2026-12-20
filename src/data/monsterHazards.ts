@@ -1,3 +1,4 @@
+import { wildFoes, wildKinds } from './wildFoes';
 import { REALMS } from './realms';
 /**
  * Signature board hazards per enemy type (PATCH 121, user: "every monster should mess with the board
@@ -54,6 +55,8 @@ export function hazOpText(m: HazOp): string {
     case 'squeeze': return `SEAL ${m.where === 'edges' ? 2 : 1} COL`;
   }
 }
+
+for (const kind of wildKinds) MONSTER_HAZARDS[kind] = wildFoes[kind].signature;
 
 for (const {zone,type,theme,encore} of REALMS) {
   const regular = (['bomb','ice','bomb','armor','ice'] as const)[theme];

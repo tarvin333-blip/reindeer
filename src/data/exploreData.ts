@@ -1,3 +1,4 @@
+import { wildFoe, wildFoes, wildKinds } from './wildFoes';
 import { REALMS } from './realms';
 import { STAGES, type StageDef } from './itemsAndStages';
 import type { MinionType } from './itemsAndStages';
@@ -86,13 +87,37 @@ for (const {zone,name,family,palette:p,theme} of REALMS) {
   BIOMES[zone] = {...BIOMES[family],name:name.toUpperCase(),ground:[p[0],p[1]],speck:p[2],treeDark:p[9],treeLight:p[11],snow:p[12],pond:p[5],pondHi:p[8],bg:p[6],weather:(["embers","confetti","sparkle","sparkle","snow"] as const)[theme]};
 }
 
+// Realms above five keep the original pair. Never mutate their shared arrays.
+for (const kind of wildKinds) {
+  const zone = wildFoes[kind].zone;
+  ZONE_MONSTERS[zone] = [...ZONE_MONSTERS[zone], kind];
+}
+
+function roamingStage(zone:number, type:MinionType): StageDef | undefined {
+  const foe = wildFoe(type);
+  if (!foe || zone !== foe.zone) return;
+  const [a,b] = STAGES.filter(s => s.zone === zone && !s.isBoss);
+  const atk = Math.round((a.atk+b.atk)/2);
+  return {
+    ...a, type, boss: foe.name, atk,
+    hp: Math.round((a.hp+b.hp)/2), atbSpeed: (a.atbSpeed+b.atbSpeed)/2,
+    xp: Math.round((a.xp+b.xp)/2), coins: Math.round((a.coins+b.coins)/2),
+    lines: ['You found me!', 'Watch the board!', 'One last spark!'],
+    intents: [
+      {type:'attack',label:foe.strike,value:atk},
+      {type:'hazard',label:foe.cast,value:1},
+      {type:'attack',label:foe.strike,value:atk}
+    ]
+  };
+}
+
 let encounterSeq = 0;
 
 /** Build a random-encounter StageDef for a zone, scaled down from the campaign stage with that monster. */
 export function makeEncounterStage(zone: number, elite = false, visibleType?: MinionType): StageDef {
   const types = ZONE_MONSTERS[zone] || ZONE_MONSTERS[1];
   const type = visibleType && types.includes(visibleType) ? visibleType : types[Math.floor(Math.random() * types.length)];
-  const base = STAGES.find(s => s.zone === zone && s.type === type && !s.isBoss) || STAGES.find(s => s.zone === zone && !s.isBoss) || STAGES[0];
+  const base = roamingStage(zone,type) || STAGES.find(s => s.zone === zone && s.type === type && !s.isBoss) || STAGES.find(s => s.zone === zone && !s.isBoss) || STAGES[0];
   const hpMul = elite ? 1.55 : 0.72;
   const atkMul = elite ? 1.15 : 0.88;
   return {

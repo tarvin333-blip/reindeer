@@ -1,3 +1,4 @@
+import { wildFoe } from '../data/wildFoes';
 import { setArena } from '../graphics/arenaArt';
 import { prepareBoard } from '../graphics/boardSkins';
 import { hasSpecial, SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
@@ -116,7 +117,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Tap courtyard stars for clues or optional Guardian Trials. Beat Krampus to open Zones 6-100 and finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Sparkling foes alternate two board moves. Tap courtyard stars for clues or optional Guardian Trials. Beat Krampus to open Zones 6-100 and finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
   }
 ];
 
@@ -834,6 +835,7 @@ function finishEncounter(won: boolean, home = false): void {
 
 /** Same economy for puzzle victories and map kills. Caller persists the outcome. */
 function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty) {
+  if (wildFoe(sObj.type)) bumpQuest('wild_spark');
   const gateMults = getGateRewardMults(save.facilities?.gate || 1);
   const rewardCoins = Math.round(sObj.coins * gateMults.coin);
   const rewardXp = Math.round(sObj.xp * gateMults.xp);

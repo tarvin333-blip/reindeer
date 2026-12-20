@@ -1,3 +1,4 @@
+import { wildFoe } from '../data/wildFoes';
 import { applyControl } from '../ui/touchControls';
 import { ZONE_COUNT, REALMS } from '../data/realms';
 import { drawWildStrikeFx, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
@@ -75,6 +76,7 @@ interface EventPoi { id: number; x: number; y: number; kind: string; done: boole
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
+  wildPack: boolean;
   largeSites: boolean;
   visit?: number;
   pass?: BossPass;
@@ -172,15 +174,15 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack);
     if (st) return st;
   }
-  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites)!;
+  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack)!;
 }
 
-function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -405,7 +407,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   };
 
   const st: ExploreState = {
-    seed, zone, difficulty, iceLayout, winding, pass, largeSites, life: { steps: [], hares: [] }, kind, dist,
+    seed, zone, difficulty, iceLayout, winding, pass, largeSites, wildPack, life: { steps: [], hares: [] }, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
@@ -423,7 +425,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   // the ruins are guarded: an elite and two monsters camp among the pillars
   for (const lm of st.landmarks) {
     if (lm.kind !== 'ruins') continue;
-    const types0 = ZONE_MONSTERS[zone] || ZONE_MONSTERS[1];
+    const types0 = roamingTypes(st);
     const spots: [number, number, boolean][] = [[0, -1, true], [-2, 0, false], [2, 0, false]];
     for (const [dx, dy, el] of spots) {
       const g = newMonster(st, types0[Math.floor(rnd() * types0.length)], (lm.tx + dx) * T + 8, (lm.ty + dy) * T + 8, el);
@@ -449,7 +451,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   }
   // far-end elite guard + initial monsters
   const far = pick(Math.floor(maxD * 0.6), maxD, 20);
-  const types = ZONE_MONSTERS[zone] || ZONE_MONSTERS[1];
+  const types = roamingTypes(st);
   if (far) st.monsters.push(newMonster(st, types[0], far.x, far.y, true));
   for (let i = 0; i < 30; i++) {
     const p = pick(12, maxD, 40);
@@ -478,6 +480,11 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   st.seededUntil = st.nextMonsterId;
   renderBase(st, trail);
   return st;
+}
+
+function roamingTypes(st: ExploreState): MinionType[] {
+  const pool = ZONE_MONSTERS[st.zone] || ZONE_MONSTERS[1];
+  return st.wildPack ? pool : pool.slice(0,2);
 }
 
 function newMonster(st: ExploreState, type: MinionType, x: number, y: number, elite: boolean): Monster {
@@ -594,7 +601,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], defeated: ex.defeated, fog: encodeFog(ex.explored) };
+  save.expedition = { wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -638,7 +645,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack);
     ex.passMarked = exp.passMarked;
     ex.defeated = Array.isArray(exp.defeated) ? exp.defeated.filter(id => Number.isInteger(id) && id > 0 && id < ex!.seededUntil) : [];
     ex.monsters = ex.monsters.filter(m => m.boss || !ex!.defeated.includes(m.id));
@@ -659,7 +666,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     const seed = Math.floor(Math.random() * 1e9);
     ex = generate(seed, zone, mode);
-    save.expedition = { siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   ex.grace = 2;
@@ -1014,7 +1021,7 @@ function runLandmark(lm: Landmark): void {
   const st = ex;
   const z = st.zone;
   const tier = Math.min(z,5+Math.floor(z/10));
-  const types = ZONE_MONSTERS[z] || ZONE_MONSTERS[1];
+  const types = roamingTypes(st);
   const finish = (): void => { if (!lm.done) bumpQuest('landmark'); lm.done = true; persistExpedition(); st.miniDirty = true; };
   const leave: ModalBtn = { label: 'LEAVE', fn: () => { lm.armed = false; } };
   const lootLines = (n: number, rare: number): string => {
@@ -1388,11 +1395,12 @@ function tick(st: ExploreState, dt: number): void {
       if (m.armed && !st.paused && st.grace <= 0 && dh < 52) { m.armed = false; bossModal(m); return; }
       continue;
     }
-    const aggro = m.elite ? 96 : 66;
+    const foe = wildFoe(m.type);
+    const aggro = m.elite ? 96 : foe?.reach ?? 66;
     m.chasing = st.grace <= 0 && dh < aggro;
     if (m.chasing) {
-      const sp = (m.elite ? 44 : 36) * dt;
-      moveEntity(st, m, ((st.hx - m.x) / dh) * sp, ((st.hy - m.y) / dh) * sp);
+      const sp = (m.elite ? 44 : foe?.pace ?? 36) * dt;
+      if (dh > 0) moveEntity(st, m, ((st.hx - m.x) / dh) * sp, ((st.hy - m.y) / dh) * sp);
       m.face = st.hx < m.x ? -1 : 1;
     } else {
       m.wanderT -= dt;
@@ -1423,7 +1431,7 @@ function tick(st: ExploreState, dt: number): void {
         if (st.pass && py < (bank + 2) * T) continue;
         if (Math.hypot(px - st.hx, py - st.hy) < 160 || Math.hypot(px - st.gate.x, py - st.gate.y) < 110) continue;
         if (Math.abs(px - (st.bossRoom.cx * T + 8)) < 10 * T && Math.abs(py - (st.bossRoom.cy * T + 8)) < 7 * T) continue;
-        const types = ZONE_MONSTERS[st.zone] || ZONE_MONSTERS[1];
+        const types = roamingTypes(st);
         st.monsters.push(newMonster(st, types[Math.floor(Math.random() * types.length)], px, py, false));
         break;
       }
@@ -1636,6 +1644,14 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const w = 24 * sc;
       const x = Math.round(m.x - camX);
       const footY = Math.round(m.y - camY) + 6;
+      const foe = !m.boss && wildFoe(m.type);
+      if (foe) {
+        for (let i=0;i<3;i++) {
+          const phase = (tSec*0.7 + m.id*.17 + i/3)%1;
+          c.fillStyle = i===0 ? '#fff5cd' : foe.tint;
+          c.fillRect(x+Math.round(Math.cos(phase*6.28)*w*.44),footY-3-Math.round(phase*w*.8),2,2);
+        }
+      }
       const rate = m.chasing ? 3.4 : 2.2;
       const pose = hopPose(tSec * rate + m.id * 0.37, a.moving, m.boss ? 0 : (m.chasing ? 4 : 2.5), tSec, m.id);
       const sh = 1 - pose.air * 0.35;
