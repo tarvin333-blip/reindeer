@@ -1,13 +1,17 @@
 import { sharedImage } from '../graphics/assetLoader';
 
 export const puzzleKinds = ['parcels', 'windmill', 'chimes', 'gondola', 'observatory'];
-const atlas = import.meta.env.BASE_URL + 'assets/maps/puzzle_sites.webp';
+const cell = 56;
+const atlas = import.meta.env.BASE_URL + 'assets/maps/puzzle_sites.webp?v=158';
 const colors = ['#ffde72','#fffaff','#86ffff','#ffc185','#fff6aa'];
 
 export function drawPuzzle(c: CanvasRenderingContext2D, frame: number, x: number, y: number, t: number) {
   const img = sharedImage(atlas);
   if (!img.naturalWidth) return;
-  c.drawImage(img, frame*112, 0, 112, 112, x-56, y-100, 112, 112);
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.drawImage(img, cell * frame, 0, cell, cell, x-56, y-100, 112, 112);
+  c.restore();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   c.save();
   c.fillStyle = colors[frame];
@@ -22,7 +26,7 @@ export function drawPuzzle(c: CanvasRenderingContext2D, frame: number, x: number
 }
 
 export function vignette(frame: number) {
-  return `<div style="margin:auto;width:112px;height:112px;background:url('${atlas}') -${frame*112}px 0 no-repeat;image-rendering:pixelated"></div>`;
+  return `<div style="margin:auto;width:112px;height:112px;background:url('${atlas}') -${frame*112}px 0 no-repeat;background-size:672px 112px;image-rendering:pixelated"></div>`;
 }
 
 // The same expedition always gives the same clue, including after leaving and resuming.

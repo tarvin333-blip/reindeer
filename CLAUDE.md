@@ -235,6 +235,7 @@ npm run build        # Production build (dist/)
 
 - **Class specials (PATCH 145)** — data/classSpecials.ts defines six free PvE specials from towerBest >= 10. onBlocksBroken counts only class STRIKE color in battle.skillCtr.special, reset by battle launch. Each 12 triggers, including overflow and ULT board breaks. Uses applyAutoSkillDamage for shields and Last Stand. Effects resolve synchronously, delayed particle bursts check battle counter identity. Side gauge, Cabin > Skills > Special, Tower unlock, manual and Elder qe_special (class_special ×3). No new save fields or PvP bonuses.
 
+- **Pixel puzzle sites (PATCH 158)** — Six transparent 56×56 cells in a lossless WebP strip, each using up to 36 colors. Draw at 2× without smoothing in the Wilds and puzzle dialogs. Keep future POIs on the pixel grid.
 - **Winter puzzle courtyards (PATCH 157)** — New Zone 1–5 expeditions set
   puzzleSites and reserve a third connected lot (event 108). Never infer the
   flag from the zone on resume. The saved seed drives parcel order, wind,
