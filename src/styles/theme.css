@@ -3720,9 +3720,9 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .acc-hero-n { font-size: 17px; font-weight: 700; word-break: break-all; }
 .acc-hero-s { font-size: 13.5px; }
 
-/* SWAP button (PATCH 94): bottom-left of the board, size/opacity from Settings (--swap-size / --swap-op) */
+/* Shared touch controls. The editor positions each button inside its own play area. */
 .swap-fab {
-  position: absolute; left: 4px; bottom: 4px; z-index: 6;
+  position: absolute; border-radius: 50% !important; box-sizing: border-box; z-index: 6;
   width: var(--swap-size, 60px); height: var(--swap-size, 60px);
   opacity: calc(var(--swap-op, 0.7) * 0.55);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
@@ -4019,9 +4019,8 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 }
 
 /* Wilds attack stays above the lower safe area, independent of map scaling. */
-#exAttackBar { min-height: 48px; font-size: 14px; }
+#exAttackBar { min-height: 32px; font-size: 14px; justify-content: center; pointer-events: none; }
 #exAttackHint { min-width: 0; line-height: 1.15; }
-#exAttack { flex: none; min-width: 94px; min-height: 44px; padding: 7px 10px; }
 #exAttack.quick-ready { background: var(--sage); color: var(--ink); }
 
 .px-btn.tower-entry, .tower-sky {
@@ -4147,3 +4146,24 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   .chibi-stage #bBossHpTxt { font-size: 6px !important; }
   .chibi-stage #bBossIntent { font-size: 11px !important; }
 }
+
+.attack-area { position: absolute; inset: 0 0 44px; pointer-events: none; z-index: 6; }
+.attack-fab { pointer-events: auto; background: var(--berry); color: var(--cream); }
+.attack-fab canvas { width: calc(var(--swap-size) * .43); height: auto; }
+.attack-fab .swap-lbl { font-size: calc(var(--swap-size) * .105); }
+.attack-fab.in-range { border-color: var(--gold); box-shadow: 0 0 0 2px var(--ink), inset 0 -4px 0 #0003; }
+.attack-fab:disabled { filter: grayscale(.6); }
+.attack-fab:active { transform: translateY(2px); }
+.control-tabs, .control-slider { display: flex; align-items: center; gap: 8px; flex: none; }
+.control-tabs button { flex: 1; padding: 6px 3px; font-size: 15px; }
+.control-caption { text-align: center; font-size: 15px; }
+.control-slider { font-size: 16px; justify-content: space-between; }
+.control-slider input { min-width: 0; flex: 1; height: 28px; accent-color: var(--berry); }
+.control-slider output { width: 42px; text-align: right; }
+.control-pad {
+  position: relative; flex: 1 0 clamp(124px, 27dvh, 240px);
+  touch-action: none; cursor: crosshair; outline: 2px solid var(--ink);
+  background: repeating-conic-gradient(#aebecd 0 25%, #a0b2c2 0 50%) 0 0 / 40px 40px;
+  margin: 3px;
+}
+.control-pad .swap-fab { cursor: grab; pointer-events: none; }

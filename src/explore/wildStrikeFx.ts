@@ -56,7 +56,7 @@ function sheet(c: CanvasRenderingContext2D, img: HTMLImageElement, frame: number
   return true;
 }
 /** The art uses eight poses. The flight path still ends on the exact target between bearings. */
-export function drawWildStrikeFx(c:CanvasRenderingContext2D,cls:ClassId,elapsed:number,hero:Point,enemy:Point,boss:boolean,dir:number):void {
+export function drawWildStrikeFx(c:CanvasRenderingContext2D,cls:ClassId,elapsed:number,hero:Point,enemy:Point,boss:boolean,dir:number,hit=true):void {
   const {release,impact,end}=wildStrikeTiming(cls);
   if(elapsed<0||elapsed>=end)return;
   const [dark,mid,light]=PALETTE[cls];
@@ -129,7 +129,7 @@ export function drawWildStrikeFx(c:CanvasRenderingContext2D,cls:ClassId,elapsed:
         }
       }
     }
-  }else{
+  }else if(hit){
     const p=(elapsed-impact)/(end-impact), r=(boss?21:14)+p*14;
     c.globalAlpha=1-Math.max(0,(p-.54)/.46)*.92;
     // Ground ring is readable against both snow and dark caves; saturated colour, not an outline.

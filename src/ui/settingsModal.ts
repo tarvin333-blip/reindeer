@@ -9,7 +9,7 @@ import { adjustAudio, audioPreference, type Channel, SFX } from '../audio/sfx';
 import { openCloudModal } from '../online/cloudSave';
 import { openAccount, settingsAccountRow } from './accountUi';
 import { openHeroSelect } from './heroSelect';
-import { cycleSwapOpacity, cycleSwapSize, getSwapPrefs, toggleSwapButton } from './swapButton';
+import { editControl } from './touchControls';
 import { isAdultMode, save } from '../state/saveStore';
 import { PATCH } from '../version';
 import { startGuidedTutorial } from './guidedTutorial';
@@ -61,7 +61,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🧩 Battle board',
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
-      'Pairs: tap ⇄ SWAP (bottom-left of the board) to flip the two blocks. It works with a second finger while you aim. Size / opacity in Settings.',
+      'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > ATTACK / SWAP > EDIT lets you drag each button and adjust size and opacity.',
       'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
       'More blocks on the board = Crash Orbs come more often (early zones a lot, later zones less).',
@@ -141,7 +141,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🌲 The Wilds',
     lines: [
-      'Tap to walk. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) within range to strike first. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
+      'Tap to walk. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
       'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss, Hard and Hell enemies always require battle.',
       'First Strike: one free ATK-based hit and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',
@@ -196,7 +196,6 @@ function mixerRow(key: Channel): string {
 
 function settingsHtml(): string {
   const adult = isAdultMode();
-  const sw = getSwapPrefs();
   const row = (label: string, btn: string) =>
     `<div class="set-row"><span>${label}</span>${btn}</div>`;
   return `
@@ -204,9 +203,7 @@ function settingsHtml(): string {
     ${row('🔊 All sound', `<button class="px-btn ${save.muted ? '' : 'btn-sage'}" onclick="settingsAct('mute')">${save.muted ? 'OFF' : 'ON'}</button>`)}
     ${mixerRow('bgm')}
     ${mixerRow('sfx')}
-    ${row('⇄ Swap button', `<button class="px-btn ${sw.on ? 'btn-sage' : ''}" onclick="settingsAct('swapOn')">${sw.on ? 'ON' : 'OFF'}</button>`)}
-    ${sw.on ? row('⇄ Swap size', `<button class="px-btn" onclick="settingsAct('swapSize')">${({ S: 'SMALL', M: 'MEDIUM', L: 'LARGE' } as Record<string, string>)[sw.size]}</button>`) : ''}
-    ${sw.on ? row('⇄ Swap opacity', `<button class="px-btn" onclick="settingsAct('swapOp')">${sw.op}%</button>`) : ''}
+    ${row('ATTACK / SWAP', `<button class="px-btn btn-gold" onclick="settingsAct('controls')">EDIT</button>`)}
     ${row('🔞 18+ mode', `<button class="px-btn ${adult ? 'btn-berry' : ''}" onclick="settingsAct('adult')">${adult ? 'ON' : 'OFF'}</button>`)}
     ${row('☁️ Cloud save', `<button class="px-btn btn-frost" onclick="settingsAct('cloud')">OPEN</button>`)}
     ${onScreen('titleScreen') ? row('🎬 Intro', `<button class="px-btn" onclick="settingsAct('intro')">REPLAY</button>`) : ''}
@@ -265,9 +262,10 @@ export function settingsAct(what: string): void {
     adjustAudio(what);
     if (what === 'sfx') SFX.click();
   }
-  else if (what === 'swapOn') toggleSwapButton();
-  else if (what === 'swapSize') cycleSwapSize();
-  else if (what === 'swapOp') cycleSwapOpacity();
+  else if (what === 'controls') {
+    editControl(document.getElementById('settingsBody')!, 'attack');
+    return;
+  }
   else if (what === 'adult') toggleAdultMode();
   else if (what === 'heroes') {
     document.getElementById('settingsModal')?.classList.remove('open');

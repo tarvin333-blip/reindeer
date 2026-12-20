@@ -1,51 +1,4 @@
-/**
- * SWAP button (PATCH 94, user): a floating button at the bottom-left of the board that flips the two
- * blocks of the current pair. Size + opacity are set in Settings (localStorage SWAP_KEY). It uses its own
- * pointerdown, so it works with a SECOND finger while the first finger is still aiming on the board
- * (the board only drops on the pointerup of the finger that started on it, battleController.ts).
- * PC keyboard: ← → / Numpad 4 6 aim, ↑ / Numpad 8 swap, ↓ / Numpad 2 / Space / Enter drop.
- */
-const SWAP_KEY = 'xmas_swap_btn_v1';
-export type SwapSize = 'S' | 'M' | 'L';
-export interface SwapPrefs { size: SwapSize; op: number; on: boolean }
-const SIZES: Record<SwapSize, number> = { S: 48, M: 60, L: 76 };
-const OPS = [40, 70, 100];
-
-export function getSwapPrefs(): SwapPrefs {
-  try {
-    const p = JSON.parse(localStorage.getItem(SWAP_KEY) || '{}');
-    return { size: p.size in SIZES ? p.size : 'M', op: OPS.includes(p.op) ? p.op : 70, on: p.on !== false };
-  } catch {
-    return { size: 'M', op: 70, on: true };
-  }
-}
-function setSwapPrefs(p: SwapPrefs): void {
-  try { localStorage.setItem(SWAP_KEY, JSON.stringify(p)); } catch { /* ignore */ }
-  applySwapPrefs();
-}
-export function cycleSwapSize(): void {
-  const p = getSwapPrefs();
-  p.size = p.size === 'S' ? 'M' : p.size === 'M' ? 'L' : 'S';
-  setSwapPrefs(p);
-}
-export function cycleSwapOpacity(): void {
-  const p = getSwapPrefs();
-  p.op = OPS[(OPS.indexOf(p.op) + 1) % OPS.length];
-  setSwapPrefs(p);
-}
-export function toggleSwapButton(): void {
-  const p = getSwapPrefs();
-  p.on = !p.on;
-  setSwapPrefs(p);
-}
-export function applySwapPrefs(): void {
-  const b = document.getElementById('swapFab');
-  if (!b) return;
-  const p = getSwapPrefs();
-  b.style.setProperty('--swap-size', `${SIZES[p.size]}px`);
-  b.style.setProperty('--swap-op', `${p.op / 100}`);
-  b.style.display = p.on ? '' : 'none';
-}
+import { applyControl } from './touchControls';
 
 let readyShown: boolean | null = null;
 /** Called every battle frame: dims the button while there is no pair to swap (DOM touched only on change). */
@@ -64,7 +17,7 @@ export interface SwapInputHooks {
 
 export function initSwapButton(h: SwapInputHooks): void {
   const b = document.getElementById('swapFab');
-  applySwapPrefs();
+  applyControl('swap');
   b?.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();

@@ -1,3 +1,4 @@
+import { applyControl } from '../ui/touchControls';
 import { ZONE_COUNT, REALMS } from '../data/realms';
 import { drawWildStrikeFx, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
@@ -102,7 +103,8 @@ interface ExploreState {
   nextMonsterId: number;
   seededUntil: number;
   defeated: number[];
-  attack?: { target: Monster; direction: number; elapsed: number; quick: boolean };
+  aimDirection?: number;
+  attack?: { target?: Monster; aim: {x:number; y:number}; direction: number; elapsed: number; quick: boolean };
   attackCooldown: number;
   rewardFx?: { x: number; y: number; type: MinionType; elapsed: number; coins: number; xp: number };
   reachable: number[]; // flat tile indices reachable from the gate
@@ -669,7 +671,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     showModal('🧭 WELCOME TO THE WILDS', [
       '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
       '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
-      '• <b>ATTACK</b> (Space) hits nearby monsters first. Mages and archers can strike from farther away. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
+      '• <b>ATTACK</b> (Space) can swing freely. Only a highlighted target can be hit. Mages and archers can strike from farther away. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
       '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward or a map clue. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
       '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
       '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
@@ -744,6 +746,7 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
 
 function engage(m: Monster, firstStrike = false): void {
   if (!ex) return;
+  ex.attack = undefined;
   ex.paused = true;
   ex.walking = false;
   ex.path = [];
@@ -786,10 +789,16 @@ function startMapAttack(target?: Monster): void {
   if (!st || st.paused || encounter.active || st.attack || st.attackCooldown > 0 ||
       !document.getElementById('exploreScreen')?.classList.contains('active')) return;
   const m = target ?? attackTarget(st);
-  if (!m || !inStrikeRange(st,m)) { showToast('Move closer to an enemy.'); return; }
+  // Lock the outcome at input. An empty swing cannot hit a monster that walks in later.
+  if (target && !inStrikeRange(st, target)) return;
+  const direction = m ? wildStrikeDirection(m.x - st.hx, m.y - st.hy) : st.aimDirection ?? 0;
+  const angle = direction * Math.PI / 4;
+  const reach = wildStrikeRange(save.classId);
+  const aim = m ?? { x: st.hx + Math.cos(angle) * reach, y: st.hy + Math.sin(angle) * reach };
+  st.aimDirection = direction;
   st.walking = false; st.path = []; st.keys.clear(); st.visit = undefined;
-  if (m.x !== st.hx) st.face = m.x < st.hx ? -1 : 1;
-  st.attack = { target: m, direction: wildStrikeDirection(m.x - st.hx, m.y - st.hy), elapsed: 0, quick: quickEligible(st,m) };
+  if (Math.abs(aim.x - st.hx) > 0.01) st.face = aim.x < st.hx ? -1 : 1;
+  st.attack = { target: m, aim, direction, elapsed: 0, quick: !!m && quickEligible(st,m) };
   st.attackCooldown = wildStrikeTiming(save.classId).cooldown;
   drawBattleHero(attackHero, { swing: false });
 }
@@ -805,10 +814,12 @@ function tickMapAttack(st: ExploreState, dt: number): boolean {
   const previous = a.elapsed;
   a.elapsed += dt;
   if (previous < timing.release && a.elapsed >= timing.release) SFX.classAttack(save.classId);
-  if (previous < timing.impact && a.elapsed >= timing.impact) SFX.hit(1);
-  if (a.elapsed < timing.end) return true;
+  if (a.target && previous < timing.impact && a.elapsed >= timing.impact) SFX.hit(1);
+  // Keep the world running on misses so repeated swings cannot freeze pursuit.
+  if (a.elapsed < timing.end) return !!a.target;
   st.attack = undefined;
   const m = a.target;
+  if (!m) return false;
   if (m.dead || !st.monsters.includes(m)) return true;
   bumpQuest('wild_attack');
   if (a.quick && quickEligible(st,m)) {
@@ -1228,6 +1239,7 @@ export function initExploreInputs(): void {
   const canvas = document.getElementById('exploreCanvas') as HTMLCanvasElement | null;
   if (!canvas) return;
   window.addEventListener('resize', () => { fitW = 0; fitBox(); });
+  applyControl('attack');
   document.getElementById('exAttack')?.addEventListener('click', () => startMapAttack());
   canvas.addEventListener('pointerdown', e => { pointerDown = true; lastTargetTile = -1; pointerToWalk(e, canvas); });
   canvas.addEventListener('pointermove', e => { if (pointerDown) pointerToWalk(e, canvas); });
@@ -1266,10 +1278,11 @@ function updateHud(): void {
   const target = ex && !ex.paused && !ex.attack && !encounter.active ? attackTarget(ex) : undefined;
   const button = document.getElementById('exAttack') as HTMLButtonElement | null;
   if (button) {
-    button.disabled = !target || !!ex?.attackCooldown;
+    button.disabled = !ex || ex.paused || encounter.active || !!ex.attack || ex.attackCooldown > 0;
+    button.classList.toggle('in-range', !!target);
     button.classList.toggle('quick-ready', !!target && !!ex && quickEligible(ex,target));
   }
-  set('exAttackHint', ex?.attack ? 'STRIKING...' : target && ex ? `LV.${save.level} vs LV.${enemyLevel(ex,target)} • ${quickEligible(ex,target) ? 'QUICK KILL' : 'FIRST STRIKE'}` : `LV.${save.level} • Range ${wildStrikeRange(save.classId)/T} tiles`);
+  set('exAttackHint', ex?.attack ? (ex.attack.target ? 'STRIKING...' : 'MISS') : target && ex ? `LV.${save.level} vs LV.${enemyLevel(ex,target)} • ${quickEligible(ex,target) ? 'QUICK KILL' : 'FIRST STRIKE'}` : `LV.${save.level} • Range ${wildStrikeRange(save.classId)/T} tiles`);
   set('exHp', `${hp}/${mx}`);
   set('exCoins', String(save.coins));
   set('exLoot', String(lootCount()));
@@ -1307,6 +1320,7 @@ function engageBoss(firstStrike = false): void {
   if (!ex) return;
   const boss = ex.monsters.find(x => x.boss);
   if (!boss) return;
+  ex.attack = undefined;
   ex.paused = true;
   ex.walking = false;
   ex.path = [];
@@ -1320,7 +1334,7 @@ function tick(st: ExploreState, dt: number): void {
   // hero movement
   let dx = 0;
   let dy = 0;
-  if (st.keys.size) {
+  if (!st.attack && st.keys.size) {
     if (st.keys.has('w') || st.keys.has('arrowup')) dy -= 1;
     if (st.keys.has('s') || st.keys.has('arrowdown')) dy += 1;
     if (st.keys.has('a') || st.keys.has('arrowleft')) dx -= 1;
@@ -1328,10 +1342,12 @@ function tick(st: ExploreState, dt: number): void {
     const l = Math.hypot(dx, dy) || 1;
     st.walking = dx !== 0 || dy !== 0;
     moveEntity(st, { get x() { return st.hx; }, set x(v) { st.hx = v; }, get y() { return st.hy; }, set y(v) { st.hy = v; } }, (dx / l) * HERO_SPEED * dt, (dy / l) * HERO_SPEED * dt);
+    if (st.walking) st.aimDirection = wildStrikeDirection(dx, dy);
     if (dx !== 0) st.face = dx < 0 ? -1 : 1;
   } else if (st.path.length) {
     const p = st.path[0];
     const d = Math.hypot(p.x - st.hx, p.y - st.hy);
+    if (d > 0.01) st.aimDirection = wildStrikeDirection(p.x-st.hx, p.y-st.hy);
     const step = HERO_SPEED * dt;
     if (d <= step) { st.hx = p.x; st.hy = p.y; st.path.shift(); }
     else { st.hx += ((p.x - st.hx) / d) * step; st.hy += ((p.y - st.hy) / d) * step; if (Math.abs(p.x - st.hx) > 0.5) st.face = p.x < st.hx ? -1 : 1; }
@@ -1578,7 +1594,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       } else drawText(c, '?', x, y - 20 + bob, '#fffaf0');
     } });
   }
-  const marked = st.attack?.target ?? attackTarget(st);
+  const marked = st.attack ? st.attack.target : attackTarget(st);
   for (const m of st.monsters) {
     if (m.dead || Math.abs(m.x-camX-VW/2)>VW/2+40 || Math.abs(m.y-camY-VH/2)>VH/2+40) continue;
     const a = monAnim.get(m) ?? { faceS: m.face > 0 ? -1 : 1, lx: m.x, ly: m.y, moving: 0, chaseT: -9, wasChasing: false };
@@ -1640,11 +1656,11 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     if (st.attack) {
       const a=st.attack, timing=wildStrikeTiming(save.classId);
       const ranged=isRangedStrike(save.classId);
-      const dx=a.target.x-st.hx,dy=a.target.y-st.hy,d=Math.max(1,Math.hypot(dx,dy));
+      const dx=a.aim.x-st.hx,dy=a.aim.y-st.hy,d=Math.max(1,Math.hypot(dx,dy));
       const phase=Math.max(0,Math.min(1,(a.elapsed-timing.release)/(timing.impact-timing.release)));
       const ease=phase*phase*(3-2*phase);
       const back=a.elapsed<=timing.impact+.10?1:Math.max(0,1-(a.elapsed-timing.impact-.10)/(timing.end-timing.impact-.10));
-      const reach=ranged?0:save.classId==='vanguard'?Math.max(0,d-(a.target.boss?23:13)):Math.min(8,Math.max(0,d-12));
+      const reach=ranged?0:save.classId==='vanguard'?Math.max(0,d-(a.target?.boss?23:13)):Math.min(8,Math.max(0,d-12));
       const offX=Math.round(dx/d*reach*ease*back/4)*4,offY=Math.round(dy/d*reach*ease*back/4)*4;
       drawBattleHero(attackHero,{swing:a.elapsed>=timing.release && a.elapsed<timing.impact+.15,flipX:st.face<0});
       c.drawImage(attackHero,x-sp.width/2+offX,footY-sp.width+offY,sp.width,sp.width);
@@ -1713,7 +1729,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     const a = st.attack, m = a.target;
     drawWildStrikeFx(c, save.classId, a.elapsed,
       { x: st.hx-camX, y: st.hy-camY-5 },
-      { x: m.x-camX, y: m.y-camY-(m.boss?19:m.elite?11:6) }, !!m.boss, a.direction);
+      { x: a.aim.x-camX, y: a.aim.y-camY-(m?.boss?19:m?.elite?11:6) }, !!m?.boss, a.direction, !!m);
   }
   drawMinimap(st, tSec);
 
