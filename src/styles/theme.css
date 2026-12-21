@@ -4167,7 +4167,12 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   margin: 3px;
 }
 .control-pad .swap-fab { cursor: grab; pointer-events: none; }
-.board-preview { width: min(100%, 304px); aspect-ratio: 2; margin: 6px auto; }
+.board-shop .icon-grid { grid-template-columns: repeat(var(--boards),minmax(0,48px)); justify-content:center; }
+.board-preview { display:block; height:auto; width:min(100%,304px); aspect-ratio:2; margin:6px auto; }
+@media (max-height:660px) {
+  .board-shop .icon-grid { grid-template-columns:repeat(var(--boards),minmax(0,42px)); }
+  .board-preview { width:min(100%,224px); }
+}
 .ice-arena.themed-board { border: 0; box-shadow: none; }
 
 .gear-preview {

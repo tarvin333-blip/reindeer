@@ -1745,6 +1745,13 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
         : (r + c) % 2 === 0
           ? '#96abbc'
           : '#8fa5b6';
+      // Let the spawn row rise into the sky without a solid top edge.
+      if (themed && r === 0) {
+        const mist = ctx.createLinearGradient(0,gy,0,gy+cs);
+        mist.addColorStop(0,'transparent');
+        mist.addColorStop(.86,ctx.fillStyle);
+        ctx.fillStyle=mist;
+      }
       ctx.fillRect(gx + c * cs, gy + r * cs, cs, cs);
     }
   }
