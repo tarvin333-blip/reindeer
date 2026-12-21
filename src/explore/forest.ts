@@ -1,3 +1,4 @@
+import { forgeArt } from './magma';
 import { REALMS } from '../data/realms';
 // PATCH 128. Static terrain is baked once; only the visible canopy and glints animate.
 import { box, hash, oval, stamp, strip } from './meadow';
@@ -478,6 +479,14 @@ export function paintTerrain(c: C, st: MapArt, trail: Uint8Array) {
       continue;
     }
     stamp(c, k.ground, v % 8, x, y);
+    if (z===6 && !kind[i] && v%5===0) {
+      // Fractured cooling plates and veins of copper in the ash.
+      for(let j=0;j<11;j++) {
+        const sx=x+2+j, sy=y+4+Math.floor(Math.sin(j*.5+v)*2+j*.35);
+        box(c,'#362335',sx,sy,1,2);
+        if(j%3!==0) box(c,v%7?'#754244':'#a25139',sx,sy+2);
+      }
+    }
     if (z === 4 && !kind[i] && ty % 18 < 3 && [1, 2, 3].some((d) => kind[i - d * w] === 2 || kind[i + d * w] === 2)) {
       for (let j = 0; j < 16; j += 4) {
         box(c, p[9], x + j, y, 4, 16);
@@ -555,7 +564,9 @@ export function paintForest(
         draw: () => {
           const behind = Math.abs(st.hx - x * 16 - 8) < 23 && st.hy < y * 16 + 8 && st.hy > y * 16 - 34;
           if (behind) c.globalAlpha = 0.42;
-          stamp(c, k.canopy, type * 4 + ((frame + Math.floor(x / 3) + y) % 4), px - 8 + dx, py - 26 + dy);
+          const size = 23 + v%10;
+          const rock = st.zone === 6 && forgeArt(c,type%3,px+8+dx,py+16+dy,size);
+          if (!rock) stamp(c, k.canopy, type * 4 + ((frame + Math.floor(x / 3) + y) % 4), px - 8 + dx, py - 26 + dy);
           if (behind) c.globalAlpha = 1;
         },
       });

@@ -1,3 +1,4 @@
+import { forgeArt, foundryFloor } from './magma';
 import { REALMS } from '../data/realms';
 // Native pixels. Ambient state belongs to a single expedition, never its loot RNG.
 import { box, hash, oval } from './meadow';
@@ -107,6 +108,7 @@ export function paintArena(c: C, z: number, x: number, y: number) {
       if ((i + j) % 2 === 0) box(c, '#10193419', i * 8 - 4, j * 8 - 4, 8, 7);
       if (Math.abs(i) === 15 || Math.abs(j) === 9) box(c, trim, i * 8 - 4, j * 8 - 4, 7, 7);
     }
+  if (z === 6) { c.restore(); foundryFloor(c,x,y); return; }
   if (arch || ginger) {
     box(c, edge, -24, -80, 48, 168);
     box(c, trim, -22, -80, 44, 168);
@@ -304,7 +306,8 @@ export function livingGround(c: C, st: Scene, cx: number, cy: number, w: number,
         const i = row * cols + col;
         if (st.kind[i] !== 1 || st.kind[i + cols] !== 0) continue;
         if (z === 5 ? row % 6 !== 0 && hash(i) % 7 !== 0 : hash(i) % 3 !== 0) continue;
-        if (z === 5) glow(c, col * 16 + 8 - cx, row * 16 + 4 - cy, 34, '#ffaf3610');
+        if (z === 6) glow(c,col*16+8-cx,row*16+4-cy,26,'#ff632b09');
+        else if (z === 5) glow(c, col * 16 + 8 - cx, row * 16 + 4 - cy, 34, '#ffaf3610');
         else light(c, z, col * 16 + 8 - cx, row * 16 + 15 - cy, t + i);
       }
     }
@@ -312,7 +315,14 @@ export function livingGround(c: C, st: Scene, cx: number, cy: number, w: number,
   const bx = st.bossRoom.cx * 16 + 8 - cx,
     by = st.bossRoom.cy * 16 + 8 - cy;
   if (by > -90 && by < h + 100) {
-    for (const dx of [-88, 88]) for (const dy of [-54, 42]) light(c, z, bx + dx, by + dy, t);
+    if (z===6) {
+      forgeArt(c,6,bx,by-29,98);
+      for(const side of [-1,1]){
+        forgeArt(c,7,bx+side*95,by-20,52);
+        forgeArt(c,3,bx+side*90,by+60,37);
+        glow(c,bx+side*85,by+44,35,'#ff63130a');
+      }
+    } else for (const dx of [-88, 88]) for (const dy of [-54, 42]) light(c, z, bx + dx, by + dy, t);
     for (let j = 0; j < 8; j++) {
       const a = (j * Math.PI) / 4 + t * 0.28;
       shine(

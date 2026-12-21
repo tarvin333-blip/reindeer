@@ -1,6 +1,8 @@
 // The first five zones remain the story campaign. Each expedition beyond it
 // combines a terrain family, its own guardian and a new board sequence.
-export const ZONE_COUNT = 100;
+export const ZONE_COUNT = 10;
+// Retain all stage IDs for older saves and the tower roster.
+export const CATALOG_SIZE = 100;
 const regions = [
   ['Magma Hollow','Cinder','Caldera','Molten Quake','5b3944 452a3b c86a48 96604c 663941 e84b21 982329 ff992d fff394 251e32 49354a b6483a ffc54d'],
   ['Candy Cottage','Sugar','Gardens','Sugar Rush','f4c4ae dfa19e fff7df f5dfa6 cd8a67 d85586 983764 ff98ae fffbee 682c58 bc3951 ef7480 fff9dc'],
@@ -19,11 +21,11 @@ const bosses = ['Forgesmith Ram', ...'Peppermint Witch|Nebula Owl|Clockwork Stag
   ...'Gear Paladin|Northwind Swan|Ruby Minotaur|Mint Moth|Stardust Lynx|Doll Empress|Boreal Hydra|Solstice Titan'.split('|')];
 // Group artwork by habitat without renumbering the shipped asset files.
 const order = [6,7,8,9,10,14,12,70,13,11, ...Array.from({length:55},(_,j)=>j+15)];
-export const REALMS = Array.from({length: ZONE_COUNT - 5}, (_, i) => {
+export const REALMS = Array.from({length: CATALOG_SIZE - 5}, (_, i) => {
   const zone = i + 6;
   const encore = i >= bosses.length;
   const index = encore ? 35 + (i - bosses.length) : i;
-  const artId = zone === ZONE_COUNT ? 70 : order[index];
+  const artId = zone === CATALOG_SIZE ? 70 : order[index];
   const theme = index % 5;
   const [first, material, land, skill, colors] = regions[theme];
   const name = i < 5 ? first : paths[Math.floor(i/5)] + ' ' + land;

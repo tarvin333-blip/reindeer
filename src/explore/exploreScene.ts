@@ -1,3 +1,4 @@
+import { type Magma, makeMagma, heatTick, drawPools, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
 import { applyControl } from '../ui/touchControls';
 import { ZONE_COUNT, REALMS } from '../data/realms';
@@ -78,6 +79,7 @@ interface EventPoi { id: number; x: number; y: number; kind: string; done: boole
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
+  magma?: Magma;
   rescueSite: boolean;
   puzzleSites: boolean;
   wildPack: boolean;
@@ -491,6 +493,9 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   }
   if (pass && !force && (st.events.length !== (rescueSite ? 10 : puzzleSites ? 9 : 8) || st.warps.length !== 4 || st.chests.length !== 14)) return null;
   st.seededUntil = st.nextMonsterId;
+  if (zone === 6) {
+    st.magma=makeMagma(kind,MW,seed,bank+3,[st.gate,...st.warps,...st.events,...st.landmarks,...st.chests]);
+  }
   renderBase(st, trail);
   return st;
 }
@@ -573,6 +578,7 @@ function findPath(st: ExploreState, fx: number, fy: number, wx: number, wy: numb
       const ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
       const ni = tileIdx(nx, ny);
+      if (st.magma?.hot[ni] && !st.magma.hot[goal] && !st.magma.hot[cur]) continue;
       if (prev[ni] !== -2 || st.kind[ni] !== 0) continue;
       if (st.pass && ny < bank && !st.explored[ni]) continue;
       prev[ni] = cur;
@@ -686,6 +692,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   reveal(ex);
   showScreen('exploreScreen');
   startZoneAudio(ex.zone);
+  if (ex.magma) showToast('Lava burns! Tap dry ground to walk around it.');
   if (!save.seenHints) save.seenHints = [];
   if (!save.seenHints.includes('explore_tut')) {
     save.seenHints.push('explore_tut');
@@ -889,6 +896,12 @@ function openChest(ch: Chest): void {
   showModal('📦 TREASURE CHEST', `<b style="color:var(--gold-d);">+${coins}G</b><br>${items.join('<br>')}${extra}`, [{ label: 'NICE!', cls: 'btn-gold' }]);
 }
 
+function siteName(zone:number, kind:string) {
+  if (zone===6 && kind==='organ') return 'Ember Furnace';
+  if (zone===6 && kind==='crown') return 'Smith’s Anvil';
+  return eventNames[kind];
+}
+
 function runEvent(ev: EventPoi): void {
   if (!ex) return;
   const z = ex.zone;
@@ -975,6 +988,10 @@ function runEvent(ev: EventPoi): void {
         prism:['The crystal hums in time with your heartbeat.',collect('FOCUS (reveal area)',scout),collect('RESTORE (+30% HP)',heal(0.30))],
         forge:['A handful of embers still burns in the forge.',collect('SELL EMBERS (+60G)',coins),collect('SEARCH THE ASH (loot)',loot)]
       };
+      if (z===6) {
+        options.organ=['The furnace glows. Read the smoke signals or warm up by the hearth.',clue,collect('REST (+30% HP)',heal(0.30))];
+        options.crown=['The smith etched a route into the anvil. Trace it or collect the loose ore.',clue,collect('TAKE ORE (loot)',loot)];
+      }
       const [info,a,b]=options[ev.kind];
       const st = ex;
       const challenge: ModalBtn = {label:'GUARDIAN TRIAL', cls:'btn-gold', fn:()=>{
@@ -996,7 +1013,7 @@ function runEvent(ev: EventPoi): void {
           [{label:'FIGHT',cls:'btn-berry',fn:duel},{label:'BACK',fn:()=>runEvent(ev)}]);
         drawBoss24(document.querySelector<HTMLCanvasElement>('#trialPortrait'),stage);
       }};
-      showModal(eventNames[ev.kind].toUpperCase(),info,[a,b,challenge,leave]);
+      showModal(siteName(z,ev.kind).toUpperCase(),info,[a,b,challenge,leave]);
       break;
     }
     case 'merchant':
@@ -1275,7 +1292,7 @@ function bindDevTravel(): void {
     if (!allowed) { showToast('Owner verification failed. Check your connection.'); return; }
     const targets = [
       ...st.landmarks.filter(l => !l.done).map(l => ({label: LANDMARK_NAME[l.kind], point:l})),
-      ...st.events.filter(e => !e.done).map(e => ({label:eventNames[e.kind], point:e})),
+      ...st.events.filter(e => !e.done).map(e => ({label:siteName(st.zone,e.kind), point:e})),
       ...st.monsters.filter(m=>m.boss&&!m.dead).map(m=>({label:'ZONE BOSS',point:m}))
     ];
     showModal('DEV • WILDS', 'Live hero • progress saves normally.<br>Zone '+st.zone+' / '+st.difficulty+' • Seed '+st.seed+
@@ -1403,6 +1420,15 @@ function engageBoss(firstStrike = false): void {
 function tick(st: ExploreState, dt: number): void {
   st.grace = Math.max(0, st.grace - dt);
   reveal(st);
+  if (st.magma) {
+    const hot = !!st.magma.hot[tileIdx(st.hx>>4,st.hy>>4)];
+    const hit = heatTick(st.magma,hot,dt,hot ? curHp() : 0,hot ? maxHp() : 0);
+    if (hit) {
+      save.currentHp = curHp()-hit;
+      updateHud();
+      persistSave();
+    }
+  }
   if (tickMapAttack(st,dt)) return;
   // hero movement
   let dx = 0;
@@ -1490,7 +1516,7 @@ function tick(st: ExploreState, dt: number): void {
         showToast('Tap the puzzle star • free retries!');
       } else if (ev.id >= 106 && ev.id !== 108 && !ev.done && d < 72 && !save.seenHints?.includes('local_site')) {
         (save.seenHints ??= []).push('local_site');
-        showToast(eventNames[ev.kind] + ' • tap the star to explore');
+        showToast(siteName(st.zone,ev.kind) + ' • tap the star to explore');
       }
       if (st.largeSites && ev.id >= 106) {
         if (!ev.done && st.visit === ev.id && d < 14) {
@@ -1596,6 +1622,11 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
 
   livingGround(c, st, camX, camY, VW, VH, MW, tSec);
+  if (st.magma) drawPools(c,st.magma,camX,camY,VW,VH,tSec);
+  if (st.magma && st.pass) {
+    const px=st.pass.mouth*T+8-camX, py=bank*T-camY;
+    if(py>-40 && py<VH+70) forgeArt(c,8,px,py,58);
+  }
   const q: { y: number; draw: () => void }[] = [];
   paintForest(c, st, q, camX, camY, VW, VH, MW, tSec);
   livingActors(c, st, camX, camY, VW, VH, MW, tSec, dt, q);
@@ -1629,7 +1660,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const draw = () => {
         const behind = depth !== null && st.hy < depth && Math.abs(st.hx - lm.tx * T - 8) < 52 && st.hy > lm.ty * T - 90;
         if (behind) c.globalAlpha = 0.52;
-        meadowPOI(c, kind, x, y, tSec);
+        if (!(st.magma && kind==='ruins' && forgeArt(c,4,x,y+8,62))) meadowPOI(c, kind, x, y, tSec);
         if (behind) c.globalAlpha = 1;
       };
       if (depth === null) draw();
@@ -1640,7 +1671,10 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     drawLandmarkFx(c, lm, camX, camY, tSec);
     const ty = landmarkTallY(lm);
     if (ty !== null) {
-      q.push({ y: ty, draw: () => meadowHut(c, lm.tx * T + 8 - camX, lm.ty * T - camY, tSec) });
+      q.push({ y: ty, draw: () => {
+        const x=lm.tx*T+8-camX, y=lm.ty*T-camY;
+        if (!st.magma || !forgeArt(c,5,x,y+10,74)) meadowHut(c,x,y,tSec);
+      } });
     }
   }
   for (const ch of st.chests) {
@@ -1657,7 +1691,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
         const behind=st.hy<depth && st.hy>ev.y-90 && Math.abs(st.hx-ev.x)<54;
         if(behind)c.globalAlpha=0.48;
         if (ev.kind==='rescue') drawRescue(c,x,y,tSec,st.zone,ev.done);
-        else drawSite(c,ev.kind,x,y,tSec);
+        else if (!(st.magma && forgeArt(c,ev.kind==='crown'?4:ev.kind==='organ'?3:5,x,y-12,72))) {
+          drawSite(c,ev.kind,x,y,tSec);
+        }
         if(behind)c.globalAlpha=1;
       }});
     }
@@ -1666,7 +1702,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const x = Math.round(ev.x - camX);
       const y = Math.round(ev.y - camY);
       const bob = Math.round(Math.sin(tSec * 3 + ev.id) * 1.5);
-      if (ev.kind !== 'rescue') drawEvent(c, ev.kind, x, y, tSec);
+      if (ev.kind !== 'rescue' && !(st.magma && ev.id>=106 && st.largeSites)) drawEvent(c, ev.kind, x, y, tSec);
       if (ev.id >= 106) {
         if (!st.largeSites) drawStar(c, x, y, bob);
       } else drawText(c, '?', x, y - 20 + bob, '#fffaf0');
@@ -1794,6 +1830,10 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     else if (ev.id === 108) drawText(c,'PUZZLE',x,y-36,'#fff2a0');
     else if (Math.hypot(st.hx-ev.x,st.hy-ev.y)<32) drawText(c,'EXPLORE',x,y+16,'#fff2a0');
   }
+  if(st.magma && st.magma.hot[tileIdx(st.hx>>4,st.hy>>4)]) {
+    const m=st.magma;
+    drawText(c,m.flash && m.lastHit ? `BURN -${m.lastHit} HP` : 'LAVA!',Math.round(st.hx-camX),Math.round(st.hy-camY)-32,'#ffb53a');
+  }
   // fog of war
   {
     const x0 = Math.max(0, Math.floor(camX / T));
@@ -1844,7 +1884,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
       const o = i * 4;
       if (!st.explored[i]) { img.data[o] = 20; img.data[o + 1] = 14; img.data[o + 2] = 30; img.data[o + 3] = 200; continue; }
       const k = st.kind[i];
-      const cc = k === 1 ? col.tree : k === 2 ? col.pond : k === 3 ? [150, 130, 110] : col.free;
+      const cc = st.magma?.hot[i] ? [255,175,25] : k === 1 ? col.tree : k === 2 ? col.pond : k === 3 ? [150, 130, 110] : col.free;
       img.data[o] = cc[0]; img.data[o + 1] = cc[1]; img.data[o + 2] = cc[2]; img.data[o + 3] = 255;
     }
     st.miniImg = img;
