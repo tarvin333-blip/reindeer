@@ -1,6 +1,6 @@
 /** Gear sets + colour bonuses: equipped-gear queries used by combat / physics (PATCH 109). */
 import { ITEMS, type ItemDef } from '../data/itemsAndStages';
-import { GEAR_SETS, colorBonusValue, colorOfItem, RARITY_FACTOR, type GearColor, type GearSetDef, type SetP2 } from '../data/gearSets';
+import { countGearSets, GEAR_SETS, colorBonusValue, colorOfItem, RARITY_FACTOR, type GearColor, type GearSetDef, type SetP2 } from '../data/gearSets';
 import { save } from '../state/saveStore';
 
 function equippedItems(): ItemDef[] {
@@ -10,9 +10,7 @@ function equippedItems(): ItemDef[] {
 
 /** How many pieces of each set are worn. */
 export function setCounts(items: ItemDef[] = equippedItems()): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const it of items) if (it.set) out[it.set] = (out[it.set] || 0) + 1;
-  return out;
+  return countGearSets(items);
 }
 
 export function hasSetP2(kind: SetP2): boolean {

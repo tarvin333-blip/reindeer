@@ -235,6 +235,7 @@ npm run build        # Production build (dist/)
 
 - **Class specials (PATCH 145)** — data/classSpecials.ts defines six free PvE specials from towerBest >= 10. onBlocksBroken counts only class STRIKE color in battle.skillCtr.special, reset by battle launch. Each 12 triggers, including overflow and ULT board breaks. Uses applyAutoSkillDamage for shields and Last Stand. Effects resolve synchronously, delayed particle bursts check battle counter identity. Side gauge, Cabin > Skills > Special, Tower unlock, manual and Elder qe_special (class_special ×3). No new save fields or PvP bonuses.
 
+- **Smith set quests (PATCH 169)** — Independent gear_sets chain from LV.3. A Matching Pair and The Final Piece read currently equipped matching slots, including previously equipped gear. Claim before swapping. tests/setLessons.test.ts covers seven sets and difficulty scaling across 300 stages. No balance or save format change.
 - **Open sky (PATCH 168)** — Feather each themed board into a continuous sky with an uneven mask, soft light and a fading spawn row. Shop previews use the same renderer without touching the battle cache. Keep the overflow warning, Classic Ice and the original assets intact.
 - **Village (PATCH 167)** — Cumulative eave lights, ribbons and gold star on the five building overlays at levels 2–10. Level 1 keeps the original village.
 - **Set effects (PATCH 166)** — Seven cosmetic bursts at fireSetSkill, 880 ms, skipped with reduced motion.

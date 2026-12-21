@@ -49,6 +49,12 @@ export interface GearSetDef {
 export type SetP2 = 'startShield' | 'chillLonger' | 'redCrit' | 'greenRegen' | 'orbLuck' | 'frozenVuln' | 'bloodPact';
 export type SetP3 = 'cookieWall' | 'hollyBloom' | 'avalanche' | 'cannonVolley' | 'wishingStar' | 'queensPrison' | 'bloodFeast';
 
+export function countGearSets(items: ItemDef[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const it of items) if (it.set) counts[it.set] = (counts[it.set] || 0) + 1;
+  return counts;
+}
+
 export const SET_MIN_CLEAR = 6;
 export const SET_COOLDOWN = 15; // s
 

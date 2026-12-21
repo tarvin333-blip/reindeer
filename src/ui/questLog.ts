@@ -29,7 +29,7 @@ let tab: Tab = 'active';
 let sel = '';
 let inWilds = false; // opened from the Wilds HUD: the explore scene is paused and GO is hidden
 
-const NPC_ICON: Record<string, string> = { elder: '🦌', forge: '🔨', shop: '💰', tavern: '🍲', wilds: '🌲' };
+const NPC_ICON: Record<string, string> = { elder: '🦌', forge: '🔨', gear_sets: '🔨', shop: '💰', tavern: '🍲', wilds: '🌲' };
 const iconOf = (q: QuestDef): string => NPC_ICON[q.chain || q.npc] || '📜';
 const npcName = (q: QuestDef): string => (q.chain === 'wilds' ? 'Elder (Wilds)' : VILLAGE_NPC_MAP[q.npc]?.shortName || q.npc);
 

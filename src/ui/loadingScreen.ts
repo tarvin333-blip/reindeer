@@ -76,6 +76,7 @@ const LOADING_TIPS: string[] = [
   'Forge LV.10 + Tower Floor 20 unlocks three Epic blueprints and guaranteed +16 for any gear.',
   'Infinity 4 and 8 unlock guaranteed +17 and +18. Each Infinity floor gives Star Fragments.',
   'Elites and bosses in the Wilds drop RARE, EPIC and even LEGENDARY gear. Owned duplicates turn into Enhance Stones.',
+  'At Hero LV.3, ask the Smith about A Matching Pair. Wear two pieces of the same set for a passive.',
   'Wear all 3 pieces of a gear SET, then break 6+ blocks of its colour at once to fire the set skill.',
   'Rare+ gear matches a block colour: break that colour to trigger its bonus (faster strike, chill, heal or shield).',
   'Long DOMINO chains multiply your damage and charge your skill faster!'

@@ -5,6 +5,8 @@
  * Innkeeper = units, bonds, skills, Scout (Elder's 2nd chain via the Gate) = Wilds, bosses, PvP.
  * Rewards are things you cannot farm: skill points, Boss Cores, quest-only gear and board perks.
  */
+import { ITEMS, type EquipSlot } from './itemsAndStages';
+import { countGearSets, SET_MIN_CLEAR, SET_COOLDOWN } from './gearSets';
 import type { SaveState } from '../state/saveStore';
 import type { VillageNpcId } from './campEvents';
 import type { FacilityId } from './campFacilities';
@@ -55,6 +57,14 @@ export interface QuestDef {
   reward: QuestReward;
   /** Where the GO button sends the player. */
   go?: { fac: FacilityId; sub?: string } | 'wilds' | 'pvp';
+}
+
+// Count only currently worn, compatible pieces, even when loading a legacy save.
+function matchingPieces(s: SaveState): number {
+  const slots: EquipSlot[] = ['head','outfit','weapon'];
+  const items = slots.map(slot => ITEMS[s.equipped?.[slot]])
+    .filter((it,i) => it?.slot === slots[i] && (!it.classes || it.classes.includes(s.classId)));
+  return Math.max(0, ...Object.values(countGearSets(items)));
 }
 
 const maxPlus = (s: SaveState) => Math.max(0, ...Object.values(s.gearPlus || {}));
@@ -120,6 +130,13 @@ export const QUESTS: QuestDef[] = [
   { id: 'qf_plus8', npc: 'forge', title: 'Master Smith', target: 8, state: maxPlus, minLevel: 12,
     teach: '+7 and up need Star Fragments and luck. Show me a <b>+8</b> and I will give you my own apron.',
     goal: 'Own a +8 item', reward: { item: 'outfit_smithapron' }, go: { fac: 'forge', sub: 'enhance' } },
+
+  { id: 'qf_pair', chain: 'gear_sets', npc: 'forge', title: 'A Matching Pair', minLevel: 3, target: 2, state: matchingPieces,
+    teach: 'Hunt elites in the Wilds. In <b>Cabin → Hero & Gear</b>, wear two pieces with the same set name to activate a passive. Colour alone does not count.',
+    goal: 'Wear 2 pieces of one set', reward: { loot: { enh_stone: 5 } }, go: { fac: 'cabin', sub: 'hero' } },
+  { id: 'qf_trio', chain: 'gear_sets', npc: 'forge', title: 'The Final Piece', target: 3, state: matchingPieces,
+    teach: `Match head, outfit and a weapon for your class. Once equipped, clear ${SET_MIN_CLEAR}+ blocks of the set colour at once to fire its skill (${SET_COOLDOWN}s cooldown).`,
+    goal: 'Wear all 3 pieces of one set', reward: { sp: 1, loot: { star_frag: 2 } }, go: { fac: 'cabin', sub: 'hero' } },
 
   // ── Shopkeeper: items & bag ──
   { id: 'qs_winter_market', chain: 'winter_market', npc: 'shop', title: 'The Winter Market', needStar: 15, target: 1, key: 'endgame_buy',
