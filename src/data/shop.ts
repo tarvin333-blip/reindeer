@@ -1,3 +1,4 @@
+import { hasGoodsArt } from '../graphics/winterArt';
 import { getShopDiscountMult, SHOP_CONSUMABLES, type ShopConsumableDef } from './campFacilities';
 
 export const BAG_STACK = 9;
@@ -18,7 +19,7 @@ export function shopCatalog(s: ShopSave): ShopConsumableDef[] {
   return SHOP_CONSUMABLES.filter(item => !item.postKrampus || endgameShopOpen(s));
 }
 export function shopItemIcon(item: ShopConsumableDef): string {
-  return item.icon || (item.type === 'gem' || item.type === 'gem3' ? 'gem' : 'potion');
+  return hasGoodsArt(item.id) ? item.id : item.icon || (item.type === 'gem' || item.type === 'gem3' ? 'gem' : 'potion');
 }
 export function shopPrice(item: ShopConsumableDef, lv: number): number {
   return Math.round(item.costCoins * getShopDiscountMult(lv));

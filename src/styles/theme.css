@@ -4043,7 +4043,7 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .tower-actions { display: flex; flex: none; gap: 6px; }
 .tower-actions button { flex: 1; min-height: 38px; }
 @media (max-height: 660px) {
-  .tower-sky .tower-view { display: none !important; }
+  .tower-sky .tower-view { height:clamp(24px,7vh,46px); object-fit:cover; object-position:center 38%; margin-bottom:4px; }
   .tower-actions button { font-size: 13px; }
 }
 .rune-strip { display:flex; justify-content:space-between; background:#36304b; color:#ffdc8c; padding:6px; font-size:14px; }
@@ -4169,3 +4169,23 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .control-pad .swap-fab { cursor: grab; pointer-events: none; }
 .board-preview { width: min(100%, 304px); aspect-ratio: 2; margin: 6px auto; }
 .ice-arena.themed-board { border: 0; box-shadow: none; }
+
+.gear-preview {
+  width:40px; height:40px; box-sizing:border-box; flex:none; vertical-align:middle;
+  border:2px solid var(--rim); background:radial-gradient(#62526d,#221c37);
+  box-shadow:0 0 0 1px #40344a, inset 0 0 6px var(--rim);
+}
+@media (max-height:650px) { .gear-preview { width:32px; height:32px; } }
+@media (prefers-reduced-motion:no-preference) {
+  .lit-rune { animation:rune-light 2.4s ease-in-out infinite alternate; }
+  .gear-drop .gear-preview { animation:gear-reveal .6s ease-out both; }
+}
+@keyframes rune-light {
+  from { filter:drop-shadow(0 0 1px currentColor); }
+  to { filter:drop-shadow(0 0 4px currentColor) brightness(1.18); }
+}
+@keyframes gear-reveal {
+  from { opacity:0; transform:translateY(6px); }
+  50% { filter:brightness(1.8); }
+  to { opacity:1; transform:translateY(0); }
+}

@@ -1,3 +1,4 @@
+import { setBurst } from '../graphics/setBurst';
 import { anchorOf, burst, gather } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
 import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
@@ -1280,6 +1281,7 @@ function onGearBlocksBroken(color: GearColor, count: number): void {
     if (set.color !== color || (setState.cd[set.id] || 0) > now) continue;
     setState.cd[set.id] = now + SET_COOLDOWN;
     fireSetSkill(set);
+    setBurst(set.p3.kind);
   }
 }
 

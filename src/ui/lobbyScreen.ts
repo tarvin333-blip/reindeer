@@ -1,3 +1,4 @@
+import { hasGoodsArt, materialIcon, winterImage } from '../graphics/winterArt';
 import { visibleBoards, equippedBoard, ownsBoard, swatch } from '../graphics/boardSkins';
 import { ZONE_COUNT } from '../data/realms';
 import { SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
@@ -1123,13 +1124,24 @@ function renderRunes(container: HTMLElement, tabs: string, selected: Rune = RUNE
     const rune = RUNES[i];
     const c = button.querySelector('canvas')!.getContext('2d')!;
     const dim = best < rune.floor;
+    const jewel = c.createLinearGradient(2,0,13,15);
+    const hue = dim ? '#928da0' : rune.color;
+    jewel.addColorStop(0, dim ? '#bbb6c6' : '#fffde3');
+    jewel.addColorStop(.34,hue);
+    jewel.addColorStop(.52,'#393155');
+    jewel.addColorStop(.85,hue);
+    jewel.addColorStop(1,'#271e41');
+    if (!dim && (active.includes(rune) || rune === selected)) {
+      c.canvas.classList.add('lit-rune');
+      c.canvas.style.color = hue;
+    }
     for (let y = 0; y < 15; y++) {
       const edge = Math.max(0, Math.abs(7-y)-3);
-      c.fillStyle = dim ? '#8b8492' : rune.color;
+      c.fillStyle = jewel;
       c.fillRect(edge,y,15-2*edge,1);
       if (y > 1 && y < 13) {
         c.fillStyle = dim ? '#575161' : '#2e2743';
-        c.fillRect(edge+1,y,13-2*edge,1);
+        c.fillRect(edge+2,y,11-2*edge,1);
       }
     }
     c.fillStyle = dim ? '#aaa6b5' : '#fff4c7';
@@ -1199,7 +1211,7 @@ function renderCabinContent(container: HTMLElement): void {
       const isEq = save.equipped[it.slot] === sel;
       const r = itemRarity(sel);
       const usable = canEquipItem(it);
-      info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${gearName(sel)}</b>
+      info = `<div class="info-head"><canvas id="infoIco" class="px gear-preview" style="--rim:${RARITY_COLOR[r]}" width="16" height="16"></canvas><b>${gearName(sel)}</b>
           <span class="info-tag" style="color:${RARITY_COLOR[r]};">${r.toUpperCase()} • ${shortSlot[it.slot]}</span></div>
         <div class="info-text">${statLine(sel, gearPlus(sel))}${gearExtraHtml(sel)}</div>
         <div class="info-actions">
@@ -1583,10 +1595,10 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   } else {
     const ids = lootEntries.map(([id]) => id);
     const selId = ids.includes(gridSel.sell) ? gridSel.sell : ids[0];
-    grid = iconGridHtml('sell', lootEntries.map(([id, n]) => ({ id, label: LOOT_BY_ID[id].name, emoji: LOOT_BY_ID[id].icon, badge: `x${n}` })), selId);
+    grid = iconGridHtml('sell', lootEntries.map(([id, n]) => ({ id, label: LOOT_BY_ID[id].name, ...(hasGoodsArt(id) ? { dataIcon:id } : { emoji:LOOT_BY_ID[id].icon }), badge: `x${n}` })), selId);
     const d = LOOT_BY_ID[selId], n = save.loot?.[selId] || 0, each = Math.round(d.price * lootMult);
     const forge = FORGE_MATS.includes(selId);
-    info = `<div class="info-head"><span class="icon-emoji small">${d.icon}</span><b>${d.name}</b><span class="info-tag">x${n}</span></div>
+    info = `<div class="info-head">${materialIcon(selId, d.icon)}<b>${d.name}</b><span class="info-tag">x${n}</span></div>
       <div class="info-text">${d.use ? `<b style="color:var(--berry-d);">🔨 ${d.use}.</b> Keep it unless you have plenty.` : 'Monster material. No other use yet: sell it for coins (crafting is planned).'}</div>
       <div class="info-actions"><span class="info-price">🪙 ${each}G each</span>
         <button class="px-btn" onclick="sellLoot('${selId}', true)">SELL 1</button>
@@ -1773,6 +1785,21 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 // Pixel route marker. One lit window per completed guardian.
 function drawTowerSky(canvas: HTMLCanvasElement, best: number): void {
   const ctx = canvas.getContext('2d')!;
+  const panorama = winterImage('tower');
+  const paint = () => {
+    canvas.width = 576;
+    canvas.height = 192;
+    ctx.filter = best >= 20 ? 'hue-rotate(52deg) saturate(1.25)' :
+      best >= 10 ? 'saturate(1.35)' : best >= 5 ? 'brightness(.88)' : 'brightness(.7) saturate(.65)';
+    ctx.drawImage(panorama,0,0);
+    ctx.filter = 'none';
+    ctx.fillStyle = '#ffdc82';
+    for (let i=0; i<Math.min(best,20); i++) {
+      ctx.fillRect(217+(i%4)*11,107-Math.floor(i/4)*12,4,6);
+    }
+  };
+  if (panorama.complete && panorama.naturalWidth) return paint();
+  panorama.addEventListener('load',paint,{once:true});
   const box = (x: number, y: number, w: number, h: number, color: string) => {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);

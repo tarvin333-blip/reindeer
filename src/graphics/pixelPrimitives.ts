@@ -1,3 +1,4 @@
+import { winterTile } from '../graphics/winterArt';
 import { ICONS_12, PAL } from '../data/palette';
 
 export function px(
@@ -21,7 +22,7 @@ export function shadeHex(hex: string, amt: number): string {
 }
 
 export function drawPixelIcon(canvasEl: HTMLCanvasElement | null, name: string): void {
-  if (!canvasEl) return;
+  if (!canvasEl || winterTile(canvasEl, name)) return;
   const grid = ICONS_12[name] || ICONS_12.star;
   const c = canvasEl.getContext('2d');
   if (!c) return;

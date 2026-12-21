@@ -235,6 +235,14 @@ npm run build        # Production build (dist/)
 
 - **Class specials (PATCH 145)** — data/classSpecials.ts defines six free PvE specials from towerBest >= 10. onBlocksBroken counts only class STRIKE color in battle.skillCtr.special, reset by battle launch. Each 12 triggers, including overflow and ULT board breaks. Uses applyAutoSkillDamage for shields and Last Stand. Effects resolve synchronously, delayed particle bursts check battle counter identity. Side gauge, Cabin > Skills > Special, Tower unlock, manual and Elder qe_special (class_special ×3). No new save fields or PvP bonuses.
 
+- **Village (PATCH 167)** — Cumulative eave lights, ribbons and gold star on the five building overlays at levels 2–10. Level 1 keeps the original village.
+- **Set effects (PATCH 166)** — Seven cosmetic bursts at fireSetSkill, 880 ms, skipped with reduced motion.
+- **Frost Tower (PATCH 165)** — Winter panorama changes at floors 5/10/20, lit windows and compact crop for short screens.
+- **Runes (PATCH 164)** — Faceted jewels and motion-aware glow on selected or equipped unlocked glyphs.
+- **Gear reveal (PATCH 163)** — Rarity frame in Cabin and animated gear reward in Wilds.
+- **Equipment (PATCH 162)** — Winter gear sheet, 22 individual gear items plus shared class and tinted family looks for 56 set items. Hero sprites unchanged.
+- **Winter goods (PATCH 161)** — 25 consumable, currency and material icons in Shop and Bag. Keep previous pixel grids for packs and original rendering path while sheets load.
+
 - **Fox Rescue (PATCH 160)** — New Zone 1–5 trips persist rescueSite for the fourth lot (109). Keep missing flags false on resume. rescue.ts draws the lodge and rotates a zone trail by seed. One payout of 20 + 10 × zone per trip, tracked by fox_rescue and local_site. Bundle tests/rescue.test.ts with esbuild for Node.
 - **Winter Market (PATCH 159)** — After Normal Krampus (stage 15 or migrated clearedCampaign), Shop LV.6/7/8/9/10 reveals supply pack, 70% potion, boss pack, feast and 10-stone smith pack respectively. Shop levels still follow existing Normal/Hard/Hell facility caps. data/shop.ts checks progression, bag capacity and cost before mutating the save. Packs deliver existing consumables or Enhance Stones immediately, not new combat buffs. Star Fragments are never sold. Distinct 12×12 pixel icons, separate Winter Market and regular grids in BUY, quest qs_winter_market and player tips. Test: bundle tests/shop.test.ts using esbuild then run with Node.
 - **Pixel puzzle sites (PATCH 158)** — Six transparent 56×56 cells in a lossless WebP strip, each using up to 36 colors. Draw at 2× without smoothing in the Wilds and puzzle dialogs. Keep future POIs on the pixel grid.

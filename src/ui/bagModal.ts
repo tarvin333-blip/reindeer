@@ -1,3 +1,4 @@
+import { materialIcon } from '../graphics/winterArt';
 import { bumpQuest } from '../state/questState';
 import { save, persistSave, getPlayerStats } from '../state/saveStore';
 import { BAG_STACK, shopItemIcon } from '../data/shop';
@@ -43,7 +44,7 @@ function render(): void {
         const it = c.kind === 'item' ? SHOP_CONSUMABLES.find(s => s.id === c.id) : null;
         const armed = !!it && save.activeBuffs.includes(c.id);
         return `<button class="icon-tile ${sel && c.id === sel.id ? 'sel' : ''}" onclick="selectBagItem('${c.id}')" title="${it ? it.name : LOOT_BY_ID[c.id].name}">
-          ${it ? `<canvas class="px ic-12-2x" data-icon="${shopItemIcon(it)}" width="12" height="12"></canvas>` : `<span class="icon-emoji">${LOOT_BY_ID[c.id].icon}</span>`}
+          ${it ? `<canvas class="px ic-12-2x" data-icon="${shopItemIcon(it)}" width="12" height="12"></canvas>` : materialIcon(c.id, LOOT_BY_ID[c.id].icon)}
           ${armed ? '<span class="slot-lock">⚡</span>' : ''}
           <span class="slot-badge">x${c.n}</span></button>`;
       }).join('')}</div>`
@@ -61,7 +62,7 @@ function render(): void {
           <button class="px-btn btn-gold" ${armed || full ? 'disabled' : ''} onclick="useBagItem('${it.id}')">${armed ? 'ARMED' : full ? 'HP FULL' : 'USE'}</button></div>`;
     } else {
       const d = LOOT_BY_ID[sel.id];
-      info = `<div class="info-head"><span class="icon-emoji small">${d.icon}</span><b>${d.name}</b><span class="info-tag">x${sel.n}</span></div>
+      info = `<div class="info-head">${materialIcon(sel.id, d.icon)}<b>${d.name}</b><span class="info-tag">x${sel.n}</span></div>
         <div class="info-text">${d.use ? `<b style="color:var(--berry-d);">🔨 ${d.use}.</b>` : 'Monster material. No other use yet: sell it at the Item Shop (crafting is planned).'}</div>
         <div class="info-actions"><span class="info-price">🪙 ${d.price}G each</span></div>`;
     }

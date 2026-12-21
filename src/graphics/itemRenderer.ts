@@ -1,9 +1,10 @@
+import { winterTile } from '../graphics/winterArt';
 import { ITEMS, lookOf } from '../data/itemsAndStages';
 import { px, shadeHex } from './pixelPrimitives';
 
 export function drawItemIcon16(canvasEl: HTMLCanvasElement | null, realId: string): void {
   const itemId = lookOf(realId);
-  if (!canvasEl) return;
+  if (!canvasEl || winterTile(canvasEl, realId, true)) return;
   const c = canvasEl.getContext('2d');
   if (!c) return;
   c.imageSmoothingEnabled = false;

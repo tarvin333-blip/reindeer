@@ -1,3 +1,4 @@
+import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
 import { setArena } from '../graphics/arenaArt';
 import { prepareBoard } from '../graphics/boardSkins';
@@ -857,7 +858,7 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
   if (gear) {
     const it = ITEMS[gear.id];
     const r = itemRarity(gear.id);
-    gearHtml = `<div class="win-loot-pill gear-drop" style="border-color:${RARITY_COLOR[r]};">⚔ <b style="color:${RARITY_COLOR[r]};">${r.toUpperCase()}</b> ${it.name}${gear.dup ? ` (owned → 🪨 x${gear.stones})` : ' — equip it in Cabin!'}</div>`;
+    gearHtml = `<div class="win-loot-pill gear-drop" style="border-color:${RARITY_COLOR[r]};"><canvas class="px gear-preview" style="--rim:${RARITY_COLOR[r]}" data-reward="${gear.id}"></canvas> <b style="color:${RARITY_COLOR[r]};">${r.toUpperCase()}</b> ${it.name}${gear.dup ? ` (owned → 🪨 x${gear.stones})` : ' — equip it in Cabin!'}</div>`;
     if (!gear.dup && RARITY_ORDER[r] >= 2) setTimeout(() => SFX.win(), 700);
   }
   save.coins += rewardCoins;
@@ -941,6 +942,8 @@ function handleEncounterWin(sObj: StageDef): void {
       ${gearHtml}
       ${coresWon ? `<div class="win-loot-pill">💠 BOSS CORE +${coresWon} (upgrade your ULT in Cabin > SKILLS)</div>` : ''}
       ${save.level > prevLv ? `<div class="win-loot-pill" style="background:#f4e7c9;">🌟 +${save.level - prevLv} SKILL POINT${save.level - prevLv > 1 ? 'S' : ''}! Spend it in Cabin → SKILLS</div>` : ''}`;
+    const icon = winRewards.querySelector<HTMLCanvasElement>('[data-reward]');
+    if (icon) drawItemIcon16(icon, icon.dataset.reward!);
   }
   if (winPerks) winPerks.innerHTML = '';
   const perkWrap = document.getElementById('winPerkWrap');

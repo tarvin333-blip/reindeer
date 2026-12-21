@@ -346,18 +346,42 @@ function drawBuildingStateOverlay(c: CanvasRenderingContext2D, f: FacilityDef, l
     }
   }
 
-  // Golden upgrade stars hovering cleanly above upgraded buildings (LV.2 / LV.3)
-  if (lv >= 2) {
-    const bob = Math.round(Math.sin(tSec * 3.5 + x) * 1.2);
-    const stars = lv >= 3 ? 2 : 1;
-    for (let i = 0; i < stars; i++) {
-      const sx = x + (stars === 2 ? (i === 0 ? -5 : 5) : 0);
-      const sy = y - 24 + bob;
-      c.fillStyle = '#43394f';
-      c.fillRect(sx - 2, sy - 2, 5, 5);
-      c.fillStyle = '#ffe380';
-      c.fillRect(sx - 1, sy - 1, 3, 3);
+  // A catenary of lights beneath the eaves. Keep entrances and labels clear.
+  if (lv < 2) return;
+  const top = y - (f.id === 'gate' ? 12 : 8);
+  const span = f.id === 'gate' ? 20 : 26;
+  const wire = (dx: number) => top + Math.round(5*(1-(dx/span)**2));
+  for (let dx=-span; dx<=span; dx++) {
+    c.fillStyle = lv >= 8 ? '#dca044' : '#235342';
+    c.fillRect(x+dx,wire(dx),1,lv >= 4 ? 2 : 1);
+  }
+  const bulbs = lv >= 9 ? 12 : lv >= 6 ? 8 : lv >= 3 ? 6 : 4;
+  for (let i=0; i<=bulbs; i++) {
+    const dx = Math.round(span*(2*i/bulbs-1));
+    const sy = wire(dx)+1;
+    c.fillStyle = ['#ffd451','#e9444f','#6cffe2','#fff6ba'][i%4];
+    c.fillRect(x+dx-1,sy,3,3);
+    if (lv >= 5 && Math.sin(tSec*3+i) > 0) {
+      c.fillStyle = '#fffce2';
+      c.fillRect(x+dx,sy,1,2);
     }
+  }
+  if (lv >= 7) for (const side of [-1,1]) {
+    const sx = x+side*span;
+    c.fillStyle = '#aa2440';
+    c.fillRect(sx-3,top-2,7,4);
+    c.fillRect(sx-2,top+2,2,5);
+    c.fillRect(sx+1,top+2,2,4);
+    c.fillStyle = '#ffd964';
+    c.fillRect(sx-1,top-1,3,3);
+  }
+  if (lv >= 10) {
+    c.fillStyle = '#f4ac2a';
+    c.fillRect(x-4,top+4,9,3);
+    c.fillRect(x-2,top+2,5,7);
+    c.fillStyle = '#fffac5';
+    c.fillRect(x,top+1,1,9);
+    c.fillRect(x-3,top+5,7,1);
   }
 }
 
