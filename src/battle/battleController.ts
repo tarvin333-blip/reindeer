@@ -22,7 +22,8 @@ import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { SKILLS, skillLevel } from '../data/skills';
 import { getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup, getUnitPower, type UnitColorGroup } from '../data/units';
-import { battleSheetPaths, BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
+import { isMinionType } from '../graphics/minionSprites';
+import { battleSheetPaths, minionSheetPath, BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -579,9 +580,10 @@ export function updateBattleHUD(): void {
   drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
   const bossCv = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
   if (bossCv && ((battle.pvpOpponent && bossCv.classList.contains('boss-chibi')) ||
-      (!battle.pvpOpponent && !isChibi(sObj) && bossCv.width !== 24))) {
+      bossCv.classList.contains('minion-sprite') && (battle.pvpOpponent || !isMinionType(sObj.type)) ||
+      (!battle.pvpOpponent && !isChibi(sObj) && !isMinionType(sObj.type) && bossCv.width !== 24))) {
     bossCv.width = bossCv.height = 24;
-    bossCv.classList.remove('boss-chibi', 'hero-sprite');
+    bossCv.classList.remove('boss-chibi', 'hero-sprite', 'minion-sprite');
     delete bossCv.dataset.bossKey;
     delete bossCv.dataset.heroKey;
   }
@@ -718,6 +720,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       ...GORE_SPRITE_PATHS
     );
   }
+  if (isMinionType(sObj.type)) imgs.push(minionSheetPath());
   if (sObj.artId) {
     imgs.push(
       getBossStandAssetPath(sObj),
@@ -1751,7 +1754,9 @@ export function tickBattle(dt: number): void {
   if (battle.liveDuel && !battle.tutorialPaused) tickDuel(dt);
   const oppP = battle.pvpOpponent;
   const foe = getActiveStageObj();
-  if (!oppP && isChibi(foe)) {
+  if (!oppP && foe && isMinionType(foe.type)) {
+    drawBoss24(document.getElementById('bBossCanvas') as HTMLCanvasElement | null, foe, battle.bossStage, battle.bossFreezeTimer > 0);
+  } else if (!oppP && isChibi(foe)) {
     const cv = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
     if (cv) drawChibi(cv, foe.type, battle.bossStage, battle.bossFreezeTimer > 0);
   }

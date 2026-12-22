@@ -14,7 +14,7 @@ export const hasBossSheet = (type: string) => SHEET_ROWS.includes(type);
 const IDLE = [0, 0, 1, 2, 2, 3];
 const poseClock = new WeakMap<HTMLCanvasElement, { name: string; t: number }>();
 
-function sheetFrame(cv: HTMLCanvasElement, row: number, frozen: boolean): number {
+export function sheetFrame(cv: HTMLCanvasElement, row: number, frozen: boolean): number {
   const wrap = cv.parentElement?.classList;
   const now = performance.now();
   const has = (k: string) => !!wrap?.contains(k);

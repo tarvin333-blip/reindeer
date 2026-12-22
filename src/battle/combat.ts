@@ -1,3 +1,4 @@
+import { bodyRect } from '../graphics/bodyAnchor';
 import { setBurst } from '../graphics/setBurst';
 import { anchorOf, burst, gather } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
@@ -898,7 +899,7 @@ function groundPoundDive(): void {
   const boss = document.getElementById('bBossCanvas');
   const hero = document.getElementById('bPlayerCanvas');
   if (!pWrap || !boss || !hero) return;
-  const hr = hero.getBoundingClientRect(), br = boss.getBoundingClientRect();
+  const hr = hero.getBoundingClientRect(), br = bodyRect(boss);
   const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
   const dist = Math.max(0, (br.left - hr.width * 0.15 - (hr.left + hr.width * 0.75)) / zoom); // land just in front of the enemy
   setPoundLanding(hr.left + hr.width / 2 + dist * zoom);   // the rocks burst where the hero lands
@@ -942,7 +943,7 @@ function shieldCharge(pWrap: HTMLElement): void {
   const boss = document.getElementById('bBossCanvas');
   const hero = document.getElementById('bPlayerCanvas');
   if (!boss || !hero) return;
-  const hr = hero.getBoundingClientRect(), br = boss.getBoundingClientRect();
+  const hr = hero.getBoundingClientRect(), br = bodyRect(boss);
   const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
   const dist = Math.max(0, (br.left + br.width * 0.12 - (hr.left + hr.width * 0.7)) / zoom);
   const t0 = performance.now(), FORM = 140, HIT = Math.round(1100 * SHIELD_SLAM_HIT), HOLD = 150, BACK = 280;

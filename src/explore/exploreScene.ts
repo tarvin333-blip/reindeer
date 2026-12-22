@@ -36,7 +36,7 @@ import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawMapHero, mapHeroReady, mapHeroFrame, drawBattleHero } from '../graphics/heroSprites';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
-import { drawMinion24 } from '../graphics/minionSprites';
+import { drawMinionIcon } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { getPlayerStats, persistSave, save } from '../state/saveStore';
 import {
@@ -1620,17 +1620,15 @@ function bossSprite(zone: number): HTMLCanvasElement {
   return c;
 }
 
+/** Layered idle, one step out of phase per type; the canvas repaints only when the frame changes. */
 function minionSprite(type: MinionType): HTMLCanvasElement {
   let c = minionCache.get(type);
   if (!c) {
     c = document.createElement('canvas');
-    c.width = 24;
-    c.height = 24;
-    const g = c.getContext('2d')!;
-    g.imageSmoothingEnabled = false;
-    drawMinion24(g, type, 0);
+    c.width = c.height = 36;
     minionCache.set(type, c);
   }
+  drawMinionIcon(c, type, [0, 0, 1, 2, 2, 3][Math.floor(performance.now() / 210 + type.length) % 6]);
   return c;
 }
 
@@ -1793,7 +1791,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     q.push({ y: m.boss && st.court ? m.y+40 : m.y, draw: () => {
       const sp = m.boss ? bossSprite(st.zone) : minionSprite(m.type);
       const sc = m.boss ? 2.1 : m.elite ? 1.35 : 1;
-      const w = 24 * sc;
+      const w = m.boss ? 24 * sc : 36 * (m.elite ? 1.25 : 1);
       const x = Math.round(m.x - camX);
       const footY = Math.round(m.y - camY) + 6;
       const foe = !m.boss && wildFoe(m.type);

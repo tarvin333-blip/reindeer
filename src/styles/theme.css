@@ -4202,3 +4202,17 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   bottom: calc(var(--boss-size) * -.06);
 }
 .gate-boss.boss-chibi { image-rendering: pixelated; }
+
+/* PATCH 181: animated monsters. 64px frame at 4x (the hero's pixel size); margins keep the old 128x96 slot. */
+#bBossCanvas.minion-sprite {
+  width: 256px;
+  height: 256px;
+  margin: -148px -64px -12px;
+  pointer-events: none;
+}
+#bBossWrap:has(.minion-sprite) { animation: none; }
+#bBossWrap.windup-b:has(.minion-sprite) { animation: windupB .4s steps(4,end) forwards; }
+#bBossWrap.strike-b:has(.minion-sprite) { animation: strikeB .11s steps(7,end) forwards; }
+#bBossWrap.return-b:has(.minion-sprite) { animation: returnB .6s steps(1,end); }
+#bBossWrap.recoil-light:has(.minion-sprite) { animation: recoilL .5s steps(1,end); }
+#bBossWrap.recoil-heavy:has(.minion-sprite) { animation: recoilH .8s steps(1,end); }

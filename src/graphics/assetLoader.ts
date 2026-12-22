@@ -155,6 +155,7 @@ export function getBossCutInAssetPath(
   return `${import.meta.env.BASE_URL}assets/enemies/${stage.type}${suffix}.png`;
 }
 
+export const minionSheetPath = () => `${import.meta.env.BASE_URL}assets/enemies/minions-64.png`;
 export const bossSheetPath = () => `${import.meta.env.BASE_URL}assets/bosses/chibi-64.png`;
 export function getBossStandAssetPath(stage: { artId?: number; type: string }): string {
   if (/^(ginger|snowman|nutcracker|icequeen|krampus|realm([6-9]|10))$/.test(stage.type)) return bossSheetPath();

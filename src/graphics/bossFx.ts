@@ -1,3 +1,4 @@
+import { bodyRect } from './bodyAnchor';
 import { wildFoe } from '../data/wildFoes';
 import { REALMS } from '../data/realms';
 import type { StageDef, BossIntentType } from '../data/itemsAndStages';
@@ -57,7 +58,7 @@ function layer(target: HTMLElement, duration: number, paint: (dot: Brush, t: num
   frame(start);
 }
 function center(el: HTMLElement) {
-  const b = el.getBoundingClientRect();
+  const b = bodyRect(el);
   return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
 }
 function burst(dot: Brush, x: number, y: number, p: number, pal: string[], power: number) {

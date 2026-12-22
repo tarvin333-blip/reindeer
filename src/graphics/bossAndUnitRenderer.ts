@@ -4,7 +4,7 @@ import { save } from '../state/saveStore';
 import { getLoadedSprite, getUnitAssetPath } from './assetLoader';
 import { px, shadeHex } from './pixelPrimitives';
 import { getUnitSprite16 } from './unitSpriteCatalog';
-import { drawMinion24, isMinionType } from './minionSprites';
+import { drawMinionBattle, drawMinionIcon, isMinionType } from './minionSprites';
 
 export { getUnitSprite16 };
 
@@ -16,10 +16,12 @@ export function drawBoss24(
 ): void {
   if (!canvasEl) return;
   const type = stageObj ? stageObj.type : 'ginger';
-  // regular monsters never change between HUD updates unless stage / freeze changes: skip the repaint
-  const mKey = isMinionType(type) ? `${type}|${stageObj?.trial?.color ?? ''}|${abStage}|${isFrozen ? 1 : 0}` : '';
-  if (mKey && canvasEl.dataset.bossKey === mKey) return;
-  canvasEl.dataset.bossKey = mKey;
+  if (stageObj && isMinionType(type)) {
+    if (canvasEl.id === 'bBossCanvas') drawMinionBattle(canvasEl, stageObj, abStage, isFrozen);
+    else drawMinionIcon(canvasEl, type);
+    return;
+  }
+  canvasEl.dataset.bossKey = '';
   const c = canvasEl.getContext('2d', { willReadFrequently: true });
   if (!c) return;
   c.imageSmoothingEnabled = false;
@@ -30,17 +32,7 @@ export function drawBoss24(
   px(c, 5, 22, '#7b8e9c', 14, 1);
   px(c, 6, 21, '#8a9eab', 12, 1);
 
-  if (isMinionType(type)) {
-    drawMinion24(c, type, abStage);
-    if (stageObj?.trial) {
-      const glow = stageObj.trial.color;
-      for (const x of [2,21]) {
-        px(c,x,6,glow,1,5); px(c,x-1,7,glow,3,3); px(c,x,8,'#fff8cd');
-        px(c,x,12,glow); px(c,x,14,glow);
-      }
-      px(c,8,22,glow,8,1);
-    }
-  } else if (type === 'ginger') {
+  if (type === 'ginger') {
     // BOSS 1: ขุนพลขนมปังขิง — Muscular bronze warrior in crimson-icing armor + frosted double battle axe!
     const sk = '#c48654', skL = '#dca06e', skD = '#8f5932', red = '#b84852', ice = '#f0e8dc';
     // Flowing crimson cape behind

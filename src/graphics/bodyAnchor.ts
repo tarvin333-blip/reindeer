@@ -62,3 +62,13 @@ export function bodyBox(fighterCanvasId: string, layer: HTMLCanvasElement): Body
   // centre = pixel centroid (mass of the body), so a thin weapon or staff doesn't pull it sideways
   return { cx: (sr.left + s.mx * sx - lr.left) * k, cy: (sr.top + s.my * sy - lr.top) * ky, w: R - L, h: B - T, top: T, bottom: B };
 }
+
+/** Screen rectangle of the fighter's visible pixels (sprite frames have empty room around the body). */
+export function bodyRect(el: HTMLElement): DOMRect {
+  const r = el.getBoundingClientRect();
+  if (!(el instanceof HTMLCanvasElement) || !el.width) return r;
+  const s = scan(el.id, el, performance.now());
+  if (!s.ok) return r;
+  const kx = r.width / el.width, ky = r.height / el.height;
+  return new DOMRect(r.left + s.x0 * kx, r.top + s.y0 * ky, (s.x1 + 1 - s.x0) * kx, (s.y1 + 1 - s.y0) * ky);
+}
