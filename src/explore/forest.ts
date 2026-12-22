@@ -417,6 +417,7 @@ export function forestKit(z: number) {
   return kits.get(z)!;
 }
 interface MapArt {
+  magma?: { cliff: Uint8Array };
   zone: number;
   seed: number;
   kind: Uint8Array;
@@ -542,7 +543,7 @@ export function paintForest(
   for (let y = Math.max(0, cy >> 4); y <= (cy + h + 36) >> 4; y++)
     for (let x = Math.max(0, (cx - 10) >> 4); x < cols && x <= (cx + w + 10) >> 4; x++) {
       const i = y * cols + x;
-      if (!st.explored[i]) continue;
+      if (!st.explored[i] || st.magma?.cliff[i]) continue;
       const v = hash(i ^ st.seed),
         px = x * 16 - cx,
         py = y * 16 - cy;

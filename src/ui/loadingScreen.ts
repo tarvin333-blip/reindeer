@@ -71,7 +71,7 @@ const LOADING_TIPS: string[] = [
   'Beat Hell Zone 1 to enter the Frost Tower at the Gate. Each floor starts at full HP.',
   'Frost Tower guardians guard every fourth floor. Clear Floor 20 to climb into Infinity.',
   'After Krampus, select Zones 6-10 at the Gate to enter Magma Hollow.',
-  'In Zone 6, tap dry ground to skirt the glowing lava. Standing on it drains HP every half second.',
+  'Cross Zone 6 rivers at narrow bends. Tap the far bank and keep moving to avoid a burn.',
   'Clear Hard Zone 1 for village LV.9 and Hell Zone 1 for LV.10. Upgrade the Forge to reach +12 and +15.',
   'Forge LV.10 + Tower Floor 20 unlocks three Epic blueprints and guaranteed +16 for any gear.',
   'Infinity 4 and 8 unlock guaranteed +17 and +18. Each Infinity floor gives Star Fragments.',

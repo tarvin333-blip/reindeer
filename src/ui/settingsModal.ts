@@ -49,7 +49,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: 'Ending, Hard & Hell',
     lines: [
       'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',
-      'The World Map has 10 zones. In Magma Hollow, bright molten patches burn for 2% max HP every half second down to 1 HP. Tap dry ground to route around them.',
+      'The World Map has 10 zones. In Magma Hollow, lava rivers burn for 2% max HP every half second down to 1 HP. Tap the opposite bank at a narrow crossing. Cliffs and chasms block movement.',
       'Use NORMAL / HARD / HELL at the Village Gate. Hard guardians unlock the next Hard zone. Each Hell zone requires its own Hard clear and the previous Hell clear.',
       'Hard enemies have more HP, stronger attacks, faster ATB and more elites. Battle coins and EXP are +50%; rare and epic gear drops improve.',
       'Hell adds 50% HP, 30% attack and 15% ATB speed over Hard, one extra obstacle per enemy turn, more elites, double Normal battle coins/XP and exclusive Legendary gear from elites and bosses.',

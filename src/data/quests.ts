@@ -217,7 +217,7 @@ export const QUESTS: QuestDef[] = [
     goal: 'Beat the Zone 4 boss', reward: { item: 'wpn_elderlantern', perk: 'opening_star' }, go: 'wilds' },
 
   { chain: "wilds", id: "qw_magma", npc: "elder", title: "Beyond the Peak", target: 1, state: beat(18), needStar: 15,
-    teach: "Choose Zones 6-10 at the Gate and cross Magma Hollow. Avoid glowing lava. Watch the seals before the hammer falls.",
+    teach: "Choose Zones 6-10 at the Gate and cross Magma Hollow. Cross lava rivers where they narrow. Watch the seals before the hammer falls.",
     goal: "Beat the Normal Zone 6 guardian", reward: { sp: 1, cores: 2 }, go: "wilds" },
   // Post-story quests use permanent state, so existing heroes get credit and repeats cannot inflate progress.
   { chain: 'postgame', id: 'qe_final_guardian', npc: 'elder', title: 'The Last Guardian', target: 1, state: beat(15), needStar: 12,

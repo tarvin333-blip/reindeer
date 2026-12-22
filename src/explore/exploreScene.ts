@@ -1,4 +1,4 @@
-import { type Magma, makeMagma, heatTick, drawPools, forgeArt } from './magma';
+import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
 import { applyControl } from '../ui/touchControls';
 import { ZONE_COUNT, REALMS } from '../data/realms';
@@ -494,7 +494,8 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   if (pass && !force && (st.events.length !== (rescueSite ? 10 : puzzleSites ? 9 : 8) || st.warps.length !== 4 || st.chests.length !== 14)) return null;
   st.seededUntil = st.nextMonsterId;
   if (zone === 6) {
-    st.magma=makeMagma(kind,MW,seed,bank+3,[st.gate,...st.warps,...st.events,...st.landmarks,...st.chests]);
+    st.magma=makeMagma(kind,MW,seed,bank+3,[st.gate,...st.warps,...st.warps.map(w=>({x:w.x,y:w.y+10})),...st.events,...st.landmarks,...st.chests],st.monsters);
+    bfs(); st.reachable=q; st.dist=dist;
   }
   renderBase(st, trail);
   return st;
@@ -517,6 +518,7 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
   const c = cv.getContext('2d')!;
   c.imageSmoothingEnabled = false;
   paintTerrain(c, st, trail);
+  if(st.magma) riverBed(c,st.magma,MW);
   if (st.pass) paintPass(c, st.pass, st.zone, st.kind, MW);
   paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8);
   for (const lm of st.landmarks) {
@@ -578,7 +580,6 @@ function findPath(st: ExploreState, fx: number, fy: number, wx: number, wy: numb
       const ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
       const ni = tileIdx(nx, ny);
-      if (st.magma?.hot[ni] && !st.magma.hot[goal] && !st.magma.hot[cur]) continue;
       if (prev[ni] !== -2 || st.kind[ni] !== 0) continue;
       if (st.pass && ny < bank && !st.explored[ni]) continue;
       prev[ni] = cur;
@@ -692,7 +693,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   reveal(ex);
   showScreen('exploreScreen');
   startZoneAudio(ex.zone);
-  if (ex.magma) showToast('Lava burns! Tap dry ground to walk around it.');
+  if (ex.magma) showToast('Cross at narrow spots. Lava burns every 0.5s!');
   if (!save.seenHints) save.seenHints = [];
   if (!save.seenHints.includes('explore_tut')) {
     save.seenHints.push('explore_tut');
@@ -1421,7 +1422,7 @@ function tick(st: ExploreState, dt: number): void {
   st.grace = Math.max(0, st.grace - dt);
   reveal(st);
   if (st.magma) {
-    const hot = !!st.magma.hot[tileIdx(st.hx>>4,st.hy>>4)];
+    const hot = inLava(st.magma,st.hx,st.hy);
     const hit = heatTick(st.magma,hot,dt,hot ? curHp() : 0,hot ? maxHp() : 0);
     if (hit) {
       save.currentHp = curHp()-hit;
@@ -1622,7 +1623,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
 
   livingGround(c, st, camX, camY, VW, VH, MW, tSec);
-  if (st.magma) drawPools(c,st.magma,camX,camY,VW,VH,tSec);
+  if (st.magma) drawRivers(c,st.magma,st.base,camX,camY,VW,VH,tSec);
   if (st.magma && st.pass) {
     const px=st.pass.mouth*T+8-camX, py=bank*T-camY;
     if(py>-40 && py<VH+70) forgeArt(c,8,px,py,58);
@@ -1830,7 +1831,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     else if (ev.id === 108) drawText(c,'PUZZLE',x,y-36,'#fff2a0');
     else if (Math.hypot(st.hx-ev.x,st.hy-ev.y)<32) drawText(c,'EXPLORE',x,y+16,'#fff2a0');
   }
-  if(st.magma && st.magma.hot[tileIdx(st.hx>>4,st.hy>>4)]) {
+  if(st.magma && inLava(st.magma,st.hx,st.hy)) {
     const m=st.magma;
     drawText(c,m.flash && m.lastHit ? `BURN -${m.lastHit} HP` : 'LAVA!',Math.round(st.hx-camX),Math.round(st.hy-camY)-32,'#ffb53a');
   }
