@@ -3,7 +3,7 @@ import { startPvpBattle } from '../battle/battleController';
 import { cancelLiveDuel, getDuelLobbyState, hostLiveDuel, joinLiveDuel, randomLiveDuel, onDuelLobbyChange } from '../battle/liveDuel';
 import { CLASSES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { drawHero24 } from '../graphics/heroRenderer';
+import { drawMenuHero } from '../graphics/heroSprites';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import {
   getFirebaseConfig,
@@ -132,7 +132,7 @@ function formatSyncTime(ts: number): string {
 }
 
 function renderAvatarLater(canvasId: string, p: PvpHeroProfile, flip = false): void {
-  drawHero24(document.getElementById(canvasId) as HTMLCanvasElement | null, {
+  drawMenuHero(document.getElementById(canvasId) as HTMLCanvasElement | null, {
     raceId: p.raceId,
     classId: p.classId,
     hairColor: p.hairColor,

@@ -52,8 +52,9 @@ import { floorName, SUMMIT, towerLoot, towerStage } from '../data/tower';
 import { startTower, startPvpBattle } from '../battle/battleController';
 import { campState, getCampVisitorById, registerCampCallbacks, walkToFacility } from '../camp/campScene';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
-import { drawBoss24, getUnitSprite16 } from '../graphics/bossAndUnitRenderer';
-import { drawHero24 } from '../graphics/heroRenderer';
+import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
+import { drawUnitIcon } from '../graphics/blockArt';
+import { drawMenuHero } from '../graphics/heroSprites';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
@@ -686,7 +687,7 @@ export function setAbPreview(st: number): void {
   SFX.click();
   uiFlags.lobbyAbPreview = st;
   [0, 1, 2, 3].forEach(i => document.getElementById('abBtn' + i)?.classList.toggle('active', i === st));
-  drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview) });
+  drawMenuHero(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview) });
   const art = document.getElementById('cabinHeroArt') as HTMLImageElement | null;
   if (art) art.src = cabinHeroArt();
 }
@@ -768,7 +769,7 @@ function renderVisitorModal(p: PvpHeroProfile): void {
     </div>
   `;
 
-  drawHero24(document.getElementById('visitorHeroCanvas') as HTMLCanvasElement | null, {
+  drawMenuHero(document.getElementById('visitorHeroCanvas') as HTMLCanvasElement | null, {
     raceId: p.raceId,
     classId: p.classId,
     hairColor: p.hairColor,
@@ -943,7 +944,7 @@ export function renderLobby(): void {
   if (lbSub) lbSub.textContent = `LV.${save.level} ${cls.en}`;
   if (lbCoins) lbCoins.textContent = String(save.coins);
   if (lbGems) lbGems.textContent = String(save.gems);
-  drawHero24(document.getElementById('lobbyMiniCanvas') as HTMLCanvasElement | null, { abStage: 0 });
+  drawMenuHero(document.getElementById('lobbyMiniCanvas') as HTMLCanvasElement | null, { abStage: 0 });
   renderCampQuestBanner();
 
   // Update quick-walk bar badges (locked/level indicator)
@@ -1263,7 +1264,7 @@ function renderCabinContent(container: HTMLElement): void {
       <div class="px-inset info-panel">${info}</div>
     `;
 
-    drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview) });
+    drawMenuHero(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview) });
     (['head', 'weapon', 'outfit'] as const).forEach(sl =>
       drawItemIcon16(document.getElementById('eqIco_' + sl) as HTMLCanvasElement | null, save.equipped[sl])
     );
@@ -1279,7 +1280,7 @@ function renderCabinContent(container: HTMLElement): void {
     const u = pickSel('roster', ownedUnits);
     const rosEntries: GridEntry[] = ownedUnits.map(x => {
       const di = save.deck.indexOf(x.id);
-      return { id: x.id, label: x.name, ...unitTile(x), badge: di !== -1 ? `T${di + 1}` : undefined, draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(x.id), 0, 0); } };
+      return { id: x.id, label: x.name, ...unitTile(x), badge: di !== -1 ? `T${di + 1}` : undefined, draw: el => drawUnitIcon(el, x.id) };
     });
     const slotN = uiFlags.selectedDeckSlot;
     const inDeckIdx = save.deck.indexOf(u.id);
@@ -1306,11 +1307,11 @@ function renderCabinContent(container: HTMLElement): void {
     `;
     save.deck.forEach((uid, idx) => {
       const el = document.getElementById('dkSlot_' + idx) as HTMLCanvasElement | null;
-      if (el) { const c = el.getContext('2d')!; c.imageSmoothingEnabled = false; c.clearRect(0, 0, 16, 16); c.drawImage(getUnitSprite16(uid), 0, 0); }
+      if (el) drawUnitIcon(el, uid);
     });
     drawGrid('roster', rosEntries);
     const ic = document.getElementById('infoIco') as HTMLCanvasElement | null;
-    if (ic) { const c = ic.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(getUnitSprite16(u.id), 0, 0); }
+    if (ic) drawUnitIcon(ic, u.id);
   }
 }
 
@@ -1473,7 +1474,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const u = pickSel('upunit', ownedUnits);
     const entries: GridEntry[] = ownedUnits.map(x => ({
       id: x.id, label: x.name, ...unitTile(x), badge: `${Math.min(MAX_UNIT_LV, save.unitLevels[x.id] || 1)}`,
-      draw: el => { el.getContext('2d')!.drawImage(getUnitSprite16(x.id), 0, 0); }
+      draw: el => drawUnitIcon(el, x.id)
     }));
     const lv = Math.min(MAX_UNIT_LV, save.unitLevels[u.id] || 1);
     const rk = getUnitRankInfo(lv);
@@ -1492,7 +1493,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
       `<div class="fit-scroll">${iconGridHtml('upunit', entries, u.id)}</div><div class="px-inset info-panel">${info}</div>`;
     drawGrid('upunit', entries);
     const ic = document.getElementById('infoIco') as HTMLCanvasElement | null;
-    if (ic) { const c = ic.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(getUnitSprite16(u.id), 0, 0); }
+    if (ic) drawUnitIcon(ic, u.id);
   }
 }
 
@@ -1667,12 +1668,7 @@ export function giveBondGift(unitId: string, giftId: string): void {
     const cv = document.getElementById('bondEventCanvas') as HTMLCanvasElement | null;
     if (titleEl) titleEl.textContent = ev.title;
     if (textEl) textEl.textContent = ev.text;
-    if (cv) {
-      const c = cv.getContext('2d')!;
-      c.imageSmoothingEnabled = false;
-      c.clearRect(0, 0, 16, 16);
-      c.drawImage(getUnitSprite16(u.id), 0, 0);
-    }
+    drawUnitIcon(cv, u.id);
     document.getElementById('bondEventModal')?.classList.add('open');
   } else {
     showToast(`Gave ${gift.name} to ${u.name} (+${gain} Bond XP) ♥`);
@@ -1689,10 +1685,10 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   const curHp = Math.max(1, Math.min(pSt.maxHp, save.currentHp ?? pSt.maxHp));
   const mealReady = curHp >= pSt.maxHp && !!save.mealBuff;
   const canBuyMeal = !mealReady && save.coins >= 25;
-  const unitIco = (u: UnitDef) => (el: HTMLCanvasElement) => { el.getContext('2d')!.drawImage(getUnitSprite16(u.id), 0, 0); };
+  const unitIco = (u: UnitDef) => (el: HTMLCanvasElement) => drawUnitIcon(el, u.id);
   const paintInfoUnit = (u: UnitDef) => {
     const ic = document.getElementById('infoIco') as HTMLCanvasElement | null;
-    if (ic) { const c = ic.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(getUnitSprite16(u.id), 0, 0); }
+    if (ic) drawUnitIcon(ic, u.id);
   };
 
   const head = `

@@ -255,3 +255,33 @@ export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number, 
   if (frames.length >= 9) return frames[MAP_IDLE[Math.floor(tSec / 0.22) % MAP_IDLE.length]];
   return frames[Math.floor(tSec * 2.2) % 2];
 }
+
+/**
+ * Hero portrait for menus (PATCH 187): the class's 32px map sprite, idling. Boxes made for the old
+ * 24px hero keep their size: 48px boxes show a head-to-waist crop, bigger ones the whole body, so one
+ * sprite pixel is always exactly 2 CSS px. Without `tSec` it draws once (and again when the sheet loads).
+ */
+export function drawMenuHero(el: HTMLCanvasElement | null, opts: HeroRenderOptions = {}, tSec = 0): void {
+  if (!el) return;
+  const cls = opts.classId ?? save.classId;
+  const frame = mapHeroFrame(false, 0, tSec, cls);
+  if (!frame) {
+    if (MAP_SETS[cls] && !tSec) {
+      const path = `${import.meta.env.BASE_URL}${MAP_SETS[cls]}`;
+      sharedImage(path).addEventListener('load', () => { if (el.isConnected) drawMenuHero(el, opts); }, { once: true });
+    }
+    if (el.width !== 24) el.width = el.height = 24;
+    drawHero24(el, opts);
+    return;
+  }
+  const bust = el.classList.contains('sp-24-2x');
+  const n = bust ? 24 : 36;
+  if (el.width !== n) el.width = el.height = n;
+  const c = el.getContext('2d');
+  if (!c) return;
+  c.imageSmoothingEnabled = false;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, n, n);
+  if (opts.flipX) c.setTransform(-1, 0, 0, 1, n, 0);
+  c.drawImage(frame, bust ? -4 : 2, bust ? 0 : 4);
+}

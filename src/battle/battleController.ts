@@ -1,3 +1,4 @@
+import { OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
 import { setArena } from '../graphics/arenaArt';
@@ -642,6 +643,8 @@ export function updateBattleHUD(): void {
   const nextCanvas = document.getElementById('nextCanvas') as HTMLCanvasElement | null;
   const nextCtx = nextCanvas?.getContext('2d');
   if (nextCtx) {
+    setTileScale(3); // 96px backing for the 32px box
+    nextCtx.setTransform(3, 0, 0, 3, 0, 0);
     nextCtx.imageSmoothingEnabled = false;
     nextCtx.clearRect(0, 0, 32, 32);
     const tSec = performance.now() / 1000;
@@ -1190,6 +1193,8 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
     ? getCutInAssetPath(battle.pvpOpponent.classId, 0)
     : getBossCutInAssetPath(sObj, 0);
   const preloadPromise = Promise.all([
+    preloadSprite(UNIT_SHEET),
+    preloadSprite(OBSTACLE_SHEET),
     preloadSprite(getCutInAssetPath(save.classId, 0)),
     preloadSprite(oppCutInPath),
     preloadSfxPack()

@@ -1,7 +1,6 @@
-import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup, type UnitColorGroup } from '../data/units';
-import { getLoadedSprite, getUnitAssetPath } from './assetLoader';
-import { px, shadeHex } from './pixelPrimitives';
-import { getUnitSprite16 } from './unitSpriteCatalog';
+import { COLOR_GROUP_STYLE, type UnitColorGroup } from '../data/units';
+import { obstacleBlock, orbBlock, starBlock, unitBlock } from './blockArt';
+import { px } from './pixelPrimitives';
 
 export type EnemyObstacleType = import('../battle/obstacleRules').Obstacle | 'curse';
 
@@ -114,241 +113,57 @@ export function getObstacleSprite16(type: EnemyObstacleType, hp = 1, color?: Uni
   return off;
 }
 
-/**
- * Draws a stepped 100% pixel-art gem/tile frame (NO vector arc() circles!).
- */
-function drawPixelRoundedTile(
-  c: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  bg: string,
-  rim: string,
-  hi: string,
-  pxStep = 2
-): void {
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  const rw = Math.round(w);
-  const rh = Math.round(h);
-  const p = Math.max(2, pxStep);
-
-  // Outer stepped silhouette (cut 1 pixel-step off each corner for cozy pixel-art gem shape)
-  c.fillStyle = rim;
-  c.fillRect(rx + p, ry, rw - p * 2, rh);
-  c.fillRect(rx, ry + p, rw, rh - p * 2);
-
-  // Inner shaded fill
-  c.fillStyle = bg;
-  c.fillRect(rx + p, ry + p, rw - p * 2, rh - p * 2);
-
-  // Top-left pixel highlight bevel (lineless shading)
-  c.fillStyle = hi;
-  c.fillRect(rx + p, ry + p, rw - p * 3, p);
-  c.fillRect(rx + p, ry + p, p, rh - p * 3);
+/** Blits a cached block; half-pixel snapping keeps falling blocks on the device grid. */
+function blit(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, x: number, y: number, w: number, h: number): void {
+  c.imageSmoothingEnabled = false;
+  c.drawImage(cv, Math.round(x * 2) / 2, Math.round(y * 2) / 2, w, h);
 }
 
-/**
- * Draws a normal unit tile on the 6x8 pixel grid.
- */
+/** Dark corner tag with a short text (xN multiplier, bomb timer). */
+function cornerTag(c: CanvasRenderingContext2D, right: number, bottom: number, text: string, fg: string, bg = '#2a2040', small = false): void {
+  if (small) { // tiny cells on short screens: keep the picture visible
+    c.save(); c.translate(right + 2, bottom + 2); c.scale(0.7, 0.7);
+    cornerTag(c, 0, 0, text, fg, bg);
+    c.restore();
+    return;
+  }
+  c.font = '13px "Jersey 15", monospace';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const w = Math.max(12, text.length * 7 + 4);
+  c.fillStyle = bg;
+  c.fillRect(right - w + 1, bottom - 12, w - 2, 12);
+  c.fillRect(right - w, bottom - 11, w, 10);
+  c.fillStyle = fg;
+  c.fillText(text, right - w / 2, bottom - 5.5);
+}
+
+/** A unit block, or a fused one spanning fusedW x fusedH cells. */
 export function drawGridUnitTile(
   c: CanvasRenderingContext2D,
   x: number,
   y: number,
   size: number,
   unitId: string,
-  opts: {
-    cursed?: boolean;
-    overcharged?: boolean;
-    fusedW?: number;
-    fusedH?: number;
-    pulse?: number;
-  } = {}
+  opts: { cursed?: boolean; overcharged?: boolean; fusedW?: number; fusedH?: number; pulse?: number } = {}
 ): void {
-  const u = getUnitById(unitId);
-  const colStyle = COLOR_GROUP_STYLE[getUnitColorGroup(u)];
   const fw = opts.fusedW || 1;
   const fh = opts.fusedH || 1;
-  const totalW = size * fw;
-  const totalH = size * fh;
-  const pad = 2;
-  const pxStep = Math.max(2, Math.round(size / 14));
-
-  c.save();
-  c.imageSmoothingEnabled = false;
-
-  const mult = fw * fh;
-  const isPower = fw >= 2 && fh >= 2;
-  const isFused = mult >= 2;
-  const rimCol = opts.overcharged ? '#dfb96e' : isPower ? '#c99b44' : isFused ? shadeHex(colStyle.rim, 16) : colStyle.rim;
-  const bgCol = isPower ? shadeHex(colStyle.bg, 14) : isFused ? shadeHex(colStyle.bg, 8) : colStyle.bg;
-  const hiCol = shadeHex(bgCol, 22);
-
-  drawPixelRoundedTile(
-    c,
-    x + pad,
-    y + pad,
-    totalW - pad * 2,
-    totalH - pad * 2,
-    bgCol,
-    rimCol,
-    hiCol,
-    pxStep
-  );
-
-  // Subtle decorative inner energy bar for tall/wide fused blocks
-  if (isFused && !isPower) {
-    c.fillStyle = shadeHex(bgCol, 16);
-    if (fh > fw) {
-      c.fillRect(x + Math.round(totalW * 0.35), y + pad + pxStep * 2, Math.round(totalW * 0.3), totalH - pad * 2 - pxStep * 4);
-    } else {
-      c.fillRect(x + pad + pxStep * 2, y + Math.round(totalH * 0.35), totalW - pad * 2 - pxStep * 4, Math.round(totalH * 0.3));
-    }
-  }
-
-  // Draw crisp 16x16 unit pixel sprite scaled cleanly inside (noticeably larger when fused!)
-  const baseDim = Math.min(totalW, totalH);
-  const spriteSz = Math.max(
-    16,
-    Math.round(isPower ? baseDim * 0.80 : isFused ? baseDim * 0.86 : baseDim * 0.72)
-  );
-  const sx = Math.round(x + (totalW - spriteSz) / 2);
-  const sy = Math.round(y + (totalH - spriteSz) / 2);
-  const png = getLoadedSprite(getUnitAssetPath(unitId));
-  if (png) {
-    c.drawImage(png, sx, sy, spriteSz, spriteSz);
-  } else {
-    c.drawImage(getUnitSprite16(unitId), sx, sy, spriteSz, spriteSz);
-  }
-
-  // Fused & Power Block glints + multiplier badge (x2, x3, x4, x6, x9...)
-  if (isFused) {
-    const gl = isPower
-      ? opts.pulse && opts.pulse > 0.5
-        ? '#faecc2'
-        : '#dfb96e'
-      : shadeHex(colStyle.accent, 24);
-    c.fillStyle = gl;
-    c.fillRect(x + pad + pxStep, y + pad + pxStep, pxStep * 2, pxStep);
-    c.fillRect(x + totalW - pad - pxStep * 3, y + totalH - pad - pxStep * 2, pxStep * 2, pxStep);
-
-    c.fillStyle = isPower ? '#43394f' : 'rgba(67, 57, 79, 0.88)';
-    c.fillRect(x + totalW - 22, y + totalH - 13, 18, 10);
-    c.fillStyle = isPower ? '#ffe380' : '#faecc2';
-    c.font = '12px "Jersey 15", monospace';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(`x${mult}`, x + totalW - 13, y + totalH - 8);
-  }
-
-  // Overcharged golden shimmer
-  if (opts.overcharged) {
-    c.fillStyle = '#faecc2';
-    c.fillRect(x + pad + 2, y + pad + 2, 4, 4);
-    c.fillRect(x + totalW - pad - 6, y + pad + 2, 4, 4);
-  }
-
-  // Cursed Lock pixel chains overlay
-  if (opts.cursed) {
-    const ch = getObstacleSprite16('curse', 1);
-    c.drawImage(ch, x + 2, y + 2, totalW - 4, totalH - 4);
-  }
-
-  c.restore();
+  blit(c, unitBlock(unitId, size, fw, fh, !!opts.overcharged, !!opts.cursed), x, y, size * fw, size * fh);
+  if (fw * fh >= 2) cornerTag(c, Math.round(x + size * fw) - 3, Math.round(y + size * fh) - 4, `x${fw * fh}`, (opts.pulse ?? 0) > 0.5 ? '#fff4c4' : '#ffd35c');
 }
 
-/**
- * Draws a Crash Detonator Orb (100% pixel-art pulsing crystal star orb — triggers ALL matching color-element units!).
- */
-export function drawCrashOrbTile(
-  c: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  unitId: string,
-  tSec: number
-): void {
-  const u = getUnitById(unitId);
-  const colStyle = COLOR_GROUP_STYLE[getUnitColorGroup(u)];
-  const pulse = Math.sin(tSec * 7) * 0.5 + 0.5;
-  const cx = Math.round(x + size / 2);
-  const cy = Math.round(y + size / 2);
-  const p = Math.max(2, Math.round(size / 14));
-
-  c.save();
-  c.imageSmoothingEnabled = false;
-
-  // Stepped pixel diamond / star core (100% pixel art, zero vector circles!)
-  const rad = Math.round(size * 0.34);
-  c.fillStyle = colStyle.rim;
-  c.fillRect(cx - rad, cy - p * 2, rad * 2, p * 4);
-  c.fillRect(cx - p * 2, cy - rad, p * 4, rad * 2);
-  c.fillRect(cx - rad + p, cy - rad + p, (rad - p) * 2, (rad - p) * 2);
-
-  // Inner bright crystal core
-  c.fillStyle = pulse > 0.5 ? shadeHex(colStyle.bg, 26) : colStyle.bg;
-  c.fillRect(cx - rad + p, cy - p, (rad - p) * 2, p * 2);
-  c.fillRect(cx - p, cy - rad + p, p * 2, (rad - p) * 2);
-  c.fillRect(cx - p * 2, cy - p * 2, p * 4, p * 4);
-
-  // Bright cream star sparkle center
-  c.fillStyle = '#faecc2';
-  c.fillRect(cx - p, cy - p, p * 2, p * 2);
-
-  // Orbiting 2px sparkle dots
-  const spOff = Math.round(rad * 0.85);
-  c.fillStyle = pulse > 0.5 ? '#faecc2' : colStyle.accent;
-  c.fillRect(cx - spOff, cy - spOff, p, p);
-  c.fillRect(cx + spOff - p, cy + spOff - p, p, p);
-
-  // Tiny "!" detonator mark at bottom-right
-  c.fillStyle = '#43394f';
-  c.fillRect(x + size - 11, y + size - 11, 9, 9);
-  c.fillStyle = '#ffe380';
-  c.font = '12px "Jersey 15", monospace';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText('!', x + size - 6.5, y + size - 6);
-
-  c.restore();
+/** Crash Orb: a round bauble whose rim and sparks blink. */
+export function drawCrashOrbTile(c: CanvasRenderingContext2D, x: number, y: number, size: number, unitId: string, tSec: number): void {
+  blit(c, orbBlock(unitId, size, Math.sin(tSec * 7) > 0), x, y, size, size);
 }
 
-/**
- * Draws a Special Combo Rainbow Star Bomb (3x3 Nova Detonator!).
- */
-export function drawStarBombTile(
-  c: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  tSec: number
-): void {
-  const p = Math.max(2, Math.round(size / 14));
-  const pulse = Math.floor(tSec * 6) % 3;
-  const cols = ['#e07b67', '#dfb96e', '#a58fbc'];
-  const rim = cols[pulse];
-  const bg = cols[(pulse + 1) % 3];
-
-  c.save();
-  c.imageSmoothingEnabled = false;
-  drawPixelRoundedTile(c, x + 2, y + 2, size - 4, size - 4, bg, rim, '#faecc2', p);
-
-  const cx = Math.round(x + size / 2);
-  const cy = Math.round(y + size / 2);
-  // Crisp pixel 4-point star
-  c.fillStyle = '#faecc2';
-  c.fillRect(cx - p, cy - p * 4, p * 2, p * 8);
-  c.fillRect(cx - p * 4, cy - p, p * 8, p * 2);
-  c.fillRect(cx - p * 2, cy - p * 2, p * 4, p * 4);
-  c.fillStyle = '#43394f';
-  c.fillRect(cx - Math.floor(p / 2), cy - Math.floor(p / 2), p, p);
-  c.restore();
+/** Star Bomb (3x3 nova): the frame cycles pink, gold, violet. */
+export function drawStarBombTile(c: CanvasRenderingContext2D, x: number, y: number, size: number, tSec: number): void {
+  blit(c, starBlock(size, Math.floor(tSec * 6) % 3), x, y, size, size);
 }
 
-/**
- * Draws an Enemy Obstacle on the grid with countdown / HP indicator.
- */
+/** Enemy obstacle on a dark slate tile with its timer / hits left. */
 export function drawEnemyObstacleTile(
   c: CanvasRenderingContext2D,
   x: number,
@@ -359,29 +174,16 @@ export function drawEnemyObstacleTile(
   timer?: number,
   color?: UnitColorGroup
 ): void {
-  c.save();
-  c.imageSmoothingEnabled = false;
-
-  const sp = getObstacleSprite16(type, hp, color);
-  const pad = 2;
-  c.drawImage(sp, Math.round(x + pad), Math.round(y + pad), Math.round(size - pad * 2), Math.round(size - pad * 2));
-
+  blit(c, obstacleBlock(type, hp, size, color, () => getObstacleSprite16(type, hp, color)), x, y, size, size);
   if (type === 'bomb' && timer !== undefined) {
-    c.fillStyle = timer <= 1 ? '#b53a46' : '#43394f';
-    c.fillRect(x + size - 13, y + size - 12, 11, 10);
-    c.fillStyle = '#faecc2';
-    c.font = '13px "Jersey 15", monospace';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(String(timer), x + size - 7.5, y + size - 6.5);
+    cornerTag(c, Math.round(x + size) - 3, Math.round(y + size) - 4, String(timer), '#ffffff', timer <= 1 ? '#d8344c' : '#2a2040', size < 34);
   } else if (type === 'armor') {
-    // Small shield pip dots showing remaining hits
+    const d = size < 34 ? 4 : 6;
     for (let i = 0; i < hp; i++) {
-      c.fillStyle = '#43394f';
-      c.fillRect(x + 4 + i * 7, y + size - 8, 6, 6);
-      c.fillStyle = '#dfb96e';
-      c.fillRect(x + 5 + i * 7, y + size - 7, 4, 4);
+      c.fillStyle = '#181428';
+      c.fillRect(Math.round(x) + 3 + i * (d + 1), Math.round(y + size) - d - 4, d, d);
+      c.fillStyle = '#ffd35c';
+      c.fillRect(Math.round(x) + 4 + i * (d + 1), Math.round(y + size) - d - 3, d - 2, d - 2);
     }
   }
-  c.restore();
 }

@@ -3,6 +3,7 @@ import { SFX } from '../audio/sfx';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, describeNormalAttack, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
 import { drawHero24 } from '../graphics/heroRenderer';
+import { drawMenuHero } from '../graphics/heroSprites';
 import { CLASS_UNLOCKS, ccDraft, DEFAULT_SAVE, isClassUnlocked, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
 import { publishMyDefenseProfile, pvpState, syncHallOfFame } from '../online/pvpService';
 import { startGuidedTutorial } from './guidedTutorial';
@@ -232,7 +233,7 @@ export function renderClassSelect(): void {
   }
 
   list.forEach(cls =>
-    drawHero24(document.getElementById('csPrev_' + cls.id) as HTMLCanvasElement | null, {
+    drawMenuHero(document.getElementById('csPrev_' + cls.id) as HTMLCanvasElement | null, {
       raceId: cls.raceId,
       classId: cls.id,
       hairColor: ccDraft.hairColor,

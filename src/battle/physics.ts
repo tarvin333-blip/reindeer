@@ -1,3 +1,4 @@
+import { boardScale, setTileScale } from '../graphics/blockArt';
 import { clearsOnLanding, remainingHp, obstacleStats } from './obstacleRules';
 import { paintBoard, paintBoardEdges } from '../graphics/boardSkins';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
@@ -277,8 +278,9 @@ export function resizeBattleCanvas(): void {
   if (!rect.width || !rect.height) return;
   phys.cw = Math.max(200, Math.floor(rect.width));
   phys.ch = Math.max(1, Math.floor(rect.height));
-  canvas.width = phys.cw;
-  canvas.height = phys.ch;
+  // Two device pixels per unit on phones, so 32px block art stays on whole pixels.
+  canvas.width = phys.cw * boardScale();
+  canvas.height = phys.ch * boardScale();
 
   // Reserve a full 1x cellSize strip at top so hovering preview piece matches landed block size 1:1!
   const availW = phys.cw - 12;
@@ -1801,6 +1803,9 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  const scale = canvas.width / Math.max(1, phys.cw);
+  setTileScale(scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, phys.cw, phys.ch);

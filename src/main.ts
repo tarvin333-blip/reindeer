@@ -28,7 +28,7 @@ import {
 } from './battle/battleController';
 import { onBlocksBroken, useClassSkill } from './battle/combat';
 import { battle, dropPieceInColumn, getActiveStageObj, phys } from './battle/physics';
-import { drawHero24 } from './graphics/heroRenderer';
+import { drawMenuHero } from './graphics/heroSprites';
 import { renderCinematicTitle } from './graphics/panoramaIntro';
 import { updateAndDrawSplatter } from './graphics/splatterFx';
 import { loadSave, save, uiFlags } from './state/saveStore';
@@ -308,10 +308,7 @@ function loop(ts: number): void {
   if (document.getElementById('lobbyScreen')?.classList.contains('active')) {
     tickAndRenderCamp(dt, tSec);
     if (uiFlags.activeDrawer === 'cabin' && uiFlags.cabinSubTab === 'hero') {
-      drawHero24(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, {
-        abStage: Math.min(2, uiFlags.lobbyAbPreview),
-        bob
-      });
+      drawMenuHero(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview), bob }, tSec);
     }
   }
   if (document.getElementById('exploreScreen')?.classList.contains('active')) {
