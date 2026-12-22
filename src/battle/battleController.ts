@@ -129,6 +129,16 @@ interface ContextHintDef {
 }
 
 const CONTEXT_HINTS: Record<string, ContextHintDef> = {
+  obstacle_mould: {
+    pointer: 'Match its colour!',
+    title: 'Candy Mould',
+    body: 'A mould only cracks when you blast blocks of <b>the same colour</b> right next to it (a ★ NOVA also works). It pays coins and ULT gauge.'
+  },
+  obstacle_vine: {
+    pointer: 'Cut the root!',
+    title: 'Frost Vine',
+    body: 'Every enemy turn the root swallows a block beside it. <b>Blast next to the root</b> (the one with eyes) and the whole vine withers into shield.'
+  },
   obstacle_meteor: {
     pointer: 'Clear below the arrow!',
     title: 'Meteor',
@@ -276,7 +286,7 @@ export function openBattleTutorial(): void {
 
 function handleTutorialEvent(ev: TutorialEvent): void {
   // Contextual obstacle help (triggers once per obstacle type when actually encountered!)
-  if (ev === 'obstacle_meteor' || ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse' || ev === 'hazard_row' || ev === 'hazard_seal') {
+  if (ev === 'obstacle_mould' || ev === 'obstacle_vine' || ev === 'obstacle_meteor' || ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse' || ev === 'hazard_row' || ev === 'hazard_seal') {
     if (!save.seenHints) save.seenHints = [];
     // never in a live duel: a popup would pause my board while the other player keeps going
     if (!battle.liveDuel && !save.seenHints.includes(ev) && tutorialStep < 0 && !activeContextHint && battle.active) {

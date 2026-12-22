@@ -51,6 +51,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',
       'The World Map has 10 zones. Move past walls and furniture to face the boss in clear sight. In Magma Hollow, lava rivers burn for 2% max HP every half second down to 1 HP. Tap the opposite bank at a narrow crossing. Cliffs and chasms block movement. Follow the rails and cross the bridge to the furnace.',
       'Zone 7: Amber syrup slows movement by 45%. Walk over a heart candy to restore 10% max HP. Each mint dot marks a candy you can use once per expedition. Full HP leaves it untouched.',
+      'Candy Mould (Candy Slime): only a blast of its own colour next to it cracks it, or a NOVA.',
+      'Frost Vine (Frost Wolf): the root swallows one neighbouring block every enemy turn, up to 4. Blast beside the root to wither it all; creepers can also be cut one by one.',
       'Zone 8: Meteors resist adjacent blasts. Remove their support to land them on the bottom row, or hit them directly with NOVA.',
       'Use NORMAL / HARD / HELL at the Village Gate. Hard guardians unlock the next Hard zone. Each Hell zone requires its own Hard clear and the previous Hell clear.',
       'Hard enemies have more HP, stronger attacks, faster ATB and more elites. Battle coins and EXP are +50%; rare and epic gear drops improve.',

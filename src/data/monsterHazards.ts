@@ -17,18 +17,18 @@ export type HazOp =
   | { op: 'squeeze'; where: 'edge' | 'edges' | 'random'; turns: number };
 
 export interface MonsterHazard {
-  regular: Exclude<HazObstacle,'meteor'>;
+  regular: Exclude<HazObstacle,'meteor'|'mould'|'vine'|'vineroot'>;
   moves: HazOp[];
 }
 
 export const MONSTER_HAZARDS: Record<string, MonsterHazard> = {
   // Zone 1
   cookie: { regular: 'ice', moves: [{ op: 'drop', kind: 'ice', n: 2, aim: 'tall' }] },
-  candyslime: { regular: 'ice', moves: [{ op: 'curse', n: 2 }] },
+  candyslime: { regular: 'ice', moves: [{ op: 'drop', kind: 'mould', n: 2, aim: 'center' }, { op: 'curse', n: 2 }] },
   ginger: { regular: 'ice', moves: [{ op: 'rowBottom', kind: 'ice' }, { op: 'drop', kind: 'ice', n: 2, aim: 'center' }] },
   // Zone 2
   snowimp: { regular: 'bomb', moves: [{ op: 'drop', kind: 'bomb', n: 2, aim: 'random' }] },
-  frostwolf: { regular: 'ice', moves: [{ op: 'drop', kind: 'ice', n: 3, aim: 'short' }] },
+  frostwolf: { regular: 'ice', moves: [{ op: 'drop', kind: 'vineroot', n: 1, aim: 'short' }, { op: 'drop', kind: 'ice', n: 3, aim: 'short' }] },
   snowman: { regular: 'ice', moves: [{ op: 'rowTop', kind: 'ice', gaps: 1 }, { op: 'drop', kind: 'ice', n: 3, aim: 'short' }] },
   // Zone 3
   toysoldier: { regular: 'armor', moves: [{ op: 'drop', kind: 'armor', n: 2, aim: 'center' }] },
@@ -48,7 +48,7 @@ export const MONSTER_HAZARDS: Record<string, MonsterHazard> = {
 export function hazOpText(m: HazOp): string {
   // short: it sits in the narrow NEXT card beside the board
   switch (m.op) {
-    case 'drop': return `${m.n} ${m.kind.toUpperCase()} ${m.aim === 'tall' ? 'TALL' : m.aim === 'short' ? 'LOW' : m.aim === 'center' ? 'MID' : 'RAND'}`;
+    case 'drop': return `${m.n} ${(m.kind === 'vineroot' ? 'vine' : m.kind).toUpperCase()} ${m.aim === 'tall' ? 'TALL' : m.aim === 'short' ? 'LOW' : m.aim === 'center' ? 'MID' : 'RAND'}`;
     case 'curse': return `CURSE ${m.n}`;
     case 'rowTop': return `${m.kind.toUpperCase()} ROW TOP`;
     case 'rowBottom': return `${m.kind.toUpperCase()} ROW UP`;

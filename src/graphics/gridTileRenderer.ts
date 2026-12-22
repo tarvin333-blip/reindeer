@@ -1,4 +1,4 @@
-import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup } from '../data/units';
+import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup, type UnitColorGroup } from '../data/units';
 import { getLoadedSprite, getUnitAssetPath } from './assetLoader';
 import { px, shadeHex } from './pixelPrimitives';
 import { getUnitSprite16 } from './unitSpriteCatalog';
@@ -10,8 +10,8 @@ const obstacleCache: Record<string, HTMLCanvasElement> = {};
 /**
  * 16x16 True Pixel Art Sprites for Enemy Obstacles & Special Orbs (no smooth vector circles!).
  */
-export function getObstacleSprite16(type: EnemyObstacleType, hp = 1): HTMLCanvasElement {
-  const key = `${type}_${hp}`;
+export function getObstacleSprite16(type: EnemyObstacleType, hp = 1, color?: UnitColorGroup): HTMLCanvasElement {
+  const key = `${type}_${hp}_${color ?? ''}`;
   if (obstacleCache[key]) return obstacleCache[key];
 
   const off = document.createElement('canvas');
@@ -20,7 +20,26 @@ export function getObstacleSprite16(type: EnemyObstacleType, hp = 1): HTMLCanvas
   const c = off.getContext('2d')!;
   c.imageSmoothingEnabled = false;
 
-  if(type==='meteor'){
+  if(type==='mould'){
+    // A candy mould: cream tray with a hollow in the colour it wants.
+    const tone = COLOR_GROUP_STYLE[color ?? 'crimson'];
+    px(c,1,2,'#7a4a3a',14,12); px(c,2,1,'#7a4a3a',12,14);
+    px(c,2,3,'#f6dfc0',12,10); px(c,3,2,'#fff1dc',10,1);
+    px(c,4,5,tone.rim,8,6); px(c,5,4,tone.rim,6,8);
+    px(c,5,6,tone.bg,6,4); px(c,6,5,tone.bg,4,6);
+    px(c,6,6,'#ffffff',2,1); px(c,2,13,'#d4a374',12,1);
+  } else if (type === 'vine' || type === 'vineroot') {
+    px(c,3,1,'#2f5c43',3,5); px(c,5,4,'#2f5c43',7,3); px(c,10,6,'#2f5c43',3,6);
+    px(c,4,11,'#2f5c43',8,3); px(c,3,8,'#2f5c43',3,5);
+    px(c,4,2,'#76b08c',1,3); px(c,6,5,'#76b08c',5,1); px(c,11,7,'#76b08c',1,4); px(c,5,12,'#76b08c',6,1);
+    px(c,1,3,'#a9d9bc',3,2); px(c,12,2,'#a9d9bc',3,3); px(c,12,12,'#a9d9bc',3,2); px(c,1,13,'#a9d9bc',3,2);
+    if (type === 'vineroot') {
+      px(c,4,5,'#4a2c22',8,8); px(c,5,4,'#4a2c22',6,10);
+      px(c,5,6,'#8a5a3c',6,5); px(c,6,5,'#b07c52',3,2);
+      px(c,6,8,'#ffcf55',2,2); px(c,9,8,'#ffcf55',2,2);
+      px(c,2,13,'#4a2c22',3,2); px(c,11,13,'#4a2c22',3,2);
+    }
+  } else if(type==='meteor'){
     // A falling star and a landing stripe at the base.
     px(c,2,1,'#301c53',12,11);
     px(c,1,3,'#301c53',14,7);
@@ -337,12 +356,13 @@ export function drawEnemyObstacleTile(
   size: number,
   type: EnemyObstacleType,
   hp: number,
-  timer?: number
+  timer?: number,
+  color?: UnitColorGroup
 ): void {
   c.save();
   c.imageSmoothingEnabled = false;
 
-  const sp = getObstacleSprite16(type, hp);
+  const sp = getObstacleSprite16(type, hp, color);
   const pad = 2;
   c.drawImage(sp, Math.round(x + pad), Math.round(y + pad), Math.round(size - pad * 2), Math.round(size - pad * 2));
 

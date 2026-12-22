@@ -24,7 +24,8 @@ import {
   spawnCanvasText,
   spawnParticles,
   spawnShockwave,
-  type GridCell
+  type GridCell,
+  mouldColor
 } from './physics';
 
 interface Plan {
@@ -134,6 +135,7 @@ function newObstacle(kind: HazObstacle, row: number): GridCell {
     id: phys.nextUid++,
     kind: 'enemy',
     enemyType: kind,
+    color: kind === 'mould' ? mouldColor() : undefined,
     ...obstacleStats(kind),
     animY: -(row + 1.5) * phys.cellSize,
     animVy: 55,
@@ -167,6 +169,8 @@ export function runSignatureHazard(): boolean {
       if (dropInto(c, m.kind)) impacts.push({...cellCenter(row,c),kind:m.kind});
     }
     if(m.kind==='meteor' && impacts.length) emitTutorialEvent('obstacle_meteor');
+    if (m.kind === 'mould' && impacts.length) emitTutorialEvent('obstacle_mould');
+    if (m.kind === 'vineroot' && impacts.length) emitTutorialEvent('obstacle_vine');
     if (m.kind === 'bomb') emitTutorialEvent('obstacle_bomb');
     else if (m.kind === 'armor') emitTutorialEvent('obstacle_armor');
   } else if (m.op === 'curse') {

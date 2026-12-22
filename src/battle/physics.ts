@@ -14,7 +14,8 @@ import {
   getUnitById,
   getUnitColorGroup,
   getUnitPower,
-  getUnitRankInfo
+  getUnitRankInfo,
+  type UnitColorGroup
 } from '../data/units';
 import {
   drawCrashOrbTile,
@@ -39,6 +40,7 @@ export interface GridCell {
   enemyType?: Exclude<EnemyObstacleType, 'curse'>;
   hp?: number;
   timer?: number;
+  color?: UnitColorGroup; // Candy Mould: the blast colour that cracks it
   animY: number;    // Negative vertical offset while falling
   animVy: number;   // Gravity velocity (slow start -> fast end)
   impactT: number;  // 1..0 elastic squash, bounce, and tilt timer after landing
@@ -187,6 +189,8 @@ export type TutorialEvent =
   | 'skill_ready'
   | 'obstacle_bomb'
   | 'obstacle_meteor'
+  | 'obstacle_mould'
+  | 'obstacle_vine'
   | 'obstacle_armor'
   | 'obstacle_curse'
   | 'hazard_row'
@@ -1024,6 +1028,60 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
   boardCast(sObj,impacts);
 }
 
+const VINES_PER_ROOT = 4;
+
+/** Colour a new mould asks for: one the deck actually carries, so it is always solvable. */
+export function mouldColor(): UnitColorGroup {
+  const pool = save.deck.map((_, i) => getUnitColorGroup(getUnitById(getDeckUnitId(i))));
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** A cut root takes every creeper with it. Returns how many withered. */
+function witherVines(): number {
+  if (phys.grid.some(row => row.some(k => k?.kind === 'enemy' && k.enemyType === 'vineroot'))) return 0;
+  let n = 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const k = phys.grid[r][c];
+    if (k?.kind === 'enemy' && k.enemyType === 'vine') {
+      const pt = cellCenter(r, c);
+      spawnParticles(pt.x, pt.y, '#a9d9bc', 8);
+      phys.grid[r][c] = null;
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Each enemy turn a root swallows one neighbouring unit block (never an empty cell, so the pile gets no taller). */
+export function spreadVines(): void {
+  let roots = 0, vines = 0;
+  for (const row of phys.grid) for (const k of row) {
+    if (k?.kind !== 'enemy') continue;
+    // a fresh root rests one enemy turn, so it can be cut before it creeps
+    if (k.enemyType === 'vineroot') { if (k.timer) k.timer--; else roots++; }
+    if (k.enemyType === 'vine') vines++;
+  }
+  let grow = Math.min(roots, roots * VINES_PER_ROOT - vines);
+  if (grow <= 0) return;
+  const next: [number, number][] = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const k = phys.grid[r][c];
+    if (k?.kind !== 'unit') continue;
+    const touches = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dr, dc]) => {
+      const nb = phys.grid[r + dr]?.[c + dc];
+      return nb?.kind === 'enemy' && (nb.enemyType === 'vine' || nb.enemyType === 'vineroot');
+    });
+    if (touches) next.push([r, c]);
+  }
+  while (grow > 0 && next.length) {
+    const [r, c] = next.splice(Math.floor(Math.random() * next.length), 1)[0];
+    phys.grid[r][c] = { id: phys.nextUid++, kind: 'enemy', enemyType: 'vine', ...obstacleStats('vine'), animY: 0, animVy: 0, impactT: 0.85, tiltDir: 1 };
+    const pt = cellCenter(r, c);
+    spawnParticles(pt.x, pt.y, '#76b08c', 10);
+    grow--;
+  }
+}
+
 /**
  * Ticks down Timer Bombs at end of player turn; bombs hitting 0 explode on player!
  */
@@ -1059,7 +1117,8 @@ export function tickEnemyBombTimers(): number {
  */
 function hitAdjacentObstacles(
   blastedCoords: [number, number][],
-  isHeavyBlast: boolean
+  isHeavyBlast: boolean,
+  blastColor?: UnitColorGroup
 ): void {
   const checked = new Set<string>();
   const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -1085,12 +1144,27 @@ function hitAdjacentObstacles(
         spawnCanvasText(pt.x, pt.y - 6, '✦ +50%', '#ba954a');
       } else if (neighbor.kind === 'enemy') {
         const hp=neighbor.hp ?? 1;
-        neighbor.hp=remainingHp(neighbor.enemyType ?? 'ice',hp,isHeavyBlast);
+        neighbor.hp=remainingHp(neighbor.enemyType ?? 'ice',hp,isHeavyBlast,blastColor,neighbor.color);
         if(neighbor.hp===hp) continue;
         if (neighbor.hp <= 0) {
           phys.grid[nr][nc] = null;
           bumpQuest('junk');
-          if (neighbor.enemyType === 'ice') {
+          if (neighbor.enemyType === 'mould') {
+            const skAdd = Math.round(14 * CLASSES[save.classId].chargeMult);
+            battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
+            save.coins += 12;
+            bumpQuest('new_block');
+            SFX.unitSkill('gold');
+            spawnParticles(pt.x, pt.y, '#f7a8c4', 16);
+            spawnCanvasText(pt.x, pt.y, '🪙 +12', '#ba954a');
+          } else if (neighbor.enemyType === 'vineroot') {
+            const n = witherVines();
+            bumpQuest('new_block');
+            battle.turnShield += 10 + n * 6;
+            SFX.shield();
+            spawnParticles(pt.x, pt.y, '#76b08c', 18);
+            spawnCanvasText(pt.x, pt.y, `ROOT CUT +${10 + n * 6}`, '#467d5e');
+          } else if (neighbor.enemyType === 'ice') {
             battle.turnShield += 14;
             SFX.shield();
             spawnParticles(pt.x, pt.y, '#83a8c2', 14);
@@ -1460,7 +1534,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
   spawnFlyOrb(avgX, avgY, 'bSkillBarWrap', '#a68bc4', '#745b91', `⚡ +${skillGain}%`, 790, 90);
 
   // Hit adjacent Enemy Obstacles & Cursed Locks!
-  hitAdjacentObstacles(cluster, isGiant || chain >= 2);
+  hitAdjacentObstacles(cluster, isGiant || chain >= 2, getUnitColorGroup(unit));
 
   // Trigger any adjacent Star Bombs in a chain reaction!
   for (const [sr, sc] of adjacentStarBombs) {
@@ -1659,7 +1733,7 @@ export function stepGridAnimations(dt: number): void {
           cell.impactT = Math.max(0.55, speedRatio);
           cell.tiltDir = cell.tiltDir || (Math.random() < 0.5 ? -1 : 1);
           const landKind = cell.kind === 'enemy' ? (cell.enemyType || 'ice') : cell.kind;
-          SFX.land(landKind==='meteor'?'armor':landKind, speedRatio);
+          SFX.land(landKind==='meteor'||landKind==='mould'?'armor':landKind==='vine'||landKind==='vineroot'?'ice':landKind, speedRatio);
 
           // Ripple a subtle secondary squash & opposite tilt to the block directly underneath!
           if (r + 1 < ROWS && phys.grid[r + 1][c]) {
@@ -1903,7 +1977,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       } else if (cell.kind === 'star_bomb') {
         drawStarBombTile(ctx, x, y, cs, tSec);
       } else if (cell.kind === 'enemy' && cell.enemyType) {
-        drawEnemyObstacleTile(ctx, x, y, cs, cell.enemyType, cell.hp || 1, cell.timer);
+        drawEnemyObstacleTile(ctx, x, y, cs, cell.enemyType, cell.hp || 1, cell.timer, cell.color);
       }
       ctx.restore();
     }

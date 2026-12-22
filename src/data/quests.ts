@@ -16,7 +16,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -96,6 +96,10 @@ export const QUESTS: QuestDef[] = [
   { id: 'qe_ult', npc: 'elder', title: 'Unleash It', target: 3, key: 'ult', minLevel: 5,
     teach: 'When the purple gauge fills, press <b>ULT</b>. Every class ULT also hits the board!',
     goal: 'Use your ULT 3 times', reward: { cores: 1 }, go: 'wilds' },
+
+  { id: 'qe_tricks', chain: 'tricks', npc: 'elder', title: 'Sweet Traps', target: 3, key: 'new_block', minLevel: 3,
+    teach: 'Candy Slimes drop <b>moulds</b> (blast the same colour beside one). Frost Wolves plant <b>vines</b> (cut the root).',
+    goal: 'Crack moulds or cut vine roots 3 times', reward: { sp: 1 }, go: 'wilds' },
 
   { id: 'qf_hell_forge', chain: 'hellforge', npc: 'forge', title: 'Beyond the Anvil', target: 9, needStar: 15,
     state: s => s.facilities.forge || 0,

@@ -38,6 +38,7 @@ import {
   spawnParticles,
   spawnTurnEnemyObstacles,
   tickEnemyBombTimers,
+  spreadVines,
   triggerAppShake
 } from './physics';
 
@@ -590,6 +591,7 @@ async function bossActionBody(): Promise<void> {
   }
 
   // Always tick Bomb Imps and drop 1 mandatory enemy obstacle on every Boss cycle
+  spreadVines();
   const bombDmg = tickEnemyBombTimers();
   if (bombDmg > 0 && battle.playerHp > 0) {
     battle.playerHp = Math.max(0, battle.playerHp - miracleGuard(bombDmg));
@@ -777,7 +779,7 @@ export async function useClassSkill(): Promise<void> {
         for (let col = 0; col < COLS; col++) {
           const cell = phys.grid[r][col];
           if (!cell) continue;
-          if (cell.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice')) {
+          if (cell.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice' || cell.enemyType === 'mould' || cell.enemyType === 'vine' || cell.enemyType === 'vineroot')) {
             phys.grid[r][col] = null;
           } else if (cell.kind === 'unit' && cell.cursed) {
             cell.cursed = false;
@@ -1340,7 +1342,7 @@ function fireSetSkill(set: GearSetDef): void {
       for (let r = 0; r < ROWS; r++) {
         for (let col = 0; col < COLS; col++) {
           const cell = phys.grid[r][col];
-          if (cell?.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice')) phys.grid[r][col] = null;
+          if (cell?.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice' || cell.enemyType === 'mould' || cell.enemyType === 'vine' || cell.enemyType === 'vineroot')) phys.grid[r][col] = null;
           else if (cell?.kind === 'unit' && cell.cursed) cell.cursed = false;
         }
       }
