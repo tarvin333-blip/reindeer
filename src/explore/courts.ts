@@ -1,3 +1,4 @@
+import { detailing, relic } from './courtDetail';
 import { box, oval, hash } from './meadow';
 import { REALMS } from '../data/realms';
 
@@ -212,6 +213,7 @@ export function pave(c:C,room:Court,cols:number){
     if(rows[j-3]?.[i]==='~')r(trim,0,14,16,2);
     if(above==='#')r('#0b062b55',0,0,16,5);
   }
+  detailing(c,z,left,rows,scheme[z-1]);
 }
 
 // Local origin is the foot of a single prop, never the centre of a scene.
@@ -318,13 +320,24 @@ export function furnish(c:C,z:number,id:string,x:number,y:number,t:number){
 
 export function fixtures(c:C,room:Court,cx:number,cy:number,t:number,queue:{y:number;draw:()=>void}[],hx:number,hy:number){
   if(cy>240)return;
+  // Furniture anchors use the run of solid cells already reserved in the plan.
+  const centers:Record<number,[number,number,number]>={
+    1:[5,2,1],2:[8,0,0],3:[3,0,1],4:[5,0,0],5:[8,0,0],
+    7:[6,2,1],8:[8,0,0],9:[4,0,1],10:[8,0,0]
+  };
+  const [anchor,rowIndex,span]=centers[room.zone];
   room.rows.forEach((row,j)=>[...row].forEach((tile,i)=>{
     if(open.includes(tile)||tile==='#'||tile==='~')return;
     const x=(room.left+i)*16+8,y=(5+j)*16-2;
     queue.push({y,draw:()=>{
       c.save();
       if(hy<y && y-hy<44 && Math.abs(x-hx)<21)c.globalAlpha=.45;
-      furnish(c,room.zone,tile,x-cx,y-cy,t);
+      const central=j===rowIndex && Math.abs(i-anchor)<=span;
+      if(room.zone===3 && j===2 && (i===11||i===12)){
+        if(i===11)relic(c,1,x-cx+8,y-cy,t);
+      }else if(central && i===anchor){
+        if(!relic(c,room.zone,x-cx,y-cy,t)) furnish(c,room.zone,tile,x-cx,y-cy,t);
+      }else if(!central) furnish(c,room.zone,tile,x-cx,y-cy,t);
       c.restore();
     }});
   }));
