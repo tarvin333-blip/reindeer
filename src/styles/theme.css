@@ -4194,3 +4194,11 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   50% { filter:brightness(1.8); }
   to { opacity:1; transform:translateY(0); }
 }
+
+/* PATCH 179: animated boss sheet. The 64px frame has swing room around a ~40px body, so it overhangs its slot. */
+#battleStage.chibi-stage #bBossCanvas.boss-chibi {
+  width: calc(var(--boss-size) * 1.25);
+  left: calc(50% - var(--boss-size) * .66);
+  bottom: calc(var(--boss-size) * -.06);
+}
+.gate-boss.boss-chibi { image-rendering: pixelated; }
