@@ -2,14 +2,13 @@ import { isDefaultHeroName, openRecustomize } from './charCreateScreen';
 import { ensureAudio, isPreludePlaying, SFX, startPrelude } from '../audio/sfx';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES } from '../data/racesAndClasses';
-import { drawFFEmblem, introState } from '../graphics/panoramaIntro';
+import { introState } from '../graphics/panoramaIntro';
 import { save, setCcDraft, uiFlags } from '../state/saveStore';
 import { rosterCount } from '../state/roster';
 import { startPrologueIntro } from './prologueScreen';
 import { enterLobbyWithPreload, showScreen, showToast, updateSoundIcons } from './screenManager';
 
 export function renderTitleScreen(): void {
-  drawFFEmblem();
   updateSoundIcons();
   const btnC = document.getElementById('btnContinue');
   const subC = document.getElementById('continueSub');
@@ -52,6 +51,7 @@ export function replayIntro(): void {
   ensureAudio();
   SFX.click();
   introState.time = 0;
+  introState.cam = 1;
   introState.done = false;
   introState.logoShown = false;
   introState.menuShown = false;

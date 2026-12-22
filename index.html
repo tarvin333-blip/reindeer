@@ -19,13 +19,12 @@
          SCREEN 1: CINEMATIC TITLE SCREEN
          ============================================================ -->
     <section id="titleScreen" class="screen active" onclick="handleTitleTap(event)">
-      <canvas id="titleBgCanvas" class="px" width="180" height="320"></canvas>
+      <canvas id="titleBgCanvas" class="px" width="272" height="588"></canvas>
 
       <button id="introSkipBtn" class="px-btn px-font intro-skip-btn" onclick="skipIntro(event)">SKIP &gt;&gt;</button>
 
       <div id="ffLogoWrap" class="ff-logo-wrap">
-        <img src="./assets/logo.png" class="title-logo-img" alt="XMAS MERGE RPG — Winter Chronicles" />
-        <div class="ff-sub-th">Pastel Reindeer Wars</div>
+        <img src="./assets/title/logo.png" class="title-logo-img" alt="XMAS MERGE RPG — Winter Chronicles" />
       </div>
 
       <div id="titleMenuPanel" class="px-panel title-menu-wrap" onclick="event.stopPropagation()">

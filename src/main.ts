@@ -29,7 +29,7 @@ import {
 import { onBlocksBroken, useClassSkill } from './battle/combat';
 import { battle, dropPieceInColumn, getActiveStageObj, phys } from './battle/physics';
 import { drawMenuHero } from './graphics/heroSprites';
-import { renderCinematicTitle } from './graphics/panoramaIntro';
+import { renderCinematicTitle, titleArtPaths } from './graphics/panoramaIntro';
 import { updateAndDrawSplatter } from './graphics/splatterFx';
 import { loadSave, save, uiFlags } from './state/saveStore';
 import {
@@ -347,7 +347,7 @@ function bootstrap(): void {
     {
       label: 'LOADING REINDEER VILLAGE...',
       images: [
-        `${base}assets/logo.png`,
+        ...titleArtPaths(),
         `${base}assets/maps/camp_bg.png`,
         `${base}assets/portraits/striker.png`,
         `${base}assets/portraits/vanguard.png`,

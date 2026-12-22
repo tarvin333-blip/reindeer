@@ -4450,3 +4450,13 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   #winModal #winTitle { font-size: 10px !important; padding: 5px 24px 6px; line-height: 1.35; }
   #winModal .perk-btn { padding-top: 3px; padding-bottom: 3px; }
 }
+
+/* Title screen (PATCH 204): painted blue-hour scene, quiet logo, buttons without a panel */
+#titleBgCanvas { image-rendering: pixelated; background: #2a3259; }
+#titleScreen .ff-logo-wrap { top: 3.5%; width: 100%; transition: opacity 3.2s ease-in-out; }
+#titleScreen .title-logo-img { width: calc(100% * 256 / 272); max-width: none; max-height: 34dvh; image-rendering: pixelated; filter: none; animation: titleBreath 9s ease-in-out infinite; }
+@keyframes titleBreath { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+#titleScreen .title-menu-wrap { left: 50%; right: auto; width: min(76%, 320px); margin-left: calc(min(76%, 320px) / -2); background: none; border: 0; border-image: none; box-shadow: none; padding: 0; gap: 9px; transition: opacity 1.4s ease-out, transform 1.4s ease-out; }
+#titleScreen .title-account { color: #fff; text-shadow: 0 1px 0 #3a3c6a, 1px 0 0 #3a3c6a, -1px 0 0 #3a3c6a, 0 -1px 0 #3a3c6a; }
+#titleScreen .intro-skip-btn { opacity: 0.72; }
+@media (prefers-reduced-motion: reduce) { #titleScreen .title-logo-img { animation: none; } }
