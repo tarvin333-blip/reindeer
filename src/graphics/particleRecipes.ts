@@ -5,6 +5,7 @@ import { CLOCK } from './frostUlt';
 // particles line up with the drawn frames (impact = the frame where the hit lands).
 import { RAIN } from './archerUlt';
 import { HARVEST } from './reaperUlt';
+import { COLOSSUS } from './vanguardUlt';
 import { RUSH } from './strikerUlt';
 import { PAL } from './pixelArtFx';
 import { CLASS_HIT } from './classFx';
@@ -269,22 +270,18 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       RUSH.cut.forEach((t, i) => at(dur * (t + 0.03), () => { const a = T(); burst(a.x, a.y, { count: 14, speed: 170, pal: PAL.gold, angle: i % 2 ? Math.PI * 1.2 : -0.6, spread: 0.9, gravity: 200, ground: a.ground, life: 0.6 }); }));
       at(dur * (RUSH.burst + 0.02), () => { const a = T(); burst(a.x, a.y, { count: 54, speed: 240, pal: PAL.gold, spread: Math.PI * 2, gravity: 180, ground: a.ground, life: 1.1, big: 0.5, bounce: 0.35 }); });
       break;
-    case 'vanguard_skill': { // synced to the dive (POUND in combatVfx.ts): take-off dust at the hero (0.2),
-      // dust sucked in at the landing spot just before the dive hits, impact eruption (0.5), crack (0.74), crumble (0.82)
+    case 'vanguard_skill': { // synced to COLOSSUS (vanguardUlt.ts)
       const h0 = anchorOf('hero');
       const L = (): { x: number; y: number; ground: number; w: number; h: number } => { const a = T(); const lx = landingX(); return lx === null ? a : { ...a, x: lx }; };
-      at(dur * 0.2, () => { // two dust frames at the take-off spot
-        burst(h0.x, h0.ground - 2, { count: 22, speed: 120, pal: PAL.earth, angle: -Math.PI / 2, spread: 2.6, gravity: 260, ground: h0.ground, life: 0.7, bounce: 0.3 });
+      gather(h0.x, h0.y - 10, { count: 24, radius: 36, ms: dur * COLOSSUS.leap, pal: PAL.gold });
+      at(dur * COLOSSUS.leap, () => burst(h0.x, h0.ground - 2, { count: 22, speed: 120, pal: PAL.earth, angle: -Math.PI / 2, spread: 2.6, gravity: 260, ground: h0.ground, life: 0.7, bounce: 0.3 }));
+      at(dur * COLOSSUS.gone, () => { const a = L(); gather(a.x, a.ground - 4, { count: 30, radius: 56, ms: dur * 0.14, pal: PAL.gold }); });
+      at(dur * COLOSSUS.impact, () => { const a = L();
+        burst(a.x, a.ground - 2, { count: 40, speed: 270, pal: PAL.earth, angle: -Math.PI / 2, spread: 2.2, gravity: 480, ground: a.ground, life: 1.0, bounce: 0.4, big: 0.6 });
+        for (const d of [0, Math.PI]) burst(a.x, a.ground - 2, { count: 20, speed: 230, pal: PAL.gold, angle: d, spread: 0.5, gravity: 200, ground: a.ground, life: 0.8, big: 0.5, bounce: 0.3 });
       });
-      at(dur * 0.42, () => { const a = L(); gather(a.x, a.ground - 4, { count: 18, radius: 40, ms: dur * 0.08, pal: PAL.earth }); });
-      at(dur * 0.5, () => { const a = L();
-        burst(a.x, a.ground - 2, { count: 46, speed: 260, pal: PAL.earth, angle: -Math.PI / 2, spread: 2.0, gravity: 480, ground: a.ground, life: 1.0, bounce: 0.4, big: 0.6 });
-        burst(a.x - a.w * 0.7, a.ground - 1, { count: 16, speed: 150, pal: PAL.earth, angle: Math.PI, spread: 0.5, gravity: 220, ground: a.ground, life: 0.7 });
-        burst(a.x + a.w * 0.7, a.ground - 1, { count: 16, speed: 150, pal: PAL.earth, angle: 0, spread: 0.5, gravity: 220, ground: a.ground, life: 0.7 });
-        burst(a.x, a.ground - 6, { count: 22, speed: 180, pal: PAL.gold, spread: Math.PI * 2, gravity: 120, drag: 2.5, life: 0.6 });
-      });
-      at(dur * 0.74, () => { const a = L(); burst(a.x, a.ground - a.h * 0.9, { count: 18, speed: 80, pal: PAL.earth, spread: Math.PI * 2, gravity: 440, ground: a.ground, life: 1.0, bounce: 0.35, big: 0.6 }); });
-      at(dur * 0.84, () => { const a = L(); burst(a.x, a.ground - 2, { count: 14, speed: 50, pal: PAL.earth, angle: -Math.PI / 2, spread: 3.0, gravity: 40, drag: 3, ground: a.ground, life: 0.9 }); });
+      at(dur * (COLOSSUS.impact + 0.08), () => { const a = L(); float(a.x - a.w * 0.6, a.ground, a.w * 1.2, { count: 20, pal: PAL.gold }); });
+      for (const k of [0.02, 0.08, 0.14]) at(dur * (COLOSSUS.melt + k), () => { const a = L(); burst(a.x, a.ground - 4, { count: 12, speed: 110, pal: PAL.fire, angle: -Math.PI / 2, spread: 2.4, gravity: 360, ground: a.ground, life: 0.7, big: 0.5, bounce: 0.25 }); });
       break;
     }
     case 'archer_skill':

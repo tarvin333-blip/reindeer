@@ -69,6 +69,7 @@ import { drawStrikerUlt } from './strikerUlt';
 import { drawFrostUlt } from './frostUlt';
 import { drawArcherUlt } from './archerUlt';
 import { drawReaperUlt } from './reaperUlt';
+import { drawVanguardUlt } from './vanguardUlt';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
 // Hand-made 4-frame ice spike (user art, 32x32 frames): sprout, rise, full burst, shatter.
@@ -634,42 +635,6 @@ function beamRow(sh: PillarSheet, f: number): Uint8Array {
   return out;
 }
 
-// Vanguard ULT ground pound (user art, 7 frames of 96x72, half a hero pixel each). User choreography: the hero
-// stands, raises the shield, leaps off the top of the screen (frame 0 = take-off dust at the hero's feet), then dives
-// shield-first into the ground in front of the enemy; on that impact (POUND.impact) the rock spikes erupt under the
-// enemy (frames 1-3 = sprout, grow, full burst) and crack / crumble / settle (4-6). groundPoundDive() in combat.ts
-// moves the hero on the same fractions of the 2100 ms effect.
-const poundImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/ground_pound.png`);
-export const POUND = { raise: 0.08, leap: 0.2, gone: 0.32, dive: 0.42, impact: 0.5, back: 0.62, home: 0.76 };
-// User: frames 0-1 = dust at the TAKE-OFF spot (while the hero leaves), frames 2-6 = rocks at the LANDING spot.
-const POUND_F: [number, number, number][] = [[0, 0.2, 0.27], [1, 0.27, 0.34], [2, 0.5, 0.58], [3, 0.58, 0.74], [4, 0.74, 0.82], [5, 0.82, 0.9], [6, 0.9, 1]];
-let poundLandX = 0; // screen x (CSS px) where the dive lands, set by groundPoundDive() in combat.ts
-export function setPoundLanding(screenX: number): void { poundLandX = screenX; setLandingX(screenX); }
-function groundPound(p: number): boolean {
-  if (!poundImg.complete || !poundImg.naturalWidth) return false;
-  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  const front = hdLayer('stageFrontFxCanvas');
-  if (!hero || !front) return false;
-  const lr = rectOf(front.canvas), hr = rectOf(hero);
-  const k = front.canvas.width / lr.width;
-  const hp = Math.max(1, Math.round((hr.width / 32) * k));
-  const half = Math.max(1, Math.round(hp / 2));
-  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
-  if (!hb || !bb) return false;
-  const gy = Math.round(Math.max(hb.bottom, bb.bottom));
-  hdDirty = true;
-  let f = -1;
-  for (const [fr, t0, t1] of POUND_F) if (p >= t0 && p < t1) f = fr;
-  if (f < 0) return true;                                    // nothing while the hero is in the sky
-  if (f === 6 && Math.floor(p * 60) % 2 === 0) return true;
-  const w = 96 * half, h = 72 * half;
-  const landX = poundLandX ? (poundLandX - lr.left) * k : bb.cx;
-  const cxF = f <= 1 ? hb.cx : landX;
-  const x0 = Math.min(Math.round(cxF - 48 * half), front.canvas.width - w);   // keep the burst on screen
-  front.drawImage(poundImg, f * 96, 0, 96, 72, x0, gy - h + half, w, h);
-  return true;
-}
-
 import { ultLevel } from '../data/skills';
 
 // Ice ball (user art, 4 x 32px: swirl charge, ball, flying ball with trail, shatter).
@@ -734,7 +699,7 @@ function starBolt(p: number, big: boolean): boolean {
   return true;
 }
 import { particlesFor } from './particleRecipes';
-import { clearParticles, setLandingX } from './pixelParticles';
+import { clearParticles } from './pixelParticles';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
 
 let activeEffects: ActiveVfx[] = [];
@@ -846,7 +811,7 @@ function tickVfx(now: number): void {
         if (!drawStrikerUlt(clampedP, fxStage())) drawStrikerFlurryUltimate(cx, clampedP);
         break;
       case 'vanguard_skill':
-        if (!groundPound(clampedP)) drawVanguardHammerUltimate(cx, clampedP);
+        if (!drawVanguardUlt(clampedP, fxStage())) drawVanguardHammerUltimate(cx, clampedP);
         break;
       case 'staff_crystal': // hero casting: crystal on the staff tip (follows the cast frames)
         staffCrystal(cx, now);

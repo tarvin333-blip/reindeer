@@ -242,9 +242,10 @@ export function goldenRibbons(lines: Dash[], RUN: number, burst: number, touch: 
 // ───────────────────────── Vanguard: molten gold ─────────────────────────
 /** Gold bursts from the landing point, streams down the seams BETWEEN the blocks and pools over the bottom rows.
  *  Returns ms until the pool is full. */
-export function moltenSeams(rows: number, keep: number): number {
+export function moltenSeams(rows: number, keep: number, fromX?: number): number {
   if (!open()) return 0;
-  const FALL = 260, FLOW = 640, FILL = 400, total = FALL + FLOW + FILL, sc = Math.max(0, Math.min(COLS - 1, Math.floor((G.foeX - 24 - G.ox) / G.cs)));
+  const box = cv!.getBoundingClientRect(), src = fromX ? (fromX - box.left) / box.width * G.w : G.foeX - 24; // fromX: screen x of the melting shield
+  const FALL = 260, FLOW = 640, FILL = 400, total = FALL + FLOW + FILL, sc = Math.max(0, Math.min(COLS - 1, Math.floor((src - G.ox) / G.cs)));
   const sx = X(sc) + G.cs / 2, tops = Array.from({ length: COLS }, (_, c) => Math.min(topOf(c), ROWS - 1)), hitY = Y(tops[sc]), top = G.ground;
   // the gold's way over the skyline: along a block top, then down (or up) the step to the next one
   const walk = (dir: number): [number, number][] => {

@@ -2,7 +2,7 @@
  * ULT effects on the puzzle board (PATCH 42). Each class ultimate also reshapes the blocks:
  *  - Ice Mage  glacier water pours over every column, freezes, then the ice shatters from the top row down.
  *  - Striker   the spirit stag runs an X trailing silk ribbons; blocks on the X explode.
- *  - Vanguard  molten gold streams down the seams and pools; the bottom rows burst.
+ *  - Vanguard  the giant shield melts, its gold streams down the seams and pools; the bottom rows burst.
  *  - Cleric    warm milk turns the fullest columns into the board's top colour + the next piece is its Crash Orb.
  *  - Archer    wind and arrows strike the tallest columns, vines bloom, the blocks burst into leaves.
  *  - Reaper    a violet tide rolls over the fullest rows; the souls of the blocks swim home.
@@ -352,9 +352,9 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
 }
 
 // ─────────────────────────── Vanguard: Ground Pound ───────────────────────────
-export async function vanguardGroundPound(perCellDmg: number, rows = 2): Promise<void> {
+export async function vanguardGroundPound(perCellDmg: number, rows = 2, fromX?: number): Promise<void> {
   SFX.iceShatter(1);
-  await sleep(moltenSeams(rows, 900));
+  await sleep(moltenSeams(rows, 900, fromX));
   const cells: [number, number][] = [];
   for (let row = ROWS - 1; row >= ROWS - rows; row--) for (let c = 0; c < COLS; c++) if (phys.grid[row][c]) cells.push([row, c]);
   phys.canvasShake = 12;
