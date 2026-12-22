@@ -2088,7 +2088,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     }
   }
 
-  if (themed) paintBoardEdges(ctx,gx,gx+COLS*cs,tSec);
+  if (themed) paintBoardEdges(ctx,tSec,battle.phase === 'PUZZLE' ? phys.hoverCol : -1,COLS);
   for (const fn of boardOverlays) fn(ctx);
 
   // 5) Impact flash (radial white burst at the blast point), shockwaves, particles, floating texts

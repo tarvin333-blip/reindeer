@@ -1545,9 +1545,9 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
     const item = list.find(b=>b.id===gridSel.skin) || equippedBoard();
     const owned = ownsBoard(item), worn = equippedBoard().id === item.id;
     const label = worn ? 'EQUIPPED' : owned ? 'EQUIP' : item.price ? 'BUY & EQUIP' : 'LOCKED';
-    container.innerHTML = tabs + `<div class="fit-scroll board-shop"><div class="icon-grid" style="--boards:${list.length}">
+    container.innerHTML = tabs + `<div class="fit-scroll board-shop"><div class="icon-grid" style="--boards:${Math.ceil(list.length/2)}">
       ${list.map(b=>`<button class="icon-tile ${b===item?'sel':''}" data-board="${b.id}" aria-label="${b.name}" style="background:${swatch(b)}">${ownsBoard(b)?'':'<span class="slot-lock">🔒</span>'}</button>`).join('')}
-      </div><canvas class="board-preview" width="608" height="304" aria-hidden="true"></canvas></div>
+      </div><canvas class="board-preview" width="330" height="330" aria-hidden="true"></canvas></div>
       <div class="px-inset info-panel"><div class="info-head"><b>${item.name}</b></div>
       <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}</div>
       <div class="info-actions">${!owned && item.price ? item.price+'G' : ''}

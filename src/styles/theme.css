@@ -4095,8 +4095,9 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 
 /* Large PvE bosses. The fixed foot line stays independent of HUD height. */
 .battle-stage.chibi-stage {
-  --boss-size: clamp(212px, 33dvh, 256px);
-  height: calc(var(--boss-size) + 8px);
+  /* 41 body pixels at the hero's own 4x pixel size: about a third taller than the hero (PATCH 190, user) */
+  --boss-size: 204.8px;
+  height: 218px;
 }
 .chibi-stage .fighters-row {
   position: absolute;
@@ -4129,6 +4130,7 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .chibi-stage #bBossBubble { bottom: 60px; }
 @media (max-height: 755px) {
   .chibi-stage #bPlayerCanvas.hero-sprite { width: 104px; height: 104px; margin-top: -8px; }
+  .battle-stage.chibi-stage { --boss-size: 166.4px; height: 190px; }
   .chibi-stage .fighter-hud { line-height: 1; }
 }
 .chibi-stage .fighter-hud:last-child .atb-track { margin-left: 22px; }
@@ -4168,10 +4170,10 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 }
 .control-pad .swap-fab { cursor: grab; pointer-events: none; }
 .board-shop .icon-grid { grid-template-columns: repeat(var(--boards),minmax(0,48px)); justify-content:center; }
-.board-preview { display:block; height:auto; width:min(100%,304px); aspect-ratio:2; margin:6px auto; }
+.board-preview { display:block; height:auto; width:min(100%,330px); aspect-ratio:1; margin:6px auto; image-rendering:pixelated; }
 @media (max-height:660px) {
   .board-shop .icon-grid { grid-template-columns:repeat(var(--boards),minmax(0,42px)); }
-  .board-preview { width:min(100%,224px); }
+  .board-preview { width:min(100%,172px); }
 }
 .ice-arena.themed-board { border: 0; box-shadow: none; }
 
