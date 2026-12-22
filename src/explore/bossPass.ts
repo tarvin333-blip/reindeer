@@ -68,6 +68,12 @@ const paints = [
   ['#261944', '#7d2852', '#ebaf4a', '#fff1ac'],
 ];
 paints.push(...REALMS.map(({palette:p})=>[p[9],p[10],p[11],p[12]]));
+const terrace = [
+  ['#b8606c', '#cf7d80', '#8f4258'],
+  ['#1d1542', '#31236a', '#120c2c'],
+  ['#33505a', '#45666c', '#243c46'],
+  ['#5d7fa8', '#83a6c6', '#466692'],
+];
 export function paintPass(c: C, pass: BossPass, zone: number, kind: Uint8Array, width: number) {
   const [dark, mid, trim, hi] = paints[zone - 1];
   const bridge = zone === 1 || zone === 4;
@@ -89,6 +95,13 @@ export function paintPass(c: C, pass: BossPass, zone: number, kind: Uint8Array, 
             box(c, '#6d88aa', X + 1, Y + j * 8, 15, 1);
             box(c, dark, X + 3 + j * 8, Y + j * 8, 1, 7);
           }
+        } else if (zone > 6 && y >= 15 && kind[i + width] === 3) {
+          // Planted terrace: a calm top surface, the face shows only above a walkway.
+          box(c, terrace[zone - 7][0], X, Y, 16, 16);
+          for (let j = 0; j < 5; j++)
+            box(c, terrace[zone - 7][1 + (j & 1)], X + (hash(i * 9 + j) % 13), Y + (hash(i * 5 - j) % 15), 2 + (j % 3), 1);
+          if (kind[i - width] === 0) box(c, trim, X, Y, 16, 2);
+          for (const s of [-1, 1]) if (kind[i + s] === 0) box(c, trim, s < 0 ? X : X + 14, Y, 2, 16);
         } else {
           for (let j = 0; j < 16; j += 2) {
             const d = hash(X + j + y * 512) % 7;
@@ -125,9 +138,9 @@ export function paintPass(c: C, pass: BossPass, zone: number, kind: Uint8Array, 
           box(c, trim, u, v, horizontal ? 1 : 16, horizontal ? 16 : 1);
         }
       } else {
-        box(c, zone === 3 ? '#48a8b9' : zone === 2 ? '#8fbad8' : mid, X, Y, 16, 16);
+        box(c, zone === 3 ? '#48a8b9' : zone === 2 ? '#8fbad8' : ['#f2c07c', '#7c6cba', '#a8653a', '#d6cff0'][zone - 7] ?? mid, X, Y, 16, 16);
         for (let j = 0; j < 4; j++)
-          box(c, zone === 5 ? trim : dark, X + (hash(i + j) % 13), Y + (hash(i + 31 * j) % 14), 2);
+          box(c, zone === 5 ? trim : ['#dc9a58', '#5a4c94', '#cf8f4e', '#b3a9dc'][zone - 7] ?? dark, X + (hash(i + j) % 13), Y + (hash(i + 31 * j) % 14), 2);
       }
       for (const [dx, dy] of [
         [1, 0],

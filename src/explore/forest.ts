@@ -1,6 +1,7 @@
 import { candyArt } from './candy';
 import { forgeArt } from './magma';
 import { REALMS } from '../data/realms';
+import { castleWall } from './scenery';
 // PATCH 128. Static terrain is baked once; only the visible canopy and glints animate.
 import { box, hash, oval, stamp, strip } from './meadow';
 type C = CanvasRenderingContext2D;
@@ -428,75 +429,14 @@ interface MapArt {
   warps: { x: number; y: number }[];
   chests: { x: number; y: number }[];
 }
-export function paintTerrain(c: C, st: MapArt, trail: Uint8Array) {
-  const { kind, zone: z, seed } = st,
-    k = forestKit(z),
-    p = themes[z - 1],
-    w = c.canvas.width / 16;
-  const reserved = new Set(
-    [...st.events, ...st.warps, ...st.chests].map((o) => Math.floor(o.y / 16) * w + Math.floor(o.x / 16)),
-  );
-  for (let i = 0; i < kind.length; i++) {
-    const tx = i % w,
+/** Plank bridges over the rift, on top of the painted ground. */
+export function paintBridges(c: C, kind: Uint8Array, w: number) {
+  const p = themes[3];
+  for (let i = w; i < kind.length - w; i++) {
+    const x = (i % w) * 16,
       ty = Math.floor(i / w),
-      x = tx * 16,
-      y = ty * 16,
-      v = hash(i ^ seed),
-      wet = kind[i] === 2;
-    if (wet || (!kind[i] && trail[i])) {
-      const same = (n: number) => (wet ? kind[n] === 2 : !kind[n] && trail[n]);
-      const mask = (same(i - w) ? 0 : 1) | (same(i + 1) ? 0 : 2) | (same(i + w) ? 0 : 4) | (same(i - 1) ? 0 : 8);
-      stamp(c, k.edges, mask + (wet ? 16 : 0), x, y);
-      // Distance to adjacent banks, including inside corners. Dither only the transition.
-      if (wet) {
-        if (mask === 0 && same(i - w - 1) && same(i - w + 1) && same(i + w - 1) && same(i + w + 1)) {
-          box(c, p[6], x, y, 16, 16);
-          if (z === 4 && v % 6 === 0) box(c, p[10], x + (v % 14), y + 6, 1, 2);
-        } else
-          for (let dy = 0; dy < 16; dy++)
-            for (let dx = 0; dx < 16; dx++) {
-              const u = dx < 8 ? dx : 15 - dx,
-                b = dy < 8 ? dy : 15 - dy;
-              const di = dx < 8 ? -1 : 1,
-                dj = dy < 8 ? -w : w;
-              const d = Math.min(
-                same(i + di) ? 16 : u,
-                same(i + dj) ? 16 : b,
-                same(i + di + dj) ? 16 : Math.max(u, b) + Math.min(u, b) * 0.5,
-              );
-              const n = hash(x + dx + 2048 * (y + dy));
-              if (d >= 5 && d >= 7 + (n % 4)) box(c, p[6], x + dx, y + dy);
-              else if (d >= 4 && d < 7 && n % 8 === 0) box(c, p[7], x + dx, y + dy);
-            }
-        if (z === 4 && mask & 1) {
-          for (let j = 0; j < 16; j++) {
-            const h = 4 + (hash(x + j) % 8);
-            box(c, p[9], x + j, y + 2, 1, h);
-            box(c, p[10], x + j, y + 2, 1, Math.floor(h / 2));
-          }
-        }
-        if (z === 2 && v % 3 === 1)
-          for (let j = 0; j < 9; j++) box(c, p[8], x + 4 + j, y + 10 - Math.floor(j / 3), 1, 1);
-      }
-      continue;
-    }
-    stamp(c, k.ground, v % 8, x, y);
-    if(z===7 && !kind[i] && v%4===0) {
-      for(let j=0;j<3;j++){
-        const sx=x+2+(v+j*5)%11, sy=y+2+((v>>>6)+7*j)%11;
-        box(c,['#fff7db','#d44178','#49b6a4'][j],sx,sy,2,1);
-        box(c,'#fff7df',sx+1,sy+1);
-      }
-    }
-    if (z===6 && !kind[i] && v%5===0) {
-      // Fractured cooling plates and veins of copper in the ash.
-      for(let j=0;j<11;j++) {
-        const sx=x+2+j, sy=y+4+Math.floor(Math.sin(j*.5+v)*2+j*.35);
-        box(c,'#362335',sx,sy,1,2);
-        if(j%3!==0) box(c,v%7?'#754244':'#a25139',sx,sy+2);
-      }
-    }
-    if (z === 4 && !kind[i] && ty % 18 < 3 && [1, 2, 3].some((d) => kind[i - d * w] === 2 || kind[i + d * w] === 2)) {
+      y = ty * 16;
+    if (!kind[i] && ty % 18 < 3 && [1, 2, 3].some((d) => kind[i - d * w] === 2 || kind[i + d * w] === 2)) {
       for (let j = 0; j < 16; j += 4) {
         box(c, p[9], x + j, y, 4, 16);
         box(c, '#b58a74', x + j, y, 3, 16);
@@ -508,37 +448,6 @@ export function paintTerrain(c: C, st: MapArt, trail: Uint8Array) {
           if (j === 0) box(c, p[9], x, rail - 2, 3, 6);
         }
       }
-    }
-    if (kind[i] === 1) {
-      if(z===7) {
-        // Chocolate paving beneath grouped trees leaves the collision edge visible.
-        box(c,'#63283b',x,y,16,16);
-        box(c,'#b6654a',x+1,y+1,14,12);
-        box(c,'#e79867',x+1,y+1,14,2);
-        box(c,'#e79867',x+1,y+2,2,10);
-        box(c,'#883a35',x+3,y+11,12,2);
-        box(c,'#9e5139',x+4,y+4,8,6);
-      } else box(c, p[9] + '44', x, y, 16, 16);
-      continue;
-    }
-    if (kind[i] || reserved.has(i) || st.landmarks.some((l) => Math.abs(l.tx - tx) < 4 && Math.abs(l.ty - ty) < 5))
-      continue;
-    const fringe = [i - 1, i + 1, i - w, i + w].some((j) => kind[j] === 1);
-    if (fringe && z === 1 && v % 3 === 0) {
-      oval(c, p[1], x + 8, y + 10, 7, 3);
-      oval(c, p[2], x + 7, y + 9, 6, 2);
-    }
-    if (z!==7 && v % (fringe ? 5 : 43) === 0) stamp(c, k.decor, 1 + ((v >> 8) & 1), x, y);
-    if (!fringe && v % 17 === 0) {
-      for (let j = 0; j < 3; j++) box(c, p[1], x + 4 + j * 3, y + 8 - (j % 2) * 3, 2, 3);
-    }
-  }
-  for (const dx of [-40, 24]) {
-    stamp(c, k.decor, 0, st.gate.x + dx, st.gate.y - 16);
-    if (z === 1) {
-      const side = dx < 0 ? -1 : 1;
-      stamp(c, k.decor, 2, st.gate.x + dx + side * 10, st.gate.y - 12);
-      stamp(c, k.decor, 1, st.gate.x + dx + side * 17, st.gate.y - 22);
     }
   }
 }
@@ -552,6 +461,7 @@ export function paintForest(
   h: number,
   cols: number,
   t: number,
+  planted = false,
 ) {
   const k = forestKit(st.zone),
     frame = Math.floor(t * 4),
@@ -563,17 +473,17 @@ export function paintForest(
       const v = hash(i ^ st.seed),
         px = x * 16 - cx,
         py = y * 16 - cy;
-      if (st.kind[i] === 2 && st.zone !== 4 && v % 3 === 0) {
+      if (st.kind[i] === 2 && ![4, 6, 8].includes(st.zone) && v % 3 === 0) {
         const u = (v + frame) % 8;
         box(c, p[8], px + 3 + Math.min(u, 8 - u), py + 6, 5);
         box(c, p[7], px + 5, py + 9, 3);
         if (u === 2) spark(c, px + 6, py + 5, 0, p[8]);
       }
-      if (st.kind[i] !== 1) continue;
+      if (st.kind[i] !== 1 || (planted && !castleWall(st, i))) continue;
       if(st.zone===7 && (x+y)%2 && [i-1,i+1,i-cols,i+cols].some(j=>st.kind[j]===1)) continue;
       let type = (v >>> 8) % 6;
       if (st.zone === 2 && type >= 4 && (st.kind[i + cols] === 1 || v % 4 !== 0)) type = 3;
-      if (st.zone === 5) type = y % 6 === 0 && x % 3 !== 0 ? 4 : v % 4;
+      if (st.zone === 5) type = planted ? ((st.kind[i + cols] !== 1 || y % 5 === 0) && (st.kind[i - 1] !== 1 || st.kind[i + 1] !== 1 || x % 7 === 0) ? 4 : x % 4 === 1 && y % 2 === 0 ? 1 : 0) : y % 6 === 0 && x % 3 !== 0 ? 4 : v % 4;
       const aligned = st.zone === 5;
       const dx = aligned ? 0 : (v % 5) - 2,
         dy = aligned ? 0 : ((v >>> 16) % 5) - 2;

@@ -131,15 +131,15 @@ function light(c: C, z: number, x: number, y: number, t: number, spriteOnly = fa
     shine(c, x, y - 10, t, white);
   }
 }
-export function livingGround(c: C, st: Scene, cx: number, cy: number, w: number, h: number, cols: number, t: number) {
+export function livingGround(c: C, st: Scene, cx: number, cy: number, w: number, h: number, cols: number, t: number, planted = false) {
   const z = st.zone,
     life = st.life,
     x = Math.round(st.hx),
     y = Math.round(st.hy);
   if (z >= 3) {
-    box(c, z === 7 ? '#ffc7890d' : z === 5 ? '#14134342' : z === 3 ? '#090e3c70' : '#09052866', 0, 0, w, h);
+    box(c, z === 7 ? '#ffc7890d' : z === 5 ? '#1413432e' : z === 3 ? '#090e3c5c' : z === 10 ? '#1424603c' : z === 9 ? '#08102440' : '#0905284a', 0, 0, w, h);
     glow(c, x - cx, y - cy, 52, '#c8eaff09');
-    for (let row = Math.max(1, Math.floor((cy - 44) / 16)); row <= Math.floor((cy + h + 56) / 16); row++) {
+    if (!planted) for (let row = Math.max(1, Math.floor((cy - 44) / 16)); row <= Math.floor((cy + h + 56) / 16); row++) {
       for (
         let col = Math.max(1, Math.floor((cx - 44) / 16));
         col < Math.min(cols - 1, Math.ceil((cx + w + 44) / 16));
@@ -202,7 +202,7 @@ export function livingActors(
     for (let row = Math.max(1, cy >> 4); row <= (cy + h + 16) >> 4; row++)
       for (let col = Math.max(1, cx >> 4); col < Math.min(cols, ((cx + w) >> 4) + 1); col++) {
         const i = row * cols + col;
-        if (st.kind[i] !== 1 || st.kind[i + cols] !== 0 || (row % 6 !== 0 && hash(i) % 7 !== 0)) continue;
+        if (st.kind[i] !== 1 || st.kind[i + cols] !== 0 || col % 7 !== 3) continue;
         q.push({ y: row * 16 + 10, draw: () => light(c, 5, col * 16 + 8 - cx, row * 16 + 15 - cy, t + i, true) });
       }
   }

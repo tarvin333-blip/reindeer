@@ -59,6 +59,7 @@ import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
+import { sceneArt } from '../explore/scenery';
 import { expeditionDifficulty, expeditionZone, hasExpedition, isZoneCleared, isZoneUnlocked, zoneBossStage } from '../explore/exploreScene';
 import { CLASS_QUOTES, segBar } from './charCreateScreen';
 import { getCutInAssetPath, HERO_POSE_SETS, heroPosePath } from '../graphics/assetLoader';
@@ -1888,6 +1889,7 @@ function renderGateContent(container: HTMLElement, gateLv: number,
   page = Math.floor((expeditionZone() - 1) / 5)): void {
   const zones = Array.from({length:5}, (_,i)=>page*5+i+1).filter(z=>z<=ZONE_COUNT);
   const bonus = getGateRewardMults(gateLv);
+  sceneArt(expeditionZone()); // fetch the map art before the player walks in
   const cards = zones.map(z => {
     const mode = save.hardUnlocked ? normalizeDifficulty(save.zoneDifficulty?.[z]) : 'normal';
     const base = zoneBossStage(z);

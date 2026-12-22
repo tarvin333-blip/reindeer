@@ -15,7 +15,8 @@ import { siteTrial } from '../data/siteTrials';
 import { drawRescue, mountRescue } from './rescue';
 import { puzzleKinds, mountPuzzle, vignette } from './winterSites';
 import { drawEvent, eventNames, localEvents, sitePairs } from './eventArt';
-import { paintTerrain, paintForest } from './forest';
+import { paintBridges, paintForest } from './forest';
+import { bakeScene, drawLights, drawPlants, paintGround, plant, sceneArt, sidePaths, themedLandmark, themedSite, whenScene, type Scene } from './scenery';
 import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest } from '../state/questState';
@@ -82,6 +83,7 @@ interface EventPoi { id: number; x: number; y: number; kind: string; done: boole
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
+  scene?: Scene;
   magma?: Magma;
   foundry?: Foundry;
   court?: Court;
@@ -536,7 +538,9 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
   cv.height = WH;
   const c = cv.getContext('2d')!;
   c.imageSmoothingEnabled = false;
-  paintTerrain(c, st, trail);
+  const side = sidePaths(st, trail, MW);
+  paintGround(c, st, trail, side, MW);
+  if (st.zone === 4) paintBridges(c, st.kind, MW);
   if(st.candy) paintSyrup(c,st.candy,MW);
   if(st.magma) riverBed(c,st.magma,MW);
   if(st.foundry) bakeFoundry(c,st.foundry);
@@ -545,10 +549,12 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
     if(st.court) pave(c,st.court,MW);
     else paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8, st.kind, MW);
   }
-  for (const lm of st.landmarks) {
+  if (st.zone === 1) for (const lm of st.landmarks) {
     if (lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
     else if (lm.kind === 'ruins') drawLandmarkGround(c, lm, bm);
   }
+  const scene = st.scene = plant(st, trail, side, MW);
+  whenScene(st.zone, () => bakeScene(c, st, scene));
   // gate pad
   const gx = (MW >> 1) * T;
   const gy = (MH - 5) * T;
@@ -1678,7 +1684,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   const camY = Math.round(cy);
   c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
 
-  livingGround(c, st, camX, camY, VW, VH, MW, tSec);
+  const planted = st.scene && sceneArt(st.zone) ? st.scene : undefined;
+  livingGround(c, st, camX, camY, VW, VH, MW, tSec, !!planted);
+  if (planted) drawLights(c, planted, st.explored, camX, camY, VW, VH, tSec);
   if(st.candy) {
     drawCandy(c,st.candy,camX,camY,VW,VH,tSec);
     for(const side of [-1,1]) candyArt(c,3,st.gate.x+side*42-camX,st.gate.y-camY+5,38);
@@ -1691,7 +1699,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   if(st.foundry) drawFoundry(c,st.foundry,camX,camY,VW,VH,tSec);
   const q: { y: number; draw: () => void }[] = [];
   if(st.court) fixtures(c,st.court,camX,camY,tSec,q,st.hx,st.hy);
-  paintForest(c, st, q, camX, camY, VW, VH, MW, tSec);
+  paintForest(c, st, q, camX, camY, VW, VH, MW, tSec, !!planted);
+  if (planted) drawPlants(c, st, planted, q, camX, camY, VW, VH, tSec);
   livingActors(c, st, camX, camY, VW, VH, MW, tSec, dt, q);
   // gate arch
   q.push({ y: st.gate.y - 40, draw: () => {
@@ -1723,7 +1732,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const draw = () => {
         const behind = depth !== null && st.hy < depth && Math.abs(st.hx - lm.tx * T - 8) < 52 && st.hy > lm.ty * T - 90;
         if (behind) c.globalAlpha = 0.52;
-        if (!(st.candy && kind==='ruins' && candyArt(c,7,x,y+8,64)) && !(st.magma && kind==='ruins' && forgeArt(c,4,x,y+8,62))) meadowPOI(c, kind, x, y, tSec);
+        if (themedLandmark(c, st.zone, kind, x, y, tSec)) { /* zone art */ }
+        else if (!(st.candy && kind==='ruins' && candyArt(c,7,x,y+8,64)) && !(st.magma && kind==='ruins' && forgeArt(c,4,x,y+8,62))) meadowPOI(c, kind, x, y, tSec);
         if (behind) c.globalAlpha = 1;
       };
       if (depth === null) draw();
@@ -1736,6 +1746,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     if (ty !== null) {
       q.push({ y: ty, draw: () => {
         const x=lm.tx*T+8-camX, y=lm.ty*T-camY;
+        if (themedLandmark(c, st.zone, 'hut', x, y, tSec)) return;
         if (st.candy && candyArt(c,0,x,y+10,80)) return;
         if (!st.magma || !forgeArt(c,5,x,y+10,74)) meadowHut(c,x,y,tSec);
       } });
@@ -1754,11 +1765,12 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       q.push({y:depth,draw:()=>{
         const behind=st.hy<depth && st.hy>ev.y-90 && Math.abs(st.hx-ev.x)<54;
         if(behind)c.globalAlpha=0.48;
-        if(st.court && ev.kind!=='rescue'){
+        if(st.court && st.zone<8 && ev.kind!=='rescue'){
           const id=['','F','P','R','G','L','','J','A','W','U'][st.zone];
           furnish(c,st.zone,id,x-28,y-14,tSec);
         }
         if (ev.kind==='rescue') drawRescue(c,x,y,tSec,st.zone,ev.done);
+        else if (themedSite(c,st.zone,ev.kind,x,y)) { /* zone art */ }
         else if (!(st.candy && candyArt(c,ev.kind==='choir'?7:ev.kind==='mailbox'?1:0,x,y-12,79)) &&
                  !(st.magma && drawDepot(c,x,y,ev.kind))) {
           drawSite(c,ev.kind,x,y,tSec);
