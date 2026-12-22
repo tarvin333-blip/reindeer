@@ -19,13 +19,13 @@ interface Rig {
 
 const RIGS: Record<string, Rig> = {
   striker: {
-    size: [314, 472],
+    size: [325, 487],
     cloth: [
-      { area: [75, 320, 45, 60], root: [105, 230], move: [-6, 2], lag: 0.4 }, // coat left
-      { area: [240, 310, 34, 60], root: [215, 230], move: [6, 2], lag: 0.7 } // coat right
+      { area: [62, 325, 42, 55], root: [92, 240], move: [-6, 2], lag: 0.4 }, // coat left
+      { area: [240, 325, 36, 55], root: [216, 240], move: [6, 2], lag: 0.7 } // coat right
     ],
-    breath: { full: 150, none: 240, lift: 2.4 },
-    eyes: [[160, 87, 9, 4], [179, 87, 6, 4]],
+    breath: { full: 160, none: 245, lift: 2.4 },
+    eyes: [[153, 92, 10, 4], [170, 94, 7, 3]],
     glow: [-999, -999, 1, 1]
   },
   vanguard: {
