@@ -4216,3 +4216,22 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 #bBossWrap.return-b:has(.minion-sprite) { animation: returnB .6s steps(1,end); }
 #bBossWrap.recoil-light:has(.minion-sprite) { animation: recoilL .5s steps(1,end); }
 #bBossWrap.recoil-heavy:has(.minion-sprite) { animation: recoilH .8s steps(1,end); }
+
+/* ── Illustrated frames (PATCH 184). border-image never takes part in layout: sizes, padding and scrolling stay as before. ── */
+.modal-box.px-panel, .camp-drawer-panel.px-panel, .vn-modal-wrap .px-panel {
+  border-image: url('/assets/ui/frame.png') 22 26 17 26 / 22px 26px 17px 26px / 8px 6px 5px 6px stretch;
+}
+.px-btn { border-image: url('/assets/ui/btn_card.png') 6 7 5 7 fill / 6px 7px 5px 7px / 1px stretch; }
+.btn-sage { border-image-source: url('/assets/ui/btn_sage.png'); }
+.btn-berry { border-image-source: url('/assets/ui/btn_berry.png'); }
+.btn-gold { border-image-source: url('/assets/ui/btn_gold.png'); }
+.btn-frost { border-image-source: url('/assets/ui/btn_frost.png'); }
+.btn-lav { border-image-source: url('/assets/ui/btn_lav.png'); }
+/* 32px menu icons, one row: cabin shop forge tavern map bag gear pvp quest coins gem gate trophy heart shield rune */
+.ui-ic { display: block; width: 32px; height: 32px; flex-shrink: 0; background: url('/assets/ui/icons.webp') 0 0 / 512px 32px no-repeat; image-rendering: pixelated; }
+.ic-shop { background-position-x: -32px; } .ic-forge { background-position-x: -64px; } .ic-tavern { background-position-x: -96px; }
+.ic-gate { background-position-x: -128px; } .ic-bag { background-position-x: -160px; } .ic-gear { background-position-x: -192px; }
+.ic-pvp { background-position-x: -224px; }
+.camp-qw-btn { border-image: url('/assets/ui/btn_card.png') 6 7 5 7 fill / 6px 7px 5px 7px / 1px stretch; padding: 4px 2px 5px; gap: 0; }
+.camp-qw-btn.active { border-image-source: url('/assets/ui/btn_gold.png'); }
+.lb-btn-row .px-btn { padding: 1px 4px !important; }
