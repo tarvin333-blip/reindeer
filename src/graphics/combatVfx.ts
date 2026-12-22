@@ -2,7 +2,7 @@ import { battleSheetPaths, sharedImage } from './assetLoader';
 import { save } from '../state/saveStore';
 /**
  * Crisp Full-Stage Pixel-Art Combat & Ultimate Skill VFX
- * Rendered on #stageVfxCanvas (240x120 integer pixel grid, imageSmoothingEnabled = false)
+ * Rendered on #stageVfxCanvas (320x152 integer pixel grid, imageSmoothingEnabled = false)
  * directly over the Hero & Boss sprites in #battleStage!
  */
 
@@ -55,13 +55,13 @@ interface ActiveVfx {
   dur: number;
 }
 
-const W = 240;
-const H = 120;
+const W = 320;
+const H = 152;
 // Default anchors; re-measured every frame from the fighters' BODIES (opaque pixels) in tickVfx.
-let HERO_X = 58;
-let BOSS_X = 182;
-let CENTER_Y = 74;
-let GROUND_Y = 104;
+let HERO_X = 56;
+let BOSS_X = 264;
+let CENTER_Y = 108;
+let GROUND_Y = 146;
 
 import { drawClassFx, type ClassFx, type FxStage } from './classFx';
 import { heroCastState } from './heroSprites';
@@ -103,7 +103,7 @@ function blizzard(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: number
   // the cloud gathers over the head, hangs there while it hails, then drifts away
   const cloudA = p < 0.08 ? p / 0.08 : p > 0.86 ? (1 - p) / 0.14 : 1;
   // cloud band = rows 2..9 of the frame; keep it below the HP panel, just over the head
-  const cloudTop = Math.max(16, top - 12);
+  const cloudTop = Math.max(56, top - 12);
   sheetFrame(cx, blizzImg, 0, tx, cloudTop - 4 + 64, 2, cloudA);
   BLIZZ_HITS.forEach((h, k) => {
     const ox = (k % 2 ? 7 : -7);

@@ -1,4 +1,4 @@
-// Physics pixel particles layered on top of every combat effect (#stageParticleCanvas, 240x120).
+// Physics pixel particles layered on top of every combat effect (#stageParticleCanvas, 320x152).
 // Two motions, both eased (never linear):
 //   gather — motes spiral in toward a point, accelerating, and wink out as they arrive (charge-up).
 //   burst  — shards fly out, drag + gravity pull them down, they bounce on the ground line,
@@ -46,7 +46,7 @@ export function anchorOf(target: 'hero' | 'boss'): { x: number; y: number; groun
   const cv = layer();
   const b = cv ? bodyBox(target === 'hero' ? 'bPlayerCanvas' : 'bBossCanvas', cv) : null;
   if (b) return { x: b.cx, y: b.cy, ground: b.bottom, w: b.w, h: b.h };
-  return target === 'hero' ? { x: 58, y: 74, ground: 104, w: 40, h: 50 } : { x: 182, y: 74, ground: 104, w: 40, h: 50 };
+  return target === 'hero' ? { x: 56, y: 108, ground: 146, w: 60, h: 75 } : { x: 264, y: 108, ground: 146, w: 60, h: 75 };
 }
 
 function rnd(a: number, b: number): number { return a + Math.random() * (b - a); }

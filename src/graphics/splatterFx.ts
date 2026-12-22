@@ -1,3 +1,4 @@
+import { bodyBox } from './bodyAnchor';
 import { drawChibi, isChibi } from './chibiBoss';
 import { SFX } from '../audio/sfx';
 import type { StageDef } from '../data/itemsAndStages';
@@ -169,8 +170,8 @@ export function spawnStageSplatter(target: 'hero' | 'boss' | 'both', intensity =
   if (!sc) return;
 
   const spots: { cx: number; cy: number }[] = [];
-  if (target === 'hero' || target === 'both') spots.push({ cx: sc.width * 0.24, cy: sc.height * 0.62 });
-  if (target === 'boss' || target === 'both') spots.push({ cx: sc.width * 0.76, cy: sc.height * 0.62 });
+  if (target === 'hero' || target === 'both') spots.push(bodyBox('bPlayerCanvas', sc) ?? { cx: sc.width * 0.17, cy: sc.height * 0.72 });
+  if (target === 'boss' || target === 'both') spots.push(bodyBox('bBossCanvas', sc) ?? { cx: sc.width * 0.83, cy: sc.height * 0.72 });
 
   const perSpot = 7 + intensity * 5;
   for (const sp of spots) {

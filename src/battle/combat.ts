@@ -40,7 +40,6 @@ import {
   getComboMult,
   notifyHudUpdate,
   phys,
-  resizeBattleCanvas,
   ROWS,
   spawnFloat,
   spawnFlyOrb,
@@ -186,7 +185,6 @@ export async function runPlayerAction(): Promise<void> {
 
   veil?.classList.add('active');
   stageEl?.classList.add('spotlight');
-  resizeBattleCanvas();
 
   // Beat 1: Support Buffs (Heal & Shield) — clean symbol + color + Pixel-Art VFX!
   if (battle.turnHeal > 0 || battle.turnShield > 0) {
@@ -408,7 +406,6 @@ export async function runPlayerAction(): Promise<void> {
 
   battle.phase = 'PUZZLE';
   notifyHudUpdate();
-  resizeBattleCanvas();
 }
 
 /**

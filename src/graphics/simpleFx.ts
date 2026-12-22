@@ -1,7 +1,7 @@
 /**
  * Simple, readable pixel VFX (style of the user's bara-duel game): square sparks that burst out and
  * ease to a stop, flat dust that stays ON the ground line, plain pixel outlines — no meshes, no target rings.
- * All drawn on the 240×120 stage canvas with eased motion (never linear).
+ * All drawn on the 320×152 stage canvas with eased motion (never linear).
  */
 type Ctx = CanvasRenderingContext2D;
 

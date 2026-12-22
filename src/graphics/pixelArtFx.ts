@@ -1,5 +1,5 @@
 /**
- * Hand-crafted procedural pixel VFX, rasterised pixel-by-pixel on the 240×120 stage canvas.
+ * Hand-crafted procedural pixel VFX, rasterised pixel-by-pixel on the 320×152 stage canvas.
  *
  * Art rules (from the user):
  *  - A slash is a crescent that is SHARP → FAT → SHARP along its length (never a stiff uniform line).

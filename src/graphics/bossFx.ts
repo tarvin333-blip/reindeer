@@ -87,7 +87,11 @@ export function bossCast(stage: StageDef, move: BossIntentType) {
     duration = heavy ? 670 : 470;
   const from = center(boss),
     { x, y } = center(buff ? boss : hero);
-  layer(stageEl, duration, (dot, t) => {
+  layer(stageEl, duration, (raw, t) => {
+    // offsets below were drawn for 4x fighters; they are 3x now (PATCH 207). A flying shot keeps its full travel in x.
+    const sy = (py: number) => y + (py - y) * 0.75;
+    const shot: Brush = (px, py, s, c) => raw(px, sy(py), s, c);
+    const dot: Brush = (px, py, s, c) => raw(x + (px - x) * 0.75, sy(py), s, c);
     const p = Math.min(1, (t * duration) / 130),
       q = Math.max(0, (t * duration - 130) / (duration - 130));
     if (buff) {
@@ -107,30 +111,30 @@ export function bossCast(stage: StageDef, move: BossIntentType) {
       }
       return;
     }
-    const tip = from.x - 40 + (x - from.x + 40) * p;
+    const tip = from.x - 30 + (x - from.x + 30) * p;
     if (q < 0.42)
       for (let i = 0; i < 32; i++) {
         const u = i / 32;
         // Icing crescent, tumbling snow, saber streak, crystal lance, linked chain.
         if (pattern === 'ginger') {
           const a = u * 2.6 - 1.3;
-          dot(tip + 42 - 46 * Math.cos(a), y + Math.sin(a) * 50, 3, edge);
-          dot(tip + 40 - 46 * Math.cos(a), y + Math.sin(a) * 50, 2, core);
+          shot(tip + 42 - 46 * Math.cos(a), y + Math.sin(a) * 50, 3, edge);
+          shot(tip + 40 - 46 * Math.cos(a), y + Math.sin(a) * 50, 2, core);
         } else if (pattern === 'snowman') {
-          dot(tip + u * 55, y + Math.sin(i * 3.4 + t * 15) * 20, 3, light);
-          dot(tip + u * 55, y - 3 + Math.sin(i * 3.4 + t * 15) * 20, 2, core);
+          shot(tip + u * 55, y + Math.sin(i * 3.4 + t * 15) * 20, 3, light);
+          shot(tip + u * 55, y - 3 + Math.sin(i * 3.4 + t * 15) * 20, 2, core);
         } else if (pattern === 'nutcracker') {
-          dot(tip - 25 + u * 100, y + 36 - u * 76, 3, light);
-          dot(tip - 25 + u * 100, y + 34 - u * 76, 1, core);
+          shot(tip - 25 + u * 100, y + 36 - u * 76, 3, light);
+          shot(tip - 25 + u * 100, y + 34 - u * 76, 1, core);
         } else if (pattern === 'icequeen') {
           const w = Math.sin(u * Math.PI) * 12;
-          dot(tip + i * 3, y - w - i, 2, light);
-          dot(tip + i * 3, y + w - i, 2, edge);
-          dot(tip + i * 3, y - i, 1, core);
+          shot(tip + i * 3, y - w - i, 2, light);
+          shot(tip + i * 3, y + w - i, 2, edge);
+          shot(tip + i * 3, y - i, 1, core);
         } else {
           const cx = tip + u * (from.x - tip - 32);
-          dot(cx, y + Math.sin(u * 7) * 12 + Math.cos((i * Math.PI) / 2) * 5, 2, light);
-          dot(cx, y + Math.sin(u * 7) * 12, 1, core);
+          shot(cx, y + Math.sin(u * 7) * 12 + Math.cos((i * Math.PI) / 2) * 5, 2, light);
+          shot(cx, y + Math.sin(u * 7) * 12, 1, core);
         }
       }
     if (!q) return;

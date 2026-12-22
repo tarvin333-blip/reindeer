@@ -925,6 +925,7 @@ body {
 }
 .battle-stage {
   position: relative;
+  /* One fixed height for every fight (PATCH 207): any change here also resizes the board. */
   height: 178px;
   flex: 0 0 auto;
   border: 2px solid rgba(67, 57, 79, 0.28);
@@ -936,9 +937,11 @@ body {
   padding: 6px;
 }
 .battle-stage.spotlight {
-  height: 214px;
   border-color: var(--gold-d);
   box-shadow: inset 0 0 0 2px var(--gold);
+}
+@media (max-height: 755px) {
+  .battle-stage { height: 168px; }
 }
 #stageBgCanvas {
   position: absolute;
@@ -3511,8 +3514,9 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 }
 
 /* Full pixel-art hero sprites (64x64 frames, heroSprites.ts) */
-#bPlayerCanvas.hero-sprite { width: 128px; height: 128px; margin-top: -32px; }
-#bPlayerWrap:has(.hero-sprite) .speech-bub { bottom: 124px; }
+/* PATCH 207: every fighter is drawn at 3 CSS px per art pixel, so it stays clear of the HP plates */
+#bPlayerCanvas.hero-sprite { width: 96px; height: 96px; }
+#bPlayerWrap:has(.hero-sprite) .speech-bub { bottom: 92px; }
 .stage-freeze-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; image-rendering: pixelated; }
 .stage-particle-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; image-rendering: pixelated; }
 /* Shield aura (any shield points left): crisp light-blue pixel rim hugging the hero, pulsing */
@@ -3587,7 +3591,7 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
   .lb-btn-row { gap: 3px; }
 }
 /* PvP avatar uses the hero battle sprite (PATCH 63): same size as the player's */
-#bBossCanvas.hero-sprite { width: 128px; height: 128px; margin-top: -32px; }
+#bBossCanvas.hero-sprite { width: 96px; height: 96px; }
 
 /* PATCH 64: unit colour tag (battle block colour) */
 .unit-col-tag {
@@ -4004,9 +4008,8 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 
 /* Large PvE bosses. The fixed foot line stays independent of HUD height. */
 .battle-stage.chibi-stage {
-  /* 41 body pixels at the hero's own 4x pixel size: about a third taller than the hero (PATCH 190, user) */
-  --boss-size: 204.8px;
-  height: 218px;
+  /* 41 body pixels at the hero's own 3x pixel size (PATCH 207): about a third taller than the hero (PATCH 190, user) */
+  --boss-size: 153.6px;
 }
 .chibi-stage .fighters-row {
   position: absolute;
@@ -4038,8 +4041,6 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .chibi-stage #bPlayerHpTxt { flex-shrink: 0; }
 .chibi-stage #bBossBubble { bottom: 60px; }
 @media (max-height: 755px) {
-  .chibi-stage #bPlayerCanvas.hero-sprite { width: 104px; height: 104px; margin-top: -8px; }
-  .battle-stage.chibi-stage { --boss-size: 166.4px; height: 190px; }
   .chibi-stage .fighter-hud { line-height: 1; }
 }
 .chibi-stage .fighter-hud:last-child .atb-track { margin-left: 22px; }
@@ -4116,11 +4117,11 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 }
 .gate-boss.boss-chibi { image-rendering: pixelated; }
 
-/* PATCH 181: animated monsters. 64px frame at 4x (the hero's pixel size); margins keep the old 128x96 slot. */
+/* PATCH 181: animated monsters. 64px frame at 3x (the hero's pixel size); margins keep a 96x72 slot. */
 #bBossCanvas.minion-sprite {
-  width: 256px;
-  height: 256px;
-  margin: -148px -64px -12px;
+  width: 192px;
+  height: 192px;
+  margin: -111px -48px -9px;
   pointer-events: none;
 }
 #bBossWrap:has(.minion-sprite) { animation: none; }
