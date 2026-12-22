@@ -2,6 +2,7 @@
 // (charge), then the hit BURSTS shards on the target that fall, bounce and cool down.
 // Buffs gather on the hero's own body. Timings are fractions of the effect's duration so the
 // particles line up with the drawn frames (impact = the frame where the hit lands).
+import { RUSH } from './strikerUlt';
 import { PAL } from './pixelArtFx';
 import { CLASS_HIT } from './classFx';
 import { save } from '../state/saveStore';
@@ -245,8 +246,12 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.54, () => { const a = T(); burst(a.x, a.y, { count: 50, speed: 200, pal: PAL.reaper, ground: a.ground, life: 1.2, big: 0.5 }); });
       break;
     case 'striker_skill':
-      gather(C().x, C().y, { count: 36, radius: 40, ms: dur * 0.2, pal: PAL.gold });
-      at(dur * 0.75, () => { const a = T(); burst(a.x, a.y, { count: 50, speed: 170, pal: PAL.gold, ground: a.ground, life: 1.1, big: 0.5 }); });
+      // synced to RUSH (strikerUlt.ts): spirit gathers, hooves kick up sparks, ram, three cuts, burst
+      gather(C().x, C().y, { count: 36, radius: 44, ms: dur * RUSH.charge * 0.8, pal: PAL.fire });
+      at(dur * RUSH.charge, () => { const a = anchorOf('hero'); burst(a.x, a.ground - 2, { count: 24, speed: 150, pal: PAL.fire, angle: Math.PI * 1.1, spread: 0.8, gravity: 240, ground: a.ground, life: 0.7, bounce: 0.3 }); });
+      at(dur * RUSH.ram, () => { const a = T(); burst(a.x, a.y, { count: 34, speed: 210, pal: PAL.fire, angle: -0.3, spread: 1.6, gravity: 260, ground: a.ground, life: 0.8, bounce: 0.35 }); });
+      RUSH.cut.forEach((t, i) => at(dur * (t + 0.03), () => { const a = T(); burst(a.x, a.y, { count: 14, speed: 170, pal: PAL.gold, angle: i % 2 ? Math.PI * 1.2 : -0.6, spread: 0.9, gravity: 200, ground: a.ground, life: 0.6 }); }));
+      at(dur * (RUSH.burst + 0.02), () => { const a = T(); burst(a.x, a.y, { count: 54, speed: 240, pal: PAL.gold, spread: Math.PI * 2, gravity: 180, ground: a.ground, life: 1.1, big: 0.5, bounce: 0.35 }); });
       break;
     case 'vanguard_skill': { // synced to the dive (POUND in combatVfx.ts): take-off dust at the hero (0.2),
       // dust sucked in at the landing spot just before the dive hits, impact eruption (0.5), crack (0.74), crumble (0.82)

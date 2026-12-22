@@ -79,14 +79,14 @@ const SIDE_W = 96;
 const BASE_H = 304;
 interface Theme { sky:string; glow:string; light:string; drift:'rise'|'fall'|'ember'; tile:number; lamps:[side:0|1,x:number,y:number,r:number,color:string][] }
 const themes: Record<string, Theme> = {
-  cocoa: { sky:'#1c1636', glow:'#8a3c56', light:'#fff0dc', drift:'fall', tile:92, lamps:[[1,50,180,16,'#ffb040'],[1,50,252,16,'#ffb040']] },
+  cocoa: { sky:'#1c1636', glow:'#8a3c56', light:'#fff0dc', drift:'fall', tile:92, lamps:[[1,38,90,14,'#ffb040'],[1,73,138,14,'#ffb040'],[1,30,250,16,'#ffb040']] },
   wyrm: { sky:'#150c1e', glow:'#8c2a26', light:'#ffa23c', drift:'ember', tile:25, lamps:[[1,37,118,20,'#ff8a2c'],[1,64,185,18,'#ff5a1c'],[0,60,240,20,'#ff4a1c']] },
   astral: { sky:'#080c2c', glow:'#3a3fa8', light:'#a8ecff', drift:'rise', tile:30, lamps:[[1,46,245,24,'#4ce8ff']] },
-  velvet: { sky:'#16060f', glow:'#6c1a34', light:'#ffd48c', drift:'rise', tile:90, lamps:[[0,62,78,22,'#ffb84c'],[1,60,150,20,'#ffd88c']] },
-  mecha: { sky:'#0a1424', glow:'#2c5878', light:'#ffb04c', drift:'ember', tile:48, lamps:[[0,62,62,12,'#ff6a4c'],[1,52,90,26,'#3cc8ff']] },
-  garage: { sky:'#0c0a1c', glow:'#54205c', light:'#ff7a4c', drift:'rise', tile:75, lamps:[[0,45,58,28,'#ff6a2c'],[1,58,58,30,'#ff8a2c'],[1,30,262,14,'#ffe08c']] },
-  viking: { sky:'#0c1a2c', glow:'#3c7490', light:'#e4f6ff', drift:'fall', tile:40, lamps:[[1,48,120,24,'#4cc8ff'],[1,30,235,16,'#4cc8ff']] },
-  ronin: { sky:'#140812', glow:'#8c2430', light:'#ff5c44', drift:'fall', tile:40, lamps:[[0,68,188,18,'#ff3c2c'],[1,17,96,14,'#ff9c3c'],[1,48,238,14,'#ff9c3c']] }
+  velvet: { sky:'#16060f', glow:'#6c1a34', light:'#ffd48c', drift:'rise', tile:90, lamps:[[0,55,74,24,'#ffb84c'],[1,48,140,22,'#ffd88c']] },
+  mecha: { sky:'#0a1424', glow:'#2c5878', light:'#ffb04c', drift:'ember', tile:48, lamps:[[0,62,62,12,'#ff6a4c'],[1,64,150,26,'#3cc8ff'],[1,44,250,14,'#3cc8ff']] },
+  garage: { sky:'#0c0a1c', glow:'#54205c', light:'#ff7a4c', drift:'rise', tile:75, lamps:[[0,45,58,28,'#ff6a2c'],[1,64,71,18,'#ffa02c']] },
+  viking: { sky:'#0c1a2c', glow:'#3c7490', light:'#e4f6ff', drift:'fall', tile:40, lamps:[[1,40,104,12,'#4cc8ff'],[1,56,190,24,'#4cc8ff']] },
+  ronin: { sky:'#140812', glow:'#8c2430', light:'#ff5c44', drift:'fall', tile:40, lamps:[[0,68,188,18,'#ff3c2c'],[1,71,108,14,'#ff9c3c'],[1,8,139,14,'#ff9c3c'],[1,14,189,14,'#ff9c3c']] }
 };
 interface Scene { back:HTMLCanvasElement; front:HTMLCanvasElement; edge:[number,number]; top:number; poke:number; lamps:HTMLCanvasElement[] }
 let scene: Scene | undefined;

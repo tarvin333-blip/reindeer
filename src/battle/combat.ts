@@ -17,6 +17,7 @@ import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS,
 import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
+import { RUSH, STRIKER_ULT_MS } from '../graphics/strikerUlt';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
@@ -654,7 +655,7 @@ export async function useClassSkill(): Promise<void> {
     sub: cls.th
   });
   battle.phase = 'PUZZLE';
-  if (c !== 'vanguard') { // the Vanguard ULT has its own leap-and-dive choreography (groundPoundDive)
+  if (c !== 'vanguard' && c !== 'striker') { // these two have their own choreography (groundPoundDive, rushDash)
     heroCast();
     spawnCombatVfx('hero', 'staff_crystal', 740);
     triggerAppShake(true);
@@ -701,10 +702,11 @@ export async function useClassSkill(): Promise<void> {
     battle.dashRush = true;
     const sLv = ultLevel('striker');
     battle.playerHasteTimer = Math.max(battle.playerHasteTimer, sLv >= 3 ? 10 : 7.0); // ULT LV.3: longer haste
-    spawnCombatVfx('boss', 'striker_skill', 2000);
+    spawnCombatVfx('boss', 'striker_skill', STRIKER_ULT_MS);
+    rushDash();
     void strikerXSlash((14 + battle.playerAtk * 0.6) * (sLv >= 3 ? 1.5 : 1), sLv >= 2); // LV.2: third slash, LV.3: +50%
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
-    setTimeout(() => spawnFloat('✦ CRIT +25% • ✕ SLASH', false, 'dmg-heavy'), 220);
+    setTimeout(() => spawnFloat('✦ CRIT +25%', false, 'dmg-heavy'), STRIKER_ULT_MS * RUSH.burst + 260);
     showToast('⚡ Dash Rush! Blocks on the X explode • strike charge +35% • CRIT +25%!');
   } else if (c === 'vanguard') {
     let cnt = 0;
@@ -949,6 +951,58 @@ function groundPoundDive(): void {
     }
     heroForceFrame(frame);
     pWrap.style.transform = `translate(${Math.round(x / 4) * 4}px, ${Math.round(y / 4) * 4}px)${rot ? ` rotate(${rot}deg)` : ''}`;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** Striker ULT: raise the blade while the spirit stag gathers, dash in behind it, cut three times, slide home. */
+function rushDash(): void {
+  const pWrap = document.getElementById('bPlayerWrap'), bWrap = document.getElementById('bBossWrap');
+  const boss = document.getElementById('bBossCanvas'), hero = document.getElementById('bPlayerCanvas');
+  if (!pWrap || !bWrap || !boss || !hero) return;
+  const hr = bodyRect(hero), br = bodyRect(boss);
+  const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
+  const dist = Math.max(0, (br.left + br.width * 0.1 - hr.right) / zoom);
+  const T = (k: number): number => STRIKER_ULT_MS * k, t0 = performance.now(), from = T(RUSH.charge + 0.04), inAt = T(RUSH.ram + 0.02);
+  // enemy reactions, one per hit; the finisher is the heavy one
+  const hits: [number, boolean][] = [[RUSH.ram, false], ...RUSH.cut.map(t => [t + 0.03, false] as [number, boolean]), [RUSH.burst + 0.01, true]];
+  for (const [t, heavy] of hits) window.setTimeout(() => {
+    if (!battle.active) return;
+    bWrap.className = 'fighter-slot';
+    void bWrap.offsetWidth;
+    bWrap.className = `fighter-slot ${heavy ? 'recoil-heavy' : 'recoil-light'}`;
+    triggerAppShake(heavy);
+    if (heavy) { SFX.boom(); window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 820); }
+  }, T(t));
+  pWrap.style.animation = 'none';
+  let trail = false;
+  const step = (now: number): void => {
+    const t = now - t0;
+    if (t >= T(0.96) || !battle.active) {
+      heroForceFrame(null);
+      pWrap.style.transform = '';
+      pWrap.style.animation = '';
+      return;
+    }
+    let x = 0, frame = 2;
+    if (t < from) { frame = t < T(RUSH.charge - 0.06) ? 0 : 2; x = t > T(RUSH.charge - 0.06) ? -8 : 0; }       // blade up, lean back
+    else if (t < inAt) {
+      const k = (t - from) / (inAt - from);
+      x = -8 + (dist + 8) * k * k;
+      if (!trail) { trail = true; spawnAfterimages('bPlayerCanvas', 4, 35); }
+    } else if (t < T(RUSH.home)) {
+      // step back between cuts so each one reads as its own swing
+      const n = RUSH.cut.findIndex(c => t >= T(c) - 60 && t < T(c));
+      x = dist - (n >= 0 ? 12 : 0);
+      frame = n >= 0 ? 0 : 2;
+    } else {
+      const k = 1 - (t - T(RUSH.home)) / T(0.96 - RUSH.home);
+      x = dist * k * k;
+      frame = 0;
+    }
+    heroForceFrame(frame);
+    pWrap.style.transform = `translateX(${Math.round(x / 4) * 4}px)`;
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
