@@ -23,7 +23,7 @@ import { COLOSSUS, VANGUARD_ULT_MS, setShieldLanding, shieldLanding } from '../g
 import { CLOCK, FROST_STOP_MS, FROST_ULT_MS } from '../graphics/frostUlt';
 import { holdFreezeFx } from '../graphics/freezeFx';
 import { RUSH, STRIKER_ULT_MS } from '../graphics/strikerUlt';
-import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
+import { ACT, drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { getProfileDeck } from '../online/pvpTypes';
@@ -75,6 +75,17 @@ function spawnAfterimages(canvasId: string, count: number, everyMs: number): voi
       g.style.width = `${r.width}px`;
       g.style.height = `${r.height}px`;
       row.appendChild(g);
+      const reach = src.nextElementSibling as HTMLCanvasElement | null; // the swung weapon around the hero canvas
+      if (reach?.classList.contains('hero-reach') && reach.style.display === 'block') {
+        const t = g.cloneNode() as HTMLCanvasElement, q = reach.getBoundingClientRect();
+        t.width = t.height = 64;
+        t.getContext('2d')?.drawImage(reach, 0, 0);
+        t.style.left = `${q.left - rr.left}px`;
+        t.style.top = `${q.top - rr.top}px`;
+        t.style.width = t.style.height = `${q.width}px`;
+        row.appendChild(t);
+        window.setTimeout(() => t.remove(), 260);
+      }
       window.setTimeout(() => g.remove(), 260);
     }, i * everyMs);
   }
@@ -1024,8 +1035,8 @@ function callReaper(): void {
   const at = (k: number, fn: () => void): void => { window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) fn(); }, REAPER_ULT_MS * k); };
   heroForceFrame(5);
   pWrap.style.animation = 'none';
-  at(HARVEST.swing, () => { heroForceFrame(2); SFX.classSkill('scythe'); });
-  at(HARVEST.hit - 0.02, () => { heroForceFrame(3); pWrap.style.transform = 'translateX(8px)'; });
+  at(HARVEST.swing, () => { heroForceFrame(ACT); SFX.classSkill('scythe'); });
+  at(HARVEST.hit - 0.02, () => { heroForceFrame(ACT + 2); window.setTimeout(() => heroForceFrame(ACT + 3), 50); window.setTimeout(() => heroForceFrame(ACT + 5), 130); pWrap.style.transform = 'translateX(8px)'; });
   at(HARVEST.hit, () => {
     bWrap.className = 'fighter-slot';
     void bWrap.offsetWidth;
@@ -1068,8 +1079,8 @@ function rushDash(): void {
       pWrap.style.animation = '';
       return;
     }
-    let x = 0, frame = 2;
-    if (t < from) { frame = t < T(RUSH.charge - 0.06) ? 0 : 2; x = t > T(RUSH.charge - 0.06) ? -8 : 0; }       // blade up, lean back
+    let x = 0, frame = ACT + 5;
+    if (t < from) { frame = ACT + (t < T(RUSH.charge - 0.06) ? 0 : 1); x = t > T(RUSH.charge - 0.06) ? -8 : 0; }       // blade up, lean back
     else if (t < inAt) {
       const k = (t - from) / (inAt - from);
       x = -8 + (dist + 8) * k * k;
@@ -1077,8 +1088,9 @@ function rushDash(): void {
     } else if (t < T(RUSH.home)) {
       // step back between cuts so each one reads as its own swing
       const n = RUSH.cut.findIndex(c => t >= T(c) - 60 && t < T(c));
+      const cut = RUSH.cut.findIndex(c => t >= T(c) && t < T(c) + 70);
       x = dist - (n >= 0 ? 12 : 0);
-      frame = n >= 0 ? 0 : 2;
+      frame = ACT + (n >= 0 ? 1 : cut >= 0 ? 3 : 5);
     } else {
       const k = 1 - (t - T(RUSH.home)) / T(0.96 - RUSH.home);
       x = dist * k * k;

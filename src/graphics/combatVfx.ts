@@ -217,7 +217,7 @@ import { bodyBox, rectOf, type BodyBox } from './bodyAnchor';
 // the widest ring leaves the shield and rushes to the enemy, the burst lands on its body at SHIELD_SLAM_HIT.
 const slamImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/shield_slam.png`);
 export const SHIELD_SLAM_HIT = 0.3;
-const SHIELD_PX: [number, number] = [20, 23.5]; // shield centre in the Vanguard bash frame (32px sprite)
+const SHIELD_PX: [number, number] = [27, 23.5]; // shield centre in the Vanguard bash frame (32px sprite)
 const SLAM_C: [number, number] = [14.5, 15];
 let slamBreak: [number, number] | null = null;   // where the hero tore through the ring      // ring centre inside a slam frame
 function shieldSlam(cx: CanvasRenderingContext2D, p: number): boolean {

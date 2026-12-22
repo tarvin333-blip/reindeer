@@ -4237,3 +4237,114 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .camp-qw-btn { border-image: url('/assets/ui/btn_card.png') 6 7 5 7 fill / 6px 7px 5px 7px / 1px stretch; padding: 4px 2px 5px; gap: 0; }
 .camp-qw-btn.active { border-image-source: url('/assets/ui/btn_gold.png'); }
 .lb-btn-row .px-btn { padding: 1px 4px !important; }
+/* ── PATCH 197 ── */
+/* the swung weapon outside the hero's 32px canvas */
+.hero-reach { position: absolute; pointer-events: none; max-width: none; image-rendering: pixelated; }
+
+/* Illustrated interiors: every building is a room (art at 2x), goods stand on shelves, the info panel is a scroll. */
+#campDrawer[data-room] .camp-drawer-panel, #bagModal .modal-box, #questModal .modal-box {
+  background: #3a2430 center top / 100% 100% no-repeat; image-rendering: pixelated;
+}
+#campDrawer[data-room="shop"] .camp-drawer-panel { background-image: url('/assets/ui/room_shop.webp'); --shelf: url('/assets/ui/shelf_shop.png'); }
+#campDrawer[data-room="forge"] .camp-drawer-panel { background-image: url('/assets/ui/room_forge.webp'); --shelf: url('/assets/ui/shelf_forge.png'); }
+#campDrawer[data-room="tavern"] .camp-drawer-panel { background-image: url('/assets/ui/room_tavern.webp'); --shelf: url('/assets/ui/shelf_tavern.png'); }
+#campDrawer[data-room="cabin"] .camp-drawer-panel { background-image: url('/assets/ui/room_cabin.webp'); --shelf: url('/assets/ui/shelf_cabin.png'); }
+#campDrawer[data-room="gate"] .camp-drawer-panel { background-image: url('/assets/ui/room_gate.webp'); }
+#bagModal .modal-box { background-image: url('/assets/ui/room_bag.webp'); padding: 14px 24px 12px; }
+#questModal .modal-box { background-image: url('/assets/ui/room_quest.webp'); }
+
+/* title board + tabs */
+#campDrawer .camp-drawer-head { border-bottom: none; padding-bottom: 0; }
+#campDrawer #campDrawerTitle, #bagModal .modal-box > div:first-child > span, #questModal .modal-box > div:first-child > span {
+  color: #fff3d6 !important; text-shadow: 2px 2px 0 #3a1c24; padding: 3px 12px 4px; min-height: 30px; display: inline-flex; align-items: center;
+  border: solid transparent; border-width: 6px 9px; border-image: url('/assets/ui/tab_on.png') 9 12 9 12 fill / 9px 12px 9px 12px stretch; margin: -3px 0;
+}
+#campDrawer .inv-filter-btn, :is(#bagModal, #questModal) .inv-filter-btn {
+  background: none; border: none; color: #d9cdbb; text-shadow: 1px 1px 0 #1d1a1c; min-height: 32px; padding: 5px 4px; white-space: nowrap;
+  border-image: url('/assets/ui/tab_off.png') 8 9 8 9 fill / 8px 9px 8px 9px stretch; border-style: solid; border-width: 0;
+}
+#campDrawer .inv-filter-btn.active, :is(#bagModal, #questModal) .inv-filter-btn.active {
+  color: #fff6dc; border-image: url('/assets/ui/tab_on.png') 10 13 10 13 fill / 9px 12px 9px 12px stretch;
+}
+#campDrawer .fit-tabs-note { color: #ffe9b0; background: rgba(38, 22, 34, 0.82); padding: 2px 7px; }
+
+/* the owner stands in the room */
+#campDrawer .shop-rpg-stage { background: none; border: none; box-shadow: none; padding: 4px 0 0; margin-top: 0; }
+#campDrawer .shop-rpg-upgrade-bar { background-color: rgba(38, 24, 40, 0.93); }
+#campDrawer .shop-rpg-npc-col { height: 104px; width: 104px; }
+#campDrawer .shop-rpg-npc-col .shop-rpg-npc-img, #campDrawer .shop-rpg-npc-col .shop-rpg-npc-img.cabin-hero-art { height: 212px; }
+
+/* slots */
+#campDrawer .icon-tile, #bagModal .icon-tile {
+  border: none; box-shadow: none; background: #39405e; padding: 0; --slot: url('/assets/ui/slot_oak.png');
+}
+#campDrawer .icon-tile::after, #bagModal .icon-tile::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  border: solid transparent; border-width: 9px; border-image: var(--slot) 12 13 12 13 / 9px stretch;
+}
+.icon-tile[data-rar="rare"] { --slot: url('/assets/ui/slot_frost.png') !important; }
+.icon-tile[data-rar="epic"] { --slot: url('/assets/ui/slot_violet.png') !important; }
+.icon-tile[data-rar="legendary"] { --slot: url('/assets/ui/slot_gold.png') !important; }
+#campDrawer .icon-tile.locked:not(.gear-tile), #bagModal .icon-tile.locked { --slot: url('/assets/ui/slot_stone.png') !important; opacity: 1; }
+#campDrawer .icon-tile.locked > :is(canvas, .icon-emoji) { opacity: 0.6; }
+#campDrawer .icon-tile.sel, #bagModal .icon-tile.sel { box-shadow: 0 0 0 2px #fff0b8, 0 0 0 4px #b8272c; }
+#campDrawer .icon-tile > canvas, #bagModal .icon-tile > canvas { width: 40px; height: 40px; max-width: 86%; max-height: 86%; }
+.icon-tile :is(.slot-badge, .slot-lock, .gear-eq, .eq-lbl) { z-index: 1; }
+
+/* shelves run wall to wall, and stay there when the stock is low */
+#campDrawer .fit-scroll { display: flex; flex-direction: column; padding: 0; scrollbar-width: none; }
+#campDrawer .fit-scroll::-webkit-scrollbar { display: none; }
+#campDrawer .fit-scroll > * { flex-shrink: 0; }
+#campDrawer .fit-scroll:not(.board-shop) > .icon-grid {
+  grid-template-columns: repeat(auto-fill, 52px); grid-auto-rows: 52px; gap: 26px 7px; justify-content: center; align-content: start;
+  min-height: 234px; /* three shelves; below them the room itself shows */
+  padding: 5px 4px 21px; background: var(--shelf) center 0 / 112px 78px repeat;
+}
+#campDrawer .icon-grid .icon-tile { aspect-ratio: auto; }
+
+/* scroll of parchment */
+#campDrawer .info-panel, :is(#bagModal, #questModal) .info-panel {
+  background: none; box-shadow: none; padding: 9px 26px 10px;
+  border-image: url('/assets/ui/scroll.png') 9 22 10 22 fill / 9px 22px 10px 22px stretch; border-style: solid; border-width: 0;
+}
+#campDrawer .hero-strip, #campDrawer .meal-strip, #campDrawer .eq-sets { background: #f1e6ca; border: 2px solid #6b3a26; box-shadow: inset 0 0 0 2px #d9bd8c; }
+#campDrawer .hero-strip { padding: 5px; }
+#campDrawer .eq-sets { padding: 4px 6px; align-self: center; }
+#campDrawer .shop-currency-row { background: none; border: none; padding: 3px 11px; border-image: url('/assets/ui/pill.png') 12 18 10 18 fill / 10px 15px 9px 15px stretch; border-style: solid; border-width: 0; }
+#bagModalBody > .px-inset:first-child { background: #f1e6ca; }
+#bagModalBody .fit-scroll > .info-text { color: #3c2015 !important; font-weight: 700; }
+#campDrawer .eq-sets .px-inset { background: none; box-shadow: none; padding: 0 !important; }
+#campDrawer :is(.eq-sets, .info-panel) [style*="e0a030"], #campDrawer .eq-sets b { color: #8a4b12 !important; }
+#campDrawer .gift-row { margin: 0 -10px; }
+#campDrawer .st-head { color: #ffe9b0; text-shadow: 1px 1px 0 #1d1a1c, 0 0 0 #000; }
+#campDrawer .st-link { color: #ffe9b0; text-shadow: 1px 1px 0 #1d1a1c; }
+#campDrawer .st-node.locked { opacity: 1; background: #b9a98f; }
+#campDrawer .smith-stage.small { border: 3px solid #1d1a28; box-shadow: 0 0 0 2px #7f8aa0; }
+
+/* World Map: each zone card is a window onto its own scenery */
+#campDrawer .gate-map-heading { color: #f3e6cd; background: rgba(28, 24, 48, 0.86); padding: 4px 8px; }
+#campDrawer .gate-map-heading b { color: #ffdc8c; }
+#campDrawer .gate-zone-list { gap: 6px; }
+#campDrawer .gate-zone-card {
+  position: relative; background: linear-gradient(90deg, rgba(20, 16, 40, 0.88) 30%, rgba(20, 16, 40, 0.38) 78%, rgba(20, 16, 40, 0.12)), var(--scene);
+  border: none; box-shadow: none; padding: 9px 11px; color: #fff6dc; min-height: 104px; justify-content: space-between;
+}
+#campDrawer .gate-zone-card::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: solid transparent; border-width: 7px; border-image: url('/assets/ui/slot_oak.png') 12 13 12 13 / 8px stretch; }
+#campDrawer .gate-zone-card.locked { background: linear-gradient(rgba(24, 20, 44, 0.82), rgba(24, 20, 44, 0.82)), var(--scene); }
+#campDrawer .gate-zone-card.locked::after { border-image-source: url('/assets/ui/slot_stone.png'); }
+.gate-zone-name { font-size: 18px; font-weight: 700; text-shadow: 2px 2px 0 #14102a; }
+.gate-zone-sub { font-size: 12.5px; color: #eadfcb; text-shadow: 1px 1px 0 #14102a; }
+
+/* village bars: planks above and below, the quest line on parchment */
+#lobbyScreen .lobby-top { background: none; border: none; box-shadow: none; padding: 9px 12px 10px; border-image: url('/assets/ui/tab_off.png') 12 12 12 12 fill / 11px stretch; border-style: solid; border-width: 0; }
+#lobbyScreen #lbName { color: #fff3d6; text-shadow: 2px 2px 0 #1d1a1c; }
+#lobbyScreen #lbSub { color: #ffd98a !important; }
+#lobbyScreen .res-chip { background: #221c30; color: #fff3d6; border-color: #dfb96e; box-shadow: none; }
+#lobbyScreen .camp-quick-bar { padding: 7px 8px 8px; border-image: url('/assets/ui/tab_off.png') 12 12 12 12 fill / 11px stretch; border-style: solid; border-width: 0; }
+/* the snowfield under the village map: pond, bridge and sledges instead of an empty strip */
+#campViewport.camp-viewport { background: #ddecf1 url('/assets/ui/village_edge.webp') center bottom / 100% auto no-repeat; image-rendering: pixelated; }
+#campViewport .aspect-stage-box::after { background: linear-gradient(to bottom, #ddecf100 0%, #ddecf1 100%); }
+#campDrawer[data-room="gate"] .px-btn:disabled { opacity: 1; color: #6f6579; filter: grayscale(0.6) brightness(0.82); }
+#campDrawer .gift-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+#campDrawer .gift-row .px-btn { min-width: 0; overflow: hidden; }
+#campDrawer .tower-entry:disabled { color: #f0e4d0; filter: none; background: rgba(28, 24, 48, 0.9); }

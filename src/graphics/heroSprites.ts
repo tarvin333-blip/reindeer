@@ -24,6 +24,16 @@ interface HeroSpriteSet {
   castTip?: Record<number, [number, number]>;
 }
 
+/**
+ * Full attack / hurt animations (PATCH 197): `{class}_act.png`, 64px frames so a swung weapon has room.
+ * The 32px body sits at (16, 28) in each frame. 0-1 wind-up, 2 first beat of the swing, 3-5 strike, 6 recover, 7-10 hurt.
+ * Only the middle 32x32 goes on the hero canvas (every effect anchors on it); the rest of the swing is
+ * drawn on a sibling canvas around it. Force one with heroForceFrame(ACT + n).
+ */
+export const ACT = 100;
+const ACT_HURT = ['striker', 'vanguard', 'cleric', 'scythe']; // the Ice Mage and the Archer keep their own hurt frames
+const actPath = (cls: string): string => `assets/sprites/${cls}_act.png`;
+
 // 'chibi' (default, user pick) = 32px chibi, same pixel size as bosses; 'full' = 64px detailed sprite.
 export type HeroBattleStyle = 'full' | 'chibi';
 const STYLE_KEY = 'xmas_hero_battle_style_v1';
@@ -72,8 +82,14 @@ export function heroSpritePath(classId: string): string | null {
   return set ? `${import.meta.env.BASE_URL}${set.file}` : null;
 }
 
-const poseT: PoseT = { swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
-interface PoseT { swing: number; hurt: number; cast: number; holdF: number; holdUntil: number }
+/** Every sheet the battle needs for this class (loading screen). */
+export function heroBattleSheets(classId: string): string[] {
+  const main = heroSpritePath(classId);
+  return main ? [main, ...(heroBattleStyle() === 'chibi' ? [`${import.meta.env.BASE_URL}${actPath(classId)}`] : [])] : [];
+}
+
+const poseT: PoseT = { wind: 0, swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
+interface PoseT { wind: number; swing: number; hurt: number; cast: number; holdF: number; holdUntil: number }
 /** User (PATCH 111): poses flashed by too fast to read. Each action pose stays at least this long. */
 const POSE_HOLD = { atk: 480, hurt: 720, windup: 300 }; // PATCH 115: longer
 /** A choreographed move (Vanguard ULT dive) can pin the main hero to one sheet frame; null = normal poses. */
@@ -112,7 +128,7 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   const isMain = canvasEl.id === 'bPlayerCanvas';
   let pt = poseT;
   if (!isMain) {
-    pt = otherPoseT.get(canvasEl.id) || { swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
+    pt = otherPoseT.get(canvasEl.id) || { wind: 0, swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
     otherPoseT.set(canvasEl.id, pt);
   }
   const classId = opts.classId || save.classId;
@@ -137,18 +153,26 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   const windup = !!canvasEl.closest(isMain ? '.windup-p, .windup-p-heavy' : '.windup-b');
   if (opts.swing) { if (!pt.swing) pt.swing = now; } else pt.swing = 0;
   if (hurt) { if (!pt.hurt) pt.hurt = now; } else pt.hurt = 0;
+  if (windup) { if (!pt.wind) pt.wind = now; } else pt.wind = 0;
+  const act = heroBattleStyle() === 'chibi' ? sheetImg(actPath(classId)) : null;
+  const actHurt = act && ACT_HURT.includes(classId);
+  const recover = act && !!canvasEl.closest(isMain ? '.return-p' : '.return-b');
   const once = (list: number[], t0: number, ms: number): number => list[Math.min(list.length - 1, Math.floor((now - t0) / ms))];
   const base = isMain && forcedFrame !== null ? forcedFrame
+    : act && opts.swing ? ACT + once([2, 3, 4, 5], pt.swing, 50)
+    : actHurt && hurt ? ACT + once([7, 8, 8, 9, 10], pt.hurt, 130)
     : opts.swing ? once(set.atk, pt.swing, set.atkMs)
     : hurt ? once(!isAdultMode() && set.hurtSfw ? set.hurtSfw : set.hurt, pt.hurt, set.hurtMs)
     : set.cast && now - pt.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, pt.cast, set.castMs || 90)
+    : act && windup ? ACT + once([0, 1], pt.wind, 90)
+    : recover ? ACT + 6
     : windup && set.windup !== undefined ? set.windup
     : -1;
   // Hold each action pose for a readable minimum, even if the CSS recoil / swing ends sooner.
   let frame = base;
   if (base >= 0) {
     const kind = opts.swing ? 'atk' : hurt ? 'hurt' : windup ? 'windup' : '';
-    if (kind && pt.holdF !== base) { pt.holdF = base; pt.holdUntil = now + POSE_HOLD[kind]; }
+    if (kind && pt.holdF !== base) { pt.holdF = base; pt.holdUntil = now + (base >= ACT ? 160 : POSE_HOLD[kind]); }
     else if (!kind) pt.holdF = -1;
   } else if (pt.holdF >= 0 && now < pt.holdUntil) {
     frame = pt.holdF;
@@ -160,40 +184,72 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   // a 1px light-blue rim around the silhouette that pulses in 4 steps.
   const pulse = shielded ? Math.floor(((Math.sin(now / 220) + 1) / 2) * 3.99) : -1;
   // Only repaint when something visible changed (frame / flip / rim step), not every frame.
+  if (frame >= ACT && !act) frame = set.atk[0];
   const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${pulse}|${opts.frozen ? 1 : 0}`;
   if (canvasEl.dataset.heroKey === key) return;
   canvasEl.dataset.heroKey = key;
+  const big = frame >= ACT;
+  const src = big ? act! : img, n = big ? frame - ACT : frame, B = big ? 64 : F;
+  const buf = compose(src, n, B, !!opts.flipX, pulse, !!opts.frozen);
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, F, F);
+  c.drawImage(buf, big ? -16 : 0, big ? -28 : 0);
+  drawReach(canvasEl, big ? buf : null);
+}
+
+/** One finished frame (flip, shield rim, ice silhouette) on a scratch canvas. */
+function compose(src: HTMLImageElement, n: number, B: number, flip: boolean, pulse: number, frozen: boolean): HTMLCanvasElement {
+  const [out, tint] = [scratch(0, B), scratch(1, B)];
+  const c = out.getContext('2d')!;
   c.save();
-  if (opts.flipX) { c.translate(F, 0); c.scale(-1, 1); }
+  if (flip) { c.translate(B, 0); c.scale(-1, 1); }
   if (pulse >= 0) {
-    const t = rimCanvas(F);
-    const tc = t.getContext('2d')!;
-    tc.clearRect(0, 0, F, F);
-    tc.globalCompositeOperation = 'source-over';
-    tc.drawImage(img, frame * F, 0, F, F, 0, 0, F, F);
+    const tc = tint.getContext('2d')!;
+    tc.drawImage(src, n * B, 0, B, B, 0, 0, B, B);
     tc.globalCompositeOperation = 'source-in';
     tc.fillStyle = ['rgba(111,208,255,0.55)', 'rgba(140,220,255,0.7)', 'rgba(170,230,255,0.85)', 'rgba(205,242,255,1)'][pulse];
-    tc.fillRect(0, 0, F, F);
-    c.drawImage(t, 1, 0); c.drawImage(t, -1, 0); c.drawImage(t, 0, 1); c.drawImage(t, 0, -1);
+    tc.fillRect(0, 0, B, B);
+    c.drawImage(tint, 1, 0); c.drawImage(tint, -1, 0); c.drawImage(tint, 0, 1); c.drawImage(tint, 0, -1);
   }
-  c.drawImage(img, frame * F, 0, F, F, 0, 0, F, F);
+  c.drawImage(src, n * B, 0, B, B, 0, 0, B, B);
   c.restore();
-  if (opts.frozen) { // trapped in ice: flat dark-ice silhouette behind the crystal (freezeFx.ts)
+  if (frozen) { // trapped in ice: flat dark-ice silhouette behind the crystal (freezeFx.ts)
     c.save();
     c.globalCompositeOperation = 'source-atop';
     c.fillStyle = '#2c5a86';
-    c.fillRect(0, 0, F, F);
+    c.fillRect(0, 0, B, B);
     c.restore();
   }
+  return out;
 }
 
-let rimCv: HTMLCanvasElement | null = null;
-function rimCanvas(F: number): HTMLCanvasElement {
-  if (!rimCv) rimCv = document.createElement('canvas');
-  if (rimCv.width !== F) { rimCv.width = F; rimCv.height = F; }
-  return rimCv;
+const scratchCv: HTMLCanvasElement[] = [];
+function scratch(i: number, B: number): HTMLCanvasElement {
+  const cv = scratchCv[i] ||= document.createElement('canvas');
+  cv.width = cv.height = B; // also clears it and resets the context
+  return cv;
+}
+
+/** The part of a 64px action frame outside the hero canvas: the swung weapon. */
+function drawReach(hero: HTMLCanvasElement, buf: HTMLCanvasElement | null): void {
+  let cv = hero.nextElementSibling as HTMLCanvasElement | null;
+  if (!cv?.classList.contains('hero-reach')) {
+    if (!buf) return;
+    cv = document.createElement('canvas');
+    cv.className = 'px hero-reach';
+    cv.width = cv.height = 64;
+    hero.after(cv);
+  }
+  cv.style.display = buf ? 'block' : 'none';
+  if (!buf) return;
+  const w = hero.offsetWidth;
+  cv.style.width = cv.style.height = `${w * 2}px`;
+  cv.style.left = `${hero.offsetLeft - w / 2}px`;
+  cv.style.top = `${hero.offsetTop - w * 0.875}px`;
+  const c = cv.getContext('2d')!;
+  c.clearRect(0, 0, 64, 64);
+  c.drawImage(buf, 0, 0);
+  c.clearRect(16, 28, 32, 32);
 }
 
 // Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.

@@ -1,4 +1,5 @@
 import { hasGoodsArt, materialIcon, winterImage } from '../graphics/winterArt';
+import { sceneCard } from '../graphics/arenaArt';
 import { visibleBoards, equippedBoard, ownsBoard, swatch, previewBoard } from '../graphics/boardSkins';
 import { ZONE_COUNT } from '../data/realms';
 import { SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
@@ -337,6 +338,7 @@ interface GridEntry {
   label: string;
   bg?: string;
   rim?: string;
+  rar?: string; // rarity: picks the slot frame
   badge?: string;
   locked?: boolean;
   dataIcon?: string; // pixel icon name for hydrateAllIcons()
@@ -465,7 +467,7 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
     <div class="fit-tabs">
       <button class="px-btn ult-node ${isUlt ? 'sel' : ''}" onclick="selectGridItem('skill','__ult')">⚡ ULT LV.${ultLv} <span>💠${save.bossCores || 0}</span></button>
       <button class="px-btn ult-node ${isSpecial ? 'sel' : ''}" onclick="selectGridItem('skill','__special')">${unlocked ? 'SPECIAL' : 'SPECIAL F10'}</button>
-      <span class="fit-tabs-note" style="color:${sp > 0 ? 'var(--berry-d)' : 'var(--ink-muted)'};">🌟 ${sp} SP</span>
+      <span class="fit-tabs-note">🌟 ${sp} SP</span>
     </div>
     <div class="fit-scroll">${tree ? skillTreeHtml(defs, isUlt || isSpecial ? '' : sel.id) : iconGridHtml('skill', entries, isUlt || isSpecial ? '' : sel.id)}</div>
     <div class="px-inset info-panel">${info}</div>`;
@@ -1007,6 +1009,8 @@ export function renderLobby(): void {
   };
   const npc = npcInfo[fid];
 
+  if (drawer) drawer.dataset.room = fid; // illustrated interior (theme.css, PATCH 197)
+
   // If facility is LOCKED (lv === 0), show mystery NPC silhouette + unlock panel!
   if (lv === 0) {
     const canBuy = save.coins >= f.unlockCost;
@@ -1196,7 +1200,7 @@ function renderCabinContent(container: HTMLElement): void {
     const tiles = filteredInv.map((id, i) => {
       const r = itemRarity(id);
       const isEq = save.equipped[ITEMS[id].slot] === id;
-      return `<button class="icon-tile gear-tile ${id === sel ? 'sel' : ''} ${canEquipItem(ITEMS[id]) ? '' : 'locked'}" style="${r === 'common' ? '' : `border-color:${RARITY_COLOR[r]};`}" onpointerdown="onInvPointerDown(event,'${id}')">
+      return `<button class="icon-tile gear-tile ${id === sel ? 'sel' : ''} ${canEquipItem(ITEMS[id]) ? '' : 'locked'}" data-rar="${r}" onpointerdown="onInvPointerDown(event,'${id}')">
         <canvas id="invIco_${i}" class="px ic-16-2x" width="16" height="16"></canvas>
         ${isEq ? '<span class="gear-eq">E</span>' : ''}${gearPlus(id) ? `<span class="slot-badge">+${gearPlus(id)}</span>` : ''}
       </button>`;
@@ -1301,7 +1305,7 @@ function renderCabinContent(container: HTMLElement): void {
           </button>`;
         }).join('')}
       </div>
-      <div class="fit-tabs"><span style="font-size:13px; font-weight:700;">Pick a slot, then a unit</span><span class="fit-tabs-note">${ownedUnits.length}/20</span></div>
+      <div class="fit-tabs"><span class="fit-tabs-note" style="margin-left:0;">Pick a slot, then a unit</span><span class="fit-tabs-note">${ownedUnits.length}/20</span></div>
       <div class="fit-scroll">${iconGridHtml('roster', rosEntries, u.id)}</div>
       <div class="px-inset info-panel">${info}</div>
     `;
@@ -1348,7 +1352,7 @@ function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number)
   const ids = sortedGear(save.inventory);
   const sel = pickSel('enh', ids.map(id => ({ id })));
   const entries: GridEntry[] = ids.map(id => ({
-    id, label: gearName(id), rim: RARITY_COLOR[itemRarity(id)],
+    id, label: gearName(id), rar: itemRarity(id),
     badge: gearPlus(id) ? `+${gearPlus(id)}` : undefined,
     draw: el => drawItemIcon16(el, id)
   }));
@@ -1444,7 +1448,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const craftables = Object.values(ITEMS).filter(it => it.cost);
     const it = pickSel('gear', craftables);
     const entries: GridEntry[] = craftables.map(x => ({
-      id: x.id, label: x.name, locked: !blueprintReady(x.id), rim: x.summit && blueprintReady(x.id) ? RARITY_COLOR.epic : undefined,
+      id: x.id, label: x.name, locked: !blueprintReady(x.id), rar: blueprintReady(x.id) ? itemRarity(x.id) : undefined,
       badge: save.inventory.includes(x.id) ? '✓' : undefined,
       draw: el => drawItemIcon16(el, x.id)
     }));
@@ -1512,7 +1516,7 @@ export function setShopTab(t: ShopTab): void {
 /** Icon-only grid (PATCH 114, user UI rule): the name + details live in the info panel below. */
 function iconGridHtml(kind: string, entries: GridEntry[], selId: string): string {
   return `<div class="icon-grid">${entries.map(e => `
-    <button class="icon-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''}" style="${e.bg ? `background-color:${e.bg};` : ''}${e.rim ? `border-color:${e.rim};` : ''}" onclick="selectGridItem('${kind}','${e.id}')" title="${e.locked ? '???' : e.label}">
+    <button class="icon-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''}" ${e.rar ? `data-rar="${e.rar}"` : ''} style="${e.bg ? `background-color:${e.bg};` : ''}${e.rim ? `border-color:${e.rim};` : ''}" onclick="selectGridItem('${kind}','${e.id}')" title="${e.locked ? '???' : e.label}">
       ${e.draw
         ? `<canvas id="gtl_${kind}_${e.id}" class="px ic-16-2x ${e.locked ? 'mystery-silhouette' : ''}" width="16" height="16"></canvas>`
         : e.emoji
@@ -1893,15 +1897,15 @@ function renderGateContent(container: HTMLElement, gateLv: number,
     const open = isZoneUnlocked(z, mode);
     const cleared = isZoneCleared(z, mode);
     const resume = hasExpedition() && expeditionZone() === z && expeditionDifficulty() === mode;
-    return `<div class="list-card gate-zone-card">
+    return `<div class="list-card gate-zone-card ${open ? '' : 'locked'}" style="--scene:${sceneCard(base).replace(/"/g, '')}">
       <div class="gate-zone-row">
         <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
           <canvas id="dgBoss_${boss.id}" class="px gate-boss" width="36" height="36" aria-label="${open ? boss.boss : 'Locked boss'}" data-locked="${!open}"></canvas>
         </div>
         <div style="flex:1; min-width:0;">
-          <div class="px-font" style="font-size:7.5px; color:${cleared ? 'var(--sage-d)' : mode === 'hell' ? '#a12d49' : mode === 'hard' ? '#a45735' : 'var(--berry-d)'};">ZONE ${z} • ${mode.toUpperCase()}${cleared ? ' • CLEARED' : ''}</div>
-          <div style="font-size:15px; font-weight:700;">${BIOMES[z].name}</div>
-          <div style="font-size:12px; color:var(--ink-muted);">${open ? `${boss.boss} · HP ${boss.hp} · KO -${defeatRate(mode, z)}% XP` : `Beat ${mode === 'hell' && !save.hardCleared?.[z] ? 'HARD Zone ' + z : mode.toUpperCase() + ' Zone ' + (z - 1)} first`}</div>
+          <div class="px-font" style="font-size:7.5px; color:${cleared ? '#a8e6b8' : mode === 'hell' ? '#ff9db4' : mode === 'hard' ? '#ffc08a' : '#ffd98a'};">ZONE ${z} • ${mode.toUpperCase()}${cleared ? ' • CLEARED' : ''}</div>
+          <div class="gate-zone-name">${BIOMES[z].name}</div>
+          <div class="gate-zone-sub">${open ? `${boss.boss} · HP ${boss.hp} · KO -${defeatRate(mode, z)}% XP` : `Beat ${mode === 'hell' && !save.hardCleared?.[z] ? 'HARD Zone ' + z : mode.toUpperCase() + ' Zone ' + (z - 1)} first`}</div>
         </div>
       </div>
       <div class="gate-zone-actions">
@@ -2103,7 +2107,7 @@ function gearExtraHtml(id: string): string {
   if (set) {
     const n = setCounts()[set.id] || 0;
     const on = (k: number) => (n >= k ? 'color:var(--sage-d); font-weight:700;' : 'color:var(--ink-muted);');
-    html += `<div style="font-size:12px; line-height:1.35; margin-top:2px;"><b style="color:${GEAR_COLOR_HEX[set.color]};">${set.cursed ? '☠ ' : ''}${set.name.toUpperCase()} ${n}/3</b>
+    html += `<div style="font-size:12px; line-height:1.35; margin-top:2px;"><b style="color:color-mix(in srgb, ${GEAR_COLOR_HEX[set.color]} 58%, #2c1408);">${set.cursed ? '☠ ' : ''}${set.name.toUpperCase()} ${n}/3</b>
       <div style="${on(2)}">2: ${set.p2.text}</div>
       <div style="${on(3)}">3: ★ ${set.p3.name}: break ${SET_MIN_CLEAR}+ ${GEAR_COLOR_NAME[set.color]} blocks at once → ${set.p3.text} (${SET_COOLDOWN}s)</div></div>`;
   }
@@ -2114,7 +2118,7 @@ function activeSetsHtml(): string {
   const counts = setCounts();
   const rows = Object.entries(counts).filter(([, n]) => n >= 2).map(([sid, n]) => {
     const s = GEAR_SETS[sid];
-    return `<div><b style="color:${GEAR_COLOR_HEX[s.color]};">${s.name} ${n}/3</b> — ${n >= 3 ? `★ ${s.p3.name} ready` : s.p2.text}</div>`;
+    return `<div><b style="color:color-mix(in srgb, ${GEAR_COLOR_HEX[s.color]} 58%, #2c1408);">${s.name} ${n}/3</b> — ${n >= 3 ? `★ ${s.p3.name} ready` : s.p2.text}</div>`;
   });
   return rows.length ? `<div class="px-inset" style="margin-top:4px; padding:4px 8px; font-size:12.5px; line-height:1.4;">${rows.join('')}</div>` : '';
 }

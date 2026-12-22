@@ -19,6 +19,11 @@ function sceneFor(stage: StageDef, duel: boolean) {
 const rowPath = (i: number) => root + 'row' + (i < 15 ? Math.floor(i/3) : 5 + Math.floor((i-15)/2)) + '.webp';
 /** The backdrop a fight will use, so the loading screen can fetch it first. */
 export const arenaPath = (stage: StageDef, duel: boolean) => rowPath(sceneFor(stage, duel));
+/** CSS background showing one scene cropped to a wide card (World Map). */
+export function sceneCard(stage: StageDef): string {
+  const i = sceneFor(stage, false), n = i < 15 ? 3 : 2;
+  return `url(${rowPath(i)}) ${(i < 15 ? i % 3 : (i - 15) % 2) * 100 / (n - 1)}% 58% / ${n * 100}% auto`;
+}
 export function setArena(stage: StageDef, duel: boolean) {
   boss = !duel && stage.isBoss;
   scene = sceneFor(stage, duel);

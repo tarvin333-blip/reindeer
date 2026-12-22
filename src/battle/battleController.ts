@@ -28,7 +28,7 @@ import { battleSheetPaths, minionSheetPath, BOSS_POSE_SETS, bossPosePath, getBos
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { drawBattleHero, heroSpritePath } from '../graphics/heroSprites';
+import { drawBattleHero, heroBattleSheets, heroSpritePath } from '../graphics/heroSprites';
 import { resetFreezeFx, tickFreezeFx, freezeShown } from '../graphics/freezeFx';
 import { anchorOf, float } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
@@ -727,10 +727,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     ...spriteFxPaths(),
     ...battleSheetPaths()
   ];
-  const heroSheet = heroSpritePath(cls);
-  if (heroSheet) imgs.push(heroSheet);
-  const oppSheet = battle.pvpOpponent ? heroSpritePath(battle.pvpOpponent.classId) : null;
-  if (oppSheet && oppSheet !== heroSheet) imgs.push(oppSheet);
+  imgs.push(...new Set([...heroBattleSheets(cls), ...(battle.pvpOpponent ? heroBattleSheets(battle.pvpOpponent.classId) : [])]));
   preloadSpriteFx();
   if (isAdultMode()) {
     imgs.push(

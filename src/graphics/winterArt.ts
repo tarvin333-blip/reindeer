@@ -31,45 +31,37 @@ export function winterImage(name: string): HTMLImageElement {
   return image;
 }
 
-// Column in sets.webp (row 0 heads, row 1 outfits) and signature colour. Weapons still share a silhouette across each class.
-const sets: Record<string, [number,string]> = {
-  ginger: [0,'#e89946'], holly: [1,'#40d98a'], snowking: [2,'#6ccfff'],
-  nutcracker: [3,'#f14348'], star: [4,'#ffdb49'], queen: [5,'#bc98ff'], krampus: [6,'#e83581']
-};
-const weapons: Record<string,number> = { striker:3, vanguard:22, frost:2, cleric:20, archer:23, scythe:12 };
+// sets.webp: row 0 heads, row 1 outfits. weapons.webp: one row per class. Both have one column per set, in this order.
+const sets = ['ginger', 'holly', 'snowking', 'nutcracker', 'star', 'queen', 'krampus'];
+const weapons = ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'];
+// starter.webp: eight columns (starting and shop gear)
+const starter = [
+  'head_beanie','head_helm','head_wizard','head_hood','head_elfcap','head_frostantler','head_crown','head_antler',
+  'outfit_striker','outfit_vanguard','outfit_frost','outfit_cleric','outfit_archer','outfit_reaper','outfit_apron','outfit_yukata',
+  'wpn_sword','wpn_hammer','wpn_icestaff','wpn_bellwand','wpn_bow','wpn_scythe','wpn_candygs','wpn_krampaxe'
+];
+/** Sheet, column count and tile index of an item's own picture. */
+function equipmentTile(id: string): [string, number, number] {
+  const [, family, slot, job] = id.split('_');
+  const set = id.startsWith('set_') ? sets.indexOf(family) : -1;
+  if (set >= 0) return slot === 'wpn' ? ['weapons', 7, weapons.indexOf(job) * 7 + set] : ['sets', 7, set + (slot === 'outfit' ? 7 : 0)];
+  if (starter.includes(id)) return ['starter', 8, starter.indexOf(id)];
+  return ['gear', 5, gear.indexOf(id)];
+}
 
 const pending = new WeakMap<HTMLCanvasElement, string>();
 export function winterTile(canvas: HTMLCanvasElement, id: string, equipment = false): boolean {
   const size = equipment ? 16 : 12;
   pending.set(canvas,id);
-  let tile = (equipment ? gear : goods).indexOf(id);
-  const [,family,slot,job] = id.split('_');
-  const set = equipment && id.startsWith('set_') && sets[family];
-  const own = set && slot !== 'wpn', cols = own ? 7 : 5;
-  if (set) tile = own ? set[0] + (slot === 'outfit' ? 7 : 0) : weapons[job];
+  const [sheet, cols, tile] = equipment ? equipmentTile(id) : ['goods', 5, goods.indexOf(id)] as [string, number, number];
   if (canvas.width !== size) canvas.width = canvas.height = size;
   if (!(tile >= 0)) return false;
-  const image = winterImage(own ? 'sets' : equipment ? 'gear' : 'goods');
+  const image = winterImage(sheet);
   const paint = () => {
     if (pending.get(canvas) !== id) return;
     canvas.width = canvas.height = 40;
     const ctx = canvas.getContext('2d')!;
     ctx.drawImage(image, tile%cols*40, Math.floor(tile/cols)*40,40,40,0,0,40,40);
-    if (set && !own) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = set[1];
-      ctx.globalAlpha = .29;
-      ctx.fillRect(0,0,40,40);
-      ctx.restore();
-      ctx.fillStyle = '#31253f';
-      ctx.fillRect(0,3,10,6);
-      ctx.fillRect(2,1,6,10);
-      ctx.fillStyle = set[1];
-      ctx.fillRect(2,3,6,6);
-      ctx.fillStyle = '#fffbe2';
-      ctx.fillRect(3,4,3,2);
-    }
   };
   if (!image.complete) image.addEventListener('load',paint,{once:true});
   else if (image.naturalWidth) { paint(); return true; }
