@@ -147,10 +147,11 @@ function swordGlint(cx: CanvasRenderingContext2D, x: number, y: number, k: numbe
   const fade = k > 0.75 ? Math.max(0, 1 - (k - 0.75) / 0.25) : 1;
   const len = Math.round(2 + (1 - (1 - grow) * (1 - grow)) * 6 + (k > 0.5 && k < 0.62 ? 3 : 0));
   const X = Math.round(x), Y = Math.round(y);
+  const ice = save.classId === 'scythe';
   cx.save();
   cx.globalAlpha = fade;
   for (let i = 1; i <= len; i++) {
-    cx.fillStyle = i <= len * 0.4 ? '#ffffff' : i <= len * 0.75 ? '#fff2b8' : '#f2c04a';
+    cx.fillStyle = i <= len * 0.4 ? '#ffffff' : i <= len * 0.75 ? (ice ? '#bff0ff' : '#fff2b8') : (ice ? '#4fb0e8' : '#f2c04a');
     cx.fillRect(X + i, Y, 1, 1); cx.fillRect(X - i, Y, 1, 1);
     if (i <= len * 0.7) { cx.fillRect(X, Y + i, 1, 1); cx.fillRect(X, Y - i, 1, 1); }
   }
@@ -158,7 +159,7 @@ function swordGlint(cx: CanvasRenderingContext2D, x: number, y: number, k: numbe
   for (let i = 0; i < 5; i++) {
     if (Math.sin(now / 70 + i * 2.3) < 0.3) continue;
     const a = i * 1.257 + now / 260, rr = 7 + ((i * 29) % 5);
-    cx.fillStyle = i % 2 ? '#ffffff' : '#ffd86a';
+    cx.fillStyle = i % 2 ? '#ffffff' : ice ? '#7fe0ff' : '#ffd86a';
     cx.fillRect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 1, 1);
   }
   cx.restore();

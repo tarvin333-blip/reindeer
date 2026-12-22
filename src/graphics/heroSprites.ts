@@ -45,6 +45,9 @@ const SETS: Record<HeroBattleStyle, Record<string, HeroSpriteSet>> = {
     // User art (PATCH 73): 0 idle, 1 breathe, 2 windup, 3 staff swing, 4 hurt, 5 hurt (SFW), 6 staff raised (cast), 7-9 layered idle.
     cleric: { file: 'assets/sprites/cleric_chibi.png', frame: 32, idle: [0, 0, 7, 8, 8, 9], idleMs: 220, windup: 2, atk: [3], atkMs: 220, hurt: [4], hurtSfw: [5], hurtMs: 400, cast: [2, 6, 6, 6, 6, 0], castMs: 110, castTip: { 6: [24, 3] } },
     vanguard: { file: 'assets/sprites/vanguard_chibi.png', frame: 32, idle: [0, 0, 7, 8, 8, 9], idleMs: 220, windup: 2, atk: [3], atkMs: 220, hurt: [4], hurtSfw: [5], hurtMs: 400, cast: [2, 6, 6, 6, 6, 0], castMs: 110, castTip: { 6: [25, 8] } },
+    // PATCH 185 (PixelLab): 0 idle, 1 breathe, 2 windup, 3 strike, 4 hurt, 5 weapon raised (cast), 6-8 layered idle.
+    archer: { file: 'assets/sprites/archer_chibi.png', frame: 32, idle: [0, 0, 6, 7, 7, 8], idleMs: 220, windup: 2, atk: [3], atkMs: 220, hurt: [4], hurtMs: 400, cast: [2, 5, 5, 5, 5, 0], castMs: 110, castTip: { 5: [26, 6] } },
+    scythe: { file: 'assets/sprites/scythe_chibi.png', frame: 32, idle: [0, 0, 6, 7, 7, 8], idleMs: 220, windup: 2, atk: [3], atkMs: 220, hurt: [4], hurtMs: 400, cast: [2, 5, 5, 5, 5, 0], castMs: 110, castTip: { 5: [28, 4] } },
     striker: { file: 'assets/sprites/striker_chibi.png', frame: 32, idle: [0, 0, 5, 6, 6, 7], idleMs: 220, windup: 0, atk: [2], atkMs: 220, hurt: [3], hurtSfw: [4], hurtMs: 400, cast: [0, 2, 2, 2, 2, 0], castMs: 110, castTip: { 2: [28.5, 19] } }
   }
 };
@@ -194,7 +197,7 @@ function rimCanvas(F: number): HTMLCanvasElement {
 }
 
 // Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.
-const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png', striker: 'assets/sprites/striker_map.png', vanguard: 'assets/sprites/vanguard_map.png', cleric: 'assets/sprites/cleric_map.png' };
+const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png', striker: 'assets/sprites/striker_map.png', vanguard: 'assets/sprites/vanguard_map.png', cleric: 'assets/sprites/cleric_map.png', archer: 'assets/sprites/archer_map.png', scythe: 'assets/sprites/scythe_map.png' };
 const mapCache = new Map<string, HTMLImageElement>();
 
 function mapSheet(classId: string): HTMLImageElement | null {
