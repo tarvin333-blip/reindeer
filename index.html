@@ -579,13 +579,11 @@
 
     <!-- SETTINGS & MANUAL (PATCH 67) -->
     <div id="settingsModal" class="modal-bg" style="z-index:58;" onclick="if(event.target===this) closeSettings()">
-      <div class="px-panel modal-box" style="max-width:360px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <div style="display:flex; gap:4px;">
-            <button class="px-btn set-tab" data-tab="settings" style="font-size:14px; padding:4px 8px;" onclick="setSettingsTab('settings')">⚙️ SETTINGS</button>
-            <button class="px-btn set-tab" data-tab="manual" style="font-size:14px; padding:4px 8px;" onclick="setSettingsTab('manual')">📖 MANUAL</button>
-          </div>
-          <button class="px-btn" style="font-size:15px; padding:3px 7px;" onclick="closeSettings()">✕</button>
+      <div class="px-panel modal-box">
+        <div class="set-head">
+          <button class="set-tab" data-tab="settings" onclick="setSettingsTab('settings')">⚙️ SETTINGS</button>
+          <button class="set-tab" data-tab="manual" onclick="setSettingsTab('manual')">📖 MANUAL</button>
+          <button class="px-btn set-x" onclick="closeSettings()" aria-label="Close">✕</button>
         </div>
         <div id="settingsBody" class="settings-body"></div>
       </div>
@@ -644,22 +642,14 @@
 
     <!-- MINIMAL PRELOAD LOADING SCREEN -->
     <div id="loadingScreen" class="loading-screen" aria-live="polite">
-      <div class="ld-center">
-        <div class="ld-title px-font">XMAS MERGE</div>
-        <canvas id="loadingSpriteCanvas" class="px ld-canvas" width="280" height="72"></canvas>
-        <div class="ld-bar-wrap">
-          <div class="ld-bar-track">
-            <div id="loadingBarFill" class="ld-bar-fill"></div>
-          </div>
-          <div class="ld-meta">
-            <span id="loadingLabel">PREPARING YOUR ADVENTURE...</span>
-            <span id="loadingPct" class="px-font">0%</span>
-          </div>
+      <canvas id="loadingSpriteCanvas" class="px ld-canvas" width="180" height="390"></canvas>
+      <div class="ld-dock">
+        <div class="ld-meta"><span id="loadingLabel">PREPARING YOUR ADVENTURE...</span><span id="loadingPct">0%</span></div>
+        <div class="ld-bar-track"><div id="loadingBarFill" class="ld-bar-fill"></div></div>
+        <div class="ld-tip-card">
+          <div class="ld-tip-tag">💡 TIP</div>
+          <div id="loadingTipText" class="ld-tip-text">Merge same-colored blocks into 2×2 to charge your attack!</div>
         </div>
-      </div>
-      <div class="ld-tip-card">
-        <div class="ld-tip-tag">💡 GAMEPLAY TIP</div>
-        <div id="loadingTipText" class="ld-tip-text">Merge same-colored blocks into 2×2 to charge your attack!</div>
       </div>
     </div>
 

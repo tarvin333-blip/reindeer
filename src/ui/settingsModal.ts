@@ -3,7 +3,8 @@ import { SPECIALS } from '../data/classSpecials';
 /**
  * ⚙️ SETTINGS (PATCH 67, user: "fewer buttons on screen"): one gear button on the title screen and
  * the village top bar opens this modal. SETTINGS tab = sound, 18+ mode, cloud save, replay intro /
- * village guide. MANUAL tab = a short how-to for every system (keep it short; in-game text is English).
+ * village guide. MANUAL tab = 16 topic tiles + one reading page (keep it short; in-game text is English).
+ * A new MANUAL section needs a tile in TOPICS.
  */
 import { adjustAudio, audioPreference, type Channel, SFX } from '../audio/sfx';
 import { openCloudModal } from '../online/cloudSave';
@@ -22,7 +23,7 @@ let tab: Tab = 'settings';
 
 const MANUAL: { title: string; lines: string[] }[] = [
   {
-    title: 'Class Specials',
+    title: '🌟 Class specials',
     lines: [
       'Clear Frost Tower Floor 10 to unlock a free automatic skill. Check Cabin > Skills > Special. Existing clears count.',
       'In PvE, every 12 blocks of your STRIKE color trigger it. Extra blocks carry over until battle ends. Other colors only help STRIKE. ULT is separate.',
@@ -30,7 +31,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     ]
   },
   {
-    title: 'Defeat & Runes',
+    title: '💀 Defeat & runes',
     lines: [
       'Defeat removes a share of XP earned since your last level, rounded down. You keep your level, coins and gear. Retreat costs no XP.',
       'Live Duel 2%, ranked PvP 5%, Normal Zone 1 12.5%, other Normal zones 25%, Hard 30%, Hell 35%, Frost Tower 40%, Infinity 45%.',
@@ -38,7 +39,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     ]
   },
   {
-    title: 'Frost Tower',
+    title: '🏰 Frost Tower',
     lines: [
       'Clear Hell Zone 1 and open Frost Tower at the Gate. Each floor starts at full HP. Your saved expedition and village HP stay separate.',
       'Every third floor in a group of four adds an obstacle. Every fourth floor has a guardian and Boss Cores. Floor 20 opens Infinity.',
@@ -46,7 +47,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     ]
   },
   {
-    title: 'Ending, Hard & Hell',
+    title: '😈 Zones, Hard & Hell',
     lines: [
       'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',
       'The World Map has 10 zones. Move past walls and furniture to face the boss in clear sight. In Magma Hollow, lava rivers burn for 2% max HP every half second down to 1 HP. Tap the opposite bank at a narrow crossing. Cliffs and chasms block movement. Follow the rails and cross the bridge to the furnace.',
@@ -70,7 +71,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
       'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. Scenery overlaps the outer columns and turns see-through while you aim there.',
-      'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > TOUCH BUTTONS > EDIT lets you drag each button and adjust size and opacity.',
+      'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > TOUCH BUTTONS lets you drag each button and adjust size and opacity.',
       'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
       'More blocks on the board = Crash Orbs come more often (early zones a lot, later zones less).',
@@ -154,7 +155,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🌲 The Wilds',
     lines: [
       'Gold-star sites: choose a regular reward or preview GUARDIAN TRIAL. BACK costs nothing. Win the fight for Elite loot and one Star Fragment. The site closes after a win.',
-      'Drag the joystick or tap the ground to walk. Settings > TOUCH BUTTONS > EDIT moves and resizes the joystick and ATTACK. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
+      'Drag the joystick or tap the ground to walk. Settings > TOUCH BUTTONS moves and resizes the joystick and ATTACK. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
       'Sparkling foes appear on fresh maps in Zones 1 to 5. Thorn Pine ices the middle then curses a block. Drift Yeti seals one edge then targets high stacks. Hex Penguin curses two blocks then drops armor into gaps.',
       'Rift Owl seals an inner column then ices low stacks. Fork Imp bombs the middle then drops armor on tall stacks. Watch NEXT for their alternating moves.',
       'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss, Hard and Hell enemies always require battle.',
@@ -188,7 +189,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'All sound mutes everything. BGM includes Wilds ambience. Adjust SFX for actions and buttons. Your levels stay on this device.',
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
-      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). In the village: ⚙️ > 👥 SWITCH.',
+      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). In the village: ⚙️ > SWITCH HERO.',
       'Settings > 👤 SIGN IN links all your heroes to your Google account: they save to the cloud and load on any device you sign in on. Heroes already on this device are linked the first time you sign in.',
       'Settings > CLOUD SAVE gives a recovery code to move your hero to another phone.'
     ]
@@ -199,46 +200,69 @@ function onScreen(id: string): boolean {
   return !!document.getElementById(id)?.classList.contains('active');
 }
 
-function mixerRow(key: Channel): string {
+/** Manual tiles in learning order: [first emoji of the section title, short tile name]. */
+const TOPICS: [string, string][] = [
+  ['🧩', 'Board'], ['⚔️', 'Skills'], ['🎴', 'Deck'], ['❤️', 'HP'],
+  ['🏡', 'Village'], ['🌲', 'Wilds'], ['📜', 'Quests'], ['😈', 'Zones'],
+  ['🔨', 'Gear'], ['🛡', 'Sets'], ['🧠', 'Points'], ['🌟', 'Class'],
+  ['🏰', 'Tower'], ['💀', 'Runes'], ['🏆', 'PvP'], ['☁️', 'Save']
+];
+let topic = 0;
+
+const sw = (on: boolean, act: string, name: string) =>
+  `<button class="set-sw ${on ? 'on' : ''}" aria-label="${name}" aria-pressed="${on}" onclick="settingsAct('${act}')"><i></i><span>${on ? 'ON' : 'OFF'}</span></button>`;
+
+function mixerRow(key: Channel, icon: string, label: string): string {
   const { level, off } = audioPreference(key);
-  const on = !off && level > 0;
-  const name = key.toUpperCase();
   return `<div class="set-row set-mix">
-    <label for="mix-${key}">${name}</label>
-    <input type="range" min="0" max="100" id="mix-${key}" value="${level}">
-    <output for="mix-${key}">${level}%</output>
-    <button class="px-btn ${on ? 'btn-sage' : ''}" aria-label="${name}" aria-pressed="${on}" onclick="settingsAct('${key}')">${on ? 'ON' : 'OFF'}</button>
+    <label for="mix-${key}">${icon} ${label}</label>
+    <input type="range" min="0" max="100" id="mix-${key}" value="${level}" style="--v:${level}%">
+    <output for="mix-${key}">${level}</output>
+    ${sw(!off && level > 0, key, label)}
   </div>`;
 }
 
 function settingsHtml(): string {
-  const adult = isAdultMode();
-  const row = (label: string, btn: string) =>
-    `<div class="set-row"><span>${label}</span>${btn}</div>`;
+  const tile = (icon: string, label: string, act: string) =>
+    `<button class="set-tile" onclick="settingsAct('${act}')"><span>${icon}</span><b>${label}</b></button>`;
   return `
     ${settingsAccountRow()}
-    ${row('🔊 All sound', `<button class="px-btn ${save.muted ? '' : 'btn-sage'}" onclick="settingsAct('mute')">${save.muted ? 'OFF' : 'ON'}</button>`)}
-    ${mixerRow('bgm')}
-    ${mixerRow('sfx')}
-    ${row('TOUCH BUTTONS', `<button class="px-btn btn-gold" onclick="settingsAct('controls')">EDIT</button>`)}
-    ${row('🔞 18+ mode', `<button class="px-btn ${adult ? 'btn-berry' : ''}" onclick="settingsAct('adult')">${adult ? 'ON' : 'OFF'}</button>`)}
-    ${row('☁️ Cloud save', `<button class="px-btn btn-frost" onclick="settingsAct('cloud')">OPEN</button>`)}
-    ${onScreen('titleScreen') ? row('🎬 Intro', `<button class="px-btn" onclick="settingsAct('intro')">REPLAY</button>`) : ''}
-    ${onScreen('lobbyScreen') ? row('👥 Heroes', `<button class="px-btn" onclick="settingsAct('heroes')">SWITCH</button>`) : ''}
-    ${onScreen('lobbyScreen') ? row('📖 Village guide', `<button class="px-btn" onclick="settingsAct('guide')">REPLAY</button>`) : ''}
+    <div class="set-group">SOUND</div>
+    <div class="set-row"><span>🔊 All sound</span>${sw(!save.muted, 'mute', 'All sound')}</div>
+    <div class="set-mixes ${save.muted ? 'muted' : ''}">${mixerRow('bgm', '🎵', 'Music')}${mixerRow('sfx', '🔔', 'Effects')}</div>
+    <div class="set-group">GAME</div>
+    <div class="set-row"><span>🔞 18+ mode</span>${sw(isAdultMode(), 'adult', '18+ mode')}</div>
+    <div class="set-tiles">
+      ${tile('🕹', 'TOUCH BUTTONS', 'controls')}
+      ${tile('☁️', 'CLOUD SAVE', 'cloud')}
+      ${onScreen('titleScreen') ? tile('🎬', 'REPLAY INTRO', 'intro') : ''}
+      ${onScreen('lobbyScreen') ? tile('👥', 'SWITCH HERO', 'heroes') + tile('📖', 'VILLAGE GUIDE', 'guide') : ''}
+    </div>
     <div class="set-ver">PATCH ${PATCH}</div>`;
 }
 
+const sectionOf = (icon: string) => MANUAL.find(s => s.title.startsWith(icon)) ?? MANUAL[0];
+/** "Pairs: tap SWAP" reads faster when the lead-in stands out. */
+const lead = (l: string) => l.replace(/^([^:.<]{2,44}):/, '<b>$1:</b>');
+
 function manualHtml(): string {
-  return MANUAL.map(
-    s => `<details class="man-sec"><summary>${s.title}</summary><ul>${s.lines.map(l => `<li>${l}</li>`).join('')}</ul></details>`
-  ).join('');
+  const sec = sectionOf(TOPICS[topic][0]);
+  return `<div class="man-grid">${TOPICS.map(([icon, name], i) =>
+    `<button class="set-tile ${i === topic ? 'on' : ''}" onclick="setManualTopic(${i})"><span>${icon}</span><b>${name}</b></button>`).join('')}</div>
+    <div class="man-page"><h3>${sec.title}</h3>${sec.lines.map(l => `<p>${lead(l)}</p>`).join('')}</div>`;
+}
+
+export function setManualTopic(i: number): void {
+  SFX.click();
+  topic = i;
+  render();
 }
 
 function render(): void {
   const body = document.getElementById('settingsBody');
   if (!body) return;
-  document.querySelectorAll('#settingsModal .set-tab').forEach(b => b.classList.toggle('btn-gold', (b as HTMLElement).dataset.tab === tab));
+  document.querySelectorAll('#settingsModal .set-tab').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.tab === tab));
+  body.classList.toggle('manual', tab === 'manual');
   body.innerHTML = tab === 'settings' ? settingsHtml() : manualHtml();
   for (const key of ['bgm', 'sfx'] as const) {
     const input = body.querySelector<HTMLInputElement>('#mix-' + key);
@@ -246,11 +270,12 @@ function render(): void {
     input.oninput = () => {
       adjustAudio(key, input.valueAsNumber);
       const row = input.parentElement!;
-      row.querySelector('output')!.value = input.value + '%';
+      input.style.setProperty('--v', input.value + '%');
+      row.querySelector('output')!.value = input.value;
       const btn = row.querySelector('button')!;
       const on = input.valueAsNumber > 0;
-      btn.textContent = on ? 'ON' : 'OFF';
-      btn.classList.toggle('btn-sage', on);
+      btn.querySelector('span')!.textContent = on ? 'ON' : 'OFF';
+      btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
     };
     if (key === 'sfx') input.onchange = () => SFX.click();

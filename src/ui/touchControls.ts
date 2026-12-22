@@ -75,6 +75,7 @@ export function editControl(body: HTMLElement, action: Action) {
     place(preview, p);
     px.value = p.size + 'px';
     percent.value = p.op + '%';
+    for (const el of [size, opacity]) el.style.setProperty('--v', (el.valueAsNumber - +el.min) / (+el.max - +el.min) * 100 + '%');
     if (toggle) toggle.textContent = (action === 'joy' ? 'JOYSTICK ' : 'SWAP ') + (p.on ? 'ON' : 'OFF');
     if (!save) return;
     try { localStorage.setItem(keys[action], JSON.stringify(p)); } catch { /* session only */ }

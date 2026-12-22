@@ -1,7 +1,6 @@
 import { preloadSfxPack } from '../audio/sfx';
 import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
-import { drawHero24 } from '../graphics/heroRenderer';
-import type { RaceId } from '../data/racesAndClasses';
+import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
   'In the Wilds, drag the joystick to walk and press ATTACK with your other thumb.',
@@ -48,7 +47,7 @@ const LOADING_TIPS: string[] = [
   'Blocks only break when a ROUND Crash Orb of the same color touches them. Then the whole connected group shatters!',
   'There is no minimum group size: 2 blocks or 12 both break. Bigger groups deal multiplied damage.',
   'Crash Orbs usually come in the color of your biggest pile, and a color that has waited too long is guaranteed one soon.',
-  'Tap SWAP to flip a pair. Drag ATTACK or SWAP in Settings > EDIT. On PC: arrows / numpad aim, swap (up) and drop (down).',
+  'Tap SWAP to flip a pair. Drag ATTACK or SWAP in Settings > TOUCH BUTTONS. On PC: arrows / numpad aim, swap (up) and drop (down).',
   'The more blocks on your board, the more often Crash Orbs come. Early zones are generous; later zones much less.',
   'Keep the board below the red dashed line: a block resting above it ends the fight. Clear tall columns first!',
   'Merge same-colored blocks into 2×2 to spark combos and charge your attack!',
@@ -118,130 +117,26 @@ function preloadAudioFile(relPath: string): Promise<void> {
   });
 }
 
-// Cute running/jumping pixel companions for the minimal loading track
-interface Runner {
-  raceId: RaceId;
-  hairColor: string;
-  trimColor: string;
-  x: number;
-  speed: number;
-  phase: number;
-  jumpPeriod: number;
-  jumpOffset: number;
-  canvA: HTMLCanvasElement;
-  canvB: HTMLCanvasElement;
-}
-
-let runners: Runner[] | null = null;
-let snowDots: { x: number; y: number; r: number; s: number }[] = [];
 let animId = 0;
-
-function ensureRunners(): Runner[] {
-  if (runners) return runners;
-  const specs: { raceId: RaceId; hair: string; trim: string; x: number; speed: number; jumpPeriod: number }[] = [
-    { raceId: 'reindeer_m', hair: '#7d503a', trim: '#c94f56', x: 18, speed: 62, jumpPeriod: 1.55 },
-    { raceId: 'reindeer_f', hair: '#dce8f5', trim: '#70b3d9', x: 78, speed: 56, jumpPeriod: 1.85 },
-    { raceId: 'reindeer_f', hair: '#e8c47a', trim: '#7db88d', x: 142, speed: 59, jumpPeriod: 1.7 },
-    { raceId: 'reindeer_m', hair: '#5a4134', trim: '#d9a44e', x: 205, speed: 52, jumpPeriod: 2.1 }
-  ];
-  runners = specs.map((sp, i) => {
-    const cA = document.createElement('canvas');
-    cA.width = 24;
-    cA.height = 24;
-    drawHero24(cA, { raceId: sp.raceId, hairColor: sp.hair, trimColor: sp.trim, bob: false, swing: false });
-    const cB = document.createElement('canvas');
-    cB.width = 24;
-    cB.height = 24;
-    drawHero24(cB, { raceId: sp.raceId, hairColor: sp.hair, trimColor: sp.trim, bob: true, swing: true });
-    return {
-      raceId: sp.raceId,
-      hairColor: sp.hair,
-      trimColor: sp.trim,
-      x: sp.x,
-      speed: sp.speed,
-      phase: i * 0.9,
-      jumpPeriod: sp.jumpPeriod,
-      jumpOffset: i * 0.55,
-      canvA: cA,
-      canvB: cB
-    };
-  });
-  snowDots = Array.from({ length: 18 }, (_, i) => ({
-    x: (i * 43) % 280,
-    y: (i * 19) % 60,
-    r: i % 3 === 0 ? 2 : 1,
-    s: 12 + (i % 4) * 5
-  }));
-  return runners;
-}
 
 function startLoadingAnim(): void {
   const canvas = document.getElementById('loadingSpriteCanvas') as HTMLCanvasElement | null;
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const list = ensureRunners();
-  let lastT = performance.now();
-
+  let last = 0;
   const frame = (now: number): void => {
-    const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = false;
-
-    // Minimal snow ground line
-    ctx.fillStyle = 'rgba(232, 240, 250, 0.25)';
-    ctx.fillRect(10, 62, 260, 2);
-    ctx.fillStyle = 'rgba(232, 240, 250, 0.12)';
-    ctx.fillRect(24, 65, 232, 1);
-
-    // Subtle falling snow
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    for (const d of snowDots) {
-      d.y += d.s * dt;
-      d.x -= 6 * dt;
-      if (d.y > 60) d.y = 0;
-      if (d.x < 0) d.x += 280;
-      ctx.fillRect(Math.round(d.x), Math.round(d.y), d.r, d.r);
-    }
-
-    // Running & jumping pixel characters
-    const t = now / 1000;
-    for (const r of list) {
-      r.x += r.speed * dt;
-      if (r.x > 292) r.x = -36;
-
-      // Hop cycle: smooth parabolic jump every jumpPeriod seconds
-      const cyc = ((t + r.jumpOffset) % r.jumpPeriod) / r.jumpPeriod;
-      let jumpY = 0;
-      if (cyc < 0.36) {
-        const p = cyc / 0.36;
-        jumpY = Math.sin(p * Math.PI) * 16;
-      }
-
-      // Shadow under runner
-      const shW = Math.max(10, Math.round(20 - jumpY * 0.45));
-      ctx.fillStyle = 'rgba(16, 11, 24, 0.48)';
-      ctx.fillRect(Math.round(r.x + 18 - shW / 2), 61, shW, 3);
-
-      const useAlt = jumpY > 2 || Math.floor(t * 7 + r.phase) % 2 === 1;
-      const sprite = useAlt ? r.canvB : r.canvA;
-      ctx.drawImage(sprite, Math.round(r.x), Math.round(62 - 36 - jumpY), 36, 36);
-    }
-
     animId = requestAnimationFrame(frame);
+    if (now - last < 30) return; // ~30 fps: decoding the art comes first
+    const dt = Math.min(0.08, (now - last) / 1000);
+    last = now;
+    drawLoadingScene(canvas, dt, now / 1000);
   };
-
-  if (animId) cancelAnimationFrame(animId);
+  cancelAnimationFrame(animId);
   animId = requestAnimationFrame(frame);
 }
 
 function stopLoadingAnim(): void {
-  if (animId) {
-    cancelAnimationFrame(animId);
-    animId = 0;
-  }
+  cancelAnimationFrame(animId);
+  animId = 0;
 }
 
 export interface LoadingOptions {

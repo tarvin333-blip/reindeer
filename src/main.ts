@@ -132,7 +132,7 @@ import { startTutorialLayerWatcher } from './ui/tutorialSpotlight';
 import { initPixelIcons } from './ui/pixelIcons';
 import { exploreDebug, exploreGoHome, exploreHomeClick, hasExpedition, initExploreInputs, renderExploreScreen, startExploration, tickAndRenderExplore } from './explore/exploreScene';
 import { openCloudModal, closeCloudModal, cloudBackupClick, cloudRestoreClick } from './online/cloudSave';
-import { closeSettings, openSettings, setSettingsTab, settingsAct } from './ui/settingsModal';
+import { setManualTopic, closeSettings, openSettings, setSettingsTab, settingsAct } from './ui/settingsModal';
 import {
   initWorldMapInputs,
   openWorldMap,
@@ -186,6 +186,7 @@ Object.assign(window, {
   heroSelectAct,
   classSelectBackToHeroes,
   closeSettings,
+  setManualTopic,
   setSettingsTab,
   settingsAct,
   closeCloudModal,
