@@ -50,6 +50,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',
       'The World Map has 10 zones. In Magma Hollow, lava rivers burn for 2% max HP every half second down to 1 HP. Tap the opposite bank at a narrow crossing. Cliffs and chasms block movement.',
+      'Zone 7: Amber syrup slows movement by 45%. Walk over a heart candy to restore 10% max HP. Each mint dot marks a candy you can use once per expedition. Full HP leaves it untouched.',
       'Use NORMAL / HARD / HELL at the Village Gate. Hard guardians unlock the next Hard zone. Each Hell zone requires its own Hard clear and the previous Hell clear.',
       'Hard enemies have more HP, stronger attacks, faster ATB and more elites. Battle coins and EXP are +50%; rare and epic gear drops improve.',
       'Hell adds 50% HP, 30% attack and 15% ATB speed over Hard, one extra obstacle per enemy turn, more elites, double Normal battle coins/XP and exclusive Legendary gear from elites and bosses.',

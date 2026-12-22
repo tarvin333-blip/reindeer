@@ -1,3 +1,4 @@
+import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BONBON_HP } from './candy';
 import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
 import { applyControl } from '../ui/touchControls';
@@ -80,6 +81,7 @@ interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
   magma?: Magma;
+  candy?: Candy;
   rescueSite: boolean;
   puzzleSites: boolean;
   wildPack: boolean;
@@ -497,6 +499,9 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     st.magma=makeMagma(kind,MW,seed,bank+3,[st.gate,...st.warps,...st.warps.map(w=>({x:w.x,y:w.y+10})),...st.events,...st.landmarks,...st.chests],st.monsters);
     bfs(); st.reachable=q; st.dist=dist;
   }
+  if (zone===7) {
+    st.candy=makeCandy(dist,MW,seed,[st.gate,...st.warps,...st.events,...st.chests,...st.landmarks],trail);
+  }
   renderBase(st, trail);
   return st;
 }
@@ -518,6 +523,7 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
   const c = cv.getContext('2d')!;
   c.imageSmoothingEnabled = false;
   paintTerrain(c, st, trail);
+  if(st.candy) paintSyrup(c,st.candy,MW);
   if(st.magma) riverBed(c,st.magma,MW);
   if (st.pass) paintPass(c, st.pass, st.zone, st.kind, MW);
   paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8);
@@ -621,7 +627,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...used, ...prevUsed], defeated: ex.defeated, fog: encodeFog(ex.explored) };
+  save.expedition = { rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -676,6 +682,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     for (const ev of ex.events) ev.done = exp.used.includes(ev.id);
     for (const lm of ex.landmarks) lm.done = exp.used.includes(lm.id);
     ex.monsters = ex.monsters.filter(mm => !(mm.guardOf && ex!.landmarks.find(l => l.id === mm.guardOf)?.done));
+    for(const p of ex.candy?.treats ?? []) p.eaten=exp.used.includes(p.id);
     if (exp.fog) decodeFog(exp.fog, ex.explored);
     if (exp.used.includes(300)) { ex.bossDead = true; ex.monsters = ex.monsters.filter(mm => !mm.boss); }
     if (exp.warp >= 0) {
@@ -693,6 +700,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   reveal(ex);
   showScreen('exploreScreen');
   startZoneAudio(ex.zone);
+  if (ex.candy) showToast('Amber syrup slows you. Heart candies restore 10% HP!');
   if (ex.magma) showToast('Cross at narrow spots. Lava burns every 0.5s!');
   if (!save.seenHints) save.seenHints = [];
   if (!save.seenHints.includes('explore_tut')) {
@@ -1431,7 +1439,8 @@ function tick(st: ExploreState, dt: number): void {
     }
   }
   if (tickMapAttack(st,dt)) return;
-  // hero movement
+  // Both tap paths and directional input use the same surface speed.
+  const speed=HERO_SPEED*(st.candy?.syrup[tileIdx(st.hx>>4,st.hy>>4)] ? SYRUP_SPEED : 1);
   let dx = 0;
   let dy = 0;
   if (!st.attack && st.keys.size) {
@@ -1441,18 +1450,29 @@ function tick(st: ExploreState, dt: number): void {
     if (st.keys.has('d') || st.keys.has('arrowright')) dx += 1;
     const l = Math.hypot(dx, dy) || 1;
     st.walking = dx !== 0 || dy !== 0;
-    moveEntity(st, { get x() { return st.hx; }, set x(v) { st.hx = v; }, get y() { return st.hy; }, set y(v) { st.hy = v; } }, (dx / l) * HERO_SPEED * dt, (dy / l) * HERO_SPEED * dt);
+    moveEntity(st, { get x() { return st.hx; }, set x(v) { st.hx = v; }, get y() { return st.hy; }, set y(v) { st.hy = v; } }, (dx / l) * speed * dt, (dy / l) * speed * dt);
     if (st.walking) st.aimDirection = wildStrikeDirection(dx, dy);
     if (dx !== 0) st.face = dx < 0 ? -1 : 1;
   } else if (st.path.length) {
     const p = st.path[0];
     const d = Math.hypot(p.x - st.hx, p.y - st.hy);
     if (d > 0.01) st.aimDirection = wildStrikeDirection(p.x-st.hx, p.y-st.hy);
-    const step = HERO_SPEED * dt;
+    const step = speed * dt;
     if (d <= step) { st.hx = p.x; st.hy = p.y; st.path.shift(); }
     else { st.hx += ((p.x - st.hx) / d) * step; st.hy += ((p.y - st.hy) / d) * step; if (Math.abs(p.x - st.hx) > 0.5) st.face = p.x < st.hx ? -1 : 1; }
     st.walking = true;
   } else st.walking = false;
+
+  if(st.candy && curHp()<maxHp()) {
+    const treat=st.candy.treats.find(p=>!p.eaten && Math.hypot(p.x-st.hx,p.y-st.hy)<12);
+    if(treat && save.expedition) {
+      treat.eaten=true;
+      save.expedition.used.push(treat.id);
+      const gain=healPct(BONBON_HP);
+      updateHud();
+      showToast('Heart Candy  +'+gain+' HP');
+    }
+  }
 
   // monsters
   for (const m of st.monsters) {
@@ -1623,6 +1643,14 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
 
   livingGround(c, st, camX, camY, VW, VH, MW, tSec);
+  if(st.candy) {
+    drawCandy(c,st.candy,camX,camY,VW,VH,tSec);
+    for(const side of [-1,1]) candyArt(c,3,st.gate.x+side*42-camX,st.gate.y-camY+5,38);
+    if(st.pass) {
+      const y=bank*T-camY;
+      if(y>-40 && y<VH+80) candyArt(c,8,st.pass.mouth*T+8-camX,y,74);
+    }
+  }
   if (st.magma) drawRivers(c,st.magma,st.base,camX,camY,VW,VH,tSec);
   if (st.magma && st.pass) {
     const px=st.pass.mouth*T+8-camX, py=bank*T-camY;
@@ -1661,7 +1689,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const draw = () => {
         const behind = depth !== null && st.hy < depth && Math.abs(st.hx - lm.tx * T - 8) < 52 && st.hy > lm.ty * T - 90;
         if (behind) c.globalAlpha = 0.52;
-        if (!(st.magma && kind==='ruins' && forgeArt(c,4,x,y+8,62))) meadowPOI(c, kind, x, y, tSec);
+        if (!(st.candy && kind==='ruins' && candyArt(c,7,x,y+8,64)) && !(st.magma && kind==='ruins' && forgeArt(c,4,x,y+8,62))) meadowPOI(c, kind, x, y, tSec);
         if (behind) c.globalAlpha = 1;
       };
       if (depth === null) draw();
@@ -1674,6 +1702,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     if (ty !== null) {
       q.push({ y: ty, draw: () => {
         const x=lm.tx*T+8-camX, y=lm.ty*T-camY;
+        if (st.candy && candyArt(c,0,x,y+10,80)) return;
         if (!st.magma || !forgeArt(c,5,x,y+10,74)) meadowHut(c,x,y,tSec);
       } });
     }
@@ -1692,7 +1721,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
         const behind=st.hy<depth && st.hy>ev.y-90 && Math.abs(st.hx-ev.x)<54;
         if(behind)c.globalAlpha=0.48;
         if (ev.kind==='rescue') drawRescue(c,x,y,tSec,st.zone,ev.done);
-        else if (!(st.magma && forgeArt(c,ev.kind==='crown'?4:ev.kind==='organ'?3:5,x,y-12,72))) {
+        else if (!(st.candy && candyArt(c,ev.kind==='choir'?7:ev.kind==='mailbox'?1:0,x,y-12,79)) &&
+                 !(st.magma && forgeArt(c,ev.kind==='crown'?4:ev.kind==='organ'?3:5,x,y-12,72))) {
           drawSite(c,ev.kind,x,y,tSec);
         }
         if(behind)c.globalAlpha=1;
@@ -1703,7 +1733,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const x = Math.round(ev.x - camX);
       const y = Math.round(ev.y - camY);
       const bob = Math.round(Math.sin(tSec * 3 + ev.id) * 1.5);
-      if (ev.kind !== 'rescue' && !(st.magma && ev.id>=106 && st.largeSites)) drawEvent(c, ev.kind, x, y, tSec);
+      if (ev.kind !== 'rescue' && !((st.magma || st.candy) && ev.id>=106 && st.largeSites)) drawEvent(c, ev.kind, x, y, tSec);
       if (ev.id >= 106) {
         if (!st.largeSites) drawStar(c, x, y, bob);
       } else drawText(c, '?', x, y - 20 + bob, '#fffaf0');
@@ -1831,6 +1861,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     else if (ev.id === 108) drawText(c,'PUZZLE',x,y-36,'#fff2a0');
     else if (Math.hypot(st.hx-ev.x,st.hy-ev.y)<32) drawText(c,'EXPLORE',x,y+16,'#fff2a0');
   }
+  if(st.candy?.syrup[tileIdx(st.hx>>4,st.hy>>4)]) {
+    drawText(c,'STICKY',Math.round(st.hx-camX),Math.round(st.hy-camY)-32,'#ffec93');
+  }
   if(st.magma && inLava(st.magma,st.hx,st.hy)) {
     const m=st.magma;
     drawText(c,m.flash && m.lastHit ? `BURN -${m.lastHit} HP` : 'LAVA!',Math.round(st.hx-camX),Math.round(st.hy-camY)-32,'#ffb53a');
@@ -1885,7 +1918,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
       const o = i * 4;
       if (!st.explored[i]) { img.data[o] = 20; img.data[o + 1] = 14; img.data[o + 2] = 30; img.data[o + 3] = 200; continue; }
       const k = st.kind[i];
-      const cc = st.magma?.hot[i] ? [255,175,25] : k === 1 ? col.tree : k === 2 ? col.pond : k === 3 ? [150, 130, 110] : col.free;
+      const cc = st.candy?.syrup[i] ? [234,133,14] : st.magma?.hot[i] ? [255,175,25] : k === 1 ? col.tree : k === 2 ? col.pond : k === 3 ? [150, 130, 110] : col.free;
       img.data[o] = cc[0]; img.data[o + 1] = cc[1]; img.data[o + 2] = cc[2]; img.data[o + 3] = 255;
     }
     st.miniImg = img;
@@ -1900,6 +1933,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
     dot(st.pass.mouth*T, (bank-1)*T, '#193453', 2);
     dot(st.pass.mouth*T, (bank-1)*T, '#8cff93', 1);
   }
+  for (const p of st.candy?.treats ?? []) if(!p.eaten && seen(p.x,p.y)) dot(p.x,p.y,'#52ffb6');
   for (const w of st.warps) if (seen(w.x, w.y)) dot(w.x, w.y, '#7fe0e8');
   for (const ch of st.chests) if (!ch.opened && seen(ch.x, ch.y)) dot(ch.x, ch.y, '#e0a93a', 0);
   for (const ev of st.events) if (!ev.done && seen(ev.x, ev.y)) dot(ev.x, ev.y, ev.id >= 106 ? '#ffb22c' : '#fffaf0', ev.id >= 106 ? 1 : 0);

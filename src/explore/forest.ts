@@ -1,3 +1,4 @@
+import { candyArt } from './candy';
 import { forgeArt } from './magma';
 import { REALMS } from '../data/realms';
 // PATCH 128. Static terrain is baked once; only the visible canopy and glints animate.
@@ -480,6 +481,13 @@ export function paintTerrain(c: C, st: MapArt, trail: Uint8Array) {
       continue;
     }
     stamp(c, k.ground, v % 8, x, y);
+    if(z===7 && !kind[i] && v%4===0) {
+      for(let j=0;j<3;j++){
+        const sx=x+2+(v+j*5)%11, sy=y+2+((v>>>6)+7*j)%11;
+        box(c,['#fff7db','#d44178','#49b6a4'][j],sx,sy,2,1);
+        box(c,'#fff7df',sx+1,sy+1);
+      }
+    }
     if (z===6 && !kind[i] && v%5===0) {
       // Fractured cooling plates and veins of copper in the ash.
       for(let j=0;j<11;j++) {
@@ -502,7 +510,15 @@ export function paintTerrain(c: C, st: MapArt, trail: Uint8Array) {
       }
     }
     if (kind[i] === 1) {
-      box(c, p[9] + '44', x, y, 16, 16);
+      if(z===7) {
+        // Chocolate paving beneath grouped trees leaves the collision edge visible.
+        box(c,'#63283b',x,y,16,16);
+        box(c,'#b6654a',x+1,y+1,14,12);
+        box(c,'#e79867',x+1,y+1,14,2);
+        box(c,'#e79867',x+1,y+2,2,10);
+        box(c,'#883a35',x+3,y+11,12,2);
+        box(c,'#9e5139',x+4,y+4,8,6);
+      } else box(c, p[9] + '44', x, y, 16, 16);
       continue;
     }
     if (kind[i] || reserved.has(i) || st.landmarks.some((l) => Math.abs(l.tx - tx) < 4 && Math.abs(l.ty - ty) < 5))
@@ -512,7 +528,7 @@ export function paintTerrain(c: C, st: MapArt, trail: Uint8Array) {
       oval(c, p[1], x + 8, y + 10, 7, 3);
       oval(c, p[2], x + 7, y + 9, 6, 2);
     }
-    if (v % (fringe ? 5 : 43) === 0) stamp(c, k.decor, 1 + ((v >> 8) & 1), x, y);
+    if (z!==7 && v % (fringe ? 5 : 43) === 0) stamp(c, k.decor, 1 + ((v >> 8) & 1), x, y);
     if (!fringe && v % 17 === 0) {
       for (let j = 0; j < 3; j++) box(c, p[1], x + 4 + j * 3, y + 8 - (j % 2) * 3, 2, 3);
     }
@@ -554,6 +570,7 @@ export function paintForest(
         if (u === 2) spark(c, px + 6, py + 5, 0, p[8]);
       }
       if (st.kind[i] !== 1) continue;
+      if(st.zone===7 && (x+y)%2 && [i-1,i+1,i-cols,i+cols].some(j=>st.kind[j]===1)) continue;
       let type = (v >>> 8) % 6;
       if (st.zone === 2 && type >= 4 && (st.kind[i + cols] === 1 || v % 4 !== 0)) type = 3;
       if (st.zone === 5) type = y % 6 === 0 && x % 3 !== 0 ? 4 : v % 4;
@@ -566,8 +583,9 @@ export function paintForest(
           const behind = Math.abs(st.hx - x * 16 - 8) < 23 && st.hy < y * 16 + 8 && st.hy > y * 16 - 34;
           if (behind) c.globalAlpha = 0.42;
           const size = 23 + v%10;
+          const sweet = st.zone===7 && candyArt(c,3+hash((x>>2)+97*(y>>2)+st.seed)%3,px+8+dx,py+17+dy,26+v%7);
           const rock = st.zone === 6 && forgeArt(c,type%3,px+8+dx,py+16+dy,size);
-          if (!rock) stamp(c, k.canopy, type * 4 + ((frame + Math.floor(x / 3) + y) % 4), px - 8 + dx, py - 26 + dy);
+          if (!sweet && !rock) stamp(c, k.canopy, type * 4 + ((frame + Math.floor(x / 3) + y) % 4), px - 8 + dx, py - 26 + dy);
           if (behind) c.globalAlpha = 1;
         },
       });
