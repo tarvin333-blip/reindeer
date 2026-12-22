@@ -1,3 +1,4 @@
+import { hasRig, mountRig } from '../graphics/artRig';
 import { SFX } from '../audio/sfx';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { CLASSES, describeNormalAttack, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
@@ -265,6 +266,7 @@ export function renderClassSelect(): void {
     else if (rel === n - 1) el.classList.add('pos-left');
     else el.classList.add('pos-back');
     el.classList.toggle('locked', !isClassUnlocked(cid));
+    if (el instanceof HTMLImageElement) rigSlide(el, cid);
   });
 
   const csName = document.getElementById('csName');
@@ -311,6 +313,26 @@ export function renderClassSelect(): void {
   }
 
   startGuidedTutorial('class', false);
+}
+
+/** Swap a still portrait for its moving canvas. The <img> stays in the page as the fallback. */
+const rigged = new Set<string>();
+function rigSlide(img: HTMLImageElement, cid: ClassId): void {
+  if (rigged.has(cid) || !hasRig(cid)) return;
+  rigged.add(cid);
+  const view = mountRig(cid, img, () => {
+    img.style.display = 'none';
+    view!.canvas.style.visibility = '';
+  });
+  if (!view) return;
+  const cv = view.canvas;
+  cv.className = img.className;
+  cv.dataset.cid = cid;
+  cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', img.alt);
+  cv.style.visibility = 'hidden';
+  cv.addEventListener('rigfail', () => { img.style.display = ''; cv.remove(); });
+  img.after(cv);
 }
 
 export function stepCcClass(delta: number): void {
