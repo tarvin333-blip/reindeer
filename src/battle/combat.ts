@@ -18,6 +18,7 @@ import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '..
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { ARCHER_ULT_MS, RAIN } from '../graphics/archerUlt';
+import { HARVEST, REAPER_ULT_MS } from '../graphics/reaperUlt';
 import { CLOCK, FROST_STOP_MS, FROST_ULT_MS } from '../graphics/frostUlt';
 import { holdFreezeFx } from '../graphics/freezeFx';
 import { RUSH, STRIKER_ULT_MS } from '../graphics/strikerUlt';
@@ -658,7 +659,7 @@ export async function useClassSkill(): Promise<void> {
     sub: cls.th
   });
   battle.phase = 'PUZZLE';
-  if (c !== 'vanguard' && c !== 'striker' && c !== 'archer') { // these have their own choreography (groundPoundDive, rushDash, skyShot)
+  if (c !== 'vanguard' && c !== 'striker' && c !== 'archer' && c !== 'scythe') { // these have their own choreography (groundPoundDive, rushDash, skyShot, callReaper)
     heroCast();
     spawnCombatVfx('hero', 'staff_crystal', 740);
     triggerAppShake(true);
@@ -678,16 +679,28 @@ export async function useClassSkill(): Promise<void> {
     const reapDmg = Math.round(battle.playerAtk * 2 + battle.playerMag * 2);
     const fz = scLv >= 3 ? 5 : 3.5; // ULT LV.3: longer freeze + bigger heal
     battle.turnDmg += reapDmg;
+    const cut = REAPER_ULT_MS * HARVEST.hit, wait = cut / 1000, ctr = battle.skillCtr;
+    const live = (): boolean => battle.active && battle.skillCtr === ctr;
+    if (battle.bossFreezeTimer <= 0) holdFreezeFx(cut); // held while the spirit comes, frozen by the cut
     battle.bossFrozen = true;
-    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz);
-    battle.bossChillTimer = Math.max(battle.bossChillTimer, 5);
-    void scytheReap(12 + battle.playerAtk * 0.5, scLv >= 2 ? 2 : 1); // LV.2: 2 rows
+    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz + wait);
+    battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 + wait);
     const heal = Math.round(battle.playerMaxHp * (scLv >= 3 ? 0.2 : 0.1));
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
-    spawnCombatVfx('boss', 'scythe_skill', 2300);
-    spawnFloat(`❄ FREEZE ${fz}s • +${reapDmg}`, true, 'dmg-heavy');
-    setTimeout(() => spawnFloat(`♥ +${heal}`, false, 'dmg-heal'), 260);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#83a8c2', '#567a94', `❄ +${reapDmg}`, 800, 0);
+    spawnCombatVfx('boss', 'scythe_skill', REAPER_ULT_MS);
+    callReaper();
+    let healed = false;
+    const showHeal = (): void => { if (!healed && live()) { healed = true; SFX.heal(); spawnFloat(`♥ +${heal}`, false, 'dmg-heal'); } };
+    // the spirit spills onto the board as a tide; the first soul that swims home carries the heal text
+    window.setTimeout(() => {
+      if (live()) void scytheReap(12 + battle.playerAtk * 0.5, scLv >= 2 ? 2 : 1, showHeal).then(() => window.setTimeout(showHeal, 1000)); // LV.2: 2 rows
+    }, REAPER_ULT_MS * HARVEST.fade - 160);
+    window.setTimeout(() => {
+      if (!live()) return;
+      spawnFloat(`❄ ${fz}s!`, true, 'dmg-crit');
+      window.setTimeout(() => { if (live()) spawnFloat(`+${reapDmg}`, true, 'dmg-heavy'); }, 700);
+      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.3, 'bTurnDmgWrap', '#83a8c2', '#567a94', `❄ +${reapDmg}`, 800, 0);
+    }, cut + 520);
     showToast(`❄️ Winter Harvest! +${reapDmg} damage • boss frozen ${fz}s • reaped ${heal} HP!`);
   } else if (c === 'archer') {
     const aLv = ultLevel('archer');
@@ -715,7 +728,10 @@ export async function useClassSkill(): Promise<void> {
     battle.playerHasteTimer = Math.max(battle.playerHasteTimer, sLv >= 3 ? 10 : 7.0); // ULT LV.3: longer haste
     spawnCombatVfx('boss', 'striker_skill', STRIKER_ULT_MS);
     rushDash();
-    void strikerXSlash((14 + battle.playerAtk * 0.6) * (sLv >= 3 ? 1.5 : 1), sLv >= 2); // LV.2: third slash, LV.3: +50%
+    const ctr = battle.skillCtr; // the stag runs on, off the stage and down over the board
+    window.setTimeout(() => {
+      if (battle.active && battle.skillCtr === ctr) void strikerXSlash((14 + battle.playerAtk * 0.6) * (sLv >= 3 ? 1.5 : 1), sLv >= 2);
+    }, STRIKER_ULT_MS * RUSH.ram); // LV.2: third slash, LV.3: +50%
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
     setTimeout(() => spawnFloat('✦ CRIT +25%', false, 'dmg-heavy'), STRIKER_ULT_MS * RUSH.burst + 260);
     showToast('⚡ Dash Rush! Blocks on the X explode • strike charge +35% • CRIT +25%!');
@@ -780,10 +796,10 @@ export async function useClassSkill(): Promise<void> {
     spawnCombatVfx('boss', 'frost_skill', FROST_ULT_MS);
     const perCol = ultLevel('frost') >= 2 ? 3 : 2, ctr = battle.skillCtr;
     for (let i = 0; i < 6; i++) window.setTimeout(() => { if (battle.active) SFX.click(); }, FROST_STOP_MS * Math.sqrt((i + 1) / 7));
-    // Snowfall: the flakes land on the board just after time stops, then the ice shatters top-down
+    // As time stops, glacier water spills onto the board, freezes over the blocks and shatters top-down
     window.setTimeout(() => {
       if (battle.active && battle.skillCtr === ctr) void frostSnowfall(perCol, 10 + battle.playerMag * 0.5);
-    }, FROST_STOP_MS - 460);
+    }, FROST_STOP_MS - 80);
     window.setTimeout(() => {
       if (!battle.active || battle.skillCtr !== ctr) return;
       SFX.iceShatter(4);
@@ -798,7 +814,7 @@ export async function useClassSkill(): Promise<void> {
       spawnFloat(`❄ ${fz}s!`, true, 'dmg-crit');
       window.setTimeout(() => { if (battle.active) spawnFloat(`✦ +${mDmg} MAG`, true, 'dmg-magic'); }, 700);
     }, FROST_ULT_MS * CLOCK.crack + 120);
-    showToast(`❄️ Frozen Time! Boss frozen ${fz}s • snow freezes & shatters the top ${perCol} blocks of every column!`);
+    showToast(`❄️ Frozen Time! Boss frozen ${fz}s • ice shatters the top ${perCol} blocks of every column!`);
   } else if (c === 'cleric') {
     const cLv = ultLevel('cleric');
     const heal = Math.round(battle.playerMaxHp * (cLv >= 3 ? 0.5 : 0.35)); // ULT LV.3: bigger heal + shield
@@ -1004,6 +1020,28 @@ function skyShot(): void {
   for (const k of [a + 0.06, (a + b) / 2, b]) at(k, () => { hit(false); SFX.classAttack('archer', 1); });
   at(RAIN.hit, () => { hit(true); SFX.boom(); });
   window.setTimeout(() => { if (bWrap.classList.contains('recoil-heavy')) bWrap.className = 'fighter-slot'; }, T(RAIN.hit) + 820);
+}
+
+/** Winter Reaper ULT: scythe raised while the spirit rises, hero and spirit swing together, one heavy enemy reaction. */
+function callReaper(): void {
+  const pWrap = document.getElementById('bPlayerWrap'), bWrap = document.getElementById('bBossWrap'), ctr = battle.skillCtr;
+  if (!pWrap || !bWrap) return;
+  const at = (k: number, fn: () => void): void => { window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) fn(); }, REAPER_ULT_MS * k); };
+  heroForceFrame(5);
+  pWrap.style.animation = 'none';
+  at(HARVEST.swing, () => { heroForceFrame(2); SFX.classSkill('scythe'); });
+  at(HARVEST.hit - 0.02, () => { heroForceFrame(3); pWrap.style.transform = 'translateX(8px)'; });
+  at(HARVEST.hit, () => {
+    bWrap.className = 'fighter-slot';
+    void bWrap.offsetWidth;
+    bWrap.className = 'fighter-slot recoil-heavy';
+    triggerAppShake(true);
+    SFX.boom();
+    SFX.iceShatter(3);
+  });
+  // always put the hero back, even when the fight ends mid-way
+  window.setTimeout(() => { heroForceFrame(null); pWrap.style.animation = ''; pWrap.style.transform = ''; }, REAPER_ULT_MS * HARVEST.fade);
+  window.setTimeout(() => { if (bWrap.classList.contains('recoil-heavy')) bWrap.className = 'fighter-slot'; }, REAPER_ULT_MS * HARVEST.hit + 820);
 }
 
 /** Striker ULT: raise the blade while the spirit stag gathers, dash in behind it, cut three times, slide home. */

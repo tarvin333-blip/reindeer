@@ -4,6 +4,7 @@ import { CLOCK } from './frostUlt';
 // Buffs gather on the hero's own body. Timings are fractions of the effect's duration so the
 // particles line up with the drawn frames (impact = the frame where the hit lands).
 import { RAIN } from './archerUlt';
+import { HARVEST } from './reaperUlt';
 import { RUSH } from './strikerUlt';
 import { PAL } from './pixelArtFx';
 import { CLASS_HIT } from './classFx';
@@ -252,8 +253,13 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * CLOCK.crack, () => { const a = T(); burst(a.x, a.y - 8, { count: 44, speed: 150, pal: PAL.ice, spread: Math.PI * 2, gravity: 420, ground: a.ground, life: 1.1, big: 0.6, bounce: 0.5 }); });
       break;
     case 'scythe_skill':
-      gather(C().x, C().y, { count: 40, radius: 44, ms: dur * 0.25, pal: PAL.reaper });
-      at(dur * 0.54, () => { const a = T(); burst(a.x, a.y, { count: 50, speed: 200, pal: PAL.reaper, ground: a.ground, life: 1.2, big: 0.5 }); });
+      // synced to HARVEST (reaperUlt.ts): cold gathers behind the hero, the cut sprays forward, the spirit falls apart
+      gather(C().x, C().y, { count: 40, radius: 48, ms: dur * 0.2, pal: PAL.reaper });
+      at(dur * HARVEST.hit, () => { const a = T();
+        burst(a.x, a.y, { count: 46, speed: 240, pal: PAL.reaper, angle: 0.2, spread: 1.4, gravity: 260, ground: a.ground, life: 1.0, big: 0.5, bounce: 0.4 });
+        for (const d of [0, Math.PI]) burst(a.x, a.ground - 2, { count: 14, speed: 180, pal: PAL.ice, angle: d, spread: 0.4, gravity: 160, ground: a.ground, life: 0.7 });
+      });
+      at(dur * HARVEST.fade, () => { const a = T(); float(a.x - a.w * 0.4, a.ground, a.w, { count: 22, pal: PAL.reaper }); });
       break;
     case 'striker_skill':
       // synced to RUSH (strikerUlt.ts): spirit gathers, hooves kick up sparks, ram, three cuts, burst

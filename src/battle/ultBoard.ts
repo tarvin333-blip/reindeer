@@ -1,15 +1,17 @@
 /**
  * ULT effects on the puzzle board (PATCH 42). Each class ultimate also reshapes the blocks:
- *  - Ice Mage  "Snowfall": pixel snowflakes drift down, encase the top blocks of every column in ice,
- *                          then the ice shatters from the top row downwards.
- *  - Striker   "X-Slash":  two sword slashes cross the board diagonally; blocks on the X explode.
- *  - Vanguard  "Ground Pound": a crack races along the floor, the bottom 2 rows smash, the board drops.
- *  - Cleric    "Sanctify": light pillars fall into the 3 fullest columns and turn their blocks into the
- *                          board's most common colour (big groups) + the next piece is that colour's Crash Orb.
+ *  - Ice Mage  glacier water pours over every column, freezes, then the ice shatters from the top row down.
+ *  - Striker   the spirit stag runs an X trailing silk ribbons; blocks on the X explode.
+ *  - Vanguard  molten gold streams down the seams and pools; the bottom rows burst.
+ *  - Cleric    warm milk turns the fullest columns into the board's top colour + the next piece is its Crash Orb.
+ *  - Archer    wind and arrows strike the tallest columns, vines bloom, the blocks burst into leaves.
+ *  - Reaper    a violet tide rolls over the fullest rows; the souls of the blocks swim home.
+ * The flowing pictures live in boardFlow.ts; this file owns which blocks are hit and when.
  * Pixel squares only, no outlines, eased motion (see .claude/skills/pixel-game-juice).
  */
 import { SFX } from '../audio/sfx';
 import { sharedImage } from '../graphics/assetLoader';
+import { freeSoul, glacierFalls, goldenRibbons, goldGeyser, leafBurst, leafWind, moltenSeams, resetFlow, soulTide } from './boardFlow';
 import { getUnitById, getUnitColorGroup } from '../data/units';
 import {
   applyGravity,
@@ -54,6 +56,7 @@ function addFx(dur: number, draw: Fx['draw']): void {
 }
 
 export function resetUltBoard(): void {
+  resetFlow();
   fxs.length = 0;
   frozen.clear();
 }
@@ -143,32 +146,6 @@ function drawFlake(ctx: CanvasRenderingContext2D, x: number, y: number, u: numbe
   }
 }
 
-/** Tapered pixel band from (ax,ay) to (bx,by): fat in the middle, needle-sharp at both ends. */
-function taperBand(
-  ctx: CanvasRenderingContext2D,
-  ax: number, ay: number, bx: number, by: number,
-  maxW: number, core: string, body: string, rim: string
-): void {
-  const u = unit();
-  const len = Math.hypot(bx - ax, by - ay);
-  if (len < 1) return;
-  const nx = -(by - ay) / len;
-  const ny = (bx - ax) / len;
-  const steps = Math.ceil(len / u);
-  for (let i = 0; i <= steps; i++) {
-    const s = i / steps;
-    const w = Math.sin(Math.PI * s) * maxW;
-    const px = ax + (bx - ax) * s;
-    const py = ay + (by - ay) * s;
-    for (let o = -w; o <= w; o += u) {
-      const f = Math.abs(o) / Math.max(1, w);
-      ctx.fillStyle = f < 0.3 ? core : o > 0 && f > 0.7 ? rim : body;
-      ctx.fillRect(Math.round((px + nx * o) / u) * u, Math.round((py + ny * o) / u) * u, u, u);
-    }
-  }
-}
-
-
 // ─────────────────────────── hard, one-by-one block breaks ───────────────────────────
 /**
  * Break blocks ONE AT A TIME so they feel solid (user rule): a tiny hitch,
@@ -242,7 +219,7 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
     }
   }
   // Ambient flurry over the whole board for the effect's lifetime
-  const flurry = Array.from({ length: 22 }, () => ({
+  const flurry = Array.from({ length: 14 }, () => ({
     x: Math.random(), d: Math.random() * 0.5, sp: 0.7 + Math.random() * 0.6, ph: Math.random() * 6, big: Math.random() < 0.25
   }));
   addFx(1900, (ctx, k) => {
@@ -264,37 +241,15 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
   });
   if (!targets.length) return;
 
-  // One big flake per target, columns staggered; it sways down (ease in-out) and lands on its block
-  const FALL = 560;
-  const order = [...new Set(targets.map(t => t.col))].sort(() => Math.random() - 0.5);
-  let lastLand = 0;
-  targets.forEach(t => {
-    const delay = order.indexOf(t.col) * 70 + (targets.filter(o => o.col === t.col).indexOf(t)) * 120;
-    lastLand = Math.max(lastLand, delay + FALL);
-    const ph = Math.random() * 6;
-    setTimeout(() => {
-      addFx(FALL, (ctx, k) => {
-        const p = posOf(t.id);
-        if (!p) return;
-        const { x, y } = cellXY(p.r, p.c);
-        const e = easeInOut(k);
-        const fx = x + cs / 2 + Math.sin(k * 7 + ph) * u * 3 * (1 - k);
-        const fy = phys.gridY - cs * 0.8 + (y + u * 2 - (phys.gridY - cs * 0.8)) * e;
-        if (ready(flakeImg)) frame(ctx, flakeImg, k > 0.85 ? 2 : 1, fx, fy, flakeK());
-        else drawFlake(ctx, Math.round(fx / u) * u, Math.round(fy / u) * u, u, true);
-      });
-      setTimeout(() => {
-        const p = posOf(t.id);
-        if (!p) return;
-        frozen.set(t.id, performance.now());
-        const { x, y } = cellXY(p.r, p.c);
-        if (ready(flakeImg)) addFx(260, (ctx, k) => frame(ctx, flakeImg, 3, x + cs / 2, y + u * 2, flakeK(), 1 - k * k));
-        spawnParticles(x + cs / 2, y + u * 2, '#e6f6ff', 4);
-      }, FALL);
-    }, delay);
+  // The glacier pours over every column, then freezes solid; each column's blocks are iced as it does
+  const wait = glacierFalls(perCol, col => {
+    SFX.iceShatter(col % 3);
+    targets.filter(t => t.col === col).forEach((t, k) => {
+      if (!posOf(t.id)) return;
+      frozen.set(t.id, performance.now() + k * 60);
+    });
   });
-
-  await sleep(lastLand + 380);
+  await sleep(wait + 300);
   // Shatter from the TOP row downwards
   const rows = new Map<number, [number, number][]>();
   for (const t of targets) {
@@ -349,55 +304,30 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
       if (n > best.n || (n === best.n && r > best.r)) best = { r, c, n };
     }
   }
-  const slashes: { cells: [number, number][]; delay: number }[] = [
-    { cells: diagCells(best.r, best.c, 1, 1), delay: 0 },   // "\" top-left -> bottom-right
-    { cells: diagCells(best.r, best.c, 1, -1), delay: 230 } // "/" top-right -> bottom-left
+  const RUN = 430, GAP = 260;
+  const slashes: { cells: [number, number][] }[] = [
+    { cells: diagCells(best.r, best.c, 1, 1) },  // down-right: top-left -> bottom-right
+    { cells: diagCells(best.r, best.c, 1, -1) }  // down-left: top-right -> bottom-left
   ];
-  // ULT LV.2: a third, horizontal slash through the crossing row
-  if (rowSlash) slashes.push({ cells: Array.from({ length: COLS }, (_, c) => [best.r, c] as [number, number]), delay: 460 });
-  const DUR = 340;
+  // ULT LV.2: a third, horizontal run through the crossing row
+  if (rowSlash) slashes.push({ cells: Array.from({ length: COLS }, (_, c) => [best.r, c] as [number, number]) });
   const ctr = { x: phys.gridX + best.c * cs + cs / 2, y: phys.gridY + best.r * cs + cs / 2 };
-
-  for (const sl of slashes) {
-    const first = sl.cells[0];
-    const last = sl.cells[sl.cells.length - 1];
-    const dR = last[0] - first[0];
-    const dC = last[1] - first[1];
-    const single = !dR && !dC;
-    const sgnR = single ? 1 : Math.sign(dR);
-    const sgnC = single ? 1 : Math.sign(dC);
-    // Extend 1 cell past the board on both ends so the blade enters/leaves off-board
-    const ax = phys.gridX + first[1] * cs + cs / 2 - sgnC * cs;
-    const ay = phys.gridY + first[0] * cs + cs / 2 - sgnR * cs;
-    const bx = phys.gridX + last[1] * cs + cs / 2 + sgnC * cs;
-    const by = phys.gridY + last[0] * cs + cs / 2 + sgnR * cs;
-    const total = Math.hypot(bx - ax, by - ay);
-    setTimeout(() => {
-      SFX.classSkill('striker');
-      // Head sweeps with ease-out, tail follows with ease-in and wipes it from the start end
-      addFx(DUR, (ctx, k) => {
-        const h = easeOut(Math.min(1, k * 1.25));
-        const t = easeIn(k);
-        const hx = ax + (bx - ax) * h;
-        const hy = ay + (by - ay) * h;
-        const tx = ax + (bx - ax) * t;
-        const ty = ay + (by - ay) * t;
-        taperBand(ctx, tx, ty, hx, hy, cs * 0.34 * (1 - k * 0.5), '#ffffff', '#ffe07a', '#d9822b');
-      });
-      // The blade sparks on each block as its head passes; they break one by one afterwards
-      sl.cells.forEach(([r, c]) => {
-        const cx = phys.gridX + c * cs + cs / 2;
-        const cy = phys.gridY + r * cs + cs / 2;
-        const s = Math.hypot(cx - ax, cy - ay) / total;
-        const tk = (1 - Math.cbrt(1 - s)) / 1.25;
-        setTimeout(() => {
-          if (!phys.grid[r][c]) return;
-          spawnParticles(cx, cy, '#ffe07a', 3);
-        }, tk * DUR);
-      });
-    }, sl.delay);
-  }
-  await sleep(slashes[slashes.length - 1].delay + DUR + 60);
+  const touched = new Set<string>();
+  const lines = slashes.map(({ cells }, i) => {
+    const a = cells[0], b = cells[cells.length - 1], dr = Math.sign(b[0] - a[0]) || (i < 2 ? 1 : 0), dc = Math.sign(b[1] - a[1]) || 1;
+    return { from: [a[0] - dr * 1.5, a[1] - dc * 1.5] as [number, number], to: [b[0] + dr * 1.5, b[1] + dc * 1.5] as [number, number], delay: i * GAP };
+  });
+  const burst = (slashes.length - 1) * GAP + RUN + 200;
+  slashes.forEach((_, i) => setTimeout(() => SFX.classSkill('striker'), i * GAP));
+  goldenRibbons(lines, RUN, burst, (n, k) => {
+    const cells = slashes[n].cells, f = Math.round(k * (cells.length + 2)) - 2;
+    const at = cells[f];
+    if (!at || touched.has(`${n}:${f}`)) return;
+    touched.add(`${n}:${f}`);
+    const cell = phys.grid[at[0]][at[1]];
+    if (cell) cell.impactT = 0.8; // the block jolts as the stag runs over it
+  });
+  await sleep(burst);
   // Blocks on the X give way one at a time, from the crossing outwards
   const seen = new Set<string>();
   const xCells: [number, number][] = [];
@@ -423,44 +353,14 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
 
 // ─────────────────────────── Vanguard: Ground Pound ───────────────────────────
 export async function vanguardGroundPound(perCellDmg: number, rows = 2): Promise<void> {
-  const cs = phys.cellSize;
-  const u = unit();
-  const floorY = phys.gridY + ROWS * cs;
-  const left = phys.gridX;
-  const width = COLS * cs;
-  // Zigzag crack races along the floor (ease-out), with dust kicking up behind it
-  const zig = Array.from({ length: Math.ceil(width / u) + 1 }, (_, i) => Math.round(Math.sin(i * 1.9) * 1.4 + Math.sin(i * 0.7)));
-  addFx(520, (ctx, k) => {
-    const reach = easeOut(Math.min(1, k * 1.8)) * width;
-    const fade = k > 0.7 ? (1 - k) / 0.3 : 1;
-    ctx.globalAlpha = fade;
-    for (let i = 0; i * u < reach; i++) {
-      const yy = floorY - cs * 1.5 + zig[i] * u;
-      ctx.fillStyle = '#3b2a22';
-      ctx.fillRect(left + i * u, yy, u, u);
-      if (i % 5 === 2) ctx.fillRect(left + i * u, yy - u, u, u);
-    }
-    // dust puffs rising off the floor
-    ctx.fillStyle = 'rgba(184, 160, 136, 0.85)';
-    for (let i = 0; i < 10; i++) {
-      const px = left + ((i + 0.5) / 10) * width;
-      if (px - left > reach) continue;
-      const rise = easeOut(Math.min(1, k * 1.4)) * cs * 0.9;
-      const s = Math.max(1, Math.round((1 - k) * 3)) * u;
-      ctx.fillRect(Math.round((px + Math.sin(i * 3) * u * 2) / u) * u, Math.round((floorY - rise - (i % 3) * u * 2) / u) * u, s, s);
-    }
-    ctx.globalAlpha = 1;
-  });
   SFX.iceShatter(1);
-  await sleep(240);
+  await sleep(moltenSeams(rows, 900));
   const cells: [number, number][] = [];
   for (let row = ROWS - 1; row >= ROWS - rows; row--) for (let c = 0; c < COLS; c++) if (phys.grid[row][c]) cells.push([row, c]);
   phys.canvasShake = 12;
   triggerAppShake(true);
   SFX.boom();
-  await crunchCells(cells, '#cf7278', perCellDmg, (r, c) => {
-    spawnParticles(phys.gridX + c * cs + cs / 2, phys.gridY + r * cs + cs / 2, '#b8a088', 6);
-  });
+  await crunchCells(cells, '#ffc62e', perCellDmg, (r, c, i) => goldGeyser(r, c, i));
   applyGravity();
 }
 
@@ -662,72 +562,29 @@ export async function archerArrowRain(perCellDmg: number, nCols = 2, perCol = 2)
   }
   const cols = tops.sort((a, b) => a.r - b.r).slice(0, nCols);
   if (!cols.length) return;
-  const FALL = 300;
-  cols.forEach(({ c, r }, i) => {
-    const x = Math.round((phys.gridX + c * cs + cs / 2) / u) * u;
-    const yEnd = phys.gridY + r * cs + cs * 0.3;
-    const yStart = phys.gridY - cs * 2;
-    setTimeout(() => {
-      SFX.classAttack('archer', (i % 3) + 1);
-      addFx(FALL + 160, (ctx, k) => {
-        const f = Math.min(1, (k * (FALL + 160)) / FALL);
-        const y = yStart + (yEnd - yStart) * easeIn(f);
-        const fade = f >= 1 ? 1 - (k * (FALL + 160) - FALL) / 160 : 1;
-        ctx.globalAlpha = Math.max(0, fade);
-        // shaft (thin, tapers into a light trail), steel head, green fletching
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.fillRect(x, y - cs * 1.6, u, cs * 0.6);
-        ctx.fillStyle = '#c08a4a';
-        ctx.fillRect(x, y - cs, u, cs);
-        ctx.fillStyle = '#e8eef4';
-        ctx.fillRect(x - u, y - u, u * 3, u);
-        ctx.fillRect(x, y, u, u);
-        ctx.fillStyle = '#4fb86a';
-        ctx.fillRect(x - u, y - cs, u, u * 2);
-        ctx.fillRect(x + u, y - cs, u, u * 2);
-        ctx.globalAlpha = 1;
-      });
-      setTimeout(() => {
-        spawnShockwave(x, yEnd, cs * 0.7, '#e8eef4', 2);
-        spawnParticles(x, yEnd, '#c08a4a', 4);
-      }, FALL);
-    }, i * 140);
-  });
-  await sleep((cols.length - 1) * 140 + FALL + 40);
+  await sleep(leafWind(cols, perCol, i => {
+    const { c, r } = cols[i % cols.length], cell = phys.grid[r]?.[c];
+    if (cell) cell.impactT = 0.85;
+    SFX.classAttack('archer', (i % 3) + 1);
+    spawnShockwave(phys.gridX + c * cs + cs / 2, phys.gridY + r * cs, cs * 0.7, '#ffe27a', 2);
+  }));
   const cells: [number, number][] = [];
   for (let k = 0; k < perCol; k++) for (const { c, r } of cols) if (r + k < ROWS) cells.push([r + k, c]);
-  await crunchCells(cells, '#4fb86a', perCellDmg);
+  await crunchCells(cells, '#4fb86a', perCellDmg, (r, c) => leafBurst(r, c));
   applyGravity();
 }
 
-// ─────────────────────────── Scythe: Reap (PATCH 74) ───────────────────────────
-/** A frost crescent sweeps across the fullest row(s); their blocks break left to right. */
-export async function scytheReap(perCellDmg: number, rows = 1): Promise<void> {
+// ─────────────────────────── Scythe: Reap (PATCH 74, 194) ───────────────────────────
+/** A tide of violet spirit water rolls over the fullest row(s); the blocks break and their souls swim to the hero. */
+export async function scytheReap(perCellDmg: number, rows = 1, onHome?: () => void): Promise<void> {
   const cs = phys.cellSize;
   const counts = Array.from({ length: ROWS }, (_, r) => ({ r, n: phys.grid[r].filter(Boolean).length }));
   const picked = counts.filter(o => o.n > 0).sort((a, b) => b.n - a.n || b.r - a.r).slice(0, rows).map(o => o.r);
   if (!picked.length) return;
-  const DUR = 360;
-  picked.forEach((r, i) => {
-    const y = phys.gridY + r * cs + cs / 2;
-    const ax = phys.gridX - cs;
-    const bx = phys.gridX + COLS * cs + cs;
-    setTimeout(() => {
-      SFX.classSkill('scythe');
-      addFx(DUR, (ctx, k) => {
-        const h = easeOut(Math.min(1, k * 1.25));
-        const t = easeIn(k);
-        // slight downward arc like a scythe swing
-        const sag = Math.sin(h * Math.PI) * cs * 0.25;
-        taperBand(ctx, ax + (bx - ax) * t, y - sag * 0.5, ax + (bx - ax) * h, y + sag, cs * 0.32 * (1 - k * 0.5), '#ffffff', '#a8dcf0', '#4a80c8');
-      });
-    }, i * 220);
-  });
-  await sleep((picked.length - 1) * 220 + DUR + 40);
+  picked.forEach((_, i) => setTimeout(() => SFX.classSkill('scythe'), i * 200));
+  await sleep(soulTide(picked, 700) + 60);
   const cells: [number, number][] = [];
   for (const r of picked) for (let c = 0; c < COLS; c++) cells.push([r, c]);
-  await crunchCells(cells, '#a8dcf0', perCellDmg, (r, c) => {
-    spawnParticles(phys.gridX + c * cs + cs / 2, phys.gridY + r * cs + cs / 2, '#e8f6ff', 3);
-  });
+  await crunchCells(cells, '#b79bff', perCellDmg, (r, c, i) => freeSoul(r, c, i, i ? undefined : onHome));
   applyGravity();
 }

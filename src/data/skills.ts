@@ -210,8 +210,8 @@ export const ULT_UPGRADABLE: Record<string, string[]> = {
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ],
   frost: [
-    'Base: freeze the boss 5.5s, magic burst, snow shatters the top 2 blocks of every column.',
-    'LV.2: 9 ice spikes, freeze lasts 7s, snow shatters the top 3 blocks per column.',
+    'Base: freeze the boss 5.5s, magic burst, glacier ice shatters the top 2 blocks of every column.',
+    'LV.2: 9 ice spikes, freeze lasts 7s, glacier ice shatters the top 3 blocks per column.',
     'LV.3: a frozen boss takes +25% damage from everything.',
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ]

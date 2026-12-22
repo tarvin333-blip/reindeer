@@ -68,6 +68,7 @@ import { heroCastState } from './heroSprites';
 import { drawStrikerUlt } from './strikerUlt';
 import { drawFrostUlt } from './frostUlt';
 import { drawArcherUlt } from './archerUlt';
+import { drawReaperUlt } from './reaperUlt';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
 // Hand-made 4-frame ice spike (user art, 32x32 frames): sprout, rise, full burst, shatter.
@@ -993,12 +994,7 @@ function tickVfx(now: number): void {
         crescent(cx, { x: tx + 4, y: ty + 10, r: 34, a0: -0.3, a1: -2.9, tilt: 0.2, squash: 0.55, width: 15, pal: PAL.reaper, sparks: 8, seed: 141 }, clampedP / 0.8);
         break;
       case 'scythe_skill':
-        if (drawClassFx('scythe_skill', clampedP, fxStage())) break;
-        crescent(cx, { x: tx + 4, y: ty + 10, r: 36, a0: -0.3, a1: -2.9, tilt: 0.2, squash: 0.55, width: 17, pal: PAL.reaper, sparks: 10, seed: 151 }, clampedP / 0.4);
-        crescent(cx, { x: tx - 4, y: ty + 6, r: 36, a0: -2.8, a1: -0.2, tilt: -0.4, squash: 0.5, width: 17, pal: PAL.reaper, sparks: 10, seed: 152 }, (clampedP - 0.22) / 0.4);
-        rayImplode(cx, { x: tx, y: ty, rays: 10, len: 40, width: 4, pal: PAL.ice, seed: 153 }, (clampedP - 0.5) / 0.22);
-        rayBurst(cx, { x: tx, y: ty, rays: 12, len: 34, width: 6, pal: PAL.ice, delay: 0.7, seed: 154 }, clampedP);
-        motes(cx, tx, GROUND_Y - 4, (clampedP - 0.6) / 0.4, PAL.ice, 12, 22, 155);
+        drawReaperUlt(clampedP, fxStage());
         break;
       case 'archer_skill':
         if (drawArcherUlt(clampedP, fxStage())) break;

@@ -11,7 +11,7 @@ const img = sharedImage(CLASS_FX_PATH);
 /** Atlas rows. `arrow` holds a single still frame, the others nine. */
 export const ROW = { reap: 0, scythe: 1, skull: 2, chain: 3, trap: 4, rain: 5, star: 6, twist: 7, claw: 8, lotus: 9, flame: 10, eagle: 11, arrow: 12 };
 export type ClassFx = 'skill_reap' | 'skill_execute' | 'skill_chain' | 'skill_snare' | 'skill_pierce' | 'skill_volley' | 'skill_barrage'
-  | 'reap_hit' | 'arrow_hit' | 'skill_freeze' | 'boss_hit' | 'scythe_skill';
+  | 'reap_hit' | 'arrow_hit' | 'skill_freeze' | 'boss_hit';
 export const CLASS_MS: Record<string, number> = {
   skill_reap: 1050, skill_execute: 1500, skill_chain: 1200, skill_snare: 1200, skill_pierce: 950, skill_volley: 1250, skill_barrage: 1400
 };
@@ -139,24 +139,6 @@ export function drawClassFx(type: string, p: number, s: FxStage | null): boolean
       cel(B, s, ROW.lotus, p < 0.5 ? Math.floor(p * 4) : play((p - 0.5) * 2, 2), bb.cx, ground + 5 * half, { foot: true, show: easeOut(clamp(p / 0.2)), k: 1.5, a: (1 - p) / 0.25 });
       cel(F, s, ROW.lotus, p < 0.5 ? Math.floor(p * 4) : play((p - 0.5) * 2, 2), bb.cx, ground + 8 * half, { foot: true, show: easeOut(clamp((p - 0.08) / 0.2)) * 0.62, a: (1 - p) / 0.25 });
       return true;
-    case 'scythe_skill': { // Winter Harvest: skull mark, two crossing crescents, the scythe, then violet fire
-      const f = Math.min(8, Math.floor(p * 12));
-      cel(F, s, ROW.skull, f, bb.cx, bb.top + half * (16 - 14 * easeOut(clamp(p / 0.16))), { k: 1.5, a: Math.min(smooth(clamp(p / 0.12)) * 0.85, (0.58 - p) / 0.08) });
-      for (const [t, flip] of [[0.14, false], [0.26, true]] as const) {
-        const r = (p - t) / 0.26;
-        if (r > 0 && r < 1) cel(F, s, ROW.reap, play(r), bb.cx + (flip ? -1 : 1) * easeOut(r) * bb.w * 0.3, bb.cy, { k: 1.5, flip });
-      }
-      if (p > 0.4 && p < 0.54) {
-        const e = 1 - easeIn((p - 0.4) / 0.14);
-        cel(F, s, ROW.scythe, 0, bb.cx - e * bb.w, bb.cy - e * (bb.cy + 40 * half), { k: 2 });
-      } else if (p >= 0.54) {
-        const r = (p - 0.54) / 0.46;
-        cel(F, s, ROW.scythe, play(r), bb.cx, bb.cy, { k: 2 });
-        cel(B, s, ROW.lotus, play(r), bb.cx, ground + 4 * half, { foot: true, k: 2, a: (1 - r) / 0.3 });
-        for (const d of [-0.7, 0.7, 0]) cel(F, s, ROW.flame, play(r), bb.cx + d * bb.w, ground + 4 * half, { foot: true, show: easeOut(clamp(r / 0.18)), a: (1 - r) / 0.35, k: d ? 0.75 : 1 });
-      }
-      return true;
-    }
   }
   return false;
 }
