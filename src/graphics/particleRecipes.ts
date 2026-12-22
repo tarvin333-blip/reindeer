@@ -242,15 +242,8 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       break;
     // ---- ultimates: big charge on the hero, big shatter on the boss
     case 'frost_skill':
-      // synced to CLOCK (frostUlt.ts): frost is drawn into the clock while it runs, crystals burst on the stop, shards fall on the crack
-      gather(C().x, C().y, { count: 24, radius: 40, ms: dur * 0.16, pal: PAL.ice });
-      for (const t of [CLOCK.full, 0.26, 0.34]) at(dur * t, () => { const a = T(); gather(a.x, a.y, { count: 16, radius: 52, ms: dur * 0.12, pal: PAL.ice }); });
-      at(dur * CLOCK.stop, () => { const a = T();
-        burst(a.x, a.ground - 4, { count: 46, speed: 230, pal: PAL.ice, angle: -Math.PI / 2, spread: 2.4, gravity: 300, ground: a.ground, life: 1.0, big: 0.5, bounce: 0.5 });
-        for (const d of [0, Math.PI]) burst(a.x, a.ground - 2, { count: 14, speed: 170, pal: PAL.ice, angle: d, spread: 0.4, gravity: 120, ground: a.ground, life: 0.7 });
-        // snow that hangs still: almost no speed, no gravity
-        burst(a.x, a.y - 6, { count: 34, speed: 5, pal: PAL.ice, jitter: 62, gravity: 0, drag: 4, life: dur * (CLOCK.crack - CLOCK.stop) / 1000 });
-      });
+      // Only what reads as ICE breaking: shards when the clock cracks. The snow itself is drawn by snowDrift (PATCH 208, user:
+      // loose squares flying off the characters said nothing).
       at(dur * CLOCK.crack, () => { const a = T(); burst(a.x, a.y - 8, { count: 44, speed: 150, pal: PAL.ice, spread: Math.PI * 2, gravity: 420, ground: a.ground, life: 1.1, big: 0.6, bounce: 0.5 }); });
       break;
     case 'scythe_skill':

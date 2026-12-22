@@ -1,7 +1,7 @@
 /**
  * Flowing ULT effects on the board (PATCH 194, user: "as grand and fluid as the Cleric's milk, but not milk").
  * Every class owns one flowing MATERIAL that spills from the battle stage down onto the blocks:
- *   Ice Mage  glacier water that falls, then freezes solid   Striker  golden silk ribbons behind the spirit stag
+ *   Ice Mage  snow crystals, big and small, drifting down  Striker  golden silk ribbons behind the spirit stag
  *   Vanguard  molten gold in the seams, then a rising pool   Archer   green wind, then vines that grow and bloom
  *   Reaper    a violet tide, then souls that swim home to the hero
  * One low-resolution canvas (1 cell = 2 CSS px) covers stage + board, so everything is real pixels and nothing
@@ -138,67 +138,90 @@ function crown(c: C, x: number, y: number, t: number, cols: [string, string], si
   }
 }
 
-// ───────────────────────── Ice Mage: the frozen waterfall ─────────────────────────
-/** Glacier water crosses the stage floor from the shattered clock, pours over every column, runs down its blocks and
- *  freezes from the bottom up. `frozenAt(col)` is called as a column turns to ice. Returns ms until all is ice. */
-export function glacierFalls(perCol: number, frozenAt: (col: number) => void): number {
+// ───────────────────────── Ice Mage: snow that hung still in stopped time ─────────────────────────
+/** One six-armed ice crystal of radius R (user's reference photo: pronged arms, a star of windows in the middle), turned by `turn` tenths of 60 degrees. */
+const flakeCache = new Map<string, HTMLCanvasElement>();
+export function flake(R: number, turn: number): HTMLCanvasElement {
+  const key = `${R}:${turn}`, hit = flakeCache.get(key);
+  if (hit) return hit;
+  const im = document.createElement('canvas'), n = R * 2 + 3, w = R < 7 ? 0.5 : R < 11 ? 0.8 : 1, S3 = Math.sqrt(3) / 2;
+  im.width = im.height = n;
+  const c = im.getContext('2d')!;
+  const seg = (u: number, v: number, ax: number, ay: number, bx: number, by: number): number => {
+    const k = clamp(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2));
+    return Math.hypot(u - ax - (bx - ax) * k, v - ay - (by - ay) * k);
+  };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const dx = i - R - 1, dy = j - R - 1, r = Math.hypot(dx, dy);
+    if (r > R + 0.5) continue;
+    const th = Math.atan2(dy, dx) + Math.PI / 2 - turn * Math.PI / 30, six = Math.PI / 3, f = th - Math.round(th / six) * six;
+    const u = r * Math.cos(f), sv = r * Math.sin(f), v = Math.abs(sv);
+    let d = u <= R ? v : 9;
+    const prong = (at: number, len: number): void => { d = Math.min(d, seg(u, v, R * at, 0, R * at + R * len * 0.68, R * len * 0.73)); };
+    if (R >= 5) prong(R < 7 ? 0.5 : 0.56, 0.34);
+    if (R >= 9) { prong(0.79, 0.2); d = Math.min(d, seg(u, v, R * 0.42, 0, R * 0.22 * S3, R * 0.11)); }
+    if (d > w) continue;
+    // clear ice: a white ridge, one lit side, one deep side, bluer towards the bottom
+    const low = dy > R * 0.25;
+    c.fillStyle = r < R * 0.13 || d < w * 0.42 ? (low ? '#c4ecfd' : '#ffffff') : sv < 0 ? (low ? '#6fbdf0' : '#a9e0fa') : (low ? '#2f78c8' : '#3f94dc');
+    c.fillRect(i, j, 1, 1);
+  }
+  flakeCache.set(key, im);
+  return im;
+}
+/** `tumble` = how far the crystal has flipped over (radians): it shows its face, then its thin edge, like a falling leaf. */
+function putFlake(c: C, x: number, y: number, R: number, turn: number, a = 1, tumble = 0): void {
+  if (a <= 0) return;
+  const n = R * 2 + 3, w = Math.max(2, Math.round(n * Math.abs(Math.cos(tumble))));
+  c.globalAlpha = Math.min(1, a);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(flake(R, ((Math.round(turn) % 10) + 10) % 10), Math.round(x - w / 2), Math.round(y) - R - 1, w, n);
+  c.globalAlpha = 1;
+}
+/** Snow appears hanging still over the stage, then a slanting wind carries it down over
+ *  the board, big and small, slowly, swinging, spinning and tumbling. The largest
+ *  crystal of each column comes to rest on its top block and sinks in: `frostAt(col)`. Returns ms until the last one has. */
+export function snowDrift(frostAt: (col: number) => void): number {
   if (!open()) return 0;
-  const cols = Array.from({ length: COLS }, (_, c) => c).filter(c => topOf(c) < ROWS), src = clamp((G.foeX - G.ox) / (COLS * G.cs)) * COLS;
-  if (!cols.length) return 0;
-  const DELAY = (c: number): number => 90 + Math.abs(c + 0.5 - src) * 75, FALL = 300, POUR = 380, ICE = 260;
-  const total = Math.max(...cols.map(DELAY)) + FALL + POUR + ICE, BREAK = 260;
-  const splashed = new Set<number>(), iced = new Set<number>(), broken = new Set<number>(), tops = cols.map(topOf), top = G.ground;
+  const cols = Array.from({ length: COLS }, (_, c) => c).filter(c => topOf(c) < ROWS);
+  const HANG = 420, SINK = 420, order = cols.map(c => hash(c * 3.7 + performance.now() % 97)), rank = order.map(o => order.filter(q => q < o).length);
+  const LAND = cols.map((_, i) => 1650 + rank[i] * 130), total = 1650 + Math.max(0, cols.length - 1) * 130 + SINK;
+  const air = Array.from({ length: 54 }, (_, i) => {
+    const R = i < 30 ? 3 : i < 44 ? 5 : i < 51 ? 9 : 13;
+    return { R, x: ((i * 0.618) % 1) * G.w * 1.7, y: G.stageTop + 8 + hash(i + 3) * (G.oy + G.cs * 2 - G.stageTop), v: 46 + R * 4.5 + hash(i) * 16, ph: hash(i + 9) * 6.3, spin: (hash(i + 5) < 0.5 ? -1 : 1) * (5 + hash(i + 6) * 9), flip: i % 5 < 3 ? 1.1 + hash(i + 7) * 1.7 : 0, gone: false };
+  });
+  const landed = new Set<number>(), sunk = new Set<number>();
+  /** Distance fallen after the hang: eases in to the terminal speed over 0.7 s. */
+  const fall = (t: number, v: number): number => { const q = Math.max(0, t - HANG) / 1000; return v * (q < 0.7 ? q * q / 1.4 : q - 0.35); };
   run(total + 1500, (c, t) => {
-    // the sheet of water spreading along the stage floor
-    const spread = easeOut(clamp(t / 420)), dry = clamp((t - total + ICE) / 260);
-    if (dry < 1) {
-      const sx = G.foeX, l = sx - (sx - G.ox + 4) * spread, r = sx + (G.ox + COLS * G.cs + 4 - sx) * spread;
-      for (let x = l; x < r; x += 2) {
-        const h = (3 + Math.sin(x * 0.22 - t * 0.02) * 1.6) * (1 - dry);
-        px(c, x, top - h, 2, h + 5, '#3f94dc'); px(c, x, top - h, 2, 1, '#f2fcff');
-        if (hash(Math.floor(x / 2 - t * 0.05)) > 0.7) px(c, x, top - h + 2, 3, 1, '#a9e0fa');
+    const cold = Math.min(smooth(clamp(t / 500)), 1 - smooth(clamp((t - total - 100) / 700)));
+    c.fillStyle = `rgba(16,38,86,${(0.46 * cold).toFixed(3)})`; // the air darkens so the snow glows
+    c.fillRect(0, Math.round(G.oy - G.cs * 1.4), G.w, Math.ceil(G.h));
+    const out = 1 - clamp((t - total - 500) / 900);
+    for (const f of air) {
+      if (f.gone) continue;
+      const q = Math.max(0, t - HANG) / 1000, d = fall(t, f.v), sw = q * 2.1 + f.ph;
+      // the wind leans on it in gusts; at each end of a swing it hangs for a moment, then slides on
+      const x = f.x - d * (0.5 + f.R * 0.012) - (Math.sin(q * 0.9) * 9) + (Math.sin(sw) - Math.sin(f.ph)) * (7 + f.R * 0.9), y = f.y + d - (Math.cos(sw * 2) - Math.cos(f.ph * 2)) * (2 + f.R * 0.25);
+      const cc = Math.floor((x - G.ox) / G.cs), rr = Math.floor((y + f.R * 0.5 - G.oy) / G.cs);
+      if (y > G.oy + ROWS * G.cs || (cc >= 0 && cc < COLS && rr >= 0 && phys.grid[rr]?.[cc])) { // melts on what it touches
+        f.gone = true;
+        spray(x, y, f.R > 4 ? 4 : 2, ['#ffffff', '#a9e0fa'], { vx: 16, vy: 14, g: 40, life: 0.5, land: false, big: 0.1 });
+        continue;
       }
+      putFlake(c, x, y, f.R, f.ph + q * f.spin, clamp((t - hash(f.ph) * 200) / 160) * out, f.flip ? f.ph + Math.min(q, 1) * q * f.flip : 0);
     }
     cols.forEach((col, i) => {
-      const q = t - DELAY(col), hitY = Y(tops[i]);
-      if (q <= 0) return;
-      const f = clamp(q / FALL), end = top + (hitY - top) * f * f, wet = (q - FALL) / 1000, ice = clamp((q - FALL - POUR) / ICE), mid = X(col) + G.cs / 2;
-      if (t > total && !phys.grid[tops[i]]?.[col]) broken.add(col);
-      const done = broken.has(col);
-      const run2 = hitY + Math.min(perCol, ROWS - tops[i]) * G.cs * easeOut(clamp(wet / 0.34));
-      if (f >= 1 && !splashed.has(col)) { splashed.add(col); spray(mid, hitY - 1, 12, ['#ffffff', '#7cc9f5', '#3f94dc'], { vx: 70, vy: 95 }); }
-      if (ice >= 1 && !iced.has(col)) { iced.add(col); frozenAt(col); }
-      if (done) { // the frozen fall breaks with its block
-        if (iced.delete(col)) for (let y = top; y < hitY; y += 5) spray(mid + (hash(y) - 0.5) * 12, y, 2, ['#ffffff', '#a9e0fa', '#5fb4ee'], { vx: 34, vy: 26, big: 0.6 });
-        splashed.add(col);
-        return;
-      }
-      if (t > total + BREAK + 1150) return;
-      const front = hitY - (hitY - top) * ice; // below this line the water is already ice
-      for (let y = Math.floor(top); y < end; y += 2) {
-        const solid = y > front && ice > 0, d = (y - top) / Math.max(1, hitY - top), tt = solid ? 0 : t;
-        const wob = Math.sin(y * 0.07 - tt * 0.014 + col) * 1.1 + Math.sin(y * 0.29 - tt * 0.026) * 0.5;
-        const w = solid ? 9 - Math.abs(((y + col * 7) % 26) - 13) * 0.32 : 6.5 + Math.sin(y * 0.11 - t * 0.02 + col) * 2 + d * 2.5, x = mid + wob - w / 2;
-        px(c, x, y, w, 2, solid ? '#7cc9f5' : '#3f94dc');
-        px(c, x + 1, y, w * 0.55, 2, solid ? '#c4ecfd' : '#7cc9f5');
-        if (hash(Math.floor((y - tt * 0.2) / 5) + col * 31) > 0.45) px(c, x + 2 + hash(Math.floor((y - tt * 0.2) / 5) + col) * (w - 4), y, 1, 2, '#ffffff');
-        px(c, x + w - 1, y, 1, 2, solid ? '#ffffff' : '#2f78c8');
-      }
-      if (ice > 0 && ice < 1) for (let j = -3; j <= 3; j++) px(c, mid + j * 2, front - hash(j + Math.floor(t / 40)) * 6, 1, 4, '#ffffff'); // crackling freeze line
-      if (wet <= 0) return;
-      crown(c, mid, hitY, wet, ['#ffffff', '#5fb4ee'], 1.15);
-      if (wet > 0.3 && ice <= 0 && Math.random() < 0.3) spray(mid, hitY - 1, 2, ['#ffffff', '#7cc9f5'], { vx: 48, vy: 55 });
-      // the run-off: a film over the block tops and fingers of water down both sides, freezing into icicles
-      px(c, X(col) + 1, hitY - 1, G.cs - 2, 3, ice > 0 ? '#e4f7ff' : '#7cc9f5');
-      for (let j = 0; j < 4; j++) { // four rivulets of different length, meandering and thinning out
-        const len = (run2 - hitY) * [1, 0.42, 0.66, 0.9][(j + col) % 4], x = X(col) + 2 + j * (G.cs - 6) / 3;
-        for (let d = 0; d < len; d += 2) {
-          const wd = Math.max(1, 4 - d / len * 3.4), xx = x + Math.sin(d * 0.24 + j * 2 + col) * 1.8;
-          px(c, xx, hitY + d, wd, 2, ice > 0 ? '#c4ecfd' : '#5fb4ee');
-          if (hash(Math.floor((d - (ice > 0 ? 0 : t * 0.06)) / 4) + j * 7) > 0.6) px(c, xx, hitY + d, 1, 2, '#ffffff');
-        }
-        px(c, x + Math.sin(len * 0.24 + j * 2 + col) * 1.8, hitY + len, 2, 2, '#ffffff');
-      }
+      const tp = topOf(col), mid = X(col) + G.cs / 2;
+      if (sunk.has(col) || tp >= ROWS) return;
+      const hitY = Y(tp) - 2, y0 = G.ground - 4 - rank[i] * 11, x0 = Math.min(G.w + 4, mid + 34 + hash(col + 2) * 62), k = clamp((t - HANG) / (LAND[i] - HANG)), e = Math.pow(k, 1.45), R = 15;
+      const s = clamp((t - LAND[i]) / SINK);
+      if (k >= 1 && !landed.has(col)) { landed.add(col); spray(mid, hitY, 9, ['#ffffff', '#a9e0fa', '#5fb4ee'], { vx: 34, vy: 26, g: 70, life: 0.7, land: false, big: 0.2 }); }
+      if (s >= 0.5 && !order[i + 100]) { order[i + 100] = 1; frostAt(col); }
+      if (s >= 1) { sunk.add(col); return; }
+      // slants down on the wind in wide swings, spinning and tumbling, comes to rest flat and upright, then presses in
+      const swing = Math.sin(k * 11 + col) * 15 * Math.sin(Math.PI * k), rest = smooth(clamp(s / 0.5));
+      putFlake(c, mid + (x0 - mid) * (1 - e) + swing, y0 + (hitY - y0) * e - Math.abs(swing) * 0.35 + rest * G.cs * 0.55, R, 30 * (1 - e) * (col % 2 ? 1 : -1), clamp(t / 200) * (1 - clamp((s - 0.5) / 0.5)), (1 - smooth(k)) * Math.PI * (1 + (col % 2)));
     });
   });
   return total;

@@ -807,7 +807,7 @@ export async function useClassSkill(): Promise<void> {
     spawnCombatVfx('boss', 'frost_skill', FROST_ULT_MS);
     const perCol = ultLevel('frost') >= 2 ? 3 : 2, ctr = battle.skillCtr;
     for (let i = 0; i < 6; i++) window.setTimeout(() => { if (battle.active) SFX.click(); }, FROST_STOP_MS * Math.sqrt((i + 1) / 7));
-    // As time stops, glacier water spills onto the board, freezes over the blocks and shatters top-down
+    // As time stops, snow hangs in the air, drifts down onto the board, freezes the blocks and shatters them top-down
     window.setTimeout(() => {
       if (battle.active && battle.skillCtr === ctr) void frostSnowfall(perCol, 10 + battle.playerMag * 0.5);
     }, FROST_STOP_MS - 80);
@@ -815,8 +815,6 @@ export async function useClassSkill(): Promise<void> {
       if (!battle.active || battle.skillCtr !== ctr) return;
       SFX.iceShatter(4);
       triggerAppShake(true);
-      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', `❄ ${fz}s!`, 640, 0);
-      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `✦ +${mDmg}`, 760, 110);
     }, FROST_STOP_MS);
     // the words wait until the clock has shattered, so nothing covers them
     window.setTimeout(() => {

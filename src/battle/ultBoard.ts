@@ -1,6 +1,6 @@
 /**
  * ULT effects on the puzzle board (PATCH 42). Each class ultimate also reshapes the blocks:
- *  - Ice Mage  glacier water pours over every column, freezes, then the ice shatters from the top row down.
+ *  - Ice Mage  snow crystals drift down, settle on every column and freeze it, then the ice shatters from the top row down.
  *  - Striker   the spirit stag runs an X trailing silk ribbons; blocks on the X explode.
  *  - Vanguard  the giant shield melts, its gold streams down the seams and pools; the bottom rows burst.
  *  - Cleric    warm milk turns the fullest columns into the board's top colour + the next piece is its Crash Orb.
@@ -11,7 +11,7 @@
  */
 import { SFX } from '../audio/sfx';
 import { sharedImage } from '../graphics/assetLoader';
-import { freeSoul, glacierFalls, goldenRibbons, goldGeyser, leafBurst, leafWind, moltenSeams, resetFlow, soulTide } from './boardFlow';
+import { freeSoul, goldenRibbons, goldGeyser, leafBurst, leafWind, moltenSeams, resetFlow, snowDrift, soulTide } from './boardFlow';
 import { getUnitById, getUnitColorGroup } from '../data/units';
 import {
   applyGravity,
@@ -35,6 +35,9 @@ interface Fx {
 const fxs: Fx[] = [];
 /** cell id -> time (ms) the ice started forming on it */
 const frozen = new Map<number, number>();
+
+/** ms for one block to ice over */
+const FROST_MS = 420;
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeIn = (t: number) => t * t * t;
@@ -63,12 +66,10 @@ export function resetUltBoard(): void {
 
 // ─────────────────────────── drawing ───────────────────────────
 // User art, 4 x 32px frames each. ice_block: sprout, frame, full ice cube, shards.
-// snowflake: small, medium, big, sparkle dust.
 function sheet(name: string): HTMLImageElement {
   return sharedImage(`${import.meta.env.BASE_URL}assets/vfx/${name}.png`);
 }
 const iceBlockImg = sheet('ice_block');
-const flakeImg = sheet('snowflake');
 const ready = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
 /** Draw frame f of a 32px sheet centred on (cx, cy) at an integer scale k. */
 function frame(ctx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, cx: number, cy: number, k: number, alpha = 1): void {
@@ -80,7 +81,6 @@ function frame(ctx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, c
 }
 /** Integer scale so the ice cube (22px of its 32px frame) covers one board cell. */
 const iceK = () => Math.max(1, Math.round(phys.cellSize / 22));
-const flakeK = () => Math.max(1, Math.round((phys.cellSize * 0.55) / 20));
 
 function drawIce(ctx: CanvasRenderingContext2D, r: number, c: number, p: number, now: number): void {
   const cs = phys.cellSize;
@@ -92,10 +92,10 @@ function drawIce(ctx: CanvasRenderingContext2D, r: number, c: number, p: number,
     // sprout -> frame -> full cube; the block stays visible INSIDE, tinted ice-blue (trap rule)
     const f = p < 0.4 ? 0 : p < 0.8 ? 1 : 2;
     if (f === 2) {
-      ctx.fillStyle = 'rgba(70, 150, 225, 0.5)';
+      ctx.fillStyle = 'rgba(70, 150, 225, 0.3)';
       ctx.fillRect(x, yy, cs, cs);
     }
-    frame(ctx, iceBlockImg, f, x + cs / 2, yy + cs / 2, iceK(), f === 2 ? 0.62 : 1);
+    frame(ctx, iceBlockImg, f, x + cs / 2, yy + cs / 2, iceK(), f === 2 ? 0.5 : 1);
     if (f === 2 && Math.sin(now / 140 + c * 1.7 + r) > 0.75) {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(x + cs - u * 4, yy + u * 3, u, u);
@@ -123,26 +123,6 @@ function drawIce(ctx: CanvasRenderingContext2D, r: number, c: number, p: number,
     for (let k = 0; k < 3; k++) ctx.fillRect(x + u * (2 + k), yy + u * (4 - k), u, u);
     // twinkle
     if (Math.sin(now / 140 + c * 1.7 + r) > 0.6) ctx.fillRect(x + cs - u * 3, yy + u * 2, u, u);
-  }
-}
-
-function drawFlake(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, big: boolean): void {
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x - u / 2, y - u / 2, u, u);
-  ctx.fillStyle = big ? '#e6f6ff' : 'rgba(230,246,255,0.8)';
-  const arm = big ? 2 : 1;
-  for (let k = 1; k <= arm; k++) {
-    ctx.fillRect(x - u / 2 + k * u, y - u / 2, u, u);
-    ctx.fillRect(x - u / 2 - k * u, y - u / 2, u, u);
-    ctx.fillRect(x - u / 2, y - u / 2 + k * u, u, u);
-    ctx.fillRect(x - u / 2, y - u / 2 - k * u, u, u);
-  }
-  if (big) {
-    ctx.fillStyle = '#9fd4f5';
-    ctx.fillRect(x - u / 2 + u, y - u / 2 + u, u, u);
-    ctx.fillRect(x - u / 2 - u, y - u / 2 - u, u, u);
-    ctx.fillRect(x - u / 2 + u, y - u / 2 - u, u, u);
-    ctx.fillRect(x - u / 2 - u, y - u / 2 + u, u, u);
   }
 }
 
@@ -187,7 +167,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D): void {
         frozen.delete(id);
         continue;
       }
-      drawIce(ctx, p.r, p.c, (now - t0) / 220, now);
+      drawIce(ctx, p.r, p.c, (now - t0) / FROST_MS, now);
     }
   }
   for (let i = fxs.length - 1; i >= 0; i--) {
@@ -218,38 +198,17 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
       }
     }
   }
-  // Ambient flurry over the whole board for the effect's lifetime
-  const flurry = Array.from({ length: 14 }, () => ({
-    x: Math.random(), d: Math.random() * 0.5, sp: 0.7 + Math.random() * 0.6, ph: Math.random() * 6, big: Math.random() < 0.25
-  }));
-  addFx(1900, (ctx, k) => {
-    const top = phys.gridY - cs;
-    const bottom = phys.gridY + ROWS * cs;
-    const fade = k < 0.12 ? k / 0.12 : k > 0.85 ? (1 - k) / 0.15 : 1;
-    ctx.globalAlpha = fade;
-    for (const f of flurry) {
-      const t = ((k * f.sp + f.d) % 1);
-      const y = top + (bottom - top) * t;
-      const x = phys.gridX + f.x * COLS * cs + Math.sin(t * 9 + f.ph) * u * 3;
-      drawFlake(ctx, Math.round(x / u) * u, Math.round(y / u) * u, u, false);
-      if (f.big) {
-        if (ready(flakeImg)) frame(ctx, flakeImg, 0, x + u * 5, y - u * 7, flakeK());
-        else drawFlake(ctx, Math.round(x / u) * u + u * 5, Math.round(y / u) * u - u * 7, u, false);
-      }
-    }
-    ctx.globalAlpha = 1;
-  });
   if (!targets.length) return;
 
-  // The glacier pours over every column, then freezes solid; each column's blocks are iced as it does
-  const wait = glacierFalls(perCol, col => {
+  // A big crystal settles on each column; frost creeps from its top block to the ones below, slowly
+  const CREEP = 260;
+  const wait = snowDrift(col => {
     SFX.iceShatter(col % 3);
     targets.filter(t => t.col === col).forEach((t, k) => {
-      if (!posOf(t.id)) return;
-      frozen.set(t.id, performance.now() + k * 60);
+      if (posOf(t.id)) frozen.set(t.id, performance.now() + k * CREEP);
     });
   });
-  await sleep(wait + 300);
+  await sleep(wait + (perCol - 1) * CREEP + FROST_MS + 320); // one silent beat, everything frozen
   // Shatter from the TOP row downwards
   const rows = new Map<number, [number, number][]>();
   for (const t of targets) {

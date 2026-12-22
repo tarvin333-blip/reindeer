@@ -136,7 +136,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     critMult: 1.7,
     baseSpd: 12,
     activeName: 'Frozen Time',
-    activeDesc: 'Freezes the boss 5.5s + glacier water freezes the top 2 blocks of every column and shatters them + a powerful ice spell',
+    activeDesc: 'Freezes the boss 5.5s + falling snow freezes the top 2 blocks of every column and shatters them + a powerful ice spell',
     passiveDesc: 'ULT gauge charges 25% faster on every fusion (crit 1.7x)',
     starter: { head: 'head_wizard', outfit: 'outfit_frost', weapon: 'wpn_icestaff' },
     comboBonus: 0.08,
