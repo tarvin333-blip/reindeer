@@ -1,3 +1,4 @@
+import { shapeRoom } from './bossRooms';
 import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BONBON_HP } from './candy';
 import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
@@ -497,10 +498,18 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   st.seededUntil = st.nextMonsterId;
   if (zone === 6) {
     st.magma=makeMagma(kind,MW,seed,bank+3,[st.gate,...st.warps,...st.warps.map(w=>({x:w.x,y:w.y+10})),...st.events,...st.landmarks,...st.chests],st.monsters);
-    bfs(); st.reachable=q; st.dist=dist;
   }
   if (zone===7) {
     st.candy=makeCandy(dist,MW,seed,[st.gate,...st.warps,...st.events,...st.chests,...st.landmarks],trail);
+  }
+  // Reshape after seeded placements so resumed expeditions keep their IDs.
+  if(pass){
+    const [dx,dy]=shapeRoom(kind,MW,zone,pass.gate);
+    bm.x=bm.hx=bm.tx=(bx+dx)*T+8;
+    bm.y=bm.hy=bm.ty=(by+dy)*T+8;
+  }
+  if(pass || st.magma){
+    bfs(); st.reachable=q; st.dist=dist;
   }
   renderBase(st, trail);
   return st;
@@ -526,7 +535,7 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
   if(st.candy) paintSyrup(c,st.candy,MW);
   if(st.magma) riverBed(c,st.magma,MW);
   if (st.pass) paintPass(c, st.pass, st.zone, st.kind, MW);
-  paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8);
+  paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8, st.kind, MW);
   for (const lm of st.landmarks) {
     if (lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
     else if (lm.kind === 'ruins') drawLandmarkGround(c, lm, bm);
@@ -1213,7 +1222,10 @@ function gateModal(): void {
 
 // ───────────────────────── input ─────────────────────────
 function camPos(st: ExploreState): { cx: number; cy: number } {
-  return { cx: Math.max(0, Math.min(WW - VW, st.hx - VW / 2)), cy: Math.max(0, Math.min(WH - VH, st.hy - VH / 2 - 10)) };
+  const focus=st.pass ? Math.max(0,Math.min(1,(19*T-st.hy)/(4*T))) : 0;
+  const center=st.bossRoom.cx*T+8;
+  const x=st.hx+Math.max(-72,Math.min(72,center-st.hx))*focus;
+  return { cx: Math.max(0, Math.min(WW - VW, x - VW / 2)), cy: Math.max(0, Math.min(WH - VH, st.hy - VH / 2 - 10-72*focus)) };
 }
 
 let pointerDown = false;
@@ -1394,6 +1406,11 @@ function updateHud(): void {
 function reveal(st: ExploreState): void {
   const hx = Math.floor(st.hx / T);
   const hy = Math.floor(st.hy / T);
+  // Reveal the backdrop as the player crosses the threshold, before aggro.
+  if(st.pass && hy<=14 && Math.abs(hx-st.bossRoom.cx)<=8 && !st.explored[st.bossRoom.cx]){
+    for(let y=0;y<=14;y++) st.explored.fill(1,y*MW+23,y*MW+42);
+    st.miniDirty=true;
+  }
   for (let y = hy - FOG_R; y <= hy + FOG_R; y++) {
     for (let x = hx - FOG_R; x <= hx + FOG_R; x++) {
       if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
@@ -1781,7 +1798,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       }
       const level = enemyLevel(st,m);
       const label = (m.boss ? 'BOSS ' : m.elite ? 'ELITE ' : '') + 'LV.' + level;
-      drawText(c,label,x,top-(m.chasing?10:0),quickEligible(st,m)?'#a7f0a9':m.boss?'#ff7a86':m.elite?'#f6c94a':'#fffaf0');
+      drawText(c,label,x,m.boss?footY+11:top-(m.chasing?10:0),quickEligible(st,m)?'#a7f0a9':m.boss?'#ff7a86':m.elite?'#f6c94a':'#fffaf0');
       if (marked === m) {
         c.fillStyle = quickEligible(st,m) ? '#7de29b' : '#ffdc81';
         c.fillRect(x-12,footY+3,24,2);
@@ -1938,7 +1955,8 @@ function drawMinimap(st: ExploreState, tSec: number): void {
   for (const ch of st.chests) if (!ch.opened && seen(ch.x, ch.y)) dot(ch.x, ch.y, '#e0a93a', 0);
   for (const ev of st.events) if (!ev.done && seen(ev.x, ev.y)) dot(ev.x, ev.y, ev.id >= 106 ? '#ffb22c' : '#fffaf0', ev.id >= 106 ? 1 : 0);
   for (const lm of st.landmarks) if (seen(lm.x, lm.y)) dot(lm.x, lm.y, lm.done ? '#8a8098' : '#c9a0ff', 1);
-  if (!st.bossDead && seen(st.bossRoom.cx * T, st.bossRoom.cy * T)) dot(st.bossRoom.cx * T, st.bossRoom.cy * T, '#ff3a55', 2);
+  const boss=st.monsters.find(m=>m.boss);
+  if (boss && !st.bossDead && seen(boss.x,boss.y)) dot(boss.x,boss.y,'#ff3a55',2);
   if (Math.floor(tSec * 3) % 2 === 0) dot(st.hx, st.hy, '#ffffff', 1);
   else dot(st.hx, st.hy, '#e0546a', 1);
 }

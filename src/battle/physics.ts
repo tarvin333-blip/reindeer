@@ -1,3 +1,4 @@
+import { clearsOnLanding, remainingHp, obstacleStats } from './obstacleRules';
 import { paintBoard, paintBoardEdges } from '../graphics/boardSkins';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
 import { bumpQuest, hasPerk } from '../state/questState';
@@ -185,6 +186,7 @@ export type TutorialEvent =
   | 'detonate'
   | 'skill_ready'
   | 'obstacle_bomb'
+  | 'obstacle_meteor'
   | 'obstacle_armor'
   | 'obstacle_curse'
   | 'hazard_row'
@@ -916,6 +918,15 @@ export function applyGravity(): boolean {
     for (let r = ROWS - 1; r >= 0; r--) {
       const cell = phys.grid[r][c];
       if (cell) {
+        if(cell.kind==='enemy' && cell.enemyType && clearsOnLanding(cell.enemyType,writeR,ROWS)){
+          phys.grid[r][c]=null;
+          const pt=cellCenter(writeR,c);
+          spawnParticles(pt.x,pt.y,'#72f8ff',14);
+          spawnCanvasText(pt.x,pt.y-6,'LANDED','#72f8ff');
+          bumpQuest('junk');
+          moved=true;
+          continue;
+        }
         if (r !== writeR) {
           phys.grid[writeR][c] = cell;
           phys.grid[r][c] = null;
@@ -998,8 +1009,7 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
       id: phys.nextUid++,
       kind: 'enemy',
       enemyType,
-      hp: enemyType === 'armor' ? 2 : 1,
-      timer: enemyType === 'bomb' ? 3 : undefined,
+      ...obstacleStats(enemyType),
       animY: -(row + 1.5) * phys.cellSize,
       animVy: 55,
       impactT: 0,
@@ -1074,8 +1084,9 @@ function hitAdjacentObstacles(
         spawnParticles(pt.x, pt.y, '#dfb96e', 12);
         spawnCanvasText(pt.x, pt.y - 6, '✦ +50%', '#ba954a');
       } else if (neighbor.kind === 'enemy') {
-        const dmgHit = isHeavyBlast ? 2 : 1;
-        neighbor.hp = (neighbor.hp || 1) - dmgHit;
+        const hp=neighbor.hp ?? 1;
+        neighbor.hp=remainingHp(neighbor.enemyType ?? 'ice',hp,isHeavyBlast);
+        if(neighbor.hp===hp) continue;
         if (neighbor.hp <= 0) {
           phys.grid[nr][nc] = null;
           bumpQuest('junk');
@@ -1648,7 +1659,7 @@ export function stepGridAnimations(dt: number): void {
           cell.impactT = Math.max(0.55, speedRatio);
           cell.tiltDir = cell.tiltDir || (Math.random() < 0.5 ? -1 : 1);
           const landKind = cell.kind === 'enemy' ? (cell.enemyType || 'ice') : cell.kind;
-          SFX.land(landKind, speedRatio);
+          SFX.land(landKind==='meteor'?'armor':landKind, speedRatio);
 
           // Ripple a subtle secondary squash & opposite tilt to the block directly underneath!
           if (r + 1 < ROWS && phys.grid[r + 1][c]) {

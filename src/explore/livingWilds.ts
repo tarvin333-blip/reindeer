@@ -1,5 +1,5 @@
-import { candyArt } from './candy';
-import { forgeArt, foundryFloor } from './magma';
+import { stageFloor, stageSet } from './bossRooms';
+
 import { REALMS } from '../data/realms';
 // Native pixels. Ambient state belongs to a single expedition, never its loot RNG.
 import { box, hash, oval } from './meadow';
@@ -95,169 +95,8 @@ export function paintChest(c: C, z: number, x: number, y: number, lid: number, l
 }
 
 // Render once into the terrain. All ornament is floor inlay or background scenery.
-export function paintArena(c: C, z: number, x: number, y: number) {
-  const [edge, main, trim, jewel, floor] = palettes[z - 1];
-  c.save();
-  c.translate(x, y);
-  const arch = z === 5,
-    ginger = z === 1 || z === 7;
-  for (let j = -10; j <= 10; j++)
-    for (let i = -16; i <= 16; i++) {
-      if (!arch && Math.abs(i) + Math.abs(j) > 22) continue;
-      box(c, edge, i * 8 - 4, j * 8 - 4, 8, 8);
-      box(c, floor, i * 8 - 4, j * 8 - 4, 8, 7);
-      if ((i + j) % 2 === 0) box(c, '#10193419', i * 8 - 4, j * 8 - 4, 8, 7);
-      if (Math.abs(i) === 15 || Math.abs(j) === 9) box(c, trim, i * 8 - 4, j * 8 - 4, 7, 7);
-    }
-  if (z === 6) { c.restore(); foundryFloor(c,x,y); return; }
-  if (arch || ginger) {
-    box(c, edge, -24, -80, 48, 168);
-    box(c, trim, -22, -80, 44, 168);
-    box(c, main, -19, -80, 38, 168);
-    for (let j = -72; j < 86; j += 8) for (const dx of [-16, 16]) gem(c, dx, j, 2, trim, edge);
-  }
-  if (ginger) {
-    // Scalloped cookie with a piped icing swirl and holly.
-    oval(c, edge, 0, 0, 67, 49);
-    for (let j = 0; j < 24; j++) {
-      const a = (j * Math.PI) / 12;
-      oval(c, '#924027', Math.round(61 * Math.cos(a)), Math.round(44 * Math.sin(a)), 9, 7);
-    }
-    oval(c, '#b86134', 0, 0, 60, 44);
-    for (let j = 0; j < 270; j++) {
-      const a = j / 15,
-        r = 8 + j / 6;
-      oval(c, white, Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r * 0.72), 2, 2);
-    }
-    for (const side of [-1, 1]) {
-      oval(c, '#257358', side * 14, 25, 15, 6);
-      oval(c, '#388658', side * 25, 18, 8, 6);
-      box(c, '#83c482', side * 14 - 7, 24, 14);
-      oval(c, main, side * 6, 25, 6, 6);
-      box(c, white, side * 6 - 3, 22, 2, 2);
-    }
-    oval(c, '#d73142', 0, 31, 6, 6);
-  } else if (arch) {
-    // Royal runner with a five-point crown and twin flanking steps.
-    for (let j = 0; j < 4; j++) {
-      box(c, edge, -71 + j * 7, -48 + j * 6, 142 - j * 14, 96 - j * 12);
-      box(c, j % 2 ? trim : floor, -70 + j * 7, -47 + j * 6, 140 - j * 14, 94 - j * 12);
-    }
-    box(c, main, -44, -48, 88, 100);
-    for (const side of [-1, 1]) for (let j = -41; j <= 45; j += 12) gem(c, side * 39, j, 3, trim, edge);
-    for (let i = -30; i <= 30; i++) {
-      const top = 6 - Math.round(17 * Math.pow(Math.cos((i * Math.PI) / 15), 2)) + (i === 0 ? -3 : 0);
-      box(c, trim, i, top, 1, 20 - top);
-      box(c, white, i, top, 1, 2);
-    }
-    box(c, trim, -31, 22, 63, 4);
-    for (let i = -2; i <= 2; i++) gem(c, i * 15, -12, 4, jewel, edge);
-    for (let i = -1; i <= 1; i++) gem(c, i * 19, 12, 5, jewel, edge);
-  } else if (z === 4) {
-    // Shadow well, suspended stone spokes and a square central dais.
-    for (let j = 0; j < 7; j++) oval(c, j % 2 ? edge : '#160f30', 0, 0, 72 - j * 7, 53 - j * 5);
-    for (const side of [-1, 1]) {
-      for (let j = 0; j < 5; j++) {
-        box(c, trim, side * (32 + j * 9) - 3, -6, 7, 12);
-        box(c, main, side * (32 + j * 9) - 3, -5, 7, 10);
-      }
-      for (let j = 0; j < 4; j++) box(c, main, -10, side * (28 + j * 7) - 2, 20, 5);
-    }
-    for (let j = -28; j <= 28; j++) {
-      const r = 35 - Math.abs(j);
-      box(c, trim, -r, j, r * 2 + 1);
-      box(c, main, 2 - r, j, 2 * r - 3);
-    }
-    gem(c, 0, 0, 17, jewel, edge);
-    gem(c, 0, 0, 10, trim, main);
-  } else {
-    // Fractured floe in the pass, faceted turquoise geode in the cave.
-    for (let j = -50; j <= 50; j++) {
-      const r = z === 2 ? Math.round(69 * Math.sqrt(1 - (j / 50) ** 2)) : 72 - Math.floor(Math.abs(j) * 0.8);
-      box(c, edge, -r, j, 2 * r + 1);
-      if (r > 5) box(c, trim, 4 - r, j, 2 * r - 7);
-      if (r > 12 && Math.abs(j) < 46) box(c, main, 9 - r, j, 2 * r - 17);
-    }
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      for (let j = 5; j < 40; j++) {
-        const u = Math.round(Math.cos(a) * j * 1.42),
-          v = Math.round(Math.sin(a) * j);
-        box(c, trim, u - 1, v - 1, 3, 3);
-        if (z === 2 && j >= 22 && j <= 32)
-          for (const sign of [-1, 1]) {
-            const fork = a + sign * 0.84;
-            box(
-              c,
-              white,
-              Math.round(Math.cos(a) * 31 + Math.cos(fork) * (j - 22) * 1.42),
-              Math.round(Math.sin(a) * 22 + Math.sin(fork) * (j - 22)),
-              2,
-              2,
-            );
-          }
-      }
-      if (z === 3) gem(c, Math.round(Math.cos(a) * 38), Math.round(Math.sin(a) * 28), 10, jewel, edge);
-    }
-    gem(c, 0, 0, 10, trim, edge);
-  }
-  for (const side of [-1, 1]) {
-    for (const j of [-54, 42]) {
-      c.save();
-      c.translate(side * 88, j);
-      oval(c, '#14163850', 0, 6, 16, 5);
-      if (ginger) {
-        box(c, edge, -6, -31, 12, 37);
-        box(c, white, -4, -30, 8, 34);
-        for (let k = 0; k < 8; k++)
-          for (let a = 0; a < 8; a++) box(c, main, a - 4, 1 - k * 4 - Math.floor(a / 3), 1, 2);
-        oval(c, edge, 0, -29, 11, 10);
-        oval(c, '#27815c', 0, -30, 10, 9);
-        oval(c, white, 0, -30, 5, 4);
-        for (const dx of [-5, 0, 5]) box(c, '#ff514d', dx - 1, -25, 3, 3);
-      } else if (arch) {
-        box(c, edge, -10, -38, 20, 43);
-        box(c, floor, -7, -34, 14, 34);
-        for (const dx of [-6, 4]) box(c, jewel, dx, -34, 2, 34);
-        for (const k of [-35, -4]) {
-          box(c, edge, -12, k, 24, 8);
-          box(c, trim, -11, k + 1, 22, 3);
-        }
-        gem(c, 0, -39, 8, trim, main);
-        box(c, main, -5, -28, 10, 19);
-        gem(c, 0, -19, 3, trim, edge);
-      } else {
-        for (const dx of [-9, 8, 0]) {
-          const h = dx ? 20 : z === 2 ? 32 : 42;
-          for (let n = 0; n < h; n++) {
-            const r = Math.min(dx ? 5 : 8, Math.floor((h - n) * 0.48)),
-              u = dx + Math.round((dx * n) / 28);
-            box(c, edge, u - r, 4 - n, 2 * r + 1);
-            box(c, trim, u - r, 4 - n, r + 1);
-            if (n > h * 0.5) box(c, jewel, u - r, 4 - n, 2);
-          }
-        }
-      }
-      c.restore();
-    }
-  }
-  if (arch) {
-    for (let i = -3; i <= 3; i++) {
-      const h = 12 - Math.abs(i) * 2;
-      box(c, edge, i * 12 - 6, -74 - h, 12, h + 13);
-      box(c, trim, i * 12 - 5, -74 - h, 10, 3);
-      box(c, jewel, i * 12 - 4, -71 - h, 8, h + 4);
-    }
-  } else if (z === 4) {
-    for (let i = -4; i <= 4; i++) gem(c, i * 13, -65 + Math.abs(i) * 3, 5, trim, edge);
-  } else if (z === 2) {
-    for (let i = -6; i <= 6; i++) box(c, white, i * 11, -68 + (i % 3) * 3, 10, 3);
-  } else if (z === 3) {
-    for (let i = -5; i <= 5; i++) gem(c, i * 12, -69, 3 + Math.abs(i % 4), jewel, trim);
-  } else {
-    for (let i = -7; i <= 7; i++) oval(c, i % 2 ? white : main, i * 9, -65 - Math.floor((i * i) / 4), 4, 4);
-  }
-  c.restore();
+export function paintArena(c:C,z:number,x:number,y:number,kind:Uint8Array,cols:number) {
+  stageFloor(c,z,x,y,kind,cols,palettes[z-1]);
 }
 
 const halos = new Map<string, HTMLCanvasElement>();
@@ -316,31 +155,9 @@ export function livingGround(c: C, st: Scene, cx: number, cy: number, w: number,
   }
   const bx = st.bossRoom.cx * 16 + 8 - cx,
     by = st.bossRoom.cy * 16 + 8 - cy;
-  if (by > -90 && by < h + 100) {
-    if(z===7) {
-      candyArt(c,2,bx,by-28,106);
-      for(const side of [-1,1]) {
-        candyArt(c,1,bx+side*89,by-15,56);
-        candyArt(c,7,bx+side*93,by+60,42);
-      }
-    } else if (z===6) {
-      forgeArt(c,6,bx,by-29,98);
-      for(const side of [-1,1]){
-        forgeArt(c,7,bx+side*95,by-20,52);
-        forgeArt(c,3,bx+side*90,by+60,37);
-        glow(c,bx+side*85,by+44,35,'#ff63130a');
-      }
-    } else for (const dx of [-88, 88]) for (const dy of [-54, 42]) light(c, z, bx + dx, by + dy, t);
-    for (let j = 0; j < 8; j++) {
-      const a = (j * Math.PI) / 4 + t * 0.28;
-      shine(
-        c,
-        bx + Math.round(Math.cos(a) * 62),
-        by + Math.round(Math.sin(a) * 45),
-        t + j,
-        st.bossDead ? '#8bffbe' : palettes[z - 1][2],
-      );
-    }
+  if (by > -90 && by < h + 180) {
+    stageSet(c,z,bx,by,t);
+    if(st.bossDead) shine(c,bx,by,t,'#8bffbe');
   }
   if (z === 5) return;
   const prev = life.steps[life.steps.length - 1];

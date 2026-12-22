@@ -222,6 +222,9 @@ export const QUESTS: QuestDef[] = [
   { chain: "wilds", id: "qw_candy", npc: "elder", title: "A Sticky Shortcut", target: 1, state: beat(21), needStar: 18,
     teach: "In Candy Cottage, amber syrup slows you. Seek the mint dots and collect heart candies when hurt. Save a few for the Peppermint Witch.",
     goal: "Beat the Normal Zone 7 guardian", reward: { cores: 2 }, go: "wilds" },
+  { chain: "wilds", id: "qw_meteor", npc: "elder", title: "Falling Stars", target: 1, state: beat(24), needStar: 21,
+    teach: "Nebula Owl aims at tall stacks. Clear underneath the arrow blocks to land them at the bottom, or hit them directly with NOVA.",
+    goal: "Beat the Normal Zone 8 guardian", reward: { cores: 2 }, go: "wilds" },
   // Post-story quests use permanent state, so existing heroes get credit and repeats cannot inflate progress.
   { chain: 'postgame', id: 'qe_final_guardian', npc: 'elder', title: 'The Last Guardian', target: 1, state: beat(15), needStar: 12,
     teach: 'Defeat Demon Lord Krampus in Normal to restore the Star of Warmth and unlock Hard Mode after the epilogue.',

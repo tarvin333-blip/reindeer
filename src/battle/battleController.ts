@@ -118,7 +118,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! At LV.3, ask the Smith about matching gear sets. Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Sparkling foes alternate two board moves. Tap courtyard stars for fox rescues, puzzles, clues or optional Guardian Trials. Beat Krampus to reveal Winter Market goods (Shop LV.6–10) and open Zones 6-10. Cross lava at narrow bends. Amber syrup slows you in Zone 7. Heart candies heal you. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! At LV.3, ask the Smith about matching gear sets. Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Sparkling foes alternate two board moves. Tap courtyard stars for fox rescues, puzzles, clues or optional Guardian Trials. Beat Krampus to reveal Winter Market goods (Shop LV.6–10) and open Zones 6-10. Cross lava at narrow bends. Amber syrup slows you in Zone 7. Heart candies heal you. Drop Meteors to the bottom in Zone 8. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
   }
 ];
 
@@ -129,6 +129,11 @@ interface ContextHintDef {
 }
 
 const CONTEXT_HINTS: Record<string, ContextHintDef> = {
+  obstacle_meteor: {
+    pointer: 'Clear below the arrow!',
+    title: 'Meteor',
+    body: 'Clear the stack underneath to land a Meteor on the bottom row. Side blasts cannot break it. A direct NOVA hit can.'
+  },
   obstacle_bomb: {
     pointer: '⚠️ New board hazard!',
     title: '💣 WATCH OUT! Countdown Bomb',
@@ -271,7 +276,7 @@ export function openBattleTutorial(): void {
 
 function handleTutorialEvent(ev: TutorialEvent): void {
   // Contextual obstacle help (triggers once per obstacle type when actually encountered!)
-  if (ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse' || ev === 'hazard_row' || ev === 'hazard_seal') {
+  if (ev === 'obstacle_meteor' || ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse' || ev === 'hazard_row' || ev === 'hazard_seal') {
     if (!save.seenHints) save.seenHints = [];
     // never in a live duel: a popup would pause my board while the other player keeps going
     if (!battle.liveDuel && !save.seenHints.includes(ev) && tutorialStep < 0 && !activeContextHint && battle.active) {

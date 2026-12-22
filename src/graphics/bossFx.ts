@@ -12,7 +12,7 @@ const palettes: Record<string,string[]> = {
   krampus: ['#aa39db', '#ff4939', '#ffdd70'],
 };
 type Point = { x: number; y: number };
-export type BoardImpact = Point & { kind: 'seal' | 'rise' | 'curse' | 'ice' | 'armor' | 'bomb' };
+export type BoardImpact = Point & { kind: 'seal' | 'rise' | 'curse' | import('../battle/obstacleRules').Obstacle };
 type Brush = (x: number, y: number, size: number, color: string) => void;
 
 // One temporary, click-through pixel layer per cast. Both endpoints use viewport coordinates.

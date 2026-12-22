@@ -1,3 +1,4 @@
+import { obstacleStats } from './obstacleRules';
 import { wildFoe } from '../data/wildFoes';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
 /**
@@ -49,6 +50,10 @@ function currentMove(): HazOp | null {
 /** Text for the side panel: what the next HAZARD will do on the board. */
 export function nextHazardText(): string {
   const m = currentMove();
+  if(m?.op==='drop' && m.kind==='meteor'){
+    const count=openColumns().filter(c=>colHeight(c)>0).length;
+    return count ? hazOpText({...m,n:Math.min(count,m.n)}) : 'METEOR MISS';
+  }
   return m ? hazOpText(m) : '';
 }
 
@@ -89,7 +94,7 @@ function makePlan(move: HazOp): Plan {
 function dropTargets(p: Plan): number[] {
   const m = p.move;
   if (m.op !== 'drop') return [];
-  const open = openColumns();
+  const open = openColumns().filter(c=>m.kind!=='meteor'||colHeight(c)>0);
   let order: number[];
   if (m.aim === 'random') {
     order = p.cols.filter(c => open.includes(c));
@@ -129,8 +134,7 @@ function newObstacle(kind: HazObstacle, row: number): GridCell {
     id: phys.nextUid++,
     kind: 'enemy',
     enemyType: kind,
-    hp: kind === 'armor' ? 2 : 1,
-    timer: kind === 'bomb' ? 3 : undefined,
+    ...obstacleStats(kind),
     animY: -(row + 1.5) * phys.cellSize,
     animVy: 55,
     impactT: 0,
@@ -162,6 +166,7 @@ export function runSignatureHazard(): boolean {
       const row = getDropRow(c);
       if (dropInto(c, m.kind)) impacts.push({...cellCenter(row,c),kind:m.kind});
     }
+    if(m.kind==='meteor' && impacts.length) emitTutorialEvent('obstacle_meteor');
     if (m.kind === 'bomb') emitTutorialEvent('obstacle_bomb');
     else if (m.kind === 'armor') emitTutorialEvent('obstacle_armor');
   } else if (m.op === 'curse') {
@@ -261,7 +266,8 @@ function drawGhost(ctx: CanvasRenderingContext2D, r: number, c: number, kind: Ha
   const cs = phys.cellSize;
   ctx.save();
   ctx.globalAlpha = alpha;
-  drawEnemyObstacleTile(ctx, phys.gridX + c * cs, phys.gridY + r * cs, cs, kind, kind === 'armor' ? 2 : 1, kind === 'bomb' ? 3 : undefined);
+  const {hp,timer}=obstacleStats(kind);
+  drawEnemyObstacleTile(ctx, phys.gridX + c * cs, phys.gridY + r * cs, cs, kind,hp,timer);
   ctx.restore();
 }
 

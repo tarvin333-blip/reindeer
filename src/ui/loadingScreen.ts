@@ -73,6 +73,7 @@ const LOADING_TIPS: string[] = [
   'After Krampus, select Zones 6-10 at the Gate to enter Magma Hollow.',
   'Cross Zone 6 rivers at narrow bends. Tap the far bank and keep moving to avoid a burn.',
   'Amber syrup slows walking by 45%. Follow mint dots to find heart candies in Candy Cottage.',
+  'Nebula Owl aims at tall stacks. Clear underneath a Meteor to drop it to the bottom.',
   'Clear Hard Zone 1 for village LV.9 and Hell Zone 1 for LV.10. Upgrade the Forge to reach +12 and +15.',
   'Forge LV.10 + Tower Floor 20 unlocks three Epic blueprints and guaranteed +16 for any gear.',
   'Infinity 4 and 8 unlock guaranteed +17 and +18. Each Infinity floor gives Star Fragments.',

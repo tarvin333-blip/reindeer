@@ -3,7 +3,7 @@ import { getLoadedSprite, getUnitAssetPath } from './assetLoader';
 import { px, shadeHex } from './pixelPrimitives';
 import { getUnitSprite16 } from './unitSpriteCatalog';
 
-export type EnemyObstacleType = 'ice' | 'bomb' | 'armor' | 'curse';
+export type EnemyObstacleType = import('../battle/obstacleRules').Obstacle | 'curse';
 
 const obstacleCache: Record<string, HTMLCanvasElement> = {};
 
@@ -20,7 +20,18 @@ export function getObstacleSprite16(type: EnemyObstacleType, hp = 1): HTMLCanvas
   const c = off.getContext('2d')!;
   c.imageSmoothingEnabled = false;
 
-  if (type === 'ice') {
+  if(type==='meteor'){
+    // A falling star and a landing stripe at the base.
+    px(c,2,1,'#301c53',12,11);
+    px(c,1,3,'#301c53',14,7);
+    for(let i=0;i<5;i++){
+      px(c,3+i,5+i,'#ffb03b',10-2*i,1);
+      px(c,6,2,'#ffcf55',4,5);
+    }
+    px(c,7,3,'#fff8ae',2,5);
+    px(c,2,13,'#301c53',12,3);
+    px(c,3,14,'#72f8ff',10,1);
+  } else if (type === 'ice') {
     // Jagged crystalline frost chunk (NOT a flat square!)
     px(c, 6, 1, '#e6f2fa', 4, 2);
     px(c, 4, 3, '#c2dff2', 8, 3);

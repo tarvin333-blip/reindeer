@@ -399,7 +399,7 @@ for (const r of REALMS) {
   const ward: BossIntent = zone%2 ? {type:'shield',label:material+' Ward',value:Math.round(hp*.08)}
     : {type:'heal',label:material+' Renewal',value:Math.round(hp*.05)};
   const strike: BossIntent = {type:'attack',label:material+' Strike',value:atk};
-  const trap: BossIntent = {type:'hazard',label:material+' Seal',value:3};
+  const trap: BossIntent = {type:'hazard',label:zone===8?'Astral Shift':material+' Seal',value:3};
   const special: BossIntent = {type:'heavy',label:skill+'!',value:Math.round(atk*1.4)};
   STAGES.push({id:zone*3, zone, isBoss:true, boss, type, artId, hp, atk, coins, xp, gems:6, atbSpeed, iceDrops:3,
     lines:['You have gone far enough!', 'My ward is breaking!', 'The path is yours.'],

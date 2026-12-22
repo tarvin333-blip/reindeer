@@ -7,7 +7,7 @@ import { REALMS } from './realms';
  * - `regular`: the obstacle kind this enemy drops on its ordinary turns (70%; the rest follows the zone mix).
  * - `moves`: what its HAZARD intent does, cycling through the list each time the intent comes up.
  */
-export type HazObstacle = 'ice' | 'bomb' | 'armor';
+export type HazObstacle = import('../battle/obstacleRules').Obstacle;
 
 export type HazOp =
   | { op: 'drop'; kind: HazObstacle; n: number; aim: 'tall' | 'short' | 'random' | 'center' }
@@ -17,7 +17,7 @@ export type HazOp =
   | { op: 'squeeze'; where: 'edge' | 'edges' | 'random'; turns: number };
 
 export interface MonsterHazard {
-  regular: HazObstacle;
+  regular: Exclude<HazObstacle,'meteor'>;
   moves: HazOp[];
 }
 
@@ -70,5 +70,6 @@ for (const {zone,type,theme,encore} of REALMS) {
     {op:'rowBottom',kind:'armor'}, {op:'rowTop',kind:'bomb',gaps:3}
   ];
   const moves = [lead[(theme+n)%5], follow[Math.floor(n/5)], lead[(theme+n+2)%5]];
+  if(zone===8) moves[0]={op:'drop',kind:'meteor',n:2,aim:'tall'};
   MONSTER_HAZARDS[type] = {regular,moves:encore ? moves.reverse() : moves};
 }
