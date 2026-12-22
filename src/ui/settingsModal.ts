@@ -70,7 +70,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
       'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. Scenery overlaps the outer columns and turns see-through while you aim there.',
-      'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > ATTACK / SWAP > EDIT lets you drag each button and adjust size and opacity.',
+      'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > TOUCH BUTTONS > EDIT lets you drag each button and adjust size and opacity.',
       'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
       'More blocks on the board = Crash Orbs come more often (early zones a lot, later zones less).',
@@ -154,7 +154,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🌲 The Wilds',
     lines: [
       'Gold-star sites: choose a regular reward or preview GUARDIAN TRIAL. BACK costs nothing. Win the fight for Elite loot and one Star Fragment. The site closes after a win.',
-      'Tap to walk. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
+      'Drag the joystick or tap the ground to walk. Settings > TOUCH BUTTONS > EDIT moves and resizes the joystick and ATTACK. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
       'Sparkling foes appear on fresh maps in Zones 1 to 5. Thorn Pine ices the middle then curses a block. Drift Yeti seals one edge then targets high stacks. Hex Penguin curses two blocks then drops armor into gaps.',
       'Rift Owl seals an inner column then ices low stacks. Fork Imp bombs the middle then drops armor on tall stacks. Watch NEXT for their alternating moves.',
       'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss, Hard and Hell enemies always require battle.',
@@ -220,7 +220,7 @@ function settingsHtml(): string {
     ${row('🔊 All sound', `<button class="px-btn ${save.muted ? '' : 'btn-sage'}" onclick="settingsAct('mute')">${save.muted ? 'OFF' : 'ON'}</button>`)}
     ${mixerRow('bgm')}
     ${mixerRow('sfx')}
-    ${row('ATTACK / SWAP', `<button class="px-btn btn-gold" onclick="settingsAct('controls')">EDIT</button>`)}
+    ${row('TOUCH BUTTONS', `<button class="px-btn btn-gold" onclick="settingsAct('controls')">EDIT</button>`)}
     ${row('🔞 18+ mode', `<button class="px-btn ${adult ? 'btn-berry' : ''}" onclick="settingsAct('adult')">${adult ? 'ON' : 'OFF'}</button>`)}
     ${row('☁️ Cloud save', `<button class="px-btn btn-frost" onclick="settingsAct('cloud')">OPEN</button>`)}
     ${onScreen('titleScreen') ? row('🎬 Intro', `<button class="px-btn" onclick="settingsAct('intro')">REPLAY</button>`) : ''}

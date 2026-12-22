@@ -2,11 +2,14 @@ import { drawPixelIcon } from '../graphics/pixelPrimitives';
 
 // Settings are per device. Positions span the space left after subtracting the
 // button diameter, so a corner stays a corner when the board changes size.
-type Action = 'attack' | 'swap';
+type Action = 'attack' | 'swap' | 'joy';
 type Layout = { size: number; op: number; x: number; y: number; on: boolean };
-const keys = { attack: 'xmas_attack_btn_v1', swap: 'xmas_swap_btn_v1' };
+const keys = { attack: 'xmas_attack_btn_v1', swap: 'xmas_swap_btn_v1', joy: 'xmas_joy_btn_v1' };
+const ids = { attack: 'exAttack', swap: 'swapFab', joy: 'exJoy' };
+const sizes = (action: Action): [number, number] => action === 'joy' ? [80, 160] : [48, 96];
 const defaults = (action: Action): Layout => action === 'attack'
   ? { size: 72, op: 90, x: 1, y: 1, on: true }
+  : action === 'joy' ? { size: 112, op: 70, x: 0, y: 1, on: true }
   : { size: 60, op: 70, x: 0, y: 1, on: true };
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
@@ -15,11 +18,11 @@ function read(action: Action): Layout {
   try {
     const saved = JSON.parse(localStorage.getItem(keys[action]) || '{}');
     const size = ({ S: 48, M: 60, L: 76 } as Record<string, number>)[saved.size] ?? saved.size;
-    if (Number.isFinite(size)) p.size = clamp(size, 48, 96);
+    if (Number.isFinite(size)) p.size = clamp(size, ...sizes(action));
     if (Number.isFinite(saved.op)) p.op = clamp(saved.op, 20, 100);
     if (Number.isFinite(saved.x)) p.x = clamp(saved.x, 0, 1);
     if (Number.isFinite(saved.y)) p.y = clamp(saved.y, 0, 1);
-    if (action === 'swap') p.on = saved.on !== false;
+    if (action !== 'attack') p.on = saved.on !== false;
   } catch { /* Storage unavailable or malformed. */ }
   return p;
 }
@@ -33,7 +36,7 @@ function place(el: HTMLElement, p: Layout) {
 }
 
 export function applyControl(action: Action, p = read(action)) {
-  const button = document.getElementById(action === 'swap' ? 'swapFab' : 'exAttack');
+  const button = document.getElementById(ids[action]);
   if (!button) return;
   place(button, p);
   button.style.display = p.on ? '' : 'none';
@@ -42,15 +45,16 @@ export function applyControl(action: Action, p = read(action)) {
 export function editControl(body: HTMLElement, action: Action) {
   const p = read(action);
   const attack = action === 'attack';
-  const button = document.getElementById(attack ? 'exAttack' : 'swapFab')!;
+  const button = document.getElementById(ids[action])!;
   body.innerHTML = `
     <div class="control-tabs">
       <button class="px-btn ${attack ? 'btn-berry' : ''}" data-action="attack">ATTACK</button>
-      <button class="px-btn ${!attack ? 'btn-gold' : ''}" data-action="swap">SWAP</button>
+      <button class="px-btn ${action === 'joy' ? 'btn-sage' : ''}" data-action="joy">JOYSTICK</button>
+      <button class="px-btn ${action === 'swap' ? 'btn-gold' : ''}" data-action="swap">SWAP</button>
     </div>
-    <div class="control-caption">${attack ? 'Wilds' : 'Puzzle board'} · Drag the button or tap a spot</div>
+    <div class="control-caption">${action === 'swap' ? 'Puzzle board' : 'Wilds'} · Drag the button or tap a spot</div>
     <div class="control-pad"></div>
-    <label class="control-slider">Size<input type="range" min="48" max="96" step="2" value="${p.size}"><output></output></label>
+    <label class="control-slider">Size<input type="range" min="${sizes(action)[0]}" max="${sizes(action)[1]}" step="2" value="${p.size}"><output></output></label>
     <label class="control-slider">Opacity<input type="range" min="20" max="100" step="5" value="${p.op}"><output></output></label>
     <div class="control-tabs">
       ${attack ? '' : '<button class="px-btn" data-toggle></button>'}
@@ -60,7 +64,7 @@ export function editControl(body: HTMLElement, action: Action) {
   body.scrollTop = 0;
   const pad = body.querySelector<HTMLElement>('.control-pad')!;
   const preview = document.createElement('div');
-  preview.className = 'swap-fab ready ' + (attack ? 'attack-fab' : '');
+  preview.className = 'swap-fab ready ' + (attack ? 'attack-fab' : action === 'joy' ? 'joy-fab' : '');
   preview.innerHTML = button.innerHTML;
   if (attack) drawPixelIcon(preview.querySelector('canvas'), 'sword');
   pad.append(preview);
@@ -71,7 +75,7 @@ export function editControl(body: HTMLElement, action: Action) {
     place(preview, p);
     px.value = p.size + 'px';
     percent.value = p.op + '%';
-    if (toggle) toggle.textContent = p.on ? 'SWAP ON' : 'SWAP OFF';
+    if (toggle) toggle.textContent = (action === 'joy' ? 'JOYSTICK ' : 'SWAP ') + (p.on ? 'ON' : 'OFF');
     if (!save) return;
     try { localStorage.setItem(keys[action], JSON.stringify(p)); } catch { /* session only */ }
     applyControl(action, p);

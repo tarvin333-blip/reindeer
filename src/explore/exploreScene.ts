@@ -4,6 +4,7 @@ import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BO
 import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
 import { applyControl } from '../ui/touchControls';
+import { initJoystick, joy, resetJoystick } from '../ui/joystick';
 import { ZONE_COUNT, REALMS } from '../data/realms';
 import { drawWildStrikeFx, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
@@ -54,7 +55,7 @@ const MH = 90;
 const WW = MW * T;
 const WH = MH * T;
 const VW = 240;
-const VH = 320;
+let VH = 320; // grows on tall phones so the map fills the screen (fitBox)
 const HERO_SPEED = 78;
 const FOG_R = 7;
 
@@ -739,7 +740,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
       showModal('🧭 WELCOME TO THE WILDS', [
         '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
         '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
-        '• <b>ATTACK</b> (Space) can swing freely. Only a highlighted target can be hit. Mages and archers can strike from farther away. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
+        '• Walk with the <b>joystick</b> or tap the ground. • <b>ATTACK</b> (Space) can swing freely. Only a highlighted target can be hit. Mages and archers can strike from farther away. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
         '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward, find a clue, solve a puzzle or guide a fox home at RESCUE. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
         '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
         '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
@@ -1279,6 +1280,9 @@ function fitBox(): void {
   if (vw <= 0 || vh <= 0 || (vw === fitW && vh === fitH)) return;
   fitW = vw;
   fitH = vh;
+  VH = Math.max(320, Math.min(560, Math.ceil(VW * vh / vw)));
+  const canvas = document.getElementById('exploreCanvas') as HTMLCanvasElement | null;
+  if (canvas && canvas.height !== VH * 2) canvas.height = VH * 2;
   const scale = Math.min(vw / VW, vh / VH);
   box.style.width = `${Math.floor(VW * scale)}px`;
   box.style.height = `${Math.floor(VH * scale)}px`;
@@ -1388,7 +1392,12 @@ export function initExploreInputs(): void {
   if (!canvas) return;
   window.addEventListener('resize', () => { fitW = 0; fitBox(); });
   applyControl('attack');
-  document.getElementById('exAttack')?.addEventListener('click', () => startMapAttack());
+  applyControl('joy');
+  initJoystick();
+  const attackButton = document.getElementById('exAttack');
+  // pointerdown, not click: a second finger never produces a click while the first holds the joystick
+  attackButton?.addEventListener('pointerdown', e => { e.preventDefault(); startMapAttack(); });
+  attackButton?.addEventListener('click', e => { if (e.detail === 0) startMapAttack(); });
   canvas.addEventListener('pointerdown', e => { pointerDown = true; lastTargetTile = -1; pointerToWalk(e, canvas); });
   canvas.addEventListener('pointermove', e => { if (pointerDown) pointerToWalk(e, canvas); });
   window.addEventListener('pointerup', () => { pointerDown = false; });
@@ -1406,6 +1415,7 @@ export function initExploreInputs(): void {
 }
 
 export function renderExploreScreen(): void {
+  resetJoystick();
   fitW = 0;
   fitBox();
   if (!ex) startExploration(false);
@@ -1505,12 +1515,16 @@ function tick(st: ExploreState, dt: number): void {
   const speed=HERO_SPEED*(st.candy?.syrup[tileIdx(st.hx>>4,st.hy>>4)] ? SYRUP_SPEED : 1);
   let dx = 0;
   let dy = 0;
-  if (!st.attack && st.keys.size) {
+  if (!st.attack && (st.keys.size || joy.x || joy.y)) {
+    dx = joy.x;
+    dy = joy.y;
+    st.path = [];
+    st.visit = undefined;
     if (st.keys.has('w') || st.keys.has('arrowup')) dy -= 1;
     if (st.keys.has('s') || st.keys.has('arrowdown')) dy += 1;
     if (st.keys.has('a') || st.keys.has('arrowleft')) dx -= 1;
     if (st.keys.has('d') || st.keys.has('arrowright')) dx += 1;
-    const l = Math.hypot(dx, dy) || 1;
+    const l = Math.max(1, Math.hypot(dx, dy));
     st.walking = dx !== 0 || dy !== 0;
     moveEntity(st, { get x() { return st.hx; }, set x(v) { st.hx = v; }, get y() { return st.hy; }, set y(v) { st.hy = v; } }, (dx / l) * speed * dt, (dy / l) * speed * dt);
     if (st.walking) st.aimDirection = wildStrikeDirection(dx, dy);

@@ -4,6 +4,7 @@ import { drawHero24 } from '../graphics/heroRenderer';
 import type { RaceId } from '../data/racesAndClasses';
 
 const LOADING_TIPS: string[] = [
+  'In the Wilds, drag the joystick to walk and press ATTACK with your other thumb.',
   'Fresh maps in Zones 1 to 5 have sparkling foes. They alternate two board moves. Watch NEXT before you stack.',
   'The Drift Yeti sprints from close range. The Rift Owl spots you from afar. Strike before they reach you!',
   'At RESCUE, tap gold-edged snow tiles to guide the fox to the key and cabin. Retracing your steps is free.',
