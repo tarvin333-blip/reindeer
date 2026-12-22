@@ -11,7 +11,7 @@ const img = sharedImage(CLASS_FX_PATH);
 /** Atlas rows. `arrow` holds a single still frame, the others nine. */
 export const ROW = { reap: 0, scythe: 1, skull: 2, chain: 3, trap: 4, rain: 5, star: 6, twist: 7, claw: 8, lotus: 9, flame: 10, eagle: 11, arrow: 12 };
 export type ClassFx = 'skill_reap' | 'skill_execute' | 'skill_chain' | 'skill_snare' | 'skill_pierce' | 'skill_volley' | 'skill_barrage'
-  | 'reap_hit' | 'arrow_hit' | 'skill_freeze' | 'boss_hit' | 'archer_skill' | 'scythe_skill';
+  | 'reap_hit' | 'arrow_hit' | 'skill_freeze' | 'boss_hit' | 'scythe_skill';
 export const CLASS_MS: Record<string, number> = {
   skill_reap: 1050, skill_execute: 1500, skill_chain: 1200, skill_snare: 1200, skill_pierce: 950, skill_volley: 1250, skill_barrage: 1400
 };
@@ -139,17 +139,6 @@ export function drawClassFx(type: string, p: number, s: FxStage | null): boolean
       cel(B, s, ROW.lotus, p < 0.5 ? Math.floor(p * 4) : play((p - 0.5) * 2, 2), bb.cx, ground + 5 * half, { foot: true, show: easeOut(clamp(p / 0.2)), k: 1.5, a: (1 - p) / 0.25 });
       cel(F, s, ROW.lotus, p < 0.5 ? Math.floor(p * 4) : play((p - 0.5) * 2, 2), bb.cx, ground + 8 * half, { foot: true, show: easeOut(clamp((p - 0.08) / 0.2)) * 0.62, a: (1 - p) / 0.25 });
       return true;
-    case 'archer_skill': { // a golden eagle rises, dives, and the storm of arrows follows
-      const dive = clamp((p - 0.3) / 0.14), rise = easeOut(clamp(p / 0.22)), wing = Math.floor(p * 26) % 9;
-      if (dive < 1) {
-        const x0 = hb.cx, y0 = hb.cy - half * 14 * rise, e = easeIn(dive);
-        cel(dive ? F : B, s, ROW.eagle, wing, x0 + (bb.cx - x0) * e, y0 + (bb.cy - y0) * e, { k: 1.5 + 0.5 * rise, a: smooth(clamp(p / 0.1)) });
-      }
-      cel(B, s, ROW.twist, Math.floor(p * 40) % 9, bb.cx, ground + 4 * half, { foot: true, k: 1.75, a: Math.min((p - 0.42) / 0.06, (0.94 - p) / 0.12) });
-      for (let i = 0; i < 4; i++) volley(s, (p - 0.42 - i * 0.07) / 0.36, [-0.6, 0.5, -0.1, 0.8][i]);
-      cel(F, s, ROW.star, play((p - 0.44) / 0.24), bb.cx, bb.cy, { k: 2, a: p >= 0.44 && p < 0.68 ? 1 : 0 });
-      return true;
-    }
     case 'scythe_skill': { // Winter Harvest: skull mark, two crossing crescents, the scythe, then violet fire
       const f = Math.min(8, Math.floor(p * 12));
       cel(F, s, ROW.skull, f, bb.cx, bb.top + half * (16 - 14 * easeOut(clamp(p / 0.16))), { k: 1.5, a: Math.min(smooth(clamp(p / 0.12)) * 0.85, (0.58 - p) / 0.08) });

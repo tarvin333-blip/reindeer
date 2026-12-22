@@ -67,6 +67,7 @@ import { drawClassFx, type ClassFx, type FxStage } from './classFx';
 import { heroCastState } from './heroSprites';
 import { drawStrikerUlt } from './strikerUlt';
 import { drawFrostUlt } from './frostUlt';
+import { drawArcherUlt } from './archerUlt';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
 // Hand-made 4-frame ice spike (user art, 32x32 frames): sprout, rise, full burst, shatter.
@@ -1000,7 +1001,7 @@ function tickVfx(now: number): void {
         motes(cx, tx, GROUND_Y - 4, (clampedP - 0.6) / 0.4, PAL.ice, 12, 22, 155);
         break;
       case 'archer_skill':
-        if (drawClassFx('archer_skill', clampedP, fxStage())) break;
+        if (drawArcherUlt(clampedP, fxStage())) break;
         for (let k = 0; k < 7; k++) { // arrows rain diagonally from the sky, each lands with a small burst
           const t0 = k * 0.07;
           const lx = tx - 18 + ((k * 13) % 36);

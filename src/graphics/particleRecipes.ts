@@ -3,6 +3,7 @@ import { CLOCK } from './frostUlt';
 // (charge), then the hit BURSTS shards on the target that fall, bounce and cool down.
 // Buffs gather on the hero's own body. Timings are fractions of the effect's duration so the
 // particles line up with the drawn frames (impact = the frame where the hit lands).
+import { RAIN } from './archerUlt';
 import { RUSH } from './strikerUlt';
 import { PAL } from './pixelArtFx';
 import { CLASS_HIT } from './classFx';
@@ -281,8 +282,16 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       break;
     }
     case 'archer_skill':
-      gather(C().x, C().y, { count: 30, radius: 38, ms: dur * 0.25, pal: PAL.gold });
-      at(dur * 0.44, () => { const a = T(); burst(a.x, a.y, { count: 44, speed: 200, pal: PAL.gold, ground: a.ground, life: 1.1 }); });
+      // synced to RAIN (archerUlt.ts): light gathers on the bow, the eagle kicks off, sparks where arrows land, the giant arrow bursts
+      gather(C().x, C().y - 8, { count: 32, radius: 40, ms: dur * RAIN.fly, pal: PAL.gold });
+      at(dur * RAIN.fly, () => { const a = C(); burst(a.x, a.y - 8, { count: 22, speed: 150, pal: PAL.gold, angle: Math.PI / 2, spread: 1.6, gravity: 200, life: 0.6 }); });
+      for (let i = 0; i < 6; i++) at(dur * (RAIN.rain[0] + 0.055 + i * (RAIN.rain[1] - RAIN.rain[0]) / 5), () => { const a = T();
+        burst(a.x + ((i * 5) % 7 - 3) / 3 * a.w * 0.6, a.ground - 2, { count: 9, speed: 110, pal: i % 2 ? PAL.green : PAL.gold, angle: -Math.PI / 2, spread: 1.8, gravity: 300, ground: a.ground, life: 0.6 }); });
+      at(dur * RAIN.hit, () => { const a = T();
+        burst(a.x, a.y, { count: 46, speed: 230, pal: PAL.gold, ground: a.ground, life: 1.1, big: 0.5 });
+        burst(a.x, a.y, { count: 22, speed: 130, pal: PAL.green, gravity: 90, drag: 2.6, ground: a.ground, life: 1.4, big: 0.6 });
+        for (const d of [0, Math.PI]) burst(a.x, a.ground - 2, { count: 12, speed: 170, pal: PAL.gold, angle: d, spread: 0.4, gravity: 120, ground: a.ground, life: 0.6 });
+      });
       break;
     case 'cleric_skill': { // Warm Milk, synced to the user's frames: gold sparkles as the mug pops in above the head,
       // droplets as it starts to pour, a big creamy splash + side splashes on the crown (the heal), steam + pink motes

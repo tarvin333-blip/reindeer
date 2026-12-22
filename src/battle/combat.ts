@@ -17,6 +17,7 @@ import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS,
 import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
+import { ARCHER_ULT_MS, RAIN } from '../graphics/archerUlt';
 import { CLOCK, FROST_STOP_MS, FROST_ULT_MS } from '../graphics/frostUlt';
 import { holdFreezeFx } from '../graphics/freezeFx';
 import { RUSH, STRIKER_ULT_MS } from '../graphics/strikerUlt';
@@ -657,7 +658,7 @@ export async function useClassSkill(): Promise<void> {
     sub: cls.th
   });
   battle.phase = 'PUZZLE';
-  if (c !== 'vanguard' && c !== 'striker') { // these two have their own choreography (groundPoundDive, rushDash)
+  if (c !== 'vanguard' && c !== 'striker' && c !== 'archer') { // these have their own choreography (groundPoundDive, rushDash, skyShot)
     heroCast();
     spawnCombatVfx('hero', 'staff_crystal', 740);
     triggerAppShake(true);
@@ -694,11 +695,19 @@ export async function useClassSkill(): Promise<void> {
     battle.turnDmg += rainDmg;
     battle.turnCritBonus += 100;
     phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
-    void archerArrowRain((12 + battle.playerAtk * 0.5) * (aLv >= 3 ? 1.5 : 1), aLv >= 2 ? 3 : 2, aLv >= 2 ? 3 : 2); // LV.2: 3 cols x 3
-    spawnCombatVfx('boss', 'archer_skill', 2200);
-    spawnFloat(`🏹 +${rainDmg}`, true, 'dmg-heavy');
-    setTimeout(() => spawnFloat('✦ NEXT STRIKE CRITS • ★ BOMB', false, 'dmg-crit'), 220);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#7ea890', '#537a64', `🏹 +${rainDmg}`, 800, 0);
+    const ctr = battle.skillCtr, live = (): boolean => battle.active && battle.skillCtr === ctr;
+    spawnCombatVfx('boss', 'archer_skill', ARCHER_ULT_MS);
+    skyShot();
+    // the same rain falls on the board: LV.2 = 3 columns x 3
+    window.setTimeout(() => {
+      if (live()) void archerArrowRain((12 + battle.playerAtk * 0.5) * (aLv >= 3 ? 1.5 : 1), aLv >= 2 ? 3 : 2, aLv >= 2 ? 3 : 2);
+    }, ARCHER_ULT_MS * RAIN.rain[0]);
+    window.setTimeout(() => {
+      if (!live()) return;
+      spawnFloat(`+${rainDmg}`, true, 'dmg-heavy');
+      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#7ea890', '#537a64', `🏹 +${rainDmg}`, 800, 0);
+      window.setTimeout(() => { if (live()) spawnFloat('✦ SURE CRIT', false, 'dmg-crit'); }, 750);
+    }, ARCHER_ULT_MS * RAIN.hit + 260);
     showToast(`🏹 Rain of Arrows! +${rainDmg} ATK • next strike is a guaranteed crit • free Star Bomb!`);
   } else if (c === 'striker') {
     battle.dashRush = true;
@@ -971,6 +980,30 @@ function groundPoundDive(): void {
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
+}
+
+/** Archer ULT: bow raised to the sky while the eagle forms, a kick when it leaves, and one enemy reaction per wave of arrows. */
+function skyShot(): void {
+  const pWrap = document.getElementById('bPlayerWrap'), bWrap = document.getElementById('bBossWrap');
+  if (!pWrap || !bWrap) return;
+  const T = (k: number): number => ARCHER_ULT_MS * k, hero = battle.skillCtr;
+  const at = (k: number, fn: () => void): void => { window.setTimeout(() => { if (battle.active && battle.skillCtr === hero) fn(); }, T(k)); };
+  const hit = (heavy: boolean): void => {
+    bWrap.className = 'fighter-slot';
+    void bWrap.offsetWidth;
+    bWrap.className = `fighter-slot ${heavy ? 'recoil-heavy' : 'recoil-light'}`;
+    triggerAppShake(heavy);
+  };
+  heroForceFrame(2);
+  window.setTimeout(() => heroForceFrame(5), 110);
+  pWrap.style.animation = 'none';
+  at(RAIN.fly, () => { pWrap.style.transform = 'translateY(4px)'; triggerAppShake(false); SFX.classAttack('archer', 3); });
+  window.setTimeout(() => { pWrap.style.transform = ''; }, T(RAIN.fly) + 130);
+  window.setTimeout(() => { heroForceFrame(null); pWrap.style.animation = ''; }, T(RAIN.gate + 0.08));
+  const [a, b] = RAIN.rain;
+  for (const k of [a + 0.06, (a + b) / 2, b]) at(k, () => { hit(false); SFX.classAttack('archer', 1); });
+  at(RAIN.hit, () => { hit(true); SFX.boom(); });
+  window.setTimeout(() => { if (bWrap.classList.contains('recoil-heavy')) bWrap.className = 'fighter-slot'; }, T(RAIN.hit) + 820);
 }
 
 /** Striker ULT: raise the blade while the spirit stag gathers, dash in behind it, cut three times, slide home. */
