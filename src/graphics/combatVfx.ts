@@ -44,7 +44,8 @@ export type CombatVfxType =
   | 'skill_arrow'
   | 'archer_skill'
   | 'skill_scythe'
-  | 'scythe_skill';
+  | 'scythe_skill'
+  | ClassFx;
 
 interface ActiveVfx {
   skillLevel: number;
@@ -62,6 +63,7 @@ let BOSS_X = 182;
 let CENTER_Y = 74;
 let GROUND_Y = 104;
 
+import { drawClassFx, type ClassFx, type FxStage } from './classFx';
 import { heroCastState } from './heroSprites';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
@@ -265,6 +267,17 @@ function hdLayer(id: string): CanvasRenderingContext2D | null {
   return cx;
 }
 let hdDirty = false;
+/** Both screen-resolution layers plus the two bodies measured on them (class effects, PATCH 183). */
+function fxStage(): FxStage | null {
+  const hero = document.getElementById('bPlayerCanvas');
+  const front = hdLayer('stageFrontFxCanvas'), back = hdLayer('stageBackFxCanvas');
+  if (!hero || !front || !back) return null;
+  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
+  if (!hb || !bb) return null;
+  const px = (rectOf(hero).width / 32) * (front.canvas.width / rectOf(front.canvas).width);
+  hdDirty = true;
+  return { front, back, hb, bb, half: Math.max(1, Math.round(px / 2)), ground: Math.round(Math.max(hb.bottom, bb.bottom)) };
+}
 function clearHdLayers(): void {
   if (!hdDirty) return;
   hdDirty = false;
@@ -767,6 +780,10 @@ export function spawnCombatVfx(
   durationMs = 520,
   skillLevel = 1
 ): void {
+  if (target === 'boss') { // the Reaper and the Archer strike with their own art
+    if (type === 'slash' && save.classId === 'scythe') type = 'reap_hit';
+    if (type === 'pierce' && save.classId === 'archer') type = 'arrow_hit';
+  }
   particlesFor(target, type, Math.max(240, durationMs));
   if (spawnSpriteFx(target, type)) return;
   activeEffects.push({
@@ -851,11 +868,16 @@ function tickVfx(now: number): void {
       case 'ice_bolt': // Ice Mage normal attack: user's ice ball — charge at the staff, fly, shatter on the body
         iceBolt(cx, clampedP);
         break;
+      case 'skill_reap': case 'skill_execute': case 'skill_chain': case 'skill_snare': case 'skill_pierce':
+      case 'skill_volley': case 'skill_barrage': case 'reap_hit': case 'arrow_hit':
+        if (!drawClassFx(fx.type, clampedP, fxStage())) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 183 }, clampedP);
+        break;
       case 'slash': // one clean crescent cut down-right across the target
         crescent(cx, { x: tx - 2, y: ty + 8, r: 30, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.gold, sparks: 7, seed: 2 }, clampedP);
         rayBurst(cx, { x: tx + 2, y: ty, rays: 6, len: 16, width: 3, pal: PAL.gold, delay: 0.28, seed: 4 }, clampedP);
         break;
       case 'boss_hit': // three claw rakes, staggered
+        if (fx.target === 'hero' && drawClassFx('boss_hit', clampedP, fxStage())) break;
         for (let k = 0; k < 3; k++) {
           crescent(cx, { x: tx + 10 + k * 7, y: ty - 6 + k * 3, r: 22, a0: -2.5, a1: 0.2, tilt: 0.95, squash: 0.42, width: 8, pal: PAL.blood, sparks: 3, seed: 7 + k }, (clampedP - k * 0.07) / 0.86);
         }
@@ -953,6 +975,7 @@ function tickVfx(now: number): void {
         if (!wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.holy, 25, 7);
         break;
       case 'skill_freeze':
+        if (drawClassFx('skill_freeze', clampedP, fxStage())) break;
         rayImplode(cx, { x: tx, y: ty, rays: 8, len: 30, width: 4, pal: PAL.ice, seed: 121 }, clampedP / 0.55);
         rayBurst(cx, { x: tx, y: ty, rays: 6, len: 20, width: 5, pal: PAL.ice, delay: 0.5, tilt: 0.4, seed: 122 }, clampedP);
         motes(cx, tx, ty + 10, clampedP, PAL.ice, 8, 14, 123);
@@ -965,6 +988,7 @@ function tickVfx(now: number): void {
         crescent(cx, { x: tx + 4, y: ty + 10, r: 34, a0: -0.3, a1: -2.9, tilt: 0.2, squash: 0.55, width: 15, pal: PAL.reaper, sparks: 8, seed: 141 }, clampedP / 0.8);
         break;
       case 'scythe_skill':
+        if (drawClassFx('scythe_skill', clampedP, fxStage())) break;
         crescent(cx, { x: tx + 4, y: ty + 10, r: 36, a0: -0.3, a1: -2.9, tilt: 0.2, squash: 0.55, width: 17, pal: PAL.reaper, sparks: 10, seed: 151 }, clampedP / 0.4);
         crescent(cx, { x: tx - 4, y: ty + 6, r: 36, a0: -2.8, a1: -0.2, tilt: -0.4, squash: 0.5, width: 17, pal: PAL.reaper, sparks: 10, seed: 152 }, (clampedP - 0.22) / 0.4);
         rayImplode(cx, { x: tx, y: ty, rays: 10, len: 40, width: 4, pal: PAL.ice, seed: 153 }, (clampedP - 0.5) / 0.22);
@@ -972,6 +996,7 @@ function tickVfx(now: number): void {
         motes(cx, tx, GROUND_Y - 4, (clampedP - 0.6) / 0.4, PAL.ice, 12, 22, 155);
         break;
       case 'archer_skill':
+        if (drawClassFx('archer_skill', clampedP, fxStage())) break;
         for (let k = 0; k < 7; k++) { // arrows rain diagonally from the sky, each lands with a small burst
           const t0 = k * 0.07;
           const lx = tx - 18 + ((k * 13) % 36);

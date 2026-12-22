@@ -1,6 +1,7 @@
 // Map strikes use the same 16px world grid as Wilds. Only one target is affected.
 import type { ClassId } from '../data/racesAndClasses';
 import { sharedImage } from '../graphics/assetLoader';
+import { classFxImage as art, ROW } from '../graphics/classFx';
 
 const RANGE: Record<ClassId, number> = {
   striker: 32, vanguard: 32, scythe: 40, cleric: 72, frost: 80, archer: 88
@@ -13,6 +14,7 @@ export function wildStrikeTiming(cls: ClassId) {
 }
 const ice = sharedImage(import.meta.env.BASE_URL + 'assets/vfx/ice_bolt.png');
 const star = sharedImage(import.meta.env.BASE_URL + 'assets/vfx/star_bolt.png');
+const flurry = sharedImage(import.meta.env.BASE_URL + 'assets/vfx/flurry_slash.png');
 const shield = sharedImage(import.meta.env.BASE_URL + 'assets/vfx/shield_slam.png');
 const PALETTE: Record<ClassId, [string,string,string]> = {
   frost:['#227cc6','#63dbff','#eaffff'],
@@ -44,14 +46,14 @@ export function wildStrikeDirection(dx: number, dy: number): number {
   return (Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8;
 }
 function sheet(c: CanvasRenderingContext2D, img: HTMLImageElement, frame: number, sw: number, sh: number,
-               x: number, y: number, w: number, dir: number): boolean {
+               x: number, y: number, w: number, dir: number, row = 0): boolean {
   if (!img.complete || !img.naturalWidth) return false;
   const h = Math.round(w * sh / sw);
   const { x: u, y: v } = DIR8[dir];
   // The source FX face east. Use a fixed basis for the whole cast, with no spinning or hero transforms.
   c.save();
   c.transform(u, v, -v, u, Math.round(x), Math.round(y));
-  c.drawImage(img, frame * sw, 0, sw, sh, -Math.round(w / 2), -Math.round(h / 2), w, h);
+  c.drawImage(img, frame * sw, row * sh, sw, sh, -Math.round(w / 2), -Math.round(h / 2), w, h);
   c.restore();
   return true;
 }
@@ -87,7 +89,8 @@ export function drawWildStrikeFx(c:CanvasRenderingContext2D,cls:ClassId,elapsed:
         const tail=Math.max(0,f-i*.075),tx=sx+(enemy.x-sx)*tail,ty=sy+(enemy.y-sy)*tail;
         pixel(c,tx,ty,Math.max(2,r+2-i),i>2?dark:mid);
       }
-      if(cls==='archer'){
+      if(cls==='archer'&&sheet(c,art,0,64,64,x-ux*8,y-uy*8,40,dir,ROW.arrow)){ /* emerald arrow with its wind trail */ }
+      else if(cls==='archer'){
         line(c,x-ux*17,y-uy*17,x,y,3,mid);line(c,x-ux*13,y-uy*13,x,y,1,light);
         line(c,x-ux*6-uy*4,y-uy*6+ux*4,x,y,3,dark);
         line(c,x-ux*6+uy*4,y-uy*6-ux*4,x,y,3,dark);pixel(c,x,y,4,light);
@@ -105,6 +108,11 @@ export function drawWildStrikeFx(c:CanvasRenderingContext2D,cls:ClassId,elapsed:
         const hx=sx+dx/d*jump,hy=sy+dy/d*jump;
         sheet(c,shield,p<.45?1:2,32,32,hx,hy,34,dir);
         for(let i=1;i<6;i++)line(c,hx-ux*i*4-uy*5,hy-uy*i*4+ux*5,hx-ux*i*4+uy*5,hy-uy*i*4-ux*5,2,i%2?mid:light);
+      }else if(cls==='scythe'&&art.naturalWidth){
+        for(const lag of [.24,0]){const g=Math.max(0,f-lag);
+          c.globalAlpha=lag?.35:Math.min(1,.4+p);
+          sheet(c,art,0,64,64,hero.x+dx*g,hero.y+dy*g,lag?36:44,dir,ROW.reap);}
+        c.globalAlpha=1;
       }else if(cls==='striker'){
         // The horizontal sword arc is drawn along the attack axis, tapering at both ends.
         const reach=19+Math.round(5*p);
@@ -136,15 +144,22 @@ export function drawWildStrikeFx(c:CanvasRenderingContext2D,cls:ClassId,elapsed:
     ring(c,enemy.x,enemy.y+9,r,3,dark,.55);
     ring(c,enemy.x,enemy.y+9,r-3,2,mid,.55);
     if(cls==='vanguard')sheet(c,shield,Math.min(5,3+Math.floor(p*3)),32,32,enemy.x,enemy.y,boss?52:42,dir);
+    const big=boss?80:60, f9=Math.min(8,Math.floor(p**1.2*9));
+    if(cls==='archer')sheet(c,art,f9,64,64,enemy.x,enemy.y,big,0,ROW.star);
+    if(cls==='scythe'){
+      sheet(c,art,f9,64,64,enemy.x+ux*p*10,enemy.y+uy*p*10,big,dir,ROW.reap);
+      if(p>.12)sheet(c,art,f9,64,64,enemy.x-ux*p*8,enemy.y-uy*p*8,big-16,(dir+4)%8,ROW.reap);
+    }
+    if(cls==='striker')sheet(c,flurry,p<.14?1:p<.6?2:3,64,64,enemy.x,enemy.y,big,0);
     if(cls==='frost')sheet(c,ice,3,32,32,enemy.x,enemy.y,boss?64:48,dir);
     if(cls==='cleric')sheet(c,star,Math.min(7,4+Math.floor(p*4)),64,54,enemy.x,enemy.y,boss?64:48,dir);
-    for(let i=0;i<10;i++){
+    for(let i=0;i<(cls==='archer'||cls==='scythe'?0:10);i++){
       const a=angle+i*Math.PI/5, r0=5+p*(boss?24:18)*(1+.38*Math.cos(a-angle));
       const x=enemy.x+Math.cos(a)*r0,y=enemy.y+Math.sin(a)*r0;
       line(c,x,y,x+Math.cos(a)*(8-4*p),y+Math.sin(a)*(8-4*p),i%2?3:4,i%2?mid:dark);
       pixel(c,x,y,2,light);
     }
-    if(p<.35){
+    if(p<.35&&cls!=='archer'&&cls!=='scythe'&&cls!=='striker'){
       line(c,enemy.x-ux*9,enemy.y-uy*9,enemy.x+ux*17,enemy.y+uy*17,4,mid);
       line(c,enemy.x-uy*9,enemy.y+ux*9,enemy.x+uy*9,enemy.y-ux*9,3,light);
       pixel(c,enemy.x,enemy.y,7,light);

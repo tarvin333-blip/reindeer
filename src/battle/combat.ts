@@ -1,3 +1,4 @@
+import { CLASS_HIT, CLASS_MS } from '../graphics/classFx';
 import { bodyRect } from '../graphics/bodyAnchor';
 import { setBurst } from '../graphics/setBurst';
 import { anchorOf, burst, gather } from '../graphics/pixelParticles';
@@ -339,7 +340,7 @@ export async function runPlayerAction(): Promise<void> {
   }
   if (volleyBonus && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
     const extra = applyAutoSkillDamage(baseTotal * 0.5);
-    spawnCombatVfx('boss', 'skill_arrow', 900);
+    spawnCombatVfx('boss', 'skill_volley', 900);
     spawnFloat('Quiver Master!', true, 'dmg-magic');
     window.setTimeout(() => spawnFloat(`-${extra}`, true, 'dmg-heavy'), 240);
     await sleep(520);
@@ -985,7 +986,7 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     spawnCombatVfx('hero', 'staff_crystal', 740);
   }
   const smiteVfx = d.vfx === 'skill_smite';
-  const hitDelay = slam ? Math.round(1100 * SHIELD_SLAM_HIT) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : 0;
+  const hitDelay = slam ? Math.round(1100 * SHIELD_SLAM_HIT) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
   spawnFloat(d.name, false, 'dmg-magic skill-name');
   const mom = passiveValue('momentum');
   if (mom > 0) {
@@ -998,7 +999,7 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'heavy':
     case 'chill': {
       const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 8 * lv);
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, smiteVfx ? SMITE_MS : 1100, lv);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, smiteVfx ? SMITE_MS : CLASS_MS[d.vfx] || 1100, lv);
       window.setTimeout(() => {
         SFX.boom();
         triggerAppShake(d.effect === 'heavy' || smiteVfx);
@@ -1054,33 +1055,34 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       break;
     }
     case 'barrage': { // 6 arrows, double on a chilled / frozen enemy
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1300);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, CLASS_MS.skill_barrage);
       for (let k = 0; k < 6; k++) {
         window.setTimeout(() => {
           if (!battle.active) return;
           const cold = battle.bossChillTimer > 0 || battle.bossFrozen;
           const dmg = applyAutoSkillDamage((battle.playerAtk * (val / 100) + 2 * lv) * (cold ? 2 : 1));
-          spawnCombatVfx('boss', 'pierce', 260);
           SFX.classAttack('archer', (k % 3) + 1);
           triggerAppShake(k === 5);
           spawnFloat(`-${dmg}`, true, cold ? 'dmg-crit' : 'dmg-heavy');
           notifyHudUpdate();
-        }, 160 + k * 120);
+        }, 320 + k * 120);
       }
       break;
     }
     case 'execute': { // one heavy blow, double below half HP
       const low = battle.bossHp < battle.bossMaxHp * 0.5;
       const dmg = applyAutoSkillDamage((battle.playerAtk * (val / 100) + 10 * lv) * (low ? 2 : 1));
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
-      SFX.boom();
-      triggerAppShake(true);
-      if (bWrap) {
-        bWrap.className = 'fighter-slot recoil-heavy';
-        window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
-      }
-      window.setTimeout(() => spawnFloat(`-${dmg}`, true, low ? 'dmg-crit' : 'dmg-heavy'), 260);
-      if (low) window.setTimeout(() => spawnFloat('EXECUTE!', true, 'dmg-crit'), 480);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, CLASS_MS.skill_execute);
+      window.setTimeout(() => {
+        SFX.boom();
+        triggerAppShake(true);
+        if (bWrap) {
+          bWrap.className = 'fighter-slot recoil-heavy';
+          window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
+        }
+      }, hitDelay);
+      window.setTimeout(() => spawnFloat(`-${dmg}`, true, low ? 'dmg-crit' : 'dmg-heavy'), hitDelay);
+      if (low) window.setTimeout(() => spawnFloat('EXECUTE!', true, 'dmg-crit'), hitDelay + 220);
       break;
     }
     case 'blizzard': { // 4 hail volleys, each its own hit, and the enemy is chilled

@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_smite' | 'skill_judgement' | 'skill_holylight' | 'skill_battlerest' | 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe';
+  vfx?: 'skill_smite' | 'skill_judgement' | 'skill_holylight' | 'skill_battlerest' | 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe' | 'skill_reap' | 'skill_execute' | 'skill_chain' | 'skill_pierce' | 'skill_barrage' | 'skill_snare' | 'skill_volley';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -70,26 +70,26 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
   ],
   scythe: [
     // Branch A — REAPER (cold, then the killing blow)
-    { id: 'sc_reap', kind: 'active', name: 'Reaping Arc', icon: '❄️', color: 'frost', need: 5, effect: 'heavy', base: 1.7, perLv: 0.55, vfx: 'skill_scythe', branch: 0, desc: 'Every 5 BLUE blocks: a crescent of ice for {v}% ATK damage.' },
+    { id: 'sc_reap', kind: 'active', name: 'Reaping Arc', icon: '❄️', color: 'frost', need: 5, effect: 'heavy', base: 1.7, perLv: 0.55, vfx: 'skill_reap', branch: 0, desc: 'Every 5 BLUE blocks: a crescent of ice for {v}% ATK damage.' },
     { id: 'sc_shatter', kind: 'passive', name: 'Shatter', icon: '💥', pkind: 'shatter', perLvStat: 8, branch: 0, req: 'sc_reap', reqLv: 2, desc: 'Your strikes deal {v}% more damage to chilled or frozen enemies.' },
     { id: 'sc_grave', kind: 'active', name: 'Grave Chill', icon: '❄️', color: 'gold', need: 9, effect: 'freeze', base: 2, perLv: 0.5, vfx: 'skill_freeze', branch: 0, req: 'sc_shatter', reqLv: 2, desc: 'Every 9 GOLD blocks: freeze the enemy for {v}s.' },
-    { id: 'sc_execute', kind: 'active', name: 'Execute', icon: '💀', color: 'emerald', need: 8, effect: 'execute', base: 1.8, perLv: 0.5, vfx: 'skill_scythe', branch: 0, req: 'sc_grave', reqLv: 3, capstone: true, desc: 'Every 8 GREEN blocks: a death sentence for {v}% ATK damage, DOUBLE when the enemy is below half HP.' },
+    { id: 'sc_execute', kind: 'active', name: 'Execute', icon: '💀', color: 'emerald', need: 8, effect: 'execute', base: 1.8, perLv: 0.5, vfx: 'skill_execute', branch: 0, req: 'sc_grave', reqLv: 3, capstone: true, desc: 'Every 8 GREEN blocks: a death sentence for {v}% ATK damage, DOUBLE when the enemy is below half HP.' },
     // Branch B — WINTER SOUL (drain and frostbite)
-    { id: 'sc_rime', kind: 'active', name: 'Rime Chain', icon: '❄️', color: 'crimson', need: 7, effect: 'chill', base: 1.0, perLv: 0.3, vfx: 'skill_ice', branch: 1, desc: 'Every 7 RED blocks: chains of rime for {v}% ATK damage that chill the enemy.' },
+    { id: 'sc_rime', kind: 'active', name: 'Rime Chain', icon: '❄️', color: 'crimson', need: 7, effect: 'chill', base: 1.0, perLv: 0.3, vfx: 'skill_chain', branch: 1, desc: 'Every 7 RED blocks: chains of rime for {v}% ATK damage that chill the enemy.' },
     { id: 'sc_garden', kind: 'passive', name: 'Rime Garden', icon: '❄️', pkind: 'drop', pcolor: 'frost', perLvStat: 10, branch: 1, req: 'sc_rime', reqLv: 2, desc: 'BLUE blocks drop {v}% more often.' },
     { id: 'sc_soul', kind: 'passive', name: 'Soul Harvest', icon: '✨', pkind: 'siphon', perLvStat: 2, branch: 1, req: 'sc_garden', reqLv: 2, desc: 'Each strike heals you for {v}% of the damage it deals.' },
     { id: 'sc_bite', kind: 'passive', name: 'Frostbite', icon: '🥶', pkind: 'frostbite', perLvStat: 6, branch: 1, req: 'sc_soul', reqLv: 3, capstone: true, desc: 'While the enemy is chilled or frozen, it takes {v}% of your ATK as frost damage every second.' }
   ],
   archer: [
     // Branch A — MARKSMAN (more arrows, harder)
-    { id: 'ar_pierce', kind: 'active', name: 'Piercing Shot', icon: '🏹', color: 'emerald', need: 5, effect: 'heavy', base: 1.6, perLv: 0.55, vfx: 'skill_arrow', branch: 0, desc: 'Every 5 GREEN blocks: an armor-piercing arrow for {v}% ATK damage.' },
+    { id: 'ar_pierce', kind: 'active', name: 'Piercing Shot', icon: '🏹', color: 'emerald', need: 5, effect: 'heavy', base: 1.6, perLv: 0.55, vfx: 'skill_pierce', branch: 0, desc: 'Every 5 GREEN blocks: an armor-piercing arrow for {v}% ATK damage.' },
     { id: 'ar_forest', kind: 'passive', name: 'Forest Hunter', icon: '🌿', pkind: 'drop', pcolor: 'emerald', perLvStat: 10, branch: 0, req: 'ar_pierce', reqLv: 2, desc: 'GREEN blocks drop {v}% more often.' },
     { id: 'ar_quiver', kind: 'passive', name: 'Quiver Master', icon: '🏹', pkind: 'volley', perLvStat: 10, branch: 0, req: 'ar_forest', reqLv: 2, desc: 'Your strike has a {v}% chance to loose a free second arrow (50% damage).' },
-    { id: 'ar_barrage', kind: 'active', name: 'Barrage', icon: '🎯', color: 'crimson', need: 8, effect: 'barrage', base: 0.45, perLv: 0.12, vfx: 'skill_arrow', branch: 0, req: 'ar_quiver', reqLv: 3, capstone: true, desc: 'Every 8 RED blocks: 6 arrows for {v}% ATK each; arrows that hit a chilled or frozen enemy deal double.' },
+    { id: 'ar_barrage', kind: 'active', name: 'Barrage', icon: '🎯', color: 'crimson', need: 8, effect: 'barrage', base: 0.45, perLv: 0.12, vfx: 'skill_barrage', branch: 0, req: 'ar_quiver', reqLv: 3, capstone: true, desc: 'Every 8 RED blocks: 6 arrows for {v}% ATK each; arrows that hit a chilled or frozen enemy deal double.' },
     // Branch B — TRAPPER (slow it down, make it weak)
-    { id: 'ar_snare', kind: 'active', name: 'Snare Trap', icon: '❄️', color: 'frost', need: 8, effect: 'chill', base: 0.9, perLv: 0.3, vfx: 'skill_freeze', branch: 1, desc: 'Every 8 BLUE blocks: a snare for {v}% ATK damage that chills the enemy.' },
+    { id: 'ar_snare', kind: 'active', name: 'Snare Trap', icon: '❄️', color: 'frost', need: 8, effect: 'chill', base: 0.9, perLv: 0.3, vfx: 'skill_snare', branch: 1, desc: 'Every 8 BLUE blocks: a snare for {v}% ATK damage that chills the enemy.' },
     { id: 'ar_trapper', kind: 'passive', name: 'Trap Orbs', icon: '💥', pkind: 'orb', perLvStat: 5, branch: 1, req: 'ar_snare', reqLv: 2, desc: 'Crash Orbs arrive {v}% more often.' },
-    { id: 'ar_volley', kind: 'active', name: 'Volley', icon: '🏹', color: 'gold', need: 7, effect: 'dmg', base: 1.3, perLv: 0.45, vfx: 'skill_arrow', branch: 1, req: 'ar_trapper', reqLv: 2, desc: 'Every 7 GOLD blocks: a volley of arrows for {v}% ATK damage.' },
+    { id: 'ar_volley', kind: 'active', name: 'Volley', icon: '🏹', color: 'gold', need: 7, effect: 'dmg', base: 1.3, perLv: 0.45, vfx: 'skill_volley', branch: 1, req: 'ar_trapper', reqLv: 2, desc: 'Every 7 GOLD blocks: a volley of arrows for {v}% ATK damage.' },
     { id: 'ar_cripple', kind: 'passive', name: 'Crippling Snare', icon: '🪤', pkind: 'snare', perLvStat: 8, branch: 1, req: 'ar_volley', reqLv: 3, capstone: true, desc: 'While the enemy is chilled or frozen, its attacks deal {v}% less damage.' }
   ],
   cleric: [
