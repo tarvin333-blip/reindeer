@@ -2,12 +2,13 @@
  * Flowing ULT effects on the board (PATCH 194, user: "as grand and fluid as the Cleric's milk, but not milk").
  * Every class owns one flowing MATERIAL that spills from the battle stage down onto the blocks:
  *   Ice Mage  snow crystals, big and small, drifting down  Striker  golden silk ribbons behind the spirit stag
- *   Vanguard  molten gold in the seams, then a rising pool   Archer   green wind, then vines that grow and bloom
+ *   Vanguard  no liquid: a shock wave, thrown junk, cracks, plates of gold   Archer   green wind, then vines that grow and bloom
  *   Reaper    a violet tide, then souls that swim home to the hero
  * One low-resolution canvas (1 cell = 2 CSS px) covers stage + board, so everything is real pixels and nothing
  * is clipped where the stage ends. It exists only while an effect runs. Purely visual: ultBoard.ts owns the rules.
  */
 import { sharedImage } from '../graphics/assetLoader';
+import { bodyRect } from '../graphics/bodyAnchor';
 import { battle, COLS, phys, ROWS } from './physics';
 
 type C = CanvasRenderingContext2D;
@@ -26,7 +27,7 @@ const scenes: Scene[] = [];
 let drops: Drop[] = [];
 
 /** Board geometry in flow pixels (measured when an effect starts). */
-const G = { ox: 0, oy: 0, cs: 23, w: 195, h: 420, stageTop: 0, ground: 0, heroX: 40, foeX: 150, midY: 60 };
+const G = { ox: 0, oy: 0, cs: 23, w: 195, h: 420, stageTop: 0, ground: 0, heroX: 40, foeX: 150, foeTop: 40, midY: 60 };
 
 function open(): boolean {
   const board = document.getElementById('gameCanvas'), app = document.getElementById('app'), stage = document.getElementById('stageVfxCanvas');
@@ -54,6 +55,8 @@ function open(): boolean {
   };
   [G.heroX, G.midY] = mid('bPlayerCanvas', G.w * 0.2);
   G.foeX = mid('bBossCanvas', G.w * 0.78)[0];
+  const foe = document.getElementById('bBossCanvas');
+  G.foeTop = foe ? (bodyRect(foe).top - a.top) / P : G.midY - 24;
   return !!g;
 }
 
@@ -262,105 +265,203 @@ export function goldenRibbons(lines: Dash[], RUN: number, burst: number, touch: 
   });
 }
 
-// ───────────────────────── Vanguard: molten gold ─────────────────────────
-/** Gold bursts from the landing point, streams down the seams BETWEEN the blocks and pools over the bottom rows.
- *  Returns ms until the pool is full. */
-export function moltenSeams(rows: number, keep: number, fromX?: number): number {
+// ───────────────────────── Vanguard: the blow that shakes the board ─────────────────────────
+// PATCH 209 (user: the effect must SHOW what the move does): the shock knocks the enemy's junk off the board INTO the
+// enemy, the bottom rows crack and are crushed, and the plates of gold they leave fly home and build his shield.
+const STONE = ['#fff0c0', '#d8a24a', '#8a5a34', '#4a2f2a'];
+/** The impact runs over the stage floor, down both sides of the board, meets at the bottom and slams upwards.
+ *  rowHit(r) fires as the front passes a row. Returns ms until it has left the top. */
+export function hammerWave(fromX: number | undefined, rowHit: (r: number) => void, slam: () => void): number {
   if (!open()) return 0;
-  const box = cv!.getBoundingClientRect(), src = fromX ? (fromX - box.left) / box.width * G.w : G.foeX - 24; // fromX: screen x of the melting shield
-  const FALL = 260, FLOW = 640, FILL = 400, total = FALL + FLOW + FILL, sc = Math.max(0, Math.min(COLS - 1, Math.floor((src - G.ox) / G.cs)));
-  const sx = X(sc) + G.cs / 2, tops = Array.from({ length: COLS }, (_, c) => Math.min(topOf(c), ROWS - 1)), hitY = Y(tops[sc]), top = G.ground;
-  // the gold's way over the skyline: along a block top, then down (or up) the step to the next one
-  const walk = (dir: number): [number, number][] => {
-    const p: [number, number][] = [[sx, hitY]];
-    for (let c = sc; c >= 0 && c < COLS; c += dir) {
-      const edge = X(dir > 0 ? c + 1 : c), n = c + dir;
-      p.push([edge, Y(tops[c])]);
-      if (n >= 0 && n < COLS) p.push([edge, Y(tops[n])]);
-    }
-    return p;
-  };
-  const arms = [walk(-1), walk(1)];
-  const seams = Array.from({ length: COLS - 1 }, (_, i) => ({ x: X(i + 1), y: Y(Math.max(tops[i], tops[i + 1])), start: FALL + 60 + Math.abs(i + 0.5 - sc) * 95 }));
-  const blob = (c: C, x: number, y: number, w: number, h: number, hot: number): void => {
-    px(c, x - w / 2 - 1, y, w + 2, h, '#e8611a'); px(c, x - w / 2, y, w, h, '#ffb52e'); if (w > 2 && hot > 0) px(c, x - w / 4, y, w / 2, h, hot > 0.5 ? '#fffbe0' : '#ffe27a');
-  };
-  spray(sx, top, 26, ['#fff6c8', '#ffc62e', '#f0791c'], { vx: 130, vy: 130, big: 0.7 });
-  const jolted = new Set<number>();
-  let hit = false;
-  run(total + keep + 420, (c, t) => {
-    const cool = clamp((t - total - keep) / 420), dry = smooth(clamp((t - total + 260) / 420)), fr = clamp((t - FALL) / FLOW);
-    // one heavy gush falls out of the crater, swelling and pinching like honey
-    const f = clamp(t / FALL), end = top + (hitY - top) * f * f, from = top + (hitY - top) * dry * dry;
-    crown(c, sx, top, t / 1000 * 0.9, ['#fff6c8', '#ffb52e'], 1.8);
-    if (dry < 1) for (let y = from; y < end; y += 2) {
-      const d = (y - top) / Math.max(1, hitY - top), w = (13 - d * 4 + Math.sin(y * 0.1 - t * 0.022) * 3 + Math.sin(y * 0.23 - t * 0.03) * 1.5) * (1 - dry * 0.6);
-      blob(c, sx + Math.sin(y * 0.05 - t * 0.008) * 1.5, y, w, 2, Math.sin(y * 0.16 - t * 0.03));
-    }
-    if (f >= 1 && !hit) { hit = true; phys.canvasShake = Math.max(phys.canvasShake, 7); spray(sx, hitY - 1, 22, ['#fffbe0', '#ffc62e', '#f0791c'], { vx: 95, vy: 125, big: 0.7 }); }
-    if (hit) crown(c, sx, hitY, (t - FALL) / 1000, ['#fffbe0', '#ffb52e'], 1.7);
-    if (hit && dry < 0.3 && Math.random() < 0.4) spray(sx, hitY - 2, 2, ['#fffbe0', '#ffc62e'], { vx: 60, vy: 70 });
-    // it spreads over the block tops and spills down every step
-    if (fr > 0) for (const arm of arms) {
-      let left = easeOut(fr) * G.cs * 8;
-      for (let s = 1; s < arm.length && left > 0; s++) {
-        const [x0, y0] = arm[s - 1], [x1, y1] = arm[s], d = Math.abs(x1 - x0) + Math.abs(y1 - y0), flat = y0 === y1;
-        for (let q = 0; q < Math.min(d, left); q += 2) {
-          const x = x0 + Math.sign(x1 - x0) * q, y = y0 + Math.sign(y1 - y0) * q, n = (4 + Math.sin(q * 0.3 - t * 0.016 + s) * 1.6) * (1 - cool) * (left - q < 8 ? 1.4 : 1);
-          if (n < 0.7) continue;
-          if (flat) { px(c, x - 1, y - n, 2, n + 2, '#e8611a'); px(c, x - 1, y - n, 2, n, '#ffb52e'); px(c, x - 1, y - n, 2, 1, '#fffbe0'); if (hash(Math.floor(x) + s) > 0.82) px(c, x - 1, y, 2, 3 + 5 * hash(x) * fr, '#ffb52e'); }
-          else blob(c, x, y, n, 2, Math.sin(q * 0.3 - t * 0.03));
-        }
-        left -= d;
+  const box = cv!.getBoundingClientRect(), sx = fromX ? (fromX - box.left) / box.width * G.w : G.foeX - 24;
+  const DOWN = 260, UP = 520, x0 = X(0) - 5, x1 = X(COLS) + 5, yb = Y(ROWS), mid = (x0 + x1) / 2, yt = G.ground;
+  const paths = [x0, x1].map(ex => [[sx, yt], [ex, yt], [ex, yb], [mid, yb]] as [number, number][]);
+  let row = ROWS, hit = false;
+  run(DOWN + UP + 260, (c, t) => {
+    const k = clamp(t / DOWN);
+    if (t < DOWN + 90) for (const P of paths) for (const rim of [2, 0]) { // rim first, then the hot core; a heavy pulse: thin tail, thick white head, ease-in
+      const len = P.slice(1).map((q, i) => Math.abs(q[0] - P[i][0]) + Math.abs(q[1] - P[i][1])), all = len.reduce((m, n) => m + n, 0);
+      const head = all * k * k, tail = Math.max(0, head - 90 * (1 - clamp((t - DOWN) / 90)));
+      for (let d = tail; d < head; d += 2) {
+        let q = d, i = 0;
+        while (i < 2 && q > len[i]) q -= len[i++];
+        const f = Math.min(1, q / Math.max(1, len[i])), x = P[i][0] + (P[i + 1][0] - P[i][0]) * f, y = P[i][1] + (P[i + 1][1] - P[i][1]) * f, w = 1 + 7 * (1 - (head - d) / 90) + rim;
+        px(c, x - w / 2, y - w / 2, w, w, rim ? '#d9821c' : w > 5 ? '#fffbe0' : '#ffc62e');
       }
     }
-    // and soaks into the seams between the blocks
-    seams.forEach((sm, i) => {
-      const q = clamp((t - sm.start) / (FLOW * 0.8)), len = (Y(ROWS) - sm.y) * q * (0.4 + 0.6 * q);
-      if (q <= 0 || cool >= 1) return;
-      for (let d = 0; d < len; d += 2) {
-        const w = (2.6 + Math.sin(d * 0.2 - t * 0.02 + i * 2) * 1.4) * (1 - cool);
-        if (w > 0.7) blob(c, sm.x, sm.y + d, w, 2, Math.sin(d * 0.12 - t * 0.024 + i));
-        if (d % G.cs < 2 && d > 4) { // a short branch along the horizontal seam
-          const b = Math.min(1, (len - d) / 30) * G.cs * 0.5;
-          px(c, sm.x - b, sm.y + d, b * 2, 1, '#ffb52e'); px(c, sm.x - b * 0.5, sm.y + d, b, 1, '#fffbe0');
-        }
-      }
-      if (q < 1) { px(c, sm.x - 2, sm.y + len - 1, 5, 5, '#ffc62e'); px(c, sm.x - 1, sm.y + len, 3, 3, '#fffbe0'); }
-    });
-    // blocks hop as the weight of the wave passes under them
-    const row = Math.floor(fr * ROWS);
-    if (fr < 1 && !jolted.has(row)) { jolted.add(row); for (let col = 0; col < COLS; col++) { const b = phys.grid[row]?.[col]; if (b && b.animY >= 0 && b.animVy <= 60) b.impactT = 0.7; } }
-    // the pool: a liquid surface with waves that rises over the bottom rows
-    const fill = smooth(clamp((t - FALL - FLOW * 0.6) / (FILL + FLOW * 0.4)));
-    if (fill <= 0 || cool >= 1) return;
-    const lvl = Y(ROWS) - rows * G.cs * fill, x1 = X(COLS);
-    for (let x = Math.round(X(0)); x < x1; x += 2) {
-      const y = lvl + Math.sin(x * 0.12 + t * 0.009) * 2.4 + Math.sin(x * 0.27 - t * 0.013) * 1.4, h = Y(ROWS) - y;
-      if (h <= 0) continue;
-      c.globalAlpha = 0.6 * (1 - cool); px(c, x, y, 2, h, '#f0791c');
-      c.globalAlpha = 0.45 * (1 - cool); px(c, x, y + 3 + hash(x) * 5, 2, h * 0.4, '#ffc62e');
-      c.globalAlpha = 1 - cool; px(c, x, y, 2, 2, '#ffd85a'); px(c, x, y, 2, 1, '#fffbe0');
-      if (hash(Math.floor(x / 4) + Math.floor(t / 130)) > 0.9) px(c, x, y + 4 + hash(x + 3) * h * 0.7, 2, 2, '#fff6c8');
+    if (t < DOWN) return;
+    if (!hit) {
+      hit = true; slam();
+      for (let i = 0; i < 9; i++) spray(X(0) + (i + 0.5) / 9 * COLS * G.cs, yb - 1, 4, STONE, { vx: 40, vy: 150, big: 0.6, land: false, g: 420, life: 0.7 });
+    }
+    const u = clamp((t - DOWN) / UP), e = 1 - (1 - u) ** 1.7, H = (ROWS + 1.6) * G.cs, y = yb - H * e, half = COLS * G.cs / 2;
+    while (row > 0 && Y(row - 1) + G.cs / 2 > y) rowHit(--row);
+    if (u >= 1) return;
+    // the front: a bowed bar of pressed air, hottest in the middle, with torn dust hanging under it
+    for (let d = -half; d < half; d += 2) {
+      const b = d / half, yy = y + b * b * 13, th = (7 - 4 * b * b) * (1 - u * 0.5), xx = X(0) + half + d, n = hash(Math.floor(d / 2) + 7);
+      c.globalAlpha = 1 - u * u;
+      px(c, xx, yy, 2, th, '#ffc62e'); px(c, xx, yy, 2, Math.max(1, th * 0.45), '#fffbe0'); px(c, xx, yy + th, 2, 2, '#c0701c');
+      c.globalAlpha = 0.55 * (1 - u);
+      if (n > 0.35) px(c, xx, yy + th + 3 + n * 6, 2, 5 + n * 16, n > 0.7 ? '#ffe9a8' : '#b98a4c');
     }
     c.globalAlpha = 1;
-    if (Math.random() < 0.5 && !cool) spray(X(Math.random() * COLS), lvl, 2, ['#fff6c8', '#ffc62e'], { vx: 14, vy: 75, land: false, life: 0.55 });
   });
-  return total;
+  return DOWN + UP;
 }
-/** A block in the pool bursts: a fountain of gold and rock. */
-export function goldGeyser(r: number, col: number, i: number): void {
-  if (!cv) return;
-  const x = X(col) + G.cs / 2, y = Y(r) + G.cs / 2;
-  spray(x, y, 12, ['#fffbe0', '#ffc62e', '#f0791c', '#8a4a2a'], { vx: 62, vy: 170, big: 0.65, g: 330 });
-  if (i % 2 === 0) run(420, (c, t) => {
-    const k = t / 420, h = Math.sin(Math.PI * Math.min(1, k * 1.15)) * G.cs * 2.6;
-    if (h <= 0) return;
-    for (let y2 = 0; y2 < h; y2 += 2) {
-      const w = (2 + (1 - y2 / h) * 6) * (1 - k * 0.6), wob = Math.sin(y2 * 0.3 - t * 0.03) * 1.5;
-      px(c, x + wob - w / 2, y - y2, w, 2, '#ffb52e'); px(c, x + wob - w / 4, y - y2, w / 2, 2, '#fffbe0');
+/** A piece of junk is knocked off the board and thrown into the enemy: a hitch, a high arc, quarter turns, crash. */
+export function flingJunk(tile: HTMLCanvasElement, r: number, col: number, i: number, crash: () => void): number {
+  if (!open()) return 0;
+  const x0 = X(col) + G.cs / 2, y0 = Y(r) + G.cs / 2, MS = 560 + (i % 4) * 55, side = col < COLS / 2 ? -1 : 1, s = Math.round(G.cs);
+  const at = (k: number): [number, number] => {
+    const a = 1 - k, tx = G.foeX + (hash(i) - 0.5) * 16, ty = G.midY + (hash(i + 4) - 0.5) * 18;
+    return [a * a * x0 + 2 * a * k * (x0 + side * 34) + k * k * tx, a * a * y0 + 2 * a * k * Math.min(y0 - 70, G.midY + 40) + k * k * ty];
+  };
+  let done = false;
+  spray(x0, y0 + G.cs / 2, 5, STONE, { vx: 60, vy: 90, g: 320 });
+  run(MS + 400, (c, t) => {
+    const k = t / MS;
+    if (k >= 1) {
+      if (!done) { done = true; crash(); const [x, y] = at(1); spray(x, y, 12, ['#ffffff', '#a9b4d8', '#5a6288', '#ffc62e'], { vx: 120, vy: 120, big: 0.7, g: 420, life: 0.7, land: false }); }
+      const q = (t - MS) / 200, [x, y] = at(1);
+      if (q < 1) for (let a = 0; a < 8; a++) { // impact star
+        const L = (a % 2 ? 7 : 13) * easeOut(q), n = a * Math.PI / 4;
+        for (let d = L * q; d < L; d += 1.5) px(c, x + Math.cos(n) * d - 1, y + Math.sin(n) * d - 1, 2, 2, d < L * 0.6 ? '#fffbe0' : '#ffc62e');
+      }
+      return;
     }
-    crown(c, x, y - h, 0.18, ['#fffbe0', '#ffb52e'], 0.5);
+    const e = k < 0.12 ? k * 0.3 : 0.036 + 0.964 * ((k - 0.12) / 0.88) ** 1.35;
+    for (let g2 = 2; g2 >= 0; g2--) {
+      const [x, y] = at(Math.max(0, e - g2 * 0.035)), turn = Math.floor(e * 7) * side;
+      c.save(); c.globalAlpha = g2 ? 0.2 : 1; c.translate(Math.round(x), Math.round(y)); c.rotate(turn * Math.PI / 2);
+      c.drawImage(tile, -Math.floor(s / 2), -Math.floor(s / 2), s, s); c.restore();
+    }
+  });
+  return MS;
+}
+/** The shell of a curse cracks off a block (the block itself stays). */
+export function curseBreak(r: number, col: number): void {
+  if (!open()) return;
+  const x = X(col), y = Y(r), s = G.cs;
+  spray(x + s / 2, y + s / 2, 8, ['#e2c4ff', '#a05cf0', '#4a1f86'], { vx: 70, vy: 90, big: 0.5, g: 260 });
+  run(260, (c, t) => {
+    const o = easeOut(t / 260) * 7, L = s * 0.4 * (1 - t / 300);
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { // four corners of the shell fly apart
+      const cx = x + a * s + (a ? o : -o), cy = y + b * s + (b ? o : -o);
+      px(c, a ? cx - L : cx, cy - 1, L, 2, '#a05cf0'); px(c, cx - 1, b ? cy - L : cy, 2, L, '#e2c4ff');
+    }
+  });
+}
+/** Cracks jump through the bottom rows in hard steps, from under the landing point outwards. */
+export function crackRows(rows: number, fromX: number | undefined, jolt: (step: number) => void): { ms: number; stop: () => void } {
+  if (!open()) return { ms: 0, stop: () => undefined };
+  const box = cv!.getBoundingClientRect(), sx = Math.max(X(0) + 6, Math.min(X(COLS) - 6, fromX ? (fromX - box.left) / box.width * G.w : G.foeX)), STEPS = 4, GAP = 110;
+  type Seg = { x: number; y: number; X: number; Y: number; at: number; w: number };
+  const segs: Seg[] = [], far = Math.max(sx - X(0), X(COLS) - sx);
+  for (let r = ROWS - rows; r < ROWS; r++) for (const dir of [-1, 1]) {
+    let x = sx, y = Y(r) + G.cs * 0.5, n = r * 31 + dir;
+    while (x > X(0) && x < X(COLS)) {
+      const nx = Math.max(X(0), Math.min(X(COLS), x + dir * (5 + hash(n) * 6))), ny = Y(r) + G.cs * (0.1 + hash(n + 1) * 0.8), at = Math.abs(x - sx) / far;
+      segs.push({ x, y, X: nx, Y: ny, at, w: G.cs < 18 ? 1 : at < 0.55 ? 3 : 2 });
+      if (hash(n + 2) > 0.45) { const up = hash(n + 3) > 0.5 ? -1 : 1, bx = Math.max(X(0), Math.min(X(COLS), nx + dir * (2 + hash(n + 5) * 5))), by = Math.max(Y(ROWS - rows), Math.min(Y(ROWS), ny + up * G.cs * (0.4 + hash(n + 4) * 0.4))); segs.push({ x: nx, y: ny, X: bx, Y: by, at: at + 0.12, w: 1 }); }
+      x = nx; y = ny; n += 7;
+    }
+  }
+  let on = true, last = -1;
+  run(6000, (c, t) => {
+    if (!on) return;
+    const st = Math.min(STEPS, Math.floor(t / GAP) + 1), p = st / STEPS;
+    if (st !== last) { last = st; if (t < STEPS * GAP) jolt(st); }
+    for (const s of segs) {
+      if (s.at > p) continue;
+      const rr = Math.floor(((s.y + s.Y) / 2 - G.oy) / G.cs), cc = Math.floor(((s.x + s.X) / 2 - G.ox) / G.cs);
+      if (!phys.grid[rr]?.[cc]) continue;
+      const n = Math.ceil(Math.max(Math.abs(s.X - s.x), Math.abs(s.Y - s.y)));
+      for (let i = 0; i <= n; i++) {
+        const x = s.x + (s.X - s.x) * i / n, y = s.y + (s.Y - s.y) * i / n;
+        const wide = s.w > 1 && hash(Math.floor(x / 3)) > 0.6 ? 1 : 0; // ragged, never a wire
+        px(c, x, y + s.w + wide, s.w, 1, '#f3c27a'); px(c, x, y - wide, s.w, s.w + wide * 2, '#2a1520');
+      }
+    }
+  });
+  return { ms: STEPS * GAP, stop: () => { on = false; } };
+}
+/** The stack lands on the floor again: dust rolls out along the bottom. */
+export function thudDust(): void {
+  if (!open()) return;
+  const y = Y(ROWS), mid = X(COLS / 2);
+  run(520, (c, t) => {
+    const k = t / 520, e = easeOut(k);
+    for (let i = 0; i < 26; i++) {
+      const dir = i % 2 ? 1 : -1, d = (COLS * G.cs * 0.62) * e * (0.35 + 0.65 * hash(i)), r = (3 + hash(i + 8) * 5) * (1 - k * 0.7), x = mid + dir * d, yy = y - r - hash(i + 3) * 8 * e;
+      c.globalAlpha = 0.8 * (1 - k);
+      px(c, x - r, yy - r * 0.6, r * 2, r * 1.2, '#d9b98a'); px(c, x - r * 0.6, yy - r, r * 1.2, r * 2, '#d9b98a'); px(c, x - r * 0.5, yy - r * 0.7, r, r * 0.6, '#fff0d0');
+    }
+    c.globalAlpha = 1;
+  });
+}
+const PLATE = ['.ooooo.', 'ohhhggo', 'ohgggdo', 'ohggddo', '.oggdo.', '..odo..', '...o...'], PLATE_COL: Record<string, string> = { o: '#8a4a1a', h: '#fff6c8', g: '#ffc62e', d: '#d98a1c' };
+const colossus = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/vanguard_ult.webp`);
+/** The shield of gold that builds itself in front of the hero, one plate per crushed block. */
+export function buildShield(total: number, ready: () => void): (r: number, col: number, i: number) => void {
+  if (!open()) return () => undefined;
+  const W = 26, H = 31, art = document.createElement('canvas');
+  art.width = W; art.height = H;
+  const a = art.getContext('2d')!;
+  a.imageSmoothingEnabled = false;
+  if (colossus.complete && colossus.naturalWidth) a.drawImage(colossus, 9, 1, 78, 93, 0, 0, W, H);
+  // 12 plates, laid from the point upwards
+  const cells = Array.from({ length: 12 }, (_, i) => ({ x: [1, 0, 2][i % 3], y: 3 - Math.floor(i / 3) })), born = cells.map(() => -1);
+  let got = 0, full = -1, told = false;
+  const HOLD = 620;
+  run(5200, (c, t) => {
+    const n = Math.min(12, Math.floor(got / total * 12 + 0.001)), x = Math.round(G.heroX + 13 - W / 2), y = Math.round(G.midY + 4 - H / 2);
+    if (full < 0 && (got >= total || t > 4200)) full = t;
+    if (full >= 0 && !told) { told = true; ready(); }
+    const out = full < 0 ? 0 : clamp((t - full - HOLD) / 260);
+    if (out >= 1) return;
+    c.save();
+    if (out && Math.floor(t / 35) % 2) c.globalAlpha = 0.25; // blinks into him
+    cells.forEach((p, i) => {
+      if (full < 0 && i >= n) return;
+      if (born[i] < 0) born[i] = t;
+      const px0 = [0, 9, 17][p.x], pw = [9, 8, 9][p.x], ph = [8, 8, 8, 7][p.y], drop = Math.max(0, 1 - (t - born[i]) / 90), oy = -Math.round(drop * 5);
+      c.drawImage(art, px0, p.y * 8, pw, ph, x + px0, y + p.y * 8 + oy, pw, ph);
+      if (t - born[i] < 110) { c.save(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.8; px(c, x + px0, y + p.y * 8 + oy, pw, ph, '#fffbe0'); c.restore(); }
+    });
+    if (full >= 0 && t - full < 380) { // one light crosses the finished shield
+      const s = (t - full) / 380 * (W + H) - 6;
+      c.globalCompositeOperation = 'source-atop';
+      for (let j = 0; j < H; j++) px(c, x + s - j, y + j, 5, 1, '#fffbe0');
+    }
+    c.restore();
+  });
+  return (r, col, i) => {
+    const x0 = X(col) + G.cs / 2, y0 = Y(r) + G.cs / 2, MS = 600 + (i % 3) * 60, side = i % 2 ? 1 : -1;
+    spray(x0, y0, 9, STONE, { vx: 80, vy: 150, big: 0.75, g: 460 });
+    let in_ = false;
+    run(MS + 40, (c, t) => {
+      const k = clamp(t / MS), e = k * k * (3 - 2 * k);
+      if (k >= 1) { if (!in_) { in_ = true; got++; } return; }
+      const at = (q: number): [number, number] => { const m = 1 - q; return [m * m * x0 + 2 * m * q * (x0 + side * 40) + q * q * (G.heroX + 13), m * m * y0 + 2 * m * q * (y0 - 80) + q * q * (G.midY + 4)]; };
+      for (let j = 7; j > 0; j--) { const [x, y] = at(Math.max(0, e - j * 0.018)); c.globalAlpha = 0.6 * (1 - j / 8); px(c, x - 1, y - 1, 3 - j * 0.3, 3 - j * 0.3, '#ffc62e'); }
+      c.globalAlpha = 1;
+      const [x, y] = at(e);
+      PLATE.forEach((row, b) => { for (let q = 0; q < 7; q++) if (row[q] !== '.') px(c, x - 3 + q, y - 3 + b, 1, 1, PLATE_COL[row[q]]); });
+    });
+  };
+}
+/** Knocked silly: three stars circle over the enemy's head (ULT LV.3). */
+export function staggerStars(ms = 1900): void {
+  if (!open()) return;
+  run(ms, (c, t) => {
+    const fade = Math.min(1, t / 160, (ms - t) / 220);
+    for (let i = 0; i < 3; i++) {
+      const a = t * 0.0052 + i * Math.PI * 2 / 3, x = G.foeX + Math.cos(a) * 17, y = G.foeTop - 3 + Math.sin(a) * 4.5, s = Math.sin(a) > -0.2 ? 3 : 2;
+      c.globalAlpha = fade * (Math.sin(a) > -0.2 ? 1 : 0.55);
+      px(c, x - s, y, s * 2 + 1, 1, '#ffc62e'); px(c, x, y - s, 1, s * 2 + 1, '#ffc62e'); px(c, x - 1, y - 1, 3, 3, '#ffe27a'); px(c, x, y, 1, 1, '#ffffff');
+    }
+    c.globalAlpha = 1;
   });
 }
 

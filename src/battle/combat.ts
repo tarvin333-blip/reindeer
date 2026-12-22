@@ -30,11 +30,11 @@ import { getProfileDeck } from '../online/pvpTypes';
 import { isAdultMode, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import { archerArrowRain, clericSanctify, frostSnowfall, scytheReap, strikerXSlash, vanguardGroundPound } from './ultBoard';
+import { staggerStars } from './boardFlow';
 import {
   applyGravity,
   battle,
-  canvasToAppPt,
-  cellCenter,
+  spawnCanvasText,
   COLS,
   getActiveStageObj,
   getComboMult,
@@ -745,56 +745,46 @@ export async function useClassSkill(): Promise<void> {
     setTimeout(() => spawnFloat('✦ CRIT +25%', false, 'dmg-heavy'), STRIKER_ULT_MS * RUSH.burst + 260);
     showToast('⚡ Dash Rush! Blocks on the X explode • strike charge +35% • CRIT +25%!');
   } else if (c === 'vanguard') {
-    let cnt = 0;
-    for (let r = 0; r < ROWS; r++) {
-      for (let col = 0; col < COLS; col++) {
-        const cell = phys.grid[r][col];
-        if (!cell) continue;
-        const pt = cellCenter(r, col);
-        if (cell.kind === 'enemy') {
-          spawnParticles(pt.x, pt.y, '#dfb96e', 14);
-          phys.grid[r][col] = null;
-          cnt++;
-        } else if (cell.kind === 'unit' && cell.cursed) {
-          cell.cursed = false;
-          cell.overcharged = true;
-          spawnParticles(pt.x, pt.y, '#dfb96e', 10);
-          cnt++;
-        }
-      }
-    }
-    applyGravity();
-    const vLv = ultLevel('vanguard'), ctr = battle.skillCtr, IMPACT = Math.round(VANGUARD_ULT_MS * COLOSSUS.impact);
+    const vLv = ultLevel('vanguard'), ctr = battle.skillCtr, IMPACT = Math.round(VANGUARD_ULT_MS * COLOSSUS.impact), rows = vLv >= 2 ? 3 : 2; // LV.2: 3 rows
     const live = (): boolean => battle.active && battle.skillCtr === ctr;
-    const smashDmg = cnt * 30 + battle.playerAtk * 2;
+    const blow = battle.playerAtk * 2;
     const ultShield = vLv >= 3 ? 80 : 30; // ULT LV.3: bigger shield + stagger
-    battle.turnDmg += smashDmg;
-    battle.turnShield += ultShield;
-    if (vLv >= 3) {
-      battle.bossAtb = 0;
-      setTimeout(() => spawnFloat('STAGGER!', true, 'dmg-crit'), IMPACT + 380);
-    }
+    const reel = (): void => {
+      const bW = document.getElementById('bBossWrap');
+      if (bW) { bW.className = 'fighter-slot'; void bW.offsetWidth; bW.className = 'fighter-slot recoil-heavy'; window.setTimeout(() => { bW.className = 'fighter-slot'; }, 420); }
+    };
     spawnCombatVfx('boss', 'vanguard_skill', VANGUARD_ULT_MS);
     shieldFall();
-    window.setTimeout(() => { // the shield's gold runs down onto the board as it melts
-      if (live()) void vanguardGroundPound(12 + battle.playerAtk * 0.5, vLv >= 2 ? 3 : 2, shieldLanding()); // ULT LV.2: 3 rows
-    }, VANGUARD_ULT_MS * (COLOSSUS.melt + 0.05));
-    window.setTimeout(() => { // everything else lands on the impact
+    // Each effect lands when the player SEES it: the blow, then the junk thrown at the enemy, then the shield.
+    window.setTimeout(() => {
       if (!live()) return;
+      battle.turnDmg += blow;
       SFX.boom();
       triggerAppShake(true);
-      phys.canvasShake = Math.max(phys.canvasShake, 9);
-      const bW = document.getElementById('bBossWrap');
-      if (bW) { bW.className = 'fighter-slot recoil-heavy'; window.setTimeout(() => { bW.className = 'fighter-slot'; }, 420); }
-      spawnFloat(`🛡 +${ultShield}`, false, 'dmg-shield');
-      spawnFloat(`⚔ +${smashDmg}`, true, 'dmg-heavy');
-      if (cnt > 0) setTimeout(() => spawnFloat(`💥 CLEAR x${cnt}!`, true, 'dmg-crit'), 200);
-      const appPt = canvasToAppPt(phys.cw * 0.5, phys.ch * 0.5);
-      spawnPixelSplatter(appPt.x, appPt.y, 3);
-      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#cf7278', '#9c4d54', `⚔ +${smashDmg}`, 680, 0);
-      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnShieldWrap', '#83a8c2', '#567a94', `🛡 +${ultShield}`, 740, 100);
+      reel();
+      spawnFloat(`⚔ +${blow}`, true, 'dmg-heavy');
+      if (vLv >= 3) {
+        battle.bossAtb = 0;
+        staggerStars();
+        window.setTimeout(() => { if (live()) spawnFloat('STAGGER!', false, 'dmg-crit skill-name'); }, 380);
+      }
+      void vanguardGroundPound(12 + battle.playerAtk * 0.5, rows, shieldLanding(), n => {
+        if (!live()) return;
+        battle.turnDmg += n * 30;
+        reel();
+        spawnCanvasText(phys.cw * 0.5, phys.gridY + phys.cellSize * 3, `JUNK x${n}!`, '#ffc62e', 20);
+        spawnFloat(`+${n * 30}`, true, 'dmg-crit');
+        notifyHudUpdate();
+      }, () => {
+        if (!live()) return;
+        battle.turnShield += ultShield;
+        SFX.shield();
+        spawnFloat(`🛡 +${ultShield}`, false, 'dmg-shield');
+        notifyHudUpdate();
+      });
+      notifyHudUpdate();
     }, IMPACT);
-    showToast(`🛡️ Gift Smash! Bottom ${vLv >= 2 ? 3 : 2} rows smashed • ${cnt} obstacles cleared • Shield +${ultShield}!`);
+    showToast(`🛡️ Gift Smash! Junk is thrown at the enemy • bottom ${rows} rows crushed • Shield +${ultShield}!`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
     const fz = ultLevel('frost') >= 2 ? 7 : 5.5; // ULT LV.2: longer freeze (bigger crystal clusters)
@@ -959,7 +949,7 @@ function ironCounter(): void {
  *  SHIELD_SLAM_HIT, holds, then eases back. The burst ring stays where the barrier was broken (combatVfx). */
 /**
  * Vanguard ULT: shield up, a leap off the top of the stage, down again hidden behind the falling colossus
- * (COLOSSUS.impact), revealed in the bash pose when it melts, then an eased hop home.
+ * (COLOSSUS.impact), revealed in the bash pose when it breaks into shards, then an eased hop home.
  */
 function shieldFall(): void {
   const pWrap = document.getElementById('bPlayerWrap');

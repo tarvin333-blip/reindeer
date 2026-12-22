@@ -2,7 +2,7 @@
  * ULT effects on the puzzle board (PATCH 42). Each class ultimate also reshapes the blocks:
  *  - Ice Mage  snow crystals drift down, settle on every column and freeze it, then the ice shatters from the top row down.
  *  - Striker   the spirit stag runs an X trailing silk ribbons; blocks on the X explode.
- *  - Vanguard  the giant shield melts, its gold streams down the seams and pools; the bottom rows burst.
+ *  - Vanguard  the shock throws every piece of junk into the enemy, the bottom rows are crushed, their plates build his shield.
  *  - Cleric    warm milk turns the fullest columns into the board's top colour + the next piece is its Crash Orb.
  *  - Archer    wind and arrows strike the tallest columns, vines bloom, the blocks burst into leaves.
  *  - Reaper    a violet tide rolls over the fullest rows; the souls of the blocks swim home.
@@ -11,7 +11,9 @@
  */
 import { SFX } from '../audio/sfx';
 import { sharedImage } from '../graphics/assetLoader';
-import { freeSoul, goldenRibbons, goldGeyser, leafBurst, leafWind, moltenSeams, resetFlow, snowDrift, soulTide } from './boardFlow';
+import { freeSoul, buildShield, crackRows, curseBreak, flingJunk, goldenRibbons, hammerWave, leafBurst, leafWind, resetFlow, snowDrift, soulTide, thudDust } from './boardFlow';
+import { setTileScale } from '../graphics/blockArt';
+import { drawEnemyObstacleTile } from '../graphics/gridTileRenderer';
 import { getUnitById, getUnitColorGroup } from '../data/units';
 import {
   applyGravity,
@@ -311,16 +313,65 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
 }
 
 // ─────────────────────────── Vanguard: Ground Pound ───────────────────────────
-export async function vanguardGroundPound(perCellDmg: number, rows = 2, fromX?: number): Promise<void> {
-  SFX.iceShatter(1);
-  await sleep(moltenSeams(rows, 900, fromX));
-  const cells: [number, number][] = [];
-  for (let row = ROWS - 1; row >= ROWS - rows; row--) for (let c = 0; c < COLS; c++) if (phys.grid[row][c]) cells.push([row, c]);
-  phys.canvasShake = 12;
-  triggerAppShake(true);
-  SFX.boom();
-  await crunchCells(cells, '#ffc62e', perCellDmg, (r, c, i) => goldGeyser(r, c, i));
+/** onJunk(n): everything knocked off has hit the enemy (n = junk + broken curses). onShield: the last plate is home. */
+export async function vanguardGroundPound(perCellDmg: number, rows: number, fromX: number | undefined, onJunk: (n: number) => void, onShield: () => void): Promise<void> {
+  const cs = phys.cellSize;
+  let junk = 0, thrown = 0, lastHit = 0;
+  const wave = hammerWave(fromX, row => {
+    for (let c = 0; c < COLS; c++) {
+      const cell = phys.grid[row][c];
+      if (!cell) continue;
+      if (cell.kind === 'enemy' && cell.enemyType) {
+        const tile = document.createElement('canvas');
+        tile.width = tile.height = Math.round(cs);
+        setTileScale(1);
+        drawEnemyObstacleTile(tile.getContext('2d')!, 0, 0, Math.round(cs), cell.enemyType, cell.hp || 1, cell.timer, cell.color);
+        phys.grid[row][c] = null;
+        junk++;
+        lastHit = Math.max(lastHit, performance.now() + flingJunk(tile, row, c, thrown++, () => {
+          SFX.crunch(thrown % 6);
+          triggerAppShake(false);
+        }));
+        continue;
+      }
+      if (cell.kind === 'unit' && cell.cursed) { cell.cursed = false; cell.overcharged = true; junk++; curseBreak(row, c); }
+      if (cell.animY >= 0) { cell.animY = -1; cell.animVy = -235; } // the whole table hops
+    }
+  }, () => {
+    SFX.boom();
+    phys.canvasShake = 13;
+    triggerAppShake(true);
+  });
+  await sleep(wave + 60);
   applyGravity();
+  const rest = lastHit - performance.now();
+  if (junk) window.setTimeout(() => { if (battle.active) onJunk(junk); }, Math.max(0, rest));
+  await sleep(junk ? 380 : 120); // whatever stood on the junk settles first
+  const crack = crackRows(rows, fromX, i => {
+    SFX.crunch(i);
+    phys.canvasShake = Math.max(phys.canvasShake, 3 + i);
+  });
+  await sleep(crack.ms + 180); // one silent beat
+  // crushed from under the shield outwards, bottom row first
+  const box = document.getElementById('gameCanvas')?.getBoundingClientRect();
+  const mid = box && fromX ? ((fromX - box.left) / box.width * phys.cw - phys.gridX) / cs - 0.5 : COLS / 2;
+  const cells: [number, number][] = [];
+  for (let row = ROWS - 1; row >= ROWS - rows; row--) {
+    const line: [number, number][] = [];
+    for (let c = 0; c < COLS; c++) if (phys.grid[row][c]) line.push([row, c]);
+    cells.push(...line.sort((p, q) => Math.abs(p[1] - mid) - Math.abs(q[1] - mid)));
+  }
+  if (!cells.length) { crack.stop(); onShield(); return; }
+  const plate = buildShield(cells.length, onShield);
+  await crunchCells(cells, '#ffc62e', perCellDmg, plate);
+  crack.stop();
+  if (applyGravity()) { // the stack above comes down as ONE weight
+    await sleep(Math.round(Math.sqrt(2 * rows * cs / 2850) * 1000));
+    phys.canvasShake = 14;
+    triggerAppShake(true);
+    SFX.boom();
+    thudDust();
+  }
 }
 
 // ─────────────────────────── Cleric: Sanctify ───────────────────────────

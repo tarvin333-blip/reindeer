@@ -186,8 +186,8 @@ export const ULT_UPGRADABLE: Record<string, string[]> = {
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ],
   vanguard: [
-    'Base: clears obstacle blocks, smashes the bottom 2 rows, shield +30.',
-    'LV.2: the golden shield smashes the bottom 3 rows.',
+    'Base: throws every obstacle at the enemy (+30 damage each), crushes the bottom 2 rows, shield +30.',
+    'LV.2: the golden shield crushes the bottom 3 rows.',
     'LV.3: shield +80 and the enemy is STAGGERED (its attack gauge resets).',
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ],
