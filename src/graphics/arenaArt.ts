@@ -17,6 +17,8 @@ function sceneFor(stage: StageDef, duel: boolean) {
     region ? 5 + region.theme : (!duel && stage.isBoss ? 12 : 0) + stage.zone - 1);
 }
 const rowPath = (i: number) => root + 'row' + (i < 15 ? Math.floor(i/3) : 5 + Math.floor((i-15)/2)) + '.webp';
+/** Start loading a class's home scene (class select). */
+export const homeArt = (id: string) => sharedImage(rowPath(homeScene(id)));
 /** The backdrop a fight will use, so the loading screen can fetch it first. */
 export const arenaPath = (stage: StageDef, duel: boolean) => rowPath(sceneFor(stage, duel));
 /** CSS background showing one scene cropped to a wide card (World Map). */

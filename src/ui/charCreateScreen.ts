@@ -121,6 +121,16 @@ export const CLASS_QUOTES: Record<ClassId, string> = {
   archer: '🏹 "One arrow, one wish. Don\'t blink, deer-friend."'
 };
 
+const CLASS_ACCENT: Record<ClassId, string> = {
+  striker: '#ff8f7a', vanguard: '#c8b0f4', frost: '#93dcff', cleric: '#ffe08a', archer: '#a6e08a', scythe: '#c79bff'
+};
+let skillTab = 1; // the ultimate is what sets the classes apart
+export function csSkillTab(i: number): void {
+  SFX.click();
+  skillTab = i;
+  renderClassSelect();
+}
+
 let csSwipeBound = false;
 function ensureCarouselSwipe(): void {
   if (csSwipeBound) return;
@@ -157,27 +167,9 @@ export function renderClassSelect(): void {
   if (classGrid) {
     classGrid.innerHTML = list.map(cls => {
       const lk = !isClassUnlocked(cls.id);
-      const short = cls.en.split(' ').pop() || cls.en;
-      return `
-      <div class="class-card ${ccDraft.classId === cls.id ? 'selected' : ''} ${lk ? 'locked' : ''}" onclick="pickCcClass('${cls.id}')" title="${lk ? 'Locked' : cls.en}">
-        <div class="class-card-art"><canvas id="csPrev_${cls.id}" class="px sp-24-2x" width="24" height="24"></canvas></div>
-        <div class="px-font class-card-top">${lk ? '???' : short}</div>
-        <div class="class-card-tag">${lk ? 'LOCKED' : cls.genderLabel}</div>
-      </div>`;
-    }).join('') + `<div class="class-card locked future-class" aria-disabled="true" title="Coming soon — ${CLASS_UNLOCKS.postgame_slot.label}">
-      <div class="class-card-art"><canvas id="futureClassIcon" class="px" width="24" height="24"></canvas></div>
-      <div class="px-font class-card-top">???</div>
-      <div class="class-card-tag">${isClassUnlocked('postgame_slot') ? 'Coming soon' : 'LOCKED'}</div>
-    </div>`;
-    classGrid.classList.add('with-future-class');
-    const icon = document.getElementById('futureClassIcon') as HTMLCanvasElement | null;
-    const ctx = icon?.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#101019';
-      ctx.fillRect(8, 2, 3, 4); ctx.fillRect(13, 2, 3, 4);
-      ctx.fillRect(7, 5, 10, 7); ctx.fillRect(5, 12, 14, 8);
-      ctx.fillRect(7, 19, 4, 4); ctx.fillRect(13, 19, 4, 4);
-    }
+      return `<button class="pick-slot ${ccDraft.classId === cls.id ? 'on' : ''} ${lk ? 'locked' : ''}" onclick="pickCcClass('${cls.id}')" title="${lk ? 'Locked' : cls.en}" aria-label="${lk ? 'Locked class' : cls.en}">
+        <canvas id="csPrev_${cls.id}" class="px sp-24-2x" width="24" height="24"></canvas></button>`;
+    }).join('') + `<div class="pick-slot locked soon" title="Coming soon: ${CLASS_UNLOCKS.postgame_slot.label}"><span>?</span></div>`;
   }
 
   list.forEach(cls =>
@@ -195,12 +187,10 @@ export function renderClassSelect(): void {
   ccDraft.raceId = cur.raceId;
   const activeIdx = Math.max(0, CLASS_ORDER.indexOf(cur.id));
 
-  // Update Showcase Theme Aura
+  const screen = document.getElementById('classSelectScreen');
   const stageEl = document.getElementById('csShowcaseStage');
-  if (stageEl) {
-    stageEl.dataset.hero = isClassUnlocked(cur.id) ? cur.id : 'striker';
-    stageEl.className = `cs-showcase-stage theme-${cur.id}`;
-  }
+  if (stageEl) stageEl.dataset.hero = isClassUnlocked(cur.id) ? cur.id : 'striker';
+  screen?.style.setProperty('--cls', CLASS_ACCENT[cur.id]);
 
   // Rotate all 4 full-body heroes smoothly around the 3D Carousel Ring!
   const slides = document.querySelectorAll<HTMLElement>('#csCarouselRing .cs-car-slide');
@@ -225,12 +215,12 @@ export function renderClassSelect(): void {
 
   const locked = !isClassUnlocked(cur.id);
   if (csName) {
-    csName.textContent = locked ? '???\nHidden class' : `${cur.en}\n${cur.th}`;
+    csName.textContent = locked ? '???' : cur.en;
     csName.classList.remove('cs-pop');
     void csName.offsetWidth;
     csName.classList.add('cs-pop');
   }
-  if (csTag) csTag.textContent = locked ? 'LOCKED' : `${cur.genderLabel} • ${cur.tag} • CRIT ${cur.baseCrit}%`;
+  if (csTag) csTag.textContent = locked ? 'Hidden class' : `${cur.th} • ${cur.tag}`;
   if (csQuote) {
     csQuote.textContent = locked ? '🔒 A shadow lingers at the edge of camp...' : CLASS_QUOTES[cur.id];
     csQuote.classList.remove('cs-pop');
@@ -251,24 +241,35 @@ export function renderClassSelect(): void {
   setSmoothBar('mag', (cur.bars.mag / 8) * 100, `${cur.bars.mag}/8`);
   setSmoothBar('spd', Math.min(100, ((cur.baseSpd - 8) / 10) * 100), `${cur.baseSpd}`);
 
+  const enter = document.getElementById('csEnterBtn') as HTMLButtonElement | null;
+  if (enter) {
+    enter.textContent = locked ? '🔒 LOCKED' : 'ENTER CAMP';
+    enter.classList.toggle('btn-sage', !locked);
+  }
   if (csSkills && locked) {
     const rule = CLASS_UNLOCKS[cur.id];
-    csSkills.innerHTML = `<div class="cs-skill-pill"><b>🔒 UNLOCK:</b> <span class="cs-locked-note">${rule.label}</span> (${Math.min(rule.need, rule.progress())}/${rule.need})</div>`;
+    const have = Math.min(rule.need, rule.progress());
+    csSkills.innerHTML = `<div class="cs-skill-name">🔒 HOW TO UNLOCK</div><div class="cs-skill-text">${rule.label}</div>
+      <div class="cs-unlock"><i style="width:${(have / rule.need) * 100}%"></i><span>${have} / ${rule.need}</span></div>`;
   } else if (csSkills) {
-    csSkills.innerHTML =
-      `<div class="cs-skill-pill"><b>⚔ NORMAL ATTACK:</b> ${describeNormalAttack(cur.id)}</div>` +
-      `<div class="cs-skill-pill active"><b>⚡ ULTIMATE — ${cur.activeName}:</b> ${cur.activeDesc}</div>` +
-      `<div class="cs-skill-pill passive"><b>✨ PASSIVE:</b> ${cur.passiveDesc}</div>`;
+    const tabs = [
+      ['⚔️', 'ATTACK', 'Normal attack', describeNormalAttack(cur.id)],
+      ['⚡', 'ULTIMATE', cur.activeName, cur.activeDesc],
+      ['✨', 'PASSIVE', 'Always on', cur.passiveDesc]
+    ];
+    const [, , name, text] = tabs[skillTab];
+    csSkills.innerHTML = `<div class="cs-tabs">${tabs.map((t, i) =>
+      `<button class="${i === skillTab ? 'on' : ''}" onclick="csSkillTab(${i})">${t[0]} ${t[1]}</button>`).join('')}</div>
+      <div class="cs-skill-name">${name}</div><div class="cs-skill-text">${text}</div>`;
   }
 
   startGuidedTutorial('class', false);
 }
 
 /** Swap a still portrait for its moving canvas. The <img> stays in the page as the fallback. */
-const rigged = new Set<string>();
-function rigSlide(img: HTMLImageElement, cid: ClassId): void {
-  if (rigged.has(cid) || !hasRig(cid)) return;
-  rigged.add(cid);
+export function rigSlide(img: HTMLImageElement, cid: ClassId): void {
+  if (img.dataset.rig || !hasRig(cid)) return;
+  img.dataset.rig = '1';
   const view = mountRig(cid, img, () => {
     img.style.display = 'none';
     view!.canvas.style.visibility = '';

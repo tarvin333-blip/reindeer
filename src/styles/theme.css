@@ -4453,10 +4453,101 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 
 /* Title screen (PATCH 204): painted blue-hour scene, quiet logo, buttons without a panel */
 #titleBgCanvas { image-rendering: pixelated; background: #2a3259; }
-#titleScreen .ff-logo-wrap { top: 3.5%; width: 100%; transition: opacity 3.2s ease-in-out; }
+#titleScreen .ff-logo-wrap { top: 3.5%; width: 100%; transition: opacity 2.4s ease-in-out; }
 #titleScreen .title-logo-img { width: calc(100% * 256 / 272); max-width: none; max-height: 34dvh; image-rendering: pixelated; filter: none; animation: titleBreath 9s ease-in-out infinite; }
 @keyframes titleBreath { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 #titleScreen .title-menu-wrap { left: 50%; right: auto; width: min(76%, 320px); margin-left: calc(min(76%, 320px) / -2); background: none; border: 0; border-image: none; box-shadow: none; padding: 0; gap: 9px; transition: opacity 1.4s ease-out, transform 1.4s ease-out; }
 #titleScreen .title-account { color: #fff; text-shadow: 0 1px 0 #3a3c6a, 1px 0 0 #3a3c6a, -1px 0 0 #3a3c6a, 0 -1px 0 #3a3c6a; }
 #titleScreen .intro-skip-btn { opacity: 0.72; }
 @media (prefers-reduced-motion: reduce) { #titleScreen .title-logo-img { animation: none; } }
+
+/* ===== Hero select + class select (PATCH 205): the hero stands in a full scene; lacquer plates below ===== */
+#heroSelectScreen, #classSelectScreen { padding: 0 10px 8px; gap: 7px; justify-content: flex-start; background: #201d3a; color: #fff3d6; isolation: isolate; }
+.pick-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; image-rendering: pixelated; }
+#heroSelectScreen::before, #classSelectScreen::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(#17152e99 0, #17152e00 16%, #17152e00 52%, #17152ecc 80%); }
+.pick-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 8px; flex: none; min-height: 42px; }
+.pick-head .px-btn { font-size: 14px; padding: 5px 9px; min-width: 34px; }
+.pick-title { font-size: 19px; font-weight: 700; letter-spacing: 1px; text-shadow: 0 2px 0 #14102a, 1px 0 0 #14102a, -1px 0 0 #14102a; }
+.pick-count { font-size: 17px; font-weight: 700; min-width: 34px; text-align: right; text-shadow: 0 2px 0 #14102a; }
+.pick-plate { position: relative; flex: none; border: 0 solid; border-image: url('/assets/ui/hud_plate.png') 8 fill / 10px stretch; padding: 11px 13px; text-shadow: 1px 1px 0 #14102a; }
+.pick-actions { display: flex; gap: 8px; flex: none; }
+.pick-actions .px-btn { flex: 1; font-size: 19px; min-height: 46px; padding: 6px 8px; }
+.pick-slot { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5px; cursor: pointer; font-family: inherit; color: #fff3d6;
+  background: linear-gradient(#4a5583, #2e3459) center / calc(100% - 8px) calc(100% - 8px) no-repeat; border: 0 solid; border-image: url('/assets/ui/slot_oak.png') 12 13 / 9px stretch; }
+.pick-slot canvas { width: 48px; height: 48px; max-width: 100%; image-rendering: pixelated; object-fit: contain; }
+.pick-slot.on { border-image-source: url('/assets/ui/slot_sel.png'); transform: translateY(-4px); filter: brightness(1.12); }
+.pick-slot.locked canvas { filter: brightness(0) drop-shadow(0 0 1px #a99bdc); }
+.pick-slot span { font-size: 26px; line-height: 1; color: #cfc6ee; }
+
+.hs-stage { position: relative; flex: 1; min-height: 0; }
+.hs-hero { position: absolute; inset: 0; display: none; justify-content: center; align-items: flex-end; }
+.hs-hero.on { display: flex; animation: hsArrive .42s steps(6, end); }
+.hs-hero::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 210px; height: 22px; margin-left: -105px; background: radial-gradient(closest-side, #14102a99 0 55%, #14102a55 56% 80%, #14102a00 81%); }
+.hs-hero img, .hs-hero canvas { position: relative; height: 106%; max-width: 100%; object-fit: contain; object-position: center bottom; margin-bottom: -2%; image-rendering: auto; pointer-events: none; }
+@keyframes hsArrive { from { transform: translateY(16px); opacity: 0; } }
+.hs-plate { text-align: center; min-height: 80px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 9px 46px; }
+.hs-big { font-size: 24px; font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-line { font-size: 16px; line-height: 1.2; } .hs-line em { font-style: normal; color: #ffd98e; font-weight: 700; }
+.hs-line.dim { color: #b9b3d8; font-size: 14px; } .hs-line.warn { color: #ffb3a6; }
+#heroSelectScreen .hs-del { top: 50%; right: 11px; margin-top: -18px; width: 36px; height: 36px; background: #0003; border: 0; }
+.hs-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; flex: none; }
+.hs-slots .pick-slot { height: 82px; }
+.hs-slots b { font-size: 13px; line-height: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-slots .empty { background-image: linear-gradient(#3b416b, #262a4a); }
+.hs-slots .empty span { height: 40px; font-size: 38px; color: #ffd98e; }
+#heroSelectScreen .hs-play { font-size: 23px; letter-spacing: 1px; }
+#heroSelectScreen .hs-account { color: #d9d3f2; font-size: 13px; padding: 0; flex: none; }
+
+#classSelectScreen .cs-showcase-bg { inset: 0 0 auto; height: 78%; z-index: -2; background: #201d3a; }
+#classSelectScreen #lodgeCanvas { object-fit: cover; object-position: 50% 100%; image-rendering: pixelated; }
+#classSelectScreen::before { background: linear-gradient(#17152eb3 0, #17152e00 20%, #17152e00 44%, #201d3a 78%); }
+#classSelectScreen .cs-showcase-stage { flex: 1 1 0; min-height: 0; max-height: none; height: auto !important; margin: 0 !important; border: 0; box-shadow: none; background: none; }
+#classSelectScreen .cs-showcase-info { position: absolute; left: 0; top: 2px; width: 60%; padding: 0; gap: 6px; z-index: 5; pointer-events: none; }
+#classSelectScreen .cs-hero-title { font-family: 'Press Start 2P', monospace; font-size: 22px; line-height: 1.3; font-weight: 400; color: var(--cls, #fff); white-space: normal; text-shadow: 0 3px 0 #14102a, 2px 0 0 #14102a, -2px 0 0 #14102a, 0 -2px 0 #14102a, 2px 3px 0 #14102a, -2px 3px 0 #14102a; }
+#classSelectScreen .cs-role-pill { background: #14102acc; color: #fff3d6; font-size: 14px; padding: 2px 8px; border-left: 3px solid var(--cls); }
+#classSelectScreen .cs-carousel-ring { left: 0; right: 0; width: auto; height: 100%; }
+#classSelectScreen .cs-carousel-ring::before { content: ''; position: absolute; left: 50%; bottom: -6px; width: 260px; height: 34px; margin-left: -130px; background: radial-gradient(closest-side, #14102a88 0 70%, transparent 71%); opacity: .5; }
+#classSelectScreen .cs-car-slide { left: 0; right: 0; margin: 0 auto; height: 100%; width: 100%; --fit-s: 1; --fit-y: 1.5%; }
+#classSelectScreen .cs-car-slide.pos-left, #classSelectScreen .cs-car-slide.pos-right { opacity: .55; filter: brightness(.32); }
+#classSelectScreen .cs-car-slide.pos-left { transform: translate3d(-40%, -3%, -40px) scale(.72); }
+#classSelectScreen .cs-car-slide.pos-right { transform: translate3d(40%, -3%, -40px) scale(.72); }
+#classSelectScreen .cs-arrow-btn { width: 34px; height: 50px; top: 56%; background: #14102a99; border-color: #e0a440; }
+#classSelectScreen .cs-arrow-btn.left { left: -4px; } #classSelectScreen .cs-arrow-btn.right { right: -4px; }
+#classSelectScreen .cs-quote-bub { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); z-index: 7; width: max-content; max-width: 96%; background: #14102ad9; color: #fff3d6; border: 0; box-shadow: none; border-left: 3px solid var(--cls); border-right: 3px solid var(--cls); font-size: 14.5px; line-height: 1.25; padding: 4px 9px; text-align: center; animation: none; }
+.cs-slots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; flex: none; }
+.cs-slots .pick-slot { height: 52px; padding: 2px; border-image-width: 7px; }
+.cs-slots .pick-slot canvas { width: 40px; height: 40px; }
+.cs-slots .soon { cursor: default; }
+.cs-dock { display: flex; flex-direction: column; gap: 8px; }
+.cs-dock .cs-smooth-bars { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.cs-dock .cs-sbar-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 0; }
+.cs-dock .cs-sbar-lbl { width: auto; color: #cfc6ee; font-size: 8px; line-height: 13px; }
+.cs-dock .cs-sbar-val { width: auto; color: #fff3d6; order: 1; line-height: 13px; font-size: 14px; }
+.cs-dock .cs-sbar-track { order: 2; grid-column: 1 / -1; height: 8px; background: #0e0b20; border-color: #7f8fb0; }
+.cs-dock .cs-skills-card { margin: 0; gap: 3px; height: 116px; }
+.cs-tabs { display: flex; gap: 5px; margin-bottom: 3px; }
+.cs-tabs button { flex: 1; min-width: 0; font: inherit; font-size: 14px; font-weight: 700; color: #b9b3d8; background: #0e0b2088; border: 0; border-bottom: 3px solid #4b4678; padding: 6px 2px; cursor: pointer; }
+.cs-tabs button.on { color: #fff3d6; border-color: var(--cls); background: #3a3566; }
+.cs-skill-name { font-size: 16px; font-weight: 700; color: var(--cls); line-height: 1.15; }
+.cs-skill-text { font-size: 15px; line-height: 1.22; }
+.cs-unlock { position: relative; height: 18px; margin-top: 5px; background: #0e0b20; box-shadow: 0 0 0 2px #7f8fb0; }
+.cs-unlock i { position: absolute; inset: 0 auto 0 0; background: var(--cls); }
+.cs-unlock span { position: relative; display: block; text-align: center; font-size: 14px; line-height: 18px; }
+#classSelectScreen .pick-actions .px-input { flex: 0 0 41%; min-width: 0; font-size: 17px; padding: 6px 9px; }
+@media (max-height: 700px) {
+  .hs-slots .pick-slot { height: 66px; } .hs-slots .pick-slot canvas { width: 36px; height: 36px; } .hs-slots .empty span { height: 32px; font-size: 32px; }
+  .hs-plate { min-height: 70px; padding-top: 7px; padding-bottom: 7px; }
+  #classSelectScreen .cs-hero-title { font-size: 18px; }
+  .cs-slots .pick-slot { height: 46px; }
+  .cs-dock { padding: 9px 12px; gap: 5px; } .cs-dock .cs-skills-card { height: 114px; }
+}
+#classSelectScreen .cs-showcase-info { width: 100%; }
+#classSelectScreen .cs-hero-title { white-space: nowrap; }
+#classSelectScreen .cs-carousel-ring { height: auto; top: 26px; bottom: 32px; }
+#heroSelectScreen .hs-del { font-size: 26px; }
+#heroSelectScreen .hs-del .pi, #heroSelectScreen .hs-del img, #heroSelectScreen .hs-del canvas { width: 26px !important; height: 26px !important; }
+.pick-slot.locked { background-image: linear-gradient(#8d8fc4, #5a5c92); }
+@media (max-height: 700px) {
+  #classSelectScreen .cs-carousel-ring { top: 14px; bottom: 0; }
+  #classSelectScreen .cs-quote-bub { display: none; }
+}

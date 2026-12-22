@@ -1,68 +1,113 @@
-import { homeBackground } from '../graphics/arenaArt';
+import { drawMenuHero } from '../graphics/heroSprites';
 /**
- * HERO SELECT (PATCH 95): the roster of up to 4 heroes, shown before playing. Tap a hero = play it,
- * empty slot = create a new hero there, 🗑 = delete (asks once more on the card). Roster data: state/roster.ts.
+ * HERO SELECT (PATCH 95): the roster of up to 4 heroes, shown before playing. Tap a slot = show that hero,
+ * PLAY starts it, an empty slot = NEW HERO, 🗑 = delete (asks once more). Roster data: state/roster.ts.
  */
+import { homeArt } from '../graphics/arenaArt';
 import { SFX, ensureAudio } from '../audio/sfx';
-import { CLASSES } from '../data/racesAndClasses';
+import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { currentAccount, notifyRosterChanged } from '../online/account';
 import { deleteMyOnlineAvatar } from '../online/pvpService';
 import { save, uiFlags } from '../state/saveStore';
 import { beginNewInSlot, deleteSlot, getRoster, MAX_HEROES, playSlot, rosterCount } from '../state/roster';
+import { rigSlide } from './charCreateScreen';
 import { showScreen, showToast } from './screenManager';
 import { skipGuidedTutorial } from './guidedTutorial';
 import { continueGame, startNewGameFlow } from './titleScreen';
 
 let confirmDel = -1;
+let picked = -1; // -1 = the last played hero
 
 const esc = (t: string): string => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
+const CLASS_ORDER_IDS = Object.keys(CLASSES);
+const classOf = (id: string) => (CLASSES as Record<string, (typeof CLASSES)[ClassId]>)[id] || CLASSES.striker;
+
+/** The big hero. One <img> per class is kept, so its moving canvas (artRig) is only built once. */
+function showHero(classId: string | null): void {
+  const stage = document.getElementById('hsStage');
+  if (!stage) return;
+  if (classId && !stage.querySelector(`[data-hero="${classId}"]`)) {
+    const box = document.createElement('div');
+    box.className = 'hs-hero';
+    box.dataset.hero = classId;
+    const img = document.createElement('img');
+    img.alt = classOf(classId).en;
+    img.draggable = false;
+    img.src = `${import.meta.env.BASE_URL}assets/portraits/${classId}.png`;
+    box.append(img);
+    stage.append(box);
+    rigSlide(img, classId as ClassId);
+  }
+  stage.querySelectorAll<HTMLElement>('.hs-hero').forEach(b => b.classList.toggle('on', b.dataset.hero === classId));
+}
+
+function ago(ts?: number): string {
+  if (!ts) return '';
+  const h = (Date.now() - ts) / 3600000;
+  return h < 1 ? 'Played just now' : h < 24 ? `Played ${Math.floor(h)}h ago` : `Played ${Math.floor(h / 24)}d ago`;
+}
+
 export function renderHeroSelect(): void {
   const grid = document.getElementById('hsGrid');
-  if (!grid) return;
+  const plate = document.getElementById('hsPlate');
+  const actions = document.getElementById('hsActions');
+  if (!grid || !plate || !actions) return;
   const r = getRoster();
-  const base = import.meta.env.BASE_URL;
-  const cards: string[] = [];
-  for (let i = 0; i < MAX_HEROES; i++) {
-    const h = r.slots[i];
-    if (!h) {
-      cards.push(`<button class="hs-card hs-empty" onclick="heroSelectAct('new',${i})"><span class="hs-plus">+</span><span>NEW HERO</span></button>`);
-      continue;
-    }
-    const cls = (CLASSES as Record<string, { en: string }>)[h.classId];
-    if (confirmDel === i) {
-      cards.push(`<div class="hs-card hs-confirm"><div class="hs-q">Delete <b>${esc(h.name)}</b>?</div>
-        <div class="hs-warn">LV.${h.level} ${esc(cls?.en || h.classId)} and all progress are gone for good.</div>
-        <button class="px-btn btn-berry" onclick="heroSelectAct('del',${i})">DELETE</button>
-        <button class="px-btn" onclick="heroSelectAct('keep',${i})">KEEP</button></div>`);
-      continue;
-    }
-    cards.push(`<div class="hs-card ${i === r.active && save.hasSave ? 'hs-last' : ''}" onclick="heroSelectAct('play',${i})">
-      <div class="hs-art" style="background:${homeBackground(h.classId)}"><img src="${base}assets/portraits/${esc(h.classId)}.png" alt="" draggable="false"></div>
-      <div class="hs-name">${esc(h.name || 'Hero')}</div>
-      <div class="hs-sub">LV.${h.level} ${esc(cls?.en || h.classId)}</div>
-      ${i === r.active && save.hasSave ? '<div class="hs-tag">LAST PLAYED</div>' : ''}
-      <button class="hs-del" title="Delete hero" onclick="event.stopPropagation(); heroSelectAct('ask',${i})">🗑</button>
-    </div>`);
+  if (picked < 0 || picked >= MAX_HEROES) picked = r.slots[r.active] ? r.active : Math.max(0, r.slots.findIndex(Boolean));
+  const hero = r.slots[picked];
+
+  grid.innerHTML = r.slots.concat(Array(MAX_HEROES).fill(null)).slice(0, MAX_HEROES).map((h, i) => {
+    const on = i === picked ? 'on' : '';
+    return h
+      ? `<button class="pick-slot ${on}" onclick="heroSelectAct('pick',${i})" aria-label="${esc(h.name || 'Hero')}"><canvas id="hsMini_${i}" class="px sp-24-2x" width="24" height="24"></canvas><b>${esc(h.name || 'Hero')}</b></button>`
+      : `<button class="pick-slot empty ${on}" onclick="heroSelectAct('pick',${i})" aria-label="Empty slot"><span>+</span><b>NEW</b></button>`;
+  }).join('');
+  r.slots.forEach((h, i) => {
+    if (h) drawMenuHero(document.getElementById(`hsMini_${i}`) as HTMLCanvasElement | null, { classId: classOf(h.classId).id, raceId: classOf(h.classId).raceId });
+  });
+
+  showHero(hero ? classOf(hero.classId).id : null);
+  document.getElementById('heroSelectScreen')?.classList.toggle('no-hero', !hero);
+  if (hero && confirmDel === picked) {
+    plate.innerHTML = `<div class="hs-big">Delete ${esc(hero.name)}?</div>
+      <div class="hs-line warn">LV.${hero.level} ${esc(classOf(hero.classId).en)} and all progress are gone for good.</div>`;
+    actions.innerHTML = `<button class="px-btn btn-berry" onclick="heroSelectAct('del',${picked})">DELETE</button>
+      <button class="px-btn" onclick="heroSelectAct('keep',${picked})">KEEP</button>`;
+  } else if (hero) {
+    plate.innerHTML = `<div class="hs-big">${esc(hero.name || 'Hero')}</div>
+      <div class="hs-line"><em>LV.${hero.level}</em> ${esc(classOf(hero.classId).en)}</div>
+      <div class="hs-line dim">${ago(hero.savedAt)}</div>
+      <button class="hs-del" title="Delete hero" aria-label="Delete hero" onclick="heroSelectAct('ask',${picked})">🗑</button>`;
+    actions.innerHTML = `<button class="px-btn btn-sage hs-play" onclick="heroSelectAct('play',${picked})">PLAY</button>`;
+  } else {
+    plate.innerHTML = `<div class="hs-big">A place by the fire</div>
+      <div class="hs-line">This spot is still empty.</div>`;
+    actions.innerHTML = `<button class="px-btn btn-gold hs-play" onclick="heroSelectAct('new',${picked})">+ NEW HERO</button>`;
   }
-  grid.innerHTML = cards.join('');
   const cnt = document.getElementById('hsCount');
   if (cnt) cnt.textContent = `${r.slots.filter(Boolean).length}/${MAX_HEROES}`;
   const acc = document.getElementById('hsAccount');
   if (acc) {
     const u = currentAccount();
-    acc.innerHTML = u
-      ? `👤 ${esc(u.name)}: your heroes are saved to your Google account.`
-      : `👤 Guest: heroes are saved on this device only. Sign in (⚙️ Settings) to keep them on your Google account.`;
+    acc.textContent = u ? `👤 ${u.name}: saved to your Google account` : '👤 Guest: heroes are saved on this device only';
   }
   hydrateAllIcons();
 }
 
+/** Boot preload: the hidden classes are only fetched when the player owns one. */
+export const rosterPortraits = (): string[] => getRoster().slots
+  .filter(h => h?.classId === 'archer' || h?.classId === 'scythe')
+  .map(h => `${import.meta.env.BASE_URL}assets/portraits/${h!.classId}.png`);
+
 export function openHeroSelect(): void {
+  // Class select is the next stop: fetch its backdrops while the player looks at the heroes
+  CLASS_ORDER_IDS.forEach(id => void homeArt(id));
   ensureAudio();
   SFX.click();
   confirmDel = -1;
+  picked = -1;
   showScreen('heroSelectScreen');
   renderHeroSelect();
 }
@@ -87,12 +132,14 @@ export function heroSelectAct(what: string, i: number): void {
     startNewGameFlow(rosterCount() > 0); // later heroes skip the prologue
     return;
   }
-  if (what === 'ask') confirmDel = i;
+  if (what === 'pick') { confirmDel = -1; picked = i; }
+  else if (what === 'ask') confirmDel = i;
   else if (what === 'keep') confirmDel = -1;
   else if (what === 'del') {
     confirmDel = -1;
     const name = getRoster().slots[i]?.name || 'Hero';
     const pid = deleteSlot(i);
+    picked = -1;
     if (pid) void deleteMyOnlineAvatar(pid);
     notifyRosterChanged();
     showToast(`🗑 ${name} was deleted.`);

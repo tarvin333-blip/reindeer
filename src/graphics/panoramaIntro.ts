@@ -7,8 +7,8 @@ import { mapHeroFrame, mapHeroPath } from './heroSprites';
  * All positions are art pixels; the canvas is resized to the screen's shape and shown pixelated.
  */
 const ART_W = 384;
-const HOLD = 2.6;
-const PAN = 13.5;
+const HOLD = 1.8;
+const PAN = 9;
 /** Seconds after the start when the logo begins to fade in. */
 const LOGO_AT = HOLD + PAN * 0.74;
 
@@ -168,8 +168,9 @@ function drawFog(c: CanvasRenderingContext2D, W: number, y: number, drift: numbe
   c.globalAlpha = 1;
 }
 
-export function renderCinematicTitle(dt: number, tSec: number, onCompleteIntro: () => void): void {
-  const cv = document.getElementById('titleBgCanvas') as HTMLCanvasElement | null;
+/** Also the backdrop of YOUR HEROES (`village`): the camera glides back down to the fire. */
+export function renderCinematicTitle(dt: number, tSec: number, onCompleteIntro: () => void, village = false): void {
+  const cv = document.getElementById(village ? 'hsBgCanvas' : 'titleBgCanvas') as HTMLCanvasElement | null;
   const c = cv?.getContext('2d');
   if (!cv || !c || !cv.clientWidth || !cv.clientHeight) return;
   const ratio = cv.clientHeight / cv.clientWidth;
@@ -180,7 +181,10 @@ export function renderCinematicTitle(dt: number, tSec: number, onCompleteIntro: 
 
   const art = [FAR, WOOD2, WOOD1, NEAR].map(sharedImage);
   const ready = art.every(i => i.complete && i.naturalWidth);
-  if (!introState.done) {
+  if (village) {
+    introState.cam += (1 - introState.cam) * (1 - Math.exp(-dt * 2.2));
+    if (introState.cam > 0.998) introState.cam = 1;
+  } else if (!introState.done) {
     // wait while the loading screen or the age question still covers the scene
     const covered = document.querySelector('#loadingScreen.show, #ageGateModal.open');
     if (ready && !covered) introState.time += dt;

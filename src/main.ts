@@ -2,6 +2,7 @@ import { drawArena } from './graphics/arenaArt';
 import { initDesktopScale } from './ui/desktopScale';
 import { initAccount } from './online/account';
 import { classSelectBackToHeroes, heroSelectAct, heroSelectBack, openHeroSelect, renderHeroSelect } from './ui/heroSelect';
+import { rosterPortraits } from './ui/heroSelect';
 import { AUTOPLAY_KEY } from './state/roster';
 import { accountAct, closeAccount, initAccountUi, openAccount } from './ui/accountUi';
 import { showPatchLabel } from './version';
@@ -40,6 +41,7 @@ import {
   pickCcClass,
   renderCharCreate,
   renderClassSelect,
+  csSkillTab,
   stepCcClass
 } from './ui/charCreateScreen';
 import { initCampInputs, tickAndRenderCamp } from './camp/campScene';
@@ -205,6 +207,7 @@ Object.assign(window, {
   ccGoBack,
   goClassSelect,
   pickCcClass,
+  csSkillTab,
   stepCcClass,
   confirmClassAndEnterLobby,
   openFacilityDrawer,
@@ -296,6 +299,9 @@ function loop(ts: number): void {
   if (document.getElementById('titleScreen')?.classList.contains('active')) {
     renderCinematicTitle(dt, tSec, completeIntro);
   }
+  if (document.getElementById('heroSelectScreen')?.classList.contains('active')) {
+    renderCinematicTitle(dt, tSec, completeIntro, true);
+  }
   if (document.getElementById('classSelectScreen')?.classList.contains('active')) {
     drawArena(tSec, document.getElementById('csShowcaseStage')?.dataset.hero || 'striker');
   }
@@ -353,6 +359,7 @@ function bootstrap(): void {
         `${base}assets/portraits/vanguard.png`,
         `${base}assets/portraits/frost.png`,
         `${base}assets/portraits/cleric.png`,
+        ...rosterPortraits(),
         `${base}assets/npcs/cabin.png`,
         `${base}assets/npcs/shop.png`,
         `${base}assets/npcs/forge.png`,

@@ -29,14 +29,17 @@ ooGGoGGoo
 .oooGooo.
 ...ooo...`, { G: '#a8b4c4' });
 const BIN = mk(`
-.ooooooo.
-ooooooooo
-.oGGGGGo.
-.oGoGoGo.
-.oGoGoGo.
-.oGoGoGo.
-.oGGGGGo.
-..ooooo..`, { G: '#a8b4c4' });
+....ooo....
+.ooooRoooo.
+oRRRRRRRRRo
+.ooooooooo.
+.oLGGGGGDo.
+.oLGDGDGDo.
+.oLGDGDGDo.
+.oLGDGDGDo.
+.oLGDGDGDo.
+..oLGGGDo..
+..ooooooo..`, { G: '#a8b4c4', L: '#dbe4ee', D: '#6f7c92', R: '#e07a80' });
 const STONE = mk(`
 ...ooooo..
 ..oBWWBBo.

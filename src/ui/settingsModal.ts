@@ -188,7 +188,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'All sound mutes everything. BGM includes Wilds ambience. Adjust SFX for actions and buttons. Your levels stay on this device.',
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
-      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a hero to play, an empty slot to create one, 🗑 to delete (asks again). In the village: ⚙️ > 👥 SWITCH.',
+      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). In the village: ⚙️ > 👥 SWITCH.',
       'Settings > 👤 SIGN IN links all your heroes to your Google account: they save to the cloud and load on any device you sign in on. Heroes already on this device are linked the first time you sign in.',
       'Settings > CLOUD SAVE gives a recovery code to move your hero to another phone.'
     ]

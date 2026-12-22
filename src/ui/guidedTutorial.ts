@@ -34,7 +34,7 @@ const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
     pointer: '⬆️ Character stage & hero name',
     targetId: 'csShowcaseStage',
     title: 'Choose your Reindeer Tribe hero (1/3)',
-    body: 'Welcome to <b>Xmas Merge RPG!</b> Above is your hero\'s look. You can type any hero name you like in the box at the lower left.',
+    body: 'Welcome to <b>Xmas Merge RPG!</b> Above is your hero\'s look. You can type any hero name you like in the box at the bottom.',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   },
@@ -52,7 +52,7 @@ const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
     pointer: '⬇️ Stats & class skills',
     targetId: 'csDetailPanel',
     title: 'Learn the stats (3/3)',
-    body: '<b>HP</b> = health • <b>ATK</b> = attack damage • <b>DEF</b> = reduces boss damage • <b>MAG</b> = magic and healing power. When ready, press <b>ENTER CAMP</b>!',
+    body: '<b>HP</b> = health • <b>ATK</b> = attack damage • <b>DEF</b> = reduces boss damage • <b>MAG</b> = magic and healing power. Tap <b>ATTACK</b>, <b>ULTIMATE</b> and <b>PASSIVE</b> to read each skill. When ready, press <b>ENTER CAMP</b>!',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   }
