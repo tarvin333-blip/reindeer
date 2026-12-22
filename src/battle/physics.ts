@@ -161,6 +161,8 @@ export const phys = {
   isDown: false,
   dropCD: 0,
   hitStop: 0,
+  /** performance.now() until which the hero's strike waits: an ULT is still breaking blocks (the Combat Phase veil would hide it). */
+  ultHold: 0,
   canvasShake: 0,
   pairSwapTimer: 0,
   pairSwapPulse: 0,
@@ -211,6 +213,11 @@ export function registerHudUpdater(fn: () => void): void {
 let blocksBrokenHook: ((group: string, count: number) => void) | null = null;
 const boardOverlays: ((ctx: CanvasRenderingContext2D) => void)[] = [];
 /** Extra drawing on top of the blocks (ULT board effects in ultBoard.ts). */
+/** Drawn after the board background, BEHIND the blocks. */
+const boardUnderlays: ((ctx: CanvasRenderingContext2D) => void)[] = [];
+export function registerBoardUnderlay(fn: (ctx: CanvasRenderingContext2D) => void): void {
+  boardUnderlays.push(fn);
+}
 export function registerBoardOverlay(fn: (ctx: CanvasRenderingContext2D) => void): void {
   boardOverlays.push(fn);
 }
@@ -219,7 +226,7 @@ export function registerBoardOverlay(fn: (ctx: CanvasRenderingContext2D) => void
  * Shatter board cells from a ULT effect: counts as broken blocks of their colour (strike charge +
  * auto skills), adds damage, throws shards. The caller runs applyGravity() when the effect ends.
  */
-export function shatterBoardCells(cells: [number, number][], shard: string, perCell: number): number {
+export function shatterBoardCells(cells: [number, number][], shard: string, perCell: number, quiet = false): number {
   const byGroup = new Map<string, number>();
   let n = 0;
   for (const [r, c] of cells) {
@@ -229,10 +236,10 @@ export function shatterBoardCells(cells: [number, number][], shard: string, perC
       const u = getUnitById(getDeckUnitId(cell.slotIdx));
       const g = getUnitColorGroup(u);
       byGroup.set(g, (byGroup.get(g) || 0) + 1);
-      spawnParticles(cellCenter(r, c).x, cellCenter(r, c).y, u.bg, 6);
+      if (!quiet) spawnParticles(cellCenter(r, c).x, cellCenter(r, c).y, u.bg, 6);
     }
     const pt = cellCenter(r, c);
-    spawnParticles(pt.x, pt.y, shard, 7);
+    if (!quiet) spawnParticles(pt.x, pt.y, shard, 7);
     phys.grid[r][c] = null;
     n++;
   }
@@ -1808,7 +1815,7 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   battle.phase = 'PUZZLE';
   notifyHudUpdate();
   const hasCharge = battle.turnDmg > 0 || battle.turnHeal > 0 || battle.turnShield > 0;
-  if (battle.playerAtb >= 100 && hasCharge && actionTrigger) {
+  if (battle.playerAtb >= 100 && hasCharge && actionTrigger && performance.now() >= phys.ultHold) {
     actionTrigger();
   }
 }
@@ -2009,6 +2016,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   //    every merged block beats lub-dub together (whole-pixel grow, sharp attack / eased fall), a soft
   //    heartbeat sound plays for the first HEART_SOUND_BEATS beats after a block forms or grows (then the
   //    beat stays visual only, so it never nags), and now and then a pixel shine streak sweeps across it.
+  for (const fn of boardUnderlays) fn(ctx);
   const { blocks, covered } = findPowerBlocks();
   const pulse = Math.sin(tSec * 5) * 0.5 + 0.5;
   const beatIdx = Math.floor(tSec / HEART_PERIOD);

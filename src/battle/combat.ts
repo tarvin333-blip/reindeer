@@ -766,7 +766,7 @@ export async function useClassSkill(): Promise<void> {
       if (vLv >= 3) {
         battle.bossAtb = 0;
         staggerStars();
-        window.setTimeout(() => { if (live()) spawnFloat('STAGGER!', false, 'dmg-crit skill-name'); }, 380);
+        window.setTimeout(() => { if (live()) spawnFloat('STAGGER!', true, 'dmg-crit skill-name'); }, 380);
       }
       void vanguardGroundPound(12 + battle.playerAtk * 0.5, rows, shieldLanding(), n => {
         if (!live()) return;

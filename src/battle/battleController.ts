@@ -1872,7 +1872,7 @@ export function tickBattle(dt: number): void {
 
       updateAtbBarsOnly();
 
-      if (battle.phase === 'PUZZLE' && battle.playerAtb >= 100 && hasChargedPuzzleAction() && !(battle.duelFrozenT > 0)) {
+      if (battle.phase === 'PUZZLE' && battle.playerAtb >= 100 && hasChargedPuzzleAction() && !(battle.duelFrozenT > 0) && performance.now() >= phys.ultHold) {
         void runPlayerAction();
       }
       if (!stunned && battle.bossAtb >= 100 && !battle.bossActing && !battle.liveDuel) {

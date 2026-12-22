@@ -352,17 +352,17 @@ export function curseBreak(r: number, col: number): void {
     }
   });
 }
-/** Cracks jump through the bottom rows in hard steps, from under the landing point outwards. */
-export function crackRows(rows: number, fromX: number | undefined, jolt: (step: number) => void): { ms: number; stop: () => void } {
+/** Cracks jump through the bottom rows in hard steps, left to right (the way the spikes will come). */
+export function crackRows(rows: number, jolt: (step: number) => void): { ms: number; stop: () => void } {
   if (!open()) return { ms: 0, stop: () => undefined };
-  const box = cv!.getBoundingClientRect(), sx = Math.max(X(0) + 6, Math.min(X(COLS) - 6, fromX ? (fromX - box.left) / box.width * G.w : G.foeX)), STEPS = 4, GAP = 110;
+  const sx = X(0) + 1, STEPS = 4, GAP = 110;
   type Seg = { x: number; y: number; X: number; Y: number; at: number; w: number };
   const segs: Seg[] = [], far = Math.max(sx - X(0), X(COLS) - sx);
-  for (let r = ROWS - rows; r < ROWS; r++) for (const dir of [-1, 1]) {
+  for (let r = ROWS - rows; r < ROWS; r++) for (const dir of [1]) {
     let x = sx, y = Y(r) + G.cs * 0.5, n = r * 31 + dir;
     while (x > X(0) && x < X(COLS)) {
       const nx = Math.max(X(0), Math.min(X(COLS), x + dir * (5 + hash(n) * 6))), ny = Y(r) + G.cs * (0.1 + hash(n + 1) * 0.8), at = Math.abs(x - sx) / far;
-      segs.push({ x, y, X: nx, Y: ny, at, w: G.cs < 18 ? 1 : at < 0.55 ? 3 : 2 });
+      segs.push({ x, y, X: nx, Y: ny, at, w: G.cs < 18 ? 1 : 2 });
       if (hash(n + 2) > 0.45) { const up = hash(n + 3) > 0.5 ? -1 : 1, bx = Math.max(X(0), Math.min(X(COLS), nx + dir * (2 + hash(n + 5) * 5))), by = Math.max(Y(ROWS - rows), Math.min(Y(ROWS), ny + up * G.cs * (0.4 + hash(n + 4) * 0.4))); segs.push({ x: nx, y: ny, X: bx, Y: by, at: at + 0.12, w: 1 }); }
       x = nx; y = ny; n += 7;
     }
@@ -438,7 +438,6 @@ export function buildShield(total: number, ready: () => void): (r: number, col: 
   });
   return (r, col, i) => {
     const x0 = X(col) + G.cs / 2, y0 = Y(r) + G.cs / 2, MS = 600 + (i % 3) * 60, side = i % 2 ? 1 : -1;
-    spray(x0, y0, 9, STONE, { vx: 80, vy: 150, big: 0.75, g: 460 });
     let in_ = false;
     run(MS + 40, (c, t) => {
       const k = clamp(t / MS), e = k * k * (3 - 2 * k);

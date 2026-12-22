@@ -14,6 +14,7 @@ import { sharedImage } from '../graphics/assetLoader';
 import { freeSoul, buildShield, crackRows, curseBreak, flingJunk, goldenRibbons, hammerWave, leafBurst, leafWind, resetFlow, snowDrift, soulTide, thudDust } from './boardFlow';
 import { setTileScale } from '../graphics/blockArt';
 import { drawEnemyObstacleTile } from '../graphics/gridTileRenderer';
+import { crumbleSpikes, raiseSpike, resetSpikes } from './rockWave';
 import { getUnitById, getUnitColorGroup } from '../data/units';
 import {
   applyGravity,
@@ -62,6 +63,8 @@ function addFx(dur: number, draw: Fx['draw']): void {
 
 export function resetUltBoard(): void {
   resetFlow();
+  resetSpikes();
+  phys.ultHold = 0;
   fxs.length = 0;
   frozen.clear();
 }
@@ -134,10 +137,10 @@ function drawIce(ctx: CanvasRenderingContext2D, r: number, c: number, p: number,
  * then the block gives way with a white impact frame, hit-stop, a heavy clack and chunks.
  * The gap shrinks for long lists so a full ULT never drags past ~1.2 s.
  */
-async function crunchCells(cells: [number, number][], shard: string, perCellDmg: number, after?: (r: number, c: number, i: number) => void): Promise<void> {
+async function crunchCells(cells: [number, number][], shard: string, perCellDmg: number, after?: (r: number, c: number, i: number) => void, o: { gap?: number; from?: number; quiet?: boolean } = {}): Promise<void> {
   const live = cells.filter(([r, c]) => phys.grid[r]?.[c]);
   if (!live.length) return;
-  const gap = Math.max(45, Math.min(90, Math.round(1100 / live.length)));
+  const gap = o.gap ?? Math.max(45, Math.min(90, Math.round(1100 / live.length)));
   const cs = phys.cellSize;
   for (let i = 0; i < live.length; i++) {
     const [r, c] = live[i];
@@ -150,12 +153,13 @@ async function crunchCells(cells: [number, number][], shard: string, perCellDmg:
       ctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - k)})`;
       ctx.fillRect(x, y, cs, cs);
     });
-    spawnParticles(x + cs / 2, y + cs / 2, '#3a2a30', 3); // dark chunks read as weight
-    shatterBoardCells([[r, c]], shard, perCellDmg);
+    phys.ultHold = performance.now() + 420; // the strike waits for the last block
+    if (!o.quiet) spawnParticles(x + cs / 2, y + cs / 2, '#3a2a30', 3); // dark chunks read as weight
+    shatterBoardCells([[r, c]], shard, perCellDmg, o.quiet);
     phys.hitStop = Math.max(phys.hitStop, 0.045);
     phys.canvasShake = Math.max(phys.canvasShake, Math.min(9, 3 + i * 0.4));
-    SFX.crunch(i);
-    after?.(r, c, i);
+    SFX.crunch(i + (o.from ?? 0));
+    after?.(r, c, i + (o.from ?? 0));
     await sleep(Math.round(gap * 0.55));
   }
 }
@@ -347,24 +351,34 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
   const rest = lastHit - performance.now();
   if (junk) window.setTimeout(() => { if (battle.active) onJunk(junk); }, Math.max(0, rest));
   await sleep(junk ? 380 : 120); // whatever stood on the junk settles first
-  const crack = crackRows(rows, fromX, i => {
+  const crack = crackRows(rows, i => {
     SFX.crunch(i);
     phys.canvasShake = Math.max(phys.canvasShake, 3 + i);
   });
   await sleep(crack.ms + 180); // one silent beat
-  // crushed from under the shield outwards, bottom row first
-  const box = document.getElementById('gameCanvas')?.getBoundingClientRect();
-  const mid = box && fromX ? ((fromX - box.left) / box.width * phys.cw - phys.gridX) / cs - 0.5 : COLS / 2;
-  const cells: [number, number][] = [];
-  for (let row = ROWS - 1; row >= ROWS - rows; row--) {
-    const line: [number, number][] = [];
-    for (let c = 0; c < COLS; c++) if (phys.grid[row][c]) line.push([row, c]);
-    cells.push(...line.sort((p, q) => Math.abs(p[1] - mid) - Math.abs(q[1] - mid)));
+  // a wave of rock spikes stabs up from left to right; each one pierces its column and the bottom blocks burst on it
+  const column = (c: number): [number, number][] => Array.from({ length: rows }, (_, k) => [ROWS - 1 - k, c] as [number, number]).filter(([r]) => phys.grid[r][c]);
+  let total = 0, done = 0;
+  for (let c = 0; c < COLS; c++) total += column(c).length;
+  const plate = total ? buildShield(total, onShield) : undefined;
+  for (let c = 0; c < COLS; c++) {
+    raiseSpike(c, rows);
+    SFX.iceShatter(c % 3);
+    phys.canvasShake = Math.max(phys.canvasShake, 6);
+    for (let r = 0; r < ROWS - rows; r++) { // the stack above is kicked up by the thrust
+      const cell = phys.grid[r][c];
+      if (cell && cell.animY >= 0) { cell.animY = -1; cell.animVy = -260; }
+    }
+    const cells = column(c);
+    await sleep(cells.length ? 85 : 60);
+    await crunchCells(cells, '#d9a077', perCellDmg, plate, { gap: 52, from: done, quiet: true });
+    done += cells.length;
   }
-  if (!cells.length) { crack.stop(); onShield(); return; }
-  const plate = buildShield(cells.length, onShield);
-  await crunchCells(cells, '#ffc62e', perCellDmg, plate);
   crack.stop();
+  phys.ultHold = performance.now() + 1500; // ridge, crumble and fall are seen in full
+  await sleep(300); // the whole ridge stands for a beat
+  SFX.iceShatter(2);
+  await sleep(crumbleSpikes());
   if (applyGravity()) { // the stack above comes down as ONE weight
     await sleep(Math.round(Math.sqrt(2 * rows * cs / 2850) * 1000));
     phys.canvasShake = 14;
@@ -372,6 +386,8 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
     SFX.boom();
     thudDust();
   }
+  phys.ultHold = performance.now() + 250;
+  if (!plate) onShield();
 }
 
 // ─────────────────────────── Cleric: Sanctify ───────────────────────────
