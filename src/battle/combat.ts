@@ -7,6 +7,7 @@ import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { bossCast } from '../graphics/bossFx';
 import { isChibi } from '../graphics/chibiBoss';
 import { bumpQuest } from '../state/questState';
+import { LANTERN_HEAL, cleansable } from './obstacleRules';
 import { runSignatureHazard, tickColumnLocks } from './bossHazards';
 import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
@@ -41,6 +42,7 @@ import {
   spawnTurnEnemyObstacles,
   tickEnemyBombTimers,
   spreadVines,
+  ageObstacles,
   triggerAppShake
 } from './physics';
 
@@ -594,6 +596,18 @@ async function bossActionBody(): Promise<void> {
 
   // Always tick Bomb Imps and drop 1 mandatory enemy obstacle on every Boss cycle
   spreadVines();
+  const lit = ageObstacles();
+  if (lit > 0 && battle.bossHp > 0) {
+    // the light never lifts an enraged enemy back over its Last-Stand line
+    const cap = battle.bossEnraged ? Math.round(battle.bossMaxHp * 0.3) : battle.bossMaxHp;
+    const heal = Math.max(0, Math.min(Math.round(battle.bossMaxHp * LANTERN_HEAL * lit), cap - battle.bossHp));
+    if (heal > 0) {
+      battle.bossHp += heal;
+      SFX.heal();
+      spawnFloat(`♥ +${heal}`, true, 'dmg-heal');
+      notifyHudUpdate();
+    }
+  }
   const bombDmg = tickEnemyBombTimers();
   if (bombDmg > 0 && battle.playerHp > 0) {
     battle.playerHp = Math.max(0, battle.playerHp - miracleGuard(bombDmg));
@@ -781,7 +795,7 @@ export async function useClassSkill(): Promise<void> {
         for (let col = 0; col < COLS; col++) {
           const cell = phys.grid[r][col];
           if (!cell) continue;
-          if (cell.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice' || cell.enemyType === 'mould' || cell.enemyType === 'vine' || cell.enemyType === 'vineroot')) {
+          if (cell.kind === 'enemy' && cleansable(cell.enemyType)) {
             phys.grid[r][col] = null;
           } else if (cell.kind === 'unit' && cell.cursed) {
             cell.cursed = false;
@@ -1345,7 +1359,7 @@ function fireSetSkill(set: GearSetDef): void {
       for (let r = 0; r < ROWS; r++) {
         for (let col = 0; col < COLS; col++) {
           const cell = phys.grid[r][col];
-          if (cell?.kind === 'enemy' && (cell.enemyType === 'bomb' || cell.enemyType === 'ice' || cell.enemyType === 'mould' || cell.enemyType === 'vine' || cell.enemyType === 'vineroot')) phys.grid[r][col] = null;
+          if (cell?.kind === 'enemy' && cleansable(cell.enemyType)) phys.grid[r][col] = null;
           else if (cell?.kind === 'unit' && cell.cursed) cell.cursed = false;
         }
       }

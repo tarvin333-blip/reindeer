@@ -100,6 +100,9 @@ export const QUESTS: QuestDef[] = [
   { id: 'qe_tricks', chain: 'tricks', npc: 'elder', title: 'Sweet Traps', target: 3, key: 'new_block', minLevel: 3,
     teach: 'Candy Slimes drop <b>moulds</b> (blast the same colour beside one). Frost Wolves plant <b>vines</b> (cut the root).',
     goal: 'Crack moulds or cut vine roots 3 times', reward: { sp: 1 }, go: 'wilds' },
+  { id: 'qe_guardians', chain: 'tricks', npc: 'elder', title: 'Know Their Tricks', target: 8, key: 'new_block', minLevel: 6,
+    teach: 'Bosses bring their own blocks. <b>Snowballs</b> grow, <b>gears</b> must all be loosened, <b>hot ingots</b> burn back, <b>lanterns</b> heal the enemy. Read NEXT and break them in time.',
+    goal: 'Beat 8 trick blocks', reward: { sp: 1, loot: { enh_stone: 3 } }, go: 'wilds' },
 
   { id: 'qf_hell_forge', chain: 'hellforge', npc: 'forge', title: 'Beyond the Anvil', target: 9, needStar: 15,
     state: s => s.facilities.forge || 0,

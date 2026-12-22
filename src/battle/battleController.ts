@@ -120,7 +120,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '🏘️ ULT button & camp upgrades',
     targetId: 'btnClassSkill',
     title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! At LV.3, ask the Smith about matching gear sets. Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Sparkling foes alternate two board moves. Tap courtyard stars for fox rescues, puzzles, clues or optional Guardian Trials. Move around barricades to face the boss. Beat Krampus to reveal Winter Market goods (Shop LV.6–10) and open Zones 6-10. Cross lava at narrow bends. Follow the rails across the yard to the bridge. Amber syrup slows you in Zone 7. Heart candies heal you. Drop Meteors to the bottom in Zone 8. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
+    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! At LV.3, ask the Smith about matching gear sets. Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Sparkling foes alternate two board moves. Tap courtyard stars for fox rescues, puzzles, clues or optional Guardian Trials. Move around barricades to face the boss. Beat Krampus to reveal Winter Market goods (Shop LV.6–10) and open Zones 6-10. Cross lava at narrow bends. Follow the rails across the yard to the bridge. Amber syrup slows you in Zone 7. Heart candies heal you. Drop Meteors to the bottom in Zone 8. Every boss has its own trick block; the first one you meet explains itself. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
   }
 ];
 
@@ -135,6 +135,26 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
     pointer: 'Match its colour!',
     title: 'Candy Mould',
     body: 'A mould only cracks when you blast blocks of <b>the same colour</b> right next to it (a ★ NOVA also works). It pays coins and ULT gauge.'
+  },
+  obstacle_snowball: {
+    pointer: 'Break it while it is small!',
+    title: 'Growing Snowball',
+    body: 'A snowball gets <b>one hit tougher every enemy turn</b> (up to 3). Blast next to it early. The bigger it was, the more shield you get.'
+  },
+  obstacle_gear: {
+    pointer: 'Loosen every gear!',
+    title: 'Linked Gears',
+    body: 'Gears hold each other in place. A blast next to one makes it <b>loose</b>. Loosen <b>all gears before the enemy acts</b> and they burst together: big damage and a slower enemy. Too late and they tighten again.'
+  },
+  obstacle_ingot: {
+    pointer: 'Strike while it is hot!',
+    title: 'Hot Ingot',
+    body: 'While its number shows, one blast next to an ingot <b>throws the fire back</b> for heavy damage. At 0 it cools into iron: 2 hits to break and no damage.'
+  },
+  obstacle_lantern: {
+    pointer: 'Put out the light!',
+    title: 'Heart Lantern',
+    body: 'A lantern <b>heals the enemy every turn</b> while it stands. Blast next to it first: its light then heals you instead.'
   },
   obstacle_vine: {
     pointer: 'Cut the root!',
@@ -288,7 +308,7 @@ export function openBattleTutorial(): void {
 
 function handleTutorialEvent(ev: TutorialEvent): void {
   // Contextual obstacle help (triggers once per obstacle type when actually encountered!)
-  if (ev === 'obstacle_mould' || ev === 'obstacle_vine' || ev === 'obstacle_meteor' || ev === 'obstacle_bomb' || ev === 'obstacle_armor' || ev === 'obstacle_curse' || ev === 'hazard_row' || ev === 'hazard_seal') {
+  if (ev in CONTEXT_HINTS) {
     if (!save.seenHints) save.seenHints = [];
     // never in a live duel: a popup would pause my board while the other player keeps going
     if (!battle.liveDuel && !save.seenHints.includes(ev) && tutorialStep < 0 && !activeContextHint && battle.active) {

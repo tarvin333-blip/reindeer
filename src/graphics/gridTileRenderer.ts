@@ -174,10 +174,15 @@ export function drawEnemyObstacleTile(
   timer?: number,
   color?: UnitColorGroup
 ): void {
-  blit(c, obstacleBlock(type, hp, size, color, () => getObstacleSprite16(type, hp, color)), x, y, size, size);
-  if (type === 'bomb' && timer !== undefined) {
-    cornerTag(c, Math.round(x + size) - 3, Math.round(y + size) - 4, String(timer), '#ffffff', timer <= 1 ? '#d8344c' : '#2a2040', size < 34);
-  } else if (type === 'armor') {
+  // neighbours start their idle at different beats so the pile never blinks in step
+  const beat = Math.floor(performance.now() / 240 + Math.round(x / size) * 1.7);
+  // ice, gears and moulds only glint now and then
+  const glint = type === 'ice' || (type === 'gear' && hp > 1) || type === 'mould';
+  const frame = glint ? (beat % 14 < 4 ? beat % 14 : 0) : beat % 4;
+  blit(c, obstacleBlock(type, hp, size, color, timer, frame, () => getObstacleSprite16(type, hp, color)), x, y, size, size);
+  if ((type === 'bomb' && timer !== undefined) || (type === 'ingot' && timer)) {
+    cornerTag(c, Math.round(x + size) - 3, Math.round(y + size) - 4, String(timer), '#ffffff', timer! <= 1 ? '#d8344c' : '#2a2040', size < 34);
+  } else if (type === 'armor' || type === 'snowball' || (type === 'ingot' && !timer)) {
     const d = size < 34 ? 4 : 6;
     for (let i = 0; i < hp; i++) {
       c.fillStyle = '#181428';

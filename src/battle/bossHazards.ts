@@ -151,6 +151,12 @@ function dropInto(c: number, kind: HazObstacle): boolean {
   return true;
 }
 
+/** First meeting with a block opens its hint card. */
+function teach(kind: HazObstacle): void {
+  if (kind === 'ice') return;
+  emitTutorialEvent(kind === 'vine' || kind === 'vineroot' ? 'obstacle_vine' : `obstacle_${kind}`);
+}
+
 /**
  * Runs the enemy's signature HAZARD move. Returns false when this enemy has none
  * (the caller then uses the generic obstacle drop).
@@ -168,11 +174,7 @@ export function runSignatureHazard(): boolean {
       const row = getDropRow(c);
       if (dropInto(c, m.kind)) impacts.push({...cellCenter(row,c),kind:m.kind});
     }
-    if(m.kind==='meteor' && impacts.length) emitTutorialEvent('obstacle_meteor');
-    if (m.kind === 'mould' && impacts.length) emitTutorialEvent('obstacle_mould');
-    if (m.kind === 'vineroot' && impacts.length) emitTutorialEvent('obstacle_vine');
-    if (m.kind === 'bomb') emitTutorialEvent('obstacle_bomb');
-    else if (m.kind === 'armor') emitTutorialEvent('obstacle_armor');
+    if (impacts.length) teach(m.kind);
   } else if (m.op === 'curse') {
     for (const cell of curseTargets(p)) {
       cell.cursed = true;
@@ -186,7 +188,7 @@ export function runSignatureHazard(): boolean {
   } else if (m.op === 'rowTop') {
     for (let c = 0; c < COLS; c++) if (!p.gaps.includes(c) && dropInto(c, m.kind)) impacts.push({...cellCenter(0,c),kind:m.kind});
     spawnCanvasText(mid.x, phys.gridY + phys.cellSize * 1.4, `${m.kind.toUpperCase()} ROW!`, '#b53a46', 16, 1.4);
-    emitTutorialEvent('hazard_row');
+    if (m.kind === 'mould') teach('mould'); else emitTutorialEvent('hazard_row');
   } else if (m.op === 'rowBottom') {
     const gap = p.gaps[0];
     let pushed = 0;

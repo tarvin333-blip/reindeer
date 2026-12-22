@@ -1,5 +1,5 @@
 import { boardScale, setTileScale } from '../graphics/blockArt';
-import { clearsOnLanding, remainingHp, obstacleStats } from './obstacleRules';
+import { SNOWBALL_MAX, age, clearsOnLanding, remainingHp, obstacleStats } from './obstacleRules';
 import { paintBoard, paintBoardEdges } from '../graphics/boardSkins';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
 import { bumpQuest, hasPerk } from '../state/questState';
@@ -191,6 +191,10 @@ export type TutorialEvent =
   | 'obstacle_bomb'
   | 'obstacle_meteor'
   | 'obstacle_mould'
+  | 'obstacle_snowball'
+  | 'obstacle_gear'
+  | 'obstacle_ingot'
+  | 'obstacle_lantern'
   | 'obstacle_vine'
   | 'obstacle_armor'
   | 'obstacle_curse'
@@ -325,8 +329,8 @@ function heartEnv(t: number): number {
  * Now and then (every 3rd beat, offset per block) a stair-stepped pixel shine band sweeps diagonally
  * across the block right after the lub, then a tiny 4-point twinkle blinks in the top-right corner.
  */
-function drawHeartShine(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, px: number, beat: number, ph: number, seed: number): void {
-  if ((beat + seed) % 3 !== 0) return;
+function drawHeartShine(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, px: number, beat: number, ph: number, seed: number, every = 3): void {
+  if ((beat + seed) % every !== 0) return;
   const s = (ph - 0.03) / 0.42;
   if (s < 0 || s > 1.35) return;
   const inset = px * 2;
@@ -1084,6 +1088,64 @@ export function spreadVines(): void {
   }
 }
 
+/** Snowballs grow, loose gears tighten, ingots cool. Returns how many lanterns are shining for the enemy. */
+export function ageObstacles(): number {
+  let lit = 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const k = phys.grid[r][c];
+    if (k?.kind !== 'enemy') continue;
+    const pt = cellCenter(r, c);
+    if (k.enemyType === 'lantern') {
+      if (k.timer) { k.timer--; continue; }
+      lit++;
+      k.impactT = 0.6;
+      spawnParticles(pt.x, pt.y, '#ff7ab8', 12);
+      continue;
+    }
+    const before = k.hp;
+    age(k);
+    if (k.hp === before) continue;
+    k.impactT = 0.85;
+    if (k.enemyType === 'snowball') {
+      spawnParticles(pt.x, pt.y, '#8cd2ff', 10);
+      spawnCanvasText(pt.x, pt.y, k.hp === SNOWBALL_MAX ? 'MAX' : 'GROWS', '#2f78b8', 13);
+    } else if (k.enemyType === 'ingot') {
+      SFX.land('armor', 1);
+      spawnParticles(pt.x, pt.y, '#8a88a4', 12);
+      spawnCanvasText(pt.x, pt.y, 'COOLED', '#5c5876', 13);
+    } else SFX.land('armor', 0.5);
+  }
+  return lit;
+}
+
+/** Gears hold each other in place: once every gear on the board is loose, they all burst together. */
+function releaseGears(): void {
+  const gears: [number, number][] = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const k = phys.grid[r][c];
+    if (k?.kind !== 'enemy' || k.enemyType !== 'gear') continue;
+    if ((k.hp ?? 2) > 1) return;
+    gears.push([r, c]);
+  }
+  if (!gears.length) return;
+  bumpQuest('new_block');
+  for (const [r, c] of gears) {
+    const pt = cellCenter(r, c);
+    phys.grid[r][c] = null;
+    bumpQuest('junk');
+    spawnParticles(pt.x, pt.y, '#ffb72f', 18);
+    spawnShockwave(pt.x, pt.y, phys.cellSize * 1.2, '#ffb72f', 4);
+  }
+  const dmg = gears.length * (30 + battle.playerAtk), coins = gears.length * 10;
+  battle.turnDmg += dmg;
+  save.coins += coins;
+  battle.bossAtb = Math.max(0, battle.bossAtb - 25);
+  SFX.boom();
+  const [r, c] = gears[0], pt = cellCenter(r, c);
+  spawnCanvasText(pt.x, pt.y, 'GEARS BROKEN!', '#b8741c', 15, 1.3);
+  spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#ffb72f', '#b8741c', `⚔ +${dmg}`, 820, 30);
+}
+
 /**
  * Ticks down Timer Bombs at end of player turn; bombs hitting 0 explode on player!
  */
@@ -1166,6 +1228,36 @@ function hitAdjacentObstacles(
             SFX.shield();
             spawnParticles(pt.x, pt.y, '#76b08c', 18);
             spawnCanvasText(pt.x, pt.y, `ROOT CUT +${10 + n * 6}`, '#467d5e');
+          } else if (neighbor.enemyType === 'snowball') {
+            const sh = 8 + hp * 8;
+            battle.turnShield += sh;
+            bumpQuest('new_block');
+            SFX.shield();
+            spawnParticles(pt.x, pt.y, '#8cd2ff', 10 + hp * 6);
+            spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#8cd2ff', '#2f78b8', `🛡 +${sh}`, 720, 40);
+          } else if (neighbor.enemyType === 'ingot') {
+            // still hot: the forge fire turns on the enemy. Cooled: only scrap coins
+            bumpQuest('new_block');
+            if (neighbor.timer) {
+              const dmg = 60 + Math.round(battle.playerAtk * 1.5);
+              battle.turnDmg += dmg;
+              SFX.bombDefuse();
+              spawnParticles(pt.x, pt.y, '#ff8a2c', 22);
+              spawnShockwave(pt.x, pt.y, phys.cellSize * 1.4, '#ff8a2c', 4);
+              spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#ff8a2c', '#c4501c', `⚔ +${dmg}`, 820, 30);
+            } else {
+              save.coins += 10;
+              SFX.unitSkill('gold');
+              spawnParticles(pt.x, pt.y, '#8a88a4', 14);
+              spawnCanvasText(pt.x, pt.y, '🪙 +10', '#ba954a');
+            }
+          } else if (neighbor.enemyType === 'lantern') {
+            const heal = Math.round(battle.playerMaxHp * 0.04);
+            battle.turnHeal += heal;
+            bumpQuest('new_block');
+            SFX.heal();
+            spawnParticles(pt.x, pt.y, '#ff7ab8', 20);
+            spawnCanvasText(pt.x, pt.y, `♥ +${heal}`, '#c43c7c');
           } else if (neighbor.enemyType === 'ice') {
             battle.turnShield += 14;
             SFX.shield();
@@ -1191,12 +1283,15 @@ function hitAdjacentObstacles(
         } else {
           // Cracked armor slime!
           SFX.land('armor', 1.0);
-          spawnParticles(pt.x, pt.y, '#b6a7cc', 8);
-          spawnCanvasText(pt.x, pt.y, '💢', '#745e8c');
+          const gear = neighbor.enemyType === 'gear';
+          neighbor.impactT = 0.7;
+          spawnParticles(pt.x, pt.y, gear ? '#ffb72f' : neighbor.enemyType === 'snowball' ? '#8cd2ff' : '#b6a7cc', 8);
+          spawnCanvasText(pt.x, pt.y, gear ? 'LOOSE!' : '💢', gear ? '#b8741c' : '#745e8c', gear ? 13 : undefined);
         }
       }
     }
   }
+  releaseGears();
 }
 
 /**
@@ -1718,6 +1813,9 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   }
 }
 
+/** Blocks without a landing sound of their own borrow the closest one. */
+const LAND_SOUND: Record<string, 'armor' | 'ice'> = { meteor: 'armor', mould: 'armor', gear: 'armor', ingot: 'armor', vine: 'ice', vineroot: 'ice', snowball: 'ice', lantern: 'ice' };
+
 export function stepGridAnimations(dt: number): void {
   const gravity = 2850; // Slow start -> fast slam acceleration!
   for (let r = ROWS - 1; r >= 0; r--) {
@@ -1735,7 +1833,7 @@ export function stepGridAnimations(dt: number): void {
           cell.impactT = Math.max(0.55, speedRatio);
           cell.tiltDir = cell.tiltDir || (Math.random() < 0.5 ? -1 : 1);
           const landKind = cell.kind === 'enemy' ? (cell.enemyType || 'ice') : cell.kind;
-          SFX.land(landKind==='meteor'||landKind==='mould'?'armor':landKind==='vine'||landKind==='vineroot'?'ice':landKind, speedRatio);
+          SFX.land(LAND_SOUND[landKind] ?? landKind as 'ice', speedRatio);
 
           // Ripple a subtle secondary squash & opposite tilt to the block directly underneath!
           if (r + 1 < ROWS && phys.grid[r + 1][c]) {
@@ -1977,6 +2075,8 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
           cursed: cell.cursed,
           overcharged: cell.overcharged
         });
+        // wet jelly: single blocks catch the light too, only rarer than Power Blocks
+        if (!cell.animY && !cell.cursed) drawHeartShine(ctx, x, y, cs, cs, px, beatIdx, beatPh, r * 5 + c * 7, 11);
       } else if (cell.kind === 'crash' && cell.slotIdx !== undefined) {
         drawCrashOrbTile(ctx, x, y, cs, getDeckUnitId(cell.slotIdx), tSec);
       } else if (cell.kind === 'star_bomb') {
