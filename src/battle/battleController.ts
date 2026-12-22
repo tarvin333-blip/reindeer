@@ -692,7 +692,7 @@ function syncDynamicBattleBgm(): void {
     playBgm(isHighStage ? 'boss' : 'battle', { crossfade: true, rate: 1.03 });
   } else {
     // Normal focused puzzle combat
-    playBgm(isHighStage ? 'battle' : 'battle_calm', { crossfade: true, rate: 1.0 });
+    playBgm('battle_calm', { crossfade: true, rate: 1.0 });
   }
 }
 
@@ -1134,7 +1134,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battleStartTime = performance.now();
   battleCombosStart = save.questStats?.combos || 0;
 
-  playBgm(sObj.isBoss || sObj.zone >= 4 ? 'battle' : 'battle_calm');
+  playBgm('battle_calm');
   document.getElementById('battleStage')?.classList.toggle('chibi-stage', !battle.pvpOpponent && isChibi(sObj));
   document.getElementById('battleStage')?.classList.toggle('realm-stage', !battle.pvpOpponent && sObj.zone > 5);
   showScreen('battleScreen');
@@ -1169,7 +1169,7 @@ function launchBattleInternal(sObj: StageDef): void {
         playBgm('story', { crossfade: true });
         playStorySequence(story.replayable ? null : story.id, story.steps, () => {
           if (battle.active) {
-            playBgm(sObj.isBoss || sObj.zone >= 4 ? 'battle' : 'battle_calm', { crossfade: true });
+            playBgm('battle_calm', { crossfade: true });
             void runReadyFightIntro(sObj);
           }
         });

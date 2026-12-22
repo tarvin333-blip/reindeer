@@ -50,7 +50,7 @@ const BGM_FILES: Record<BgmTrack, string> = {
   intro: 'audio/bgm_intro.mp3',
   story: 'audio/bgm_story.mp3',
   main: 'audio/bgm_town.mp3',
-  battle_calm: 'audio/magic_1.mp3',
+  battle_calm: 'audio/battle_normal.mp3',
   battle: 'audio/battle_1.mp3',
   boss: 'audio/boss_1.mp3',
   danger: 'audio/boss_2.mp3',
