@@ -408,10 +408,11 @@ function updateSkillChips(): void {
   const el = document.getElementById('skillChips');
   if (!el) return;
   const act = SKILLS[save.classId].filter(d => d.kind === 'active' && skillLevel(d.id) > 0);
-  const sig = act.map(d => `${d.id}:${Math.floor(battle.skillCtr[d.id] || 0)}`).join('|') + battle.active;
+  const sig = act.map(d => `${d.id}:${Math.floor(battle.skillCtr[d.id] || 0)}`).join('|') + battle.active + (sideW < 24);
   if (sig === chipSig) return;
   chipSig = sig;
-  el.style.display = act.length ? 'flex' : 'none';
+  // the cards beside the board already show these counters; the row only appears when there is no room for them
+  el.style.display = act.length && sideW < 24 ? 'flex' : 'none';
   el.innerHTML = act.map(d => {
     const c = Math.min(d.need!, Math.floor(battle.skillCtr[d.id] || 0));
     return `<span style="background:var(--cream); border:2px solid ${CHIP_COL[d.color!]}; padding:0 4px; font-weight:700;">${d.icon} ${d.name} <span style="color:${CHIP_COL[d.color!]};">${c}/${d.need}</span></span>`;
@@ -462,8 +463,8 @@ function updateSidePanels(): void {
   if (battle.playerShield > 0) left.push(card('SHIELD', `🛡${battle.playerShield}`));
   if (battle.duelFrozenT > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.duelFrozenT)}s`, '', 'danger'));
   if (encounter.active && encounter.stun > 0) left.push(card('STUN', `${Math.ceil(encounter.stun)}s`));
-  if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`));
-  else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`));
+  if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`, '', 'cold'));
+  else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`, '', 'cold'));
   L.innerHTML = left.join('');
   const right: string[] = [];
   const danger = battle.bossAtb >= 75 && battle.bossFreezeTimer <= 0;
@@ -476,9 +477,15 @@ function updateSidePanels(): void {
   } else right.push(card('NEXT', ic, `<small style="font-size:10px; color:inherit;">${intent.type === 'attack' || intent.type === 'heavy' || intent.type === 'heal' || intent.type === 'shield' ? intent.value : (intent.type === 'hazard' && nextHazardText()) || intent.label}</small>`, danger ? 'danger' : ''));
   act.forEach(d => {
     const c = Math.min(d.need!, Math.floor(battle.skillCtr[d.id] || 0));
-    right.push(card(d.icon, `${c}/${d.need}`, `<div class="sbar"><i style="width:${(c / d.need!) * 100}%; background:${CHIP_COL[d.color!]};"></i></div>`));
+    right.push(card(w >= 52 ? `${d.icon} ${d.name.split(' ')[0]}` : d.icon, `${c}/${d.need}`, `<div class="sbar"><i style="width:${(c / d.need!) * 100}%; background:${CHIP_COL[d.color!]};"></i></div>`));
   });
   R.innerHTML = right.join('');
+}
+
+/** One of the ten HP crystals; the last lit one is part-filled in quarters so small hits still show. */
+function hpSeg(ratio: number, i: number, cls: string): string {
+  const q = Math.min(4, Math.max(0, Math.ceil((ratio * 10 - i) * 4)));
+  return `<div class="hp-seg"${q ? '' : ' data-off'}>${q ? `<i class="${cls}" style="width:${q * 25}%"></i>` : ''}</div>`;
 }
 
 /** Write DOM text/HTML only when it changed: the HUD runs every frame, and needless writes
@@ -574,8 +581,7 @@ export function updateBattleHUD(): void {
   const pvpPct = !!battle.pvpOpponent;
   const pct = (v: number, m: number) => `${Math.max(0, Math.ceil((v / Math.max(1, m)) * 100))}%`;
   if (bPlayerHpTxt) setText(bPlayerHpTxt, pvpPct ? pct(battle.playerHp, battle.playerMaxHp) : `${battle.playerHp}/${battle.playerMaxHp}`);
-  const pFilled = Math.ceil((battle.playerHp / battle.playerMaxHp) * 10);
-  if (bPlayerHpSegs) setHtml(bPlayerHpSegs, Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < pFilled ? 'on-p' : ''}"></div>`).join(''));
+  if (bPlayerHpSegs) setHtml(bPlayerHpSegs, Array.from({ length: 10 }, (_, i) => hpSeg(battle.playerHp / battle.playerMaxHp, i, 'on-p')).join(''));
   if (bPlayerAbPips) setHtml(bPlayerAbPips, [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.playerStage ? 'broken' : ''}"></div>`).join(''));
   if (bPlayerShield) setText(bPlayerShield, battle.playerShield > 0 ? `DEF +${battle.playerShield}` : '');
 
@@ -589,8 +595,7 @@ export function updateBattleHUD(): void {
   if (bBossHpTxt) setText(bBossHpTxt, pvpPct
     ? `${pct(battle.bossHp, battle.bossMaxHp)}${battle.bossShield > 0 ? ` (+${pct(battle.bossShield, battle.bossMaxHp)})` : ''}`
     : `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`);
-  const bFilled = Math.ceil((battle.bossHp / battle.bossMaxHp) * 10);
-  if (bBossHpSegs) setHtml(bBossHpSegs, Array.from({ length: 10 }, (_, i) => `<div class="hp-seg ${i < bFilled ? 'on-b' : ''}"></div>`).join(''));
+  if (bBossHpSegs) setHtml(bBossHpSegs, Array.from({ length: 10 }, (_, i) => hpSeg(battle.bossHp / battle.bossMaxHp, i, 'on-b')).join(''));
   if (bBossAbPips) setHtml(bBossAbPips, [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.bossStage ? 'broken' : ''}"></div>`).join(''));
   if (bBossIntent) {
     const badge = formatBossIntentBadge();
@@ -1279,11 +1284,9 @@ function showWinPose(sObj?: StageDef): void {
     img.style.display = 'block';
     return;
   }
-  const set: Record<string, string> = { archer: 'archer/crouch', scythe: 'scythe/ice' };
-  const p = set[save.classId || ''];
-  if (!p) { img.style.display = 'none'; return; }
-  const st = isAdultMode() ? Math.min(3, battle.playerStage) : 0;
-  img.src = `${import.meta.env.BASE_URL}assets/${p}_${st === 1 ? 0 : st}.webp`;
+  const cls = save.classId || '';
+  if (!HERO_POSE_SETS[cls]) { img.style.display = 'none'; return; }
+  img.src = heroPosePath(cls, 'cut_win');
   img.style.display = 'block';
 }
 
@@ -1534,21 +1537,17 @@ function playDeathScene(loss: string): void {
   ov.classList.toggle('has-art', isAdultMode());
   const hero = document.getElementById('deathHero') as HTMLImageElement | null;
   if (hero) {
-    hero.classList.remove('fallen');
-    const poses: Record<string, [string, string]> = {
-      archer: ['archer/back_3', 'archer/crouch_3'],
-      scythe: ['scythe/down_3', 'scythe/sit_3']
-    };
-    const p = isAdultMode() ? poses[save.classId || ''] : undefined;
-    if (p) {
-      const b = import.meta.env.BASE_URL;
-      hero.src = `${b}assets/${p[0]}.webp`;
-      hero.style.display = 'block';
-      window.setTimeout(() => { hero.src = `${b}assets/${p[1]}.webp`; }, 3500);
-    } else if (HERO_POSE_SETS[save.classId || '']) {
+    // the hero sinks to one knee, then lies down in the snow (PATCH 201)
+    hero.classList.remove('lying', 'swap');
+    const cls = save.classId || '';
+    if (HERO_POSE_SETS[cls]) {
       hero.classList.add('fallen');
-      hero.src = heroPosePath(save.classId!, 'cut_down');
+      const lying = new Image();
+      lying.src = heroPosePath(cls, 'cut_fall');
+      hero.src = heroPosePath(cls, 'cut_down');
       hero.style.display = 'block';
+      window.setTimeout(() => hero.classList.add('swap'), 3300);
+      window.setTimeout(() => { hero.src = lying.src; hero.classList.add('lying'); hero.classList.remove('swap'); }, 3900);
     } else hero.style.display = 'none';
   }
   ov.classList.add('open');
@@ -1575,6 +1574,8 @@ export function handleLose(reason: string): void {
   battle.active = false;
   SFX.defeat();
   const loss = applyDeathPenalty();
+  const lp = document.getElementById('losePose') as HTMLImageElement | null;
+  if (lp && HERO_POSE_SETS[save.classId || '']) { lp.src = heroPosePath(save.classId!, 'cut_fall'); lp.style.display = 'block'; }
   if (battle.pvpStageObj?.towerFloor) {
     playBgm('intro', { crossfade: true });
     document.getElementById('loseReason')!.textContent = floorName(battle.pvpStageObj.towerFloor) + ' • ' + reason + ' ' + loss + ' Progress saved. Retry at full HP.';

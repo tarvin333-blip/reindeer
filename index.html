@@ -457,7 +457,7 @@
     <!-- WIN MODAL -->
     <div id="winModal" class="modal-bg">
       <div class="px-panel modal-box">
-        <img id="winPose" class="win-pose" alt="" style="display:none">
+        <div class="win-stage"><img id="winPose" class="win-pose" alt="" style="display:none"></div>
         <div id="winStars" style="display:flex; justify-content:center; gap:8px;"></div>
         <div id="winTitle" class="px-font" style="font-size:12px; color:var(--sage-d);">VICTORY!</div>
         <div id="winRewards" class="px-inset" style="padding:7px; font-size:15px; font-weight:700;"></div>
@@ -480,6 +480,7 @@
           <span class="px-font" style="font-size:16px; color:var(--berry-d); text-shadow:2px 2px 0 rgba(42,35,54,0.25);">YOU LOSE</span>
           <canvas class="px ic-12-2x" data-icon="skull" width="12" height="12"></canvas>
         </div>
+        <div class="lose-stage"><img id="losePose" alt="" style="display:none"></div>
         <div style="font-size:14.3px; font-weight:700; color:var(--ink-muted);">Defeated in battle...</div>
         <div id="loseReason" class="px-inset" style="padding:8px; font-size:15px; font-weight:700;"></div>
         <div style="display:flex; gap:6px;">

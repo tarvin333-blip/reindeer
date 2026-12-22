@@ -4344,3 +4344,107 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 /* The kneeling hero rests under the WAKE UP button, clear of the text. */
 .death-hero.fallen { top: auto; bottom: 14px; height: 30%; pointer-events: none; }
 .death-inner { z-index: 2; }
+
+/* ===== Battle HUD (PATCH 201): dark lacquer plates with gold trim and snow, plank bars, crystal gauges ===== */
+.battle-stage .fighter-hud, .chibi-stage .fighter-hud, .chibi-stage .fighter-hud:last-child {
+  position: relative; width: 48%; background: none; padding: 7px 9px 7px; color: #fff3d6; line-height: 1;
+  border-image: url('/assets/ui/hud_plate.png') 8 fill / 10px stretch; border-style: solid; border-width: 0; text-shadow: 1px 1px 0 #14102a;
+}
+.battle-stage .fighter-hud::before {
+  content: ''; position: absolute; left: 7px; right: 7px; top: -3px; height: 8px; pointer-events: none;
+  background: url('/assets/ui/hud_snow.png') 0 0 / 48px 8px repeat-x; image-rendering: pixelated;
+}
+.battle-hud-row { gap: 4px; }
+.battle-stage { padding: 5px; }
+.fighter-hud > div:first-child { padding-top: 2px; }
+#bPlayerName { color: #fff3d6; }
+#battleStage #bBossName { color: #ffb3a6 !important; }
+#bPlayerHpTxt, #bBossHpTxt { font-size: 8px !important; letter-spacing: 0; line-height: 13px; }
+.battle-stage .hp-seg-track, .chibi-stage .hp-seg-track {
+  height: 13px; box-sizing: border-box; margin: 3px -2px 2px; padding: 3px; gap: 1px; background: none;
+  border-image: url('/assets/ui/hud_bar.png') 3 fill / 3px stretch; border-style: solid; border-width: 0;
+}
+.battle-stage .hp-seg { height: 7px; background: #2b2444; }
+.hp-seg > i { display: block; height: 100%; }
+.battle-stage .hp-seg > .on-p { background: linear-gradient(#c9f7a4 0 1px, #7fdc6c 1px 3px, #3fae58 3px 5px, #22794c 5px); }
+.battle-stage .hp-seg > .on-b { background: linear-gradient(#ffc9b8 0 1px, #ff7a6b 1px 3px, #d93a4c 3px 5px, #8f1f3e 5px); }
+.battle-stage .atb-track { height: 5px; background: #14102a; box-shadow: 0 0 0 1px #6a5a86; }
+#bPlayerShield { color: #a9dcff !important; }
+#bBossIntent { color: #ffd98a !important; }
+.battle-stage .ab-pip { background: #ffcf5e; box-shadow: inset 0 -2px 0 #c07a26, 0 0 0 1px #14102a; }
+.battle-stage .ab-pip.broken { background: #3a3258; box-shadow: 0 0 0 1px #14102a; }
+
+#battleScreen .turn-strip, #battleScreen .held-info-bar, #battleScreen .battle-bottom {
+  background: none; box-shadow: none; border-style: solid; border-width: 0; color: #fff3d6; text-shadow: 1px 1px 0 #1d1a1c;
+  border-image: url('/assets/ui/tab_off.png') 12 fill / 10px stretch;
+}
+#battleScreen { background: #2a2640; }
+#battleScreen .turn-strip { padding: 6px 11px; }
+#battleScreen .held-info-bar { padding: 5px 10px; }
+#battleScreen .battle-bottom { padding: 8px 9px 9px; }
+#battleScreen #bAtbLbl { color: #ffd98a !important; }
+#battleScreen #bTurnDmgWrap { color: #ff9a80 !important; }
+#battleScreen #bTurnHealWrap { color: #8fe39a !important; }
+#battleScreen #bTurnShieldWrap { color: #9fd6ff !important; }
+#battleScreen #bTurnCombo { color: #ffd98a !important; font-size: 9px !important; }
+#battleScreen .hud-pulse { background-color: rgba(255, 217, 138, 0.28) !important; }
+#battleScreen .held-help-btn { width: 22px; height: 22px; background: #ffd98a; color: #3c2015; box-shadow: 0 0 0 2px #1d1a28, inset 0 -3px 0 #c98a34; }
+#battleScreen .next-box {
+  background: none; box-shadow: none; padding: 5px 8px 6px; margin: -3px 0; color: #ffe9b0;
+  border-image: url('/assets/ui/hud_plate.png') 8 fill / 10px stretch; border-style: solid; border-width: 0;
+}
+#battleScreen .battle-skill-desc { color: #d9cdb4; }
+#battleScreen #bSkillBarWrap .px-inset {
+  height: 13px !important; box-sizing: border-box; padding: 3px !important; background: none; box-shadow: none;
+  border-image: url('/assets/ui/hud_bar.png') 3 fill / 3px stretch; border-style: solid; border-width: 0;
+}
+#battleScreen #bSkillFill { background: linear-gradient(#f3dcff 0 1px, #c79bff 1px 3px, #8f5ce0 3px 5px, #5c36a4 5px) !important; }
+#battleScreen .battle-bottom .px-btn { text-shadow: none; }
+#battleScreen .ice-arena:not(.themed-board) { border-color: #14102a; box-shadow: inset 0 0 0 2px #e0a440; }
+
+.side-card, .side-card.danger {
+  position: relative; background: none; border: 0 solid; box-shadow: none; padding: 6px 4px 6px; color: #fff3d6; text-shadow: 1px 1px 0 #14102a;
+  border-image: url('/assets/ui/hud_plate.png') 8 fill / 8px stretch;
+}
+.side-card.danger { border-image-source: url('/assets/ui/hud_danger.png'); }
+.side-card.cold { border-image-source: url('/assets/ui/hud_frost.png'); }
+.side-card small { color: #ffd98a; }
+.side-card .sbar { height: 5px; background: #14102a; box-shadow: 0 0 0 1px #6a5a86; margin: 3px 2px 0; }
+.side-panel { gap: 2px; }
+/* HP numbers sit ON the gauge: one line less, so the plate stays clear of the boss's face */
+#battleStage .fighter-hud > div:first-child, #battleStage.chibi-stage .fighter-hud > div:first-child:has(#bBossName) { display: block !important; height: 15px; box-sizing: border-box; line-height: 13px; }
+#battleStage #bPlayerName, #battleStage #bBossName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+#battleStage #bPlayerHpTxt, #battleStage #bBossHpTxt {
+  position: absolute; left: 0; right: 0; top: 25px; z-index: 2; text-align: center; pointer-events: none; font-size: 8px !important; line-height: 13px; color: #fff;
+  text-shadow: 1px 0 0 #14102a, -1px 0 0 #14102a, 0 1px 0 #14102a, 0 -1px 0 #14102a, 1px 1px 0 #14102a;
+}
+
+/* Victory window: the hero on a small stage of turning light, title on a red ribbon */
+.win-stage { position: relative; margin: -4px -4px 0; height: clamp(120px, 27dvh, 232px); overflow: hidden; background: #241d45; box-shadow: inset 0 0 0 2px #14102a, inset 0 0 0 4px #e0a440; }
+.win-stage:has(#winPose[style*="none"]) { display: none; }
+.win-stage::before {
+  content: ''; position: absolute; left: 50%; top: 58%; width: 640px; height: 640px; margin: -320px 0 0 -320px; z-index: 0;
+  background: repeating-conic-gradient(#ffd98a2e 0 11.25deg, #ffd98a00 0 22.5deg), radial-gradient(circle, #ffdf9a 0 34px, #e8973f 0 58px, #a34b52 0 92px, #5c2f63 0 132px, #0000 0);
+  animation: winRays 24s steps(96) infinite;
+}
+.win-stage::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 4px; height: 12px; background: url('/assets/ui/hud_snow.png') 0 0 / 72px 12px repeat-x; image-rendering: pixelated; z-index: 2; }
+@keyframes winRays { to { transform: rotate(360deg); } }
+.win-stage .win-pose { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0 auto; height: calc(100% - 14px); max-height: none; max-width: 94%; object-fit: contain; object-position: center bottom; z-index: 1; image-rendering: auto; }
+.modal-bg.open .win-stage .win-pose { animation: winHop 620ms steps(1, end) both; }
+@keyframes winHop { 0% { transform: translateY(28px); opacity: 0; } 14% { transform: translateY(8px); opacity: 1; } 28% { transform: translateY(-8px); } 44% { transform: translateY(-12px); } 60% { transform: translateY(-8px); } 76% { transform: translateY(0); } 100% { transform: none; } }
+#winModal #winTitle { color: #fff3d6 !important; text-shadow: 2px 2px 0 #4a0a10; line-height: 1.5; padding: 7px 26px 8px; margin: -2px 0; border-image: url('/assets/ui/tab_on.png') 14 fill / 12px stretch; border-style: solid; border-width: 0; }
+@media (prefers-reduced-motion: reduce) { .win-stage::before, .modal-bg.open .win-stage .win-pose { animation: none; } }
+
+/* Defeat: kneel, fade, then asleep in the snow under the button */
+.death-overlay.fade .death-hero.fallen.swap { opacity: 0; transition: opacity 0.55s ease-in; }
+.death-overlay.fade .death-hero.lying { height: auto; width: min(86%, 380px); bottom: 26px; opacity: 1; transition: opacity 0.9s ease-out; }
+
+.lose-stage { position: relative; height: clamp(96px, 18dvh, 140px); overflow: hidden; background: linear-gradient(#1b2145 0 34%, #2b3764 34% 56%, #49608f 56% 70%, #cfe2f2 70% 76%, #eaf4fb 76%); box-shadow: inset 0 0 0 2px #14102a, inset 0 0 0 4px #7f8fb0; }
+.lose-stage img { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0 auto; width: auto; height: 82%; max-width: 92%; object-fit: contain; object-position: center bottom; }
+@media (max-height: 700px) {
+  .win-stage { height: 150px; }
+  #winStars { margin-top: -30px; position: relative; z-index: 3; }
+  #winModal .modal-box { gap: 6px; padding: 12px; }
+  #winModal #winTitle { font-size: 10px !important; padding: 5px 24px 6px; line-height: 1.35; }
+  #winModal .perk-btn { padding-top: 3px; padding-bottom: 3px; }
+}
