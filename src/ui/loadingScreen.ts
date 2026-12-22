@@ -252,6 +252,11 @@ export interface LoadingOptions {
   forceShow?: boolean;
 }
 
+/** Fetch music that is only needed later in a scene, one file at a time, without holding the player. */
+export function warmAudio(paths: string[]): void {
+  void paths.reduce((p, a) => p.then(() => preloadAudioFile(a)), Promise.resolve());
+}
+
 export function runLoading(opts: LoadingOptions, onDone: () => void): void {
   const images = Array.from(new Set(opts.images || [])).filter(Boolean);
   const audio = Array.from(new Set(opts.audio || [])).filter(Boolean);

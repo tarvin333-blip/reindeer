@@ -11,11 +11,17 @@ export function homeBackground(id: string) {
   return `url(${root}row${Math.floor(i/3)}.webp) ${i%3*50}% center / 300% 100%`;
 }
 let scene = 0, boss = false;
+function sceneFor(stage: StageDef, duel: boolean) {
+  const region = REALMS[stage.zone-6];
+  return duel ? 9 : stage.siteScene ?? (stage.towerFloor ? 14 :
+    region ? 5 + region.theme : (!duel && stage.isBoss ? 12 : 0) + stage.zone - 1);
+}
+const rowPath = (i: number) => root + 'row' + (i < 15 ? Math.floor(i/3) : 5 + Math.floor((i-15)/2)) + '.webp';
+/** The backdrop a fight will use, so the loading screen can fetch it first. */
+export const arenaPath = (stage: StageDef, duel: boolean) => rowPath(sceneFor(stage, duel));
 export function setArena(stage: StageDef, duel: boolean) {
   boss = !duel && stage.isBoss;
-  const region = REALMS[stage.zone-6];
-  scene = duel ? 9 : stage.siteScene ?? (stage.towerFloor ? 14 :
-    region ? 5 + region.theme : (boss ? 12 : 0) + stage.zone - 1);
+  scene = sceneFor(stage, duel);
   drawArena(0);
 }
 const frames = new WeakMap<HTMLCanvasElement,string>();
@@ -28,9 +34,8 @@ export function drawArena(t: number, hero?: string) {
   const frame = reduced.matches ? 0 : Math.floor(t*16);
   const key = [i, epic, frame].join('/');
   if (frames.get(cv) === key) return;
-  const row = i < 15 ? Math.floor(i/3) : 5 + Math.floor((i-15)/2);
   const w = i < 15 ? 418 : 627;
-  const img = sharedImage(root+'row'+row+'.webp');
+  const img = sharedImage(rowPath(i));
   if (!img.naturalWidth) {
     c.fillStyle = '#344369'; c.fillRect(0,0,cv.width,cv.height);
     return;

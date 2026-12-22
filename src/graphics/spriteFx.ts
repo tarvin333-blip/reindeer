@@ -77,7 +77,8 @@ function img(name: string): HTMLImageElement {
 }
 
 export function preloadSpriteFx(): void {
-  Object.keys(SHEETS).forEach(img);
+  // PATCH 195: only the sheets an effect really uses (the old ones were still downloaded before every fight)
+  Object.values(SPRITE_FX).forEach(def => def?.specs.forEach(sp => img(sp.sheet)));
 }
 
 function ctx(): CanvasRenderingContext2D | null {

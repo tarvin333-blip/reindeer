@@ -61,6 +61,8 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
 }
 
 let active = boards[0];
+/** Art of the equipped skin (null = Classic), for the loading screen. */
+export const boardArtPath = () => themes[equippedBoard().id] ? sheetOf(equippedBoard()) : null;
 export function prepareBoard() {
   active = equippedBoard();
   const themed = !!themes[active.id];

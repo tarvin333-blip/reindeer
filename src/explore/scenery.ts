@@ -80,6 +80,8 @@ const lookOf = (z: number): Look => LOOKS[z] ?? LOOKS[1];
 // 512px wide: two rows of 64px props, four rows of 32px props, landmarks and sites at 96px.
 const SITE_ROW = 352;
 const path = (z: number) => `${import.meta.env.BASE_URL}assets/maps/scene-${z}.webp`;
+/** Map art of a zone, for the loading screen. */
+export const sceneArtPath = (z: number): string | null => LOOKS[z] ? path(z) : null;
 export const sceneArt = (z: number): HTMLImageElement | null => {
   if (!LOOKS[z]) return null;
   const img = sharedImage(path(z));

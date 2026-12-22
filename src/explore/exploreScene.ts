@@ -16,7 +16,7 @@ import { drawRescue, mountRescue } from './rescue';
 import { puzzleKinds, mountPuzzle, vignette } from './winterSites';
 import { drawEvent, eventNames, localEvents, sitePairs } from './eventArt';
 import { paintBridges, paintForest } from './forest';
-import { bakeScene, drawLights, drawPlants, paintGround, plant, sceneArt, sidePaths, themedLandmark, themedSite, whenScene, type Scene } from './scenery';
+import { bakeScene, drawLights, drawPlants, paintGround, plant, sceneArt, sceneArtPath, sidePaths, themedLandmark, themedSite, whenScene, type Scene } from './scenery';
 import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest } from '../state/questState';
@@ -34,8 +34,10 @@ import { encounter, grantQuickKill, startEncounterBattle } from '../battle/battl
 import { drawWeather } from './biomeArt';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS, wildEnemyLevel, canQuickKill } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
+import { runLoading } from '../ui/loadingScreen';
+import { getBossStandAssetPath, minionSheetPath } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { drawMapHero, mapHeroReady, mapHeroFrame, drawBattleHero } from '../graphics/heroSprites';
+import { drawMapHero, mapHeroPath, mapHeroReady, mapHeroFrame, drawBattleHero } from '../graphics/heroSprites';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { drawMinionIcon } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
@@ -720,27 +722,43 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     save.expedition = { rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
-  ex.grace = 2;
-  reveal(ex);
-  showScreen('exploreScreen');
-  startZoneAudio(ex.zone);
-  if (ex.candy) showToast('Amber syrup slows you. Heart candies restore 10% HP!');
-  if (ex.magma) showToast('Cross at narrow spots. Lava burns every 0.5s!');
-  if (!save.seenHints) save.seenHints = [];
-  if (!save.seenHints.includes('explore_tut')) {
-    save.seenHints.push('explore_tut');
-    persistSave();
-    showModal('🧭 WELCOME TO THE WILDS', [
-      '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
-      '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
-      '• <b>ATTACK</b> (Space) can swing freely. Only a highlighted target can be hit. Mages and archers can strike from farther away. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
-      '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward, find a clue, solve a puzzle or guide a fox home at RESCUE. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
-      '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
-      '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
-      '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
-      '• HP carries over between fights. If you fall you lose some XP — never your coins, loot or gear.'
-    ].join('<br>'), [{ label: 'LET\'S GO!', cls: 'btn-sage' }]);
-  }
+  // PATCH 195: a zone's art is fetched before the first step (skipped entirely once it is cached)
+  const trip = ex;
+  runLoading({ label: 'ENTERING THE WILDS...', images: wildsArt(trip), minMs: 350 }, () => {
+    if (ex !== trip) return;
+    ex.grace = 2;
+    reveal(ex);
+    showScreen('exploreScreen');
+    startZoneAudio(ex.zone);
+    if (ex.candy) showToast('Amber syrup slows you. Heart candies restore 10% HP!');
+    if (ex.magma) showToast('Cross at narrow spots. Lava burns every 0.5s!');
+    if (!save.seenHints) save.seenHints = [];
+    if (!save.seenHints.includes('explore_tut')) {
+      save.seenHints.push('explore_tut');
+      persistSave();
+      showModal('🧭 WELCOME TO THE WILDS', [
+        '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
+        '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
+        '• <b>ATTACK</b> (Space) can swing freely. Only a highlighted target can be hit. Mages and archers can strike from farther away. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
+        '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward, find a clue, solve a puzzle or guide a fox home at RESCUE. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
+        '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
+        '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
+        '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
+        '• HP carries over between fights. If you fall you lose some XP — never your coins, loot or gear.'
+      ].join('<br>'), [{ label: 'LET\'S GO!', cls: 'btn-sage' }]);
+    }
+  });
+}
+
+function wildsArt(map: NonNullable<typeof ex>): string[] {
+  const maps = `${import.meta.env.BASE_URL}assets/maps/`;
+  const imgs = [sceneArtPath(map.zone), mapHeroPath(save.classId), minionSheetPath(), `${maps}court.webp`];
+  imgs.push(getBossStandAssetPath(zoneBossStage(map.zone)));
+  if (map.pass) imgs.push(`${maps}regalia.webp`);
+  if (map.magma || map.zone === 6) imgs.push(`${maps}magma.webp`, `${maps}falls.webp`, `${maps}ore.webp`);
+  if (map.candy) imgs.push(`${maps}candy.webp`);
+  if (map.puzzleSites) imgs.push(`${maps}puzzle_sites.webp?v=158`);
+  return imgs.filter((p): p is string => !!p);
 }
 
 /** Pause / resume the Wilds (monsters stop chasing) while a UI like the bag is open. */

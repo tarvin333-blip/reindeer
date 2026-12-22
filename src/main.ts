@@ -349,7 +349,6 @@ function bootstrap(): void {
       images: [
         `${base}assets/logo.png`,
         `${base}assets/maps/camp_bg.png`,
-        `${base}assets/maps/world_map_bg.png`,
         `${base}assets/portraits/striker.png`,
         `${base}assets/portraits/vanguard.png`,
         `${base}assets/portraits/frost.png`,

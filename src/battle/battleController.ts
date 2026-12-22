@@ -1,8 +1,8 @@
 import { OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
-import { setArena } from '../graphics/arenaArt';
-import { prepareBoard } from '../graphics/boardSkins';
+import { arenaPath, setArena } from '../graphics/arenaArt';
+import { boardArtPath, prepareBoard } from '../graphics/boardSkins';
 import { hasSpecial, SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { RUNES, slotFloors } from '../data/runes';
 import { defeatRate } from '../data/defeat';
@@ -41,7 +41,7 @@ import { cancelLiveDuel, duelHpPool, duelReportLose, duelReportQuit, onDuelBattl
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
-import { runLoading } from '../ui/loadingScreen';
+import { runLoading, warmAudio } from '../ui/loadingScreen';
 import { showScreen, showToast } from '../ui/screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from '../ui/tutorialSpotlight';
 import {
@@ -754,9 +754,15 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       for (let st = 1; st <= 3; st++) imgs.push(getBossCutInAssetPath(sObj, st, false), getBossCutInAssetPath(sObj, st, true));
     }
   }
-  const aud = sObj.isBoss
-    ? ['audio/bgm_story.mp3', 'audio/boss_1.mp3', 'audio/boss_2.mp3', 'audio/bgm_victory.mp3', 'audio/bgm_intro.mp3']
-    : ['audio/bgm_story.mp3', 'audio/magic_1.mp3', 'audio/battle_1.mp3', 'audio/bgm_victory.mp3', 'audio/bgm_intro.mp3'];
+  // PATCH 195: everything on screen at FIGHT is fetched here; later music streams in behind the fight
+  imgs.push(UNIT_SHEET, OBSTACLE_SHEET, arenaPath(sObj, !!battle.pvpOpponent));
+  const skinArt = boardArtPath();
+  if (skinArt) imgs.push(skinArt);
+  const story = sObj.towerFloor || battle.pvpOpponent ? null : getPreBattleStory(sObj.id, save.name, save.classId);
+  for (const step of story?.steps ?? []) for (const art of [step.leftArt, step.rightArt]) if (art) imgs.push(art);
+  const aud = ['audio/battle_normal.mp3'];
+  if (story) aud.push('audio/bgm_story.mp3');
+  const later = [sObj.isBoss || battle.pvpOpponent || sObj.zone >= 4 ? 'audio/boss_1.mp3' : 'audio/battle_1.mp3', 'audio/boss_2.mp3', 'audio/bgm_victory.mp3'];
 
   clearStageVfx();
   runLoading(
@@ -771,6 +777,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     () => {
       warmUpStageVfx();
       launchBattleInternal(sObj);
+      warmAudio(later);
     }
   );
 }

@@ -198,6 +198,7 @@ function rimCanvas(F: number): HTMLCanvasElement {
 
 // Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.
 const MAP_SETS: Record<string, string> = { frost: 'assets/sprites/frost_map.png', striker: 'assets/sprites/striker_map.png', vanguard: 'assets/sprites/vanguard_map.png', cleric: 'assets/sprites/cleric_map.png', archer: 'assets/sprites/archer_map.png', scythe: 'assets/sprites/scythe_map.png' };
+export const mapHeroPath = (classId: string): string | null => MAP_SETS[classId] ? `${import.meta.env.BASE_URL}${MAP_SETS[classId]}` : null;
 const mapCache = new Map<string, HTMLImageElement>();
 
 function mapSheet(classId: string): HTMLImageElement | null {
