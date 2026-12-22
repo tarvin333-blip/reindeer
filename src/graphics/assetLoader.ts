@@ -89,16 +89,20 @@ export function getUnitAssetPath(unitId: string): string {
  * Heroes with a full pose set (webp in assets/heroes/{class}/), same layout as BOSS_POSE_SETS:
  * index = armor stage 0..3 (stage 3 hurt = the defeated kneel), bonus = 18+ extra poses.
  */
+/** PATCH 198: one drawn set per class (cut_*.webp, all facing right). Index = armor-break stage; bonus = 18+ extra pose. */
+const poseSet = (bonus: string[] = []) => ({
+  idle: ['portrait', 'cut_hurt_b', 'cut_down', 'cut_down'],
+  atk: ['cut_atk_a', 'cut_atk_b', 'cut_atk_b', 'cut_atk_b'],
+  hurt: ['cut_hurt_a', 'cut_hurt_a', 'cut_hurt_b', 'cut_down'],
+  bonus
+});
 export const HERO_POSE_SETS: Record<string, { idle: string[]; atk: string[]; hurt: string[]; bonus: string[] }> = {
-  striker: {
-    idle: ['idle_0', 'idle_1', 'idle_2', 'idle_2'],
-    atk: ['atk_0', 'atk_1', 'atk_2', 'atk_2'],
-    hurt: ['hurt_0', 'hurt_1', 'hurt_2', 'bonus_1'],
-    bonus: ['bonus_2']
-  }
+  striker: poseSet(['bonus_2']), vanguard: poseSet(), archer: poseSet(),
+  frost: poseSet(), cleric: poseSet(), scythe: poseSet()
 };
 
 export function heroPosePath(cls: string, file: string): string {
+  if (file === 'portrait') return `${import.meta.env.BASE_URL}assets/portraits/${cls}.png`;
   return `${import.meta.env.BASE_URL}assets/heroes/${cls}/${file}.webp`;
 }
 

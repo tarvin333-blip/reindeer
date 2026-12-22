@@ -24,7 +24,7 @@ import { SKILLS, skillLevel } from '../data/skills';
 import { getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup, getUnitPower, type UnitColorGroup } from '../data/units';
 import { isMinionType } from '../graphics/minionSprites';
-import { battleSheetPaths, minionSheetPath, BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, preloadSprite } from '../graphics/assetLoader';
+import { battleSheetPaths, minionSheetPath, BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, HERO_POSE_SETS, heroPosePath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -1534,6 +1534,7 @@ function playDeathScene(loss: string): void {
   ov.classList.toggle('has-art', isAdultMode());
   const hero = document.getElementById('deathHero') as HTMLImageElement | null;
   if (hero) {
+    hero.classList.remove('fallen');
     const poses: Record<string, [string, string]> = {
       archer: ['archer/back_3', 'archer/crouch_3'],
       scythe: ['scythe/down_3', 'scythe/sit_3']
@@ -1544,6 +1545,10 @@ function playDeathScene(loss: string): void {
       hero.src = `${b}assets/${p[0]}.webp`;
       hero.style.display = 'block';
       window.setTimeout(() => { hero.src = `${b}assets/${p[1]}.webp`; }, 3500);
+    } else if (HERO_POSE_SETS[save.classId || '']) {
+      hero.classList.add('fallen');
+      hero.src = heroPosePath(save.classId!, 'cut_down');
+      hero.style.display = 'block';
     } else hero.style.display = 'none';
   }
   ov.classList.add('open');

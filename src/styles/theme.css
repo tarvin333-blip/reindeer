@@ -3085,9 +3085,6 @@ body {
   object-fit: contain;
   object-position: bottom center;
   transform-origin: center bottom;
-  /* Fade out the cut-off bottom edge so per-class fit offsets never show a hard crop line */
-  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 13%);
-  mask-image: linear-gradient(to top, transparent 0%, #000 13%);
   transition:
     transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.42s ease,
@@ -3331,12 +3328,8 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 
 /* Class-select visual normalisation: measured head-top -> waist span on each portrait
  * (NOT the PNG file size) so all 4 heroes read at the same body scale & head height. */
-.cs-car-slide[data-cid="striker"]  { --fit-s: 0.94; --fit-y: 3.9%; } /* measured: head-top→crotch ≈ 157px on screen like the others (images are width-limited by object-fit) */
-.cs-car-slide[data-cid="vanguard"] { --fit-s: 1;     --fit-y: 0%; }
-.cs-car-slide[data-cid="frost"]    { --fit-s: 0.912; --fit-y: -5%; }
-.cs-car-slide[data-cid="cleric"]   { --fit-s: 0.981; --fit-y: -2.7%; }
-.cs-car-slide[data-cid="scythe"]   { --fit-s: 1.28; --fit-y: 5.8%; }
-.cs-car-slide[data-cid="archer"]   { --fit-s: 1.2; --fit-y: 1.9%; }
+.cs-car-slide { --fit-s: 1.1; --fit-y: 0%; } /* PATCH 198: every portrait shares one canvas (feet line, body scale), so one framing fits all and the hero stands on the stage floor */
+@media (max-height: 755px) { .cs-car-slide { --fit-s: 0.92; } } /* short stage: keep the antlers under the header */
 .cs-car-slide.locked { filter: brightness(0) contrast(1.2) drop-shadow(0 0 6px rgba(150,170,255,0.55)); }
 .cs-locked-note { color:#ffd98e; }
 
@@ -4348,3 +4341,6 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 #campDrawer .gift-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
 #campDrawer .gift-row .px-btn { min-width: 0; overflow: hidden; }
 #campDrawer .tower-entry:disabled { color: #f0e4d0; filter: none; background: rgba(28, 24, 48, 0.9); }
+/* The kneeling hero rests under the WAKE UP button, clear of the text. */
+.death-hero.fallen { top: auto; bottom: 14px; height: 30%; pointer-events: none; }
+.death-inner { z-index: 2; }

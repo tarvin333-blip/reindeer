@@ -698,7 +698,7 @@ export function setAbPreview(st: number): void {
 function cabinHeroArt(): string {
   const ab = isAdultMode() ? uiFlags.lobbyAbPreview : 0;
   const set = HERO_POSE_SETS[save.classId];
-  if (set) return heroPosePath(save.classId, ab >= 3 ? set.bonus[0] : set.idle[Math.min(2, ab)]);
+  if (set) return heroPosePath(save.classId, ab >= 3 && set.bonus.length ? set.bonus[0] : set.idle[Math.min(2, ab)]);
   return ab > 0 ? getCutInAssetPath(save.classId, ab, false) : `${import.meta.env.BASE_URL}assets/portraits/${save.classId}.png`;
 }
 
@@ -1235,7 +1235,7 @@ function renderCabinContent(container: HTMLElement): void {
           <canvas id="lobbyHeroCanvas" class="px sp-24-3x" width="24" height="24"></canvas>
           <div class="ab-row">
             ${[0, 1, 2].map(i => `<button id="abBtn${i}" class="ab-btn ${uiFlags.lobbyAbPreview === i ? 'active' : ''}" onclick="setAbPreview(${i})">${i + 1}</button>`).join('')}
-            ${isAdultMode() && HERO_POSE_SETS[save.classId] ? `<button id="abBtn3" class="ab-btn ${uiFlags.lobbyAbPreview === 3 ? 'active' : ''}" onclick="setAbPreview(3)">★</button>` : ''}
+            ${isAdultMode() && HERO_POSE_SETS[save.classId]?.bonus.length ? `<button id="abBtn3" class="ab-btn ${uiFlags.lobbyAbPreview === 3 ? 'active' : ''}" onclick="setAbPreview(3)">★</button>` : ''}
           </div>
         </div>
         <div class="hs-stats">

@@ -20,7 +20,7 @@ export interface GuidedStep {
 // Native direction of the standing portraits. NPCs and cut-ins use their own art.
 const portraitFacing: Record<string, 'left' | 'right'> = {
   striker: 'right', cleric: 'right', scythe: 'right',
-  archer: 'left', frost: 'left', vanguard: 'left',
+  archer: 'right', vanguard: 'right', frost: 'left',
 };
 
 function portraitFlip(art: string, side: 'left' | 'right'): boolean {
