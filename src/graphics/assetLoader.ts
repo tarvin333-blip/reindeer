@@ -78,7 +78,7 @@ export function preloadSprite(path: string): Promise<HTMLImageElement | null> {
 export function battleSheetPaths(): string[] {
   const b = import.meta.env.BASE_URL;
   return ['ice_spike', 'ice_freeze', 'ward_ring', 'ice_bolt', 'ice_block', 'snowflake', 'blizzard', 'glacier_spikes', 'flurry_slash', 'wind_veil', 'adrenaline', 'shield_slam', 'bulwark', 'earthsplit', 'ground_pound', 'smite', 'judgement', 'holy_light', 'star_bolt', 'warm_milk', 'battle_rest']
-    .map(n => `${b}assets/vfx/${n}.png`).concat(`${b}assets/vfx/class_fx.webp`, `${b}assets/vfx/striker_ult.webp`);
+    .map(n => `${b}assets/vfx/${n}.png`).concat(`${b}assets/vfx/class_fx.webp`, `${b}assets/vfx/striker_ult.webp`, `${b}assets/vfx/frost_ult.webp`);
 }
 
 export function getUnitAssetPath(unitId: string): string {

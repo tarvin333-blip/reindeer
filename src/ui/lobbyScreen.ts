@@ -1245,7 +1245,7 @@ function renderCabinContent(container: HTMLElement): void {
         <div class="hs-btns">
           <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()" title="Rest: free full heal">🛏</button>
           <button class="px-btn ${sel === '__class' ? 'btn-gold' : ''}" onclick="selectInv('__class')" title="Class skills">📖</button>
-          <button class="px-btn" onclick="openRecustomize()" title="Hair / name">✏</button>
+          <button class="px-btn" onclick="openRecustomize()" title="Rename">✏</button>
         </div>
       </div>
       <div class="eq-row">

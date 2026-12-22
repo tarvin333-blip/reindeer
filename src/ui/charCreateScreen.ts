@@ -1,8 +1,6 @@
 import { hasRig, mountRig } from '../graphics/artRig';
 import { SFX } from '../audio/sfx';
-import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
-import { CLASSES, describeNormalAttack, HAIR_STYLES, RACES, type ClassId } from '../data/racesAndClasses';
-import { drawHero24 } from '../graphics/heroRenderer';
+import { CLASSES, describeNormalAttack, type ClassId } from '../data/racesAndClasses';
 import { drawMenuHero } from '../graphics/heroSprites';
 import { CLASS_UNLOCKS, ccDraft, DEFAULT_SAVE, isClassUnlocked, persistSave, save, setCcDraft, setSave, uiFlags } from '../state/saveStore';
 import { publishMyDefenseProfile, pvpState, syncHallOfFame } from '../online/pvpService';
@@ -96,69 +94,19 @@ export function renderCharCreate(): void {
     nextTxt.textContent = 'SAVE & RETURN TO CAMP';
   }
 
-  drawHero24(document.getElementById('ccPreviewCanvas') as HTMLCanvasElement | null, {
-    raceId: ccDraft.raceId,
-    hairColor: ccDraft.hairColor,
-    hairStyle: ccDraft.hairStyle,
-    trimColor: ccDraft.trimColor,
-    equipped: save.equipped
-  });
+  drawMenuHero(document.getElementById('ccPreviewCanvas') as HTMLCanvasElement | null, { classId: save.classId });
 
-  const hairSwatches = document.getElementById('hairSwatches');
-  if (hairSwatches) {
-    hairSwatches.innerHTML = HAIR_COLORS.map(col =>
-      `<div class="swatch ${ccDraft.hairColor === col ? 'active' : ''}" style="background-color:${col};" onclick="pickCcHair('${col}')"></div>`
-    ).join('');
-  }
-
-  const trimSwatches = document.getElementById('trimSwatches');
-  if (trimSwatches) {
-    trimSwatches.innerHTML = TRIM_COLORS.map(col =>
-      `<div class="swatch ${ccDraft.trimColor === col ? 'active' : ''}" style="background-color:${col};" onclick="pickCcTrim('${col}')"></div>`
-    ).join('');
-  }
-
-  const styles = HAIR_STYLES[ccDraft.raceId] || HAIR_STYLES.reindeer_m;
-  const hairStyleGrid = document.getElementById('hairStyleGrid');
-  if (hairStyleGrid) {
-    hairStyleGrid.innerHTML = styles.map((st, idx) =>
-      `<button class="hair-btn ${ccDraft.hairStyle === idx ? 'active' : ''}" onclick="pickCcHairStyle(${idx})">${idx + 1}. ${st.name}</button>`
-    ).join('');
-  }
-
-  const curR = RACES.find(r => r.id === ccDraft.raceId) || RACES[0];
   const descBox = document.getElementById('ccDescBox');
-  if (descBox) descBox.textContent = `${curR.th} — ${curR.desc}`;
-}
-
-export function pickCcHair(col: string): void {
-  SFX.click();
-  ccDraft.hairColor = col;
-  renderCharCreate();
-}
-
-export function pickCcHairStyle(idx: number): void {
-  SFX.click();
-  ccDraft.hairStyle = idx;
-  renderCharCreate();
-}
-
-export function pickCcTrim(col: string): void {
-  SFX.click();
-  ccDraft.trimColor = col;
-  renderCharCreate();
+  if (descBox) descBox.textContent = `${CLASSES[save.classId].en} LV.${save.level}. Friends see this name in their village and in PvP.`;
 }
 
 export async function goClassSelect(): Promise<void> {
   SFX.click();
   if (!(await nameOk('heroNameInput'))) return;
   save.name = ccDraft.name;
-  save.hairColor = ccDraft.hairColor;
-  save.hairStyle = ccDraft.hairStyle;
-  save.trimColor = ccDraft.trimColor;
   persistSave();
   void publishMyDefenseProfile(); // friends' villages show the new name/look right away
-  showToast('Character customization saved!');
+  showToast('Hero name saved!');
   showScreen('lobbyScreen');
 }
 

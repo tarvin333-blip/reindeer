@@ -677,7 +677,7 @@ export function canvasToAppPt(cx: number, cy: number): { x: number; y: number } 
 }
 
 function pulseHudEl(el: HTMLElement | null): void {
-  if (!el) return;
+  if (!el || el.classList.contains('fighter-slot')) return; // never scale a fighter's pixel art
   el.classList.remove('hud-pulse', 'hud-boing');
   void el.offsetWidth;
   el.classList.add('hud-boing');

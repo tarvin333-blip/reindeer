@@ -66,6 +66,7 @@ let GROUND_Y = 104;
 import { drawClassFx, type ClassFx, type FxStage } from './classFx';
 import { heroCastState } from './heroSprites';
 import { drawStrikerUlt } from './strikerUlt';
+import { drawFrostUlt } from './frostUlt';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
 // Hand-made 4-frame ice spike (user art, 32x32 frames): sprout, rise, full burst, shatter.
@@ -832,6 +833,7 @@ function tickVfx(now: number): void {
     cx.save();
     switch (fx.type) {
       case 'frost_skill':
+        if (drawFrostUlt(clampedP, fxStage())) break;
         drawFrostWaveUltimate(cx, clampedP);
         rayBurst(cx, { x: BOSS_X, y: CENTER_Y, rays: 10, len: 30, width: 5, pal: PAL.ice, seed: 201 }, (clampedP - 0.5) / 0.4);
         break;

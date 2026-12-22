@@ -17,6 +17,8 @@ import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS,
 import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
+import { CLOCK, FROST_STOP_MS, FROST_ULT_MS } from '../graphics/frostUlt';
+import { holdFreezeFx } from '../graphics/freezeFx';
 import { RUSH, STRIKER_ULT_MS } from '../graphics/strikerUlt';
 import { drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -759,19 +761,34 @@ export async function useClassSkill(): Promise<void> {
     showToast(`🛡️ Gift Smash! Bottom ${vLv >= 2 ? 3 : 2} rows smashed • ${cnt} obstacles cleared • Shield +${ultShield}!`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
-    const fz = ultLevel('frost') >= 2 ? 7 : 5.5; // ULT LV.2: longer freeze (+2 spikes in the VFX)
+    const fz = ultLevel('frost') >= 2 ? 7 : 5.5; // ULT LV.2: longer freeze (bigger crystal clusters)
+    const wait = FROST_STOP_MS / 1000;           // the enemy is held while the clock runs, then freezes for the full time
+    if (battle.bossFreezeTimer <= 0) holdFreezeFx(FROST_STOP_MS);
     battle.bossFrozen = true;
-    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz);
-    battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0);
+    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz + wait);
+    battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0 + wait);
     battle.turnDmg += mDmg;
-    spawnCombatVfx('boss', 'frost_skill', 2300);
-    // Snowfall: flakes encase the top blocks of every column in ice, then it shatters top-down
-    const perCol = ultLevel('frost') >= 2 ? 3 : 2;
-    void frostSnowfall(perCol, 10 + battle.playerMag * 0.5);
-    spawnFloat(`❄ FREEZE ${fz}s!`, true, 'dmg-shield');
-    setTimeout(() => spawnFloat(`✦ +${mDmg} MAG`, true, 'dmg-magic'), 200);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', `❄ ${fz}s!`, 640, 0);
-    spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `✦ +${mDmg}`, 760, 110);
+    spawnCombatVfx('boss', 'frost_skill', FROST_ULT_MS);
+    const perCol = ultLevel('frost') >= 2 ? 3 : 2, ctr = battle.skillCtr;
+    for (let i = 0; i < 6; i++) window.setTimeout(() => { if (battle.active) SFX.click(); }, FROST_STOP_MS * Math.sqrt((i + 1) / 7));
+    // Snowfall: the flakes land on the board just after time stops, then the ice shatters top-down
+    window.setTimeout(() => {
+      if (battle.active && battle.skillCtr === ctr) void frostSnowfall(perCol, 10 + battle.playerMag * 0.5);
+    }, FROST_STOP_MS - 460);
+    window.setTimeout(() => {
+      if (!battle.active || battle.skillCtr !== ctr) return;
+      SFX.iceShatter(4);
+      triggerAppShake(true);
+      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bBossWrap', '#83a8c2', '#567a94', `❄ ${fz}s!`, 640, 0);
+      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#a58fbc', '#77628f', `✦ +${mDmg}`, 760, 110);
+    }, FROST_STOP_MS);
+    // the words wait until the clock has shattered, so nothing covers them
+    window.setTimeout(() => {
+      if (!battle.active || battle.skillCtr !== ctr) return;
+      SFX.iceShatter(2);
+      spawnFloat(`❄ ${fz}s!`, true, 'dmg-crit');
+      window.setTimeout(() => { if (battle.active) spawnFloat(`✦ +${mDmg} MAG`, true, 'dmg-magic'); }, 700);
+    }, FROST_ULT_MS * CLOCK.crack + 120);
     showToast(`❄️ Frozen Time! Boss frozen ${fz}s • snow freezes & shatters the top ${perCol} blocks of every column!`);
   } else if (c === 'cleric') {
     const cLv = ultLevel('cleric');

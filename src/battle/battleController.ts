@@ -29,7 +29,7 @@ import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawBattleHero, heroSpritePath } from '../graphics/heroSprites';
-import { resetFreezeFx, tickFreezeFx } from '../graphics/freezeFx';
+import { resetFreezeFx, tickFreezeFx, freezeShown } from '../graphics/freezeFx';
 import { anchorOf, float } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
@@ -621,12 +621,12 @@ export function updateBattleHUD(): void {
       abStage: battle.bossStage,
       flipX: true,
       swing: !!bossCv?.closest('.strike-b'),
-      frozen: battle.bossFreezeTimer > 0
+      frozen: freezeShown(battle.bossFreezeTimer)
     });
   } else if (isChibi(sObj)) {
-    if (bossCv) drawChibi(bossCv, sObj.type, battle.bossStage, battle.bossFreezeTimer > 0);
+    if (bossCv) drawChibi(bossCv, sObj.type, battle.bossStage, freezeShown(battle.bossFreezeTimer));
   } else {
-    drawBoss24(bossCv, sObj, battle.bossStage, battle.bossFreezeTimer > 0);
+    drawBoss24(bossCv, sObj, battle.bossStage, freezeShown(battle.bossFreezeTimer));
   }
 
   const m = getComboMult();
@@ -1763,7 +1763,7 @@ export function initBattleInputs(): void {
 let shieldMoteT = 0;
 export function tickBattle(dt: number): void {
   if (!battle.active) return;
-  if (tickFreezeFx(battle.bossFreezeTimer > 0)) updateBattleHUD();
+  if (tickFreezeFx(freezeShown(battle.bossFreezeTimer))) updateBattleHUD();
   // shield aura: blue pixel rim + rising ice motes while any shield points remain
   {
     const pw = document.getElementById('bPlayerWrap');
@@ -1780,14 +1780,14 @@ export function tickBattle(dt: number): void {
   const oppP = battle.pvpOpponent;
   const foe = getActiveStageObj();
   if (!oppP && foe && isMinionType(foe.type)) {
-    drawBoss24(document.getElementById('bBossCanvas') as HTMLCanvasElement | null, foe, battle.bossStage, battle.bossFreezeTimer > 0);
+    drawBoss24(document.getElementById('bBossCanvas') as HTMLCanvasElement | null, foe, battle.bossStage, freezeShown(battle.bossFreezeTimer));
   } else if (!oppP && isChibi(foe)) {
     const cv = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
-    if (cv) drawChibi(cv, foe.type, battle.bossStage, battle.bossFreezeTimer > 0);
+    if (cv) drawChibi(cv, foe.type, battle.bossStage, freezeShown(battle.bossFreezeTimer));
   }
   if (oppP && heroSpritePath(oppP.classId)) {
     const bc = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
-    drawBattleHero(bc, { classId: oppP.classId, abStage: battle.bossStage, flipX: true, swing: !!bc?.closest('.strike-b'), frozen: battle.bossFreezeTimer > 0 });
+    drawBattleHero(bc, { classId: oppP.classId, abStage: battle.bossStage, flipX: true, swing: !!bc?.closest('.strike-b'), frozen: freezeShown(battle.bossFreezeTimer) });
   }
   if (phys.dropCD > 0) phys.dropCD -= dt;
   if (phys.canvasShake > 0) phys.canvasShake *= Math.pow(0.015, dt);

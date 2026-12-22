@@ -68,7 +68,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     id: 'cabin',
     name: 'Our Cabin',
     en: 'MY CABIN',
-    desc: 'Equip 3 slots, change hairstyle/name, and set your 5-unit team',
+    desc: 'Equip 3 slots, rename your hero, and set your 5-unit team',
     x: 50,
     y: 112,
     doorX: 68,

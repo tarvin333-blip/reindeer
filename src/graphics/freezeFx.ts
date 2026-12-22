@@ -18,7 +18,14 @@ function layer(): HTMLCanvasElement | null {
   return document.getElementById('stageFreezeCanvas') as HTMLCanvasElement | null;
 }
 
+let holdUntil = 0;
+/** Keep the crystal and the silhouette hidden for `ms` (the ULT freezes on the stroke of its clock). */
+export function holdFreezeFx(ms: number): void { holdUntil = performance.now() + ms; }
+/** Is the enemy visibly frozen right now? */
+export const freezeShown = (timer: number): boolean => timer > 0 && performance.now() >= holdUntil;
+
 export function resetFreezeFx(): void {
+  holdUntil = 0;
   st.frozen = false; st.t0 = 0; st.shatterT0 = 0;
   const cv = layer();
   cv?.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
