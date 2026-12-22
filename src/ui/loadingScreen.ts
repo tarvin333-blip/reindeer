@@ -71,6 +71,7 @@ const LOADING_TIPS: string[] = [
   'Beat Hell Zone 1 to enter the Frost Tower at the Gate. Each floor starts at full HP.',
   'Frost Tower guardians guard every fourth floor. Clear Floor 20 to climb into Infinity.',
   'After Krampus, select Zones 6-10 at the Gate to enter Magma Hollow.',
+  "Inside a boss room, move around furniture until you have a clear line of sight.",
   "In Magma Hollow, follow the rails and cross the bridge to the furnace.",
   'Cross Zone 6 rivers at narrow bends. Tap the far bank and keep moving to avoid a burn.',
   'Amber syrup slows walking by 45%. Follow mint dots to find heart candies in Candy Cottage.',

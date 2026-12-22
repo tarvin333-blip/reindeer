@@ -1,5 +1,5 @@
 import { type Foundry, buildFoundry, bakeFoundry, drawFoundry, drawDepot } from './foundry';
-import { shapeRoom } from './bossRooms';
+import { assemble, pave, fixtures, furnish, type Court } from './courts';
 import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BONBON_HP } from './candy';
 import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
@@ -84,6 +84,7 @@ interface Warp { idx: number; x: number; y: number; armed: boolean }
 interface ExploreState {
   magma?: Magma;
   foundry?: Foundry;
+  court?: Court;
   candy?: Candy;
   rescueSite: boolean;
   puzzleSites: boolean;
@@ -507,7 +508,8 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   // Reshape after seeded placements so resumed expeditions keep their IDs.
   if(pass){
     if(zone===6) st.foundry=buildFoundry(kind,MW,pass.mouth,seed);
-    const [dx,dy]=st.foundry?.boss ?? shapeRoom(kind,MW,zone,pass.gate);
+    else st.court=assemble(kind,MW,zone,pass.gate);
+    const [dx,dy]=st.foundry?.boss ?? st.court!.boss;
     bm.x=bm.hx=bm.tx=(bx+dx)*T+8;
     bm.y=bm.hy=bm.ty=(by+dy)*T+8;
   }
@@ -540,7 +542,8 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
   if(st.foundry) bakeFoundry(c,st.foundry);
   else {
     if (st.pass) paintPass(c, st.pass, st.zone, st.kind, MW);
-    paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8, st.kind, MW);
+    if(st.court) pave(c,st.court,MW);
+    else paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8, st.kind, MW);
   }
   for (const lm of st.landmarks) {
     if (lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
@@ -822,6 +825,10 @@ function inStrikeRange(st: ExploreState, m: Monster): boolean {
   if (m.dead) return false;
   const dx = m.x - st.hx, dy = m.y - st.hy, d = Math.hypot(dx, dy);
   if (d > wildStrikeRange(save.classId, !!m.boss)) return false;
+  return clearSight(st,m);
+}
+function clearSight(st:ExploreState,m:Monster){
+  const dx=m.x-st.hx, dy=m.y-st.hy, d=Math.hypot(dx,dy);
   // No hitting through a cliff, forest, unopened fog, or a boss-room wall.
   const n = Math.max(1, Math.ceil(d / 4));
   for (let i = 0; i <= n; i++) {
@@ -1511,7 +1518,7 @@ function tick(st: ExploreState, dt: number): void {
     const dh = Math.hypot(st.hx - m.x, st.hy - m.y);
     if (m.boss) {
       if (dh > 80) m.armed = true;
-      if (m.armed && !st.paused && st.grace <= 0 && dh < 52) { m.armed = false; bossModal(m); return; }
+      if (m.armed && !st.paused && st.grace <= 0 && dh < 52 && (!st.court || clearSight(st,m))) { m.armed = false; bossModal(m); return; }
       continue;
     }
     const foe = wildFoe(m.type);
@@ -1685,6 +1692,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   if (st.magma) drawRivers(c,st.magma,st.base,camX,camY,VW,VH,tSec);
   if(st.foundry) drawFoundry(c,st.foundry,camX,camY,VW,VH,tSec);
   const q: { y: number; draw: () => void }[] = [];
+  if(st.court) fixtures(c,st.court,camX,camY,tSec,q,st.hx,st.hy);
   paintForest(c, st, q, camX, camY, VW, VH, MW, tSec);
   livingActors(c, st, camX, camY, VW, VH, MW, tSec, dt, q);
   // gate arch
@@ -1748,6 +1756,10 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       q.push({y:depth,draw:()=>{
         const behind=st.hy<depth && st.hy>ev.y-90 && Math.abs(st.hx-ev.x)<54;
         if(behind)c.globalAlpha=0.48;
+        if(st.court && ev.kind!=='rescue'){
+          const id=['','F','P','R','G','L','','J','A','W','U'][st.zone];
+          furnish(c,st.zone,id,x-28,y-14,tSec);
+        }
         if (ev.kind==='rescue') drawRescue(c,x,y,tSec,st.zone,ev.done);
         else if (!(st.candy && candyArt(c,ev.kind==='choir'?7:ev.kind==='mailbox'?1:0,x,y-12,79)) &&
                  !(st.magma && drawDepot(c,x,y,ev.kind))) {
@@ -1778,7 +1790,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     if (m.chasing && !a.wasChasing) a.chaseT = tSec;
     a.wasChasing = m.chasing;
     a.faceS = easeToward(a.faceS, m.face > 0 ? -1 : 1, dt); // sprites face LEFT
-    q.push({ y: m.y, draw: () => {
+    q.push({ y: m.boss && st.court ? m.y+40 : m.y, draw: () => {
       const sp = m.boss ? bossSprite(st.zone) : minionSprite(m.type);
       const sc = m.boss ? 2.1 : m.elite ? 1.35 : 1;
       const w = 24 * sc;

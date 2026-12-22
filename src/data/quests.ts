@@ -155,7 +155,7 @@ export const QUESTS: QuestDef[] = [
     teach: 'Monster materials from the Wilds sell in the <b>Item Shop → SELL</b>. Keep Enhance Stones and Star Fragments for the Forge!',
     goal: 'Sell 8 materials', reward: { sp: 1 }, go: { fac: 'shop', sub: 'sell' } },
   { id: 'qs_rest', npc: 'shop', title: 'Rest Is Power', target: 2, key: 'rest',
-    teach: 'Your HP carries between fights. Rest in the <b>Cabin 🛏</b> or eat a meal at the <b>Tavern</b> before a boss.',
+    teach: 'Your HP carries between fights. Rest in the <b>Cabin 🛏</b> or eat a meal at the <b>Tavern</b> before a boss. Walk around barricades to get a clear view.',
     goal: 'Rest or eat a meal 2 times', reward: { perk: 'orb_magnet' }, go: { fac: 'cabin', sub: 'hero' } },
 
   // ── Innkeeper: units, bonds, skills ──
