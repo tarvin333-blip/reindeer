@@ -217,7 +217,7 @@ export const QUESTS: QuestDef[] = [
     goal: 'Beat the Zone 4 boss', reward: { item: 'wpn_elderlantern', perk: 'opening_star' }, go: 'wilds' },
 
   { chain: "wilds", id: "qw_magma", npc: "elder", title: "Beyond the Peak", target: 1, state: beat(18), needStar: 15,
-    teach: "Choose Zones 6-10 at the Gate and cross Magma Hollow. Cross lava rivers where they narrow. Watch the seals before the hammer falls.",
+    teach: "Choose Zones 6-10 at the Gate and cross Magma Hollow. Cross lava rivers where they narrow. Follow the rails to the bridge. Watch the seals before the hammer falls.",
     goal: "Beat the Normal Zone 6 guardian", reward: { sp: 1, cores: 2 }, go: "wilds" },
   { chain: "wilds", id: "qw_candy", npc: "elder", title: "A Sticky Shortcut", target: 1, state: beat(21), needStar: 18,
     teach: "In Candy Cottage, amber syrup slows you. Seek the mint dots and collect heart candies when hurt. Save a few for the Peppermint Witch.",

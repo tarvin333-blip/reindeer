@@ -1,3 +1,4 @@
+import { type Foundry, buildFoundry, bakeFoundry, drawFoundry, drawDepot } from './foundry';
 import { shapeRoom } from './bossRooms';
 import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BONBON_HP } from './candy';
 import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
@@ -82,6 +83,7 @@ interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
   magma?: Magma;
+  foundry?: Foundry;
   candy?: Candy;
   rescueSite: boolean;
   puzzleSites: boolean;
@@ -504,7 +506,8 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   }
   // Reshape after seeded placements so resumed expeditions keep their IDs.
   if(pass){
-    const [dx,dy]=shapeRoom(kind,MW,zone,pass.gate);
+    if(zone===6) st.foundry=buildFoundry(kind,MW,pass.mouth,seed);
+    const [dx,dy]=st.foundry?.boss ?? shapeRoom(kind,MW,zone,pass.gate);
     bm.x=bm.hx=bm.tx=(bx+dx)*T+8;
     bm.y=bm.hy=bm.ty=(by+dy)*T+8;
   }
@@ -534,8 +537,11 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
   paintTerrain(c, st, trail);
   if(st.candy) paintSyrup(c,st.candy,MW);
   if(st.magma) riverBed(c,st.magma,MW);
-  if (st.pass) paintPass(c, st.pass, st.zone, st.kind, MW);
-  paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8, st.kind, MW);
+  if(st.foundry) bakeFoundry(c,st.foundry);
+  else {
+    if (st.pass) paintPass(c, st.pass, st.zone, st.kind, MW);
+    paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8, st.kind, MW);
+  }
   for (const lm of st.landmarks) {
     if (lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
     else if (lm.kind === 'ruins') drawLandmarkGround(c, lm, bm);
@@ -1407,6 +1413,14 @@ function reveal(st: ExploreState): void {
   const hx = Math.floor(st.hx / T);
   const hy = Math.floor(st.hy / T);
   // Reveal the backdrop as the player crosses the threshold, before aggro.
+  if(st.foundry && hy<=26 && Math.abs(hx-st.pass!.mouth)<=3 && !st.explored[20*MW+st.pass!.mouth]){
+    for(let y=19;y<=26;y++) st.explored.fill(1,y*MW+Math.min(hx,32)-6,y*MW+Math.max(hx,32)+7);
+    st.miniDirty=true;
+  }
+  if(st.foundry && hy<=21 && Math.abs(hx-st.bossRoom.cx)<=2 && !st.explored[16*MW+22]){
+    for(let y=10;y<23;y++) st.explored.fill(1,y*MW+22,y*MW+43);
+    st.miniDirty=true;
+  }
   if(st.pass && hy<=14 && Math.abs(hx-st.bossRoom.cx)<=8 && !st.explored[st.bossRoom.cx]){
     for(let y=0;y<=14;y++) st.explored.fill(1,y*MW+23,y*MW+42);
     st.miniDirty=true;
@@ -1669,10 +1683,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     }
   }
   if (st.magma) drawRivers(c,st.magma,st.base,camX,camY,VW,VH,tSec);
-  if (st.magma && st.pass) {
-    const px=st.pass.mouth*T+8-camX, py=bank*T-camY;
-    if(py>-40 && py<VH+70) forgeArt(c,8,px,py,58);
-  }
+  if(st.foundry) drawFoundry(c,st.foundry,camX,camY,VW,VH,tSec);
   const q: { y: number; draw: () => void }[] = [];
   paintForest(c, st, q, camX, camY, VW, VH, MW, tSec);
   livingActors(c, st, camX, camY, VW, VH, MW, tSec, dt, q);
@@ -1739,7 +1750,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
         if(behind)c.globalAlpha=0.48;
         if (ev.kind==='rescue') drawRescue(c,x,y,tSec,st.zone,ev.done);
         else if (!(st.candy && candyArt(c,ev.kind==='choir'?7:ev.kind==='mailbox'?1:0,x,y-12,79)) &&
-                 !(st.magma && forgeArt(c,ev.kind==='crown'?4:ev.kind==='organ'?3:5,x,y-12,72))) {
+                 !(st.magma && drawDepot(c,x,y,ev.kind))) {
           drawSite(c,ev.kind,x,y,tSec);
         }
         if(behind)c.globalAlpha=1;

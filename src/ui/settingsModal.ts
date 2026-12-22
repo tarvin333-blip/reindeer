@@ -49,7 +49,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: 'Ending, Hard & Hell',
     lines: [
       'Defeat Demon Lord Krampus in Normal Zone 5. Finish or skip the epilogue to unlock Hard.',
-      'The World Map has 10 zones. In Magma Hollow, lava rivers burn for 2% max HP every half second down to 1 HP. Tap the opposite bank at a narrow crossing. Cliffs and chasms block movement.',
+      'The World Map has 10 zones. In Magma Hollow, lava rivers burn for 2% max HP every half second down to 1 HP. Tap the opposite bank at a narrow crossing. Cliffs and chasms block movement. Follow the rails and cross the bridge to the furnace.',
       'Zone 7: Amber syrup slows movement by 45%. Walk over a heart candy to restore 10% max HP. Each mint dot marks a candy you can use once per expedition. Full HP leaves it untouched.',
       'Zone 8: Meteors resist adjacent blasts. Remove their support to land them on the bottom row, or hit them directly with NOVA.',
       'Use NORMAL / HARD / HELL at the Village Gate. Hard guardians unlock the next Hard zone. Each Hell zone requires its own Hard clear and the previous Hell clear.',

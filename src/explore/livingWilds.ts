@@ -8,6 +8,7 @@ type Point = { x: number; y: number };
 type Hare = Point & { dx: number; hop: number; wait: number };
 export type LivingState = { steps: (Point & { t: number })[]; hares: Hare[]; populated?: boolean };
 type Scene = {
+  foundry?: unknown;
   zone: number;
   seed: number;
   kind: Uint8Array;
@@ -156,10 +157,10 @@ export function livingGround(c: C, st: Scene, cx: number, cy: number, w: number,
   const bx = st.bossRoom.cx * 16 + 8 - cx,
     by = st.bossRoom.cy * 16 + 8 - cy;
   if (by > -90 && by < h + 180) {
-    stageSet(c,z,bx,by,t);
+    if(!st.foundry) stageSet(c,z,bx,by,t);
     if(st.bossDead) shine(c,bx,by,t,'#8bffbe');
   }
-  if (z === 5) return;
+  if (z === 5 || (st.foundry && y<400)) return;
   const prev = life.steps[life.steps.length - 1];
   if (st.walking && !st.paused && (!prev || Math.hypot(x - prev.x, y - prev.y) >= 8)) life.steps.push({ x, y, t });
   while (life.steps.length && t - life.steps[0].t > 2.4) life.steps.shift();
