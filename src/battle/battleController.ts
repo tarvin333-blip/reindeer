@@ -746,6 +746,10 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     );
   }
   if (isMinionType(sObj.type)) imgs.push(minionSheetPath());
+  // Result screens must not pop in empty on a slow phone: victory and defeat art load with the fight
+  if (HERO_POSE_SETS[cls]) imgs.push(heroPosePath(cls, 'cut_win'), heroPosePath(cls, 'cut_down'), heroPosePath(cls, 'cut_fall'));
+  const beaten = sObj.artId && !battle.pvpOpponent ? BOSS_POSE_SETS[sObj.artId] : undefined;
+  if (beaten && sObj.artId) imgs.push(...(isAdultMode() ? beaten.bonus : [beaten.hurt[0]]).map(f => bossPosePath(sObj.artId!, f)));
   if (sObj.artId) {
     imgs.push(
       getBossStandAssetPath(sObj),
@@ -1286,6 +1290,7 @@ function showWinPose(sObj?: StageDef): void {
   }
   const cls = save.classId || '';
   if (!HERO_POSE_SETS[cls]) { img.style.display = 'none'; return; }
+  img.onerror = () => { img.style.display = 'none'; }; // never leave an empty stage
   img.src = heroPosePath(cls, 'cut_win');
   img.style.display = 'block';
 }
