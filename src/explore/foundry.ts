@@ -7,7 +7,7 @@ type C=CanvasRenderingContext2D;
 export enum Tile { Void, Rock, Wall, Pier, Cliff, Lava, Paver, Stair, Plank, Track, Yard, Grate, Barrier }
 export type Prop = 'furnace'|'anvil'|'adit'|'cart'|'supply'|'beam'|'boulder'|'lift'|'barrels'|'rack';
 type Piece={type:Prop;x:number;y:number;size:number};
-export type Foundry={tiles:Uint8Array;pieces:Piece[];cols:number;boss:[number,number];seed:number};
+export type Foundry={tiles:Uint8Array;pieces:Piece[];cols:number;boss:[number,number];story:[number,number];hoard:[number,number];seed:number};
 export const walkable=(tile:Tile)=>tile>=Tile.Paver && tile<Tile.Barrier;
 
 // Coordinates are relative to the centre of the northern pass. Build from
@@ -32,7 +32,7 @@ export function buildFoundry(kind:Uint8Array,cols:number,mouth:number,seed:numbe
   place('furnace',-4,6,92,3,2);
   place('rack',4,5,52,3);
   place('anvil',-3,8,41);
-  place('barrels',5,9,35);
+  rect(Tile.Barrier,4,9,3,1); // the guardian's hoard
   place('supply',-5,9,34);
   // A single flight leads to a loading platform. The track disappears into
   // a mine entrance on one flank. Swap the two work bays on alternate seeds.
@@ -45,8 +45,7 @@ export function buildFoundry(kind:Uint8Array,cols:number,mouth:number,seed:numbe
   rect(Tile.Track,side<0?-5:-1,14,7,1);
   place('adit',5*side,12,55,3);
   place('cart',3*side,14,32);
-  place('supply',-5*side,13,38);
-  place('barrels',-4*side,13,27);
+  rect(Tile.Barrier,-4*side-1,13,3,1); // the blade on the anvil
   // Bridge, abutments and lower apron.
   rect(Tile.Lava,-14,16,29,6);
   rect(Tile.Cliff,-6,16,13,2);
@@ -70,7 +69,7 @@ export function buildFoundry(kind:Uint8Array,cols:number,mouth:number,seed:numbe
   place('boulder',-Math.sign(end)*3,22,37);
   for(let x=left+2;x<left+length-2;x+=4) place('boulder',x,24,24+hash(seed+x)%12);
   for(let i=0;i<tiles.length;i++) kind[i]=walkable(tiles[i])?0:3;
-  return {tiles,cols,pieces,seed,boss:[1,-1]};
+  return {tiles,cols,pieces,seed,boss:[1,-1],story:[-4*side,4],hoard:[5,0]};
 }
 
 const ink='#170f22';

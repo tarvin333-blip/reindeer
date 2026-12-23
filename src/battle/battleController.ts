@@ -897,13 +897,15 @@ export const encounter = {
   elite: false,
   firstStrike: false,
   stun: 0,
+  edge: undefined as { hp?: number; stun?: number } | undefined,
   difficulty: 'normal' as Difficulty,
   onReturn: null as null | ((won: boolean, home?: boolean) => void)
 };
 
-export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void, mode: Difficulty = 'normal', firstStrike = false): void {
+export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void, mode: Difficulty = 'normal', firstStrike = false, edge?: { hp?: number; stun?: number }): void {
   battle.pvpOpponent = null;
   const actual = stageForDifficulty(stage, mode);
+  encounter.edge = edge;
   battle.pvpStageObj = actual;
   battle.liveDuel = false;
   encounter.active = true;
@@ -972,6 +974,7 @@ function finishEncounter(won: boolean, home = false): void {
   encounter.active = false;
   encounter.difficulty = 'normal';
   encounter.firstStrike = false;
+  encounter.edge = undefined;
   encounter.stun = 0;
   encounter.onReturn = null;
   battle.pvpStageObj = null;
@@ -1180,6 +1183,11 @@ function launchBattleInternal(sObj: StageDef): void {
     battle.bossHp = Math.max(1, sObj.hp - hit);
     encounter.stun = 3;
     encounter.firstStrike = false;
+  }
+  // what the hero did in the guardian's room before the fight (PATCH 235)
+  if (encounter.active && !isPvp && encounter.edge) {
+    battle.bossHp = Math.max(1, battle.bossHp - Math.round(sObj.hp * (encounter.edge.hp || 0)));
+    encounter.stun += encounter.edge.stun || 0;
   }
   resetFreezeFx();
   resetUltBoard();

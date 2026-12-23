@@ -5,15 +5,18 @@ import type { ClassId } from './racesAndClasses';
  * The hint under every button is written from the same numbers (`describeChoice`), so it can never lie.
  * Coins and XP are per zone tier. `kind` choices fill the Kindness meter (KINDNESS_GOAL = a gift).
  */
+export interface Edge { hp?: number; stun?: number }
 export interface Gain {
   coins?: number; gems?: number; xp?: number;
   heal?: number; hurt?: number;             // part of max HP
   loot?: number; rare?: number;             // monster materials / rare finds
   stone?: number; star?: number;            // Enhance Stones / Star Fragments
   bag?: string; buff?: string;              // shop item into the bag / armed for the next fight
-  gear?: boolean;
+  gear?: true | 'rare';                     // 'rare' = rare or better
   map?: 'near' | 'chests';
   kind?: number;
+  /** a head start against this trip's guardian: part of its HP gone, seconds of stun */
+  edge?: Edge;
 }
 export interface Outcome extends Gain { p?: number; say: string; fight?: 'normal' | 'elite'; win?: Gain }
 export interface Choice { label: string; cls?: ClassId; cost?: number; pay?: number; out: Outcome[] }
@@ -206,12 +209,88 @@ export const WILD_EVENTS: WildEvent[] = [
     { label: 'WALK IN CALMLY', cls: 'vanguard', out: [{ say: 'They cannot find a gap in the armour. You bow, they bow.', kind: 1, bag: 'heal_stew' }] }] }
 ];
 
-export const WILD_EVENT: Record<string, WildEvent> = Object.fromEntries(WILD_EVENTS.map(e => [e.id, e]));
+/**
+ * One story per guardian, told by what stands in its room (PATCH 235). `edge` choices help in the fight that follows,
+ * so it pays to look around before waking the boss. Ids: boss1 ... boss10 = zones.
+ */
+export const BOSS_EVENTS: WildEvent[] = [
+  { id: 'boss1', name: 'The Locked Pantry', leaves: true, text: 'The General was once the best chef of the festival. His young apprentice sits behind the pantry bars. "He is not himself. He even burned the cookies!"', choices: [
+    { label: 'LET THE APPRENTICE OUT', out: [{ say: 'He grins and pours a jug of water over the General\'s fresh icing. "Now he will crumble!"', kind: 1, edge: { hp: 0.12 } }] },
+    { label: 'ASK FOR HIS OLD RECIPE', out: [{ say: '"This was his favourite, before the curse." You pack a pot to go.', bag: 'heal_stew', xp: 20 }] },
+    { label: 'TAKE THE SUPPLIES BACK', out: [
+      { p: 55, say: 'The whole depot goes home on one sled.', coins: 70, stone: 3 },
+      { p: 45, say: 'A patrol was counting the sacks!', fight: 'elite', win: { coins: 90, stone: 5 } }] },
+    { label: 'BLESS THE OVEN', cls: 'cleric', out: [{ say: 'The fire turns gold. Somewhere behind you the General stops and rubs his eyes.', kind: 1, edge: { hp: 0.1, stun: 4 } }] }] },
+  { id: 'boss2', name: 'The Frozen Fisherman', leaves: true, text: 'When the Snowman King froze the lake, this old fisherman was still on it. He is inside the ice, rod in hand, and he looks more annoyed than afraid.', choices: [
+    { label: 'THAW HIM SLOWLY', out: [{ say: '"Took you long enough! Now listen: his knees are only powder snow."', kind: 1, edge: { stun: 5 } }] },
+    { label: 'FIRE UNDER THE THRONE', out: [
+      { p: 60, say: 'Drip. Drip. The King has not noticed yet.', edge: { hp: 0.16 } },
+      { p: 40, say: 'The ice floor cracks under you instead!', hurt: 0.14, coins: 60 }] },
+    { label: 'CHIP OUT HIS CATCH', out: [{ say: 'Three frozen fish and a tin of hooks. He watches you the whole time.', loot: 3, coins: 30 }] },
+    { label: 'CUT THE ICE IN ONE STROKE', cls: 'striker', out: [{ say: 'The block falls into two clean halves. Not a hair is missing from his beard.', kind: 1, edge: { hp: 0.1 }, xp: 30 }] }] },
+  { id: 'boss3', name: 'The Toymaker\'s Cage', leaves: true, text: 'The old man who carved the Marshal sits in a golden birdcage. "He guards me from the reindeer, he says. Poor boy. He truly believes it."', choices: [
+    { label: 'OPEN THE CAGE', out: [{ say: 'He gives you a small brass key. "One turn to the left, and he has to stand still."', kind: 1, edge: { stun: 5 } }] },
+    { label: 'ASK HOW HE WAS BUILT', out: [{ say: 'He draws the weak joints for you on the back of a stamp.', edge: { hp: 0.12 } }] },
+    { label: 'RAID THE TOY ARMOURY', out: [
+      { p: 50, say: 'Small, but very well made.', gear: true },
+      { p: 50, say: 'The toys in the box salute, and charge.', fight: 'elite', win: { gear: true, coins: 40 } }] },
+    { label: 'WHISTLE THE OLD MARCH', cls: 'archer', out: [{ say: 'Every toy in the hall turns its head. For a moment, the Marshal remembers.', kind: 1, edge: { hp: 0.1, stun: 3 } }] }] },
+  { id: 'boss4', name: 'The Mirror of Memory', text: 'The glass shows the Queen as she was: laughing, with a little reindeer in her arms. A black splinter sticks in the frame.', choices: [
+    { label: 'TURN THE MIRROR TO HER', out: [{ say: 'She does not look away in time. Her hands begin to shake.', kind: 1, edge: { hp: 0.15 } }] },
+    { label: 'PULL OUT THE SPLINTER', out: [
+      { p: 55, say: 'It melts in your fist and leaves two clear gems.', gems: 2 },
+      { p: 45, say: 'It bites like frost before it breaks.', hurt: 0.15, stone: 5 }] },
+    { label: 'LOOK AT YOURSELF', out: [{ say: 'You look tired, and kinder than you thought.', heal: 0.4, xp: 25 }] },
+    { label: 'WARM THE GLASS', cls: 'frost', out: [{ say: 'Cold answers cold. The picture moves, and she whispers your name.', kind: 1, edge: { hp: 0.12, stun: 3 } }] }] },
+  { id: 'boss5', name: 'The Children\'s Cage', leaves: true, text: 'Three children from the village sit in the cage beside a sack of stolen toys. The smallest one waves. "Shh! He is right there."', choices: [
+    { label: 'OPEN THE LOCK QUIETLY', out: [{ say: 'They run, and each one leaves a snowball in the Demon Lord\'s boots.', kind: 2, edge: { hp: 0.08 } }] },
+    { label: 'MAKE A LOUD NOISE', out: [{ say: 'Krampus storms out to look for you, and slips on the toys. The children get away.', kind: 1, hurt: 0.1, edge: { stun: 6 } }] },
+    { label: 'SEARCH THE SACK FIRST', out: [
+      { p: 60, say: 'Under the toys lies something from an older hero.', gear: true },
+      { p: 40, say: 'The sack bites! It was never only a sack.', fight: 'elite', win: { gear: true, stone: 3 } }] },
+    { label: 'BEND THE BARS', cls: 'vanguard', out: [{ say: 'You hold them open like a curtain. "After you, little ones."', kind: 2, edge: { hp: 0.12 } }] }] },
+  { id: 'boss6', name: 'The Unfinished Blade', text: 'A golden sword lies on the anvil, still humming. The Ram has hammered on it for a hundred years, and he has never once dared to say it is done.', choices: [
+    { label: 'TAKE THE SWORD', out: [
+      { p: 50, say: 'It comes along quietly, as if it was tired of waiting.', gear: true },
+      { p: 50, say: 'It is still far too hot!', hurt: 0.18, stone: 6 }] },
+    { label: 'FINISH IT FOR HIM', pay: 2, out: [{ say: 'One last blow. The note it sings makes the old smith lower his hammer.', star: 1, edge: { stun: 4 } }] },
+    { label: 'COOL THE FORGE', out: [{ say: 'Snow, steam, silence. His fire is smaller now.', edge: { hp: 0.12 }, xp: 20 }] },
+    { label: 'TEST THE EDGE', cls: 'striker', out: [{ say: 'One cut, and the anvil has two halves. You know exactly where to hit now.', edge: { hp: 0.14 }, coins: 40 }] }] },
+  { id: 'boss7', name: 'The Sweet Trap', leaves: true, text: 'A table full of cakes, and a sign: "Please eat". A young traveller stands knee-deep in caramel beside it. "Do NOT eat," he says.', choices: [
+    { label: 'PULL HIM OUT', out: [{ say: 'Plop! He tells you which cake the Witch eats herself. You swap the sugar for salt.', kind: 1, edge: { hp: 0.12 } }] },
+    { label: 'EAT ANYWAY', out: [
+      { p: 50, say: 'It is the best cake of your life. He looks hurt.', heal: 1, buff: 'buff_cocoa' },
+      { p: 50, say: 'Your legs turn to jelly. He says nothing, very loudly.', hurt: 0.18, xp: 60 }] },
+    { label: 'POUR CARAMEL ON HER BROOM', out: [{ say: 'She will notice when she tries to move.', edge: { stun: 5 } }] },
+    { label: 'SHOOT A ROPE ACROSS', cls: 'archer', out: [{ say: 'He swings out over the table and saves one cupcake for you.', kind: 1, heal: 0.4, edge: { hp: 0.08 } }] }] },
+  { id: 'boss8', name: 'The Caged Star', leaves: true, text: 'The Owl counts the stars every night, and this one kept moving. So it sits in a cage now, yawning, and glows a little less each day.', choices: [
+    { label: 'OPEN THE DOOR', out: [{ say: 'It bumps against your nose, shoots up, and fills the hall with light. The Owl cannot see a thing.', kind: 1, edge: { stun: 6 } }] },
+    { label: 'MAKE A WISH', out: [
+      { p: 40, say: 'It winks. Something heavy lands in your bag.', star: 1, gems: 1 },
+      { p: 60, say: 'It is too tired for big wishes. It tries its best.', gems: 1, xp: 20 }] },
+    { label: 'READ THE STAR CHARTS', out: [{ say: 'Every chest in the valley is on them. So is the weak spot in his cloak.', map: 'chests', edge: { hp: 0.08 } }] },
+    { label: 'SING IT AWAKE', cls: 'scythe', out: [{ say: 'A song from the other side. The star hums along and burns twice as bright.', kind: 1, gems: 1, edge: { hp: 0.1 } }] }] },
+  { id: 'boss9', name: 'The Broken Fawn', leaves: true, text: 'A small clockwork fawn lies on the workbench, its spring hanging out. The great Stag has stood guard beside it since the day it stopped.', choices: [
+    { label: 'REPAIR THE SPRING', pay: 2, out: [{ say: 'Tick. Tick. It stands up. Behind you, something huge forgets to be angry.', kind: 2, edge: { hp: 0.15 } }] },
+    { label: 'WIND IT ONCE', out: [{ say: 'It lifts its head and calls. The Stag stops in the middle of a step.', edge: { stun: 5 } }] },
+    { label: 'TAKE THE SPARE PARTS', out: [{ say: 'Good brass. The fawn watches you with one eye.', stone: 5, loot: 2 }] },
+    { label: 'HAMMER OUT THE DENTS', cls: 'vanguard', out: [{ say: 'Small, careful taps. You have done this before, for someone.', kind: 2, stone: 3, edge: { hp: 0.08 } }] }] },
+  { id: 'boss10', name: 'The Scales of Dawn', text: 'Golden scales on a marble stand. A feather lies on one side. The Seraph only fights those who are heavier than their excuses.', choices: [
+    { label: 'LAY DOWN YOUR GOLD', cost: 40, out: [{ say: 'The scales do not move. But a warm hand rests on your shoulder.', heal: 1, buff: 'buff_aegis' }] },
+    { label: 'LAY DOWN YOUR STRENGTH', out: [{ say: 'The scales tip toward you. The Seraph bows her head.', hurt: 0.2, star: 1, edge: { hp: 0.1 } }] },
+    { label: 'LAY DOWN NOTHING', out: [
+      { p: 50, say: 'Honest. She smiles, and lets you strike first.', edge: { stun: 6 } },
+      { p: 50, say: 'The feather is heavier. It stings.', hurt: 0.12, gems: 2 }] },
+    { label: 'LAY DOWN A PRAYER', cls: 'cleric', out: [{ say: 'Not for yourself. The scales ring like a bell.', kind: 1, heal: 0.5, edge: { hp: 0.1 } }] }] }
+];
+
+export const WILD_EVENT: Record<string, WildEvent> = Object.fromEntries([...WILD_EVENTS, ...BOSS_EVENTS].map(e => [e.id, e]));
 export const CLASS_LABEL: Record<ClassId, string> = { striker: 'STRIKER', vanguard: 'VANGUARD', frost: 'ICE MAGE', cleric: 'CLERIC', archer: 'ARCHER', scythe: 'WINTER REAPER' };
 
 /** Choices this hero can see: everybody's, plus the one only their class knows. */
 export const choicesFor = (e: WildEvent, cls: ClassId): Choice[] => e.choices.filter(c => !c.cls || c.cls === cls);
 
+export const describeEdge = (e: Edge): string => 'guardian ' + [e.hp ? `-${Math.round(e.hp * 100)}% HP` : '', e.stun ? `stunned ${e.stun}s` : ''].filter(Boolean).join(', ');
 const pct = (n: number): string => `${Math.round(n * 100)}% HP`;
 export function describeGain(g: Gain, tier: number, itemName: (id: string) => string): string[] {
   const s: string[] = [];
@@ -228,6 +307,7 @@ export function describeGain(g: Gain, tier: number, itemName: (id: string) => st
   if (g.bag) s.push(itemName(g.bag));
   if (g.buff) s.push(`${itemName(g.buff)} next fight`);
   if (g.map) s.push(g.map === 'chests' ? 'chests on the map' : 'map around you');
+  if (g.edge) s.push(describeEdge(g.edge));
   if (g.kind) s.push(`+${g.kind} Kindness`);
   return s;
 }

@@ -1,134 +1,137 @@
 import { detailing, relic } from './courtDetail';
-import { box, oval, hash } from './meadow';
+import { box, hash } from './meadow';
+import { sharedImage } from '../graphics/assetLoader';
 import { REALMS } from '../data/realms';
 
 // One glyph per 16px cell. Rows 4–13. The landing on row 14 follows the pass.
 // . paving, : runner, = steps, + bridge, @ boss, ~ void, # wall.
+// E the room's story, X the guardian's hoard (both stand on three solid cells: e, x). The hero walks up from below.
 // Every piece of furniture replaces one solid cell, including its foot shadow.
 const plans:Record<number,string[]> = {
-  1: [ // Commissary, dispatch table and open muster yard
-    '##F#O#O########',
-    '#c.....##F#R#R#',
+  1: [ // Commissary: the locked pantry on the right, the general's map table and hoard on the left
+    '##F##O##F#O##F#',
+    '#xXx...#.eEe..#',
     '#..ttt.#......#',
-    '#......#..cc..#',
-    '#...@.........#',
+    '#......#......#',
+    '#...@.......R.#',
     '##....===.....#',
-    '##ss..:::..sss#',
-    '~~~...:::....c#',
+    '##ss..:::.....#',
+    '~~~...:::...cc#',
     '~~~...:::....##',
     '~~~~~.:::..~~~~',
   ],
-  2: [ // Glacier court: stepped dais, two long galleries
+  2: [ // Glacier court: stepped dais, the frozen fisherman and the hoard in the two galleries
     '~~~~#P#T#P#~~~~',
     '~~~##..:..##~~~',
     '~~#F...@...F#~~',
     '~~#..==:==..#~~',
-    '~#P...:::...P#~',
-    '~#..~~:::~~..#~',
-    '~#..~~:::~~..#~',
-    '~#P...:::...P#~',
+    '~#....:::....#~',
+    '~#eEe~:::~xXx#~',
+    '~#...~:::~...#~',
+    '~#....:::....#~',
     '~~##..===..##~~',
-    '~~~~~..:..~~~~~',
+    '~~~~~L.:.L~~~~~',
   ],
-  3: [ // Barracks: pass the two offset shield walls
-    '##RRR#F####F###',
-    '#......#...cc.#',
-    '#.cc...#..tt..#',
-    '#........@....#',
+  3: [ // Barracks: two offset shield walls, the toymaker's cage between them
+    '##RR##F####F###',
+    '#......#......#',
+    '#.xXx..#..tt..#',
+    '#........@...t#',
     '###...........#',
-    '~~#...ssssssss#',
-    '~~#...........#',
-    '~~#sssssss....#',
-    '~~~~~#.......R#',
+    '~~#sss........#',
+    '~~#........eEe#',
+    '~~#..sss......#',
+    '~~~~~#......cc#',
     '~~~~~~...######',
   ],
-  4: [ // Hanging ice palace, western throne and eastern landing
+  4: [ // Hanging ice palace, western throne and the memory mirror on the eastern landing
     '##P#T#P#~~~~~~~',
-    '#G..:..G~~~~~~~',
-    '#...:..#~~~#G##',
-    '#...@..#~~~...#',
+    '#G..:xX#~~~~~~~',
+    '#...:..#~~~####',
+    '#...@..#~~~eEe#',
     '#..===..+++...#',
-    '##.....#~~~.P.#',
-    '~##GG###~~~...#',
+    '##.....#~~~...#',
+    '~#######~~~...#',
     '~~~~~~~#G..==.#',
-    '~~~~~~#......G#',
+    '~~~~~~#......P#',
     '~~~~~~#..######',
   ],
-  5: [ // Krampus: chains, holding pens and a recessed infernal seat
+  5: [ // Krampus: the children's cage and the hoard on either side of a recessed infernal seat
     '###H#F#T#F#H###',
-    '#c.#...:...#.c#',
-    '#..H...:...H..#',
-    '#..#...@...#..#',
-    '#r.#.==:==.#.r#',
-    '#.....:::.....#',
-    '##..L.:::.L..##',
+    '####...:...####',
+    '#eEe...:...xXx#',
+    '#......@......#',
+    '#..#.==:==.#..#',
+    '#r....:::....c#',
+    '##....:::....##',
     '~~##..:::..##~~',
     '~~~~L.:::.L~~~~',
     '~~~~~.:::..~~~~',
   ],
-  7: [ // Sugar kitchen with return stair around the baking island
-    '#OO#F#JJJ##O#O#',
-    '#.............#',
-    '#...ttt..@.tt.#',
+  7: [ // Sugar kitchen: return stair around the baking island, the sweet trap in the front room
+    '#O##F##JJ#F####',
+    '#..........xXx#',
+    '#...ttt..@....#',
     '#...#.........#',
     '#...#########.#',
-    '#...#JJJ#O#J#.#',
+    '#...#JJ######.#',
     '#==.#.........#',
-    '#...#..ttttt..#',
-    '#.............#',
+    '#...#.eEe.....#',
+    '#c...........D#',
     '######...######',
   ],
-  8: [ // Ring observatory and open star well
+  8: [ // Ring observatory, open star well and the caged star
     '~~~~~##A##~~~~~',
-    '~~~#.......#~~~',
-    '~~#...:::...#~~',
+    '~~~#......L#~~~',
+    '~~#eEe:::...#~~',
     '~#..:..~..@..#~',
     '~..:.~~~~~.:..~',
     'A..:.~~~~~.:..A',
     '~..:.~~~~~.:..~',
-    '~#..:..~..:..#~',
-    '~~#...:::...#~~',
+    '~#D.:..~..:xX#~',
+    '~~#...:::....#~',
     '~~~~~..+..~~~~~',
   ],
-  9: [ // Gear train, service catwalk and offset switchback
-    '#W#D#W#~~~~~~~~',
-    '#.....#~~~#WDW#',
-    '#...@.#~~~....#',
+  9: [ // Gear train, service catwalk and the workbench with the clockwork fawn
+    '#F#D#F#~~~~~~~~',
+    '#.....#~~~#####',
+    '#...@.#~~~eEe.#',
     '#.....++++....#',
-    '##WDW##~~~#.==#',
-    '~~~~~~~~~~#...#',
-    '~~~#WDW#......#',
-    '~~~#.....#WDW##',
-    '~~~#==.########',
-    '~~~#.....~~~~~~',
+    '#######~~~#.==#',
+    '~~~~~~~~~~#..W#',
+    '~~~#####......#',
+    '~~~#xXx..#eDe##',
+    '~~~#==..#######',
+    '~~~#L....~~~~~~',
   ],
-  10: [ // Organ loft, transept, narrow causeway
-    '~~~~#UUUUU#~~~~',
+  10: [ // Organ loft, the scales in the west transept, the hoard in the east, narrow causeway
+    '~~~~#UeeeU#~~~~',
     '~~~#P..:..P#~~~',
     '~~~#...@...#~~~',
-    '~#U#..===..#U#~',
-    'P.....:::.....P',
-    '...L..:::..L...',
-    'P....=====....P',
-    '~###~~+++~~###~',
+    '~###..===..###~',
+    'P.eEe.:::.xXx.P',
+    '......:::......',
+    'L....=====....L',
+    '~#D#~~+++~~#D#~',
     '~~~~~~+++~~~~~~',
     '~~~~~P.:.P~~~~~',
   ],
 };
 const open = '.:=+@';
-export type Court={left:number;rows:string[];boss:[number,number];zone:number};
+type Spot=[number,number];
+export type Court={left:number;rows:string[];boss:Spot;story:Spot;hoard:Spot;zone:number};
 export function assemble(kind:Uint8Array,cols:number,zone:number,gate:number):Court {
   const mid=cols>>1;
   const rows=plans[zone].map(r=>'~'+r+'~');
   const offset=gate-mid;
   rows.push(Array.from({length:17},(_,i)=>i-8>=Math.min(0,offset)&&i-8<=Math.max(0,offset)?'+':'~').join(''));
-  const boss:[number,number]=[0,0];
+  const at:Record<string,Spot>={'@':[0,0],E:[0,0],X:[0,0]};
   for(let j=0;j<4;j++)kind.fill(3,j*cols+mid-8,j*cols+mid+9);
   rows.forEach((row,j)=>[...row].forEach((tile,i)=>{
     kind[(4+j)*cols+mid+i-8]=open.includes(tile)?0:3;
-    if(tile==='@') {boss[0]=i-8;boss[1]=j-5;}
+    if(at[tile]) at[tile]=[i-8,j-5];
   }));
-  return {left:mid-8,rows,boss,zone};
+  return {left:mid-8,rows,boss:at['@'],story:at.E,hoard:at.X,zone};
 }
 type C=CanvasRenderingContext2D;
 const ink='#140f29', white='#fffbdc',gold='#ffca64';
@@ -216,106 +219,25 @@ export function pave(c:C,room:Court,cols:number){
   detailing(c,z,left,rows,scheme[z-1]);
 }
 
+/**
+ * Furniture (PATCH 235): `court-kit.webp`, 64px cells, feet on row 62. Rows 0-2 = still pieces (16 per row),
+ * from row 3 on two animated pieces per row (8 frames each). One glyph = one kind of piece per zone.
+ */
+const kit = ():string => `${import.meta.env.BASE_URL}assets/maps/court-kit.webp`;
+export const courtArt = ():string[] => [kit()];
+const pieces:Record<number,Record<string,number>> = {
+  1:{F:1,O:0,c:2,R:3,s:4,t:2}, 2:{P:16,F:17,L:20}, 3:{R:5,F:6,c:7,t:8,s:9}, 4:{P:18,G:19},
+  5:{H:15,F:11,c:12,r:13,L:14}, 7:{O:32,J:33,t:34,F:35,D:36,c:37}, 8:{A:23,D:22,L:25}, 9:{W:40,D:41,R:43,F:44,L:46}, 10:{P:26,U:27,L:28,D:29}
+};
+const moving = [0,14,20,28,32,40];
+const wide:Record<number,number> = {2:54,4:50,7:54,9:50,19:46,33:46};
 // Local origin is the foot of a single prop, never the centre of a scene.
 export function furnish(c:C,z:number,id:string,x:number,y:number,t:number){
-  const [d,m,a,l,f]=scheme[z-1];
-  const r=(col:string,u:number,v:number,w=1,h=1)=>box(c,col,x+u,y+v,w,h);
-  const o=(col:string,u:number,v:number,w:number,h:number)=>oval(c,col,x+u,y+v,w,h);
-  function post(u:number,h:number){
-    r(ink,u-4,-h,9,h);r(f,u-3,1-h,7,h-2);r(a,u-3,1-h,2,h-2);
-    for(const k of [-h,-h+4,-4]){r(d,u-5,k,11,4);r(a,u-5,k,11,2);r(l,u-4,k,5);}
-  }
-  function gem(u:number,v:number,s:number){
-    for(let k=-s;k<=s;k++){
-      const w=Math.floor((s-Math.abs(k))*.58);
-      r(a,u-w,v+k,w*2+1);r(l,u-w,v+k,w+1);
-    }
-  }
-  o('#0b052e80',0,-1,8,3);
-  switch(id){
-    case 'T':
-      for(let k=0;k<5;k++){
-        const h=53-6*k;
-        for(const side of [-1,1]){
-          const u=k*side*4;
-          r(d,u-3,-h,7,h);r(m,u-2,2-h,5,h-4);r(a,u-2,1-h,5,2);
-        }
-      }
-      for(const side of [-1,1]){
-        post(side*16,41);gem(side*16,-44,6);
-        r(d,side*12-4,-14,9,15);r(a,side*12-4,-14,9,3);
-      }
-      gem(0,-37,9);r(a,-10,-11,21,9);r(m,-9,-10,19,5);r(l,-9,-11,17);
-      break;
-    case 'P':post(0,37);gem(0,-41,7);break;
-    case 'G':
-      for(const u of [-5,5,0]){const h=u?13:25;gem(u,-h/2|0,h>>1);}
-      break;
-    case 'U':
-      for(const u of [-5,0,5]){
-        const h=22+Math.floor(32*(1+Math.cos((x+u-520)/13))/2);
-        r(d,u-2,-h,5,h);r(a,u-1,1-h,3,h-2);r(l,u-1,1-h,1,h-3);r(d,u-1,4-h,3,4);
-      }
-      r(a,-8,-5,16,4);r(l,-8,-5,16);break;
-    case 'F':
-      r(d,-1,-32,2,31);r(gold,-9,-32,19,2);
-      for(let k=0;k<23;k++){const w=k<17?7:23-k;r(m,-w,-30+k,w*2+1);r(a,-w,-30+k);r(a,w,-30+k);}
-      gem(0,-20,5);break;
-    case 'L':case 'O':
-      if(id==='O'){
-        r(d,-7,-32,14,30);r(f,-6,-30,12,28);o(ink,0,-10,7,9);
-        for(const v of [-29,-25,-21])r(a,-7,v,15,1);
-      }else post(0,8);
-      for(let k=26;k>4;k-=2)o('#ff732309',0,-10,k,k);o('#ff5524',0,-9,5,6);
-      o(gold,0,-9,3,5+Math.round(Math.sin(t*6+x)));r(white,-1,-11,2,6);
-      r(d,-7,-4,15,5);r(gold,-6,-4,13);break;
-    case 'H':case 'r':
-      for(let u=-6;u<=6;u+=6)for(let v=-31;v<-1;v+=5){
-        r(ink,u-2,v,5,6);r(a,u-1,v,3,5);r(d,u,v+1,1,3);
-      }
-      if(id==='r')for(const v of [-28,-10])r(f,-8,v,16,3);
-      break;
-    case 's':case 'R':
-      for(const u of [-5,2]){
-        r('#a16b47',u,-22,2,22);gem(u,-22,5);
-      }
-      r(d,-8,-12,16,9);r(a,-8,-12,16,2);
-      if(id==='s')for(let k=0;k<15;k++){
-        const w=Math.min(6,15-k);
-        r(gold,-w,k-14,2*w+1);if(k>1)r('#9c3032',1-w,k-14,2*w-1);
-        r(white,0,k-14);
-      }
-      break;
-    case 't':case 'c':case 'J':
-      r(ink,-8,-12,16,13);r('#834132',-7,-11,14,10);
-      for(const u of [-6,5])r(gold,u,-10,2,9);
-      r('#cb7c48',-8,-15,16,8);r('#ffcf86',-8,-9,16);
-      if(id==='c')for(let k=0;k<9;k++)r('#d79156',k-4,-k-1,2);
-      if(id==='t'){r(white,-6,-14,10,5);r(m,-3,-13,4);r(d,0,-11,2);}
-      if(id==='J')for(const u of [-4,3]){
-        r(gold,u-1,-24,3,6);o(u<0?'#49dbcf':'#f04875',u,-16,3,5);r(white,u-2,-19,2,4);
-      }
-      break;
-    case 'D':post(0,29);r(gold,-8,-19,16,3);break;
-    case 'A':case 'W': {
-      post(0,10);
-      const sky=id==='A', radius=sky?19:14;
-      for(let i=0;i<144;i++){
-        const theta=i*Math.PI/72+t*(sky?.35:-.4);
-        const u=Math.round(radius*Math.cos(theta)),v=Math.round(radius*Math.sin(theta));
-        if(sky){
-          r(gold,u,v-23,2,2);r(a,u,Math.round(v*.38)-23);r(l,Math.round(u*.45),v-23);
-        }else{
-          if(i%12<6)r('#d48639',u-2,v-19,5,5);
-          r(gold,Math.round(u*.8),Math.round(v*.8)-17,2,2);
-          if(i%24===0)for(let k=1;k<12;k++)r(a,Math.round(u*k/14),Math.round(v*k/14)-17,2,2);
-        }
-      }
-      o(d,0,sky?-23:-17,6,6);o(sky?l:gold,0,sky?-23:-17,4,4);
-      if(sky)o(white,Math.round(19*Math.cos(t)),Math.round(19*Math.sin(t))-23,2,2);
-      break;
-    }
-  }
+  const n=pieces[z]?.[id], img=sharedImage(kit());
+  if(n===undefined||!img.naturalWidth)return;
+  const m=moving.indexOf(n);
+  const col=m<0?n%16:(m%2)*8+Math.floor(t*7+x*.13)%8, row=m<0?n>>4:3+(m>>1);
+  c.drawImage(img,col*64,row*64,64,64,Math.round(x)-32,Math.round(y)-62,64,64);
 }
 
 export function fixtures(c:C,room:Court,cx:number,cy:number,t:number,queue:{y:number;draw:()=>void}[],hx:number,hy:number){
@@ -328,7 +250,14 @@ export function fixtures(c:C,room:Court,cx:number,cy:number,t:number,queue:{y:nu
   const [anchor,rowIndex,span]=centers[room.zone];
   room.rows.forEach((row,j)=>[...row].forEach((tile,i)=>{
     if(open.includes(tile)||tile==='#'||tile==='~')return;
-    const x=(room.left+i)*16+8,y=(5+j)*16-2;
+    // A run of equal cells holds as many pieces as really fit, spread evenly.
+    let from=i,to=i;
+    while(row[from-1]===tile)from--;
+    while(row[to+1]===tile)to++;
+    const n=to-from+1, fit=Math.max(1,Math.round(n*16/(wide[pieces[room.zone]?.[tile]]??16)));
+    const run=n>1&&!(j===rowIndex&&Math.abs(i-anchor)<=span)?i-from:-1;
+    if(run>=fit)return;
+    const x=run<0?(room.left+i)*16+8:Math.round((room.left+from+(run+.5)*n/fit)*16), y=(5+j)*16-2;
     queue.push({y,draw:()=>{
       c.save();
       if(hy<y && y-hy<44 && Math.abs(x-hx)<21)c.globalAlpha=.45;

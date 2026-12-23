@@ -4,6 +4,8 @@ import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
   'A ? in the Wilds is an encounter. Every button shows what it can pay and what it can cost.',
+  'Look around a guardian room before the fight. The ? there can weaken the boss!',
+  'Beat a guardian and its chained hoard opens: RARE or better gear inside.',
   'Kind choices in the Wilds fill your Kindness. At 5 you get gems, stones and a Star Fragment.',
   'Each class has its own gold choice in every encounter. Try another hero and see what changes.',
   'In the Wilds, drag the joystick to walk and press ATTACK with your other thumb.',

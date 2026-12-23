@@ -1,6 +1,17 @@
 {
   "banners": [
     {
+      "id": "patch-235",
+      "tag": "NEW",
+      "title": "SECRETS OF THE GUARDIANS",
+      "art": "news",
+      "text": "Every guardian room now has a story and a treasure.",
+      "lines": ["Look for the ? inside: your choice can weaken the boss", "Beat the guardian to open its hoard", "RARE or better gear, once a day in every zone"],
+      "from": "2026-12-23",
+      "to": "2027-01-15",
+      "go": "wilds"
+    },
+    {
       "id": "raid-231",
       "tag": "NEW",
       "title": "BOSS RAID FOR TWO",

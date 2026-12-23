@@ -4799,3 +4799,8 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .ev-bad { color: var(--berry-d, #b03a4e); }
 /* the soft dark rim lies over the map as its own layer, so the canvas does not repaint it 60 times a second */
 .ex-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle farthest-side at 50% 50%, rgba(30, 20, 45, 0) 47%, rgba(30, 20, 45, 0.32) 100%); }
+@media (max-height: 720px) {
+  #evBanner { width: 255px; margin-bottom: 4px; }
+  #exploreModalBtns .px-btn { padding-top: 5px; padding-bottom: 5px; }
+  #exploreModalBody { line-height: 1.3; }
+}

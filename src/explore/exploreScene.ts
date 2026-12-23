@@ -4,7 +4,7 @@ import { ensurePlayerPvpId } from '../online/pvpTypes';
 import { cancelLiveDuel, duelStarted, hostWildsDuel, joinWildsDuel, waitingIn } from '../battle/liveDuel';
 import { triggerAppShake } from '../battle/physics';
 import { type Foundry, buildFoundry, bakeFoundry, drawFoundry, drawDepot } from './foundry';
-import { assemble, pave, fixtures, furnish, type Court } from './courts';
+import { assemble, pave, fixtures, courtArt, furnish, type Court } from './courts';
 import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BONBON_HP } from './candy';
 import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
@@ -21,8 +21,8 @@ import { siteTrial } from '../data/siteTrials';
 import { mountRescue } from './rescue';
 import { puzzleKinds, mountPuzzle } from './winterSites';
 import { eventNames, localEvents, sitePairs } from './eventArt';
-import { drawChest, drawEvent, drawMeadowMark, drawPoi, eventHeight, poiPaths } from './poiArt';
-import { choicesFor, CLASS_LABEL, dealEvents, describeChoice, describeGain, KINDNESS_GIFT, KINDNESS_GOAL, rollOutcome, WILD_EVENT, type Choice, type Gain } from '../data/wildEvents';
+import { drawChest, drawEvent, drawHoard, drawMeadowMark, drawPoi, eventHeight, poiPaths } from './poiArt';
+import { choicesFor, CLASS_LABEL, dealEvents, describeChoice, describeEdge, describeGain, KINDNESS_GIFT, KINDNESS_GOAL, rollOutcome, WILD_EVENT, type Choice, type Edge, type Gain } from '../data/wildEvents';
 import { SHOP_CONSUMABLES } from '../data/campFacilities';
 import { BAG_STACK } from '../data/shop';
 import { rollGearDrop } from '../data/gear';
@@ -93,7 +93,7 @@ interface Monster {
   onWin?: () => void;
 }
 interface Chest { id: number; x: number; y: number; opened: boolean; lid: number; raised: boolean }
-interface EventPoi { id: number; x: number; y: number; kind: string; done: boolean; armed: boolean }
+interface EventPoi { id: number; x: number; y: number; kind: string; done: boolean; armed: boolean; /** px the picture stands behind the spot where the hero stops */ lift?: number }
 interface Warp { idx: number; x: number; y: number; armed: boolean }
 
 interface ExploreState {
@@ -149,6 +149,7 @@ interface ExploreState {
   miniImg: ImageData | null;
   miniDirty: boolean;
   fogDirty?: boolean;
+  edge?: Edge; // head start against this trip's guardian
 }
 
 let ex: ExploreState | null = null;
@@ -221,8 +222,8 @@ function spreadEvents(st: ExploreState): ExploreState {
   st.moreEvents = true;
   const rnd = mulberry32(st.seed ^ 0x3e7);
   const deal = dealEvents(st.seed, 8);
-  const mine = st.events.filter(e => e.id < 106);
-  const others = (): { x: number; y: number }[] => [st.gate, ...st.warps, ...st.chests, ...st.landmarks, ...st.events.filter(e => e.id >= 106)];
+  const mine = st.events.filter(e => e.id >= 100 && e.id < 106);
+  const others = (): { x: number; y: number }[] => [st.gate, ...st.warps, ...st.chests, ...st.landmarks, ...st.events.filter(e => e.id >= 106 || e.id < 100)];
   const roomy = (tx: number, ty: number, self?: EventPoi): boolean => {
     if (tx < 4 || tx > MW - 5 || ty < (st.pass ? bank + 5 : 5) || ty > MH - 4 || st.dist[tileIdx(tx, ty)] < 8) return false;
     for (let dy = -3; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) {
@@ -573,6 +574,11 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   if(pass || st.magma){
     bfs(); st.reachable=q; st.dist=dist;
   }
+  // PATCH 235: every guardian's room tells a story and keeps a hoard. The hero stands in front of them (`lift` = how far behind they are).
+  const room = st.foundry ?? st.court;
+  if (room) for (const [id, kind, [dx, dy]] of [[95, 'boss' + zone, room.story], [96, 'hoard', room.hoard]] as const) {
+    st.events.push({ id, x: (bx + dx) * T + 8, y: (by + dy + 1) * T + 6, kind, done: false, armed: true, lift: 8 });
+  }
   renderBase(st, trail);
   return st;
 }
@@ -703,7 +709,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], defeated: ex.defeated, fog: encodeFog(ex.explored) };
+  save.expedition = { edge: ex.edge, moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -772,6 +778,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!fresh && matching && exp) {
     ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5, !!exp.moreEvents);
     ex.passMarked = exp.passMarked;
+    ex.edge = exp.edge;
     ex.defeated = Array.isArray(exp.defeated) ? exp.defeated.filter(id => Number.isInteger(id) && id > 0 && id < ex!.seededUntil) : [];
     ex.monsters = ex.monsters.filter(m => m.boss || !ex!.defeated.includes(m.id));
     for (const ch of ex.chests) {
@@ -792,7 +799,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     ex = generate(seed ?? Math.floor(Math.random() * 1e9), zone, mode);
     pk.on = false;
-    save.expedition = { moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { edge: ex.edge, moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   // PATCH 195: a zone's art is fetched before the first step (skipped entirely once it is cached)
@@ -830,7 +837,7 @@ function wildsArt(map: NonNullable<typeof ex>): string[] {
   if (map.pass) imgs.push(`${maps}regalia.webp`);
   if (map.magma || map.zone === 6) imgs.push(`${maps}magma.webp`, `${maps}falls.webp`, `${maps}ore.webp`);
   if (map.candy) imgs.push(`${maps}candy.webp`);
-  imgs.push(...poiPaths(map.zone));
+  imgs.push(...poiPaths(map.zone), ...courtArt());
   return imgs.filter((p): p is string => !!p);
 }
 
@@ -881,7 +888,7 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
           : nz <= ZONE_COUNT ? 'Defeat the next Hard guardian to continue in Hell.'
           : mode === 'normal' ? 'The last guardian falls! The whole winter is yours, hero.' : `All ${mode.toUpperCase()} guardians have fallen!`;
         const hellNote = mode === 'hard' ? (isZoneUnlocked(zone, 'hell') ? '<br>HELL is now available for this zone at the Village Gate.' : '<br>Clear the previous Hell zone to open this Hell challenge.') : '';
-        if (!home) window.setTimeout(() => showModal('🏆 ZONE CLEARED!', message + hellNote, [{ label: 'AWESOME!', cls: 'btn-gold' }]), 350);
+        if (!home) window.setTimeout(() => showModal('🏆 ZONE CLEARED!', message + hellNote + '<br><b>The chain on the hoard has fallen off. Open it before you go!</b>', [{ label: 'AWESOME!', cls: 'btn-gold' }]), 350);
       } else persistExpedition();
     } else {
       // fled: shove the monster away and give a grace period
@@ -1132,7 +1139,28 @@ function openChest(ch: Chest): void {
 function siteName(zone:number, kind:string) {
   if (zone===6 && kind==='organ') return 'Ember Furnace';
   if (zone===6 && kind==='crown') return 'Smith’s Anvil';
-  return eventNames[kind] ?? WILD_EVENT[kind]?.name ?? kind;
+  return kind === 'hoard' ? "Guardian's Hoard" : eventNames[kind] ?? WILD_EVENT[kind]?.name ?? kind;
+}
+
+/** The guardian's hoard: chained while the guardian stands. The first one of a day in each zone and mode is the rich one. */
+function runHoard(ev: EventPoi): void {
+  const st = ex!;
+  if (!st.bossDead) {
+    showModal("THE GUARDIAN'S HOARD", bannerHtml(ev) + 'A crimson chest with a golden antler crest. The chain has no lock: it opens when its guardian falls.<br><b>Inside: a RARE or better piece of gear and a Star Fragment</b>',
+      [{ label: 'LATER', cls: 'btn-gold' }]);
+    return;
+  }
+  const day = new Date().toISOString().slice(0, 10), key = `${st.zone}-${st.difficulty}`;
+  if (save.hoards?.d !== day) save.hoards = { d: day, keys: [] };
+  const rich = !save.hoards.keys.includes(key);
+  if (rich) save.hoards.keys.push(key);
+  ev.done = true;
+  bumpQuest('chest');
+  bumpQuest('boss_room');
+  const got = takeGain(rich ? { gear: 'rare', star: 1, gems: 1, stone: 3, coins: 60 } : { coins: 40, stone: 2, rare: 1 });
+  persistExpedition();
+  SFX.win();
+  showModal("THE GUARDIAN'S HOARD", bannerHtml(ev) + (rich ? 'The chain falls off. Gold light spills over the floor.' : 'Smaller than this morning: the big hoard fills up again tomorrow.') + gainHtml(got), [{ label: 'TAKE IT ALL', cls: 'btn-gold' }]);
 }
 
 function runEvent(ev: EventPoi): void {
@@ -1169,6 +1197,7 @@ function runEvent(ev: EventPoi): void {
     });
     return;
   }
+  if (ev.kind === 'hoard') { runHoard(ev); return; }
   if (WILD_EVENT[ev.kind]) { runEncounter(ev); return; }
   switch (ev.kind) {
     case 'mailbox': case 'choir':
@@ -1258,7 +1287,7 @@ let banner: { kind: string; x: number; y: number; chest?: boolean } | null = nul
 /** The place itself as a picture on top of the window: its own ground, the object, and the hero beside it. */
 const bannerHtml = (ev: { kind: string; x: number; y: number }, chest = false): string => {
   banner = { kind: ev.kind, x: ev.x, y: ev.y, chest };
-  return `<canvas id="evBanner" class="px" width="150" height="${chest ? 64 : 94}"></canvas>`;
+  return `<canvas id="evBanner" class="px" width="150" height="${chest ? 64 : window.innerHeight < 720 ? Math.min(78, eventHeight(ev.kind) + 8) : 94}"></canvas>`;
 };
 function paintBanner(tSec: number): void {
   if (!banner || !ex) return;
@@ -1271,6 +1300,7 @@ function paintBanner(tSec: number): void {
   c.fillRect(0, 0, 150, cv.height);
   c.drawImage(ex.base, Math.max(0, Math.min(WW - 150, b.x - 82)), Math.max(0, Math.min(WH - cv.height, b.y - foot)), 150, cv.height, 0, 0, 150, cv.height);
   if (b.chest) drawChest(c, ex.zone, 84, foot, 0.8);
+  else if (b.kind === 'hoard') drawHoard(c, !ex.bossDead ? 0 : ex.events.some(e => e.id === 96 && e.done) ? 2 : 1, 84, foot);
   else if (!drawEvent(c, ex.zone, b.kind, 84, foot, tSec)) themedSite(c, ex.zone, b.kind, 84, foot + 8);
   const hero = mapHeroFrame(false, 0, tSec);
   if (hero) { c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(17, foot + 2, 14, 3); c.drawImage(hero, 8, foot - 27); }
@@ -1293,7 +1323,7 @@ function takeGain(g: Gain): string[] {
   if (g.stone) { addLoot('enh_stone', g.stone); got.push(`🪨 Enhance Stone x${g.stone}`); }
   for (let i = 0; i < (g.loot || 0) + (g.rare || 0); i++) { const d = rollLoot(st.zone, i < (g.loot || 0) ? 0 : 1); addLoot(d.id); got.push(`${d.icon} ${d.name}`); }
   if (g.gear) {
-    const d = rollGearDrop(st.zone, false, false, save.level || 1, st.difficulty, true);
+    const d = rollGearDrop(st.zone, false, g.gear === 'rare', save.level || 1, st.difficulty, g.gear);
     if (d) got.push(`🎁 ${ITEMS[d.id]?.name ?? d.id}${d.dup ? ` (owned: ${d.stones} Enhance Stones)` : ''}`);
   }
   const pack = (id: string): void => {
@@ -1311,6 +1341,10 @@ function takeGain(g: Gain): string[] {
     for (const s of spots) for (let i = 0; i < st.explored.length; i++) if (Math.hypot(i % MW - Math.floor(s.x / T), Math.floor(i / MW) - Math.floor(s.y / T)) <= s.r) st.explored[i] = 1;
     st.miniDirty = true;
     got.push(g.map === 'near' ? '🧭 The land around you is on the map' : `🧭 ${spots.length} chest${spots.length === 1 ? '' : 's'} marked on the map`);
+  }
+  if (g.edge) {
+    if (st.bossDead) { save.coins += 40 * tier; got.push(`🪙 +${40 * tier}\u00a0G`); }
+    else { st.edge = { hp: Math.max(st.edge?.hp || 0, g.edge.hp || 0), stun: Math.max(st.edge?.stun || 0, g.edge.stun || 0) }; got.push(`<b>💀 ${describeEdge(g.edge).replace('guardian', 'The guardian:')}</b>`); }
   }
   if (g.kind) {
     bumpQuest('kindness', g.kind);
@@ -1334,6 +1368,7 @@ function runEncounter(ev: EventPoi): void {
     const o = rollOutcome(c);
     ev.done = true;
     bumpQuest('wild_event');
+    if (ev.id === 95) bumpQuest('boss_room');
     const got = takeGain(o);
     persistExpedition();
     if (o.hurt || o.fight) SFX.click(); else SFX.win();
@@ -1351,7 +1386,9 @@ function runEncounter(ev: EventPoi): void {
     st.monsters.push(m);
     showModal(e.name.toUpperCase(), body, [{ label: o.fight === 'elite' ? 'FACE THE ELITE' : 'FIGHT', cls: 'btn-berry', fn: () => engage(m) }]);
   };
-  const choices = choicesFor(e, save.classId);
+  // with the guardian gone a head start is worth coins instead
+  const calm = (g: Gain): Gain => g.edge && st.bossDead ? { ...g, edge: undefined, coins: (g.coins || 0) + 40 } : g;
+  const choices = choicesFor(e, save.classId).map(c => ({ ...c, out: c.out.map(o => ({ ...o, ...calm(o) })) }));
   const mats = spare().reduce((n, id) => n + save.loot![id], 0);
   showModal(e.name.toUpperCase(), bannerHtml(ev) + e.text + (choices.some(c => c.cost) ? purse() : ''), [
     ...choices.map((c): ModalBtn => ({
@@ -1731,7 +1768,7 @@ function bossModal(m: Monster): void {
   if (!ex) return;
   const bs = stageForDifficulty(zoneBossStage(ex.zone), ex.difficulty);
   void m;
-  showModal(`💀 ${ex.difficulty !== 'normal' ? ex.difficulty.toUpperCase() + ' ' : ''}ZONE BOSS: ${bs.boss}`, `The guardian of <b>${(BIOMES[ex.zone] || BIOMES[1]).name}</b> blocks the way.<br>HP ${bs.hp} • ATK ${bs.atk}<br>Defeat the guardian to advance in this mode. HP carries over — heal at a warp stone first if you are hurt!`, [
+  showModal(`💀 ${ex.difficulty !== 'normal' ? ex.difficulty.toUpperCase() + ' ' : ''}ZONE BOSS: ${bs.boss}`, `The guardian of <b>${(BIOMES[ex.zone] || BIOMES[1]).name}</b> blocks the way.<br>HP ${bs.hp} • ATK ${bs.atk}<br>Defeat the guardian to advance in this mode. HP carries over — heal at a warp stone first if you are hurt!${ex.edge ? `<br><b>Your work in this room: ${describeEdge(ex.edge)}</b>` : ex.events.some(e => e.id === 95 && !e.done) ? '<br>Look around the room first: something here may help you.' : ''}`, [
     ...(inStrikeRange(ex,m) ? [{ label: 'FIRST STRIKE', cls: 'btn-gold', fn: () => startMapAttack(m) }] : []),
     { label: '⚔️ FIGHT THE BOSS', cls: 'btn-berry', fn: () => engageBoss() },
     { label: 'NOT YET' }
@@ -1746,7 +1783,7 @@ function engageBoss(firstStrike = false): void {
   ex.paused = true;
   ex.walking = false;
   ex.path = [];
-  startEncounterBattle(zoneBossStage(ex.zone), true, onEncounterReturn(boss), ex.difficulty, firstStrike);
+  startEncounterBattle(zoneBossStage(ex.zone), true, onEncounterReturn(boss), ex.difficulty, firstStrike, ex.edge);
 }
 
 function tick(st: ExploreState, dt: number): void {
@@ -2084,18 +2121,20 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       }});
     }
     if (ev.id >= 106 && st.largeSites) continue; // drawn above, its star comes later
-    if (ev.done && (WILD_EVENT[ev.kind]?.leaves ?? true)) continue;
+    if (ev.done && ev.kind !== 'hoard' && (WILD_EVENT[ev.kind]?.leaves ?? true)) continue;
     if (Math.abs(ev.x - camX - VW / 2) > VW / 2 + 48 || ev.y < camY - 8 || ev.y > camY + VH + 90) continue;
-    const front = ev.y - 4;
+    const front = ev.y - 4 - (ev.lift || 0);
     q.push({ y: front, draw: () => {
-      const x = Math.round(ev.x - camX), y = Math.round(ev.y - camY);
+      const x = Math.round(ev.x - camX), y = Math.round(ev.y - camY) - (ev.lift || 0);
       const behind = st.hy < front && st.hy > ev.y - 78 && Math.abs(st.hx - ev.x) < 42;
       if (behind) c.globalAlpha = 0.5;
-      drawEvent(c, st.zone, ev.kind, x, y, tSec);
+      if (ev.kind === 'hoard') drawHoard(c, !st.bossDead ? 0 : ev.done ? 3 : 1, x, y);
+      else drawEvent(c, st.zone, ev.kind, x, y, tSec);
       c.globalAlpha = 1;
       if (ev.done) return;
       const bob = Math.round(Math.sin(tSec * 3 + ev.id) * 1.5);
       if (ev.id >= 106) drawStar(c, x, y - 40, bob);
+      else if (ev.kind === 'hoard') { if (st.bossDead) drawTag(c, 'OPEN', x, y - 66 + bob); }
       else drawTag(c, '?', x, y - eventHeight(ev.kind) - 8 + bob);
     } });
   }

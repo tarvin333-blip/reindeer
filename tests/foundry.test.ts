@@ -17,6 +17,7 @@ for(let seed=0;seed<1000;seed++){
   for(const i of seen) for(const j of [i-1,i+1,i-cols,i+cols])
     if(j<bank*cols && !kind[j])seen.add(j);
   assert.ok(seen.has((9+f.boss[1])*cols+32+f.boss[0]));
+  for(const [x,y] of [f.story,f.hoard]) assert.ok(seen.has((10+y)*cols+32+x) && kind[(9+y)*cols+32+x]);
   for(let i=0;i<f.tiles.length;i++){
     assert.equal(walkable(f.tiles[i]),seen.has(i),seed+' at '+i);
     if(f.tiles[i]===Tile.Lava||f.tiles[i]===Tile.Barrier) assert.ok(kind[i]);

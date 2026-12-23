@@ -60,6 +60,7 @@ export interface SaveState {
   newsGot?: string[]; // official mail (public/news.json): opened gifts / read / deleted
   newsRead?: string[];
   newsGone?: string[];
+  hoards?: { d: string; keys: string[] }; // guardians' hoards opened today (zone-mode), PATCH 235
   kindness?: number; // 0-4: kind choices in Wilds events, the fifth pays a gift (PATCH 234)
   tour?: Record<string, number>; // features looked at per unlock chapter (PATCH 232, data/unlocks.ts)
   raidDay?: { d: string; n: number }; // fully paid boss raids today (PATCH 231)
@@ -97,6 +98,7 @@ export interface ExpeditionSave {
   fog?: string; // explored-tile bitmap (hex)
   defeated?: number[]; // defeated seeded Wilds monsters; runtime spawns remain renewable
   passMarked?: boolean;
+  edge?: { hp?: number; stun?: number }; // PATCH 235: head start against this trip's guardian
   moreEvents?: boolean; // PATCH 234: eight different encounters on clear ground
   rescueSite?: boolean; // Fourth courtyard only on fresh PATCH 160 trips
   puzzleSites?: boolean; // Missing on maps with the original two courtyards
