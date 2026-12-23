@@ -20,7 +20,7 @@ export const CLASS_HIT: Record<string, number> = {
 };
 export const classFxImage = img;
 /** What a stage effect draws on: both layers, the two bodies, half a hero pixel, the floor. */
-export interface FxStage { front: C; back: C; half: number; hb: BodyBox; bb: BodyBox; ground: number }
+export interface FxStage { front: C; back: C; half: number; hb: BodyBox; bb: BodyBox; ground: number; /** middle of the hero's own canvas: steady while a pose moves the body */ hx?: number }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const easeIn = (v: number) => v * v * v;

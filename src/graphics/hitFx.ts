@@ -6,13 +6,15 @@
 import { sharedImage } from './assetLoader';
 import { HITS, type Cel } from './hitAtlas';
 import { BOSS_FX } from './bossAtlas';
+import { BUFF } from './buffAtlas';
 import { arrowSprite, type FxStage } from './classFx';
 
 type C = CanvasRenderingContext2D;
-export type Art = keyof typeof HITS | keyof typeof BOSS_FX;
+export type Art = keyof typeof HITS | keyof typeof BOSS_FX | keyof typeof BUFF;
 export type Draw = (s: FxStage, ms: number) => void;
-const hitImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/hits.webp`), bossImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/boss_fx.webp`);
-const frames = (n: Art): readonly Cel[] => n in HITS ? HITS[n as keyof typeof HITS] : BOSS_FX[n as keyof typeof BOSS_FX];
+const hitImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/hits.webp`), bossImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/boss_fx.webp`), buffImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/buff_fx.webp`);
+export const frames = (n: Art): readonly Cel[] => n in HITS ? HITS[n as keyof typeof HITS] : n in BUFF ? BUFF[n as keyof typeof BUFF] : BOSS_FX[n as keyof typeof BOSS_FX];
+export const sheetOf = (n: Art): HTMLImageElement => n in HITS ? hitImg : n in BUFF ? buffImg : bossImg;
 
 /** Screen time of each frame: two short flashes, one long look, then a steady break-up. */
 const STEP = [30, 45, 75, 45, 45, 45, 45, 45, 45, 50, 55, 60, 60, 60, 60, 60, 60];
@@ -37,7 +39,7 @@ export function cel(c: C, S: number, n: Art, f: number, x: number, y: number, o:
   c.globalAlpha *= Math.min(1, a);
   c.translate(Math.round(x), Math.round(y));
   c.scale(o.flip ? -1 : 1, o.flipY ? -1 : 1);
-  c.drawImage(n in HITS ? hitImg : bossImg, sx, sy, w, h * show, dx * k, dy * k + Math.round((1 - show) * h * k), w * k, Math.round(h * show * k));
+  c.drawImage(sheetOf(n), sx, sy, w, h * show, dx * k, dy * k + Math.round((1 - show) * h * k), w * k, Math.round(h * show * k));
   c.restore();
 }
 /** Plays a hit at its own pace; false when it is over. */

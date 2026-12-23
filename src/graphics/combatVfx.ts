@@ -14,6 +14,8 @@ export type CombatVfxType =
   | 'skill_blizzard'
   | 'skill_polar'
   | 'glacier_armor'
+  | 'cookie_wall'
+  | 'rune_guard'
   | 'staff_crystal'
   | 'pierce'
   | 'smash'
@@ -71,6 +73,8 @@ import { drawBlizzard, drawPolarNight, warmStorm } from './iceStorms';
 import { drawIceLance } from './iceLance';
 import { kit, type Draw } from './hitFx';
 import { drawClassFx, type ClassFx, type FxStage } from './classFx';
+import { buff, warmBuffs } from './buffFx';
+export { DAWN_HIT, DAWN_MS, HOLY_HIT, HOLY_MS, JUDGE_GAP, JUDGE_HIT, JUDGE_MS, SMITE_HIT, SMITE_MS, STAR_BOLT_HIT } from './buffFx';
 import { heroCastState } from './heroSprites';
 import { drawStrikerUlt } from './strikerUlt';
 import { drawFrostUlt } from './frostUlt';
@@ -92,16 +96,6 @@ function iceSpike(cx: CanvasRenderingContext2D, x: number, groundY: number, p: n
   cx.restore();
 }
 // Blizzard (user art, 4 x 32px: cloud with drips, falling hail, hail splash, ice residue) and
-// Glacier Armor spikes (4 x 32px: sprout, rise, twin spikes, shatter).
-const gSpikeImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/glacier_spikes.png`);
-function sheetFrame(cx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, x: number, bottomY: number, scale: number, alpha = 1): void {
-  if (!im.complete || !im.naturalWidth || alpha <= 0) return;
-  const s = 32 * scale;
-  cx.save();
-  cx.globalAlpha *= Math.min(1, alpha);
-  cx.drawImage(im, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(bottomY - s), s, s);
-  cx.restore();
-}
 // Sparkling ice crystal on the staff tip while the hero casts (user snowflake sheet:
 // small -> medium as the staff rises, big flash on the release frame, dust on the recover).
 const tipFlakeImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/snowflake.png`);
@@ -152,16 +146,9 @@ function swordGlint(cx: CanvasRenderingContext2D, x: number, y: number, k: numbe
   }
   cx.restore();
 }
-function glacierSpikes(cx: CanvasRenderingContext2D, body: BodyBox | null, tx: number, p: number): void {
-  const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.72 ? 2 : 3;
-  const scale = body && body.w > 40 ? 3 : 2;
-  sheetFrame(cx, gSpikeImg, f, tx, GROUND_Y + 2, scale, p > 0.85 ? (1 - p) / 0.15 : 1);
-}
 // Striker skill sheets (user art, 4 x 64px frames, green-keyed): Flurry Slash (gold X slashes on the
 // target), Wind Veil (wind vortex around the hero), Adrenaline Rush (red flame bursting up from the feet).
 const flurryImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/flurry_slash.png`);
-const windImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/wind_veil.png`);
-const adrenImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/adrenaline.png`);
 /** 64px frame f drawn with its centre (or its bottom when bottomY) at x/y, integer scale. */
 function frame64(cx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, x: number, y: number, scale: number, alpha: number, bottom = false): boolean {
   if (!im.complete || !im.naturalWidth) return false;
@@ -177,21 +164,6 @@ function frame64(cx: CanvasRenderingContext2D, im: HTMLImageElement, f: number, 
 function step4(p: number, a: number, b: number, c: number): number { return p < a ? 0 : p < b ? 1 : p < c ? 2 : 3; }
 function fitScale(body: BodyBox | null, frac: number): number {
   return body ? Math.max(1, Math.round((Math.max(body.w, body.h) * frac) / 56)) : 1;
-}
-// Ward ring (user art, 4 x 32px: gather, arcs, full ring, scatter), centred on the body and
-// scaled to cover nearly all of it.
-const wardImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/ward_ring.png`);
-const WARD_CX = 15.5, WARD_CY = 18, WARD_D = 27; // ring centre + diameter inside its 32px frame
-function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number): boolean {
-  if (!body || !wardImg.complete || !wardImg.naturalWidth) return false;
-  if (p <= 0 || p >= 1) return true;
-  const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.72 ? 2 : 3;
-  const scale = Math.max(2, Math.round((Math.max(body.w, body.h) * 0.92) / WARD_D));
-  cx.save();
-  if (p > 0.85) cx.globalAlpha *= (1 - p) / 0.15;
-  cx.drawImage(wardImg, f * 32, 0, 32, 32, Math.round(body.cx - WARD_CX * scale), Math.round(body.cy - WARD_CY * scale), 32 * scale, 32 * scale);
-  cx.restore();
-  return true;
 }
 import { bodyBox, rectOf, type BodyBox } from './bodyAnchor';
 function hdLayer(id: string): CanvasRenderingContext2D | null {
@@ -217,7 +189,8 @@ function fxStage(): FxStage | null {
   if (!hb || !bb) return null;
   const px = (rectOf(hero).width / 32) * (front.canvas.width / rectOf(front.canvas).width);
   hdDirty = true;
-  return { front, back, hb, bb, half: whole(px / 2), ground: Math.round(Math.max(hb.bottom, bb.bottom)) };
+  const hr = rectOf(hero), fr = rectOf(front.canvas);
+  return { front, back, hb, bb, hx: Math.round((hr.left + hr.width / 2 - fr.left) * (front.canvas.width / fr.width)), half: whole(px / 2), ground: Math.round(Math.max(hb.bottom, bb.bottom)) };
 }
 function clearHdLayers(): void {
   if (!hdDirty) return;
@@ -228,171 +201,6 @@ function clearHdLayers(): void {
   }
 }
 
-// Smite (user art, 8 x 64x72, drawn on a 64 grid = HALF a hero pixel per sheet pixel): a halo ring forms on the
-// floor under the enemy, sparkles rise, a pillar of light falls from the sky (its top row is repeated up to the top
-// of the stage so it really comes from above), bursts on the ground (SMITE_HIT), then scatters into gold dust.
-const smiteImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/smite.png`);
-// Judgement (user art, 8 x 64x80): halo ring, golden ribbons spiral up, a LANCE of light falls, pierces the
-// ground (hit), erupts into a full pillar to the sky, then scatters.
-const judgeImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/judgement.png`);
-interface PillarSheet { img: HTMLImageElement; h: number; feet: number; t: number[]; beam: number[]; beamRow: number }
-const SMITE_SHEET: PillarSheet = { img: smiteImg, h: 72, feet: 71, t: [0, 0.1, 0.2, 0.28, 0.36, 0.5, 0.66, 0.82, 1], beam: [2, 3, 4, 5], beamRow: 3 };
-const JUDGE_SHEET: PillarSheet = { img: judgeImg, h: 80, feet: 77, t: [0, 0.1, 0.2, 0.3, 0.38, 0.5, 0.66, 0.82, 1], beam: [5], beamRow: 1 };
-export const SMITE_MS = 1200;
-export const SMITE_HIT = 0.36;                                    // smite frame 4 = the burst
-export const JUDGE_HIT = 0.38;                                    // judgement frame 4 = the lance pierces the ground
-/** Judgement = 3 lances, one every JUDGE_GAP ms, left / right / centre of the enemy. */
-export const JUDGE_GAP = 300;
-export const JUDGE_MS = SMITE_MS + 2 * JUDGE_GAP;
-function easeSmite(t: number): number {
-  const u = Math.min(1, Math.max(0, t));
-  return u * u * (3 - 2 * u);
-}
-function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET, level = 1): boolean {
-  const img = sh.img;
-  if (!img.complete || !img.naturalWidth) return false;
-  if (p < 0 || p >= 1) return true;
-  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  const front = hdLayer('stageFrontFxCanvas');
-  if (!hero || !front) return false;
-  const lr = rectOf(front.canvas), hr = rectOf(hero);
-  const k = front.canvas.width / lr.width;
-  const hp = whole((hr.width / 32) * k);
-  const half = Math.max(1, Math.round(hp / 2));
-  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
-  if (!hb || !bb) return false;
-  const gy = Math.round(Math.max(hb.bottom, bb.bottom));
-  let f = 0;
-  for (let i = 0; i < 8; i++) if (p >= sh.t[i]) f = i;
-  const x = Math.round(bb.cx + xShift * bb.w - 32 * half);
-  const y = gy - sh.feet * half;                                  // sheet feet row = the feet line
-  hdDirty = true;
-  // Transient VFX may cross the HP bars. Ease from the stage top to the original burst cue.
-  const isSmite = sh === SMITE_SHEET;
-  const drop = easeSmite((p - sh.t[2]) / (SMITE_HIT - sh.t[2]));
-  const height = Math.round(gy * drop);
-  const light = easeSmite((sh.t[6] - p) / (sh.t[6] - sh.t[5]));
-  // Smite remains one hit. Narrow flanking shafts land together with frame 4, behind the main burst.
-  if (isSmite && level >= 3 && p >= sh.t[2] && p < sh.t[6]) {
-    const pairs = level >= 5 ? 2 : 1;
-    const center = x + 32 * half;
-    const space = Math.min(30 * half, center - 5 * half, front.canvas.width - center - 5 * half);
-    const step = Math.floor(space / 2);
-    front.save();
-    for (let i = 1; i <= pairs && step >= 7 * half; i++) {
-      for (const sign of [-1, 1]) {
-        const cx = center + sign * i * step;
-        const radius = (i === 1 ? 3 : 2) * half;
-        front.globalAlpha = .28 * light;
-        front.fillStyle = '#ffa720';
-        front.fillRect(cx-radius-half, 0, 2*(radius+half), height);
-        front.globalAlpha = .87 * light;
-        front.fillStyle = '#ffdc63';
-        front.fillRect(cx-radius, 0, 2*radius, height);
-        front.fillStyle = '#fffbe0';
-        front.fillRect(cx-half, 0, 2*half, height);
-        // Small travelling flecks break up the straight edges of the secondary beams.
-        for (let n = 0; n < 4; n++) {
-          const y = Math.floor(((n * .25 + i * .13 + p * 3) % 1) * height);
-          const x = cx + (n % 2 ? 1 : -1) * (radius + 2 * half);
-          front.fillRect(x - half, y, 3 * half, half);
-          front.fillRect(x, y - half, half, 3 * half);
-        }
-        // Diamond point on descent and a horizontal flare at the ground.
-        for (let j = 0; j < radius; j += half)
-          front.fillRect(cx-radius+j, height+j, 2*(radius-j), half);
-        if (drop === 1) front.fillRect(cx-6*half, gy-2*half, 12*half, half);
-      }
-    }
-    front.restore();
-  }
-  if (isSmite && (f === 2 || f === 3)) {
-    // Keep the floor halo stationary. Slide the hand-drawn tip from frame 2 without
-    // stretching its pixels, repeating the straight shaft above it as it descends.
-    front.drawImage(img, 2 * 64, 43, 64, 29, x, y + 43 * half, 64 * half, 29 * half);
-    const tipY = height - 43 * half;
-    const shaftX = x + 24 * half;
-    if (tipY > 0) front.drawImage(img, 2 * 64 + 24, sh.beamRow, 16, 1, shaftX, 0, 16 * half, tipY);
-    front.drawImage(img, 2 * 64 + 24, 0, 16, 43, shaftX, tipY, 16 * half, 43 * half);
-    return true;
-  }
-  const opacity = !isSmite ? 1 : f === 5 ? light : f >= 6
-    ? easeSmite((1 - p) / (1 - sh.t[7])) : easeSmite(p / sh.t[1]);
-  if (sh.beam.includes(f)) {                                      // the beam continues up to the top of the stage
-    let x0 = 64, x1 = 0;
-    const d = beamRow(sh, f);
-    for (let i = 0; i < 64; i++) if (d[i]) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); }
-    if (x1 >= x0) {
-      const last = sh.beam[sh.beam.length - 1];
-      const fade = f === last ? Math.max(0, 1 - (p - sh.t[f]) / (sh.t[f + 1] - sh.t[f])) : 1;
-      front.save();
-      front.globalAlpha = isSmite ? opacity : fade;
-      for (let yy = y + sh.beamRow * half - half; yy > -half; yy -= half)
-        front.drawImage(img, f * 64 + x0, sh.beamRow + (Math.floor((y - yy) / half + p * 40) % 2), x1 - x0 + 1, 1, x + x0 * half, yy, (x1 - x0 + 1) * half, half);
-      front.restore();
-    }
-  }
-  front.save();
-  front.globalAlpha = opacity;
-  front.drawImage(img, f * 64, 0, 64, sh.h, x, y, 64 * half, sh.h * half);
-  if (isSmite && f === 5) {
-    // Crossfade into the gold dust so the recovery does not blink at frame 6.
-    front.globalAlpha = 1 - opacity;
-    front.drawImage(img, 6 * 64, 0, 64, sh.h, x, y, 64 * half, sh.h * half);
-  }
-  front.restore();
-  return true;
-}
-// Holy Light (user art, 8 x 64x88, 64 grid = HALF a hero pixel per sheet pixel; frame 3 was mirrored so the ring
-// keeps drawing itself the same way round): a halo ring draws itself on the floor around the HERO (ring middle
-// row 77 = the feet line), sparkles rise, angel wings unfold above the head with a soft light column (HOLY_HIT =
-// the heal lands), the wings spread and shed feathers, then everything scatters. Rows above the ring's middle go
-// BEHIND the hero (wings, back half of the ring), the near half of the ring in FRONT.
-const holyImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/holy_light.png`);
-export const HOLY_MS = 1500;
-export const HOLY_HIT = 0.34;
-const HOLY_T = [0, 0.07, 0.14, 0.22, 0.34, 0.5, 0.68, 0.84, 1];
-const HOLY_H = 88, HOLY_MID = 77;
-function holyLight(p: number): boolean {
-  if (!holyImg.complete || !holyImg.naturalWidth) return false;
-  if (p < 0 || p >= 1) return true;
-  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  const back = hdLayer('stageBackFxCanvas'), front = hdLayer('stageFrontFxCanvas');
-  if (!hero || !back || !front) return false;
-  const lr = rectOf(front.canvas), hr = rectOf(hero);
-  const k = front.canvas.width / lr.width;
-  const hp = whole((hr.width / 32) * k);
-  const hb = bodyBox('bPlayerCanvas', front.canvas);
-  if (!hb) return false;
-  let f = 0;
-  for (let i = 0; i < 8; i++) if (p >= HOLY_T[i]) f = i;
-  if (f === 7 && Math.floor(p * 40) % 2 === 0) return true;      // last frame blinks out
-  // drawn a bit bigger than the other 64-grid sheets (~0.625 hero px per sheet px) so the ring is wider than the body; lifted if the near edge of the ring would leave the bottom of the stage
-  const half2 = Math.max(1, Math.round(hp * 0.625));
-  const x = Math.round(hb.cx - 32 * half2);
-  const y = Math.min(Math.round(hb.bottom) - HOLY_MID * half2, front.canvas.height - HOLY_H * half2);
-  hdDirty = true;
-  // The stage has little room above the head, so everything above the ring (wings, sparkles, feathers; sheet rows
-  // < HOLY_RING) is lowered until the wing root (row 30) sits at the hero's shoulders: angel wings on her back.
-  const HOLY_RING = 63;
-  const want = hb.top + hb.h * 0.5, nat = y + 30 * half2;
-  const d = Math.max(0, Math.round((want - nat) / half2)) * half2;
-  if (f === 4 || f === 5) {                                       // soft light column from the ring up to the wings
-    const fade = f === 5 ? Math.max(0, 1 - (p - HOLY_T[5]) / (HOLY_T[6] - HOLY_T[5])) : Math.min(1, (p - HOLY_T[4]) / 0.04);
-    const r0 = Math.round(36 + d / half2), r1 = HOLY_MID;
-    back.save();
-    back.fillStyle = '#ffe28a';
-    for (let r = r0; r < r1; r++) {
-      back.globalAlpha = fade * (0.18 + 0.32 * ((r - r0) / Math.max(1, r1 - r0)));
-      for (let c = 21; c < 43; c++) if ((c + r) % 2 === 0) back.fillRect(x + c * half2, y + r * half2, half2, half2);
-    }
-    back.restore();
-  }
-  back.drawImage(holyImg, f * 64, HOLY_RING, 64, HOLY_MID - HOLY_RING, x, y + HOLY_RING * half2, 64 * half2, (HOLY_MID - HOLY_RING) * half2);
-  back.drawImage(holyImg, f * 64, 0, 64, HOLY_RING, x, y + d, 64 * half2, HOLY_RING * half2);
-  front.drawImage(holyImg, f * 64, HOLY_MID, 64, HOLY_H - HOLY_MID, x, y + HOLY_MID * half2, 64 * half2, (HOLY_H - HOLY_MID) * half2);
-  return true;
-}
 // Cleric ULT Warm Milk (user art, 7 x 72x128, half a hero pixel per sheet pixel; frame 0 mirrored so the handle
 // stays on the left):
 // mug pops in with sparkles, tilts, pours, the milk hits the floor (WARM_HIT = crown splash + big heart = the heal),
@@ -433,20 +241,6 @@ function warmMilk(p: number): boolean {
   front.drawImage(milkImg, sx, WM_FEET, WM_W, WM_H - WM_FEET, x, y + WM_FEET * half, WM_W * half, (WM_H - WM_FEET) * half);
   return true;
 }
-const beamRows = new Map<string, Uint8Array>();
-function beamRow(sh: PillarSheet, f: number): Uint8Array {
-  const key = sh.img.src + f;
-  const hit = beamRows.get(key);
-  if (hit) return hit;
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 1;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(sh.img, f * 64, sh.beamRow, 64, 1, 0, 0, 64, 1);
-  const px = g.getImageData(0, 0, 64, 1).data, out = new Uint8Array(64);
-  for (let i = 0; i < 64; i++) out[i] = px[i * 4 + 3] > 0 ? 1 : 0;
-  beamRows.set(key, out);
-  return out;
-}
 
 import { ultLevel } from '../data/skills';
 
@@ -476,41 +270,6 @@ function iceBolt(cx: CanvasRenderingContext2D, p: number): void {
     draw(3, ex, ey, 22, 16, 2);
   }
 }
-// Star bolt (user art, 8 x 64x54 on a 64 grid = HALF a hero pixel per sheet pixel; crit = a whole hero pixel):
-// the Cleric's normal attack. Spawned at the wind-up like the ice ball: sparkles gather just ahead of her staff,
-// cluster, spin into a star orb (0 -> 0.3), the orb flies with its sparkle tail (ease-in, slight arc) and bursts
-// on the enemy at STAR_BOLT_HIT, then a ring of light orbs, a ring of stars and gold dust centred on the body.
-const starImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/star_bolt.png`);
-export const STAR_BOLT_HIT = 0.45;
-const STAR_T = [0, 0.1, 0.2, 0.3, STAR_BOLT_HIT, 0.57, 0.71, 0.85, 1];
-function starBolt(p: number, big: boolean): boolean {
-  if (!starImg.complete || !starImg.naturalWidth) return false;
-  if (p < 0 || p >= 1) return true;
-  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  const front = hdLayer('stageFrontFxCanvas');
-  if (!hero || !front) return false;
-  const lr = rectOf(front.canvas), hr = rectOf(hero);
-  const hp = whole((hr.width / 32) * (front.canvas.width / lr.width));
-  const u = big ? hp : Math.max(1, Math.round(hp / 2));
-  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
-  if (!hb || !bb) return false;
-  let f = 0;
-  for (let i = 0; i < 8; i++) if (p >= STAR_T[i]) f = i;
-  if (f === 7 && Math.floor(p * 50) % 2 === 0) return true;
-  const sx = hb.cx + hb.w * 0.5 + 2 * hp, sy = hb.top + hb.h * 0.46;   // just ahead of the staff
-  const ex = bb.cx, ey = bb.cy;
-  const draw = (ax: number, ay: number, x: number, y: number): void => {
-    front.drawImage(starImg, f * 64, 0, 64, 54, Math.round(x - ax * u), Math.round(y - ay * u), 64 * u, 54 * u);
-  };
-  hdDirty = true;
-  if (f < 3) draw(32, 26.5, sx, sy);
-  else if (f === 3) {                                             // flight: ease-in toward the body, small arc
-    const k = (p - STAR_T[3]) / (STAR_BOLT_HIT - STAR_T[3]), e = k * k;
-    draw(47, 26.5, sx + (ex - bb.w * 0.15 - sx) * e, sy + (ey - sy) * e - Math.sin(k * Math.PI) * 4 * hp);
-  } else if (f === 4) draw(47, 27, ex - bb.w * 0.15, ey);         // burst at the contact point
-  else draw(32, 26, ex, ey);                                       // rings + dust centred on the body
-  return true;
-}
 import { particlesFor } from './particleRecipes';
 import { clearParticles } from './pixelParticles';
 import { groundDust, healCrosses, hitStar, iceShards, implode, lightColumn, shieldDome, sparks } from './simpleFx';
@@ -537,6 +296,7 @@ export function warmUpStageVfx(): void {
     const im = sharedImage(p);
     if (im.complete && im.naturalWidth) cx.drawImage(im, 0, 0, 1, 1);
   }
+  warmBuffs();
   if (save.classId === 'vanguard') { warmGoldEarth(); warmVanguardUlt(); }
   if (save.classId === 'frost') warmStorm();
   const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
@@ -576,6 +336,8 @@ export function spawnCombatVfx(
     if (type === 'pierce' && save.classId === 'archer') type = 'arrow_hit';
     if (type === 'smash' && save.classId === 'vanguard') type = 'bash_hit';
   }
+  const spell = buff(target, type, durationMs, skillLevel); // buffs, heals, shields and the Cleric's light go round the body
+  if (spell) { playStage(spell.ms, spell.draw); return; }
   const art = kit(target, type); // plain hits are illustrated flipbooks at their own pace
   if (art) playStage(art.ms, art.draw);
   if (art && type !== 'bash_hit') return; // the shield also throws up its ore spikes (goldEarth.ts)
@@ -642,17 +404,11 @@ function tickVfx(now: number): void {
       case 'staff_crystal': // hero casting: crystal on the staff tip (follows the cast frames)
         staffCrystal(cx, now);
         break;
-      case 'glacier_armor': // Glacier Armor blocks a hit: twin ice spikes rise around the hero's feet
-        glacierSpikes(cx, body, tx, clampedP);
-        break;
       case 'skill_blizzard':
         drawBlizzard(clampedP, fxStage());
         break;
       case 'skill_polar':
         drawPolarNight(clampedP, fxStage());
-        break;
-      case 'star_bolt': case 'star_bolt_big': // Cleric normal attack: user's star orb
-        if (!starBolt(clampedP, fx.type === 'star_bolt_big')) rayBurst(cx, { x: tx, y: ty, rays: 8, len: 18, width: 4, pal: PAL.gold, delay: 0.4, seed: 72 }, clampedP);
         break;
       case 'ice_bolt': // Ice Mage normal attack: user's ice ball — charge at the staff, fly, shatter on the body
         iceBolt(cx, clampedP);
@@ -667,19 +423,11 @@ function tickVfx(now: number): void {
       case 'bash_hit': // the Vanguard's shield (goldEarth.ts)
         drawBash(clampedP, fxStage());
         break;
-      case 'heal':
-        healCrosses(cx, tx, ty, clampedP);
-        motes(cx, tx, GROUND_Y - 4, clampedP, PAL.green, 10, 14, 81);
-        break;
       case 'skill_ice': // user-drawn ice spikes burst out under the target
         iceSpike(cx, tx - 20, GROUND_Y + 2, (clampedP - 0.1) / 0.85, 1);
         iceSpike(cx, tx + 22, GROUND_Y + 2, (clampedP - 0.16) / 0.84, 1);
         iceSpike(cx, tx, GROUND_Y + 2, clampedP / 0.9, 2);
         motes(cx, tx, GROUND_Y - 6, (clampedP - 0.2) / 0.8, PAL.ice, 8, 18, 93);
-        break;
-      case 'skill_holy':
-        pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
-        healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.25) / 0.75, '#f2cf72', 5);
         break;
       case 'skill_shieldslam':
         if (!drawRam(clampedP, fxStage())) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
@@ -688,22 +436,6 @@ function tickVfx(now: number): void {
         if (drawGeode(clampedP, fxStage())) break;
         pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
         break;
-      case 'skill_holylight':
-        if (holyLight(clampedP)) break;
-        pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
-        healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.25) / 0.75, '#f2cf72', 5);
-        break;
-      case 'skill_smite':
-        if (smite(clampedP, 0, SMITE_SHEET, fx.skillLevel)) break;
-        pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
-        break;
-      case 'skill_judgement': {
-        const ms = clampedP * JUDGE_MS;
-        let ok = true;
-        [-0.6, 0.3, 0].forEach((sh, i) => { ok = smite((ms - i * JUDGE_GAP) / SMITE_MS, sh, JUDGE_SHEET) && ok; });
-        if (!ok) pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
-        break;
-      }
       case 'skill_earthsplit':
         if (drawJaws(clampedP, fxStage())) break;
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);
@@ -721,23 +453,8 @@ function tickVfx(now: number): void {
           crescent(cx, { x: tx, y: ty + 8, r: 32, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.gold, sparks: 8, seed: 11 }, clampedP / 0.8);
         break;
       }
-      case 'skill_wind': { // wind vortex wraps the hero's body
-        const f = step4(clampedP, 0.12, 0.26, 0.74);
-        if (!frame64(cx, windImg, f, tx, ty, fitScale(body, 1.0), f === 3 ? (1 - clampedP) / 0.26 : f === 2 ? 0.82 : 1)) // peak a bit see-through so the face stays visible
-          domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
-        break;
-      }
-      case 'skill_adrenaline': { // red flame bursts up from the feet line
-        const f = step4(clampedP, 0.1, 0.24, 0.66);
-        if (!frame64(cx, adrenImg, f, tx, GROUND_Y + 4, fitScale(body, 1.0), f === 3 ? (1 - clampedP) / 0.34 : 1, true))
-          drawSkillHaste(cx, tx, ty, clampedP);
-        break;
-      }
       case 'skill_bulwark':
-        if (!drawPhalanx(clampedP, fxStage()) && !wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
-        break;
-      case 'skill_ward':
-        if (!wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.holy, 25, 7);
+        if (!drawPhalanx(clampedP, fxStage())) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
         break;
       case 'skill_freeze':
         if (drawClassFx('skill_freeze', clampedP, fxStage())) break;

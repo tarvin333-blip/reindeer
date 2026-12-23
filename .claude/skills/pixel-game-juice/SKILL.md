@@ -142,3 +142,9 @@ Saturated palette colours only (pale/white particles disappear on the snow stage
 - Reuse existing frames before asking for new art: a 90° rotation of the attack frame is a clean "dive down" pose (pixel art rotates losslessly at 90° steps).
 - Split a sheet across places when the art says so: take-off dust plays at the hero's feet, the eruption at the enemy; nothing is drawn while the hero is off screen.
 - Every hit consequence (SFX, shake, recoil, board smash, damage floats) waits for the impact frame.
+
+### 6i. Buffs, heals and guards wrap the body (user rule, PATCH 241)
+- Part of the effect is IN FRONT of the hero and part is BEHIND: only then does it read as "I am protected". A sprite pasted over or under the hero does not.
+- Front part low (below the chin), tall part behind. The face is always visible.
+- Rings are strips of art bent round the body (far half on the back layer, near half on the front layer); loose pieces orbit and swap layers as they pass.
+- Check the lower stage edge: the near half of a floor ring is the first thing to be cut off.

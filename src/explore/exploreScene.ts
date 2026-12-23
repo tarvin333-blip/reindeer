@@ -11,7 +11,7 @@ import { wildFoe } from '../data/wildFoes';
 import { applyControl } from '../ui/touchControls';
 import { initJoystick, joy, resetJoystick } from '../ui/joystick';
 import { ZONE_COUNT, REALMS } from '../data/realms';
-import { drawWildStrikeFx, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
+import { drawWildStrikeFx, wildStrikeArt, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { siteLots } from './siteArt';
 import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
@@ -837,7 +837,7 @@ function wildsArt(map: NonNullable<typeof ex>): string[] {
   if (map.pass) imgs.push(`${maps}regalia.webp`);
   if (map.magma || map.zone === 6) imgs.push(`${maps}magma.webp`, `${maps}falls.webp`, `${maps}ore.webp`);
   if (map.candy) imgs.push(`${maps}candy.webp`);
-  imgs.push(...poiPaths(map.zone), ...courtArt());
+  imgs.push(...poiPaths(map.zone), ...courtArt(), ...wildStrikeArt(save.classId));
   return imgs.filter((p): p is string => !!p);
 }
 

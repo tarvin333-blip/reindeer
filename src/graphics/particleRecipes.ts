@@ -34,32 +34,6 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'smash': case 'skill_quake':
       at(dur * 0.25, () => { const a = T(); burst(a.x, a.ground - 2, { count: 26, speed: 120, pal: type === 'smash' ? PAL.fire : PAL.gold, angle: -Math.PI / 2, spread: 2.4, ground: a.ground, life: 0.9, big: 0.5 }); });
       break;
-    case 'skill_smite': case 'skill_judgement': { // follows the user's frames, once per pillar
-      const shifts = type === 'skill_judgement' ? [-0.6, 0.3, 0] : [0];
-      const one = type === 'skill_judgement' ? 1200 : dur;
-      shifts.forEach((sh, i) => {
-        const t0 = i * 300;
-        const P = () => { const a = T(); return { ...a, x: a.x + sh * a.w }; };
-        at(t0, () => { const a = P(); gather(a.x, a.ground - 3, { count: 10, radius: 26, ms: one * 0.2, pal: PAL.gold }); });
-        at(t0 + one * (type === 'skill_judgement' ? 0.3 : 0.28), () => { const a = P(); burst(a.x, a.ground - 2, { count: 8, speed: 70, pal: PAL.gold, angle: -Math.PI / 2, spread: 2.6, gravity: 160, ground: a.ground, life: 0.4 }); });
-        at(t0 + one * (type === 'skill_judgement' ? 0.38 : 0.36), () => { const a = P();                 // the burst: sparks fly up and out, some bounce
-          burst(a.x, a.ground - 3, { count: 28, speed: 200, pal: PAL.gold, angle: -Math.PI / 2, spread: 2.2, gravity: 380, ground: a.ground, life: 0.8, bounce: 0.45, big: 0.4 });
-          burst(a.x, a.ground - 1, { count: 8, speed: 120, pal: PAL.gold, angle: Math.PI, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
-          burst(a.x, a.ground - 1, { count: 8, speed: 120, pal: PAL.gold, angle: 0, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
-        });
-        at(t0 + one * 0.66, () => { const a = P(); float(a.x, a.ground, a.w * 0.6, { count: 10, pal: PAL.gold }); });
-      });
-      break;
-    }
-    case 'star_bolt': case 'star_bolt_big': { // gold motes into the staff, then a ring of sparks on the burst
-      const h = anchorOf('hero'), big = type === 'star_bolt_big';
-      gather(h.x + h.w * 0.5 + 6, h.ground - h.h * 0.54, { count: big ? 16 : 10, radius: 22, ms: dur * 0.28, pal: PAL.gold });
-      at(dur * 0.45, () => { const a = T();
-        burst(a.x, a.y, { count: big ? 30 : 18, speed: big ? 160 : 120, pal: PAL.gold, spread: Math.PI * 2, gravity: 140, drag: 2.4, ground: a.ground, life: 0.7, big: big ? 0.5 : 0.3 });
-      });
-      at(dur * 0.7, () => { const a = T(); float(a.x, a.y + a.h * 0.3, a.w * 0.6, { count: big ? 10 : 6, pal: PAL.gold, life: 0.8 }); });
-      break;
-    }
     case 'ice_bolt': { // charge motes into the staff tip, trail behind the ball, burst on impact
       const h = anchorOf('hero');
       gather(h.x + h.w * 0.5 + 6, h.ground - h.h * 0.54, { count: 14, radius: 22, ms: dur * 0.34, pal: PAL.ice });
@@ -97,38 +71,10 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       gather(h.x + h.w * 0.5, h.ground - h.h * 0.62, { count: 12, radius: 18, ms: dur * 0.4, pal: CHARGE[save.classId] ?? PAL.gold });
       break;
     }
-    case 'glacier_armor':
-      at(dur * 0.18, () => { const a = T(); burst(a.x, a.ground - 3, { count: 18, speed: 110, pal: PAL.ice, angle: -Math.PI / 2, spread: 1.8, ground: a.ground, life: 0.8 }); });
-      at(dur * 0.72, () => { const a = T(); burst(a.x, a.y + a.h * 0.25, { count: 20, speed: 90, pal: PAL.ice, ground: a.ground, life: 0.8 }); });
-      break;
     case 'skill_freeze':
       gather(T().x, T().y, { count: 30, radius: 40, ms: dur * 0.55, pal: PAL.ice });
       break;
     // ---- buffs on our own body
-    case 'skill_ward': {
-      const pal = PAL.ice;
-      gather(T().x, T().y, { count: 24, radius: 36, ms: dur * 0.3, pal });
-      break;
-    }
-    case 'skill_holylight': { // follows the user's frames: gold motes drawn into the ring while it forms,
-      // an upward spray when the wings open (the heal), rising motes in the light column, feathers drifting down
-      at(0, () => { const a = T(); gather(a.x, a.ground - 2, { count: 14, radius: a.w * 0.9, ms: dur * 0.2, pal: PAL.gold }); });
-      at(dur * 0.34, () => { const a = T();
-        burst(a.x, a.ground - 2, { count: 22, speed: 160, pal: PAL.gold, angle: -Math.PI / 2, spread: 1.4, gravity: 160, ground: a.ground, life: 0.8, big: 0.4 });
-        burst(a.x - a.w * 0.6, a.ground - 1, { count: 6, speed: 90, pal: PAL.gold, angle: Math.PI, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
-        burst(a.x + a.w * 0.6, a.ground - 1, { count: 6, speed: 90, pal: PAL.gold, angle: 0, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
-      });
-      at(dur * 0.4, () => { const a = T(); float(a.x, a.ground, a.w * 0.7, { count: 14, pal: PAL.holy, life: 1.1 }); });
-      at(dur * 0.55, () => { const a = T(); burst(a.x, a.ground - a.h * 1.05, { count: 10, speed: 40, pal: PAL.holy, spread: Math.PI * 2, gravity: 40, drag: 2.5, ground: a.ground, life: 1.2 }); });
-      break;
-    }
-    case 'heal': case 'skill_holy': {
-      const pal = type === 'heal' ? PAL.green : PAL.holy;
-      const a = T();
-      float(a.x, a.ground, a.w * 0.8, { count: 16, pal, shape: 'star' });
-      if (type === 'skill_holy') at(dur * 0.3, () => { const b = T(); burst(b.x, b.ground - 2, { count: 18, speed: 90, pal, angle: -Math.PI / 2, spread: 2.6, ground: b.ground }); });
-      break;
-    }
     case 'skill_flurry': // gold X slashes: charge, a spark spray on each slash frame, a big hit-spray on the peak
       at(dur * 0.1, () => { const a = T(); burst(a.x, a.y, { count: 14, speed: 150, pal: PAL.gold, angle: -0.6, spread: 1.2, gravity: 200, ground: a.ground, life: 0.5 }); });
       at(dur * 0.16, () => { const a = T(); burst(a.x, a.y, { count: 14, speed: 150, pal: PAL.gold, angle: 0.6, spread: 1.2, gravity: 200, ground: a.ground, life: 0.5 }); });
@@ -136,17 +82,6 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
         burst(a.x, a.y, { count: 34, speed: 170, pal: PAL.gold, ground: a.ground, big: 0.5, bounce: 0.5, life: 0.9 });
         burst(a.x, a.ground - 1, { count: 12, speed: 80, pal: PAL.gold, angle: -Math.PI / 2, spread: 2.8, gravity: 320, ground: a.ground, life: 0.5 });
       });
-      break;
-    case 'skill_wind': // vortex: motes pulled into the spin, gusts while it holds, flung out when it breaks
-      gather(T().x, T().y, { count: 22, radius: 36, ms: dur * 0.26, pal: PAL.ice, shape: 'spark' });
-      for (let i = 0; i < 5; i++) at(dur * (0.28 + i * 0.09), () => { const a = T(); const dir = i % 2 ? Math.PI : 0;
-        burst(a.x - Math.cos(dir) * a.w * 0.4, a.y + (i % 3 - 1) * 6, { count: 6, speed: 110, pal: PAL.ice, shape: 'spark', angle: dir, spread: 0.4, gravity: -30, drag: 3, life: 0.45, jitter: 4 }); });
-      at(dur * 0.74, () => { const a = T(); burst(a.x, a.y, { count: 28, speed: 120, pal: PAL.ice, shape: 'spark', gravity: 40, ground: a.ground, life: 0.8, drag: 2.4, big: 0.35 }); });
-      break;
-    case 'skill_adrenaline': // red flame from the feet: eruption, embers streaming up while it burns, last flicker
-      at(dur * 0.1, () => { const a = T(); burst(a.x, a.ground - 2, { count: 26, speed: 150, pal: PAL.fire, angle: -Math.PI / 2, spread: 1.2, ground: a.ground, life: 0.7, big: 0.4 }); });
-      for (let i = 0; i < 5; i++) at(dur * (0.22 + i * 0.09), () => { const a = T(); float(a.x, a.ground, a.w * 0.8, { count: 6, pal: PAL.fire, life: 0.8 }); });
-      at(dur * 0.66, () => { const a = T(); burst(a.x, a.y - a.h * 0.3, { count: 16, speed: 70, pal: PAL.fire, angle: -Math.PI / 2, spread: 2.2, gravity: -20, drag: 2.5, life: 0.7 }); });
       break;
     case 'skill_haste':
       float(T().x, T().ground, T().w, { count: 12, pal: PAL.gold, life: 0.6 });

@@ -77,8 +77,8 @@ export function preloadSprite(path: string): Promise<HTMLImageElement | null> {
 /** Every effect / sprite sheet drawn straight from code during a fight: decoded on the loading screen. */
 export function battleSheetPaths(): string[] {
   const b = import.meta.env.BASE_URL;
-  return ['ice_spike', 'ice_freeze', 'ward_ring', 'ice_bolt', 'ice_block', 'stone_coat', 'snowflake', 'blizzard', 'glacier_spikes', 'flurry_slash', 'wind_veil', 'adrenaline', 'smite', 'judgement', 'holy_light', 'star_bolt', 'warm_milk']
-    .map(n => `${b}assets/vfx/${n}.png`).concat(`${b}assets/vfx/class_fx.webp`, `${b}assets/vfx/striker_ult.webp`, `${b}assets/vfx/frost_ult.webp`, `${b}assets/vfx/archer_ult.webp`, `${b}assets/vfx/reaper_ult.webp`, `${b}assets/vfx/vanguard_ult.webp`, `${b}assets/vfx/vanguard_earth.webp`, `${b}assets/vfx/frost_storm.webp`, `${b}assets/vfx/hits.webp`, `${b}assets/vfx/boss_fx.webp`);
+  return ['ice_spike', 'ice_freeze', 'ice_bolt', 'ice_block', 'stone_coat', 'snowflake', 'blizzard', 'flurry_slash', 'warm_milk']
+    .map(n => `${b}assets/vfx/${n}.png`).concat(`${b}assets/vfx/class_fx.webp`, `${b}assets/vfx/striker_ult.webp`, `${b}assets/vfx/frost_ult.webp`, `${b}assets/vfx/archer_ult.webp`, `${b}assets/vfx/reaper_ult.webp`, `${b}assets/vfx/vanguard_ult.webp`, `${b}assets/vfx/vanguard_earth.webp`, `${b}assets/vfx/frost_storm.webp`, `${b}assets/vfx/hits.webp`, `${b}assets/vfx/boss_fx.webp`, `${b}assets/vfx/buff_fx.webp`);
 }
 
 export function getUnitAssetPath(unitId: string): string {

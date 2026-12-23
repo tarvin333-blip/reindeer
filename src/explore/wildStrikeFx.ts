@@ -16,6 +16,8 @@ const ice = sharedImage(import.meta.env.BASE_URL + 'assets/vfx/ice_bolt.png');
 const star = sharedImage(import.meta.env.BASE_URL + 'assets/vfx/star_bolt.png');
 const flurry = sharedImage(import.meta.env.BASE_URL + 'assets/vfx/flurry_slash.png');
 const shield = sharedImage(import.meta.env.BASE_URL + 'assets/vfx/shield_slam.png');
+/** The sheet a class's strike needs, for the loading screen. */
+export const wildStrikeArt = (cls: ClassId): string[] => ['class_fx.webp', ...({ frost: ['ice_bolt.png'], cleric: ['star_bolt.png'], striker: ['flurry_slash.png'], vanguard: ['shield_slam.png'] } as Partial<Record<ClassId, string[]>>)[cls] ?? []].map(f => `${import.meta.env.BASE_URL}assets/vfx/${f}`);
 const PALETTE: Record<ClassId, [string,string,string]> = {
   frost:['#227cc6','#63dbff','#eaffff'],
   cleric:['#d09424','#ffdc69','#fffbe4'],

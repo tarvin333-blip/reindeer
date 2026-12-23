@@ -15,7 +15,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, WARM_MS, WARM_HIT, warmMilkSplash, playStage, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, DAWN_MS, DAWN_HIT, WARM_MS, WARM_HIT, warmMilkSplash, playStage, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
@@ -600,6 +600,7 @@ async function bossActionBody(): Promise<void> {
   } else if (intent.type === 'shield') {
     SFX.bossShield();
     battle.bossShield += intent.value;
+    spawnCombatVfx('boss', 'rune_guard', 1000);
     spawnFloat(`🛡 +${intent.value}`, true, 'dmg-shield');
     notifyHudUpdate();
     await sleep(360);
@@ -943,7 +944,7 @@ function miracleGuard(left: number): number {
     spawnCombatVfx('hero', 'skill_holylight', HOLY_MS);
     SFX.heal();
     spawnFloat('MIRACLE!', false, 'dmg-crit');
-    window.setTimeout(() => spawnFloat(`♥ +${heal}`, false, 'dmg-heal'), 260);
+    window.setTimeout(() => spawnFloat(`♥ +${heal}`, false, 'dmg-heal'), Math.round(HOLY_MS * HOLY_HIT));
     notifyHudUpdate();
   }, 300);
   return Math.max(0, battle.playerHp - 1);
@@ -1345,7 +1346,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       if (d.vfx) spawnCombatVfx('hero', d.vfx, wall ? WALL_MS : 1100);
       if (wall) WALL.up.forEach((t, i) => window.setTimeout(() => { if (battle.active) { SFX.crunch(i); triggerAppShake(false); } }, (t + 0.04) * WALL_MS)); // three stone shields
       SFX.shield();
-      window.setTimeout(() => spawnFloat(`🛡 +${Math.round(val)}`, false, 'dmg-shield'), wall ? Math.round(WALL.ring * WALL_MS) : 200);
+      window.setTimeout(() => spawnFloat(`🛡 +${Math.round(val)}`, false, 'dmg-shield'), wall ? Math.round(WALL.ring * WALL_MS) : d.vfx === 'skill_ward' ? 660 : 320);
       break;
     }
     case 'haste': {
@@ -1421,7 +1422,7 @@ export function fireSpecial(times: number): void {
   bumpQuest('class_special', times);
   const max = battle.playerMaxHp;
   const blows: number[] = []; // land together with the effect
-  let shield = 0;
+  let shield = 0, mend = 0;
   for (let i = 0; i < times; i++) {
     switch (id) {
       case 'striker':
@@ -1438,7 +1439,7 @@ export function fireSpecial(times: number): void {
         break;
       case 'cleric': {
         const amount = Math.round(max * 0.12);
-        shield += amount - gearHeal(amount, false);
+        mend += amount;
         battle.playerSlowTimer = 0;
         break;
       }
@@ -1457,9 +1458,16 @@ export function fireSpecial(times: number): void {
     if (!battle.active || battle.skillCtr !== counters) return;
     const hit = anchorOf(spec.target);
     burst(hit.x, hit.y, { pal, count: 26, speed: 115, ground: hit.ground, life: 0.55 });
-    if (!polar) spawnCombatVfx(spec.target, spec.fx, 650);
+    if (!polar) spawnCombatVfx(spec.target, spec.fx, spec.fx === 'skill_bulwark' ? WALL_MS : 650);
     if (id === 'vanguard') spawnCombatVfx('boss', 'smash', 440);
-    if (id === 'cleric') SFX.heal();
+    if (mend) window.setTimeout(() => { // Dawn Halo: healed when the band of light has settled round her
+      if (!battle.active || battle.skillCtr !== counters) return;
+      SFX.heal();
+      const over = mend - gearHeal(mend, false);
+      battle.playerShield += over;
+      if (over > 0) spawnFloat('Shield +' + over, false, 'dmg-shield');
+      notifyHudUpdate();
+    }, Math.round(DAWN_MS * DAWN_HIT));
     else if (id === 'vanguard') SFX.shield();
     else SFX.boom();
     if (blows.length) {
@@ -1557,7 +1565,8 @@ function fireSetSkill(set: GearSetDef): void {
       const sh = Math.round(max * 0.2);
       battle.playerShield += sh;
       SFX.shield();
-      window.setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 200);
+      spawnCombatVfx('hero', 'cookie_wall', 1200);
+      window.setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 620); // the biscuits lock
       break;
     }
     case 'hollyBloom': {
