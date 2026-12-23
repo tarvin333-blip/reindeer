@@ -7,17 +7,17 @@
  *   Earthsplitter a chasm of molten gold runs to the enemy, two fangs of rock bite shut and collapse
  *   Bulwark       three stone shields stand up, shatter, and their golden crosses return to his own shield
  *   Battle Rest   a geode splits open behind him, its amethyst light heals him, then it closes
- * 1 art px = half a hero pixel. The user rule stays: no dark outlines, his face stays visible.
+ * 1 art px = ONE hero pixel (PATCH 218: `U` = 2 x half); offsets below are still counted in half pixels (`u`). The user rule stays: no dark outlines, his face stays visible.
  */
-import { sharedImage } from './assetLoader';
 import type { FxStage } from './classFx';
 import { EARTH } from './earthAtlas';
+import { makeAtlas, type Spr } from './spriteAtlas';
 
 type C = CanvasRenderingContext2D;
 type P = [number, number];
 type Name = keyof typeof EARTH;
 export const EARTH_PATH = `${import.meta.env.BASE_URL}assets/vfx/vanguard_earth.webp`;
-const img = sharedImage(EARTH_PATH);
+const A = makeAtlas<Name>(EARTH_PATH, EARTH, () => veinSheet()), { img, put, at } = A;
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 const out = (v: number): number => 1 - (1 - clamp(v)) ** 3;
 const inn = (v: number): number => clamp(v) ** 3;
@@ -61,13 +61,8 @@ export function oreSheet(img: HTMLImageElement, fw: number, amount = 1): CanvasI
 }
 
 // ───────── drawing ─────────
-export type Spr = readonly [number, number, number, number];
 /** One frame of the atlas; `i` wraps for loose stones, clamps for animations (see `at`). */
-export const spr = (n: Name, i = 0): Spr => { const l = EARTH[n] as readonly Spr[]; return l[((i % l.length) + l.length) % l.length]; };
-/** Animation frame at progress 0..1. */
-const at = (n: Name, q: number, from = 0, to = EARTH[n].length - 1): Spr => spr(n, Math.min(to, from + Math.floor(clamp(q) * (to - from + 1))));
-export const earthReady = (): boolean => img.complete && img.naturalWidth > 0;
-export const earthImage = img;
+export const spr = A.spr, earthReady = A.ready, earthImage = img;
 
 /** The gold of every sprite on its own, in white heat: laid over a stone, its veins light up. */
 let veins: HTMLCanvasElement | null = null;
@@ -85,20 +80,6 @@ function veinSheet(): HTMLCanvasElement {
   c.putImageData(d, 0, 0);
   return veins;
 }
-interface Put { up?: number; flip?: boolean; glow?: number; a?: number; air?: boolean }
-/** `x` = centre, `y` = the floor (or the centre with `air`). `up` 0..1 = how far it has come out of the ground. */
-function put(c: C, u: number, [sx, sy, w, h]: Spr, x: number, y: number, o: Put = {}): void {
-  const up = o.up ?? 1, al = o.a ?? 1, rows = o.air ? h : Math.min(h, Math.round(h * up));
-  if (rows <= 0 || al <= 0) return;
-  const top = o.air ? Math.round(y / u - h / 2) * u : y - Math.round(h * up) * u, left = Math.round(x / u - w / 2) * u;
-  c.save();
-  c.imageSmoothingEnabled = false;
-  c.globalAlpha *= al;
-  if (o.flip) { c.translate(left * 2 + w * u, 0); c.scale(-1, 1); }
-  c.drawImage(img, sx, sy, w, rows, left, top, w * u, rows * u);
-  if (o.glow && o.glow > 0) { c.globalAlpha *= clamp(o.glow); c.drawImage(veinSheet(), sx, sy, w, rows, left, top, w * u, rows * u); }
-  c.restore();
-}
 /** Loose pieces: mostly pebbles, some nuggets and amethyst, a few real boulders. */
 const loose = (k: number, big: number): Spr => { const r = rnd(k); return r < big ? spr('boulder', k) : r < big + 0.07 ? spr('nugget', k) : r < big + 0.34 ? spr('shard', k) : spr('pebble', k); };
 /** Stones thrown from a point: they arc, bounce once, lie on the floor and sink away. `t` in seconds. */
@@ -115,24 +96,23 @@ function rubble(c: C, u: number, x: number, y: number, ground: number, n: number
     if (up > 0.1) put(c, u, loose(seed + i + 80, big), x + X * u, ground + Math.min(0, Y) * u, { up });
   }
 }
-/** Soil thrown up: billows that break into puffs. Narrow ones start late, wide ones are two clouds side by side. */
+/** Soil thrown up: billows that roll apart along the floor. Narrow ones start late, wide ones are two clouds side by side. */
 function dust(c: C, u: number, x: number, ground: number, w: number, q: number, seed: number): void {
   if (q <= 0 || q >= 1) return;
   const W = w / u, flip = seed % 2 > 0, y = ground + 2 * u;
   if (W < 34) { put(c, u, at('cloud', q, 5), x, y, { flip }); return; }
-  if (W < 56) { put(c, u, at('cloud', q, 2), x, y, { flip }); return; }
-  for (const d of [-1, 1]) put(c, u, at('cloud', q), x + d * (12 + out(q) * W * 0.32) * u, y, { flip: d > 0 });
+  if (W < 56) { put(c, u, at('cloud', q, 1), x, y, { flip }); return; }
+  for (const d of [-1, 1]) put(c, u, at('cloud', q), x + d * (10 + out(q) * W * 0.36) * u, y, { flip: d > 0 });
 }
 /** The cross on his shield, struck in light: four tapered arms, violet at the edges. */
 function cross(c: C, u: number, x: number, y: number, size: number, q: number): void {
   if (q <= 0 || q >= 1) return;
-  const grow = out(q / 0.3), thin = 1 - inn((q - 0.25) / 0.75), L = size * grow;
-  for (const [dx, dy, len] of [[1, 0, 1], [-1, 0, 1], [0, -1, 1.1], [0, 1, 0.75]]) for (let d = Math.round(L * 0.55 * (1 - thin)); d < L * len; d++) {
-    const k = d / (L * len), w = Math.round((size * 0.2 * (1 - k) ** 0.7 + 1) * thin);
+  const U = u * 2, L = (size / 2) * out(q / 0.3), thin = 1 - inn((q - 0.25) / 0.75);
+  for (const [dx, dy, len] of [[1, 0, 1.2], [-1, 0, 1.2], [0, -1, 1.3], [0, 1, 0.95]]) for (let d = Math.round(L * 0.55 * (1 - thin)); d < L * len; d++) {
+    const k = d / (L * len), w = Math.round((size * 0.1 * (1 - k) ** 0.7 + 0.6) * thin);
     for (let e = -w; e <= w; e++) {
-      const s = Math.abs(e) / (w + 0.01);
-      c.fillStyle = s > 0.8 && w > 2 ? VIOLET[2] : s > 0.5 ? GOLD[2] : s > 0.26 || k > 0.7 ? GOLD[1] : '#ffffff';
-      c.fillRect(Math.round(x / u + dx * d + (dy ? e : 0)) * u, Math.round(y / u + dy * d + (dx ? e : 0)) * u, u, u);
+      c.fillStyle = Math.abs(e) === w && w > 1 ? VIOLET[2] : e || k > 0.7 ? GOLD[1] : '#ffffff';
+      c.fillRect(Math.round(x + (dx * d + (dy ? e : 0) - 0.5) * U), Math.round(y + (dy * d + (dx ? e : 0) - 0.5) * U), U, U);
     }
   }
 }
@@ -143,7 +123,7 @@ const gone = (p: number, from: number, len: number): number => 1 - smooth((p - f
 const jolt = (p: number, from: number, len: number, u: number): number => (p > from && p < from + len ? (Math.floor(p * 160) % 2 ? u : -u) * 1 : 0);
 
 /** The crown of spikes cracks, loses its light and goes back into the floor. */
-const fallen = (d: number): Spr => (d > 0 ? at('crown', d * 1.6, 1) : spr('crown', 0));
+const fallen = (d: number): Spr => (d > 0 ? at('crown', d * 1.25, 6) : spr('crown', 0));
 const sink = (d: number): number => 1 - smooth((d - 0.4) / 0.6);
 
 // ───────── normal strike ─────────
@@ -173,7 +153,7 @@ export function drawRam(p: number, s: FxStage | null): boolean {
   lastP = p;
   dusk(B, 0.4 * smooth(p / 0.12) * gone(p, 0.6, 0.25));
   if (p < K.hit) {
-    const [sx, sy] = shieldAt(s), cx = Math.min(sx + 24 * u, bb.cx - bb.w * 0.3), cy = Math.min(sy - 4 * u, floor - wall[3] * u * 0.5);
+    const [sx, sy] = shieldAt(s), cx = Math.min(sx + 24 * u, bb.cx - bb.w * 0.3), cy = Math.min(sy - 4 * u, floor - 30 * u);
     if (p < K.form) {
       // the floor in front of him bursts and its boulders fly onto the shield, one clack after another
       const q = p / K.form;
@@ -189,7 +169,7 @@ export function drawRam(p: number, s: FxStage | null): boolean {
       // the charge: earth splits open in his wake
       if (!trail.length) trail.push(sx);
       while (sx - trail[trail.length - 1] > 17 * u) trail.push(trail[trail.length - 1] + 17 * u); // evenly spaced, whatever the frame rate
-      put(F, u, spr('ram', Math.floor(p * 90) % 2), cx, cy, { air: true, glow: 0.18 + 0.18 * Math.sin(p * 120) });
+      put(F, u, wall, cx, cy + Math.sin(p * 190) * u, { air: true, glow: 0.18 + 0.18 * Math.sin(p * 120) });
     }
     brokeAt = cx;
   }
@@ -207,9 +187,9 @@ export function drawRam(p: number, s: FxStage | null): boolean {
     if (d < 1) put(B, u, fallen(d), bb.cx + 6 * u + jolt(p, 0.66, 0.05, u), floor, { up: punch(q / 0.09) * sink(d), glow: 1 - q * 5 });
     flash(F, q / 0.05);
     dust(F, u, bb.cx, ground, bb.w * 1.3, q / 0.36, 60);
-    if (q < 0.2) put(F, u, at('ram', q / 0.2, 3), x, floor - wall[3] * u * 0.5, { air: true });
+    if (q < 0.2) put(F, u, at('ram', q / 0.2, 1), x + out(q / 0.2) * 14 * u, floor - 30 * u, { air: true });
     if (q < 0.26) put(F, u, at('hit', q / 0.26, 0), bb.cx - bb.w * 0.12, bb.cy, { air: true });
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const an = -2.9 + (i / 4) * 2.7, v = 125 + rnd(i + 3) * 60, X = Math.cos(an) * v * t, Y = Math.sin(an) * v * t + 165 * t * t, y = bb.cy + ((i % 3) - 1) * 12 * u + Y * u;
       if (y < floor) put(F, u, spr('boulder', i), x + X * u, y, { air: true });
     }
@@ -225,14 +205,14 @@ export function drawJaws(p: number, s: FxStage | null): boolean {
   const x0 = hb.cx + hb.w * 0.3, end = bb.cx + bb.w * 0.8, reach = x0 + (end - x0) * inn(p / K.crack) ** 0.8, shut = gone(p, 0.84, 0.12);
   dusk(B, 0.5 * smooth(p / 0.14) * gone(p, 0.74, 0.2));
   // the chasm tears open from his feet to the enemy: far lip behind the fighters, near lip in front, its fire stands over it
-  const [fx, fy, fw, fh] = spr('fissure'), n = Math.floor((reach - x0) / u), len = (end - x0) / u, mid = 33;
+  const U = u * 2, [fx, fy, fw, fh] = spr('fissure'), n = Math.floor((reach - x0) / U), len = (end - x0) / U, mid = 15;
   for (let i = 0; i < n; i++) {
-    const x = Math.round(x0 + i * u), sx = fx + Math.min(fw - 1, Math.floor(18 + (i / len) * (fw - 18))), age = clamp((reach - x) / (22 * u)) * shut, near = 1 - clamp(Math.abs(x - bb.cx) / (bb.w * 0.9));
-    const a = Math.round(mid * age), b = Math.round((fh - mid) * age);
-    if (a > 0) B.drawImage(img, sx, fy + mid - a, 1, a, x, line - a * u, u, a * u);
-    if (b > 0) F.drawImage(img, sx, fy + mid, 1, b, x, line, u, b * u);
-    const beam = (8 + 34 * near + 6 * Math.sin(i * 0.12 + T * 4) + 4 * Math.sin(i * 0.07 - T * 6)) * age * smooth(i / 40);
-    if (beam > 2) for (const [f, al] of [[1, 0.1], [0.62, 0.14], [0.3, 0.22]]) { B.globalAlpha = al; B.fillStyle = GOLD[1]; B.fillRect(x, floor - Math.round(beam * f * 1.6) * u, u, Math.round(beam * f * 1.6) * u); }
+    const x = Math.round(x0 + i * U), sx = fx + Math.min(fw - 1, Math.floor(4 + (i / len) * (fw - 4))), age = smooth((reach - x) / (30 * u)) * shut, near = 1 - clamp(Math.abs(x - bb.cx) / (bb.w * 0.9));
+    const a = mid * age, b = (fh - mid) * age;
+    if (a > 0.1) B.drawImage(img, sx, fy + mid - a, 1, a, x, Math.round(line - a * U), U, Math.round(a * U));
+    if (b > 0.1) F.drawImage(img, sx, fy + mid, 1, b, x, line, U, Math.round(b * U));
+    const beam = (8 + 34 * near + 6 * Math.sin(i * 0.24 + T * 4) + 4 * Math.sin(i * 0.14 - T * 6)) * age * smooth(i / 20);
+    if (beam > 2) for (const [f, al] of [[1, 0.1], [0.62, 0.14], [0.3, 0.22]]) { const hi = Math.round(beam * f * 1.6 * u); B.globalAlpha = al; B.fillStyle = GOLD[1]; B.fillRect(x, floor - hi, U, hi); }
     B.globalAlpha = 1;
   }
   // the tip throws stones as it runs
@@ -243,7 +223,7 @@ export function drawJaws(p: number, s: FxStage | null): boolean {
   if (up > 0 && fall < 1.25) for (const d of [-1, 1]) {
     const x = bb.cx + d * (bb.w * 0.34 + (26 + open) * u) + jolt(p, K.fall - 0.04, 0.06, u), art = fall > 0 ? at('jaw', fall, 1) : spr('jaw', 0);
     // the far fang stands behind the enemy, the near one in front of its edge
-    put(d > 0 ? B : F, u, art, x, floor + 3 * u, { up: up * (1 - smooth(fall - 1) * 4), flip: d > 0, glow });
+    put(d > 0 ? B : F, u, art, x, floor + 5 * u, { up: up * (1 - smooth(fall - 1) * 4), flip: d > 0, glow });
     dust(F, u, x, ground, 60 * u, (p - K.crack) / 0.2, 40 + d);
     dust(F, u, x, ground, 60 * u, (fall - 0.45) / 0.95, 50 + d);
   }
@@ -267,16 +247,15 @@ export function drawPhalanx(p: number, s: FxStage | null): boolean {
     const x = hb.cx + dx * u, q = p - K.up[i], run = clamp((p - K.ring - i * 0.035) / 0.1), d = clamp((p - K.sink - (2 - i) * 0.025) / 0.24);
     if (q <= 0) continue;
     const deep = 6 - i * 3; // the far ones are sunk deeper, so the row climbs towards the enemy
-    if (d < 0.5) put(c, u, d > 0 ? at('tower', d / 0.5, 1, 6) : spr('tower', 0), x, floor + deep * u + jolt(p, K.sink - 0.04, 0.05, u), { up: punch(q / 0.09), glow: q < 0.1 ? 1 - q * 8 : Math.sin(run * Math.PI) });
+    if (d < 0.5) put(c, u, d > 0 ? at('tower', d / 0.5, 1, 9) : spr('tower', 0), x, floor + deep * u + jolt(p, K.sink - 0.04, 0.05, u), { up: punch(q / 0.09), glow: q < 0.1 ? 1 - q * 8 : Math.sin(run * Math.PI) });
     const foot = punch((q - 0.05) / 0.08) * (1 - smooth((d - 0.5) * 2));
-    put(c, u, spr('ore', i), x + 30 * u, floor + u, { up: foot });
-    put(c, u, spr('boulder', i + 4), x - 32 * u, floor + u, { up: foot });
-    dust(F, u, x, ground, 60 * u, q / 0.24, i * 7);
-    rubble(F, u, x, floor, floor, 7, i * 31, (q * WALL_MS) / 1000, { speed: 110, spread: 1.5, life: 0.85 });
+    put(c, u, spr('ore', i), x + 33 * u, floor + 2 * u, { up: foot });
+    dust(i ? F : B, u, x, ground, 60 * u, q / 0.24, i * 7);
+    rubble(F, u, x, floor, floor, 7, i * 31, (q * WALL_MS) / 1000, { speed: 110, spread: 1.5, life: 0.85, big: 0 });
     // the stone falls, the golden cross stays in the air and flies into his shield
     const g = clamp((p - K.sink - (2 - i) * 0.025 - 0.12) / 0.17), cr = spr('cross');
     if (d >= 0.5 && g < 1) {
-      const e = inn(g), k = 1 - e * 0.7, y0 = floor + (deep - 36) * u, X = x + (tx - x) * e, Y = y0 + (ty - y0) * e - Math.sin(g * Math.PI) * 10 * u, W = Math.round(cr[2] * k) * u, H = Math.round(cr[3] * k) * u;
+      const e = inn(g), k = 1 - e * 0.7, y0 = floor + (deep - 36) * u, X = x + (tx - x) * e, Y = y0 + (ty - y0) * e - Math.sin(g * Math.PI) * 10 * u, W = Math.round(cr[2] * k * 2 * u), H = Math.round(cr[3] * k * 2 * u);
       F.imageSmoothingEnabled = false;
       F.drawImage(img, cr[0], cr[1], cr[2], cr[3], Math.round(X - W / 2), Math.round(Y - H / 2), W, H);
     }
@@ -295,11 +274,11 @@ export function drawGeode(p: number, s: FxStage | null): boolean {
     // warm light standing over the opening, turning slowly
     for (let i = 0; i < 12; i++) {
       const an = -Math.PI * (0.17 + 0.66 * (i + 0.5) / 12) + Math.sin(T * 0.9) * 0.08, L = (96 + 20 * Math.sin(i * 2.1 + T * 3)) * open;
-      for (let d = 40; d < L; d++) { const k = d / L, w = Math.max(1, Math.round((1 + d * 0.085) * (1 - k * 0.3))); B.globalAlpha = (1 - k) * 0.42 * open; B.fillStyle = i % 3 ? GOLD[1] : VIOLET[1]; B.fillRect(Math.round(cx / u + Math.cos(an) * d - w / 2) * u, Math.round(floor / u - 26 + Math.sin(an) * d) * u, w * u, u); }
+      for (let d = 40; d < L; d += 2) { const k = d / L, w = Math.max(2, Math.round((1 + d * 0.085) * (1 - k * 0.3))); B.globalAlpha = (1 - k) * 0.42 * open; B.fillStyle = i % 3 ? GOLD[1] : VIOLET[1]; B.fillRect(Math.round(cx + (Math.cos(an) * d - w / 2) * u), Math.round(floor + (Math.sin(an) * d - 26) * u), w * u, 2 * u); }
     }
     B.globalAlpha = 1;
   }
-  const f = p < K.up ? spr('geode', 0) : p < K.heal ? at('geode', (p - K.up) / (K.heal - K.up)) : p < K.close ? spr('glow', Math.floor(T * 9)) : at('geode', 1 - (p - K.close) / 0.12);
+  const f = p < K.up ? spr('geode', 0) : p < K.heal ? at('geode', (p - K.up) / (K.heal - K.up)) : p < K.close ? spr('glow', Math.floor(T * 11)) : at('geode', 1 - (p - K.close) / 0.12);
   B.save(); B.beginPath(); B.rect(0, 0, B.canvas.width, floor); B.clip(); // its foot stays in the ground
   put(B, u, f, cx, floor + deep, { up, glow: p < K.split ? smooth((p - K.up) / 0.04) * 0.7 : 0 });
   B.restore();
@@ -308,13 +287,13 @@ export function drawGeode(p: number, s: FxStage | null): boolean {
   rubble(F, u, cx - 26 * u, floor, floor, 6, 3, T, { ang: -2, speed: 85, spread: 1, life: 0.8 });
   rubble(F, u, cx + 26 * u, floor, floor, 6, 8, T, { ang: -1.1, speed: 85, spread: 1, life: 0.8 });
   // small stones and crystals at his feet
-  ([[-37, 'ore', 0], [38, 'ore', 1], [-24, 'nugget', 1], [27, 'boulder', 3]] as [number, Name, number][]).forEach(([dx, n, k], i) => put(F, u, spr(n, k), cx + dx * u, floor + 3 * u, { up: punch((p - 0.06 - i * 0.03) / 0.1) * (1 - smooth((p - K.close - 0.04) / 0.12)) }));
+  ([[-42, 'ore', 0], [43, 'ore', 1], [-31, 'nugget', 1]] as [number, Name, number][]).forEach(([dx, n, k], i) => put(F, u, spr(n, k), cx + dx * u, floor + 3 * u, { up: punch((p - 0.06 - i * 0.03) / 0.1) * (1 - smooth((p - K.close - 0.04) / 0.12)) }));
   // the heal: a ring of light passes over the floor, and the earth's gold rises along him
   const w = clamp((p - K.heal) / 0.2);
   if (p >= K.heal && w < 1) for (let i = 0; i < 100; i++) {
     const an = (i / 100) * 6.283, R = 14 + out(w) * 62, c = Math.sin(an) > 0 ? F : B;
     c.globalAlpha = 1 - w * w; c.fillStyle = i % 5 ? GOLD[w < 0.4 ? 0 : 1] : VIOLET[1];
-    c.fillRect(Math.round(cx / u + Math.cos(an) * R) * u, Math.round(floor / u + Math.sin(an) * R * 0.17) * u, 2 * u, u);
+    c.fillRect(Math.round(cx + Math.cos(an) * R * u), Math.round(floor + Math.sin(an) * R * 0.17 * u), 4 * u, 2 * u);
   }
   F.globalAlpha = B.globalAlpha = 1;
   if (p >= K.heal - 0.04 && p < K.close + 0.06) for (let i = 0; i < 10; i++) {

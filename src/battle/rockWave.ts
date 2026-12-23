@@ -2,13 +2,13 @@
  * Vanguard ULT, second beat (PATCH 210, user + reference picture): a wave of slanted rock spikes stabs up out of the
  * board floor from left to right, tall and short mixed. Tall spikes stand BEHIND the blocks (underlay), short ones and
  * rubble in front (overlay). They hold for a beat, then crumble in the same order and the stack falls.
- * The rock is the illustrated vanguard_earth.webp (PATCH 217), 1 art px = 2 CSS px. ultBoard.ts decides which blocks break and when.
+ * The rock is the illustrated vanguard_earth.webp (PATCH 217), 1 art px = 3 CSS px, the hero's own pixel (PATCH 218). ultBoard.ts decides which blocks break and when.
  */
 import { earthImage, earthReady, spr } from '../graphics/goldEarth';
 import { COLS, phys, registerBoardOverlay, registerBoardUnderlay, ROWS } from './physics';
 
 type C = CanvasRenderingContext2D;
-const U = 2, RISE = 130, FALL = 460;
+const U = 3, RISE = 130, FALL = 460;
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 const hash = (n: number): number => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
 
@@ -27,7 +27,7 @@ function footArt(i: number): Art {
 function stone(c: C, i: number, x: number, y: number): void {
   const [sx, sy, w, h] = i % 5 === 4 ? spr('nugget', i) : i % 3 === 2 ? spr('shard', i) : spr('pebble', i * 5);
   c.imageSmoothingEnabled = false;
-  c.drawImage(earthImage, sx, sy, w, h, Math.round(x / U - w / 2) * U, Math.round(y / U - h) * U, w * U, h * U);
+  c.drawImage(earthImage, sx, sy, w, h, Math.round(x - (w * U) / 2), Math.round(y - h * U), w * U, h * U);
 }
 
 interface Spike { art: Art; x: number; t0: number; end: number; front: boolean }
@@ -71,13 +71,13 @@ function drawSpike(c: C, s: Spike, now: number): void {
   const e = p < 1 ? 1.08 * (1 - (1 - p) ** 3) : 1.08 - 0.08 * clamp((p - 1) / 0.7), d = clamp((now - s.end) / FALL), { h, lean, base, w, sx, sy } = s.art;
   if (d >= 1) return;
   const shake = d > 0 && d < 0.25 ? (Math.floor(now / 30) % 2 ? U : -U) : 0, sink = d * d * h * 0.5;
-  const hid = Math.round(h * (1 - e) + sink), x = s.x - (base + lean * (1 - e)) * U + shake, y = floorY() - h * U + hid * U;
+  const hid = h * (1 - e) + sink, x = s.x - (base + lean * (1 - e)) * U + shake, y = floorY() - h * U + hid * U;
   const lost = Math.round(h * clamp((d - 0.15) / 0.85)); // it breaks from the tip downwards
   const top = Math.max(lost, 0), rows = h - Math.max(0, hid) - top;
   if (rows <= 0) return;
   c.save();
   c.imageSmoothingEnabled = false;
-  c.drawImage(earthImage, sx, sy + top, w, rows, Math.round(x / U) * U, Math.round(y / U) * U + top * U, w * U, rows * U);
+  c.drawImage(earthImage, sx, sy + top, w, rows, Math.round(x), Math.round(y + top * U), w * U, Math.round(rows * U));
   c.restore();
 }
 function draw(c: C, front: boolean): void {

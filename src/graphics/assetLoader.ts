@@ -78,7 +78,7 @@ export function preloadSprite(path: string): Promise<HTMLImageElement | null> {
 export function battleSheetPaths(): string[] {
   const b = import.meta.env.BASE_URL;
   return ['ice_spike', 'ice_freeze', 'ward_ring', 'ice_bolt', 'ice_block', 'snowflake', 'blizzard', 'glacier_spikes', 'flurry_slash', 'wind_veil', 'adrenaline', 'ground_pound', 'smite', 'judgement', 'holy_light', 'star_bolt', 'warm_milk']
-    .map(n => `${b}assets/vfx/${n}.png`).concat(`${b}assets/vfx/class_fx.webp`, `${b}assets/vfx/striker_ult.webp`, `${b}assets/vfx/frost_ult.webp`, `${b}assets/vfx/archer_ult.webp`, `${b}assets/vfx/reaper_ult.webp`, `${b}assets/vfx/vanguard_ult.webp`, `${b}assets/vfx/vanguard_earth.webp`);
+    .map(n => `${b}assets/vfx/${n}.png`).concat(`${b}assets/vfx/class_fx.webp`, `${b}assets/vfx/striker_ult.webp`, `${b}assets/vfx/frost_ult.webp`, `${b}assets/vfx/archer_ult.webp`, `${b}assets/vfx/reaper_ult.webp`, `${b}assets/vfx/vanguard_ult.webp`, `${b}assets/vfx/vanguard_earth.webp`, `${b}assets/vfx/frost_storm.webp`);
 }
 
 export function getUnitAssetPath(unitId: string): string {

@@ -66,7 +66,7 @@ let BOSS_X = 264;
 let CENTER_Y = 108;
 let GROUND_Y = 146;
 
-import { drawBlizzard, drawPolarNight } from './iceStorms';
+import { drawBlizzard, drawPolarNight, warmStorm } from './iceStorms';
 import { drawIceLance } from './iceLance';
 import { drawClassFx, type ClassFx, type FxStage } from './classFx';
 import { heroCastState } from './heroSprites';
@@ -534,6 +534,7 @@ export function warmUpStageVfx(): void {
     if (im.complete && im.naturalWidth) cx.drawImage(im, 0, 0, 1, 1);
   }
   if (save.classId === 'vanguard') warmGoldEarth();
+  if (save.classId === 'frost') warmStorm();
   const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
   if (hero && hero.width) cx.drawImage(hero, 0, 0, 1, 1);
   cx.restore();
