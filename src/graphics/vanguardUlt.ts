@@ -2,7 +2,7 @@
  * Vanguard ultimate "Gift Smash" (PATCH 196, user picked: one giant golden shield falls from the sky).
  * The hero raises the shield and leaps off the top of the stage, a seal of light forms on the floor, his own shield
  * comes down as a colossus with him behind it, bites into the ground between torn-up rocks, shines once, fills with
- * light, then breaks into shards from the top down that rush back into the hero's own shield (PATCH 209).
+ * light, turns once like a coin, and flies back to his arm as his own small shield, always whole (PATCH 236).
  * All art is vanguard_ult.webp on the hero's own pixel size (PATCH 219). shieldFall() in combat.ts moves the hero.
  */
 import type { FxStage } from './classFx';
@@ -16,24 +16,11 @@ export const VANGUARD_ULT_PATH = `${import.meta.env.BASE_URL}assets/vfx/vanguard
 export const colossus = makeAtlas<keyof typeof ULT>(VANGUARD_ULT_PATH, ULT);
 const { img, spr, at, put } = colossus;
 export const VANGUARD_ULT_MS = 2700;
-/** raise: shield up, leap / gone: he leaves the stage, drop: the colossus falls, impact, melt: it breaks up, bare: hero visible, home: back in place. */
+/** raise: shield up, leap / gone: he leaves the stage, drop: the colossus falls, impact, melt: it turns and flies home, bare: hero visible, home: back in place. */
 export const COLOSSUS = { raise: 0.05, leap: 0.14, gone: 0.23, drop: 0.34, impact: 0.42, melt: 0.62, bare: 0.8, home: 0.95 };
-/** How deep the point sits in the floor, and the size of one shard (art px). */
-const EMBED = 5, N = 10;
+/** How deep the point sits in the floor (art px). */
+const EMBED = 5;
 
-/** The colossus cut along slanted lines, two shards per cell. Built once, on first use. */
-const shards: { art: HTMLCanvasElement; x: number; y: number; at: number }[] = [];
-function cutShards(): void {
-  const [sx, sy, w, h] = spr('shield', 0), rows = Math.ceil(h / N);
-  for (let gy = 0; gy < rows; gy++) for (let gx = 0; gx * N < w; gx++) for (const half of [0, 1]) {
-    const art = document.createElement('canvas'), W = Math.min(N, w - gx * N), H = Math.min(N, h - gy * N);
-    art.width = art.height = N;
-    const c = art.getContext('2d')!;
-    c.drawImage(img, sx + gx * N, sy + gy * N, W, H, 0, 0, W, H);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (((gx + gy) % 2 ? x + y < N : x > y) === !!half) c.clearRect(x, y, 1, 1);
-    shards.push({ art, x: gx * N, y: gy * N, at: (gy / rows) * 0.5 + ((gx * 37 + gy * 53 + half * 29) % 10) * 0.012 });
-  }
-}
 /** The whole shield with one slanted band of light on it (g 0..1), painted on its own pixels. */
 let lit: HTMLCanvasElement | null = null;
 function shone(g: number): HTMLCanvasElement {
@@ -46,6 +33,7 @@ function shone(g: number): HTMLCanvasElement {
   return lit;
 }
 
+let geo: { left: number; k: number } | null = null, seenP = 1;
 let landX = 0; // screen x (CSS px) where it lands
 export function setShieldLanding(screenX: number): void { landX = screenX; setLandingX(screenX); }
 export const shieldLanding = (): number => landX;
@@ -72,9 +60,11 @@ function seal(c: C, x: number, y: number, rx: number, ry: number, u: number, tur
 export function drawVanguardUlt(p: number, s: FxStage | null): boolean {
   if (!s || !colossus.ready()) return false;
   if (p >= 1) return true;
-  const { front: F, back: B, half: u, hb, bb, ground } = s, K = COLOSSUS, cv = F.canvas, r = cv.getBoundingClientRect(), U = u * 2;
-  const k = cv.width / Math.max(1, r.width), [, , aw, ah] = spr('shield', 0), W = aw * U, H = ah * U, foot = ground + U;
-  const x = Math.round(landX ? (landX - r.left) * k : bb.cx - bb.w * 0.4), left = Math.min(x - W / 2, cv.width - W), cx = left + W / 2, top = foot - H + EMBED * U;
+  const { front: F, back: B, half: u, hb, bb, ground } = s, K = COLOSSUS, cv = F.canvas, U = u * 2;
+  if (p < seenP || !geo) { const r = cv.getBoundingClientRect(); geo = { left: r.left, k: cv.width / Math.max(1, r.width) }; } // measured once per cast, before the ground shakes
+  seenP = p;
+  const { left: from, k } = geo, [, , aw, ah] = spr('shield', 0), W = aw * U, H = ah * U, foot = ground + U;
+  const x = Math.round(landX ? (landX - from) * k : bb.cx - bb.w * 0.4), left = Math.min(x - W / 2, cv.width - W), cx = left + W / 2, top = foot - H + EMBED * U;
   /** Draw inside the ground line, so the point really sits in the floor. */
   const sunk = (fn: () => void): void => { F.save(); F.beginPath(); F.rect(0, 0, cv.width, foot); F.clip(); F.imageSmoothingEnabled = false; fn(); F.restore(); };
 
@@ -120,20 +110,23 @@ export function drawVanguardUlt(p: number, s: FxStage | null): boolean {
       sunk(() => { if (fill < 0) F.drawImage(shone(clamp((t - 0.04) / (K.melt - K.impact - 0.12))), left + sh, top, W, H); });
       if (fill >= 0) sunk(() => put(F, u, at('shield', fill), cx, foot + EMBED * U));
     } else {
-      // shards jump loose, hang for a beat, then rush into the shield on his arm
-      if (!shards.length) cutShards();
-      const m = (p - K.melt) / (K.bare - K.melt + 0.03), hx = cx + 4 * u, hy = hb.cy, n = (N / 2) * U;
-      sunk(() => {
-        for (const h of shards) {
-          const q = clamp((m - h.at) / 0.42);
-          if (q >= 1) continue;
-          const dx = left + h.x * U + n - hx, dy = top + h.y * U + n - hy;
-          const pop = q < 0.35 ? easeOut(q / 0.35) * 0.2 : 0.2, go = q < 0.35 ? 0 : ((q - 0.35) / 0.65) ** 2.2, r2 = (1 + pop) * (1 - go);
-          F.drawImage(h.art, Math.round(hx + dx * r2 - n), Math.round(hy + dy * r2 - n), N * U, N * U);
+      // full of light it turns like a coin; edge-on it becomes his own shield, which spins home in an arc
+      const m = (p - K.melt) / (K.bare - K.melt + 0.03), hx = cx + 4 * u, hy = hb.cy, TURN = 0.24;
+      if (m < TURN) {
+        const w = Math.max(U, Math.round(W * Math.cos((m / TURN) * Math.PI / 2) / U) * U), [ex, ey, ew, eh] = at('shield', 1);
+        sunk(() => F.drawImage(img, ex, ey, ew, eh, Math.round(cx - w / 2), top, w, H));
+      } else if (m < 1) {
+        const [ex, ey, ew, eh] = spr('small'), h = eh * U;
+        for (let g = 3; g >= 0; g--) {
+          const q = clamp((m - TURN) / (1 - TURN) - g * 0.035), e = q * q * (3 - 2 * q), v = 1 - e;
+          const X = v * v * cx + 2 * v * e * ((cx + hx) / 2) + e * e * (hx + 8 * u), Y = v * v * (foot - H / 2) + 2 * v * e * (foot - H * 0.95) + e * e * hy;
+          const w = Math.max(U, Math.round(ew * Math.abs(Math.sin(q * Math.PI * 2.5))) * U);
+          F.save(); F.globalAlpha = g ? 0.3 - g * 0.07 : 1; F.imageSmoothingEnabled = false;
+          F.drawImage(img, ex, ey, ew, eh, Math.round(X - w / 2), Math.round(Y - h / 2), w, h); F.restore();
         }
-      });
-      if (m > 0.8 && m < 1.15) { // his own shield rings with it
-        const w = (m - 0.8) / 0.35, R = Math.round(3 + 8 * easeOut(w));
+      }
+      if (m > 0.95 && m < 1.3) { // his own shield rings with it
+        const w = (m - 0.95) / 0.35, R = Math.round(3 + 8 * easeOut(w));
         for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; for (let d = Math.round(R * w); d < R; d++) { F.fillStyle = d < R * 0.6 ? '#fffbe0' : '#ffc62e'; F.fillRect(Math.round(hx + 8 * u + Math.cos(a) * d * U), Math.round(hy + Math.sin(a) * d * U), U, U); } }
       }
     }

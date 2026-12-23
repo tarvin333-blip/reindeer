@@ -2,7 +2,7 @@
  * ULT effects on the puzzle board (PATCH 42). Each class ultimate also reshapes the blocks:
  *  - Ice Mage  snow crystals drift down, settle on every column and freeze it, then the ice shatters from the top row down.
  *  - Striker   two strokes too fast to see split every block on the X; a beat later the halves fly apart, faster and faster.
- *  - Vanguard  the shock throws every piece of junk into the enemy, the bottom rows are crushed, their plates build his shield.
+ *  - Vanguard  the shock throws every piece of junk into the enemy, stone creeps over the bottom rows, cracks, and bursts on a wave of rock spikes and his shield is struck anew.
  *  - Cleric    warm milk turns the fullest columns into the board's top colour + the next piece is its Crash Orb.
  *  - Archer    arrows stick in the tallest columns, vines bloom, the blocks burst into leaves; a star falls into the hand = Star Bomb.
  *  - Reaper    a violet tide rolls over the fullest rows; the souls of the blocks swim home.
@@ -11,10 +11,11 @@
  */
 import { SFX } from '../audio/sfx';
 import { sharedImage } from '../graphics/assetLoader';
-import { bladeCuts, CUT_MS, freeSoul, buildShield, crackRows, curseBreak, flingJunk, hammerWave, hasteLines, leafBurst, leafWind, resetFlow, snowDrift, soulTide, thudDust } from './boardFlow';
+import { bladeCuts, CUT_MS, freeSoul, curseBreak, flingJunk, hammerWave, hasteLines, leafBurst, leafWind, resetFlow, snowDrift, soulTide, strikeShield, thudDust } from './boardFlow';
 import { setTileScale } from '../graphics/blockArt';
 import { drawEnemyObstacleTile } from '../graphics/gridTileRenderer';
 import { crumbleSpikes, raiseSpike, resetSpikes } from './rockWave';
+import { burstCoat, coat, crackCoat, resetCoats, STONE_MS } from './stoneCoat';
 import { getUnitById, getUnitColorGroup } from '../data/units';
 import {
   applyGravity,
@@ -64,6 +65,7 @@ function addFx(dur: number, draw: Fx['draw']): void {
 export function resetUltBoard(): void {
   resetFlow();
   resetSpikes();
+  resetCoats();
   phys.ultHold = 0;
   fxs.length = 0;
   frozen.clear();
@@ -137,7 +139,7 @@ function drawIce(ctx: CanvasRenderingContext2D, r: number, c: number, p: number,
  * then the block gives way with a white impact frame, hit-stop, a heavy clack and chunks.
  * The gap shrinks for long lists so a full ULT never drags past ~1.2 s.
  */
-async function crunchCells(cells: [number, number][], shard: string, perCellDmg: number, after?: (r: number, c: number, i: number) => void, o: { gap?: number; from?: number; quiet?: boolean; rush?: boolean } = {}): Promise<void> {
+async function crunchCells(cells: [number, number][], shard: string, perCellDmg: number, after?: (r: number, c: number, i: number) => void, o: { gap?: number; from?: number; quiet?: boolean; rush?: boolean; noFlash?: boolean } = {}): Promise<void> {
   const live = cells.filter(([r, c]) => phys.grid[r]?.[c]);
   if (!live.length) return;
   const base = o.gap ?? Math.max(45, Math.min(90, Math.round(1100 / live.length)));
@@ -150,7 +152,7 @@ async function crunchCells(cells: [number, number][], shard: string, perCellDmg:
     await sleep(Math.round(gap * 0.45));
     if (phys.grid[r][c]?.id !== cell.id) continue;
     const { x, y } = cellXY(r, c);
-    addFx(70, (ctx, k) => {
+    if (!o.noFlash) addFx(70, (ctx, k) => {
       ctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - k)})`;
       ctx.fillRect(x, y, cs, cs);
     });
@@ -347,11 +349,11 @@ function splitCells(cells: [number, number][], dir: number, ms: number): void {
 }
 
 // ─────────────────────────── Vanguard: Ground Pound ───────────────────────────
-/** onJunk(n): everything knocked off has hit the enemy (n = junk + broken curses). onShield: the last plate is home. */
+/** onJunk(n): everything knocked off has hit the enemy (n = junk + broken curses). onShield: his shield stands. */
 export async function vanguardGroundPound(perCellDmg: number, rows: number, fromX: number | undefined, onJunk: (n: number) => void, onShield: () => void): Promise<void> {
   const cs = phys.cellSize;
   let junk = 0, thrown = 0, lastHit = 0;
-  const wave = hammerWave(fromX, row => {
+  const wave = hammerWave(row => {
     for (let c = 0; c < COLS; c++) {
       const cell = phys.grid[row][c];
       if (!cell) continue;
@@ -381,16 +383,31 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
   const rest = lastHit - performance.now();
   if (junk) window.setTimeout(() => { if (battle.active) onJunk(junk); }, Math.max(0, rest));
   await sleep(junk ? 380 : 120); // whatever stood on the junk settles first
-  const crack = crackRows(rows, i => {
-    SFX.crunch(i);
-    phys.canvasShake = Math.max(phys.canvasShake, 3 + i);
-  });
-  await sleep(crack.ms + 180); // one silent beat
-  // a wave of rock spikes stabs up from left to right; each one pierces its column and the bottom blocks burst on it
+  // stone creeps over the bottom rows from the floor up, spreading out from where the shield came down
+  const box = document.getElementById('gameCanvas')?.getBoundingClientRect();
+  const c0 = box && fromX ? Math.max(0, Math.min(COLS - 1, Math.floor(((fromX - box.left) / box.width * phys.cw - phys.gridX) / cs))) : 2;
+  const shell: { id: number; c: number }[] = [];
+  let spread = 0;
+  for (let k = 0; k < rows; k++) for (let c = 0; c < COLS; c++) {
+    const cell = phys.grid[ROWS - 1 - k][c];
+    if (!cell) continue;
+    const at = k * 130 + Math.abs(c - c0) * 55;
+    coat(cell.id, at, c * 2 + k);
+    shell.push({ id: cell.id, c });
+    spread = Math.max(spread, at);
+  }
+  if (shell.length) {
+    phys.ultHold = performance.now() + 2500;
+    for (let k = 0; k < rows; k++) window.setTimeout(() => { SFX.crunch(k); phys.canvasShake = Math.max(phys.canvasShake, 3); }, k * 130 + STONE_MS);
+    await sleep(spread + STONE_MS + 160); // solid rock, one silent beat
+    for (const s of shell) crackCoat(s.id, s.c * 40);
+    SFX.crunch(4);
+    phys.canvasShake = Math.max(phys.canvasShake, 6);
+    await sleep(COLS * 40 + 240); // gold glows in the cracks
+  }
+  // a wave of rock spikes stabs up from left to right; each one stands in front of its column and the shells burst on it
   const column = (c: number): [number, number][] => Array.from({ length: rows }, (_, k) => [ROWS - 1 - k, c] as [number, number]).filter(([r]) => phys.grid[r][c]);
-  let total = 0, done = 0;
-  for (let c = 0; c < COLS; c++) total += column(c).length;
-  const plate = total ? buildShield(total, onShield) : undefined;
+  let done = 0;
   for (let c = 0; c < COLS; c++) {
     raiseSpike(c, rows);
     SFX.iceShatter(c % 3);
@@ -401,10 +418,9 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
     }
     const cells = column(c);
     await sleep(cells.length ? 85 : 60);
-    await crunchCells(cells, '#d9a077', perCellDmg, plate, { gap: 52, from: done, quiet: true });
+    await crunchCells(cells, '#d9a077', perCellDmg, burstCoat, { gap: 52, from: done, quiet: true, noFlash: true });
     done += cells.length;
   }
-  crack.stop();
   phys.ultHold = performance.now() + 1500; // ridge, crumble and fall are seen in full
   await sleep(300); // the whole ridge stands for a beat
   SFX.iceShatter(2);
@@ -417,7 +433,8 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
     thudDust();
   }
   phys.ultHold = performance.now() + 250;
-  if (!plate) onShield();
+  strikeShield();
+  onShield();
 }
 
 // ─────────────────────────── Cleric: Sanctify ───────────────────────────

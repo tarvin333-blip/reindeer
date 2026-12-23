@@ -645,10 +645,16 @@ export function triggerAppShake(heavy = false): void {
 }
 
 /** Split a label into graphemes (emoji with variation selectors stay whole). */
+type Seg = { segment(t: string): Iterable<{ segment: string }> };
+let cutter: Seg | null | undefined;
 export function splitChars(text: string): string[] {
-  const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
-  if (Seg) return Array.from(new Seg(undefined, { granularity: 'grapheme' }).segment(text), x => x.segment);
-  return Array.from(text);
+  if (/^[\x20-\x7e]*$/.test(text)) return text.split('');
+  // Building a Segmenter costs a whole frame on a phone: one for the entire game (PATCH 236), never one per number.
+  if (cutter === undefined) {
+    const S = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => Seg }).Segmenter;
+    cutter = S ? new S(undefined, { granularity: 'grapheme' }) : null;
+  }
+  return cutter ? Array.from(cutter.segment(text), x => x.segment) : Array.from(text);
 }
 /** Stagger between characters of a battle number / label: 40 ms, the whole label in at most ~0.36 s. */
 export function charStagger(n: number): number { return n > 1 ? Math.min(130, 1000 / (n - 1)) : 0; } // PATCH 112/115: slower, user

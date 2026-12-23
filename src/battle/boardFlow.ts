@@ -32,7 +32,9 @@ let drops: Drop[] = [];
 /** Board geometry in flow pixels (measured when an effect starts). */
 const G = { ox: 0, oy: 0, cs: 23, w: 195, h: 420, stageTop: 0, ground: 0, heroX: 40, foeX: 150, foeTop: 40, midY: 60 };
 
+let measured = 0;
 function open(): boolean {
+  if (cv && performance.now() - measured < 400) return true; // measuring forces a layout: never once per spark
   const board = document.getElementById('gameCanvas'), app = document.getElementById('app'), stage = document.getElementById('stageVfxCanvas');
   if (!board || !app) return false;
   if (!cv) {
@@ -59,6 +61,7 @@ function open(): boolean {
   [G.heroX, G.midY] = mid('bPlayerCanvas', G.w * 0.2);
   G.foeX = mid('bBossCanvas', G.w * 0.78)[0];
   const foe = document.getElementById('bBossCanvas');
+  measured = performance.now();
   G.foeTop = foe ? (bodyRect(foe).top - a.top) / P : G.midY - 24;
   return !!g;
 }
@@ -299,29 +302,21 @@ export function hasteLines(ms = 700): void {
 // PATCH 209 (user: the effect must SHOW what the move does): the shock knocks the enemy's junk off the board INTO the
 // enemy, the bottom rows crack and are crushed, and the plates of gold they leave fly home and build his shield.
 const STONE = ['#fff0c0', '#d8a24a', '#8a5a34', '#4a2f2a'];
-/** The impact runs over the stage floor, down both sides of the board, meets at the bottom and slams upwards.
- *  rowHit(r) fires as the front passes a row. Returns ms until it has left the top. */
-export function hammerWave(fromX: number | undefined, rowHit: (r: number) => void, slam: () => void): number {
+/**
+ * Vanguard ULT, first beat: the ground under the board is struck in the same moment as the shield lands (PATCH 236, user:
+ * stage and board need no link, one theme is enough). A golden shock front runs up the table and knocks everything loose.
+ * `rowHit(r)` = the front passes row r. Returns ms until it is through.
+ */
+export function hammerWave(rowHit: (r: number) => void, slam: () => void): number {
   if (!open()) return 0;
-  const box = cv!.getBoundingClientRect(), sx = fromX ? (fromX - box.left) / box.width * G.w : G.foeX - 24;
-  const DOWN = 260, UP = 520, x0 = X(0) - 5, x1 = X(COLS) + 5, yb = Y(ROWS), mid = (x0 + x1) / 2, yt = G.ground;
-  const paths = [x0, x1].map(ex => [[sx, yt], [ex, yt], [ex, yb], [mid, yb]] as [number, number][]);
+  const UP = 520, yb = Y(ROWS), mid = X(COLS / 2);
   let row = ROWS, hit = false;
-  run(DOWN + UP + 260, (c, t) => {
-    const k = clamp(t / DOWN);
-    if (t < DOWN && colossus.ready()) for (const P of paths) for (const lag of [22, 11, 0]) { // a comet of light down each edge, with two fading echoes: ease-in
-      const len = P.slice(1).map((q, i) => Math.abs(q[0] - P[i][0]) + Math.abs(q[1] - P[i][1])), all = len.reduce((m, n) => m + n, 0);
-      let q = Math.max(0, all * k * k - lag), i = 0;
-      while (i < 2 && q > len[i]) q -= len[i++];
-      const f = Math.min(1, q / Math.max(1, len[i])), [ax, ay] = P[i], [bx, by] = P[i + 1];
-      art(c, colossus, colossus.spr('comet', Math.floor(t / 45) + lag), ax + (bx - ax) * f, ay + (by - ay) * f, { air: true, a: 1 - lag * 0.032, turn: by > ay ? 1 : 0, flip: by === ay && bx < ax });
-    }
-    if (t < DOWN) return;
+  run(UP + 260, (c, t) => {
     if (!hit) {
       hit = true; slam();
       for (let i = 0; i < 9; i++) spray(X(0) + (i + 0.5) / 9 * COLS * G.cs, yb - 1, 4, STONE, { vx: 40, vy: 150, big: 0.6, land: false, g: 420, life: 0.7 });
     }
-    const u = clamp((t - DOWN) / UP), e = 1 - (1 - u) ** 1.7, H = (ROWS + 1.6) * G.cs, y = yb - H * e, half = COLS * G.cs / 2;
+    const u = clamp(t / UP), e = 1 - (1 - u) ** 1.7, H = (ROWS + 1.6) * G.cs, y = yb - H * e, half = COLS * G.cs / 2;
     while (row > 0 && Y(row - 1) + G.cs / 2 > y) rowHit(--row);
     if (u >= 1) return;
     // the front: a burning crest as wide as the board, dust and stones dragged up behind it
@@ -336,7 +331,7 @@ export function hammerWave(fromX: number | undefined, rowHit: (r: number) => voi
     for (const [d, n] of [[-off, 3], [off, 5], [0, 0]]) art(c, colossus, colossus.spr('front', Math.floor(t / 50) + n), mid + d, y + fh / 2, { air: true, a: fade });
     c.globalAlpha = 1;
   });
-  return DOWN + UP;
+  return UP;
 }
 /** A piece of junk is knocked off the board and thrown into the enemy: a hitch, a high arc, quarter turns, crash. */
 export function flingJunk(tile: HTMLCanvasElement, r: number, col: number, i: number, crash: () => void): number {
@@ -378,29 +373,6 @@ export function curseBreak(r: number, col: number): void {
     }
   });
 }
-/** Cracks jump through the bottom rows in hard steps, left to right (the way the spikes will come). */
-export function crackRows(rows: number, jolt: (step: number) => void): { ms: number; stop: () => void } {
-  if (!open()) return { ms: 0, stop: () => undefined };
-  const STEPS = 4, GAP = 110;
-  let on = true, last = -1;
-  run(6000, (c, t) => {
-    if (!on) return;
-    const st = Math.min(STEPS, Math.floor(t / GAP) + 1), into = clamp((t - (st - 1) * GAP) / 45), p = (st - 1 + (t < STEPS * GAP ? easeOut(into) : 1)) / STEPS;
-    if (st !== last) { last = st; if (t < STEPS * GAP) jolt(st); }
-    if (!colossus.ready()) return;
-    for (let r = ROWS - rows; r < ROWS; r++) {
-      const s = colossus.spr('crack', r), w = s[2] * 1.5, y = Y(r) + G.cs / 2, tip = X(0) + COLS * G.cs * p;
-      c.save(); // only where there is something to crack, and only behind the running tip
-      c.beginPath();
-      for (let col = 0; col < COLS; col++) if (phys.grid[r]?.[col] && X(col) < tip) c.rect(X(col), y - G.cs / 2, Math.min(G.cs, tip - X(col)) + 0.5, G.cs);
-      c.clip();
-      for (let x = X(0) + w / 2; x - w / 2 < X(COLS); x += w) art(c, colossus, s, x, y, { air: true });
-      c.restore();
-      if (p < 1) art(c, colossus, colossus.spr('comet', st + r), tip - 10, y, { air: true, a: 1 - into * 0.6 });
-    }
-  });
-  return { ms: STEPS * GAP, stop: () => { on = false; } };
-}
 /** The stack lands on the floor again: dust rolls out along the bottom. */
 export function thudDust(): void {
   if (!open()) return;
@@ -411,58 +383,23 @@ export function thudDust(): void {
     for (let i = 0; i < 8; i++) { const dir = i % 2 ? 1 : -1, n = i >> 1; art(c, earth, earth.at('cloud', clamp(k * 1.25 - n * 0.07), 1), mid + dir * COLS * G.cs * (0.06 + n * 0.1 + e * 0.12), y + 1, { flip: dir > 0 }); }
   });
 }
-const PLATE = ['ohhgo', 'ohggd', 'ogggd', '.ogd.', '..o..'], PLATE_COL: Record<string, string> = { o: '#8a4a1a', h: '#fff6c8', g: '#ffc62e', d: '#d98a1c' };
-/** The shield of gold that builds itself in front of the hero, one plate per crushed block. */
-export function buildShield(total: number, ready: () => void): (r: number, col: number, i: number) => void {
-  if (!open()) return () => undefined;
-  const [sx, sy, W, H] = colossus.spr('small'), plate = document.createElement('canvas');
-  plate.width = W; plate.height = H;
-  const a = plate.getContext('2d')!;
-  if (colossus.ready()) a.drawImage(colossus.img, sx, sy, W, H, 0, 0, W, H);
-  // 12 plates, laid from the point upwards
-  const cells = Array.from({ length: 12 }, (_, i) => ({ x: [1, 0, 2][i % 3], y: 3 - Math.floor(i / 3) })), born = cells.map(() => -1);
-  const cut = (n: number, i: number, of: number): [number, number] => { const p0 = Math.round(n * i / of); return [p0, Math.round(n * (i + 1) / of) - p0]; };
-  const build = document.createElement('canvas');
-  build.width = W; build.height = H + 6;
-  const b = build.getContext('2d')!;
-  let got = 0, full = -1, told = false;
-  const HOLD = 620;
-  run(5200, (c, t) => {
-    const n = Math.min(12, Math.floor(got / total * 12 + 0.001));
-    if (full < 0 && (got >= total || t > 4200)) full = t;
-    if (full >= 0 && !told) { told = true; ready(); }
-    const gone = full < 0 ? 0 : clamp((t - full - HOLD) / 260);
-    if (gone >= 1) return;
+/** The last beat: ONE complete shield is struck in a single piece of light in front of the hero (user: half-built looks like art that failed to load). */
+export function strikeShield(): void {
+  if (!open()) return;
+  const [sx, sy, W, H] = colossus.spr('small'), whole = document.createElement('canvas');
+  whole.width = W; whole.height = H;
+  const b = whole.getContext('2d')!, HOLD = 700, hx = G.heroX + 15, hy = G.midY + 4;
+  run(HOLD + 260, (c, t) => {
+    if (!colossus.ready()) return;
     b.globalCompositeOperation = 'source-over';
-    b.clearRect(0, 0, W, H + 6);
-    cells.forEach((p, i) => {
-      if (full < 0 && i >= n) return;
-      if (born[i] < 0) born[i] = t;
-      const [x, w] = cut(W, p.x, 3), [y, h] = cut(H, p.y, 4), oy = 6 - Math.round(Math.max(0, 1 - (t - born[i]) / 90) * 5);
-      b.drawImage(plate, x, y, w, h, x, y + oy, w, h);
-      if (t - born[i] < 80) { b.globalCompositeOperation = 'source-atop'; b.fillStyle = 'rgba(255,226,130,.5)'; b.fillRect(x, y + oy, w, h); b.globalCompositeOperation = 'source-over'; }
-    });
-    if (full >= 0 && t - full < 380) { // one light crosses the finished shield
-      const s = Math.round((t - full) / 380 * (W + H)) - 4;
-      b.globalCompositeOperation = 'source-atop'; b.fillStyle = '#fffbe0';
-      for (let j = 0; j < H + 6; j++) b.fillRect(s - j, j, 4, 1);
-    }
-    if (gone && Math.floor(t / 35) % 2) c.globalAlpha = 0.25; // blinks into him
-    c.drawImage(build, Math.round(G.heroX + 15 - W * 0.75), Math.round(G.midY + 4 - H * 0.75 - 9), W * 1.5, (H + 6) * 1.5);
+    b.clearRect(0, 0, W, H);
+    b.drawImage(colossus.img, sx, sy, W, H, 0, 0, W, H);
+    b.globalCompositeOperation = 'source-atop';
+    if (t < 90) { b.fillStyle = '#fff3c0'; b.fillRect(0, 0, W, H); }
+    else if (t < 470) { b.fillStyle = '#fffbe0'; const s = Math.round((t - 90) / 380 * (W + H)) - 4; for (let j = 0; j < H; j++) b.fillRect(s - j, j, 4, 1); } // one light crosses it
+    if (t > HOLD && Math.floor(t / 35) % 2) c.globalAlpha = 0.25; // blinks into him
+    c.drawImage(whole, Math.round(hx - W * 0.75), Math.round(hy - H * 0.75), W * 1.5, H * 1.5);
   });
-  return (r, col, i) => {
-    const x0 = X(col) + G.cs / 2, y0 = Y(r) + G.cs / 2, MS = 600 + (i % 3) * 60, side = i % 2 ? 1 : -1;
-    let in_ = false;
-    run(MS + 40, (c, t) => {
-      const k = clamp(t / MS), e = k * k * (3 - 2 * k);
-      if (k >= 1) { if (!in_) { in_ = true; got++; } return; }
-      const at = (q: number): [number, number] => { const m = 1 - q; return [m * m * x0 + 2 * m * q * (x0 + side * 40) + q * q * (G.heroX + 13), m * m * y0 + 2 * m * q * (y0 - 80) + q * q * (G.midY + 4)]; };
-      for (let j = 7; j > 0; j--) { const [x, y] = at(Math.max(0, e - j * 0.018)); c.globalAlpha = 0.6 * (1 - j / 8); px(c, x - 1, y - 1, 3 - j * 0.3, 3 - j * 0.3, '#ffc62e'); }
-      c.globalAlpha = 1;
-      const [x, y] = at(e);
-      PLATE.forEach((row, b) => { for (let q = 0; q < row.length; q++) if (row[q] !== '.') { c.fillStyle = PLATE_COL[row[q]]; c.fillRect(Math.round(x * 2) / 2 - 3.75 + q * 1.5, Math.round(y * 2) / 2 - 3.75 + b * 1.5, 1.5, 1.5); } });
-    });
-  };
 }
 /** Knocked silly: three stars circle over the enemy's head (ULT LV.3). */
 export function staggerStars(ms = 1900): void {

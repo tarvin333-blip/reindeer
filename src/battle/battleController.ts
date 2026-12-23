@@ -79,7 +79,8 @@ import {
   tickPairAutoSwap,
   swapCurrentPair,
   type TutorialEvent,
-  getDropRow
+  getDropRow,
+  splitChars
 } from './physics';
 
 let tutorialStep = -1;
@@ -786,7 +787,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       sfxPack: true,
       minMs: 700,
       forceShow: true,
-      warm: async () => { warmUpStageVfx(); await warmCutInRig(rigged); }
+      warm: async () => { splitChars('⚔'); warmUpStageVfx(); await warmCutInRig(rigged); }
     },
     () => {
       launchBattleInternal(sObj);

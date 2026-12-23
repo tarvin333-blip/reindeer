@@ -203,6 +203,8 @@ function hdLayer(id: string): CanvasRenderingContext2D | null {
   if (cx) cx.imageSmoothingEnabled = false;
   return cx;
 }
+/** A sprite's pixel size in whole screen pixels. The nudge matters: 96px measured as 95.99 in a shaking screen must not flip 1.5 to 1 (that halved the giant shield for a few frames, PATCH 236). */
+const whole = (v: number): number => Math.max(1, Math.round(v + 0.05));
 let hdDirty = false;
 /** Both screen-resolution layers plus the two bodies measured on them (class effects, PATCH 183). */
 function fxStage(): FxStage | null {
@@ -213,7 +215,7 @@ function fxStage(): FxStage | null {
   if (!hb || !bb) return null;
   const px = (rectOf(hero).width / 32) * (front.canvas.width / rectOf(front.canvas).width);
   hdDirty = true;
-  return { front, back, hb, bb, half: Math.max(1, Math.round(px / 2)), ground: Math.round(Math.max(hb.bottom, bb.bottom)) };
+  return { front, back, hb, bb, half: whole(px / 2), ground: Math.round(Math.max(hb.bottom, bb.bottom)) };
 }
 function clearHdLayers(): void {
   if (!hdDirty) return;
@@ -253,7 +255,7 @@ function smite(p: number, xShift = 0, sh: PillarSheet = SMITE_SHEET, level = 1):
   if (!hero || !front) return false;
   const lr = rectOf(front.canvas), hr = rectOf(hero);
   const k = front.canvas.width / lr.width;
-  const hp = Math.max(1, Math.round((hr.width / 32) * k));
+  const hp = whole((hr.width / 32) * k);
   const half = Math.max(1, Math.round(hp / 2));
   const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
   if (!hb || !bb) return false;
@@ -357,7 +359,7 @@ function holyLight(p: number): boolean {
   if (!hero || !back || !front) return false;
   const lr = rectOf(front.canvas), hr = rectOf(hero);
   const k = front.canvas.width / lr.width;
-  const hp = Math.max(1, Math.round((hr.width / 32) * k));
+  const hp = whole((hr.width / 32) * k);
   const hb = bodyBox('bPlayerCanvas', front.canvas);
   if (!hb) return false;
   let f = 0;
@@ -410,7 +412,7 @@ function warmMilk(p: number): boolean {
   if (!hero || !back || !front) return false;
   const lr = rectOf(front.canvas), hr = rectOf(hero);
   const k = front.canvas.width / lr.width;
-  const hp = Math.max(1, Math.round((hr.width / 32) * k));
+  const hp = whole((hr.width / 32) * k);
   const half = Math.max(1, Math.round(hp / 2));
   const hb = bodyBox('bPlayerCanvas', front.canvas);
   if (!hb) return false;
@@ -486,7 +488,7 @@ function starBolt(p: number, big: boolean): boolean {
   const front = hdLayer('stageFrontFxCanvas');
   if (!hero || !front) return false;
   const lr = rectOf(front.canvas), hr = rectOf(hero);
-  const hp = Math.max(1, Math.round((hr.width / 32) * (front.canvas.width / lr.width)));
+  const hp = whole((hr.width / 32) * (front.canvas.width / lr.width));
   const u = big ? hp : Math.max(1, Math.round(hp / 2));
   const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
   if (!hb || !bb) return false;
