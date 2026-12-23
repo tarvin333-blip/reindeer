@@ -21,11 +21,14 @@ function layer(): HTMLCanvasElement | null {
 let holdUntil = 0;
 /** Keep the crystal and the silhouette hidden for `ms` (the ULT freezes on the stroke of its clock). */
 export function holdFreezeFx(ms: number): void { holdUntil = performance.now() + ms; }
+let bareUntil = 0;
+/** For `ms` a frozen enemy shows as a silhouette only: the move that froze it draws its own prison (Polar Night). */
+export function noCrystal(ms: number): void { bareUntil = performance.now() + ms; }
 /** Is the enemy visibly frozen right now? */
 export const freezeShown = (timer: number): boolean => timer > 0 && performance.now() >= holdUntil;
 
 export function resetFreezeFx(): void {
-  holdUntil = 0;
+  holdUntil = bareUntil = 0;
   st.frozen = false; st.t0 = 0; st.shatterT0 = 0;
   const cv = layer();
   cv?.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
@@ -35,8 +38,8 @@ export function resetFreezeFx(): void {
 export function tickFreezeFx(frozen: boolean): boolean {
   const now = performance.now();
   const changed = frozen !== st.frozen;
-  if (frozen && !st.frozen) { st.t0 = now; st.shatterT0 = 0; freezeParticles('form'); }
-  if (!frozen && st.frozen) { st.shatterT0 = now; SFX.iceShatter(3); freezeParticles('shatter'); }
+  if (frozen && !st.frozen) { st.t0 = now; st.shatterT0 = 0; if (now >= bareUntil) freezeParticles('form'); }
+  if (!frozen && st.frozen) { if (now >= bareUntil) { st.shatterT0 = now; SFX.iceShatter(3); freezeParticles('shatter'); } }
   st.frozen = frozen;
   draw(frozen, now);
   return changed;
@@ -47,6 +50,7 @@ function draw(frozen: boolean, now: number): void {
   const c = cv?.getContext('2d');
   if (!cv || !c) return;
   c.clearRect(0, 0, cv.width, cv.height);
+  if (now < bareUntil) return;
   if (!frozen && (!st.shatterT0 || now - st.shatterT0 > SHATTER_MS)) return;
   if (!img.complete || !img.naturalWidth) return;
 

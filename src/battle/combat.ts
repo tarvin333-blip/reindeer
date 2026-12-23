@@ -21,7 +21,8 @@ import { ARCHER_ULT_MS, RAIN } from '../graphics/archerUlt';
 import { HARVEST, REAPER_ULT_MS } from '../graphics/reaperUlt';
 import { COLOSSUS, VANGUARD_ULT_MS, setShieldLanding, shieldLanding } from '../graphics/vanguardUlt';
 import { CLOCK, FROST_STOP_MS, FROST_ULT_MS } from '../graphics/frostUlt';
-import { holdFreezeFx } from '../graphics/freezeFx';
+import { BLIZZARD_HITS, BLIZZARD_MS, POLAR, POLAR_MS, polarWrap } from '../graphics/iceStorms';
+import { holdFreezeFx, noCrystal } from '../graphics/freezeFx';
 import { RUSH, STRIKER_ULT_MS } from '../graphics/strikerUlt';
 import { ACT, drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroSprites';
 import { sleep } from '../graphics/pixelPrimitives';
@@ -1243,16 +1244,24 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       break;
     }
     case 'blizzard': { // 4 hail volleys, each its own hit, and the enemy is chilled
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1400);
+      // four walls of driven snow roll into the enemy; each hit lands as its wall breaks (PATCH 214)
+      let stormDmg = 0;
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, BLIZZARD_MS);
       for (let k = 0; k < 4; k++) {
+        window.setTimeout(() => { if (battle.active) SFX.gale(k); }, Math.max(0, BLIZZARD_HITS[k] * BLIZZARD_MS - 330));
         window.setTimeout(() => {
           if (!battle.active) return;
           const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 3 * lv);
+          stormDmg += dmg;
           SFX.iceShatter(k);
-          triggerAppShake(false);
-          spawnFloat(`-${dmg}`, true, 'dmg-heavy');
+          triggerAppShake(k === 3);
+          if (bWrap) {
+            bWrap.className = 'fighter-slot ' + (k === 3 ? 'recoil-heavy' : 'recoil-light');
+            window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, k === 3 ? 520 : 260);
+          }
+          if (k === 3) spawnFloat(`-${stormDmg}`, true, 'dmg-crit'); // one number for the whole storm, four would pile up
           notifyHudUpdate();
-        }, 180 + k * 260);
+        }, BLIZZARD_HITS[k] * BLIZZARD_MS);
       }
       battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 * lng);
       break;
@@ -1345,6 +1354,16 @@ export function fireSpecial(times: number): void {
   const spec = SPECIALS[id];
   const pal = PAL[spec.palette];
   const hero = anchorOf('hero');
+  // Polar Night takes its time: night, moon, aurora, and only then the light falls and freezes
+  const polar = id === 'frost', wait = polar ? Math.round(POLAR_MS * POLAR.hit) : 230;
+  if (polar) {
+    const fresh = battle.bossFreezeTimer <= 0;
+    polarWrap(fresh);
+    if (fresh) { holdFreezeFx(wait); noCrystal(POLAR_MS); }
+    heroCast();
+    spawnCombatVfx('boss', 'skill_polar', POLAR_MS);
+    SFX.polar();
+  }
   gather(hero.x, hero.y, { pal, radius: 32, ms: 240 });
   const counters = battle.skillCtr;
   const layer = document.getElementById('battleFxLayer');
@@ -1374,7 +1393,7 @@ export function fireSpecial(times: number): void {
         break;
       case 'frost':
         applyAutoSkillDamage(battle.playerMag * (battle.bossFreezeTimer > 0 ? 2.25 : 1.5));
-        setFreeze(1.5);
+        setFreeze(1.5 + (battle.bossFreezeTimer > 0 ? 0 : wait / 1000)); // the freeze is only seen once the light lands
         break;
       case 'cleric': {
         const amount = Math.round(max * 0.12);
@@ -1398,14 +1417,14 @@ export function fireSpecial(times: number): void {
     if (!battle.active || battle.skillCtr !== counters) return;
     const hit = anchorOf(spec.target);
     burst(hit.x, hit.y, { pal, count: 26, speed: 115, ground: hit.ground, life: 0.55 });
-    spawnCombatVfx(spec.target, spec.fx, 650);
+    if (!polar) spawnCombatVfx(spec.target, spec.fx, 650);
     if (id === 'vanguard') spawnCombatVfx('boss', 'smash', 440);
     if (id === 'cleric') SFX.heal();
     else if (id === 'vanguard') SFX.shield();
     else SFX.boom();
     if (damage > 0) spawnFloat('-' + damage, true, 'dmg-heavy');
     if (shield > 0) spawnFloat('Shield +' + shield, false, 'dmg-shield');
-  }, 230);
+  }, wait);
 }
 
 // ───────── Gear colour bonuses + gear sets (PATCH 109) ─────────

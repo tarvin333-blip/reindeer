@@ -1,6 +1,6 @@
 /**
  * ICE LANCE (PATCH 213, user reference: a mage draws back, the lance forms, cold air whirls round it at full
- * charge, it shoots out as one long needle and leaves a low ridge of slanted ice on the ground behind it).
+ * charge, it shoots out as one long needle). No ice on the floor: the user found the spikes under it ugly (PATCH 214).
  * Drawn in code on the screen-resolution layers, one square = half a hero pixel. No outlines.
  */
 import type { FxStage } from './classFx';
@@ -42,16 +42,6 @@ function whirl(s: FxStage, u: number, x: number, y: number, L: number, turn: num
     c.fillRect(Math.round(px), Math.round(py), Math.ceil(L * u / 40), Math.round(thick) * u);
   }
 }
-/** One blade of ground ice leaning the way the lance flew. */
-function blade(c: C, u: number, x: number, ground: number, h: number, w: number, lean: number): void {
-  for (let r = 0; r < h; r++) {
-    const n = Math.max(1, Math.round(w * (1 - r / h) ** 0.8)), px = Math.round(x + r * lean * u), py = ground - (r + 1) * u, lit = Math.max(1, Math.round(n * 0.4));
-    c.fillStyle = ICE.light; c.fillRect(px, py, lit * u, u);
-    if (n > lit) { c.fillStyle = r < 3 ? ICE.deep : ICE.body; c.fillRect(px + lit * u, py, (n - lit) * u, u); }
-    if (r > h - 3) { c.fillStyle = ICE.white; c.fillRect(px, py, u, u); }
-  }
-}
-
 export function drawIceLance(p: number, s: FxStage | null, lv = 1): boolean {
   if (!s) return false;
   if (p >= 1) return true;
@@ -59,16 +49,7 @@ export function drawIceLance(p: number, s: FxStage | null, lv = 1): boolean {
   const x0 = hb.cx + hb.w * 0.36, y0 = hb.top + hb.h * 0.62, x1 = bb.cx, y1 = bb.top + bb.h * 0.5;
   const LEN = 62 + lv * 3, H = 8 + lv * 0.6;
 
-  // ground: a ridge of slanted ice rises under the flight, a beat behind the point, and crumbles in the same order
-  const fly = clamp((p - K.go) / (K.hit - K.go)), n = 15, gx0 = hb.cx + hb.w * 0.75;
-  if (p > K.go) for (let i = 0; i < n; i++) {
-    const at = i / (n - 1), born = K.go + 0.015 + at * (K.hit - K.go + 0.05), gone = 0.72 + at * 0.16;
-    const grow = p < gone ? out(clamp((p - born) / 0.05)) : 1 - clamp((p - gone) / 0.09) ** 2;
-    if (grow <= 0) continue;
-    const tall = (5 + 15 * at ** 1.4) * (0.6 + rnd(i) * 0.7) * grow, x = gx0 + (bb.cx + bb.w * 0.25 - gx0) * at;
-    blade(i % 3 === 1 ? s.back : F, u, x, ground + Math.round(rnd(i + 9) * 3) * u, Math.round(tall), 4 + rnd(i + 4) * 4, 0.75 + rnd(i + 2) * 0.35);
-  }
-
+  const fly = clamp((p - K.go) / (K.hit - K.go));
   if (p < K.go) {
     // draws back while the shaft grows out of the staff hand, then thickens at full charge
     const form = out(clamp(p / K.form)), full = clamp((p - K.form) / (K.full - K.form)), pull = Math.sin(clamp(p / K.go) * 1.57) * 7;

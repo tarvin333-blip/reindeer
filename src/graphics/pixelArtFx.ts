@@ -22,6 +22,7 @@ export const PAL: Record<string, Palette> = {
   gold:  { hot: '#ffffff', light: '#fff2b8', body: '#f2c04a', dark: '#c27a2a' },
   fire:  { hot: '#ffffff', light: '#ffe08a', body: '#ff9a3c', dark: '#d8463a' },
   blood: { hot: '#ffe8e8', light: '#ff9a9a', body: '#e8404c', dark: '#8a1a2a' },
+  aurora: { hot: '#ffffff', light: '#c9ffe9', body: '#3fe3ae', dark: '#7a55e8' },
   ice:   { hot: '#ffffff', light: '#c8f0ff', body: '#5ab8ec', dark: '#2a6ab0' },
   holy:  { hot: '#ffffff', light: '#fffbe0', body: '#ffe27a', dark: '#e0a83a' },
   violet:{ hot: '#ffffff', light: '#e8d0ff', body: '#a070e8', dark: '#5a3aa8' },

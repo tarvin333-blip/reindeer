@@ -1,3 +1,4 @@
+import { BLIZZARD_HITS } from './iceStorms';
 import { CLOCK } from './frostUlt';
 // Which physics particles go with which combat effect. Attacks: motes GATHER on the caster
 // (charge), then the hit BURSTS shards on the target that fall, bounce and cool down.
@@ -141,10 +142,14 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.2, () => { const a = T(); burst(a.x, a.ground - 4, { count: 22, speed: 140, pal: PAL.ice, angle: -Math.PI / 2, spread: 1.6, ground: a.ground, life: 1.0, bounce: 0.5 }); });
       at(dur * 0.62, () => { const a = T(); burst(a.x, a.y + a.h * 0.2, { count: 26, speed: 110, pal: PAL.ice, ground: a.ground, life: 1.0, big: 0.5 }); });
       break;
-    case 'skill_blizzard': // hail lands on the feet line: each drop splashes up and skitters along the floor
-      for (let k = 0; k < 4; k++) at(dur * (0.2 + k * 0.19), () => { const a = T();
-        burst(a.x + (k - 1.5) * 8, a.ground - 2, { count: 14, speed: 120, pal: PAL.ice, angle: -Math.PI / 2, spread: 1.8, gravity: 340, ground: a.ground, life: 0.7, bounce: 0.5 });
-        burst(a.x, a.y, { count: 8, speed: 90, pal: PAL.ice, angle: 0.6, spread: 2.2, ground: a.ground, life: 0.6 }); });
+    case 'skill_blizzard': // every wall that breaks throws snow on past the enemy
+      BLIZZARD_HITS.forEach((h, k) => at(dur * h, () => { const a = T();
+        burst(a.x, a.y, { count: 12 + k * 5, speed: 170 + k * 25, pal: PAL.ice, angle: -0.35, spread: 1.2, gravity: 260, ground: a.ground, life: 0.7, bounce: 0.3 }); }));
+      break;
+    case 'skill_polar': // motes of light rise out of the turning veil
+      at(dur * 0.42, () => { const a = T(); float(a.x, a.ground, a.w * 1.3, { count: 16, pal: PAL.aurora, life: 1.4 }); });
+      at(dur * 0.62, () => { const a = T(); float(a.x, a.ground, a.w * 1.3, { count: 14, pal: PAL.aurora, life: 1.4 }); });
+      at(dur * 0.88, () => { const a = T(); burst(a.x, a.y, { count: 26, speed: 120, pal: PAL.aurora, angle: -Math.PI / 2, spread: 2.2, gravity: 40, ground: a.ground, life: 1 }); });
       break;
     case 'staff_crystal': { // motes swirl into the staff tip, then a small sparkle burst on release
       const h = anchorOf('hero');

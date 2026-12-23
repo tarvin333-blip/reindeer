@@ -645,6 +645,18 @@ export const SFX = {
     });
     tone(900 + k * 90, 0.035, 'square', 0.035, 500);
   },
+  /** One gust of the Blizzard: air swells, then the snow slaps down. */
+  gale: (step = 0) => {
+    noiseBurst(0.5, 0.05 + step * 0.012, 520 + step * 90, 'bandpass');
+    noiseBurst(0.42, 0.06 + step * 0.014, 900 + step * 160, 'bandpass', 0.12);
+    noiseBurst(0.2, 0.09 + step * 0.02, 380, 'lowpass', 0.32);
+  },
+  /** Polar Night: slow glassy notes climb while the aurora opens, a low bell when the light falls. */
+  polar: () => {
+    [392, 587, 740, 880, 1175].forEach((f, i) => tone(f, 0.75, 'sine', 0.045, f * 1.004, i * 0.16));
+    tone(196, 1.1, 'sine', 0.09, 190, 1.2);
+    tone(1568, 0.8, 'sine', 0.05, 1560, 1.2);
+  },
   iceShatter: (step = 0) => {
     // Crisp crystalline ice crack + shimmering frost shard tinkle!
     const base = 1850 + Math.min(step, 8) * 240;
