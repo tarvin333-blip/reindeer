@@ -7,7 +7,7 @@
 import { COLS, phys, registerBoardOverlay, registerBoardUnderlay, ROWS } from './physics';
 
 type C = CanvasRenderingContext2D;
-const ROCK = { hi: '#f2c99a', light: '#d9a077', body: '#b37858', shade: '#82503c', dark: '#4e302b' };
+const ROCK = { hi: '#d2c2b6', light: '#9d8c84', body: '#72635f', shade: '#50454b', dark: '#352d38' };
 const U = 2, RISE = 130, FALL = 460;
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 const hash = (n: number): number => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
@@ -34,15 +34,29 @@ function spikeArt(h: number, w: number, seed: number): Art {
     if (f && into >= 2 && into < 7) dot(xr - dark - shade - 6 - into * 0.7, y, 2, ROCK.shade);
     if (y < 3) dot(xl, y, xr - xl, y < 2 ? ROCK.hi : ROCK.light);
   }
+  // a vein of gold ore climbs the lit face, thick and thin, with short side branches (PATCH 216, user)
+  const g = (x: number, y: number, n: number, col: string): void => { c.globalCompositeOperation = 'source-atop'; dot(x, y, n, col); };
+  for (const [from, side, s2] of [[0.1, -0.42, 0], [0.45, -0.16, 7]]) {
+    let wob = 0;
+    for (let y = Math.round(h * from); y < h; y++) {
+      const k = y / h;
+      if (y % 3 === 0) wob += Math.round((hash(seed + y + s2) - 0.5) * 3.2);
+      wob = Math.max(-4, Math.min(4, wob));
+      const x = base + lean * (1 - k) + w * side * k + wob, n = hash(seed + Math.floor(y / 4) + s2) > 0.5 ? 2 : 1;
+      g(x, y, n, '#f5a81c'); if (n > 1) g(x, y, 1, '#ffe27a');
+      if (y % 9 === 4) for (let q = 1; q < 5; q++) g(x + q * (hash(seed + y) > 0.5 ? 1 : -1), y - q, 1, '#f5a81c');
+    }
+  }
+  c.globalCompositeOperation = 'source-over';
   return { cv, h, lean, base };
 }
 /** Loose stones, drawn as little lit boulders (never bare squares). */
 const STONES = [
   ['.hhh..', 'hhhll.', 'hllbb.', 'lbbbs.'],
   ['..hh.', '.hhll', 'hllbb', 'lbbss'],
-  ['.hh.', 'hllb', 'lbss']
+  ['.gG.', 'gGGo', 'Gooo']
 ];
-const SCOL: Record<string, string> = { h: ROCK.hi, l: ROCK.light, b: ROCK.body, s: ROCK.shade };
+const SCOL: Record<string, string> = { h: ROCK.hi, l: ROCK.light, b: ROCK.body, s: ROCK.shade, g: '#fff6c8', G: '#ffd84e', o: '#f5a81c' }; // every third stone is a nugget
 function stone(c: C, i: number, x: number, y: number): void {
   STONES[i % 3].forEach((row, j) => { for (let q = 0; q < row.length; q++) if (row[q] !== '.') { c.fillStyle = SCOL[row[q]]; c.fillRect(Math.round(x / U) * U + (q - 3) * U, Math.round(y / U) * U + (j - row_h(i)) * U, U, U); } });
 }

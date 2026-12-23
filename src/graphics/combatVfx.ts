@@ -17,6 +17,7 @@ export type CombatVfxType =
   | 'staff_crystal'
   | 'pierce'
   | 'smash'
+  | 'bash_hit'
   | 'magic'
   | 'heal'
   | 'shield'
@@ -74,6 +75,7 @@ import { drawFrostUlt } from './frostUlt';
 import { drawArcherUlt } from './archerUlt';
 import { drawReaperUlt } from './reaperUlt';
 import { drawVanguardUlt } from './vanguardUlt';
+import { drawBash, drawGeode, drawJaws, drawPhalanx, drawRam, warmGoldEarth } from './goldEarth';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
 // Hand-made 4-frame ice spike (user art, 32x32 frames): sprout, rise, full burst, shatter.
@@ -190,56 +192,6 @@ function wardRing(cx: CanvasRenderingContext2D, body: BodyBox | null, p: number)
   return true;
 }
 import { bodyBox, rectOf, type BodyBox } from './bodyAnchor';
-// Shield Slam (user art, 6 x 32px): wind ring forms AROUND THE SHIELD, sonic-boom ring, widest ring
-// parting the air, star burst on impact, fading shards, last sparkles. Drawn at the hero's own pixel size.
-// The first two rings ride on the shield through the lunge (live rect: the wrapper is CSS-translated),
-// the widest ring leaves the shield and rushes to the enemy, the burst lands on its body at SHIELD_SLAM_HIT.
-const slamImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/shield_slam.png`);
-export const SHIELD_SLAM_HIT = 0.3;
-const SHIELD_PX: [number, number] = [27, 23.5]; // shield centre in the Vanguard bash frame (32px sprite)
-const SLAM_C: [number, number] = [14.5, 15];
-let slamBreak: [number, number] | null = null;   // where the hero tore through the ring      // ring centre inside a slam frame
-function shieldSlam(cx: CanvasRenderingContext2D, p: number): boolean {
-  if (!slamImg.complete || !slamImg.naturalWidth) return false;
-  const cv = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  if (!cv) return false;
-  const lr = rectOf(cx.canvas);
-  const r = cv.getBoundingClientRect(); // live: follows the lunge transform (only while this effect runs)
-  const sxk = cx.canvas.width / lr.width, syk = cx.canvas.height / lr.height;
-  const heroPx = (r.width / 32) * sxk;            // one hero pixel in layer units
-  const scale = Math.max(1, Math.round(heroPx));
-  const shX = (r.left - lr.left + (SHIELD_PX[0] / 32) * r.width) * sxk;
-  const shY = (r.top - lr.top + (SHIELD_PX[1] / 32) * r.height) * syk;
-  const bb = bodyBox('bBossCanvas', cx.canvas);
-  const ex = bb ? bb.cx : BOSS_X, ey = bb ? bb.cy : CENTER_Y;
-  const nx = bb ? bb.cx - bb.w * 0.4 : BOSS_X - 20;
-  const draw = (f: number, x: number, y: number, a = 1): void => {
-    cx.save();
-    cx.globalAlpha *= Math.max(0, Math.min(1, a));
-    cx.drawImage(slamImg, f * 32, 0, 32, 32, Math.round(x - SLAM_C[0] * scale), Math.round(y - SLAM_C[1] * scale), 32 * scale, 32 * scale);
-    cx.restore();
-  };
-  if (p < 0.07) { draw(0, shX, shY); slamBreak = null; }  // wind gathers around the shield
-  else if (p < 0.13) { draw(1, shX, shY); slamBreak = [shX, shY]; } // sonic boom about to tear
-  if (p >= 0.13 && p < 0.5) {                      // the hero has broken through: the widest ring stays
-    const [bx, by] = slamBreak || [shX, shY];      // where the barrier tore and fades behind the charge
-    const k = (p - 0.13) / 0.37;
-    if (!(k > 0.6 && Math.floor(k * 30) % 2 === 0)) draw(2, bx + 4 * scale, by, 1 - Math.max(0, k - 0.4) / 0.6);
-  }
-  if (p >= SHIELD_SLAM_HIT) {                      // the shield hits: burst at the contact point
-    const t = (p - SHIELD_SLAM_HIT) / (1 - SHIELD_SLAM_HIT);
-    const f = t < 0.32 ? 3 : t < 0.66 ? 4 : 5;
-    if (f === 5 && Math.floor(t * 24) % 2 === 0) return true;
-    draw(f, (ex + nx) / 2, ey, f === 5 ? 1 - (t - 0.66) / 0.34 : 1);
-  }
-  return true;
-}
-
-// Bulwark (user art, 6 x 32px; row 0 = BACK part, row 1 = FRONT part): water ring on the floor, a pillar
-// rising with spiral ribbons, the full pillar, then sparkles drifting away. Drawn on the hero's own pixel
-// grid (frame row 30 = the hero's feet row) on two screen-resolution layers: the pillar and the ribbons go
-// BEHIND the hero (face stays visible), the near edge of the floor ring and the sparkles in FRONT.
-const bulwarkImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/bulwark.png`);
 function hdLayer(id: string): CanvasRenderingContext2D | null {
   const cv = document.getElementById(id) as HTMLCanvasElement | null;
   if (!cv) return null;
@@ -270,88 +222,6 @@ function clearHdLayers(): void {
     const cv = document.getElementById(id) as HTMLCanvasElement | null;
     cv?.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
   }
-}
-function bulwark(p: number): boolean {
-  if (!bulwarkImg.complete || !bulwarkImg.naturalWidth) return false;
-  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  const back = hdLayer('stageBackFxCanvas'), front = hdLayer('stageFrontFxCanvas');
-  if (!hero || !back || !front) return false;
-  const lr = rectOf(back.canvas), hr = rectOf(hero);
-  const k = back.canvas.width / lr.width;
-  const px = (hr.width / 32) * k;                       // one hero pixel on this layer
-  const left = (hr.left - lr.left) * k, top = (hr.top - lr.top) * k;
-  const body = bodyBox('bPlayerCanvas', back.canvas);
-  const off = body ? Math.round((body.cx - left) / px - 15.5) : 0; // centre on the body, snapped to the hero grid
-  const f = p < 0.1 ? 0 : p < 0.2 ? 1 : p < 0.55 ? 2 : p < 0.7 ? 3 : p < 0.85 ? 4 : 5;
-  if (f === 5 && Math.floor(p * 40) % 2 === 0) return true;
-  const x = Math.round(left + off * px), y = Math.round(top), s = Math.round(32 * px);
-  // user rule (PATCH 84): Bulwark may cover the hero, so the whole effect goes on the FRONT layer
-  front.drawImage(bulwarkImg, f * 32, 0, 32, 32, x, y, s, s);
-  // PATCH 85 (user): the full pillar keeps going up to the top of the screen. Its top row (x 12-19 of
-  // frame 2) is stretched upward: it shoots up with ease-out as the frame lands, then fades at the end.
-  if (f === 2 && y > 0) {
-    const k = Math.min(1, (p - 0.2) / 0.07);
-    const reach = y * (1 - (1 - k) * (1 - k) * (1 - k));
-    const fade = p > 0.47 ? Math.max(0, 1 - (p - 0.47) / 0.08) : 1;
-    const ph = Math.max(1, Math.round(px));
-    const top = Math.round(y - reach);
-    front.save();
-    front.globalAlpha = fade;
-    for (let yy = y - ph; yy > top - ph; yy -= ph) // whole hero pixels, alternating the two top rows for shimmer
-      front.drawImage(bulwarkImg, 64 + 12, ((y - yy) / ph + Math.floor(p * 30)) % 2, 8, 1, x + Math.round(12 * px), Math.max(top, yy), Math.round(8 * px), ph);
-    front.restore();
-  }
-  front.drawImage(bulwarkImg, f * 32, 32, 32, 32, x, y, s, s);
-  hdDirty = true;
-  return true;
-}
-
-// Earthsplitter (user art, 10 x 64px, drawn on a 64 grid so its pixels are HALF a hero pixel): a crack I draw
-// runs along the floor from the hero's feet to the enemy's (0 -> 0.14), then the user's rock pillars erupt
-// under the enemy (sheet bottom row = the enemy's feet line), hold, crack, crumble and settle into rubble.
-const earthImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/earthsplit.png`);
-export const EARTHSPLIT_HIT = 0.26;                       // the big rise (frame 3 -> 4)
-const EARTH_T = [0.12, 0.16, 0.2, 0.24, 0.26, 0.44, 0.56, 0.66, 0.76, 0.88, 1];
-function earthSplit(p: number): boolean {
-  if (!earthImg.complete || !earthImg.naturalWidth) return false;
-  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  const front = hdLayer('stageFrontFxCanvas');
-  if (!hero || !front) return false;
-  const lr = rectOf(front.canvas), hr = rectOf(hero);
-  const k = front.canvas.width / lr.width;
-  const hp = Math.max(1, Math.round((hr.width / 32) * k));   // one hero pixel on this layer
-  const half = Math.max(1, Math.round(hp / 2));
-  const hb = bodyBox('bPlayerCanvas', front.canvas), bb = bodyBox('bBossCanvas', front.canvas);
-  if (!hb || !bb) return false;
-  const gy = Math.round(Math.max(hb.bottom, bb.bottom));     // shared feet line
-  hdDirty = true;
-  // 1) the crack: a jagged 1-hero-pixel line with a light lip, racing (ease-in) toward the enemy, then closing
-  if (p < 0.34) {
-    const x0 = hb.cx + hb.w * 0.3, x1 = bb.cx;
-    const t = Math.min(1, p / 0.14), e = t * t;
-    const xe = x0 + (x1 - x0) * e;
-    const fade = p > 0.26 ? 1 - (p - 0.26) / 0.08 : 1;
-    front.save();
-    front.globalAlpha = fade;
-    let i = 0;
-    for (let x = x0; x < xe; x += hp, i++) {
-      const j = ((i * 7919) % 5) - 2;                        // hashed zig-zag, same every frame
-      const yy = gy - hp + (j > 1 ? -hp : j < -1 ? hp : 0) * 0.5;
-      front.fillStyle = '#3a2f2b';
-      front.fillRect(Math.round(x), Math.round(yy), hp, hp);
-      front.fillStyle = '#c9b08a';
-      front.fillRect(Math.round(x), Math.round(yy) - half, hp, half);
-    }
-    front.restore();
-  }
-  // 2) the rock pillars under the enemy
-  let f = -1;
-  for (let i = 0; i < 10; i++) if (p >= EARTH_T[i] && p < EARTH_T[i + 1]) f = i;
-  if (f < 0) return true;
-  if (f === 9 && Math.floor(p * 50) % 2 === 0) return true;
-  const s = 64 * half;
-  front.drawImage(earthImg, f * 64, 0, 64, 64, Math.round(bb.cx - 32 * half), gy - s + half, s, s);
-  return true;
 }
 
 // Smite (user art, 8 x 64x72, drawn on a 64 grid = HALF a hero pixel per sheet pixel): a halo ring forms on the
@@ -559,46 +429,6 @@ function warmMilk(p: number): boolean {
   front.drawImage(milkImg, sx, WM_FEET, WM_W, WM_H - WM_FEET, x, y + WM_FEET * half, WM_W * half, (WM_H - WM_FEET) * half);
   return true;
 }
-// Vanguard Battle Rest (user art, 8 x 64x68, half a hero pixel per sheet pixel): holly sprouts at the feet, a holly
-// wreath forms on the floor and rises to the waist, glows (BR_HIT = the heal), a green heart pops up, the wreath
-// breaks into flying leaves, sparkles. Row BR_FEET sits on the feet line. The ring's far half (rows above its middle,
-// BR_SPLIT per frame) is drawn BEHIND the hero, the near half in front, so it wraps the body without covering the
-// face; the heart (rows < 27 of frames 4-5) is moved in front of the hero's face toward the enemy so it stays visible.
-const restImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/battle_rest.png`);
-export const BR_MS = 1300;
-export const BR_HIT = 0.26;
-const BR_T = [0, 0.08, 0.16, 0.26, 0.4, 0.56, 0.72, 0.86, 1];
-const BR_H = 68, BR_FEET = 58, BR_SPLIT = [0, 52, 42, 36, 38, 0, 0, 0];
-function battleRest(p: number): boolean {
-  if (!restImg.complete || !restImg.naturalWidth) return false;
-  if (p < 0 || p >= 1) return true;
-  const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  const back = hdLayer('stageBackFxCanvas'), front = hdLayer('stageFrontFxCanvas');
-  if (!hero || !back || !front) return false;
-  const lr = rectOf(front.canvas), hr = rectOf(hero);
-  const k = front.canvas.width / lr.width;
-  const hp = Math.max(1, Math.round((hr.width / 32) * k));
-  const half = Math.max(1, Math.round(hp / 2));
-  const hb = bodyBox('bPlayerCanvas', front.canvas);
-  if (!hb) return false;
-  let f = 0;
-  for (let i = 0; i < 8; i++) if (p >= BR_T[i]) f = i;
-  if (f === 7 && Math.floor(p * 40) % 2 === 0) return true;
-  const x = Math.round(hb.cx - 32 * half);
-  const y = Math.round(hb.bottom) - BR_FEET * half;
-  hdDirty = true;
-  const sx = f * 64;
-  let top = 0;
-  if (f === 4 || f === 5) {                       // heart beside the face, in front
-    const hx = Math.round(hb.w * 0.55 / half) * half;
-    front.drawImage(restImg, sx, 0, 64, 27, x + hx, y, 64 * half, 27 * half);
-    top = 27;
-  }
-  const sp = Math.max(top, BR_SPLIT[f]);
-  if (sp > top) back.drawImage(restImg, sx, top, 64, sp - top, x, y + top * half, 64 * half, (sp - top) * half);
-  front.drawImage(restImg, sx, sp, 64, BR_H - sp, x, y + sp * half, 64 * half, (BR_H - sp) * half);
-  return true;
-}
 const beamRows = new Map<string, Uint8Array>();
 function beamRow(sh: PillarSheet, f: number): Uint8Array {
   const key = sh.img.src + f;
@@ -703,6 +533,7 @@ export function warmUpStageVfx(): void {
     const im = sharedImage(p);
     if (im.complete && im.naturalWidth) cx.drawImage(im, 0, 0, 1, 1);
   }
+  if (save.classId === 'vanguard') warmGoldEarth();
   const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
   if (hero && hero.width) cx.drawImage(hero, 0, 0, 1, 1);
   cx.restore();
@@ -732,6 +563,7 @@ export function spawnCombatVfx(
   if (target === 'boss') { // the Reaper and the Archer strike with their own art
     if (type === 'slash' && save.classId === 'scythe') type = 'reap_hit';
     if (type === 'pierce' && save.classId === 'archer') type = 'arrow_hit';
+    if (type === 'smash' && save.classId === 'vanguard') type = 'bash_hit';
   }
   particlesFor(target, type, Math.max(240, durationMs));
   if (spawnSpriteFx(target, type)) return;
@@ -831,6 +663,9 @@ function tickVfx(now: number): void {
         streak(cx, { x0: tx - 58, y0: ty + 2, x1: tx + 4, y1: ty - 1, width: 7, pal: PAL.gold }, clampedP);
         rayBurst(cx, { x: tx + 2, y: ty - 1, rays: 8, len: 18, width: 3, pal: PAL.gold, delay: 0.22, seed: 5 }, clampedP);
         break;
+      case 'bash_hit': // the Vanguard's shield (goldEarth.ts)
+        drawBash(clampedP, fxStage());
+        break;
       case 'smash': // heavy hit: tapered impact star + dust on the floor
         rayBurst(cx, { x: tx, y: ty, rays: 10, len: 26, width: 5, pal: PAL.fire, seed: 3 }, clampedP);
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 36);
@@ -862,10 +697,10 @@ function tickVfx(now: number): void {
         healCrosses(cx, tx, ty, Math.max(0, clampedP - 0.25) / 0.75, '#f2cf72', 5);
         break;
       case 'skill_shieldslam':
-        if (!shieldSlam(cx, clampedP)) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
+        if (!drawRam(clampedP, fxStage())) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
         break;
       case 'skill_battlerest':
-        if (battleRest(clampedP)) break;
+        if (drawGeode(clampedP, fxStage())) break;
         pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
         break;
       case 'skill_holylight':
@@ -885,7 +720,7 @@ function tickVfx(now: number): void {
         break;
       }
       case 'skill_earthsplit':
-        if (earthSplit(clampedP)) break;
+        if (drawJaws(clampedP, fxStage())) break;
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);
         break;
       case 'skill_quake':
@@ -914,7 +749,7 @@ function tickVfx(now: number): void {
         break;
       }
       case 'skill_bulwark':
-        if (!bulwark(clampedP) && !wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
+        if (!drawPhalanx(clampedP, fxStage()) && !wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
         break;
       case 'skill_ward':
         if (!wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.holy, 25, 7);

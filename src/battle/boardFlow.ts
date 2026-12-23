@@ -398,6 +398,8 @@ export function crackRows(rows: number, jolt: (step: number) => void): { ms: num
         const x = s.x + (s.X - s.x) * i / n, y = s.y + (s.Y - s.y) * i / n;
         const wide = s.w > 1 && hash(Math.floor(x / 3)) > 0.6 ? 1 : 0; // ragged, never a wire
         px(c, x, y + s.w + wide, s.w, 1, '#f3c27a'); px(c, x, y - wide, s.w, s.w + wide * 2, '#2a1520');
+        // gold ore wells up inside the crack behind the running tip (PATCH 216, user)
+        if (s.w > 1 && p - s.at > 0.12 && hash(Math.floor(x / 5) + s.at) > 0.25) px(c, x, y, s.w, 1, Math.sin(x * 0.25 - t / 70) > 0.75 ? '#fff6c8' : '#f5a81c');
       }
     }
   });

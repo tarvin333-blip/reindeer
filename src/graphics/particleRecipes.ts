@@ -51,59 +51,6 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       });
       break;
     }
-    case 'skill_earthsplit': { // follows the user's frames: dust along the running crack, rocks thrown up on the
-      // eruption, chunks dropping off when the pillars crack and crumble, dust settling at the end
-      const h0 = anchorOf('hero');
-      for (let i = 0; i < 4; i++) at(dur * (0.03 + i * 0.03), () => {
-        const b = anchorOf('boss'), x0 = h0.x + h0.w * 0.3, k = ((i + 1) / 4) ** 2;
-        burst(x0 + (b.x - x0) * k, b.ground - 1, { count: 5, speed: 60, pal: PAL.earth, angle: -Math.PI / 2, spread: 1.6, gravity: 300, ground: b.ground, life: 0.4 });
-      });
-      at(dur * 0.2, () => { const a = T(); burst(a.x, a.ground - 2, { count: 16, speed: 150, pal: PAL.earth, angle: -Math.PI / 2, spread: 1.4, gravity: 420, ground: a.ground, life: 0.8, bounce: 0.4, big: 0.6 }); });
-      at(dur * 0.26, () => { const a = T();
-        burst(a.x, a.ground - 4, { count: 30, speed: 220, pal: PAL.earth, angle: -Math.PI / 2, spread: 1.8, gravity: 480, ground: a.ground, life: 1.0, bounce: 0.45, big: 0.6 });
-        burst(a.x - a.w * 0.5, a.ground - 1, { count: 10, speed: 110, pal: PAL.earth, angle: Math.PI, spread: 0.5, gravity: 200, ground: a.ground, life: 0.6 });
-        burst(a.x + a.w * 0.5, a.ground - 1, { count: 10, speed: 110, pal: PAL.earth, angle: 0, spread: 0.5, gravity: 200, ground: a.ground, life: 0.6 });
-      });
-      at(dur * 0.58, () => { const a = T(); burst(a.x, a.ground - a.h * 1.1, { count: 14, speed: 70, pal: PAL.earth, spread: Math.PI * 2, gravity: 420, ground: a.ground, life: 1.0, bounce: 0.35, big: 0.6 }); });
-      at(dur * 0.68, () => { const a = T(); burst(a.x, a.ground - a.h * 0.6, { count: 18, speed: 90, pal: PAL.earth, spread: Math.PI * 2, gravity: 420, ground: a.ground, life: 0.9, bounce: 0.35, big: 0.5 }); });
-      at(dur * 0.8, () => { const a = T(); burst(a.x, a.ground - 2, { count: 14, speed: 50, pal: PAL.earth, angle: -Math.PI / 2, spread: 3.0, gravity: 40, drag: 3, ground: a.ground, life: 0.9 }); });
-      break;
-    }
-    case 'skill_shieldslam': { // follows the user's frames: charge on the shield, air tears, dash trail, impact
-      const h0 = anchorOf('hero');
-      const shx = h0.x + h0.w * 0.4, shy = h0.y + h0.h * 0.2;            // the shield
-      gather(shx, shy, { count: 16, radius: 24, ms: dur * 0.13, pal: PAL.ice, shape: 'spark' });
-      at(dur * 0.13, () => {                                              // the barrier tears: air shards blow back
-        burst(shx, shy, { count: 30, speed: 160, big: 0.5, pal: PAL.ice, shape: 'spark', angle: Math.PI, spread: 1.7, gravity: 90, drag: 3, life: 0.55, ground: h0.ground });
-        burst(shx, shy - 6, { count: 8, speed: 120, pal: PAL.ice, shape: 'spark', angle: -Math.PI / 2 - 0.4, spread: 0.7, gravity: 160, life: 0.5, ground: h0.ground });
-        burst(shx, shy + 6, { count: 8, speed: 110, pal: PAL.ice, shape: 'spark', angle: Math.PI / 2 + 0.4, spread: 0.7, gravity: 200, life: 0.5, ground: h0.ground, bounce: 0.5 });
-      });
-      for (let i = 1; i <= 5; i++) at(dur * (0.13 + i * 0.03), () => {    // speed trail behind the charging shield
-        const b = anchorOf('boss'), k = (i / 6) ** 2;
-        const x = shx + (b.x - b.w * 0.4 - shx) * k;
-        burst(x, shy + 2, { count: 7, speed: 80, big: 0.5, pal: PAL.ice, shape: 'spark', angle: Math.PI, spread: 0.5, gravity: 0, drag: 4, life: 0.3, jitter: 5 });
-      });
-      at(dur * 0.3, () => {                                               // impact: shards, sparks, floor dust
-        const a = T();
-        burst(a.x - a.w * 0.2, a.y, { count: 40, speed: 200, pal: PAL.ice, spread: Math.PI * 2, gravity: 220, ground: a.ground, life: 0.85, big: 0.5, bounce: 0.5 });
-        burst(a.x, a.y, { count: 20, speed: 240, big: 0.5, pal: PAL.ice, angle: 0, spread: 1.0, gravity: 160, ground: a.ground, life: 0.6 });
-        burst(a.x, a.ground - 1, { count: 22, speed: 100, big: 0.4, pal: PAL.ice, angle: -Math.PI / 2, spread: 2.8, gravity: 320, ground: a.ground, life: 0.6, bounce: 0.3 });
-      });
-      break;
-    }
-    case 'skill_bulwark': { // follows the user's frames: ring gathers, water splashes up, column rises
-      const a0 = anchorOf('hero');
-      gather(a0.x, a0.ground - 3, { count: 18, radius: 30, ms: dur * 0.12, pal: PAL.ice });
-      at(dur * 0.12, () => { const a = anchorOf('hero');                  // the column sprouts: splash from the ring
-        burst(a.x, a.ground - 2, { count: 26, speed: 150, pal: PAL.ice, shape: 'drop', angle: -Math.PI / 2, spread: 1.3, gravity: 300, ground: a.ground, life: 0.9, bounce: 0.5, big: 0.4 });
-      });
-      at(dur * 0.2, () => { const a = anchorOf('hero');                   // the full pillar lands: spray up the column + floor splash
-        burst(a.x, a.ground - 4, { count: 18, speed: 240, pal: PAL.ice, shape: 'drop', angle: -Math.PI / 2, spread: 0.35, gravity: 110, life: 0.8, drag: 1.4 });
-        burst(a.x - 6, a.ground - 1, { count: 10, speed: 120, pal: PAL.ice, shape: 'drop', angle: Math.PI + 0.35, spread: 0.6, gravity: 320, ground: a.ground, life: 0.6, bounce: 0.5 });
-        burst(a.x + 6, a.ground - 1, { count: 10, speed: 120, pal: PAL.ice, shape: 'drop', angle: -0.35, spread: 0.6, gravity: 320, ground: a.ground, life: 0.6, bounce: 0.5 });
-      });
-      break;
-    }
     case 'star_bolt': case 'star_bolt_big': { // gold motes into the staff, then a ring of sparks on the burst
       const h = anchorOf('hero'), big = type === 'star_bolt_big';
       gather(h.x + h.w * 0.5 + 6, h.ground - h.h * 0.54, { count: big ? 16 : 10, radius: 22, ms: dur * 0.28, pal: PAL.gold });
@@ -173,20 +120,6 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       });
       at(dur * 0.4, () => { const a = T(); float(a.x, a.ground, a.w * 0.7, { count: 14, pal: PAL.holy, life: 1.1 }); });
       at(dur * 0.55, () => { const a = T(); burst(a.x, a.ground - a.h * 1.05, { count: 10, speed: 40, pal: PAL.holy, spread: Math.PI * 2, gravity: 40, drag: 2.5, ground: a.ground, life: 1.2 }); });
-      break;
-    }
-    case 'skill_battlerest': { // synced to the user's holly wreath: green motes into the sprouting ring, a green
-      // splash when it glows (the heal), the heart's sparkle, leaves flung out when the wreath breaks, rising motes
-      at(0, () => { const a = T(); gather(a.x, a.ground - 3, { count: 12, radius: a.w * 0.8, ms: dur * 0.16, pal: PAL.green }); });
-      at(dur * 0.26, () => { const a = T();
-        for (const d of [0, Math.PI]) burst(a.x + Math.cos(d) * a.w * 0.4, a.ground - a.h * 0.2, { count: 10, speed: 110, pal: PAL.green, angle: d, spread: 0.9, gravity: 120, ground: a.ground, life: 0.7, big: 0.4 });
-      });
-      at(dur * 0.4, () => { const a = T(); burst(a.x + a.w * 0.55, a.ground - a.h * 0.75, { count: 8, speed: 50, pal: PAL.green, spread: Math.PI * 2, gravity: -20, drag: 3, life: 0.6 }); });
-      at(dur * 0.56, () => { const a = T();
-        burst(a.x - a.w * 0.4, a.ground - a.h * 0.35, { count: 8, speed: 120, pal: PAL.green, angle: Math.PI, spread: 1.0, gravity: 200, ground: a.ground, life: 0.7 });
-        burst(a.x + a.w * 0.4, a.ground - a.h * 0.35, { count: 8, speed: 120, pal: PAL.green, angle: 0, spread: 1.0, gravity: 200, ground: a.ground, life: 0.7 });
-        burst(a.x, a.ground - a.h * 0.35, { count: 6, speed: 80, pal: PAL.blood, shape: 'rock', spread: Math.PI * 2, gravity: 260, ground: a.ground, life: 0.5 });
-      });
       break;
     }
     case 'heal': case 'skill_holy': {

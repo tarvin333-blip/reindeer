@@ -13,12 +13,13 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, STAR_BOLT_HIT, SHIELD_SLAM_HIT, EARTHSPLIT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, BR_MS, BR_HIT, WARM_MS, WARM_HIT, warmMilkSplash, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, WARM_MS, WARM_HIT, warmMilkSplash, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { ARCHER_ULT_MS, RAIN } from '../graphics/archerUlt';
 import { HARVEST, REAPER_ULT_MS } from '../graphics/reaperUlt';
+import { GEODE, GEODE_MS, JAWS, JAWS_MS, RAM, RAM_MS, WALL, WALL_MS } from '../graphics/goldEarth';
 import { COLOSSUS, VANGUARD_ULT_MS, setShieldLanding, shieldLanding } from '../graphics/vanguardUlt';
 import { CLOCK, FROST_STOP_MS, FROST_ULT_MS } from '../graphics/frostUlt';
 import { BLIZZARD_HITS, BLIZZARD_MS, POLAR, POLAR_MS, polarWrap } from '../graphics/iceStorms';
@@ -954,9 +955,6 @@ function ironCounter(): void {
   }, 360);
 }
 
-/** Shield Slam charge (sonic boom): wind ring forms on the shield (0-140 ms), the hero breaks THROUGH it
- *  and dashes all the way to the enemy (ease-in, whole 4px steps, afterimages) landing on the hit at
- *  SHIELD_SLAM_HIT, holds, then eases back. The burst ring stays where the barrier was broken (combatVfx). */
 /**
  * Vanguard ULT: shield up, a leap off the top of the stage, down again hidden behind the falling colossus
  * (COLOSSUS.impact), revealed in the bash pose when it breaks into shards, then an eased hop home.
@@ -1078,7 +1076,7 @@ function rushDash(): void {
     if (t < from) { frame = ACT + (t < T(RUSH.charge - 0.06) ? 0 : 1); x = t > T(RUSH.charge - 0.06) ? -8 : 0; }       // blade up, lean back
     else if (t < inAt) {
       const k = (t - from) / (inAt - from);
-      x = -8 + (dist + 8) * k * k;
+      x = -12 + (dist + 12) * k * k;
       if (!trail) { trail = true; spawnAfterimages('bPlayerCanvas', 4, 35); }
     } else if (t < T(RUSH.home)) {
       // step back between cuts so each one reads as its own swing
@@ -1098,6 +1096,8 @@ function rushDash(): void {
   requestAnimationFrame(step);
 }
 
+/** Shield Slam: he braces while boulders lock onto the shield, charges the whole way (ease-in, 4px steps, afterimages),
+ *  breaks the ram on the enemy at RAM.hit, holds, then eases back. */
 function shieldCharge(pWrap: HTMLElement): void {
   const boss = document.getElementById('bBossCanvas');
   const hero = document.getElementById('bPlayerCanvas');
@@ -1105,14 +1105,14 @@ function shieldCharge(pWrap: HTMLElement): void {
   const hr = hero.getBoundingClientRect(), br = bodyRect(boss);
   const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
   const dist = Math.max(0, (br.left + br.width * 0.12 - (hr.left + hr.width * 0.7)) / zoom);
-  const t0 = performance.now(), FORM = 140, HIT = Math.round(1100 * SHIELD_SLAM_HIT), HOLD = 150, BACK = 280;
+  const t0 = performance.now(), FORM = Math.round(RAM_MS * RAM.form), HIT = Math.round(RAM_MS * RAM.hit), HOLD = 260, BACK = 320;
   battle.swing = true;
   pWrap.style.animation = 'none';
   let trail = false;
   const step = (now: number): void => {
     const t = now - t0;
     let x = 0;
-    if (t < FORM) x = -8 * (t / FORM);                                      // anticipation: lean back
+    if (t < FORM) x = -12 * (t / FORM);                                     // braces while the boulders lock onto the shield
     else if (t < HIT) { const k = (t - FORM) / (HIT - FORM); x = -8 + (dist + 8) * k * k; // ease-in charge
       if (!trail) { trail = true; spawnAfterimages('bPlayerCanvas', 3, 40); } }
     else if (t < HIT + HOLD) x = dist;
@@ -1133,8 +1133,8 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   if (!battle.active) return;
   const val = activeValue(d, lv);
   const bWrap = document.getElementById('bBossWrap');
-  // Shield Slam: the hero breaks through the sonic-boom ring and charges into the enemy (shieldCharge)
-  // instead of the casting pose; the hit lands at SHIELD_SLAM_HIT of the 1.1 s effect.
+  // Shield Slam: the hero builds a stone ram on his shield and charges into the enemy (shieldCharge)
+  // instead of the casting pose; the hit lands at RAM.hit of the effect.
   const pWrap = document.getElementById('bPlayerWrap');
   const slam = d.vfx === 'skill_shieldslam';
   if (slam && pWrap && !battle.swing && pWrap.className === 'fighter-slot') {
@@ -1144,7 +1144,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     if (d.vfx !== 'skill_icelance') spawnCombatVfx('hero', 'staff_crystal', 740); // the lance itself forms at the staff
   }
   const smiteVfx = d.vfx === 'skill_smite';
-  const hitDelay = slam ? Math.round(1100 * SHIELD_SLAM_HIT) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
+  const hitDelay = slam ? Math.round(RAM_MS * RAM.hit) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
   spawnFloat(d.name, false, 'dmg-magic skill-name');
   const mom = passiveValue('momentum');
   if (mom > 0) {
@@ -1157,7 +1157,8 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'heavy':
     case 'chill': {
       const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 8 * lv);
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, smiteVfx ? SMITE_MS : CLASS_MS[d.vfx] || 1100, lv);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, slam ? RAM_MS : smiteVfx ? SMITE_MS : CLASS_MS[d.vfx] || 1100, lv);
+      if (slam) for (let i = 0; i < 4; i++) window.setTimeout(() => { if (battle.active) SFX.crunch(i); }, 70 + i * 62); // boulders clack onto the shield
       window.setTimeout(() => {
         SFX.boom();
         triggerAppShake(d.effect === 'heavy' || smiteVfx);
@@ -1172,9 +1173,10 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     }
     case 'quake': { // Earthsplitter: heavy hit + STAGGER (enemy attack gauge halved)
       const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 10 * lv);
-      // user art: a crack runs to the enemy, then the rock pillars erupt under it (hit = EARTHSPLIT_HIT)
+      // a chasm runs to the enemy, two slabs rise and bite shut (goldEarth.ts, hit = JAWS.hit)
       const earth = d.vfx === 'skill_earthsplit';
-      const dur = earth ? 1300 : 1100, hit = earth ? Math.round(dur * EARTHSPLIT_HIT) : 0;
+      const dur = earth ? JAWS_MS : 1100, hit = earth ? Math.round(dur * JAWS.hit) : 0;
+      if (earth) window.setTimeout(() => { if (battle.active) { SFX.crunch(0); triggerAppShake(false); } }, dur * JAWS.crack); // the slabs tear loose
       if (d.vfx) spawnCombatVfx('boss', d.vfx, dur);
       if (!battle.liveDuel) battle.bossAtb = Math.round(battle.bossAtb * 0.5);
       window.setTimeout(() => {
@@ -1286,9 +1288,9 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       const amt = Math.round(battle.playerMaxHp * (val / 100) * (1 + passiveValue('healamp') / 100));
       // Holy Light: the heal lands when the angel wings open (HOLY_HIT of the user's sheet)
       const holy = d.vfx === 'skill_holylight', rest = d.vfx === 'skill_battlerest';
-      // Battle Rest (Vanguard): the heal lands when the holly wreath glows (BR_HIT)
-      const healAt = holy ? Math.round(HOLY_MS * HOLY_HIT) : rest ? Math.round(BR_MS * BR_HIT) : 0;
-      if (d.vfx) spawnCombatVfx('hero', d.vfx, holy ? HOLY_MS : rest ? BR_MS : 1100);
+      // Battle Rest (Vanguard): the heal lands when the geode stands open
+      const healAt = holy ? Math.round(HOLY_MS * HOLY_HIT) : rest ? Math.round(GEODE_MS * GEODE.heal) : 0;
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, holy ? HOLY_MS : rest ? GEODE_MS : 1100);
       window.setTimeout(() => {
         if (!battle.active) return;
         battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + amt);
@@ -1303,9 +1305,11 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     }
     case 'shield': {
       battle.playerShield += Math.round(val);
-      if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100);
+      const wall = d.vfx === 'skill_bulwark';
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, wall ? WALL_MS : 1100);
+      if (wall) WALL.up.forEach((t, i) => window.setTimeout(() => { if (battle.active) { SFX.crunch(i); triggerAppShake(false); } }, (t + 0.04) * WALL_MS)); // three stone shields
       SFX.shield();
-      window.setTimeout(() => spawnFloat(`🛡 +${Math.round(val)}`, false, 'dmg-shield'), 200);
+      window.setTimeout(() => spawnFloat(`🛡 +${Math.round(val)}`, false, 'dmg-shield'), wall ? Math.round(WALL.ring * WALL_MS) : 200);
       break;
     }
     case 'haste': {

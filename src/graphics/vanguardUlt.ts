@@ -8,6 +8,7 @@
  */
 import { sharedImage } from './assetLoader';
 import type { FxStage } from './classFx';
+import { oreCrown, oreSheet } from './goldEarth';
 import { setLandingX } from './pixelParticles';
 
 export const VANGUARD_ULT_PATH = `${import.meta.env.BASE_URL}assets/vfx/vanguard_ult.webp`;
@@ -62,7 +63,8 @@ export function drawVanguardUlt(p: number, s: FxStage | null): boolean {
   const x = Math.round(landX ? (landX - r.left) * k : bb.cx - bb.w * 0.4), left = Math.min(x - S / 2, cv.width - S + 9 * u), foot = ground + 2 * u;
   const cx = left + S / 2;
   const dust = (f: number, at: number, c: C): void => {
-    if (rock.complete && rock.naturalWidth) c.drawImage(rock, f * 96, 0, 96, 72, Math.round(at - 48 * u), ground - 71 * u, 96 * u, 72 * u);
+    const ore = oreSheet(rock, 96); // gold ore in the broken rock (PATCH 216, user)
+    if (ore) c.drawImage(ore, f * 96, 0, 96, 72, Math.round(at - 48 * u), ground - 71 * u, 96 * u, 72 * u);
   };
 
   // dusk behind the fighters, so the gold is the only light
@@ -141,6 +143,7 @@ export function drawVanguardUlt(p: number, s: FxStage | null): boolean {
         for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; for (let d = R * w; d < R; d += u) { F.fillStyle = d < R * 0.6 ? '#fffbe0' : '#ffc62e'; F.fillRect(Math.round((hx + 8 * u + Math.cos(a) * d) / u) * u, Math.round((hy + Math.sin(a) * d) / u) * u, u, u); } }
       }
     }
+    oreCrown(s, cx, t, 0.3, VANGUARD_ULT_MS / 1000);
     if (t < 0.02) { F.save(); F.globalAlpha = 0.55; F.fillStyle = '#fff6c8'; F.fillRect(0, 0, cv.width, cv.height); F.restore(); }
   }
   return true;
