@@ -17,7 +17,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -130,6 +130,9 @@ export const QUESTS: QuestDef[] = [
   { id: 'qe_raid_help', chain: 'raid', npc: 'elder', title: 'Never Fight Alone', target: 5, key: 'raid_help', minLevel: 4,
     teach: 'In a raid, <b>6 or more blocks</b> in one clear send help: RED rallies your partner, BLUE slows the boss, GREEN heals, GOLD shields. If your partner falls, break blocks to wake them.',
     goal: 'Send help 5 times in boss raids', reward: { sp: 1, cores: 1 }, go: 'raid' },
+  { id: 'qe_mail', chain: 'mail', npc: 'elder', title: 'The Owl Post', target: 1, key: 'mail_send', minLevel: 3,
+    teach: 'The post office is open. Tap a hero in the village and choose <b>SEND A LETTER</b>, or write to a friend from <b>MAIL</b>. A gift can fly along once a day and costs you nothing.',
+    goal: 'Send 1 letter', reward: { coins: 150, gems: 1 } },
   { id: 'qf_hell_forge', chain: 'hellforge', npc: 'forge', title: 'Beyond the Anvil', target: 9, needStar: 15,
     state: s => s.facilities.forge || 0,
     teach: 'Beat Hard Zone 1 to unlock village LV.9. Upgrade the Forge for gear up to +12. Hell Zone 1 unlocks LV.10 and +15 at the Forge.',

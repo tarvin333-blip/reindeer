@@ -54,6 +54,12 @@ export interface SaveState {
   savedAt?: number; // ms of the last persistSave (Google account sync picks the newer copy, PATCH 90)
   pvpRating?: number; // ELO rating (starts at 1000)
   comboPar?: number; // running average combo multiplier of the player's strikes (PvP ghost skill, PATCH 63)
+  mail?: import('../online/mail').Letter[]; // letters from players (PATCH 233)
+  mailBlock?: string[]; // senders whose letters are dropped
+  mailDay?: { d: string; n: number; g: string[]; o: number }; // today: letters sent, friends gifted, gifts opened
+  newsGot?: string[]; // official mail (public/news.json): opened gifts / read / deleted
+  newsRead?: string[];
+  newsGone?: string[];
   tour?: Record<string, number>; // features looked at per unlock chapter (PATCH 232, data/unlocks.ts)
   raidDay?: { d: string; n: number }; // fully paid boss raids today (PATCH 231)
   duelDay?: { d: string; n: number }; // live friend duel rewards claimed today (PATCH 65, max DUEL_DAILY)
@@ -288,6 +294,7 @@ export function loadSave(): void {
   if (!save.gearPity || typeof save.gearPity !== 'object') save.gearPity = {};
   if (!save.bag || typeof save.bag !== 'object') save.bag = {};
   if (!save.skills || typeof save.skills !== 'object') save.skills = {};
+  for (const k of ['mail', 'mailBlock', 'newsGot', 'newsRead', 'newsGone'] as const) if (save[k] && !Array.isArray(save[k])) delete save[k];
   if (save.tour && typeof save.tour !== 'object') delete save.tour;
   // Old clears must play the ending in the village, not silently mark it seen.
   if ((save.stars[15] || 0) > 0) save.clearedCampaign = true;

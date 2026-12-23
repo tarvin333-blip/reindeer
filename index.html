@@ -166,6 +166,7 @@
       <button id="questTracker" class="quest-tracker" onclick="openQuestLog()"></button>
 
       <div id="campViewport" class="camp-viewport">
+        <button class="px-btn btn-gold mail-fab" onclick="openMail()"><span>✉️ MAIL</span><b id="mailBadge"></b></button>
         <div id="campStageBox" class="aspect-stage-box">
           <canvas id="campCanvas" class="px" width="480" height="640"></canvas>
           <div id="campLabelsLayer" class="camp-labels-layer"></div>
@@ -557,6 +558,18 @@
         <div id="bagModalBody" style="display:flex; flex-direction:column; gap:5px; flex:1; min-height:0;"></div>
       </div>
     </div>
+
+    <!-- MAIL + NEWS (PATCH 233, src/ui/mailModal.ts) -->
+    <div id="mailModal" class="modal-bg" style="z-index:46;" onclick="if(event.target===this) closeMail()">
+      <div class="px-panel modal-box" style="max-width:360px; height:min(640px, 88vh); overflow:hidden; display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:17px; font-weight:700; color:var(--sage-d);">📬 POST OFFICE</span>
+          <button class="px-btn" style="font-size:13px; padding:3px 7px;" onclick="closeMail()">✕ CLOSE</button>
+        </div>
+        <div id="mailModalBody" style="display:flex; flex-direction:column; gap:6px; flex:1; min-height:0;"></div>
+      </div>
+    </div>
+    <div id="newsPopup" class="modal-bg" style="z-index:60;"></div>
 
     <!-- QUEST LOG (PATCH 122) -->
     <div id="questModal" class="modal-bg" style="z-index:46;" onclick="if(event.target===this) closeQuestLog()">

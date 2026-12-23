@@ -153,6 +153,12 @@ export function getActiveStageObj(): import('../data/itemsAndStages').StageDef {
   return battle.pvpStageObj || STAGES.find(s => s.id === battle.stageId) || STAGES[0];
 }
 
+/** What is left of hero power after the enemy's armour (and cold / rally bonuses): set by combat.ts (PATCH 233). */
+let dealtMult: () => number = () => 1;
+export const setDealtMult = (fn: () => number): void => { dealtMult = fn; };
+/** Every damage number on the board and in the turn sum is shown as the HP it will really take. */
+export const dealt = (power: number): number => Math.round(power * dealtMult());
+
 export const phys = {
   cw: 320,
   ch: 300,
@@ -1152,7 +1158,7 @@ function releaseGears(): void {
   SFX.boom();
   const [r, c] = gears[0], pt = cellCenter(r, c);
   spawnCanvasText(pt.x, pt.y, 'GEARS BROKEN!', '#b8741c', 15, 1.3);
-  spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#ffb72f', '#b8741c', `⚔ +${dmg}`, 820, 30);
+  spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#ffb72f', '#b8741c', `⚔ +${dealt(dmg)}`, 820, 30);
 }
 
 /**
@@ -1253,7 +1259,7 @@ function hitAdjacentObstacles(
               SFX.bombDefuse();
               spawnParticles(pt.x, pt.y, '#ff8a2c', 22);
               spawnShockwave(pt.x, pt.y, phys.cellSize * 1.4, '#ff8a2c', 4);
-              spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#ff8a2c', '#c4501c', `⚔ +${dmg}`, 820, 30);
+              spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#ff8a2c', '#c4501c', `⚔ +${dealt(dmg)}`, 820, 30);
             } else {
               save.coins += 10;
               SFX.unitSkill('gold');
@@ -1278,8 +1284,8 @@ function hitAdjacentObstacles(
             SFX.bombDefuse();
             spawnParticles(pt.x, pt.y, '#e07b67', 20);
             spawnShockwave(pt.x, pt.y, phys.cellSize * 1.5, '#dfb96e', 4);
-            spawnCanvasText(pt.x, pt.y, `💥 +${counterDmg}`, '#b55443');
-            spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${counterDmg}`, 820, 30);
+            spawnCanvasText(pt.x, pt.y, `💥 +${dealt(counterDmg)}`, '#b55443');
+            spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dealt(counterDmg)}`, 820, 30);
           } else if (neighbor.enemyType === 'armor') {
             save.coins += 18;
             const skAdd = Math.round(16 * CLASSES[save.classId].chargeMult);
@@ -1351,7 +1357,7 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
   spawnPixelSplatter(appPt.x, appPt.y, 4);
   spawnGoreDebrisBurst(appPt.x, appPt.y, Math.max(4, cleared.length));
   spawnStageSplatter('boss', 2);
-  spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#dfb96e', '#ad8942', `★ +${novaDmg}`, 860, 0);
+  spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#dfb96e', '#ad8942', `★ +${dealt(novaDmg)}`, 860, 0);
   return cleared;
 }
 
@@ -1636,7 +1642,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
     if (goreBig) spawnStageSplatter('boss', Math.min(3, goreChain));
   }, 190);
 
-  spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dmg}`, 650, 0);
+  spawnFlyOrb(avgX, avgY, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dealt(dmg)}`, 650, 0);
   spawnFlyOrb(avgX, avgY, 'bSkillBarWrap', '#a68bc4', '#745b91', `⚡ +${skillGain}%`, 790, 90);
 
   // Hit adjacent Enemy Obstacles & Cursed Locks!

@@ -25,6 +25,15 @@ let tab: Tab = 'settings';
 
 const MANUAL: { title: string; lines: string[] }[] = [
   {
+    title: '📬 Mail & news',
+    lines: [
+      'The MAIL button in the village opens the post office. MAIL = letters and gifts, NEWS = events, schedules and updates, WRITE = send a letter.',
+      'Write to friends, to anyone who wrote to you, or tap a hero in the village and choose SEND A LETTER. Up to 120 letters of text, 20 letters a day.',
+      'A letter can carry a free gift once a day per friend (60 coins and 1 Enhance Stone). You can open 5 friend gifts a day; the others wait.',
+      'Letters are not private, so never write passwords, addresses or phone numbers. BLOCK stops letters from someone for good.'
+    ]
+  },
+  {
     title: '🤝 Boss raid (2 players)',
     lines: [
       'World Gate > BOSS RAID. RANDOM PARTNER finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend.',
@@ -95,6 +104,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '⚔️ Strike, skills & ULT',
     lines: [
+      'Damage numbers are exact: red is the HP the enemy lost, a blue shield number is what its shield took. The ⚔ sum already counts its armor; a critical hit adds more. BRACED = at 30% HP only a normal strike breaks its last stand.',
       'Your hero strikes after you break enough blocks of your class colour (shown on the STRIKE bar). Other colours count 1/3.',
       'Chain clears in a row to raise COMBO = more damage.',
       'CHAIN: when one drop sets off several clears in a row, each extra clear boosts heal / shield / gold / ULT gauge +30%.',
@@ -223,7 +233,7 @@ const TOPICS: [string, string][] = [
   ['🧩', 'Board'], ['⚔️', 'Skills'], ['🎴', 'Deck'], ['❤️', 'HP'],
   ['🏡', 'Village'], ['🌲', 'Wilds'], ['📜', 'Quests'], ['😈', 'Zones'],
   ['🔨', 'Gear'], ['🛡', 'Sets'], ['🧠', 'Points'], ['🌟', 'Class'],
-  ['🤝', 'Raid'], ['🏰', 'Tower'], ['💀', 'Runes'], ['🏆', 'PvP'], ['☁️', 'Save']
+  ['📬', 'Mail'], ['🤝', 'Raid'], ['🏰', 'Tower'], ['💀', 'Runes'], ['🏆', 'PvP'], ['☁️', 'Save']
 ];
 let topic = 0;
 

@@ -109,6 +109,7 @@ import {
   togglePvpServerConfig,
   uploadMyPvpDefense
 } from './ui/pvpScreen';
+import { closeMail, openMail } from './ui/mailModal';
 import { closeRaid, openRaid, raidAct, renderRaidScreen } from './ui/raidScreen';
 import {
   openAgeGateIfNeeded,
@@ -241,6 +242,8 @@ Object.assign(window, {
   selectWorldNode,
   renderWorldMapCard,
   openPvpArena,
+  openMail,
+  closeMail,
   openRaid,
   closeRaid,
   raidAct,

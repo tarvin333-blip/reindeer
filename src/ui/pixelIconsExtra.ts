@@ -660,6 +660,35 @@ oRRRooRRo
 ..oRRoo..
 ...ooo...`, { R: '#e0546a' });
 
+const LETTER = mk(`
+ooooooooo
+oWWWWWWWo
+oEWWWWWEo
+oWEWWWEWo
+oWWERWEWo
+oWEWRWEWo
+oEWWWWWEo
+ooooooooo`, { R: '#d9546a', E: '#c9b08a' });
+const MAILBOX = mk(`
+..ooooo..
+.oRRRRRoY
+oRRRRRRRY
+oDDDDDRRo
+oDWWWDRRo
+oDDDDDRRo
+ooooooooo
+...oBo...
+...oBo...`, { R: '#d9546a', D: '#8a2434', Y: '#f6c94a', B: '#8a5a34' });
+const HORN = mk(`
+......oo.
+....ooRo.
+.oooRRRo.
+oWWRRRRoo
+oWWRRRRoo
+.oooRRRo.
+..oWooRo.
+..ooo.oo.`, { R: '#e8813c' });
+
 /** Emoji → pixel icon (merged into pixelIcons.ts MAPPING). */
 export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🎒': BAG, '🎵': NOTE, '🕹': STICK, '🪨': STONE, '⚙': GEAR, '☁': CLOUD, '👤': PERSON, '👥': PEOPLE, '🗑': BIN, '🔞': ADULT,
@@ -674,5 +703,5 @@ export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🧠': BRAIN, '🔊': SPEAKER, '🎬': CLAPPER, '🪪': IDCARD, '🌪': TORNADO, '🌨': SNOWCLOUD,
   '🍬': CANDY, '🦴': BONE, '🧀': CHEESE, '🧵': SPOOL, '🏰': CASTLE, '📍': PIN, '🧳': SUITCASE,
   '🥶': COLD, '🗿': STATUE, '💧': DROP, '⛲': FOUNTAIN, '🏛': TEMPLE, '🕳': HOLE, '💢': ANGER,
-  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP, '🎲': DICE, '💔': BROKEN
+  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP, '🎲': DICE, '💔': BROKEN, '✉': LETTER, '📬': MAILBOX, '📢': HORN
 });

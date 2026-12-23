@@ -92,7 +92,9 @@ const LOADING_TIPS: string[] = [
   'At Hero LV.3, ask the Smith about A Matching Pair. Wear two pieces of the same set for a passive.',
   'Wear all 3 pieces of a gear SET, then break 6+ blocks of its colour at once to fire the set skill.',
   'Rare+ gear matches a block colour: break that colour to trigger its bonus (faster strike, chill, heal or shield).',
-  'Long DOMINO chains multiply your damage and charge your skill faster!'
+  'Long DOMINO chains multiply your damage and charge your skill faster!',
+  'Open MAIL in the village: news, gifts, and letters from other heroes wait there.',
+  'A letter to a friend can carry a free gift once a day.'
 ];
 
 const preloadedAudio = new Set<string>();

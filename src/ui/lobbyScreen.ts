@@ -1,3 +1,4 @@
+import { mailTick, openMail } from './mailModal';
 import { showUnlocks } from './unlockTour';
 import { hasGoodsArt, materialIcon, winterImage } from '../graphics/winterArt';
 import { sceneCard } from '../graphics/arenaArt';
@@ -775,6 +776,7 @@ function renderVisitorModal(p: PvpHeroProfile): void {
         ⚔️ PvP CHALLENGE
       </button>
     </div>
+    ${p.id === save.pvpId ? '' : '<button class="px-btn" data-letter style="font-size:14.5px; padding:7px 6px;">✉️ SEND A LETTER</button>'}
   `;
 
   drawMenuHero(document.getElementById('visitorHeroCanvas') as HTMLCanvasElement | null, {
@@ -786,6 +788,8 @@ function renderVisitorModal(p: PvpHeroProfile): void {
     equipped: p.equipped,
     abStage: 0
   });
+  const letter = body.querySelector<HTMLButtonElement>('[data-letter]');
+  if (letter) letter.onclick = () => openMail('write', p);
   modal.classList.add('open');
 }
 
@@ -975,7 +979,7 @@ export function renderLobby(): void {
   const fid = uiFlags.activeDrawer;
   if (!fid) {
     drawer.classList.remove('open');
-    if (!showPendingEnding() && !showUnlocks()) startGuidedTutorial('camp', false);
+    if (!showPendingEnding() && !showUnlocks()) { startGuidedTutorial('camp', false); mailTick(); }
     requestAnimationFrame(() => syncCampQuestSpotlight());
     return;
   }

@@ -1,0 +1,36 @@
+{
+  "banners": [
+    {
+      "id": "raid-231",
+      "tag": "NEW",
+      "title": "BOSS RAID FOR TWO",
+      "art": "raid",
+      "text": "Team up with a friend or a random partner. Two boards, one boss!",
+      "lines": ["Break 6+ blocks at once to help your partner", "Fallen? Your partner can wake you", "3 fully paid wins every day"],
+      "from": "2026-12-23",
+      "to": "2027-01-15",
+      "go": "raid"
+    },
+    {
+      "id": "patch-233",
+      "tag": "UPDATE",
+      "title": "THE POST OFFICE",
+      "art": "news",
+      "text": "The owl post now flies to every village.",
+      "lines": ["Send short letters and a daily gift to friends", "News, events and gifts arrive in your MAIL", "Damage numbers now match the HP the enemy really loses"],
+      "from": "2026-12-23",
+      "to": "2027-01-10",
+      "go": "mail"
+    }
+  ],
+  "mail": [
+    {
+      "id": "mail-open",
+      "title": "The post office is open!",
+      "text": "Hello, hero! From today the owl post brings you news, letters from friends and gifts. Here is the first one, with thanks for playing.",
+      "from": "2026-12-23",
+      "to": "2027-01-31",
+      "gift": { "coins": 200, "gems": 3, "loot": { "enh_stone": 5 } }
+    }
+  ]
+}

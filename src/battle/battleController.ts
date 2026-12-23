@@ -61,6 +61,7 @@ import {
   COLS,
   dropPieceInColumn,
   getActiveStageObj,
+  dealt,
   getComboMult,
   getDeckUnitId,
   getGameCanvas,
@@ -642,7 +643,7 @@ export function updateBattleHUD(): void {
   const bTurnShield = document.getElementById('bTurnShield');
   const bTurnCombo = document.getElementById('bTurnCombo');
 
-  if (bTurnDmg) setText(bTurnDmg, String(Math.round(battle.turnDmg * m)));
+  if (bTurnDmg) setText(bTurnDmg, String(dealt(battle.turnDmg * m)));
   if (bTurnHeal) setText(bTurnHeal, String(battle.turnHeal));
   if (bTurnShield) setText(bTurnShield, String(battle.turnShield));
   if (bTurnCombo) setText(bTurnCombo, `x${m.toFixed(1)}`);
