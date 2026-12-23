@@ -13,14 +13,19 @@ import { initJoystick, joy, resetJoystick } from '../ui/joystick';
 import { ZONE_COUNT, REALMS } from '../data/realms';
 import { drawWildStrikeFx, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
-import { siteLots, drawSite } from './siteArt';
+import { siteLots } from './siteArt';
 import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
-import { paintArena, paintChest, livingGround, livingActors, type LivingState } from './livingWilds';
+import { paintArena, livingGround, livingActors, type LivingState } from './livingWilds';
 import { onAccountChange, verifyWildsTester } from '../online/account';
 import { siteTrial } from '../data/siteTrials';
-import { drawRescue, mountRescue } from './rescue';
-import { puzzleKinds, mountPuzzle, vignette } from './winterSites';
-import { drawEvent, eventNames, localEvents, sitePairs } from './eventArt';
+import { mountRescue } from './rescue';
+import { puzzleKinds, mountPuzzle } from './winterSites';
+import { eventNames, localEvents, sitePairs } from './eventArt';
+import { drawChest, drawEvent, drawMeadowMark, drawPoi, eventHeight, poiPaths } from './poiArt';
+import { choicesFor, CLASS_LABEL, dealEvents, describeChoice, describeGain, KINDNESS_GIFT, KINDNESS_GOAL, rollOutcome, WILD_EVENT, type Choice, type Gain } from '../data/wildEvents';
+import { SHOP_CONSUMABLES } from '../data/campFacilities';
+import { BAG_STACK } from '../data/shop';
+import { rollGearDrop } from '../data/gear';
 import { paintBridges, paintForest } from './forest';
 import { bakeScene, drawLights, drawPlants, paintGround, plant, sceneArt, sceneArtPath, sidePaths, themedLandmark, themedSite, whenScene, type Scene } from './scenery';
 import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
@@ -39,7 +44,7 @@ import { startZoneAudio } from '../audio/zoneAudio';
 import { encounter, grantQuickKill, startEncounterBattle } from '../battle/battleController';
 import { drawWeather } from './biomeArt';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS, wildEnemyLevel, canQuickKill } from '../data/exploreData';
-import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
+import { ITEMS, STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { runLoading } from '../ui/loadingScreen';
 import { hasFood } from '../ui/bagModal';
 import { getBossStandAssetPath, minionSheetPath } from '../graphics/assetLoader';
@@ -99,6 +104,7 @@ interface ExploreState {
   candy?: Candy;
   rescueSite: boolean;
   puzzleSites: boolean;
+  moreEvents?: boolean;
   wildPack: boolean;
   largeSites: boolean;
   visit?: number;
@@ -142,6 +148,7 @@ interface ExploreState {
   mini: HTMLCanvasElement;
   miniImg: ImageData | null;
   miniDirty: boolean;
+  fogDirty?: boolean;
 }
 
 let ex: ExploreState | null = null;
@@ -197,12 +204,51 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites, moreEvents = true): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
     const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite);
-    if (st) return st;
+    if (st) return moreEvents ? spreadEvents(st) : st;
   }
-  return tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite)!;
+  const st = tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite)!;
+  return moreEvents ? spreadEvents(st) : st;
+}
+
+/**
+ * PATCH 234: a fresh trip deals eight different encounters from the whole list and gives each one a clear spot
+ * (its picture is about four tiles wide). Runs after everything seeded, so trips from before keep their maps.
+ */
+function spreadEvents(st: ExploreState): ExploreState {
+  st.moreEvents = true;
+  const rnd = mulberry32(st.seed ^ 0x3e7);
+  const deal = dealEvents(st.seed, 8);
+  const mine = st.events.filter(e => e.id < 106);
+  const others = (): { x: number; y: number }[] => [st.gate, ...st.warps, ...st.chests, ...st.landmarks, ...st.events.filter(e => e.id >= 106)];
+  const roomy = (tx: number, ty: number, self?: EventPoi): boolean => {
+    if (tx < 4 || tx > MW - 5 || ty < (st.pass ? bank + 5 : 5) || ty > MH - 4 || st.dist[tileIdx(tx, ty)] < 8) return false;
+    for (let dy = -3; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const i = tileIdx(tx + dx, ty + dy);
+      if (st.kind[i] || st.magma?.hot[i] || st.candy?.syrup[i]) return false;
+    }
+    const x = tx * T + 8, y = ty * T + 8;
+    return !others().some(o => Math.hypot(o.x - x, o.y - y) < 46) && !mine.some(o => o !== self && Math.hypot(o.x - x, o.y - y) < 90);
+  };
+  for (const e of mine) {
+    const tx = e.x >> 4, ty = e.y >> 4;
+    search: for (let r = 0; r <= 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !roomy(tx + dx, ty + dy, e)) continue;
+      e.x = (tx + dx) * T + 8; e.y = (ty + dy) * T + 8;
+      break search;
+    }
+  }
+  for (const id of [90, 91]) for (let tries = 0; tries < 500; tries++) {
+    const i = st.reachable[Math.floor(rnd() * st.reachable.length)];
+    if (!roomy(i % MW, (i / MW) | 0)) continue;
+    const e: EventPoi = { id, x: (i % MW) * T + 8, y: ((i / MW) | 0) * T + 8, kind: '', done: false, armed: true };
+    mine.push(e); st.events.push(e);
+    break;
+  }
+  mine.forEach((e, i) => { e.kind = deal[i % deal.length]; });
+  return st;
 }
 
 function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean, puzzleSites: boolean, rescueSite: boolean): ExploreState | null {
@@ -559,7 +605,7 @@ function renderBase(st: ExploreState, trail: Uint8Array): void {
     else paintArena(c, st.zone, st.bossRoom.cx * T + 8, st.bossRoom.cy * T + 8, st.kind, MW);
   }
   if (st.zone === 1) for (const lm of st.landmarks) {
-    if (lm.kind === 'hut') meadowSteps(c, lm.tx * T + 8, lm.ty * T);
+    if (lm.kind === 'hut' && st.zone !== 1) meadowSteps(c, lm.tx * T + 8, lm.ty * T);
     else if (lm.kind === 'ruins') drawLandmarkGround(c, lm, bm);
   }
   const scene = st.scene = plant(st, trail, side, MW);
@@ -657,12 +703,13 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], defeated: ex.defeated, fog: encodeFog(ex.explored) };
+  save.expedition = { moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
 // ───────────────────────── modal ─────────────────────────
-interface ModalBtn { label: string; cls?: string; fn?: () => void }
+/** `sub` = small second line; `off` = why it cannot be chosen right now (keeps the window open). */
+interface ModalBtn { label: string; cls?: string; sub?: string; off?: string; fn?: () => void }
 const purse = () => `<br><b>You have 🪙 ${save.coins}\u00a0G</b>`;
 function showModal(title: string, body: string, buttons: ModalBtn[]): void {
   if (ex) ex.paused = true;
@@ -679,8 +726,16 @@ function showModal(title: string, body: string, buttons: ModalBtn[]): void {
     el.className = `px-btn ${btn.cls || ''}`;
     el.style.width = '100%';
     el.textContent = btn.label;
+    if (btn.sub) {
+      const small = document.createElement('div');
+      small.className = 'ev-sub';
+      small.textContent = btn.sub;
+      el.appendChild(small);
+    }
+    if (btn.off) el.style.opacity = '.55';
     el.onclick = () => {
       SFX.click();
+      if (btn.off) { showToast(btn.off); return; }
       closeModal();
       btn.fn?.();
     };
@@ -715,7 +770,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5, !!exp.moreEvents);
     ex.passMarked = exp.passMarked;
     ex.defeated = Array.isArray(exp.defeated) ? exp.defeated.filter(id => Number.isInteger(id) && id > 0 && id < ex!.seededUntil) : [];
     ex.monsters = ex.monsters.filter(m => m.boss || !ex!.defeated.includes(m.id));
@@ -737,7 +792,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     ex = generate(seed ?? Math.floor(Math.random() * 1e9), zone, mode);
     pk.on = false;
-    save.expedition = { rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   // PATCH 195: a zone's art is fetched before the first step (skipped entirely once it is cached)
@@ -775,7 +830,7 @@ function wildsArt(map: NonNullable<typeof ex>): string[] {
   if (map.pass) imgs.push(`${maps}regalia.webp`);
   if (map.magma || map.zone === 6) imgs.push(`${maps}magma.webp`, `${maps}falls.webp`, `${maps}ore.webp`);
   if (map.candy) imgs.push(`${maps}candy.webp`);
-  if (map.puzzleSites) imgs.push(`${maps}puzzle_sites.webp?v=158`);
+  imgs.push(...poiPaths(map.zone));
   return imgs.filter((p): p is string => !!p);
 }
 
@@ -1077,7 +1132,7 @@ function openChest(ch: Chest): void {
 function siteName(zone:number, kind:string) {
   if (zone===6 && kind==='organ') return 'Ember Furnace';
   if (zone===6 && kind==='crown') return 'Smith’s Anvil';
-  return eventNames[kind];
+  return eventNames[kind] ?? WILD_EVENT[kind]?.name ?? kind;
 }
 
 function runEvent(ev: EventPoi): void {
@@ -1096,7 +1151,7 @@ function runEvent(ev: EventPoi): void {
       bumpQuest('fox_rescue');
       bumpQuest('local_site');
       finish();
-      showModal('HOME SAFE', 'The fox curls up by the fire.<br><b>+'+gold+'G</b>', [{label:'OK',cls:'btn-gold'}]);
+      showModal('HOME SAFE', bannerHtml(ev)+'The fox curls up by the fire.<br><b>+'+gold+'G</b>', [{label:'OK',cls:'btn-gold'}]);
     });
     return;
   }
@@ -1104,16 +1159,17 @@ function runEvent(ev: EventPoi): void {
   if (frame >= 0) {
     const current = ex;
     showModal(eventNames[ev.kind].toUpperCase(), '', [leave]);
-    mountPuzzle(document.getElementById('exploreModalBody')!,frame,current.seed,result=>{
+    mountPuzzle(document.getElementById('exploreModalBody')!,bannerHtml(ev),frame,current.seed,result=>{
       if (ev.done || current !== ex) return;
       addLoot('enh_stone');
       bumpQuest('winter_puzzle');
       bumpQuest('local_site');
       finish();
-      showModal('PUZZLE SOLVED',vignette(5)+result+'<br><b>+1 Enhance Stone</b>',[{label:'COLLECT',cls:'btn-gold'}]);
+      showModal('PUZZLE SOLVED',bannerHtml(ev,true)+result+'<br><b>+1 Enhance Stone</b>',[{label:'COLLECT',cls:'btn-gold'}]);
     });
     return;
   }
+  if (WILD_EVENT[ev.kind]) { runEncounter(ev); return; }
   switch (ev.kind) {
     case 'mailbox': case 'choir':
     case 'beacon': case 'tent':
@@ -1191,65 +1247,122 @@ function runEvent(ev: EventPoi): void {
           [{label:'FIGHT',cls:'btn-berry',fn:duel},{label:'BACK',fn:()=>runEvent(ev)}]);
         drawBoss24(document.querySelector<HTMLCanvasElement>('#trialPortrait'),stage);
       }};
-      showModal(siteName(z,ev.kind).toUpperCase(),info,[a,b,challenge,leave]);
+      showModal(siteName(z,ev.kind).toUpperCase(),(z===6||z===7?'':bannerHtml(ev))+info,[a,b,challenge,leave]);
       break;
     }
-    case 'merchant':
-      showModal('🧳 WANDERING MERCHANT', 'A bundled-up trader offers a steaming mug of cocoa. "Restores a third of your health, friend!"' + purse(), [
-        { label: `BUY COCOA (${40 + tier * 10}\u00a0G) +35% HP`, cls: 'btn-gold', fn: () => {
-          const cost = 40 + tier * 10;
-          if (save.coins < cost) { showToast('Not enough coins'); ev.armed = false; return; }
-          save.coins -= cost;
-          showToast(`+${healPct(0.35)} HP`);
-          finish();
-        } }, leave
-      ]);
-      break;
-    case 'traveler':
-      showModal('🥶 FROZEN TRAVELER', 'A traveler is half-buried in snow, shivering beside a heavy pack.', [
-        { label: 'WARM THEM UP (+XP)', cls: 'btn-sage', fn: () => { const xp = 25 * tier; save.xp += xp; showToast(`They thank you! +${xp} XP`); finish(); } },
-        { label: 'RUMMAGE THROUGH THE PACK (loot, -8% HP)', fn: () => {
-          save.currentHp = Math.max(1, curHp() - Math.round(maxHp() * 0.08));
-          const d = rollLoot(z, 0.15); addLoot(d.id, 2); addLoot(rollLoot(z).id);
-          showToast(`Grabbed ${d.icon} ${d.name} x2 and more...`); finish();
-        } }, leave
-      ]);
-      break;
-    case 'campfire':
-      showModal('🔥 WARM CAMPFIRE', 'A crackling fire in the snow. You can rest here and recover.', [
-        { label: 'REST (+40% HP)', cls: 'btn-sage', fn: () => { showToast(`+${healPct(0.4)} HP`); finish(); } }, leave
-      ]);
-      break;
-    case 'altar':
-      showModal('🗿 CURSED ALTAR', 'A dark altar hums with Krampus magic. Offer your strength... or pray for luck?', [
-        { label: `OFFER 12% HP → +${70 * tier}\u00a0G`, fn: () => {
-          save.currentHp = Math.max(1, curHp() - Math.round(maxHp() * 0.12));
-          save.coins += 70 * tier; showToast(`The altar pays +${70 * tier}\u00a0G`); finish();
-        } },
-        { label: 'PRAY (rare loot... or ambush!)', cls: 'btn-berry', fn: () => {
-          finish();
-          if (Math.random() < 0.5) { const d = rollLoot(z, 1); addLoot(d.id); showToast(`The altar gifts ${d.icon} ${d.name}!`); }
-          else {
-            showToast('An ambush!');
-            const m = newMonster(ex!, (ZONE_MONSTERS[z] || ZONE_MONSTERS[1])[0], ev.x, ev.y + 12, false);
-            m.siteScene = 11;
-            ex!.monsters.push(m);
-            engage(m);
-          }
-        } }, leave
-      ]);
-      break;
-    default:
-      showModal('⛲ FROZEN WELL', 'An old well, iced over. People say a coin tossed in brings luck.' + purse(), [
-        { label: 'TOSS 20\u00a0G', fn: () => {
-          if (save.coins < 20) { showToast('Not enough coins'); ev.armed = false; return; }
-          save.coins -= 20;
-          if (Math.random() < 0.5) { save.gems += 1; showToast('A gem glimmers up! +1 gem'); }
-          else showToast('Nothing happens...');
-          finish();
-        } }, leave
-      ]);
   }
+}
+
+// ───────── Wilds encounters (data/wildEvents.ts) ─────────
+let banner: { kind: string; x: number; y: number; chest?: boolean } | null = null;
+/** The place itself as a picture on top of the window: its own ground, the object, and the hero beside it. */
+const bannerHtml = (ev: { kind: string; x: number; y: number }, chest = false): string => {
+  banner = { kind: ev.kind, x: ev.x, y: ev.y, chest };
+  return `<canvas id="evBanner" class="px" width="150" height="${chest ? 64 : 94}"></canvas>`;
+};
+function paintBanner(tSec: number): void {
+  if (!banner || !ex) return;
+  const cv = document.getElementById('evBanner') as HTMLCanvasElement | null;
+  const c = cv?.getContext('2d');
+  if (!cv || !c) { banner = null; return; }
+  const b = banner, foot = cv.height - 10;
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = (BIOMES[ex.zone] || BIOMES[1]).ground[0];
+  c.fillRect(0, 0, 150, cv.height);
+  c.drawImage(ex.base, Math.max(0, Math.min(WW - 150, b.x - 82)), Math.max(0, Math.min(WH - cv.height, b.y - foot)), 150, cv.height, 0, 0, 150, cv.height);
+  if (b.chest) drawChest(c, ex.zone, 84, foot, 0.8);
+  else if (!drawEvent(c, ex.zone, b.kind, 84, foot, tSec)) themedSite(c, ex.zone, b.kind, 84, foot + 8);
+  const hero = mapHeroFrame(false, 0, tSec);
+  if (hero) { c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(17, foot + 2, 14, 3); c.drawImage(hero, 8, foot - 27); }
+}
+
+const itemName = (id: string): string => SHOP_CONSUMABLES.find(i => i.id === id)?.name ?? id;
+const eventTier = (): number => Math.min(ex!.zone, 5 + Math.floor(ex!.zone / 10));
+const spare = (): string[] => Object.keys(save.loot || {}).filter(id => (save.loot![id] || 0) > 0 && LOOT_BY_ID[id] && !LOOT_BY_ID[id].use && !LOOT_BY_ID[id].rare)
+  .sort((a, b) => LOOT_BY_ID[a].price - LOOT_BY_ID[b].price);
+
+/** Pays a gain out and returns one line per thing the player really got. */
+function takeGain(g: Gain): string[] {
+  const st = ex!, tier = eventTier(), got: string[] = [];
+  if (g.hurt) { const before = curHp(); save.currentHp = Math.max(1, before - Math.round(maxHp() * g.hurt)); got.push(`<span class="ev-bad">-${before - save.currentHp} HP</span>`); }
+  if (g.heal) { const hp = healPct(g.heal); got.push(hp ? `❤ +${hp} HP` : '❤ HP is already full'); }
+  if (g.coins) { save.coins += g.coins * tier; got.push(`🪙 +${g.coins * tier}\u00a0G`); }
+  if (g.xp) { save.xp += g.xp * tier; got.push(`✨ +${g.xp * tier} XP`); }
+  if (g.gems) { save.gems += g.gems; got.push(`💎 +${g.gems} gem${g.gems > 1 ? 's' : ''}`); }
+  if (g.star) { addLoot('star_frag', g.star); got.push(`⭐ Star Fragment x${g.star}`); }
+  if (g.stone) { addLoot('enh_stone', g.stone); got.push(`🪨 Enhance Stone x${g.stone}`); }
+  for (let i = 0; i < (g.loot || 0) + (g.rare || 0); i++) { const d = rollLoot(st.zone, i < (g.loot || 0) ? 0 : 1); addLoot(d.id); got.push(`${d.icon} ${d.name}`); }
+  if (g.gear) {
+    const d = rollGearDrop(st.zone, false, false, save.level || 1, st.difficulty, true);
+    if (d) got.push(`🎁 ${ITEMS[d.id]?.name ?? d.id}${d.dup ? ` (owned: ${d.stones} Enhance Stones)` : ''}`);
+  }
+  const pack = (id: string): void => {
+    const bag = (save.bag ??= {});
+    if ((bag[id] || 0) >= BAG_STACK) { save.coins += 25 * tier; got.push(`🎒 Bag full of ${itemName(id)}: sold for ${25 * tier}\u00a0G`); }
+    else { bag[id] = (bag[id] || 0) + 1; got.push(`🎒 ${itemName(id)}`); }
+  };
+  if (g.bag) pack(g.bag);
+  if (g.buff) {
+    if (save.activeBuffs.includes(g.buff)) pack(g.buff);
+    else { save.activeBuffs.push(g.buff); got.push(`⚔ ${itemName(g.buff)} (next fight)`); }
+  }
+  if (g.map) {
+    const spots = g.map === 'near' ? [{ x: st.hx, y: st.hy, r: 15 }] : st.chests.filter(c => !c.opened).map(c => ({ x: c.x, y: c.y, r: 2 }));
+    for (const s of spots) for (let i = 0; i < st.explored.length; i++) if (Math.hypot(i % MW - Math.floor(s.x / T), Math.floor(i / MW) - Math.floor(s.y / T)) <= s.r) st.explored[i] = 1;
+    st.miniDirty = true;
+    got.push(g.map === 'near' ? '🧭 The land around you is on the map' : `🧭 ${spots.length} chest${spots.length === 1 ? '' : 's'} marked on the map`);
+  }
+  if (g.kind) {
+    bumpQuest('kindness', g.kind);
+    save.kindness = (save.kindness || 0) + g.kind;
+    if (save.kindness >= KINDNESS_GOAL) {
+      save.kindness -= KINDNESS_GOAL;
+      got.push('<b>THE WILDS REMEMBER YOUR KINDNESS!</b>', ...takeGain(KINDNESS_GIFT));
+    } else got.push(`🤝 Kindness ${save.kindness}/${KINDNESS_GOAL}`);
+  }
+  return got;
+}
+const gainHtml = (got: string[]): string => got.length ? `<div class="ev-got">${got.map(g => `<div>${g}</div>`).join('')}</div>` : '';
+
+function runEncounter(ev: EventPoi): void {
+  const e = WILD_EVENT[ev.kind], st = ex!, tier = eventTier();
+  if (!e) return;
+  const choose = (c: Choice): void => {
+    if (st !== ex || ev.done) return;
+    if (c.cost) save.coins -= c.cost * tier;
+    for (let i = 0; i < (c.pay || 0); i++) { const id = spare()[0]; save.loot![id]--; }
+    const o = rollOutcome(c);
+    ev.done = true;
+    bumpQuest('wild_event');
+    const got = takeGain(o);
+    persistExpedition();
+    if (o.hurt || o.fight) SFX.click(); else SFX.win();
+    const body = bannerHtml(ev) + `<div>${o.say}</div>` + gainHtml(got);
+    if (!o.fight) { showModal(e.name.toUpperCase(), body, [{ label: 'CONTINUE', cls: 'btn-gold' }]); return; }
+    const types = roamingTypes(st);
+    const m = newMonster(st, types[Math.floor(Math.random() * types.length)], ev.x, ev.y + 12, o.fight === 'elite');
+    m.siteScene = 11;
+    m.onWin = () => {
+      if (!o.win || st !== ex) return;
+      const won = takeGain(o.win);
+      persistExpedition();
+      showModal(e.name.toUpperCase(), bannerHtml(ev) + '<div>You won, and you keep the reward.</div>' + gainHtml(won), [{ label: 'COLLECT', cls: 'btn-gold' }]);
+    };
+    st.monsters.push(m);
+    showModal(e.name.toUpperCase(), body, [{ label: o.fight === 'elite' ? 'FACE THE ELITE' : 'FIGHT', cls: 'btn-berry', fn: () => engage(m) }]);
+  };
+  const choices = choicesFor(e, save.classId);
+  const mats = spare().reduce((n, id) => n + save.loot![id], 0);
+  showModal(e.name.toUpperCase(), bannerHtml(ev) + e.text + (choices.some(c => c.cost) ? purse() : ''), [
+    ...choices.map((c): ModalBtn => ({
+      label: (c.cls ? `${CLASS_LABEL[c.cls]}: ` : '') + c.label + (c.cost ? ` (${c.cost * tier}\u00a0G)` : c.pay ? ` (${c.pay} materials)` : ''),
+      sub: describeChoice(c, tier, itemName),
+      cls: c.cls ? 'btn-gold' : c.out.some(o => o.fight || o.hurt) ? 'btn-berry' : 'btn-sage',
+      off: c.cost && save.coins < c.cost * tier ? 'Not enough coins' : c.pay && mats < c.pay ? 'Not enough monster materials' : undefined,
+      fn: () => choose(c)
+    })),
+    { label: 'LEAVE', fn: () => { ev.armed = false; } }
+  ]);
 }
 
 function runLandmark(lm: Landmark): void {
@@ -1814,13 +1927,38 @@ const monAnim = new WeakMap<object, MonAnim>();
 const heroAnim = { faceS: 1, moving: 0, lastStep: 0 };
 const dust: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
 
+/** Labels are drawn once and kept: setting a font for every name on every frame is slow on phones. */
+const labels = new Map<string, HTMLCanvasElement>();
 function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
-  c.font = '11px "Jersey 15", monospace';
-  c.textAlign = 'center';
-  c.fillStyle = '#3d3347';
-  c.fillText(text, x + 1, y + 1);
-  c.fillStyle = color;
-  c.fillText(text, x, y);
+  const key = color + text;
+  let l = labels.get(key);
+  if (!l) {
+    const ready = document.fonts?.check('11px "Jersey 15"') ?? true;
+    l = document.createElement('canvas');
+    const g = l.getContext('2d')!, font = '11px "Jersey 15", monospace';
+    g.font = font;
+    l.width = (Math.ceil(g.measureText(text).width / 2) * 2 + 6) * 2;
+    l.height = 32;
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    g.font = font;
+    g.textAlign = 'center';
+    g.fillStyle = '#3d3347';
+    g.fillText(text, l.width / 4 + 1, 12);
+    g.fillStyle = color;
+    g.fillText(text, l.width / 4, 11);
+    if (labels.size > 160) labels.clear();
+    if (ready) labels.set(key, l);
+  }
+  c.drawImage(l, Math.round((x - l.width / 4) * 2) / 2, Math.round((y - 11) * 2) / 2, l.width / 2, 16);
+}
+
+/** A label on a dark plate with a gold rim: readable on snow as well as in a cave. */
+function drawTag(c: CanvasRenderingContext2D, text: string, x: number, y: number): void {
+  const w = text === '?' ? 13 : Math.ceil(text.length * 5.6) + 8, l = Math.round(x - w / 2), t = Math.round(y - 10);
+  c.fillStyle = '#e0a93a'; c.fillRect(l + 1, t, w - 2, 14); c.fillRect(l, t + 1, w, 12);
+  c.fillStyle = '#33243f'; c.fillRect(l + 1, t + 1, w - 2, 12);
+  c.fillStyle = '#e0a93a'; c.fillRect(l + (w >> 1) - 1, t + 14, 3, 1); c.fillRect(l + (w >> 1), t + 15, 1, 1);
+  drawText(c, text, l + w / 2, y, '#ffe08a');
 }
 
 const starRows = [16, 16, 56, 511, 254, 124, 124, 198, 130];
@@ -1847,12 +1985,14 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   if (ex !== st) return;
   const c = canvas.getContext('2d');
   if (!c) return;
-  c.setTransform(2, 0, 0, 2, 0, 0);
-  c.imageSmoothingEnabled = false;
+  // The camera glides in half pixels (the canvas holds two per world pixel): everything is still placed on whole
+  // pixels, then the whole picture shifts by the missing half. Rounding it away made every step stutter.
   const { cx, cy } = camPos(st);
-  const camX = Math.round(cx);
-  const camY = Math.round(cy);
-  c.drawImage(st.base, camX, camY, VW, VH, 0, 0, VW, VH);
+  const camX = Math.floor(cx + 0.25);
+  const camY = Math.floor(cy + 0.25);
+  c.setTransform(2, 0, 0, 2, cx + 0.25 - camX >= 0.5 ? -1 : 0, cy + 0.25 - camY >= 0.5 ? -1 : 0);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(st.base, camX, camY, VW + 1, VH + 1, 0, 0, VW + 1, VH + 1);
 
   const planted = st.scene && sceneArt(st.zone) ? st.scene : undefined;
   livingGround(c, st, camX, camY, VW, VH, MW, tSec, !!planted);
@@ -1879,21 +2019,16 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   q.push({ y: st.gate.y - 40, draw: () => {
     const x = Math.round(st.gate.x - camX);
     const y = Math.round(st.gate.y - camY);
-    meadowGate(c, x, y, tSec);
-    drawText(c, 'VILLAGE', x, y - 32, '#fffaf0');
+    if (!drawEvent(c, st.zone, 'gate', x, y + 12, tSec)) meadowGate(c, x, y, tSec);
+    drawText(c, 'VILLAGE', x, y - 68, '#fffaf0');
   } });
   for (const w of st.warps) {
     q.push({ y: w.y - 30, draw: () => {
       const x = Math.round(w.x - camX);
       const y = Math.round(w.y - camY);
       const pulse = 0.5 + 0.5 * Math.sin(tSec * 3 + w.idx);
-      c.fillStyle = `rgba(127,224,232,${0.25 + pulse * 0.3})`;
-      c.fillRect(x - 11, y - 3, 22, 8);
-      c.fillStyle = '#7fe0e8'; c.fillRect(x - 8, y - 2, 16, 6);
-      c.fillStyle = '#fffaf0'; c.fillRect(x - 5, y - 1, 10, 4);
-      c.fillStyle = '#3d3347'; c.fillRect(x - 1, y - 14, 2, 12);
-      c.fillStyle = '#b8f0f4'; c.fillRect(x - 3, y - 20 - Math.round(pulse * 2), 6, 6);
-      drawText(c, 'WARP', x, y - 26 - Math.round(pulse * 2), '#b8f0f4');
+      drawEvent(c, st.zone, 'warp', x, y + 6, tSec);
+      drawText(c, 'WARP', x, y - 62 - Math.round(pulse * 2), '#b8f0f4');
     } });
   }
   for (const lm of st.landmarks) {
@@ -1928,7 +2063,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   for (const ch of st.chests) {
     ch.lid = Math.max(0, Math.min(1, ch.lid + (ch.raised ? 1 : -1) * dt * 4));
     if (Math.abs(ch.x - camX - VW / 2) > VW / 2 + 20 || Math.abs(ch.y - camY - VH / 2) > VH / 2 + 28) continue;
-    q.push({ y: ch.y, draw: () => paintChest(c, st.zone, ch.x - camX, ch.y - camY, ch.lid, ch.opened, tSec) });
+    q.push({ y: ch.y, draw: () => { drawChest(c, st.zone, ch.x - camX, ch.y - camY + 7, ch.lid); } });
   }
   for (const ev of st.events) {
     if (ev.id>=106 && st.largeSites) {
@@ -1938,28 +2073,30 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       q.push({y:depth,draw:()=>{
         const behind=st.hy<depth && st.hy>ev.y-90 && Math.abs(st.hx-ev.x)<54;
         if(behind)c.globalAlpha=0.48;
-        if(st.court && st.zone<8 && ev.kind!=='rescue'){
-          const id=['','F','P','R','G','L','','J','A','W','U'][st.zone];
-          furnish(c,st.zone,id,x-28,y-14,tSec);
+        if(st.court && st.zone===7 && ev.kind!=='rescue'){
+          furnish(c,st.zone,'J',x-28,y-14,tSec);
         }
-        if (ev.kind==='rescue') drawRescue(c,x,y,tSec,st.zone,ev.done);
+        if (drawPoi(c,st.zone,ev.kind,x,y-8,tSec)) { /* illustrated site */ }
         else if (themedSite(c,st.zone,ev.kind,x,y)) { /* zone art */ }
-        else if (!(st.candy && candyArt(c,ev.kind==='choir'?7:ev.kind==='mailbox'?1:0,x,y-12,79)) &&
-                 !(st.magma && drawDepot(c,x,y,ev.kind))) {
-          drawSite(c,ev.kind,x,y,tSec);
-        }
+        else if (st.candy) candyArt(c,ev.kind==='choir'?7:ev.kind==='mailbox'?1:0,x,y-12,79);
+        else if (st.magma) drawDepot(c,x,y,ev.kind);
         if(behind)c.globalAlpha=1;
       }});
     }
-    if (ev.done || (ev.id >= 106 && !st.explored[tileIdx(ev.x >> 4, ev.y >> 4)])) continue;
-    q.push({ y: ev.y, draw: () => {
-      const x = Math.round(ev.x - camX);
-      const y = Math.round(ev.y - camY);
+    if (ev.id >= 106 && st.largeSites) continue; // drawn above, its star comes later
+    if (ev.done && (WILD_EVENT[ev.kind]?.leaves ?? true)) continue;
+    if (Math.abs(ev.x - camX - VW / 2) > VW / 2 + 48 || ev.y < camY - 8 || ev.y > camY + VH + 90) continue;
+    const front = ev.y - 4;
+    q.push({ y: front, draw: () => {
+      const x = Math.round(ev.x - camX), y = Math.round(ev.y - camY);
+      const behind = st.hy < front && st.hy > ev.y - 78 && Math.abs(st.hx - ev.x) < 42;
+      if (behind) c.globalAlpha = 0.5;
+      drawEvent(c, st.zone, ev.kind, x, y, tSec);
+      c.globalAlpha = 1;
+      if (ev.done) return;
       const bob = Math.round(Math.sin(tSec * 3 + ev.id) * 1.5);
-      if (ev.kind !== 'rescue' && !((st.magma || st.candy) && ev.id>=106 && st.largeSites)) drawEvent(c, ev.kind, x, y, tSec);
-      if (ev.id >= 106) {
-        if (!st.largeSites) drawStar(c, x, y, bob);
-      } else drawText(c, '?', x, y - 20 + bob, '#fffaf0');
+      if (ev.id >= 106) drawStar(c, x, y - 40, bob);
+      else drawTag(c, '?', x, y - eventHeight(ev.kind) - 8 + bob);
     } });
   }
   const marked = st.attack ? st.attack.target : attackTarget(st);
@@ -2025,8 +2162,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     }
     heroAnim.lastStep = step;
     const sp = mapHeroFrame(st.walking, ph, tSec) ?? (st.walking ? ((ph % 1) < 0.5 ? heroA : heroB) : (Math.floor(tSec * 2.2) % 2 === 1 ? heroB : heroA));
-    const x = Math.round(st.hx - camX);
-    const footY = Math.round(st.hy - camY) + 10;
+    const x = Math.round((st.hx - camX) * 2) / 2;
+    const footY = Math.round((st.hy - camY) * 2) / 2 + 10;
     const shw = Math.round(12 * (1 - pose.air * 0.4));
     c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(x - Math.round(shw / 2), footY - 3, shw, 3);
     if (st.attack) {
@@ -2080,8 +2217,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     const x=ev.x-camX, y=ev.y-camY;
     const bob=Math.round(Math.sin(tSec*3)*1.5);
     drawStar(c,x,y,bob);
-    if (ev.id === 109) drawText(c,'RESCUE',x,y-36,'#fff2a0');
-    else if (ev.id === 108) drawText(c,'PUZZLE',x,y-36,'#fff2a0');
+    if (ev.id === 109) drawTag(c,'RESCUE',x,y-100);
+    else if (ev.id === 108) drawTag(c,'PUZZLE',x,y-100);
     else if (Math.hypot(st.hx-ev.x,st.hy-ev.y)<32) drawText(c,'EXPLORE',x,y+16,'#fff2a0');
   }
   if(st.candy?.syrup[tileIdx(st.hx>>4,st.hy>>4)]) {
@@ -2091,24 +2228,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     const m=st.magma;
     drawText(c,m.flash && m.lastHit ? `BURN -${m.lastHit} HP` : 'LAVA!',Math.round(st.hx-camX),Math.round(st.hy-camY)-32,'#ffb53a');
   }
-  // fog of war
-  {
-    const x0 = Math.max(0, Math.floor(camX / T));
-    const y0 = Math.max(0, Math.floor(camY / T));
-    const x1 = Math.min(MW - 1, Math.ceil((camX + VW) / T));
-    const y1 = Math.min(MH - 1, Math.ceil((camY + VH) / T));
-    const unseen = (x: number, y: number): boolean => x < 0 || y < 0 || x >= MW || y >= MH || !st.explored[tileIdx(x, y)];
-    for (let ty = y0; ty <= y1; ty++) {
-      for (let tx = x0; tx <= x1; tx++) {
-        const px0 = tx * T - camX;
-        const py0 = ty * T - camY;
-        if (unseen(tx, ty)) { c.fillStyle = '#1b1526'; c.fillRect(px0, py0, T, T); }
-        else if (unseen(tx - 1, ty) || unseen(tx + 1, ty) || unseen(tx, ty - 1) || unseen(tx, ty + 1)) {
-          c.fillStyle = 'rgba(27,21,38,0.5)'; c.fillRect(px0, py0, T, T);
-        }
-      }
-    }
-  }
+  drawFog(c, st, camX, camY);
   drawWeather(c, (BIOMES[st.zone] || BIOMES[1]).weather, dt, tSec, camX, camY, VW, VH);
   if (st.attack) {
     const a = st.attack, m = a.target;
@@ -2117,17 +2237,37 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       { x: a.aim.x-camX, y: a.aim.y-camY-(m?.boss?19:m?.elite?11:6) }, !!m?.boss, a.direction, !!m);
   }
   drawMinimap(st, tSec);
+  paintBanner(tSec);
 
-  // soft vignette for atmosphere
-  const g = c.createRadialGradient(VW / 2, VH / 2, VH * 0.35, VW / 2, VH / 2, VH * 0.75);
-  g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(30,20,45,0.32)');
-  c.fillStyle = g;
-  c.fillRect(0, 0, VW, VH);
-  updateHud();
+  if (tSec - hudAt > 0.1 || tSec < hudAt) { hudAt = tSec; updateHud(); }
+}
+let hudAt = 0;
+
+/** Fog of war as one small picture (a pixel per tile), redrawn only when a step uncovers something. */
+const fog = document.createElement('canvas');
+let fogOf: ExploreState | null = null;
+function drawFog(c: CanvasRenderingContext2D, st: ExploreState, camX: number, camY: number): void {
+  if (fogOf !== st || st.fogDirty) {
+    fog.width = MW + 2; fog.height = MH + 2; // one tile of darkness around the map
+    const f = fog.getContext('2d')!, img = f.createImageData(MW + 2, MH + 2);
+    const unseen = (x: number, y: number): boolean => x < 0 || y < 0 || x >= MW || y >= MH || !st.explored[tileIdx(x, y)];
+    for (let y = -1; y <= MH; y++) for (let x = -1; x <= MW; x++) {
+      const o = ((y + 1) * (MW + 2) + x + 1) * 4;
+      const dark = unseen(x, y) ? 255 : unseen(x - 1, y) || unseen(x + 1, y) || unseen(x, y - 1) || unseen(x, y + 1) ? 128 : 0;
+      img.data[o] = 27; img.data[o + 1] = 21; img.data[o + 2] = 38; img.data[o + 3] = dark;
+    }
+    f.putImageData(img, 0, 0);
+    fogOf = st;
+    st.fogDirty = false;
+  }
+  c.drawImage(fog, 0, 0, MW + 2, MH + 2, -T - camX, -T - camY, (MW + 2) * T, (MH + 2) * T);
 }
 
+let miniAt = 0;
 function drawMinimap(st: ExploreState, tSec: number): void {
+  // the dots move one tile at a time: ten pictures a second are plenty
+  if (!st.miniDirty && tSec - miniAt < 0.1 && tSec >= miniAt) return;
+  miniAt = tSec;
   const cv = document.getElementById('exMini') as HTMLCanvasElement | null;
   if (!cv) return;
   const m = cv.getContext('2d');
@@ -2146,6 +2286,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
     }
     st.miniImg = img;
     st.miniDirty = false;
+    st.fogDirty = true;
   }
   if (cv.width !== MW) { cv.width = MW; cv.height = MH; }
   m.putImageData(st.miniImg, 0, 0);

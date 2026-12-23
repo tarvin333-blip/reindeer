@@ -21,6 +21,17 @@
       "from": "2026-12-23",
       "to": "2027-01-10",
       "go": "mail"
+    },
+    {
+      "id": "patch-234",
+      "tag": "NEW",
+      "title": "20 NEW ENCOUNTERS",
+      "art": "news",
+      "text": "A trapped reindeer, a frozen knight, a sleeping bear... The Wilds are full of stories.",
+      "lines": ["Your choice decides the reward, and the risk is written on the button", "Every class has choices of its own", "Kind deeds fill your Kindness and earn a gift"],
+      "from": "2026-12-23",
+      "to": "2027-01-20",
+      "go": "wilds"
     }
   ],
   "mail": [

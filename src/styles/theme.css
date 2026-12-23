@@ -4790,3 +4790,12 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .mail-fab { padding: 5px 17px 5px 9px; }
 .mail-lead { align-self: flex-start; padding: 2px 9px 3px; background: rgba(38, 22, 34, 0.86); }
 #mailModal .modal-box > div:first-child > span { gap: 5px; }
+
+/* ───────── Wilds encounters (PATCH 234) ───────── */
+#evBanner { display: block; width: 300px; max-width: 100%; margin: 0 auto 8px; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--ink, #43394f); }
+.ev-sub { font-size: 14px; line-height: 1.15; opacity: 0.92; margin-top: 2px; white-space: normal; }
+#exploreModalBtns .px-btn { white-space: normal; height: auto; flex-direction: column; gap: 0; }
+.ev-got { margin-top: 8px; padding: 6px 8px; background: rgba(224, 169, 58, 0.18); font-size: 16px; line-height: 1.4; }
+.ev-bad { color: var(--berry-d, #b03a4e); }
+/* the soft dark rim lies over the map as its own layer, so the canvas does not repaint it 60 times a second */
+.ex-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle farthest-side at 50% 50%, rgba(30, 20, 45, 0) 47%, rgba(30, 20, 45, 0.32) 100%); }

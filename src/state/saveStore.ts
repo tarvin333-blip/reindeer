@@ -60,6 +60,7 @@ export interface SaveState {
   newsGot?: string[]; // official mail (public/news.json): opened gifts / read / deleted
   newsRead?: string[];
   newsGone?: string[];
+  kindness?: number; // 0-4: kind choices in Wilds events, the fifth pays a gift (PATCH 234)
   tour?: Record<string, number>; // features looked at per unlock chapter (PATCH 232, data/unlocks.ts)
   raidDay?: { d: string; n: number }; // fully paid boss raids today (PATCH 231)
   duelDay?: { d: string; n: number }; // live friend duel rewards claimed today (PATCH 65, max DUEL_DAILY)
@@ -96,6 +97,7 @@ export interface ExpeditionSave {
   fog?: string; // explored-tile bitmap (hex)
   defeated?: number[]; // defeated seeded Wilds monsters; runtime spawns remain renewable
   passMarked?: boolean;
+  moreEvents?: boolean; // PATCH 234: eight different encounters on clear ground
   rescueSite?: boolean; // Fourth courtyard only on fresh PATCH 160 trips
   puzzleSites?: boolean; // Missing on maps with the original two courtyards
   wildPack?: boolean; // PATCH 156: absent keeps the original pair of enemies

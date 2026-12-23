@@ -1,33 +1,4 @@
-import { sharedImage } from '../graphics/assetLoader';
-
 export const puzzleKinds = ['parcels', 'windmill', 'chimes', 'gondola', 'observatory'];
-const cell = 56;
-const atlas = import.meta.env.BASE_URL + 'assets/maps/puzzle_sites.webp?v=158';
-const colors = ['#ffde72','#fffaff','#86ffff','#ffc185','#fff6aa'];
-
-export function drawPuzzle(c: CanvasRenderingContext2D, frame: number, x: number, y: number, t: number) {
-  const img = sharedImage(atlas);
-  if (!img.naturalWidth) return;
-  c.save();
-  c.imageSmoothingEnabled = false;
-  c.drawImage(img, cell * frame, 0, cell, cell, x-56, y-100, 112, 112);
-  c.restore();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  c.save();
-  c.fillStyle = colors[frame];
-  const alpha = c.globalAlpha;
-  for (let i=0; i<9; i++) {
-    const phase = (t*0.32+i*0.37)%1;
-    const dx = Math.round((i*37)%93-46+Math.sin(t+i)*4);
-    c.globalAlpha = alpha*Math.sin(Math.PI*phase);
-    c.fillRect(x+dx,y-9-Math.round(phase*80),i%3===0 ? 3 : 2,2);
-  }
-  c.restore();
-}
-
-export function vignette(frame: number) {
-  return `<div style="margin:auto;width:112px;height:112px;background:url('${atlas}') -${frame*112}px 0 no-repeat;background-size:672px 112px;image-rendering:pixelated"></div>`;
-}
 
 // The same expedition always gives the same clue, including after leaving and resuming.
 export function winterPuzzle(frame: number, seed: number) {
@@ -65,10 +36,10 @@ export function winterPuzzle(frame: number, seed: number) {
   }
 }
 
-export function mountPuzzle(body: HTMLElement, frame: number, seed: number, solve: (result:string)=>void) {
+export function mountPuzzle(body: HTMLElement, picture: string, frame: number, seed: number, solve: (result:string)=>void) {
   const puzzle = winterPuzzle(frame,seed);
   const picked: number[] = [];
-  body.innerHTML = vignette(frame)+`<div style="text-align:center">${puzzle.clue}
+  body.innerHTML = picture+`<div style="text-align:center">${puzzle.clue}
     <div role="status" style="margin:6px 0;color:var(--sage-d)">0 / ${puzzle.order.length}</div>
     <div style="display:flex;gap:4px"></div></div>`;
   const status = body.querySelector('[role=status]')!;

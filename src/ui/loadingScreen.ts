@@ -3,6 +3,9 @@ import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
+  'A ? in the Wilds is an encounter. Every button shows what it can pay and what it can cost.',
+  'Kind choices in the Wilds fill your Kindness. At 5 you get gems, stones and a Star Fragment.',
+  'Each class has its own gold choice in every encounter. Try another hero and see what changes.',
   'In the Wilds, drag the joystick to walk and press ATTACK with your other thumb.',
   'Fresh maps in Zones 1 to 5 have sparkling foes. They alternate two board moves. Watch NEXT before you stack.',
   'The Drift Yeti sprints from close range. The Rift Owl spots you from afar. Strike before they reach you!',

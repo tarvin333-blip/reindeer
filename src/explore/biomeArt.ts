@@ -263,6 +263,7 @@ function spawn(w: BiomeWeather, vw: number, vh: number, anywhere: boolean): Part
   return { x, y, s: 0.6 + Math.random() * 0.8, ph: Math.random() * Math.PI * 2, col, life: anywhere ? Math.random() : 0 };
 }
 
+const GUST = ['#ffffff8c', '#ffffffa6', '#ffffffcc', '#ffffffe8'];
 export function drawWeather(c: Ctx, w: BiomeWeather, dt: number, tSec: number, camX: number, camY: number, vw: number, vh: number): void {
   if (curWeather !== w) {
     curWeather = w;
@@ -295,7 +296,7 @@ export function drawWeather(c: Ctx, w: BiomeWeather, dt: number, tSec: number, c
         p.x += (100 + p.s * 74) * gust * dt;
         p.y += (30 + p.s * 18) * dt;
         wrap(p);
-        c.fillStyle = `rgba(255,255,255,${(0.45 + p.s * 0.35).toFixed(2)})`;
+        c.fillStyle = GUST[Math.min(3, Math.floor(p.s * 2))];
         c.fillRect(Math.round(p.x), Math.round(p.y), p.s > 1.1 ? Math.round(6 * gust) : 2, 1);
         if (p.s > 1.22 && gust > 0.9) px(c, '#d6edff99', Math.round(p.x) - 5, Math.round(p.y) - 1, 5, 1);
         break;

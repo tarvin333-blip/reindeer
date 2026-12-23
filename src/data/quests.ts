@@ -17,7 +17,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -224,6 +224,12 @@ export const QUESTS: QuestDef[] = [
   { chain: 'local_sites', id: 'qw_local', npc: 'elder', title: 'A Local Secret', target: 1, key: 'local_site',
     teach: 'Tap the star at the entrance of a local site. Solve a puzzle, choose a reward or use MARK THE PASS to find the hidden approach to the boss.',
     goal: 'Complete a gold-star event', reward: { gems: 1, coins: 60 }, go: 'wilds' },
+  { chain: 'encounters', id: 'qw_events', npc: 'elder', title: 'Strange Meetings', target: 3, key: 'wild_event',
+    teach: 'A <b>?</b> in the Wilds is an encounter. Every button says what it can pay and what it can cost. A gold button is a choice only your class has!',
+    goal: 'Finish 3 encounters', reward: { coins: 90, gems: 1 }, go: 'wilds' },
+  { chain: 'encounters', id: 'qw_kind', npc: 'elder', title: 'A Warm Heart', target: 5, key: 'kindness',
+    teach: 'Kind choices pay less today, but each one fills your <b>Kindness</b>. At 5 the Wilds send you a gift.',
+    goal: 'Earn 5 Kindness', reward: { sp: 1, loot: { star_frag: 1 } }, go: 'wilds' },
   { chain:'rescue', id:'qw_rescue', npc:'elder', title:'Paws in the Snow', target:1, key:'fox_rescue',
     teach:'Find RESCUE in a fresh Zone 1–5 trip. Guide the fox across snow to the key, then its cabin. You can backtrack freely.',
     goal:'Bring a lost fox home', reward:{gems:1,coins:50}, go:'wilds' },

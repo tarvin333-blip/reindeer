@@ -1,6 +1,7 @@
 // PATCH 182. Landscape for every zone: organic ground and water, a main avenue with side paths to
 // each site, lamp rhythm, forecourts, mixed groves and themed landmarks.
 // Purely visual: nothing here changes collision, seeds, spawns or saves.
+import { drawMeadowMark } from './poiArt';
 import { sharedImage } from '../graphics/assetLoader';
 import { hash, oval, box } from './meadow';
 import { landmarkPoint, type LandmarkKind } from './landmarks';
@@ -466,7 +467,7 @@ export function drawPlants(c: C, st: SceneMap & { hx: number; hy: number; explor
 const COLUMN: Record<number, number> = { 5: 11, 6: 11 };
 /** Themed landmark. Returns false to keep the original art (Cookie Meadow, or while loading). */
 export function themedLandmark(c: C, z: number, kind: LandmarkKind, x: number, y: number, t: number): boolean {
-  const img = z > 1 ? sceneArt(z) : null;
+  const img = sceneArt(z);
   if (!img) return false;
   if (kind === 'ruins') {
     const col = COLUMN[z] ?? 12;
@@ -475,7 +476,8 @@ export function themedLandmark(c: C, z: number, kind: LandmarkKind, x: number, y
   }
   const i = { hut: 0, tree: 1, spring: 2, pit: 3 }[kind];
   const foot = { hut: 1, tree: 2, spring: 6, pit: 20 }[kind];
-  c.drawImage(img, i * 96, 256, 96, 96, x - 48, y + foot - 94, 96, 96);
+  if (z === 1) { if (!drawMeadowMark(c, i, x, y + foot)) return false; }
+  else c.drawImage(img, i * 96, 256, 96, 96, x - 48, y + foot - 94, 96, 96);
   if (kind === 'spring' || kind === 'pit') for (let j = 0; j < 4; j++) {
     const k = (t * 0.4 + j / 4) % 1;
     c.globalAlpha = Math.sin(k * Math.PI);

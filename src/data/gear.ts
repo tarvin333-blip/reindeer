@@ -113,10 +113,10 @@ export interface GearDrop { id: string; dup: boolean; stones: number }
  * elites and bosses drop more often, deeper zones raise the odds of epic /
  * legendary. Legacy Legendary gear drops from elites/bosses in zone 3+; new Hell gear starts in zone 1.
  */
-export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monsterLv: number, mode: Difficulty = 'normal'): GearDrop | null {
+export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monsterLv: number, mode: Difficulty = 'normal', sure = false): GearDrop | null {
   const normalChance = boss ? 0.35 : elite ? 0.15 : 0.04 + Math.min(0.03, monsterLv * 0.0015);
   const chance = mode === 'hell' ? (boss ? 0.52 : elite ? 0.25 : 0.12) : mode === 'hard' ? (boss ? 0.42 : elite ? 0.19 : 0.09) : normalChance;
-  if (Math.random() >= chance) return null;
+  if (!sure && Math.random() >= chance) return null;
   const z = Math.min(5, Math.max(1, zone));
   const w: Record<Rarity, number> = {
     common: Math.max(10, 60 - z * 8),
