@@ -2,7 +2,7 @@ import { BLIZZARD_HITS } from './iceStorms';
 import { CLOCK } from './frostUlt';
 // Which physics particles go with which combat effect. Attacks: motes GATHER on the caster
 // (charge), then the hit BURSTS shards on the target that fall, bounce and cool down.
-// Buffs gather on the hero's own body. Timings are fractions of the effect's duration so the
+// The charge gathers on the WEAPON only (staff_crystal). Buffs gather on the hero's own body. Timings are fractions of the effect's duration so the
 // particles line up with the drawn frames (impact = the frame where the hit lands).
 import { RAIN } from './archerUlt';
 import { HARVEST } from './reaperUlt';
@@ -13,6 +13,9 @@ import { CLASS_HIT } from './classFx';
 import { save } from '../state/saveStore';
 import { anchorOf, burst, float, gather, landingX } from './pixelParticles';
 import type { CombatVfxType } from './combatVfx';
+
+/** What each class draws into its weapon. */
+const CHARGE: Record<string, typeof PAL.ice> = { frost: PAL.ice, scythe: PAL.reaper, archer: PAL.green, striker: PAL.gold, vanguard: PAL.gold, cleric: PAL.gold };
 
 type Target = 'hero' | 'boss';
 const at = (ms: number, f: () => void): void => { window.setTimeout(f, Math.max(0, ms)); };
@@ -69,16 +72,16 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'skill_shieldslam': { // follows the user's frames: charge on the shield, air tears, dash trail, impact
       const h0 = anchorOf('hero');
       const shx = h0.x + h0.w * 0.4, shy = h0.y + h0.h * 0.2;            // the shield
-      gather(shx, shy, { count: 16, radius: 24, ms: dur * 0.13, pal: PAL.ice });
+      gather(shx, shy, { count: 16, radius: 24, ms: dur * 0.13, pal: PAL.ice, shape: 'spark' });
       at(dur * 0.13, () => {                                              // the barrier tears: air shards blow back
-        burst(shx, shy, { count: 30, speed: 160, big: 0.5, pal: PAL.ice, angle: Math.PI, spread: 1.7, gravity: 90, drag: 3, life: 0.55, ground: h0.ground });
-        burst(shx, shy - 6, { count: 8, speed: 120, pal: PAL.ice, angle: -Math.PI / 2 - 0.4, spread: 0.7, gravity: 160, life: 0.5, ground: h0.ground });
-        burst(shx, shy + 6, { count: 8, speed: 110, pal: PAL.ice, angle: Math.PI / 2 + 0.4, spread: 0.7, gravity: 200, life: 0.5, ground: h0.ground, bounce: 0.5 });
+        burst(shx, shy, { count: 30, speed: 160, big: 0.5, pal: PAL.ice, shape: 'spark', angle: Math.PI, spread: 1.7, gravity: 90, drag: 3, life: 0.55, ground: h0.ground });
+        burst(shx, shy - 6, { count: 8, speed: 120, pal: PAL.ice, shape: 'spark', angle: -Math.PI / 2 - 0.4, spread: 0.7, gravity: 160, life: 0.5, ground: h0.ground });
+        burst(shx, shy + 6, { count: 8, speed: 110, pal: PAL.ice, shape: 'spark', angle: Math.PI / 2 + 0.4, spread: 0.7, gravity: 200, life: 0.5, ground: h0.ground, bounce: 0.5 });
       });
       for (let i = 1; i <= 5; i++) at(dur * (0.13 + i * 0.03), () => {    // speed trail behind the charging shield
         const b = anchorOf('boss'), k = (i / 6) ** 2;
         const x = shx + (b.x - b.w * 0.4 - shx) * k;
-        burst(x, shy + 2, { count: 7, speed: 80, big: 0.5, pal: PAL.ice, angle: Math.PI, spread: 0.5, gravity: 0, drag: 4, life: 0.3, jitter: 5 });
+        burst(x, shy + 2, { count: 7, speed: 80, big: 0.5, pal: PAL.ice, shape: 'spark', angle: Math.PI, spread: 0.5, gravity: 0, drag: 4, life: 0.3, jitter: 5 });
       });
       at(dur * 0.3, () => {                                               // impact: shards, sparks, floor dust
         const a = T();
@@ -88,23 +91,16 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       });
       break;
     }
-    case 'skill_bulwark': { // follows the user's frames: ring gathers, water splashes up, column rises, sparkles scatter
+    case 'skill_bulwark': { // follows the user's frames: ring gathers, water splashes up, column rises
       const a0 = anchorOf('hero');
       gather(a0.x, a0.ground - 3, { count: 18, radius: 30, ms: dur * 0.12, pal: PAL.ice });
       at(dur * 0.12, () => { const a = anchorOf('hero');                  // the column sprouts: splash from the ring
-        burst(a.x, a.ground - 2, { count: 26, speed: 150, pal: PAL.ice, angle: -Math.PI / 2, spread: 1.3, gravity: 300, ground: a.ground, life: 0.9, bounce: 0.5, big: 0.4 });
+        burst(a.x, a.ground - 2, { count: 26, speed: 150, pal: PAL.ice, shape: 'drop', angle: -Math.PI / 2, spread: 1.3, gravity: 300, ground: a.ground, life: 0.9, bounce: 0.5, big: 0.4 });
       });
       at(dur * 0.2, () => { const a = anchorOf('hero');                   // the full pillar lands: spray up the column + floor splash
-        burst(a.x, a.ground - 4, { count: 18, speed: 240, pal: PAL.ice, angle: -Math.PI / 2, spread: 0.35, gravity: 110, life: 0.8, drag: 1.4 });
-        burst(a.x - 6, a.ground - 1, { count: 10, speed: 120, pal: PAL.ice, angle: Math.PI + 0.35, spread: 0.6, gravity: 320, ground: a.ground, life: 0.6, bounce: 0.5 });
-        burst(a.x + 6, a.ground - 1, { count: 10, speed: 120, pal: PAL.ice, angle: -0.35, spread: 0.6, gravity: 320, ground: a.ground, life: 0.6, bounce: 0.5 });
-      });
-      for (let i = 0; i < 5; i++) at(dur * (0.24 + i * 0.065), () => {   // motes keep rising along the pillar
-        const a = anchorOf('hero');
-        float(a.x, a.ground, a.w * 0.55, { count: 5, pal: PAL.ice, life: 1.0 });
-      });
-      at(dur * 0.55, () => { const a = anchorOf('hero');                  // the pillar breaks into drifting sparkles
-        burst(a.x, a.y - a.h * 0.1, { count: 28, speed: 95, pal: PAL.ice, spread: Math.PI * 2, gravity: 30, drag: 2.6, life: 1.1, big: 0.35 });
+        burst(a.x, a.ground - 4, { count: 18, speed: 240, pal: PAL.ice, shape: 'drop', angle: -Math.PI / 2, spread: 0.35, gravity: 110, life: 0.8, drag: 1.4 });
+        burst(a.x - 6, a.ground - 1, { count: 10, speed: 120, pal: PAL.ice, shape: 'drop', angle: Math.PI + 0.35, spread: 0.6, gravity: 320, ground: a.ground, life: 0.6, bounce: 0.5 });
+        burst(a.x + 6, a.ground - 1, { count: 10, speed: 120, pal: PAL.ice, shape: 'drop', angle: -0.35, spread: 0.6, gravity: 320, ground: a.ground, life: 0.6, bounce: 0.5 });
       });
       break;
     }
@@ -128,7 +124,6 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.42, () => { const a = T(); burst(a.x, a.y, { count: 18, speed: 90, pal: PAL.violet, gravity: 120, ground: a.ground }); });
       break;
     case 'skill_slash':
-      gather(C().x, C().y, { count: 18, radius: 30, ms: dur * 0.3, pal: PAL.fire });
       at(dur * 0.35, () => { const a = T(); burst(a.x, a.y, { count: 28, speed: 130, pal: PAL.fire, ground: a.ground, big: 0.45 }); });
       break;
     // ---- ice: charge on the caster, shards jump out of the spikes and rattle on the ice
@@ -138,13 +133,12 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.66, () => { const a = T(); burst(a.x, a.y, { count: 18, speed: 120, pal: PAL.ice, angle: -0.6, spread: 1.6, ground: a.ground, life: 0.8, big: 0.4 }); });
       break;
     case 'skill_ice':
-      gather(C().x, C().y, { count: 20, radius: 30, ms: dur * 0.25, pal: PAL.ice });
       at(dur * 0.2, () => { const a = T(); burst(a.x, a.ground - 4, { count: 22, speed: 140, pal: PAL.ice, angle: -Math.PI / 2, spread: 1.6, ground: a.ground, life: 1.0, bounce: 0.5 }); });
       at(dur * 0.62, () => { const a = T(); burst(a.x, a.y + a.h * 0.2, { count: 26, speed: 110, pal: PAL.ice, ground: a.ground, life: 1.0, big: 0.5 }); });
       break;
     case 'skill_blizzard': // every wall that breaks throws snow on past the enemy
       BLIZZARD_HITS.forEach((h, k) => at(dur * h, () => { const a = T();
-        burst(a.x, a.y, { count: 12 + k * 5, speed: 170 + k * 25, pal: PAL.ice, angle: -0.35, spread: 1.2, gravity: 260, ground: a.ground, life: 0.7, bounce: 0.3 }); }));
+        burst(a.x, a.y, { count: 12 + k * 5, speed: 170 + k * 25, pal: PAL.ice, shape: 'spark', angle: -0.35, spread: 1.2, gravity: 260, ground: a.ground, life: 0.7, bounce: 0.3 }); }));
       break;
     case 'skill_polar': // motes of light rise out of the turning veil
       at(dur * 0.42, () => { const a = T(); float(a.x, a.ground, a.w * 1.3, { count: 16, pal: PAL.aurora, life: 1.4 }); });
@@ -153,7 +147,7 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       break;
     case 'staff_crystal': { // motes swirl into the staff tip, then a small sparkle burst on release
       const h = anchorOf('hero');
-      gather(h.x + h.w * 0.5, h.ground - h.h * 0.62, { count: 12, radius: 18, ms: dur * 0.4, pal: save.classId === 'frost' || save.classId === 'scythe' ? PAL.ice : PAL.gold });
+      gather(h.x + h.w * 0.5, h.ground - h.h * 0.62, { count: 12, radius: 18, ms: dur * 0.4, pal: CHARGE[save.classId] ?? PAL.gold });
       break;
     }
     case 'glacier_armor':
@@ -167,7 +161,6 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'shield': case 'skill_ward': {
       const pal = type === 'skill_ward' ? PAL.ice : PAL.ice;
       gather(T().x, T().y, { count: 24, radius: 36, ms: dur * 0.3, pal });
-      at(dur * 0.72, () => { const a = T(); burst(a.x, a.y, { count: 26, speed: 80, pal, gravity: 90, ground: a.ground, life: 0.7, drag: 3 }); });
       break;
     }
     case 'skill_holylight': { // follows the user's frames: gold motes drawn into the ring while it forms,
@@ -186,26 +179,24 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       // splash when it glows (the heal), the heart's sparkle, leaves flung out when the wreath breaks, rising motes
       at(0, () => { const a = T(); gather(a.x, a.ground - 3, { count: 12, radius: a.w * 0.8, ms: dur * 0.16, pal: PAL.green }); });
       at(dur * 0.26, () => { const a = T();
-        burst(a.x, a.ground - a.h * 0.35, { count: 20, speed: 110, pal: PAL.green, spread: Math.PI * 2, gravity: 120, ground: a.ground, life: 0.7, big: 0.4 });
-        float(a.x, a.ground, a.w * 0.9, { count: 10, pal: PAL.green, life: 1.0 });
+        for (const d of [0, Math.PI]) burst(a.x + Math.cos(d) * a.w * 0.4, a.ground - a.h * 0.2, { count: 10, speed: 110, pal: PAL.green, angle: d, spread: 0.9, gravity: 120, ground: a.ground, life: 0.7, big: 0.4 });
       });
       at(dur * 0.4, () => { const a = T(); burst(a.x + a.w * 0.55, a.ground - a.h * 0.75, { count: 8, speed: 50, pal: PAL.green, spread: Math.PI * 2, gravity: -20, drag: 3, life: 0.6 }); });
       at(dur * 0.56, () => { const a = T();
         burst(a.x - a.w * 0.4, a.ground - a.h * 0.35, { count: 8, speed: 120, pal: PAL.green, angle: Math.PI, spread: 1.0, gravity: 200, ground: a.ground, life: 0.7 });
         burst(a.x + a.w * 0.4, a.ground - a.h * 0.35, { count: 8, speed: 120, pal: PAL.green, angle: 0, spread: 1.0, gravity: 200, ground: a.ground, life: 0.7 });
-        burst(a.x, a.ground - a.h * 0.35, { count: 6, speed: 80, pal: PAL.blood, spread: Math.PI * 2, gravity: 260, ground: a.ground, life: 0.5 });
+        burst(a.x, a.ground - a.h * 0.35, { count: 6, speed: 80, pal: PAL.blood, shape: 'rock', spread: Math.PI * 2, gravity: 260, ground: a.ground, life: 0.5 });
       });
       break;
     }
     case 'heal': case 'skill_holy': {
       const pal = type === 'heal' ? PAL.green : PAL.holy;
       const a = T();
-      float(a.x, a.ground, a.w * 0.8, { count: 16, pal });
+      float(a.x, a.ground, a.w * 0.8, { count: 16, pal, shape: 'star' });
       if (type === 'skill_holy') at(dur * 0.3, () => { const b = T(); burst(b.x, b.ground - 2, { count: 18, speed: 90, pal, angle: -Math.PI / 2, spread: 2.6, ground: b.ground }); });
       break;
     }
     case 'skill_flurry': // gold X slashes: charge, a spark spray on each slash frame, a big hit-spray on the peak
-      gather(C().x, C().y, { count: 16, radius: 26, ms: dur * 0.12, pal: PAL.gold });
       at(dur * 0.1, () => { const a = T(); burst(a.x, a.y, { count: 14, speed: 150, pal: PAL.gold, angle: -0.6, spread: 1.2, gravity: 200, ground: a.ground, life: 0.5 }); });
       at(dur * 0.16, () => { const a = T(); burst(a.x, a.y, { count: 14, speed: 150, pal: PAL.gold, angle: 0.6, spread: 1.2, gravity: 200, ground: a.ground, life: 0.5 }); });
       at(dur * 0.22, () => { const a = T();
@@ -214,10 +205,10 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       });
       break;
     case 'skill_wind': // vortex: motes pulled into the spin, gusts while it holds, flung out when it breaks
-      gather(T().x, T().y, { count: 22, radius: 36, ms: dur * 0.26, pal: PAL.ice });
+      gather(T().x, T().y, { count: 22, radius: 36, ms: dur * 0.26, pal: PAL.ice, shape: 'spark' });
       for (let i = 0; i < 5; i++) at(dur * (0.28 + i * 0.09), () => { const a = T(); const dir = i % 2 ? Math.PI : 0;
-        burst(a.x - Math.cos(dir) * a.w * 0.4, a.y + (i % 3 - 1) * 6, { count: 6, speed: 110, pal: PAL.ice, angle: dir, spread: 0.4, gravity: -30, drag: 3, life: 0.45, jitter: 4 }); });
-      at(dur * 0.74, () => { const a = T(); burst(a.x, a.y, { count: 28, speed: 120, pal: PAL.ice, gravity: 40, ground: a.ground, life: 0.8, drag: 2.4, big: 0.35 }); });
+        burst(a.x - Math.cos(dir) * a.w * 0.4, a.y + (i % 3 - 1) * 6, { count: 6, speed: 110, pal: PAL.ice, shape: 'spark', angle: dir, spread: 0.4, gravity: -30, drag: 3, life: 0.45, jitter: 4 }); });
+      at(dur * 0.74, () => { const a = T(); burst(a.x, a.y, { count: 28, speed: 120, pal: PAL.ice, shape: 'spark', gravity: 40, ground: a.ground, life: 0.8, drag: 2.4, big: 0.35 }); });
       break;
     case 'skill_adrenaline': // red flame from the feet: eruption, embers streaming up while it burns, last flicker
       at(dur * 0.1, () => { const a = T(); burst(a.x, a.ground - 2, { count: 26, speed: 150, pal: PAL.fire, angle: -Math.PI / 2, spread: 1.2, ground: a.ground, life: 0.7, big: 0.4 }); });
@@ -234,20 +225,17 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
     case 'skill_reap': case 'skill_execute': case 'skill_chain': case 'skill_snare': case 'skill_pierce': case 'skill_volley': {
       const green = type === 'skill_pierce' || type === 'skill_volley', ice = type === 'skill_chain' || type === 'skill_snare';
       const pal = green ? PAL.green : ice ? PAL.ice : PAL.reaper, hit = CLASS_HIT[type];
-      gather(C().x, C().y, { count: 16, radius: 28, ms: dur * hit * 0.7, pal });
       at(dur * hit, () => { const a = T(), low = type === 'skill_snare' || type === 'skill_volley', y = low ? a.ground - 3 : a.y;
-        burst(a.x, y, { count: type === 'skill_execute' ? 44 : 30, speed: 190, pal, angle: low ? -Math.PI / 2 : 0, spread: low ? 2.4 : Math.PI * 2, gravity: 360, ground: a.ground, life: 0.9, bounce: 0.45, big: 0.4 });
+        burst(a.x, y, { count: type === 'skill_execute' ? 30 : 18, speed: 190, pal, angle: low ? -Math.PI / 2 : 0, spread: low ? 2.4 : Math.PI * 2, gravity: 360, ground: a.ground, life: 0.9, bounce: 0.45, big: 0.4 });
         for (const side of [0, Math.PI]) burst(a.x, a.ground - 1, { count: 7, speed: 120, pal, angle: side, spread: 0.4, gravity: 200, ground: a.ground, life: 0.5 });
       });
       at(dur * (hit + 0.3), () => { const a = T(); float(a.x, a.ground, a.w * 0.7, { count: 10, pal }); });
       break;
     }
     case 'skill_barrage':
-      gather(C().x, C().y, { count: 16, radius: 26, ms: 240, pal: PAL.green });
       for (let i = 0; i < 6; i++) at(320 + i * 120, () => { const a = T(); burst(a.x, a.y, { count: i === 5 ? 26 : 9, speed: 150, pal: PAL.green, spread: Math.PI * 2, gravity: 340, ground: a.ground, life: 0.7, bounce: 0.4 }); });
       break;
     case 'skill_scythe':
-      gather(C().x, C().y, { count: 18, radius: 30, ms: dur * 0.3, pal: PAL.reaper });
       at(dur * 0.4, () => { const a = T(); burst(a.x, a.y, { count: 24, speed: 120, pal: PAL.reaper, ground: a.ground }); });
       break;
     // ---- ultimates: big charge on the hero, big shatter on the boss
@@ -296,7 +284,7 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       });
       break;
     case 'cleric_skill': { // Warm Milk, synced to the user's frames: gold sparkles as the mug pops in above the head,
-      // droplets as it starts to pour, a big creamy splash + side splashes on the crown (the heal), steam + pink motes
+      // droplets as it starts to pour, a big creamy splash + side splashes on the crown (the heal), small hearts
       // rising with the heart, a last puff of hearts as it drifts away. The pour lands about one body width in front of the hero.
       const M = () => { const a = anchorOf('hero'); return { ...a, x: a.x + a.w * 1.1 }; };
       at(0, () => { const a = M(); burst(a.x - a.w * 0.3, a.ground - a.h * 1.25, { count: 12, speed: 60, pal: PAL.gold, spread: Math.PI * 2, gravity: 30, drag: 3, life: 0.6 }); });
@@ -308,7 +296,6 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
         burst(a.x + a.w * 0.5, a.ground - 1, { count: 8, speed: 100, pal: PAL.milk, angle: 0, spread: 0.5, gravity: 260, ground: a.ground, life: 0.5 });
         float(a.x, a.ground, a.w * 0.8, { count: 12, pal: PAL.pink, life: 1.2 });
       });
-      at(dur * 0.62, () => { const a = M(); float(a.x, a.ground, a.w * 0.6, { count: 10, pal: PAL.milk, life: 1.0 }); });
       at(dur * 0.82, () => { const a = M(); burst(a.x, a.ground - a.h * 0.8, { count: 10, speed: 40, pal: PAL.pink, spread: Math.PI * 2, gravity: -20, drag: 2.5, life: 1.0 }); });
       break;
     }

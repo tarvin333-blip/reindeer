@@ -30,8 +30,6 @@ import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphic
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawBattleHero, heroBattleSheets, heroSpritePath } from '../graphics/heroSprites';
 import { resetFreezeFx, tickFreezeFx, freezeShown } from '../graphics/freezeFx';
-import { anchorOf, float } from '../graphics/pixelParticles';
-import { PAL } from '../graphics/pixelArtFx';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { preloadSpriteFx, spriteFxPaths } from '../graphics/spriteFx';
@@ -1791,19 +1789,14 @@ export function initBattleInputs(): void {
   else window.addEventListener('resize', resizeBoard);
 }
 
-let shieldMoteT = 0;
 export function tickBattle(dt: number): void {
   if (!battle.active) return;
   if (tickFreezeFx(freezeShown(battle.bossFreezeTimer))) updateBattleHUD();
-  // shield aura: blue pixel rim + rising ice motes while any shield points remain
+  // shield aura: blue pixel rim (no motes: they said nothing, PATCH 215) while any shield points remain
   {
     const pw = document.getElementById('bPlayerWrap');
     const on = battle.playerShield > 0;
     if (pw && pw.classList.contains('shielded') !== on) pw.classList.toggle('shielded', on);
-    if (on) {
-      shieldMoteT -= dt;
-      if (shieldMoteT <= 0) { shieldMoteT = 0.4; const a = anchorOf('hero'); float(a.x, a.ground, a.w * 0.9, { count: 3, pal: PAL.ice, life: 0.9 }); }
-    }
   }
   // animated hero sprite (idle loop / attack / hurt frames)
   if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing, frozen: battle.duelFrozenT > 0 });
