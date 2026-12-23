@@ -627,6 +627,20 @@ const LAYER_RIGS: Record<string, LayerRig> = {
   })
 };
 
+// PATCH 228 (user): a man's chest (or a beast's) does not bounce. No soft masses there: what swings is
+// his coat, scarf and cape; hair and beard only stir a little. Chest breathing stays (the whole torso).
+const FIRM = /^(striker|vanguard|archer|boss(1|2|3|5|6|8|9))(_|$)/;
+const CLOTH = /^(coat|cape|rag|tail|scarf|tabard|rope|hem)/, HAIR = /^(hair|mane|beard|lock)/;
+for (const [key, rig] of Object.entries(LAYER_RIGS)) {
+  if (!FIRM.test(key)) continue;
+  rig.soft = [[-999, -999, 1, 1], [-999, -999, 1, 1]];
+  const box = RIG_BOXES[key]?.box ?? {};
+  for (const layer of rig.layers) {
+    const name = Object.keys(box).find(n => box[n] === layer.box) ?? '', gain = CLOTH.test(name) ? 1.25 : HAIR.test(name) ? 0.6 : 1;
+    if (layer.hang && gain !== 1) layer.hang = { ...layer.hang, move: [layer.hang.move[0] * gain, layer.hang.move[1] * gain] };
+  }
+}
+
 export const hasLayerRig = (id: string) => id in LAYER_RIGS;
 export const layerRigPath = (id: string) => `${import.meta.env.BASE_URL}assets/rigs/${id}.webp`;
 
@@ -967,6 +981,8 @@ export function livePortrait(img: HTMLImageElement | null, id: string, opt: { wa
 const POSES = ['atk_a', 'atk_b', 'atk_c', 'hurt_a', 'hurt_b'];
 export const cutInRigKeys = (heroes: string[]) => heroes.flatMap(h => POSES.map(p => `${h}_${p}`)).filter(k => k in LAYER_RIGS);
 let ready: LayerRigView | null = null;
+// one art pixel is about one CSS px in the band: 2x is already sharp, 3x only costs frames
+const cutInDpr = () => Math.min(2, window.devicePixelRatio || 1);
 export async function warmCutInRig(heroes: string[]): Promise<void> {
   const keys = cutInRigKeys(heroes);
   if (ready && !ready.lost && keys.every(k => ready!.keys().includes(k))) return;
@@ -975,8 +991,16 @@ export async function warmCutInRig(heroes: string[]): Promise<void> {
   const view = keys.length ? await build(keys) : null;
   if (!view) return;
   ready = view;
-  view.canvas.width = view.canvas.height = 8;
+  // drawn once at the real size, so the first cut-in does not stall while the canvas and textures are set up
+  view.canvas.width = Math.round(Math.min(window.innerWidth, 430) * cutInDpr());
+  view.canvas.height = Math.round(220 * cutInDpr());
   for (const k of view.keys()) { view.pick(k); view.draw(1); }
+  // and shown once, unseen, while the loading screen is still up: the browser builds its layer now, not mid-fight
+  view.canvas.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:220px;opacity:0.01;pointer-events:none';
+  document.body.appendChild(view.canvas);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  if (view.canvas.parentElement === document.body) view.canvas.remove();
+  view.canvas.style.cssText = '';
 }
 
 /**
@@ -988,7 +1012,7 @@ export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: n
   const want = hurt ? (stage >= 2 ? ['hurt_b', 'hurt_a'] : ['hurt_a']) : ['atk_c', 'atk_b', 'atk_a'].slice(2 - Math.min(2, stage));
   const key = want.map(p => `${hero}_${p}`).find(k => k in LAYER_RIGS);
   if (!key || !ready || ready.lost || !ready.pick(key)) return null;
-  const v = ready, dpr = Math.min(3, window.devicePixelRatio || 1), c = v.canvas, { focus, at, tall } = v.rig.frame!;
+  const v = ready, dpr = cutInDpr(), c = v.canvas, { focus, at, tall } = v.rig.frame!;
   [c.width, c.height] = [Math.round(cssW * dpr), Math.round(cssH * dpr)];
   const T0 = 0.95, art = (cssH / tall) * dpr;
   const from = hurt ? 0.02 : 0.3; // when the body meets the stop
