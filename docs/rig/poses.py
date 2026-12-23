@@ -3,7 +3,7 @@
 # Polygons are in art pixels (the stored pictures are 2x). Unclear edge pixels stay with the body; a layer
 # that lies behind something is painted on underneath it (`under` px), so nothing opens up when it moves.
 import numpy as np, sys, json, os
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 from scipy import ndimage as nd
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../');PUB=ROOT+'public/assets/'
 hair=lambda r,g,b:(b>=r-4)&(b-r<62)
@@ -173,9 +173,136 @@ S={
   'ribbon':([[(108,145),(122,110),(134,96),(152,90),(152,120),(140,168),(126,165)]],red,0)},
   ['blade','capeL','capeR'],['ribbon'],[]),
 }
+# ---- zone bosses 1-5 (PATCH 224). Their pictures are painted finer than the heroes', so they are averaged down to the same
+# art pixels, and TURNED so that they look right like a hero: the game mirrors the whole band for whoever stands on the right.
+fur=lambda r,g,b:((b>=g-3)&(r+g+b<430))|((r+g+b>430)&(r-b<75))|((r>110)&(g<70)&(b<80)) # wine cloth, its red outside, its fur
+scarf=lambda r,g,b:(r>g+22)
+fire=lambda r,g,b:(b>r+45)&(b>120)
+BOSS={ # key: (file, turn it round)
+'boss1_atk_a':('b1/atk_0.webp',1),'boss1_atk_b':('b1/atk_1.webp',1),'boss1_atk_c':('b1/atk_2.webp',1),'boss1_hurt_a':('b1/hurt_1.webp',0),'boss1_hurt_b':('b1/hurt_2.webp',1),
+'boss2_atk_a':('boss_2.png',1),'boss2_atk_b':('boss_2_s1_atk.png',1),'boss2_hurt_a':('boss_2_s1.png',0),
+'boss3_atk_a':('boss_3.png',1),'boss3_atk_b':('boss_3_s1_atk.png',1),'boss3_hurt_a':('boss_3_s1.png',1),
+'boss4_atk_a':('boss_4.png',1),'boss4_atk_b':('boss_4_s1_atk.png',1),'boss4_hurt_a':('boss_4_s1.png',1),
+'boss5_atk_a':('boss_5.png',1),'boss5_atk_b':('boss_5_s1_atk.png',1),'boss5_hurt_a':('boss_5_s1.png',0)}
+S.update({
+'boss1_atk_a':(0,262,{
+  'capeL':([[(3,186),(3,138),(62,136),(64,148),(82,152),(90,136),(108,118),(109,158),(100,172),(96,176),(76,184),(62,194),(40,172),(30,172)]],fur,16),
+  'capeR':([[(196,165),(206,180),(212,215),(206,235),(190,256),(178,254),(186,238),(165,232),(165,212),(158,200),(176,200),(188,190),(194,178)]],fur,10)},
+  ['capeL','capeR'],[],[[(198,40),(299,40),(299,262),(281,262),(284,240),(262,206),(240,190),(221,187),(221,165),(235,150),(198,60)]]),
+'boss1_atk_b':(0,268,{
+  'capeL':([[(6,220),(6,165),(40,152),(70,145),(82,128),(100,112),(106,112),(106,150),(100,165),(92,180),(78,190),(66,212),(45,208),(44,190),(30,185),(14,220)]],fur,16),
+  'capeR':([[(196,196),(204,196),(222,215),(216,232),(208,248),(204,235),(186,222),(182,215),(196,205)]],fur,10)},
+  ['capeL','capeR'],[],[[(212,58),(299,58),(299,274),(276,274),(282,240),(262,208),(245,195),(222,190),(215,186),(225,176),(240,150),(212,70)]]),
+'boss1_atk_c':(0,178,{},[],[],[[(200,30),(299,30),(299,186),(215,186),(225,165),(200,45)]]),
+'boss1_hurt_a':(0,262,{
+  'capeL':([[(24,275),(24,232),(60,208),(88,195),(100,180),(108,168),(119,158),(119,180),(115,200),(100,215),(85,232),(72,245),(80,262),(62,262),(60,245),(45,240),(38,275)]],fur,14),
+  'capeR':([[(180,165),(196,148),(204,142),(214,144),(228,170),(256,195),(270,205),(285,225),(292,240),(280,262),(272,290),(258,262),(258,248),(242,250),(242,262),(222,275),(222,250),(212,235),(203,222),(200,205),(190,200),(188,188),(182,180)]],fur,14)},
+  ['capeL','capeR'],[],[]),
+'boss1_hurt_b':(0,178,{},[],[],[]),
+'boss2_atk_a':(0,232,{
+  'scarfT':([[(40,38),(45,18),(62,18),(85,35),(100,42),(125,42),(125,50),(118,62),(100,50),(80,47),(72,30),(62,38)]],scarf,14),
+  'scarfB':([[(0,62),(5,50),(15,38),(40,40),(55,52),(80,47),(100,52),(104,75),(100,78),(88,62),(60,66),(34,64),(14,58)]],scarf,10)},
+  ['scarfT','scarfB'],[],[[(178,0),(240,0),(300,40),(300,60),(306,72),(290,60),(262,52),(240,45),(240,28),(180,8)],[(340,150),(314,158),(296,180),(255,208),(232,214),(238,236),(262,236),(310,205),(340,180)],[(205,40),(240,45),(275,75),(240,70)]]),
+'boss2_atk_b':(0,236,{
+  'scarfT':([[(72,12),(85,0),(105,0),(118,12),(122,25),(140,35),(122,38),(108,28),(104,12),(92,16)]],scarf,14),
+  'scarfB':([[(25,34),(30,20),(45,12),(62,14),(78,28),(100,26),(118,36),(125,64),(105,48),(100,35),(78,42),(60,38)]],scarf,10)},
+  ['scarfT','scarfB'],[],[]),
+'boss2_hurt_a':(0,250,{
+  'scarfT':([[(260,40),(262,25),(280,8),(295,4),(330,24),(310,32),(290,36),(278,38),(272,42)]],scarf,8),
+  'scarfB':([[(264,112),(285,112),(326,122),(336,160),(312,150),(298,146),(268,122)]],scarf,12)},
+  ['scarfT','scarfB'],[],[[(80,78),(125,72),(148,90),(140,100),(122,108),(118,150),(90,150),(80,118)]]),
+'boss3_atk_a':(0,166,{
+  'tailR':([[(206,132),(218,132),(240,150),(290,146),(332,192),(300,180),(250,172),(225,160)]],None,8),
+  'tailL':([[(5,147),(40,130),(62,118),(66,128),(45,140),(10,149)]],None,8)},
+  ['tailR','tailL'],[],[]),
+'boss3_atk_b':(0,232,{
+  'coatL':([[(0,222),(0,185),(30,160),(33,140),(62,138),(72,145),(84,155),(95,140),(104,125),(108,150),(110,168),(106,178),(96,180),(88,184),(80,208),(55,210),(45,185),(15,215)]],None,16),
+  'ribbon':([[(14,52),(30,38),(50,38),(62,50),(80,60),(82,69),(68,69),(55,50),(40,45),(20,52)]],None,8),
+  'coatR':([[(194,182),(209,186),(213,170),(232,162),(262,160),(270,175),(300,192),(314,215),(314,262),(295,238),(280,220),(262,239),(245,239),(232,226),(215,224),(208,212),(196,198)]],None,16)},
+  ['coatL','ribbon','coatR'],[],[[(300,68),(340,68),(352,105),(342,116),(335,100),(318,88)],[(296,178),(318,150),(355,142),(325,172)]]),
+'boss3_hurt_a':(0,262,{
+  'coatL':([[(0,300),(0,245),(60,220),(110,205),(130,185),(142,170),(146,200),(140,215),(134,224),(126,220),(110,220),(108,245),(90,262),(60,282),(40,262),(10,275)]],None,16),
+  'coatR':([[(240,226),(258,222),(278,230),(302,262),(240,262)]],None,12),
+  'ribbon':([[(288,217),(304,216),(318,235),(345,238),(385,262),(385,272),(350,272),(340,248),(318,243)]],None,8)},
+  ['coatL','coatR','ribbon'],[],[]),
+'boss4_atk_a':(0,215,{
+  'hair':([[(14,60),(36,35),(85,34),(104,50),(112,46),(122,62),(118,72),(106,80),(98,84),(72,70),(60,90),(52,110),(45,144),(20,132),(14,100)]],hair,14),
+  'capeL':([[(0,220),(0,165),(40,158),(60,150),(84,135),(98,138),(102,165),(95,185),(85,200),(70,220)]],None,16),
+  'capeR':([[(152,140),(160,120),(192,120),(209,133),(245,149),(292,178),(309,205),(307,220),(215,220),(182,200),(172,178),(150,165)]],None,16)},
+  ['capeL','capeR','hair'],[],[[(288,0),(384,0),(384,215),(300,190),(292,170),(284,130),(286,90)],[(200,10),(288,0),(275,62),(262,62),(230,55),(205,25)],[(2,122),(30,150),(12,166)]]),
+'boss4_atk_b':(0,232,{
+  'hair':([[(38,98),(45,75),(62,58),(70,44),(95,42),(122,55),(130,65),(122,76),(110,80),(104,72),(98,66),(94,80),(88,90),(88,112),(72,135),(45,133)]],hair,14),
+  'capeL':([[(0,178),(0,140),(62,138),(85,122),(100,120),(101,136),(84,148),(75,152),(55,168),(25,172)],[(0,185),(0,178),(24,178),(28,190),(48,190),(60,180),(84,166),(104,155),(113,160),(113,176),(104,196),(92,218),(60,230),(35,224),(22,200)]],None,14),
+  'capeR':([[(176,140),(182,121),(212,121),(225,139),(262,157),(297,181),(308,205),(302,235),(288,258),(278,235),(262,212),(250,212),(235,235),(215,224),(206,215),(190,190),(176,176),(168,165)]],None,16)},
+  ['capeL','capeR','hair'],[],[]),
+'boss4_hurt_a':(0,245,{
+  'hair':([[(64,128),(74,100),(84,74),(110,73),(132,70),(138,80),(132,92),(122,95),(110,84),(105,95),(102,112),(98,140),(90,164),(68,152)]],hair,14),
+  'capeL':([[(20,220),(30,212),(70,190),(95,182),(112,182),(130,175),(140,158),(150,162),(156,178),(152,200),(138,222),(125,245),(85,250),(60,238),(40,262),(20,262)]],None,16),
+  'capeR':([[(202,130),(208,133),(224,134),(235,126),(247,126),(264,139),(306,153),(357,172),(374,200),(372,250),(358,250),(345,225),(322,205),(300,235),(280,250),(262,232),(245,205),(232,182),(210,172),(203,160)]],None,16)},
+  ['capeL','capeR','hair'],[],[[(4,76),(58,78),(77,97),(77,104),(50,106),(4,92)],[(0,145),(45,130),(67,132),(67,140),(50,148),(0,158)],[(52,262),(95,222),(110,212),(116,214),(116,222),(106,245),(95,245),(60,290)],[(265,192),(275,190),(302,205),(300,220),(350,270),(330,262),(280,228)]]),
+'boss5_atk_a':(0,232,{
+  'rag':([[(0,200),(0,158),(22,136),(60,140),(100,150),(98,165),(80,187),(30,192)]],None,0),
+  'cape':([[(88,182),(112,160),(150,170),(152,215),(110,236),(100,215)]],None,12),
+  'flame':([[(38,0),(125,0),(140,45),(125,60),(118,70),(104,98),(92,118),(75,132),(40,130),(36,75),(45,60),(45,20)]],fire,8)},
+  ['rag','cape','flame'],[],[]),
+'boss5_atk_b':(0,240,{
+  'cape':([[(0,190),(0,0),(45,0),(100,18),(120,45),(100,60),(94,70),(70,85),(48,95),(40,110),(36,145),(35,170),(20,190)],[(84,118),(110,116),(110,140),(105,158),(95,165),(90,175),(76,180),(78,160),(78,145),(75,130)]],None,16),
+  'flame':([[(248,80),(384,80),(384,294),(248,294)]],fire,8)},
+  ['cape','flame'],[],[]),
+'boss5_hurt_a':(0,245,{
+  'cape':([[(275,125),(287,126),(305,141),(345,162),(384,180),(384,220),(384,250),(366,270),(355,235),(340,235),(310,239),(300,235),(285,215),(262,200),(262,185),(255,175),(265,150)]],None,16),
+  'flame':([[(0,110),(105,110),(105,230),(0,230)]],fire,8)},
+  ['cape','flame'],[],[[(112,90),(146,92),(146,104),(130,118),(112,100)]]),
+})
+def boss(key,rows):
+  f,turn=BOSS[key];im=Image.open(PUB+'bosses/'+f).convert('RGBA')
+  if turn: im=ImageOps.mirror(im)
+  a=np.array(im).astype(float);h,w=a.shape[0]//2,a.shape[1]//2;a=a[:h*2,:w*2]
+  k=a[...,3:]/255+1e-6;c=(a[...,:3]*k).reshape(h,2,w,2,3).sum((1,3))/k.reshape(h,2,w,2,1).sum((1,3)) # no dark fringe
+  A=np.dstack([c,np.where(a[...,3].reshape(h,2,w,2).mean((1,3))>120,255,0)]).round().astype(int)[:rows]
+  y,x=np.indices(A.shape[:2]);r,g,b=(A[...,i] for i in range(3))
+  def near(c,d,m): return (abs(r-c[0])+abs(g-c[1])+abs(b-c[2])<d)&m&(A[...,3]>0)
+  def off(m): # leftover studio backdrop: only real patches, not single dark pixels
+    A[nd.binary_dilation(nd.binary_opening(m,iterations=1),iterations=2)&m,3]=0
+  if key=='boss2_atk_a': off(near((62,49,66),34,((x<92)&(y>118)&(y<168))|((x>160)&(y>108))))
+  if key=='boss5_atk_a':
+    off(near((62,53,73),40,(x>140)&(x<328)&(y>34)&(y<115)))
+    A[(y>192)&(x<100)|(y>214)&(x<140),3]=0 # ink splashes where the picture was cut
+  if key=='boss4_atk_a': off(near((60,50,66),60,((x<75)&(y>45)&(y<85))|((x>195)&(x<232)&(y>115)&(y<140))))
+  dim=(r+g+b<330)&(A[...,3]>0) # grey haze painted round glowing things
+  if key=='boss2_atk_a': off(dim&(b-r<48)&(x>228)&(y<175))
+  if key=='boss3_atk_a': off(dim&(x>302)&(y<90))
+  if key=='boss4_atk_a': off(dim&(b-r<48)&(x>218)&(x<256)&(y>66)&(y<112));off(dim&(b-r<48)&(x>285)&(y>140)&(y<172))
+  if key=='boss4_hurt_a': # a scrape on the dress reads as bare skin at this size: mend the cloth
+    c=(r>b-6)&(x>180)&(x<197)&(y>127)&(y<145);c=nd.binary_dilation(c,iterations=2);iy,ix=nd.distance_transform_edt(c,return_indices=True)[1];A[c]=A[iy,ix][c]
+  if key=='boss1_hurt_a': # the white stars belong to the other side of the blow
+    m=Image.new('L',(w,A.shape[0]));d=ImageDraw.Draw(m)
+    for p in ([(20,50),(102,50),(102,82),(66,124),(28,112)],[(33,172),(90,175),(90,206),(66,206),(34,214)]): d.polygon(p,fill=1)
+    A[(np.array(m)>0)&(abs(r-b)<34)&(r+g+b>330),3]=0
+  if key=='boss3_atk_a': # a strip of the hat is missing
+    hole=(A[...,3]==0)&(y>30)&(y<50)&(x>112)&(x<153);A[hole]=(30,27,34,255)
+  if key in ('boss3_atk_a','boss3_atk_b'): # the saber ran out of the picture: give it its point back
+    y0,y1,sl=(36,64,-.42) if key=='boss3_atk_a' else (118,155,.12)
+    e=A[y0:y1,w-3].copy();n=74;B=np.zeros((A.shape[0],n,4),int);ys=np.nonzero(e[:,3])[0];lo,hi=ys[0],ys[-1]
+    for i in range(n):
+      cut=max(0,(i-n+34)/34)**1.6*(hi-lo) # the edge below curves up to the point
+      for j in range(lo,hi+1):
+        Y=y0+j+round(sl*(i+3))
+        if j<=hi-cut and 0<=Y<A.shape[0]: B[Y,i]=e[j] if j<hi-cut-1 else (70,60,70,255)
+    A=np.concatenate([A,B],1)
+  else: # cloth and splashes cut straight by the picture's border end in ragged tips
+    for side in (0,1):
+      V=A[:,::-1] if side else A;run,q=nd.label(V[:,0,3]>0)
+      for i in range(1,q+1):
+        ys=np.nonzero(run==i)[0]
+        if len(ys)>9:
+          for Y in ys: u=(Y*.13+.9*np.sin(Y*.31))%1;V[Y,:int(3+15*abs(2*u-1)*min(1,min(Y-ys[0]+4,ys[-1]-Y+4)/8)),3]=0
+  A[A[...,3]==0]=0
+  return A
 def cut(key):
   f,rows,layers,back,front,fxp=S[key]
-  im=Image.open(PUB+f+('.png' if f[0]=='p' else '.webp')).convert('RGBA');im=im.resize((im.width//2,im.height//2),0).crop((0,0,im.width//2,rows))
+  if f: im=Image.open(PUB+f+('.png' if f[0]=='p' else '.webp')).convert('RGBA');im=im.resize((im.width//2,im.height//2),0).crop((0,0,im.width//2,rows))
+  else: im=Image.fromarray(boss(key,rows).astype('uint8'))
   A=np.array(im).astype(int);H,W=A.shape[:2];r,g,b=(A[...,i] for i in range(3));op=A[...,3]>100
   fine=key.split('_')[0] in ('archer','cleric','striker','scythe') and '_' in key
   def poly(ps):
@@ -188,7 +315,9 @@ def cut(key):
   M={}
   for n,(ps,rule,_) in layers.items():
     m=op&poly(ps)
-    if rule:
+    if rule is fire: # only the flames outside the hammer's edge
+      m&=rule(r,g,b)&nd.binary_dilation(~op,iterations=13);m=nd.binary_opening(m)|m&nd.binary_dilation(~op,iterations=4)
+    elif rule:
       m&=rule(r,g,b)|((r+g+b<150) if rule is cloth else False)
       if rule is not ice: m=nd.binary_closing(m,iterations=2)&op&poly(ps)&nd.binary_dilation(m,iterations=1)
       # outline pixels on the free side belong to the layer
@@ -221,6 +350,14 @@ def cut(key):
     M['shield']|=rim;F|=rim;body&=~rim
   l2,q=nd.label(body,np.ones((3,3)));s2=nd.sum(body,l2,range(q+1));crumb=body&(s2[l2]<(12 if '_' in key else 40));body&=~crumb
   if fine: body|=crumb&string;crumb&=~string
+  if key in BOSS: # slivers of a cape's rim or a flame's edge go back to the piece they came from
+    l2,q=nd.label(body,np.ones((3,3)));s2=nd.sum(body,l2,range(q+1));main=int(np.argmax(s2[1:]))+1
+    for i in range(1,q+1):
+      if i==main: continue
+      c=l2==i;near=nd.binary_dilation(c,iterations=3);hit=max(back,key=lambda n:(near&M[n]).sum(),default=None)
+      if hit and (near&M[hit]).any(): M[hit]|=c;B|=c
+      else: crumb|=c
+      body&=~c
   for n in back: # crumbs along a seam join the cloth or hair next to them
     t=crumb&nd.binary_dilation(M[n],iterations=2);M[n]|=t;B|=t;crumb&=~t
   fx|=crumb
@@ -235,11 +372,12 @@ def cut(key):
     return o
   lum=r+g+b;out={}
   for i,n in enumerate(back):
-    above=body|F
+    above=body|F|fx if key in BOSS else body|F # floating swords and shards leave no hole in the cape
     near=nd.binary_dilation(M[n],iterations=3)
     for k2 in back[i+1:]: above|=M[k2]&near
     above&=nd.binary_erosion(op,iterations=5,border_value=1)|near # never peeks out past the outline
     ps,rule,dist=layers[n];good=M[n]&(lum>130);good&=rule(r,g,b) if rule else True
+    if key[:5]=='boss4' and n!='hair': good&=g<r+34 # no gems in the painted-on part
     out[n]=paint(M[n],above,good,dist)
   # under a staff the whole body goes on, under a shield only its edge
   floor=max([layers[n][2] for n in front],default=0) # a front layer's third value: darkest colour to paint with
@@ -250,8 +388,8 @@ def cut(key):
   for n in front: out[n]=paint(M[n],F,M[n],0)
   if fx.sum()>60:
     out['fx']=paint(fx,F,fx,0)
-    if fine and 'cleric_hurt' not in key: # a big arc of light goes on behind the hero
-      l2,q=nd.label(fx,np.ones((3,3)));s2=nd.sum(fx,l2,range(q+1));arc=fx&(s2[l2]>1200)
+    if (fine or key=='boss2_hurt_a') and 'cleric_hurt' not in key: # a big arc of light goes on behind the hero
+      l2,q=nd.label(fx,np.ones((3,3)));s2=nd.sum(fx,l2,range(q+1));arc=fx&(s2[l2]>1200) if fine else fx&(s2[l2]>350)&(np.indices(fx.shape)[0]>68) # not the hat
       if arc.any():
         p=paint(arc,(body|F|gone)&~fx,arc&(lum>200),18);h=(p[...,3]>0)&~fx;out['fx'][h]=p[h]
   return (W,H),{n:v.clip(0,255).astype('uint8') for n,v in out.items()}
@@ -269,8 +407,12 @@ def pack(L):
   return at,{n:[*pos[n],bb[0],bb[1],i.width,i.height] for n,bb,i in it}
 if __name__=='__main__':
   data={};prev=[]
-  for key in S:
-    size,L=cut(key);at,boxes=pack(L);at.save(PUB+f'rigs/{key}.webp',lossless=True,exact=False)
+  from concurrent.futures import ProcessPoolExecutor
+  only=os.environ.get('ONLY') # try-outs of one picture; run without it afterwards, rigBoxes.ts needs them all
+  keys=[k for k in S if not only or k.startswith(only)]
+  with ProcessPoolExecutor(3) as ex: cuts=list(ex.map(cut,keys))
+  for key,(size,L) in zip(keys,cuts):
+    at,boxes=pack(L);at.save(PUB+f'rigs/{key}.webp',lossless=True,exact=False)
     data[key]={'size':list(size),'atlas':list(at.size),'box':boxes};prev.append((key,size,L));print(key,at.size,os.path.getsize(PUB+f'rigs/{key}.webp')//1024,'KB',list(L))
   t='/** Generated by docs/rig/poses.py: [atlas x, atlas y, art x, art y, width, height] of every rig layer. */\n'
   t+='export type RigBox = [number, number, number, number, number, number];\nexport const RIG_BOXES: Record<string, { size: [number, number]; atlas: [number, number]; box: Record<string, RigBox> }> = {\n'

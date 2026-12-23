@@ -362,8 +362,16 @@ const RIG_SCENE: Record<string, [string, string, string]> = {
   striker: ['#3a2a5a', '#8a5a8c', '#ffe0a0'],
   archer: ['#1f5a4a', '#58a878', '#f0ffc0'],
   cleric: ['#3c6a6a', '#8cb8a0', '#fff2c0'],
-  scythe: ['#3a2c78', '#8468c8', '#d8f0ff']
+  scythe: ['#3a2c78', '#8468c8', '#d8f0ff'],
+  // bosses: a colour their own silhouette stands out from
+  boss1: ['#2c5a4c', '#6ca880', '#ffe8b0'],
+  boss2: ['#2a3278', '#5a6cc0', '#c8f0ff'],
+  boss3: ['#24486a', '#5a8cb0', '#ffe6a0'],
+  boss4: ['#4a2a7a', '#8c62c4', '#d8f4ff'],
+  boss5: ['#7a2a2c', '#c8603c', '#ffd890']
 };
+/** Bosses with rigged poses. The General's last armour break keeps the owner's own picture. */
+export const bossRigId = (s?: { id: number; artId?: number } | null) => (s && s.id !== 900 && s.artId && s.artId <= 5 ? `boss${s.artId}` : null);
 /** armour break: the band turns hot */
 const HURT_SCENE: [string, string, string] = ['#7a2438', '#c8505a', '#ffd9b0'];
 
@@ -501,11 +509,13 @@ export async function playCutIn({
   const isPvpBoss = who === 'boss' && stageObj?.id === 900 && ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'].includes(theme);
 
   // PATCH 220/221: heroes with rigged poses come alive, both when they strike and when their armour breaks
-  if (who === 'hero' || isPvpBoss) {
-    const heroId = isPvpBoss ? theme : heroKey;
+  const bossId = who === 'boss' && !isPvpBoss && !(stageObj?.artId === 1 && !isSkill && abStage >= 3) ? bossRigId(stageObj) : null;
+  if (who === 'hero' || isPvpBoss || bossId) {
+    const heroId = bossId ?? (isPvpBoss ? theme : heroKey);
     const band = 220, rig = openCutInRig(heroId, isAdultMode() ? abStage : 0, !isSkill, ov.clientWidth || strip.clientWidth || 390, band);
     if (rig) {
       titleEl.textContent = title.split(' • ')[0]; // a short plate keeps the hero in view
+      captionEl?.classList.toggle('low', !!bossId && (!isSkill || (bossId === 'boss5' && (!isAdultMode() || abStage < 1)))); // off heads and raised arms
       portraitImg?.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
       await playRigCutIn(ov, strip, cv, cx, captionEl, rig, who === 'boss', isSkill ? RIG_SCENE[heroId] || themeCols[heroId] || themeCols.striker : HURT_SCENE, !isSkill);
       return;

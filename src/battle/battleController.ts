@@ -34,7 +34,7 @@ import { resetFreezeFx, tickFreezeFx, freezeShown } from '../graphics/freezeFx';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { preloadSpriteFx, spriteFxPaths } from '../graphics/spriteFx';
-import { clearStageSplatter, GORE_SPRITE_PATHS } from '../graphics/splatterFx';
+import { bossRigId, clearStageSplatter, GORE_SPRITE_PATHS } from '../graphics/splatterFx';
 import { recordPvpMatchResult } from '../online/pvpService';
 import { cancelLiveDuel, duelHpPool, duelReportLose, duelReportQuit, onDuelBattleInit, registerDuelHooks, returnToWilds, tickDuel, wildsDuel } from './liveDuel';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
@@ -744,8 +744,9 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       ...GORE_SPRITE_PATHS
     );
   }
-  // one living cut-in per fight: yours, or the rival's when only they have a rig
-  const rigged = [...new Set([cls, battle.pvpOpponent?.classId].filter((c): c is NonNullable<typeof c> => !!c))];
+  // living cut-ins: yours and the rival's or the boss's
+  const bossRig = battle.pvpOpponent ? null : bossRigId(sObj);
+  const rigged = [...new Set([cls, battle.pvpOpponent?.classId ?? bossRig].filter((c): c is NonNullable<typeof c> => !!c))];
   imgs.push(...cutInRigKeys(rigged).map(layerRigPath));
   if (isMinionType(sObj.type)) imgs.push(minionSheetPath());
   // Result screens must not pop in empty on a slow phone: victory and defeat art load with the fight
@@ -755,11 +756,11 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   if (sObj.artId) {
     imgs.push(
       getBossStandAssetPath(sObj),
-      getBossCutInAssetPath(sObj, 0, false),
-      getBossCutInAssetPath(sObj, 0, true)
+      ...(bossRig ? [] : [getBossCutInAssetPath(sObj, 0, false), getBossCutInAssetPath(sObj, 0, true)])
     );
     if (isAdultMode()) {
-      for (let st = 1; st <= 3; st++) imgs.push(getBossCutInAssetPath(sObj, st, false), getBossCutInAssetPath(sObj, st, true));
+      if (bossRig) { if (sObj.artId === 1) imgs.push(getBossCutInAssetPath(sObj, 3, false)); }
+      else for (let st = 1; st <= 3; st++) imgs.push(getBossCutInAssetPath(sObj, st, false), getBossCutInAssetPath(sObj, st, true));
     }
   }
   // PATCH 195: everything on screen at FIGHT is fetched here; later music streams in behind the fight
