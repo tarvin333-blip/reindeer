@@ -368,10 +368,15 @@ const RIG_SCENE: Record<string, [string, string, string]> = {
   boss2: ['#2a3278', '#5a6cc0', '#c8f0ff'],
   boss3: ['#24486a', '#5a8cb0', '#ffe6a0'],
   boss4: ['#4a2a7a', '#8c62c4', '#d8f4ff'],
-  boss5: ['#7a2a2c', '#c8603c', '#ffd890']
+  boss5: ['#7a2a2c', '#c8603c', '#ffd890'],
+  boss6: ['#1f4a5c', '#4a90a0', '#ffd890'],
+  boss7: ['#23604e', '#66b890', '#fff0e0'],
+  boss8: ['#8a5a2a', '#dca850', '#fff2b8'],
+  boss9: ['#1f5058', '#4c9c98', '#ffeaa0'],
+  boss10: ['#2c3c84', '#6078c8', '#fff0b8']
 };
 /** Bosses with rigged poses. The General's last armour break keeps the owner's own picture. */
-export const bossRigId = (s?: { id: number; artId?: number } | null) => (s && s.id !== 900 && s.artId && s.artId <= 5 ? `boss${s.artId}` : null);
+export const bossRigId = (s?: { id: number; artId?: number } | null) => (s && s.id !== 900 && s.artId && s.artId <= 10 ? `boss${s.artId}` : null);
 /** armour break: the band turns hot */
 const HURT_SCENE: [string, string, string] = ['#7a2438', '#c8505a', '#ffd9b0'];
 
@@ -515,7 +520,9 @@ export async function playCutIn({
     const band = 220, rig = openCutInRig(heroId, isAdultMode() ? abStage : 0, !isSkill, ov.clientWidth || strip.clientWidth || 390, band);
     if (rig) {
       titleEl.textContent = title.split(' • ')[0]; // a short plate keeps the hero in view
-      captionEl?.classList.toggle('low', !!bossId && (!isSkill || (bossId === 'boss5' && (!isAdultMode() || abStage < 1)))); // off heads and raised arms
+      captionEl?.classList.toggle('low', !!bossId && (isSkill
+        ? bossId === 'boss8' || (bossId === 'boss5' && (!isAdultMode() || abStage < 1))
+        : bossId !== 'boss8')); // off heads and raised arms
       portraitImg?.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
       await playRigCutIn(ov, strip, cv, cx, captionEl, rig, who === 'boss', isSkill ? RIG_SCENE[heroId] || themeCols[heroId] || themeCols.striker : HURT_SCENE, !isSkill);
       return;

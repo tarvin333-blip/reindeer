@@ -61,6 +61,7 @@ const pose = (key: string, parts: Record<string, Omit<Layer, 'box'>>, rest: Omit
   return { size, atlas, layers: Object.entries(parts).filter(([n]) => box[n]).map(([n, l]) => ({ ...l, box: box[n] })), ...rest };
 };
 const BODY = { depth: 0, body: true };
+const STILL: LayerRig['neck'] = { pivot: [0, -90], top: -100, bottom: -90 };
 
 const LAYER_RIGS: Record<string, LayerRig> = {
   frost: {
@@ -523,6 +524,106 @@ const LAYER_RIGS: Record<string, LayerRig> = {
   }, {
     breath: { full: 150, none: 192, lift: 3.2 }, up: [185, 245], neck: { pivot: [208, 90], top: 80, bottom: 98, wide: 52 },
     soft: [[182, 125, 21, 17], [232, 125, 21, 17]], bounce: 0.9, glow: [15, 130, 70, 85], frame: { focus: [190, 112], at: [0.48, 0.5], tall: 218 }
+  }),
+  // ---- zone bosses 6-10 (PATCH 226): STILL = no neck, the head is a stiff layer of its own ----
+  boss7_atk_a: pose('boss7_atk_a', {
+    capeL: { depth: -1.7, hang: stream(172, 290, 165, [10, 9], [0.022, 0, 0], [-4, -3]) },
+    hair: { depth: -1, hang: { ...stream(172, 226, 130, [7, 7], [0.024, 0, 0.6], [-5, -3]), wave: 1.9 } },
+    ribbon: { depth: 1.2, hang: { ...stream(402, 205, 95, [6, 10], [0.03, 0, 0], [3, 0]), wave: 2 } },
+    fx: { depth: 1.4, burst: [400, 205] },
+    body: BODY
+  }, {
+    breath: { full: 278, none: 325, lift: 2.8 }, up: [320, 440], neck: { pivot: [240, 234], top: 218, bottom: 240, wide: 72 },
+    soft: [[204, 268, 19, 15], [238, 268, 17, 15]], bounce: 0.7, glow: [352, 176, 54, 58], frame: { focus: [262, 222], at: [0.49, 0.5], tall: 226 }
+  }),
+  boss7_hurt_a: pose('boss7_hurt_a', {
+    fx: { depth: -0.6, burst: [330, 225] },
+    capeL: { depth: -1.7, hang: stream(170, 305, 135, [9, 9], [0.022, 0, 0], [-4, -2]) },
+    hair: { depth: -1, hang: { ...stream(212, 210, 145, [8, 8], [0.024, 0, 0.6], [-5, -3]), wave: 1.9 } },
+    hat: { depth: -0.5, grip: [235, 165], rock: 1.6 }, // it slips off her head
+    body: BODY
+  }, {
+    breath: { full: 285, none: 322, lift: 2.8 }, up: [320, 440], neck: { pivot: [242, 238], top: 224, bottom: 248, wide: 62 },
+    soft: [[254, 268, 15, 14], [287, 266, 13, 13]], bounce: 0.7, frame: { focus: [238, 212], at: [0.47, 0.5], tall: 250 }
+  }),
+  boss8_atk_a: pose('boss8_atk_a', {
+    fx: { depth: -0.6, burst: [330, 390] },
+    wingR: { depth: -1.6, hang: stream(275, 235, 215, [12, 9], [0.012, 0, 0.8], [2, -4]) },
+    tail: { depth: -1.4, hang: stream(212, 335, 130, [6, 7], [0.02, 0, 1], [-3, 2]) },
+    body: BODY,
+    wingL: { depth: 0.8, hang: stream(250, 275, 290, [14, 12], [0.01, 0, 0], [-4, -5]) },
+    halo: { depth: 1, grip: [332, 195], rock: 0.7 }
+  }, {
+    breath: { full: 335, none: 395, lift: 2.8 }, up: [360, 480], neck: { pivot: [305, 305], top: 288, bottom: 318, wide: 78 },
+    soft: [[245, 345, 24, 24], [298, 335, 24, 24]], bounce: 0.7, glow: [300, 165, 90, 60], frame: { focus: [262, 262], at: [0.48, 0.5], tall: 250 }
+  }),
+  boss9_atk_a: pose('boss9_atk_a', {
+    fx: { depth: -0.6, burst: [400, 245] },
+    cape: { depth: -1.5, hang: { ...stream(272, 212, 270, [14, 14], [0.018, 0, 0], [-5, -4]), wave: 2 } },
+    body: BODY,
+    head: { depth: 1, grip: [318, 246], rock: 0.6 }
+  }, {
+    breath: { full: 290, none: 350, lift: 2.6 }, up: [320, 440], neck: STILL,
+    soft: [[332, 318, 32, 30], [262, 330, 22, 22]], bounce: 1, glow: [215, 215, 60, 80], frame: { focus: [282, 206], at: [0.48, 0.5], tall: 258 }
+  }),
+  boss9_hurt_a: pose('boss9_hurt_a', {
+    fx: { depth: -0.6, burst: [255, 250] },
+    cape: { depth: -1.5, hang: { ...stream(262, 212, 270, [12, 13], [0.018, 0, 0], [-4, -2]), wave: 2 } },
+    body: BODY,
+    head: { depth: 1, grip: [328, 212], rock: 1 }
+  }, {
+    breath: { full: 300, none: 365, lift: 2.8 }, up: [335, 460], neck: STILL,
+    soft: [[366, 288, 36, 36], [290, 335, 24, 22]], bounce: 1.2, frame: { focus: [272, 182], at: [0.47, 0.5], tall: 286 }
+  }),
+  boss10_atk_a: pose('boss10_atk_a', {
+    wingR: { depth: -1.6, hang: stream(318, 225, 180, [9, 10], [0.014, 0, 0.8], [3, -4]) },
+    wingL: { depth: -1.7, hang: stream(218, 205, 240, [12, 12], [0.012, 0, 0], [-4, -5]) },
+    ribbon: { depth: -1.4, hang: { ...stream(122, 278, 90, [9, 10], [0.03, 0, 0], [-4, 1]), wave: 2 } },
+    sash: { depth: -1, hang: vert(262, 95, [9, 4], [0.03, 0, 0.8], 1.7, 1, 325) },
+    hair: { depth: -0.8, hang: { ...stream(250, 212, 125, [8, 9], [0.022, 0, 0.6], [-5, -2]), wave: 1.9 } },
+    fx: { depth: 1.2, burst: [444, 220] },
+    body: BODY
+  }, {
+    breath: { full: 266, none: 305, lift: 2.4 }, up: [310, 430], neck: { pivot: [280, 230], top: 216, bottom: 236, wide: 64 },
+    soft: [[258, 256, 14, 12], [287, 257, 13, 12]], bounce: 0.6, glow: [415, 180, 75, 80], frame: { focus: [280, 214], at: [0.48, 0.5], tall: 236 }
+  }),
+  boss10_hurt_a: pose('boss10_hurt_a', {
+    wingR: { depth: -1.6, hang: stream(338, 255, 190, [9, 9], [0.014, 0, 0.8], [3, 3]) },
+    wingL: { depth: -1.7, hang: stream(250, 262, 230, [10, 11], [0.012, 0, 0], [-4, -4]) },
+    fx: { depth: -1.2, burst: [292, 170] },
+    hair: { depth: -0.8, hang: { ...stream(278, 205, 115, [8, 9], [0.022, 0, 0.6], [-5, -2]), wave: 1.9 } },
+    body: BODY
+  }, {
+    breath: { full: 268, none: 306, lift: 2.6 }, up: [310, 440], neck: { pivot: [306, 224], top: 209, bottom: 232, wide: 80 },
+    soft: [[281, 257, 14, 13], [318, 256, 14, 13]], bounce: 0.6, frame: { focus: [262, 203], at: [0.47, 0.5], tall: 244 }
+  }),
+  boss8_hurt_a: pose('boss8_hurt_a', {
+    wingR: { depth: -1.6, hang: stream(396, 250, 190, [9, 9], [0.014, 0, 0.8], [4, -3]) },
+    fx: { depth: -1, burst: [325, 235] },
+    tail: { depth: -1.4, hang: stream(268, 355, 140, [7, 8], [0.02, 0, 1], [-3, 2]) },
+    body: BODY,
+    wingL: { depth: 0.8, hang: stream(272, 262, 290, [14, 13], [0.01, 0, 0], [-4, -5]) }
+  }, {
+    breath: { full: 330, none: 392, lift: 2.8 }, up: [360, 480], neck: { pivot: [335, 286], top: 266, bottom: 302, wide: 80 },
+    soft: [[330, 350, 26, 22], [345, 305, 32, 28]], bounce: 0.9, frame: { focus: [282, 212], at: [0.47, 0.5], tall: 270 }
+  }),
+  boss6_hurt_a: pose('boss6_hurt_a', {
+    fx: { depth: -0.6, burst: [200, 190] },
+    body: BODY,
+    scarf: { depth: 0.6, hang: vert(236, 74, [7, 4], [0.03, 0, 0.6], 1.6, 1, 256) },
+    beard: { depth: 1, hang: { ...stream(312, 168, 108, [6, 9], [0.03, 0, 0], [4, -2]), wave: 1.8 } }
+  }, {
+    breath: { full: 270, none: 335, lift: 3 }, up: [320, 450], neck: { pivot: [255, 166], top: 148, bottom: 182, wide: 78 },
+    soft: [[312, 235, 34, 26], [260, 220, 26, 20]], bounce: 0.9, glow: [175, 65, 125, 95], frame: { focus: [272, 182], at: [0.47, 0.5], tall: 254 }
+  }),
+  boss6_atk_a: pose('boss6_atk_a', {
+    fx: { depth: -0.6, burst: [395, 300] },
+    body: BODY,
+    scarf: { depth: 0.6, hang: { ...stream(156, 196, 145, [9, 11], [0.024, 0, 0], [-4, -3]), wave: 2 } },
+    beard: { depth: 0.8, hang: vert(192, 66, [5, 3], [0.03, 0, 0.6], 1.6, 1, 258) }
+  }, {
+    breath: { full: 285, none: 350, lift: 2.8 }, up: [330, 460], neck: { pivot: [262, 180], top: 160, bottom: 196, wide: 82 },
+    soft: [[205, 270, 44, 34], [180, 196, 28, 24]], bounce: 0.8, glow: [350, 258, 72, 74], frame: { focus: [258, 212], at: [0.48, 0.5], tall: 292 }
   })
 };
 
