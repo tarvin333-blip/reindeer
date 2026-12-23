@@ -55,6 +55,12 @@ md=np.stack([nd.median_filter(body[...,c],7) for c in range(3)],-1);body[spk,:3]
 zone=nd.binary_dilation((lockL|lockR)&(yy>146),iterations=3)&(yy>148)&(yy<172)&(xx>122)&~staff
 for _ in range(3):
   md=np.stack([nd.median_filter(body[...,c],7) for c in range(3)],-1);z=zone&(body[...,3]>0)&(np.abs(body[...,:3]-md).sum(-1)>45);body[z,:3]=md[z]
+# left shoulder: leftovers of the lock's curls become plain skin
+sh=box(124,146,150,168)&(body[...,3]>0)&(xx>118+(168-yy)*.55)
+md=np.stack([nd.median_filter(body[...,c],11) for c in range(3)],-1)
+z=sh&(np.abs(body[...,:3]-md).sum(-1)>22)&(yy>149);body[z,:3]=md[z]
+# behind the staff on the neckline: no dark cloth specks, plain fur shadow
+z=box(124,174,143,191)&shaft&(body[...,2]>body[...,0]+6)&(body[...,:3].sum(-1)<520);body[z,:3]=(172,162,156)
 L=dict(cape=layer(cape,16,green&(G>120))*np.where(((yy<274)|cape)[...,None],1,0),tail=layer(tail&~front,9,(R+G+B>330)&(B>=R))*np.where(((yy<176)|tail)[...,None],1,0),body=body,pL=layer(pL),pR=layer(pR),pM=layer(pM),lL=layer(lockL),lR=layer(lockR),staff=layer(staff))
 if __name__=='__main__' and sys.argv[1:]==['masks']:
   q=Image.new('RGBA',(W*5,H*2),(200,60,160,255))

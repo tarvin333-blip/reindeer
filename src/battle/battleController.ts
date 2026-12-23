@@ -24,6 +24,7 @@ import { SKILLS, skillLevel } from '../data/skills';
 import { getPostBattleStory, getPreBattleStory, getPvpPreBattleStory } from '../data/storyData';
 import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup, getUnitPower, type UnitColorGroup } from '../data/units';
 import { isMinionType } from '../graphics/minionSprites';
+import { hasLayerRig, layerRigPath, warmCutInRig } from '../graphics/layerRig';
 import { battleSheetPaths, minionSheetPath, BOSS_POSE_SETS, bossPosePath, getBossCutInAssetPath, getBossStandAssetPath, getCutInAssetPath, HERO_POSE_SETS, heroPosePath, preloadSprite } from '../graphics/assetLoader';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
@@ -743,6 +744,9 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       ...GORE_SPRITE_PATHS
     );
   }
+  // one living cut-in per fight: yours, or the rival's when only they have a rig
+  const rigged = [cls, battle.pvpOpponent?.classId].find(c => c && hasLayerRig(c));
+  if (rigged) imgs.push(layerRigPath(rigged));
   if (isMinionType(sObj.type)) imgs.push(minionSheetPath());
   // Result screens must not pop in empty on a slow phone: victory and defeat art load with the fight
   if (HERO_POSE_SETS[cls]) imgs.push(heroPosePath(cls, 'cut_win'), heroPosePath(cls, 'cut_down'), heroPosePath(cls, 'cut_fall'));
@@ -780,6 +784,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     },
     () => {
       warmUpStageVfx();
+      if (rigged) void warmCutInRig(rigged);
       launchBattleInternal(sObj);
       warmAudio(later);
     }

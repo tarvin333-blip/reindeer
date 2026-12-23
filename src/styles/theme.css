@@ -4545,3 +4545,19 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 #devModal .set-row { height: auto; padding: 8px 10px; }
 #devModal .set-row small { font-weight: 400; margin-top: 2px; color: #d9d2e6; white-space: normal; }
 #devModal .set-group { color: #8a5a20; }
+
+/* ---- Living cut-in with a layered rig (PATCH 220): the hero stays inside a taller band ---- */
+.cutin-strip.rigged { height: 220px; overflow: hidden; }
+#cutinOverlay.active .cutin-strip.rigged { animation-name: cutinShutterRig; }
+@keyframes cutinShutterRig {
+  0%, 100% { clip-path: inset(50% 0); }
+  10%, 90% { clip-path: inset(0); }
+}
+.cutin-strip.rigged::before { --closed: 104px; }
+.cutin-strip.rigged::after { --closed: -104px; }
+.cutin-strip.rigged #cutinCanvas { image-rendering: auto; }
+.cutin-rig { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.cutin-strip.rigged.boss-side .cutin-rig { transform: scaleX(-1); }
+/* The name plate sits in the empty top corner, off the hero. */
+.cutin-strip.rigged .cutin-caption { top: 16px; bottom: auto; right: 8px; max-width: 34%; }
+.cutin-strip.rigged .cutin-caption.boss-side { right: auto; left: 8px; }

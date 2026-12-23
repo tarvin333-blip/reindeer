@@ -5,6 +5,8 @@
  * Every number is in ART pixels (the portrait files are 2x), so a new character only needs a new RIGS entry.
  * PATCH 198: pixel-art portraits. Sampling is NEAREST, so every part moves in whole art pixels.
  */
+import { hasLayerRig, mountLayerRig } from './layerRig';
+
 type V4 = [number, number, number, number];
 interface Rig {
   size: [number, number];
@@ -45,19 +47,6 @@ const RIGS: Record<string, Rig> = {
     eyes: [[143, 105, 8, 5], [157, 106, 6, 4]],
     glow: [-999, -999, 1, 1]
   },
-  frost: {
-    size: [321, 481],
-    cloth: [
-      { area: [190, 160, 28, 55], root: [175, 100], move: [6, 2], lag: 0.35 }, // ponytail
-      { area: [65, 270, 28, 45], root: [105, 210], move: [-6, 3], lag: 0.6 }, // cape left
-      { area: [215, 270, 28, 45], root: [185, 205], move: [6, 3], lag: 0.8 }, // cape right
-      { area: [40, 410, 45, 45], root: [100, 300], move: [-4, 1], lag: 0.9 }, // gown left
-      { area: [245, 410, 42, 45], root: [200, 300], move: [4, 1], lag: 1.1 } // gown right
-    ],
-    breath: { full: 170, none: 240, lift: 2.4 },
-    eyes: [[137, 116, 8, 4], [155, 111, 11, 6]],
-    glow: [52, 75, 35, 45]
-  },
   cleric: {
     size: [458, 687],
     cloth: [
@@ -81,7 +70,7 @@ const RIGS: Record<string, Rig> = {
   }
 };
 
-export const hasRig = (id: string) => id in RIGS;
+export const hasRig = (id: string) => id in RIGS || hasLayerRig(id);
 
 const VERT = `attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}`;
 const FRAG = `precision highp float;varying vec2 v;uniform sampler2D tex;uniform vec2 size;uniform float t;uniform float lid;
@@ -131,7 +120,11 @@ export interface RigView { canvas: HTMLCanvasElement; stop(): void }
 /** Returns null when the art has no rig, WebGL is missing or the player asked for reduced motion: keep the still image. */
 export function mountRig(id: string, img: HTMLImageElement, onReady: () => void): RigView | null {
   const rig = RIGS[id];
-  if (!rig || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  if (!(rig || hasLayerRig(id)) || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  if (hasLayerRig(id)) { // PATCH 220: smooth layered rig
+    const v = mountLayerRig(id, onReady, () => { img.style.display = ''; v.canvas.remove(); });
+    return v;
+  }
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [rig.size[0] * 2, rig.size[1] * 2];
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
