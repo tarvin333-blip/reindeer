@@ -11,7 +11,7 @@ import { currentAccount, notifyRosterChanged } from '../online/account';
 import { deleteMyOnlineAvatar } from '../online/pvpService';
 import { save, uiFlags } from '../state/saveStore';
 import { beginNewInSlot, deleteSlot, getRoster, MAX_HEROES, playSlot, rosterCount } from '../state/roster';
-import { rigSlide } from './charCreateScreen';
+import { livePortrait } from '../graphics/layerRig';
 import { showScreen, showToast } from './screenManager';
 import { skipGuidedTutorial } from './guidedTutorial';
 import { continueGame, startNewGameFlow } from './titleScreen';
@@ -24,7 +24,7 @@ const esc = (t: string): string => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '
 const CLASS_ORDER_IDS = Object.keys(CLASSES);
 const classOf = (id: string) => (CLASSES as Record<string, (typeof CLASSES)[ClassId]>)[id] || CLASSES.striker;
 
-/** The big hero. One <img> per class is kept, so its moving canvas (artRig) is only built once. */
+/** The big hero. One <img> per class is kept; the shown one comes to life (layerRig livePortrait). */
 function showHero(classId: string | null): void {
   const stage = document.getElementById('hsStage');
   if (!stage) return;
@@ -38,9 +38,9 @@ function showHero(classId: string | null): void {
     img.src = `${import.meta.env.BASE_URL}assets/portraits/${classId}.png`;
     box.append(img);
     stage.append(box);
-    rigSlide(img, classId as ClassId);
   }
   stage.querySelectorAll<HTMLElement>('.hs-hero').forEach(b => b.classList.toggle('on', b.dataset.hero === classId));
+  livePortrait(classId ? stage.querySelector<HTMLImageElement>(`[data-hero="${classId}"] img`) : null, classId ?? '', { wait: 440 });
 }
 
 function ago(ts?: number): string {

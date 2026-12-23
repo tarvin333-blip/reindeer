@@ -4561,3 +4561,9 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 /* The name plate sits in the empty top corner, off the hero. */
 .cutin-strip.rigged .cutin-caption { top: 16px; bottom: auto; right: 8px; max-width: 34%; }
 .cutin-strip.rigged .cutin-caption.boss-side { right: auto; left: 8px; }
+
+/* ---- One live portrait (PATCH 222): the moving canvas lies exactly over its still picture ---- */
+.cs-car-slide { transition: transform .52s cubic-bezier(.22, 1, .36, 1), opacity .42s ease; }
+.cs-car-slide.pos-back { visibility: hidden; }
+#classSelectScreen canvas.rig-live, .hs-hero canvas.rig-live { filter: none; transition: none; pointer-events: none; }
+.hs-hero canvas.rig-live { position: absolute; }

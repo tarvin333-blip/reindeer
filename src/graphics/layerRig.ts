@@ -34,6 +34,8 @@ interface LayerRig {
   neck: { pivot: V2; top: number; bottom: number };
   /** soft masses [cx, cy, rx, ry] that follow the body on a spring */
   soft: [V4, V4];
+  /** how far the soft masses swing (default 1); `gain` = stronger sway for pictures drawn bigger than ~480 art px */
+  bounce?: number; gain?: number;
   /** a hand resting on something that does not move */
   pin?: V4;
   /** the skirt's hem swings between two lines, except the legs between x0 and x1 */
@@ -129,6 +131,52 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     soft: [[196, 203, 58, 24], [188, 258, 50, 32]], pin: [308, 262, 52, 48],
     eyes: [[178, 106, 9, 4], [198, 106, 7, 4]], glow: [307, 352, 34, 62]
   }),
+  striker: pose('striker', {
+    blade: { depth: -0.5, grip: [152, 118], rock: 0 },
+    coatL: { depth: -1.4, hang: { ...vert(262, 112, [8, 3], [0.03, 0, 0], 1.5, 0.7, 95), push: [-2, 0] } },
+    coatR: { depth: -1.2, hang: { ...vert(248, 120, [8, 3], [0.03, 0, 0.8], 1.5, 0.7, 218), push: [2, 0] } },
+    body: BODY,
+    rope: { depth: 0.6, hang: vert(268, 40, [4.2, 0.8], [0.03, 0, 0.5], 1.2, 1, 178) }
+  }, {
+    breath: { full: 165, none: 245, lift: 2.5 }, up: [225, 350], neck: { pivot: [163, 118], top: 103, bottom: 122 },
+    soft: [[157, 163, 18, 18], [184, 163, 15, 18]], eyes: [[153, 92, 10, 4], [170, 94, 7, 3]]
+  }),
+  archer: pose('archer', {
+    scarfT: { depth: -0.8, hang: { ...stream(186, 150, 60, [4, 8], [0.02, 0, 0]), wave: 1.9 } },
+    body: BODY,
+    tabard: { depth: 0.4, hang: vert(243, 68, [6, 1.6], [0.022, 0, 0.4], 1.4, 1, 156) },
+    scarfB: { depth: 0.9, hang: { ...stream(163, 156, 72, [4, 8], [0.02, 0, 1]), wave: 1.9 } },
+    feather: { depth: 0.6, hang: stream(140, 84, 36, [2.6, 3], [0, 0, 0.6]) }
+  }, {
+    breath: { full: 160, none: 235, lift: 2.4 }, up: [225, 345], neck: { pivot: [147, 133], top: 122, bottom: 139 },
+    soft: [[149, 167, 13, 16], [165, 167, 12, 16]], eyes: [[143, 105, 8, 5], [157, 106, 6, 4]]
+  }),
+  cleric: pose('cleric', {
+    hair: { depth: -1.2, hang: { ...stream(178, 176, 165, [11, 8], [0.012, -0.004, 0]), push: [-1, 0] } },
+    body: BODY,
+    panel: { depth: 0.4, hang: vert(344, 108, [5, 1.4], [0.018, 0, 0.9], 1.4, 0, 239) },
+    lockL: { depth: 0.6, hang: vert(196, 62, [4, 0.8], [0, 0, 0.4], 1.3, 1, 196) },
+    lockR: { depth: 0.6, hang: vert(192, 74, [5, 1], [0, 0, 1.1], 1.3, 1, 256) },
+    staff: { depth: 1.2, grip: [314, 256], rock: 0.35 }
+  }, {
+    breath: { full: 240, none: 340, lift: 3.2 }, up: [265, 440], neck: { pivot: [228, 202], top: 190, bottom: 212 },
+    soft: [[218, 262, 20, 20], [256, 262, 18, 20]], bounce: 0.5, gain: 1.35, hem: { y: [335, 500], x: [186, 246] },
+    eyes: [[202, 159, 17, 12], [236, 161, 13, 13]], glow: [328, 122, 46, 52]
+  }),
+  scythe: pose('scythe', {
+    blade: { depth: -0.4, grip: [315, 253], rock: 0 },
+    capeL: { depth: -1.8, hang: { ...stream(148, 268, 205, [9, 9], [0.02, 0, 0]), push: [-2, 0] } },
+    capeR: { depth: -1.6, hang: { ...stream(300, 325, 150, [8, 7], [0.02, 0, 0.9]), push: [2, 0] } },
+    coatL: { depth: -1, hang: { ...vert(330, 200, [10, 3.4], [0.02, 0, 0.3], 1.6, 0.6, 190), push: [-1.5, 0] } },
+    coatR: { depth: -0.9, hang: { ...vert(405, 115, [7, 2.4], [0.02, 0, 1], 1.5, 0.6, 297), push: [1.5, 0] } },
+    body: BODY,
+    ribbon: { depth: 0.8, hang: { ...stream(334, 195, 98, [8, 3], [0.03, 0, 0.5]), wave: 1.9 } },
+    shaft: { depth: -0.4, grip: [315, 253], rock: 0 }
+  }, {
+    breath: { full: 225, none: 320, lift: 3 }, up: [265, 420], neck: { pivot: [218, 184], top: 170, bottom: 190 },
+    soft: [[208, 242, 20, 18], [243, 242, 17, 18]], bounce: 0.6, gain: 1.25,
+    eyes: [[201, 155, 12, 5], [224, 158, 10, 5]], glow: [290, 85, 110, 50]
+  }),
   vanguard_atk_a: pose('vanguard_atk_a', {
     capeL: { depth: -1.6, hang: stream(150, 120, 170, [9, 9], [0.022, 0, 0], [-3, -2]) },
     capeR: { depth: -1.4, hang: vert(150, 50, [5, 2], [0.02, 0, 1], 1.5, 1, 258) },
@@ -175,7 +223,7 @@ export const layerRigPath = (id: string) => `${import.meta.env.BASE_URL}assets/r
 const VERT = `precision highp float;
 attribute vec2 p;varying vec2 src;varying vec2 art;
 uniform vec2 atlas;uniform vec4 org;uniform vec2 view;uniform vec3 cam;uniform float t,wind,par;
-uniform float body,held,rock;uniform vec2 up;uniform vec4 pin,hem,burst;uniform vec2 root;uniform vec4 hang;uniform vec4 move;uniform vec3 phase;uniform vec2 grip;
+uniform float body,held,rock;uniform vec2 up;uniform vec4 pin,hem,burst;uniform float gain,amp;uniform vec2 nudge;uniform vec2 root;uniform vec4 hang;uniform vec4 move;uniform vec3 phase;uniform vec2 grip;
 uniform vec3 breath;uniform float air,late;uniform vec2 sway;uniform vec4 neck;uniform float tilt;uniform vec4 soft[2];uniform vec2 loose;
 float blob(vec2 q,vec4 e){vec2 d=(q-e.xy)/e.zw;float r=dot(d,d);return exp(-r*r*.9);}
 vec2 torso(vec2 q){
@@ -204,20 +252,21 @@ void main(){
     d+=a*(vec2(move.x*flow(s*hang.z,f),move.y*flow(s*hang.z,f+1.3))+move.zw);
   }
   if(grip.x>0.){float a=.0087*rock*sin(1.05*t-.3);vec2 r=p-grip;d=torso(grip)+vec2(-r.y,r.x)*a;}
-  if(body>.5&&hem.y>0.){float s=smoothstep(hem.x,hem.y,p.y)*(1.-smoothstep(hem.z-7.,hem.z+7.,p.x)*(1.-smoothstep(hem.w-7.,hem.w+7.,p.x)));d.x+=3.2*s*flow(s*1.4,p.x*.02+.5);}
+  if(body>.5&&hem.y>0.){float s=smoothstep(hem.x,hem.y,p.y)*(1.-smoothstep(hem.z-7.,hem.z+7.,p.x)*(1.-smoothstep(hem.w-7.,hem.w+7.,p.x)));d.x+=3.2*gain*s*flow(s*1.4,p.x*.02+.5);}
   if(burst.x>0.){
     vec2 r=p-burst.xy;float c=cos(burst.w),s=sin(burst.w);
     d=vec2(c*r.x-s*r.y,s*r.x+c*r.y)*burst.z-r+vec2(sin(1.4*t+p.y*.045),cos(1.2*t+p.x*.04))*1.4;
   }
   src=p-org.zw+org.xy;art=p;
-  vec2 q=(p+d+vec2(par,0.))*cam.z+cam.xy;
+  vec2 q=(p+d*amp+vec2(par,0.))*cam.z+cam.xy+nudge;
   gl_Position=vec4(q/view*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }`;
 const FRAG = `precision highp float;varying vec2 src;varying vec2 art;uniform sampler2D tex;uniform vec2 atlas;uniform vec4 org;
-uniform float sharp,lid,body,t,sweep;uniform vec4 eye[2];uniform vec4 glow;uniform float shine,fade;
+uniform float sharp,lid,body,t,sweep;uniform vec4 eye[2];uniform vec4 glow;uniform float shine,fade,flat_;
 vec4 px(vec2 v){v-=.5;vec2 i=floor(v),f=clamp((v-i-.5)*sharp+.5,0.,1.);return texture2D(tex,(i+f+.5)/atlas);}
 void main(){
   vec4 c=px(src);
+  if(flat_>.5){if(c.a<.5)discard;gl_FragColor=vec4(.165,.138,.202,.78);return;}
   if(body>.5&&lid>0.)for(int i=0;i<2;i++){
     vec4 k=eye[i];vec2 r=floor(art-k.xy);
     if(r.x>=0.&&r.x<k.z&&r.y>=0.&&r.y<k.w){
@@ -248,7 +297,13 @@ function blinkAt(t: number): number {
   return Math.max(one(u), n % 3 === 1 ? one(u - 0.36) : 0);
 }
 
-export interface RigFrame { cam?: V3; wind?: number; depth?: number; sweep?: number; burst?: V3 }
+export interface RigFrame {
+  cam?: V3; wind?: number; depth?: number; sweep?: number; burst?: V3;
+  /** 0 = exactly the still picture, 1 = full motion */
+  amp?: number;
+  /** hard drop shadow, canvas px */
+  shadow?: V2;
+}
 interface Loaded { rig: LayerRig; tex: WebGLTexture | null; vbo: WebGLBuffer | null; ibo: WebGLBuffer | null; parts: { l: Layer; from: number; n: number }[] }
 
 export class LayerRigView {
@@ -264,7 +319,7 @@ export class LayerRigView {
 
   get rig(): LayerRig { return this.now.rig; }
 
-  constructor(rigs: Record<string, { rig: LayerRig; img: HTMLImageElement }>) {
+  constructor() {
     const gl = this.canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
     if (!gl) throw new Error('no webgl');
     this.gl = gl;
@@ -280,14 +335,19 @@ export class LayerRigView {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('layerRig link');
     gl.useProgram(prog);
-    for (const n of ['atlas', 'org', 'view', 'cam', 't', 'wind', 'par', 'body', 'held', 'root', 'hang', 'move', 'phase', 'grip', 'breath', 'air', 'late', 'sway', 'neck', 'tilt', 'soft', 'loose', 'sharp', 'lid', 'sweep', 'eye', 'glow', 'shine', 'fade', 'rock', 'up', 'pin', 'hem', 'burst']) this.u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['atlas', 'org', 'view', 'cam', 't', 'wind', 'par', 'body', 'held', 'root', 'hang', 'move', 'phase', 'grip', 'breath', 'air', 'late', 'sway', 'neck', 'tilt', 'soft', 'loose', 'sharp', 'lid', 'sweep', 'eye', 'glow', 'shine', 'fade', 'rock', 'up', 'pin', 'hem', 'burst', 'gain', 'amp', 'nudge', 'flat_']) this.u[n] = gl.getUniformLocation(prog, n);
     gl.enableVertexAttribArray(0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    for (const [key, { rig, img }] of Object.entries(rigs)) this.all.set(key, this.load(rig, img));
-    this.pick(Object.keys(rigs)[0]);
-    this.reset(1);
+  }
+
+  /** uploads one picture; the first one is picked at once */
+  add(key: string, img: HTMLImageElement): void {
+    if (this.all.has(key)) return;
+    this.all.set(key, this.load(LAYER_RIGS[key], img));
+    if (!this.now) { this.pick(key); this.reset(1); }
+    else this.pick([...this.all].find(([, v]) => v === this.now)![0]); // the upload changed the bound buffers
   }
 
   private load(rig: LayerRig, img: HTMLImageElement): Loaded {
@@ -335,6 +395,7 @@ export class LayerRigView {
     gl.uniform4f(u.hem, ...(rig.hem?.y ?? [0, 0] as V2), ...(rig.hem?.x ?? [0, 0] as V2));
     gl.uniform4fv(u.eye, (rig.eyes ?? [[0, 0, 0, 0], [0, 0, 0, 0]]).flat());
     gl.uniform4fv(u.glow, rig.glow ?? [-999, -999, 1, 1]);
+    gl.uniform1f(u.gain, rig.gain ?? 1);
     return true;
   }
 
@@ -372,11 +433,17 @@ export class LayerRigView {
     gl.uniform1f(u.wind, f.wind ?? 0);
     gl.uniform1f(u.air, breathAt(t));
     gl.uniform1f(u.late, breathAt(t - 0.25));
-    gl.uniform2f(u.sway, Math.sin(1.05 * t) * 1.4 + w[0] + j[0], w[1] + j[1]);
+    const g = rig.gain ?? 1, b = (rig.bounce ?? 1) * g;
+    gl.uniform2f(u.sway, (Math.sin(1.05 * t) * 1.4 + w[0]) * g + j[0], w[1] * g + j[1]);
     gl.uniform1f(u.tilt, -0.021 * Math.sin(1.05 * t - 0.7) - 0.006 * Math.sin(2.1 * t - 0.4) - w[0] * 0.004 - j[0] * 0.005);
-    gl.uniform2f(u.loose, lim((this.x[0] - a[0]) * 1.3, 2.6), lim((this.x[1] - a[1]) * 2.1, 4.2));
+    gl.uniform2f(u.loose, b * lim((this.x[0] - a[0]) * 1.3, 2.6), b * lim((this.x[1] - a[1]) * 2.1, 4.2));
     gl.uniform1f(u.lid, rig.eyes ? blinkAt(t) : 0);
     gl.uniform1f(u.sweep, f.sweep ?? -999);
+    gl.uniform1f(u.amp, f.amp ?? 1);
+    for (const flat of f.shadow ? [1, 0] : [0]) {
+    gl.uniform1f(u.flat_, flat);
+    gl.uniform2fv(u.nudge, flat ? f.shadow! : [0, 0]);
+    if (flat) gl.disable(gl.BLEND); else gl.enable(gl.BLEND);
     for (const { l, from, n } of this.now.parts) {
       const h = l.hang;
       gl.uniform4f(u.org, l.box[0], l.box[1], l.box[2], l.box[3]);
@@ -397,6 +464,7 @@ export class LayerRigView {
       }
       gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, from * 2);
     }
+    }
   }
   free(): void { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
@@ -405,39 +473,80 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 async function build(ids: string[]): Promise<LayerRigView | null> {
   if (calm()) return null;
-  const got: Record<string, { rig: LayerRig; img: HTMLImageElement }> = {};
-  for (const id of ids) if (LAYER_RIGS[id] && await preloadSprite(layerRigPath(id))) got[id] = { rig: LAYER_RIGS[id], img: sharedImage(layerRigPath(id)) };
-  if (!Object.keys(got).length) return null;
-  try { return new LayerRigView(got); } catch (e) { console.warn(e); return null; }
+  const got = (await Promise.all(ids.filter(id => LAYER_RIGS[id]).map(async id => (await preloadSprite(layerRigPath(id)) ? id : '')))).filter(Boolean);
+  if (!got.length) return null;
+  try {
+    const v = new LayerRigView();
+    for (const id of got) v.add(id, sharedImage(layerRigPath(id)));
+    return v;
+  } catch (e) { console.warn(e); return null; }
 }
 
-/** Living portrait for a menu. `rigfail` fires on the canvas when the still image has to come back. */
-export function mountLayerRig(id: string, onReady: () => void, onFail: () => void): { canvas: HTMLCanvasElement; stop(): void } {
-  const host = document.createElement('canvas'); // swapped for the real one as soon as the layers are loaded
-  let view: LayerRigView | null = null, raf = 0, off = false;
-  void build([id]).then(v => {
-    if (!v) { onFail(); return; }
-    if (off || !host.isConnected) { v.free(); return; }
-    view = v;
-    const c = v.canvas, S = 3;
-    [c.width, c.height] = [v.rig.size[0] * S, v.rig.size[1] * S];
-    for (const { name, value } of [...host.attributes]) if (name !== 'width' && name !== 'height') c.setAttribute(name, value);
-    host.replaceWith(c);
-    let t = 1, last = 0, shown = false;
-    const tick = (now: number) => {
-      if (off) return;
-      if (v.lost) { onFail(); c.remove(); return; }
-      raf = requestAnimationFrame(tick);
-      if (!c.isConnected || !c.offsetParent || (shown && c.classList.contains('pos-back'))) { last = 0; return; }
-      const debug = (window as unknown as { __rigT?: number }).__rigT;
-      t = import.meta.env.DEV && debug !== undefined ? debug : t + (last ? Math.min(0.1, (now - last) / 1000) : 0);
-      last = now;
-      v.draw(t);
-      if (!shown) { shown = true; c.style.visibility = ''; onReady(); }
+// ---- menus: ONE live portrait at a time, one WebGL context for all of them (PATCH 222) ----
+let portraits: LayerRigView | null = null, noPortraits = false;
+let live: { img: HTMLImageElement; id: string; raf: number; timer: number } | null = null;
+let sharpness = 3; // canvas px per CSS px at most; drops by itself on a slow phone
+
+/** Back to the still picture (before it glides away, or when the screen closes). */
+export function restPortrait(): void {
+  if (!live) return;
+  cancelAnimationFrame(live.raf);
+  clearTimeout(live.timer);
+  live.img.style.visibility = '';
+  live = null;
+  portraits?.canvas.remove();
+}
+
+/**
+ * Brings the picture in front to life once it has stopped moving (`wait` ms). The motion fades in from the
+ * exact still picture, so the swap is invisible. Everything else on the screen stays a plain <img>.
+ */
+export function livePortrait(img: HTMLImageElement | null, id: string, opt: { wait: number; shadow?: boolean }): void {
+  if (live && live.img === img && live.id === id && img.isConnected) return;
+  restPortrait();
+  if (!img || noPortraits || !(id in LAYER_RIGS) || calm()) return;
+  const me = live = { img, id, raf: 0, timer: 0 };
+  void preloadSprite(layerRigPath(id));
+  me.timer = window.setTimeout(async () => {
+    const ok = await preloadSprite(layerRigPath(id));
+    if (live !== me || !ok) return;
+    try {
+      if (!portraits || portraits.lost) portraits = new LayerRigView();
+      portraits.add(id, sharedImage(layerRigPath(id)));
+    } catch (e) { console.warn(e); noPortraits = true; restPortrait(); return; }
+    const v = portraits, c = v.canvas, size = LAYER_RIGS[id].size;
+    v.pick(id);
+    v.reset(1);
+    let px = 1;
+    const fit = () => {
+      const r = img.getBoundingClientRect(), k = Math.min(r.width / size[0], r.height / size[1]) || 1;
+      px = Math.min(sharpness, window.devicePixelRatio || 1);
+      const z = Math.max(1, k * px);
+      [c.width, c.height] = [Math.round(size[0] * z), Math.round(size[1] * z)];
+      px = z / k;
     };
-    raf = requestAnimationFrame(tick);
-  });
-  return { canvas: host, stop() { off = true; cancelAnimationFrame(raf); view?.free(); } };
+    fit();
+    c.className = img.className + ' rig-live';
+    let t = 1, last = 0, n = 0, sum = 0, shown = false;
+    const tick = (now: number) => {
+      if (live !== me) return;
+      if (v.lost || !img.isConnected) { restPortrait(); return; }
+      me.raf = requestAnimationFrame(tick);
+      if (!img.offsetParent) { last = 0; return; }
+      const dt = last ? now - last : 0;
+      last = now;
+      if (dt > 0 && dt < 200) { sum += dt; n++; }
+      if (n >= 30) { // too slow for this phone: fewer canvas pixels, same picture
+        if (sum / n > 24 && sharpness > 1) { sharpness = Math.max(1, Math.min(sharpness, window.devicePixelRatio || 1) - 0.75); fit(); }
+        n = sum = 0;
+      }
+      const debug = (window as unknown as { __rigT?: number }).__rigT;
+      t = import.meta.env.DEV && debug !== undefined ? debug : t + Math.min(0.1, dt / 1000);
+      v.draw(t, { amp: ease(1, 1.7, t), shadow: opt.shadow ? [-4 * px, 4 * px] : undefined });
+      if (!shown) { shown = true; img.after(c); img.style.visibility = 'hidden'; }
+    };
+    me.raf = requestAnimationFrame(tick);
+  }, opt.wait);
 }
 
 // ---- cut-ins: one prepared view with every pose of the heroes in this fight, built behind the loading screen ----

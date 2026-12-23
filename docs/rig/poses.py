@@ -10,6 +10,11 @@ hair=lambda r,g,b:(b>=r-4)&(b-r<62)
 green=lambda r,g,b:(g>r+16)&(b-g<4)
 teal=lambda r,g,b:(g>r+22)&(b-g<24)
 cloth=lambda r,g,b:~((r>g+45)&(r>125)&(b<r-55))&~((b>r+22)&(r+g+b>400)) # not skin, not lavender steel
+blond=lambda r,g,b:(r>b+26)
+red=lambda r,g,b:((r>g+40)&(g<95))|(r+g+b<140)
+rope=lambda r,g,b:(r>b+38)|(r+g+b<130)
+def ice(r,g,b): # the scythe's blade: antlers cross it left of x 288
+  x=np.indices(r.shape)[1];return (x>288)|((b>r+8)&(r+g+b>240))|(r+g+b>520)
 # key: (file, rows kept, {layer: (polygons, colour rule, painted px underneath)}, back layers, front layers, fx polygons)
 S={
 'frost_atk_a':('heroes/frost/cut_atk_a',262,{
@@ -59,6 +64,34 @@ S={
            [(114,284),(112,262),(122,246),(127,256),(127,284),(125,300),(119,318),(114,326)],[(164,446),(176,402),(187,395),(194,434),(188,446)],[(243,243),(258,258),(258,266),(243,272)]],cloth,16),
   'shield':([[(228,277),(262,269),(280,263),(284,252),(290,244),(318,240),(336,262),(336,275),(360,279),(360,320),(364,360),(350,470),(303,570),(290,565),(240,470),(222,360),(232,320)]],None,0)},
   ['cape'],['shield'],[]),
+'striker':('portraits/striker',487,{
+  'coatL':([[(58,268),(72,272),(80,276),(82,288),(88,296),(100,300),(101,312),(106,330),(101,345),(94,345),(88,350),(82,376),(26,376),(26,300),(45,292)]],None,16),
+  'coatR':([[(217,248),(221,247),(236,285),(251,318),(262,330),(260,350),(240,370),(229,366),(231,348),(215,342),(214,311),(222,307),(222,290),(216,268)]],None,14),
+  'blade':([[(42,80),(75,80),(141,97),(141,106),(120,108),(42,92)]],None,16),
+  'rope':([[(159,270),(170,266),(171,303),(159,303)],[(185,270),(197,266),(198,300),(186,300)]],rope,90)},
+  ['coatL','coatR','blade'],['rope'],[]),
+'archer':('portraits/archer',460,{
+  'scarfT':([[(186,142),(212,126),(230,119),(243,144),(240,148),(228,148),(205,154),(192,158),(187,152)]],red,10),
+  'feather':([[(108,54),(122,59),(131,68),(141,80),(138,86),(131,80),(122,73),(112,64)]],None,90),
+  'scarfB':([[(160,152),(172,150),(181,158),(200,158),(218,160),(232,170),(222,188),(205,176),(185,175),(170,169),(160,161)]],red,90),
+  'tabard':([[(146,242),(171,242),(174,295),(157,310),(138,295),(139,256),(146,251)]],None,90)},
+  ['scarfT'],['tabard','scarfB','feather'],[]),
+'cleric':('portraits/cleric',687,{
+  'hair':([[(150,182),(174,168),(180,190),(170,198),(165,210),(159,232),(155,250),(143,262),(140,278),(148,287),(158,289),(152,300),(145,314),(138,328),(118,332),(82,322),(80,228),(125,195)]],None,20),
+  'lockL':([[(186,196),(203,196),(210,212),(217,236),(209,254),(200,240),(193,216)]],blond,150),
+  'lockR':([[(250,192),(260,192),(282,214),(298,244),(294,264),(284,254),(268,236),(252,214)]],blond,150),
+  'panel':([[(218,344),(260,344),(278,435),(246,453),(209,441)]],None,150),
+  'staff':([[(284,68),(376,68),(376,190),(336,190),(327,236),(312,238),(313,190),(298,190),(284,150)],[(309,262),(318,268),(317,290),(303,400),(291,520),(280,598),(280,622),(261,622),(261,598),(269,560),(289,400),(303,300)]],None,150)},
+  ['hair'],['panel','lockL','lockR','staff'],[]),
+'scythe':('portraits/scythe',627,{
+  'blade':([[(74,134),(100,96),(130,70),(180,54),(262,46),(338,58),(345,70),(362,38),(370,90),(384,98),(404,166),(384,182),(376,152),(356,145),(380,180),(368,218),(350,218),(338,200),(342,270),(338,292),(327,314),(318,306),(330,290),(332,262),(326,243),(311,243),(309,180),(318,162),(306,182),(296,150),(318,138),(298,130),(278,108),(262,98),(200,94),(140,104),(100,124)]],ice,14),
+  'capeL':([[(133,262),(152,262),(149,290),(141,325),(131,333),(129,348),(138,356),(139,375),(118,400),(95,425),(80,433),(72,423),(60,428),(46,466),(16,466),(14,300),(100,285)]],None,20),
+  'capeR':([[(303,325),(330,345),(369,378),(373,425),(352,466),(340,432),(332,390),(330,434),(314,427),(314,370),(303,352)]],None,14),
+  'coatL':([[(203,322),(210,328),(192,368),(170,395),(141,440),(123,480),(120,530),(95,528),(62,472),(64,433),(82,429),(95,424),(118,399),(140,377),(150,388),(159,380),(168,352),(176,340)]],None,14),
+  'coatR':([[(291,405),(303,414),(323,455),(337,468),(337,496),(312,522),(301,517),(304,480),(298,445),(290,420)]],None,12),
+  'ribbon':([[(332,192),(341,196),(384,254),(379,274),(355,268),(353,295),(336,291),(345,262),(339,226),(332,207)]],None,90),
+  'shaft':([[(305,262),(320,264),(326,272),(333,284),(330,315),(309,315),(306,340),(314,372),(314,408),(304,412),(301,390),(297,380),(291,420),(284,455),(279,500),(273,530),(271,550),(262,576),(256,570),(249,550),(251,530),(264,500),(268,460),(276,420),(283,380),(288,355),(282,340),(284,318),(296,308),(302,290)]],None,90)},
+  ['blade','capeL','capeR','coatL','coatR'],['ribbon','shaft'],[]),
 }
 def cut(key):
   f,rows,layers,back,front,fxp=S[key]
@@ -73,16 +106,17 @@ def cut(key):
     m=op&poly(ps)
     if rule:
       m&=rule(r,g,b)|((r+g+b<150) if rule is cloth else False)
-      m=nd.binary_closing(m,iterations=2)&op&poly(ps)&nd.binary_dilation(m,iterations=1)
+      if rule is not ice: m=nd.binary_closing(m,iterations=2)&op&poly(ps)&nd.binary_dilation(m,iterations=1)
       # outline pixels on the free side belong to the layer
       free=nd.binary_dilation(~op,iterations=2)
-      m|=op&poly(ps)&nd.binary_dilation(m,iterations=2)&free
+      m|=op&poly(ps)&nd.binary_dilation(m,iterations=1 if rule is ice else 2)&free
     M[n]=m
   # loose pieces fly on their own layer
   lb,k=nd.label(op,np.ones((3,3)));sz=nd.sum(op,lb,range(k+1));big=int(np.argmax(sz[1:]))+1
   taken=np.zeros((H,W),bool)
   for n in layers: taken|=M[n]
   fx=op&(lb!=big)
+  if '_' not in key: fx[:]=False # portraits have no loose shards
   if fxp: fx|=op&poly(fxp)
   for n in layers:
     if n in ('staff','shield'): fx&=~M[n]
@@ -98,7 +132,7 @@ def cut(key):
     l2,q=nd.label(body&~rim,np.ones((3,3)));s2=nd.sum(body&~rim,l2,range(q+1))
     rim|=body&~rim&(s2[l2]<120)&nd.binary_dilation(M['shield'],iterations=6)
     M['shield']|=rim;F|=rim;body&=~rim
-  l2,q=nd.label(body,np.ones((3,3)));s2=nd.sum(body,l2,range(q+1));crumb=body&(s2[l2]<12);body&=~crumb
+  l2,q=nd.label(body,np.ones((3,3)));s2=nd.sum(body,l2,range(q+1));crumb=body&(s2[l2]<(12 if '_' in key else 40));body&=~crumb
   for n in back: # crumbs along a seam join the cloth or hair next to them
     t=crumb&nd.binary_dilation(M[n],iterations=2);M[n]|=t;B|=t;crumb&=~t
   fx|=crumb
@@ -120,7 +154,11 @@ def cut(key):
     ps,rule,dist=layers[n];good=M[n]&(lum>130);good&=rule(r,g,b) if rule else True
     out[n]=paint(M[n],above,good,dist)
   # under a staff the whole body goes on, under a shield only its edge
-  out['body']=paint(body,F,body&(lum>210)&~nd.binary_dilation(lum<180),9)
+  floor=max([layers[n][2] for n in front],default=0) # a front layer's third value: darkest colour to paint with
+  yy,xx=np.ogrid[-10:11,-10:11];hole=F&nd.binary_closing(np.pad(body,12),xx*xx+yy*yy<=100)[12:-12,12:-12] if floor else F # only where the body goes on behind
+  for n,low in (('tabard',299),('panel',442)): # cloth hanging in front of the legs
+    if n in M:t=M[n].copy();t[low:,:158 if n=='tabard' else None]=False;hole|=t
+  out['body']=paint(body,hole,body&(lum>floor) if floor else body&(lum>210)&~nd.binary_dilation(lum<180),16 if floor else 9)
   for n in front: out[n]=paint(M[n],F,M[n],0)
   if fx.sum()>60: out['fx']=paint(fx,F,fx,0)
   return (W,H),{n:v.clip(0,255).astype('uint8') for n,v in out.items()}

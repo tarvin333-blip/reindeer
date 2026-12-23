@@ -1,4 +1,4 @@
-import { hasRig, mountRig } from '../graphics/artRig';
+import { livePortrait } from '../graphics/layerRig';
 import { SFX } from '../audio/sfx';
 import { CLASSES, describeNormalAttack, type ClassId } from '../data/racesAndClasses';
 import { drawMenuHero } from '../graphics/heroSprites';
@@ -193,7 +193,8 @@ export function renderClassSelect(): void {
   screen?.style.setProperty('--cls', CLASS_ACCENT[cur.id]);
 
   // Rotate all 4 full-body heroes smoothly around the 3D Carousel Ring!
-  const slides = document.querySelectorAll<HTMLElement>('#csCarouselRing .cs-car-slide');
+  const slides = document.querySelectorAll<HTMLImageElement>('#csCarouselRing img.cs-car-slide');
+  let front: HTMLImageElement | null = null;
   slides.forEach(el => {
     const cid = el.dataset.cid as ClassId;
     const idx = CLASS_ORDER.indexOf(cid);
@@ -205,8 +206,10 @@ export function renderClassSelect(): void {
     else if (rel === n - 1) el.classList.add('pos-left');
     else el.classList.add('pos-back');
     el.classList.toggle('locked', !isClassUnlocked(cid));
-    if (el instanceof HTMLImageElement) rigSlide(el, cid);
+    if (rel === 0) front = el;
   });
+  // only the hero in front moves; the others stay plain pictures (PATCH 222)
+  livePortrait(front, isClassUnlocked(cur.id) ? cur.id : '', { wait: 540, shadow: true });
 
   const csName = document.getElementById('csName');
   const csTag = document.getElementById('csTag');
@@ -264,25 +267,6 @@ export function renderClassSelect(): void {
   }
 
   startGuidedTutorial('class', false);
-}
-
-/** Swap a still portrait for its moving canvas. The <img> stays in the page as the fallback. */
-export function rigSlide(img: HTMLImageElement, cid: ClassId): void {
-  if (img.dataset.rig || !hasRig(cid)) return;
-  img.dataset.rig = '1';
-  const view = mountRig(cid, img, () => {
-    img.style.display = 'none';
-    view!.canvas.style.visibility = '';
-  });
-  if (!view) return;
-  const cv = view.canvas;
-  cv.className = img.className;
-  cv.dataset.cid = cid;
-  cv.setAttribute('role', 'img');
-  cv.setAttribute('aria-label', img.alt);
-  cv.style.visibility = 'hidden';
-  cv.addEventListener('rigfail', () => { img.style.display = ''; cv.remove(); });
-  img.after(cv);
 }
 
 export function stepCcClass(delta: number): void {
