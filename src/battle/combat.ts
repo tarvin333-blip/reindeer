@@ -1128,7 +1128,7 @@ function shieldCharge(pWrap: HTMLElement): void {
   requestAnimationFrame(step);
 }
 
-async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
+export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   if (!battle.active) return;
   const val = activeValue(d, lv);
   const bWrap = document.getElementById('bBossWrap');
@@ -1140,7 +1140,7 @@ async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     shieldCharge(pWrap);
   } else if (!slam) {
     heroCast();
-    spawnCombatVfx('hero', 'staff_crystal', 740);
+    if (d.vfx !== 'skill_icelance') spawnCombatVfx('hero', 'staff_crystal', 740); // the lance itself forms at the staff
   }
   const smiteVfx = d.vfx === 'skill_smite';
   const hitDelay = slam ? Math.round(1100 * SHIELD_SLAM_HIT) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
@@ -1340,7 +1340,7 @@ export function onBlocksBroken(group: string, count: number): void {
 }
 
 // Apply the entire clear synchronously. Only the visual burst is delayed.
-function fireSpecial(times: number): void {
+export function fireSpecial(times: number): void {
   const id = save.classId;
   const spec = SPECIALS[id];
   const pal = PAL[spec.palette];

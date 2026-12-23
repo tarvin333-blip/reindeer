@@ -338,10 +338,11 @@ export function getUnlockedClasses(): string[] {
 }
 
 export function isClassUnlocked(id: string): boolean {
-  return !CLASS_UNLOCKS[id] || getUnlockedClasses().includes(id);
+  return dev.sandbox || !CLASS_UNLOCKS[id] || getUnlockedClasses().includes(id);
 }
 
 export function checkClassUnlocks(): string[] {
+  if (dev.sandbox) return [];
   const have = getUnlockedClasses();
   const fresh: string[] = [];
   for (const [id, rule] of Object.entries(CLASS_UNLOCKS)) {
@@ -353,7 +354,11 @@ export function checkClassUnlocks(): string[] {
   return fresh;
 }
 
+/** DEV sandbox (PATCH 213): while on, nothing is written to the device, the roster or the account. `god` = invincible (never in PvP). */
+export const dev = { sandbox: false, god: false, training: false };
+
 export function persistSave(): void {
+  if (dev.sandbox) return;
   if (save.coins > (save.peakCoins || 0)) save.peakCoins = save.coins;
   const unlockedNow = checkClassUnlocks();
   if (unlockedNow.length) {

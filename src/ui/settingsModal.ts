@@ -8,8 +8,10 @@ import { SPECIALS } from '../data/classSpecials';
  */
 import { adjustAudio, audioPreference, type Channel, SFX } from '../audio/sfx';
 import { openCloudModal } from '../online/cloudSave';
+import { onlineOn, setOnline } from '../online/world';
 import { openAccount, settingsAccountRow } from './accountUi';
 import { openHeroSelect } from './heroSelect';
+import { checkOwner, isOwner, openDev } from './devMode';
 import { editControl } from './touchControls';
 import { isAdultMode, save } from '../state/saveStore';
 import { PATCH } from '../version';
@@ -181,7 +183,10 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Hall of Fame / Matchmaking: fight other players\' avatars (they fight with their owner\'s real combo skill). Changes ELO.',
       '🔴 LIVE DUEL: 🎲 RANDOM MATCH finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO.',
       'HP in PvP is shown in %: an avatar has a bigger HP pool than your own hero, but it hits softer, so only the % matters.',
-      'Your hero visits other players\' villages automatically.'
+      'The heroes walking in your village are real players who are there right now. Tap one to see their card or add them as a friend.',
+      'Wilds: heroes on the same map see each other (blue dots on the minimap, seen through the fog). A new trip starts on the map of somebody who is already out there; JOIN on the World Map does the same. Monsters, chests and loot are your own.',
+      'PK: the button under the minimap, off by default. Red names have PK on. Two heroes with PK on can ATTACK each other; the fight is a live duel. Winner: coins and XP (first 5 wins a day). Loser: -5% current XP, back to the last warp stone with half HP. Coins, loot and gear are never taken.',
+      'Meeting others uses very little data. Switch it off in Settings > Meet online heroes.'
     ]
   },
   {
@@ -232,8 +237,10 @@ function settingsHtml(): string {
     <div class="set-mixes ${save.muted ? 'muted' : ''}">${mixerRow('bgm', '🎵', 'Music')}${mixerRow('sfx', '🔔', 'Effects')}</div>
     <div class="set-group">GAME</div>
     <div class="set-row"><span>🔞 18+ mode</span>${sw(isAdultMode(), 'adult', '18+ mode')}</div>
+    <div class="set-row"><span>👥 Meet online heroes</span>${sw(onlineOn(), 'online', 'Meet online heroes')}</div>
     <div class="set-tiles">
       ${tile('🕹', 'TOUCH BUTTONS', 'controls')}
+      ${isOwner() ? tile('🔨', 'DEV MODE', 'dev') : ''}
       ${tile('☁️', 'CLOUD SAVE', 'cloud')}
       ${onScreen('titleScreen') ? tile('🎬', 'REPLAY INTRO', 'intro') : ''}
       ${onScreen('lobbyScreen') ? tile('👥', 'SWITCH HERO', 'heroes') + tile('📖', 'VILLAGE GUIDE', 'guide') : ''}
@@ -286,6 +293,7 @@ function render(): void {
 export function openSettings(which: Tab = 'settings'): void {
   SFX.click();
   tab = which;
+  if (!isOwner()) void checkOwner().then(ok => { if (ok && tab === 'settings') render(); });
   render();
   document.getElementById('settingsModal')?.classList.add('open');
 }
@@ -309,6 +317,8 @@ export function settingsAct(what: string): void {
     return;
   }
   else if (what === 'adult') toggleAdultMode();
+  else if (what === 'dev') { document.getElementById('settingsModal')?.classList.remove('open'); void openDev(); return; }
+  else if (what === 'online') { SFX.click(); setOnline(!onlineOn()); }
   else if (what === 'heroes') {
     document.getElementById('settingsModal')?.classList.remove('open');
     openHeroSelect();

@@ -36,6 +36,7 @@ export type CombatVfxType =
   | 'skill_wind'
   | 'skill_adrenaline'
   | 'skill_ice'
+  | 'skill_icelance'
   | 'skill_holy'
   | 'skill_quake'
   | 'skill_haste'
@@ -63,6 +64,7 @@ let BOSS_X = 264;
 let CENTER_Y = 108;
 let GROUND_Y = 146;
 
+import { drawIceLance } from './iceLance';
 import { drawClassFx, type ClassFx, type FxStage } from './classFx';
 import { heroCastState } from './heroSprites';
 import { drawStrikerUlt } from './strikerUlt';
@@ -838,6 +840,9 @@ function tickVfx(now: number): void {
         break;
       case 'ice_bolt': // Ice Mage normal attack: user's ice ball — charge at the staff, fly, shatter on the body
         iceBolt(cx, clampedP);
+        break;
+      case 'skill_icelance':
+        drawIceLance(clampedP, fxStage(), fx.skillLevel || 1);
         break;
       case 'skill_reap': case 'skill_execute': case 'skill_chain': case 'skill_snare': case 'skill_pierce':
       case 'skill_volley': case 'skill_barrage': case 'reap_hit': case 'arrow_hit':

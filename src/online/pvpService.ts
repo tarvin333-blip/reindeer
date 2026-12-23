@@ -1,5 +1,5 @@
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
-import { persistSave, save } from '../state/saveStore';
+import { dev, persistSave, save } from '../state/saveStore';
 import { buildLocalPlayerProfile, calcEloDelta, computePowerScore, type PvpHeroProfile } from './pvpTypes';
 
 const LOCAL_HOF_KEY = 'xmas_merge_rpg_pvp_hof_v1';
@@ -205,6 +205,30 @@ export function saveSupabaseConfig(url: string, anonKey: string): boolean {
   return true;
 }
 
+/** Names come from other players and end up in HTML: keep them plain and short. */
+export function cleanName(n: string): string {
+  return String(n).replace(/[<>&"'`\\]/g, '').trim().slice(0, 14) || 'Hero';
+}
+/** A profile written by somebody else's device: nothing in it may be anything but plain data. */
+export function cleanProfile(p: PvpHeroProfile, id: string): PvpHeroProfile | null {
+  if (!p || typeof p !== 'object' || !p.name || !/^[\w-]{3,40}$/.test(id) || !p.stats) return null;
+  const n = (v: unknown): number => (typeof v === 'number' && isFinite(v) ? v : 0), s = p.stats;
+  return { ...p, id, name: cleanName(p.name), level: Math.max(1, n(p.level)), rating: n(p.rating), wins: n(p.wins), losses: n(p.losses), starsTotal: n(p.starsTotal), powerScore: n(p.powerScore), deckPower: n(p.deckPower),
+    stats: { maxHp: n(s.maxHp), atk: n(s.atk), def: n(s.def), mag: n(s.mag), crit: n(s.crit), spd: n(s.spd) },
+    deckLevels: Object.fromEntries(Object.entries(p.deckLevels || {}).map(([k, v]) => [k, n(v)])), isBot: false };
+}
+/** One hero's card, read when somebody taps them (the village no longer downloads everyone's). */
+export async function fetchProfile(id: string): Promise<PvpHeroProfile | null> {
+  const old = pvpState.profiles.find(p => p.id === id) || null, fb = getFirebaseConfig();
+  if (!fb) return old;
+  try {
+    const res = await fetch(`${fb.dbUrl}/pvp_profiles/${encodeURIComponent(id)}.json`);
+    const p = res.ok ? cleanProfile(await res.json(), id) : null;
+    if (p) pvpState.profiles = [...pvpState.profiles.filter(x => x.id !== id), p];
+    return p || old;
+  } catch { return old; }
+}
+
 function loadLocalProfiles(): PvpHeroProfile[] {
   try {
     const raw = localStorage.getItem(LOCAL_HOF_KEY);
@@ -277,8 +301,8 @@ export async function syncHallOfFame(force = false, isManual = false): Promise<P
       const data = (await res.json()) as Record<string, PvpHeroProfile> | null;
       const remoteProfiles: PvpHeroProfile[] = data
         ? Object.entries(data)
-            .filter(([, v]) => v && typeof v === 'object' && v.name)
-            .map(([k, v]) => ({ ...v, id: v.id || k, isBot: false }))
+            .map(([k, v]) => cleanProfile(v, k))
+            .filter((p): p is PvpHeroProfile => !!p)
         : [];
       pvpState.mode = 'firebase';
       pvpState.profiles = mergeAndSortHallOfFame(remoteProfiles, me);
@@ -356,21 +380,17 @@ export async function syncHallOfFame(force = false, isManual = false): Promise<P
  * and updates the cached Hall of Fame immediately.
  */
 let lastAutoPublish = 0;
-let lastAutoSync = 0;
 /**
  * Village presence (PATCH 47): players used to appear in other players' villages only after
- * pressing UPLOAD on the PvP page. Now the hero is published automatically while in the village
- * (at most every 5 min) and the visitor list refreshes every 60 s.
+ * pressing UPLOAD on the PvP page. Now the hero's card is published automatically while in the village
+ * (at most every 5 min). Who walks around is online/world.ts (PATCH 212: real players only).
  */
 export function autoVillagePresence(): void {
+  if (dev.sandbox) return;
   const now = Date.now();
   if (now - lastAutoPublish > 5 * 60_000) {
     lastAutoPublish = now;
     void publishMyDefenseProfile();
-  }
-  if (now - lastAutoSync > 60_000) {
-    lastAutoSync = now;
-    void syncHallOfFame(true);
   }
 }
 

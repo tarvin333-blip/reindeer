@@ -1,0 +1,198 @@
+/**
+ * DEV MODE (PATCH 213, user request): only the owner's verified Google account sees it (Settings > DEV MODE, and the
+ * DEV button in the Wilds). INVINCIBLE, UNLOCK EVERYTHING in a sandbox that is never saved, and a MOVE VIEWER:
+ * a training fight where every strike, skill, special and ULT of any class plays at the press of a button.
+ */
+import { SFX } from '../audio/sfx';
+import { fireAutoSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
+import { startEncounterBattle } from '../battle/battleController';
+import { battle, getActiveStageObj, notifyHudUpdate, phys } from '../battle/physics';
+import { SPECIALS } from '../data/classSpecials';
+import { makeEncounterStage } from '../data/exploreData';
+import { ZONE_COUNT } from '../data/realms';
+import { ITEMS, STAGES } from '../data/itemsAndStages';
+import { CLASSES, type ClassId } from '../data/racesAndClasses';
+import { SKILLS } from '../data/skills';
+import { MAX_UNIT_LV, UNITS } from '../data/units';
+import { boards } from '../graphics/boardSkins';
+import { drawMenuHero } from '../graphics/heroSprites';
+import { hydrateAllIcons } from '../graphics/pixelPrimitives';
+import { verifyWildsTester } from '../online/account';
+import { dev, save } from '../state/saveStore';
+import { showScreen, showToast } from './screenManager';
+
+const IDS: ClassId[] = ['frost', 'striker', 'vanguard', 'cleric', 'archer', 'scythe'];
+let owner = false, lv = 3, snap = '', wasSandbox = false, wasGod = false, keep = 0;
+/** Settings shows its DEV tile only when this is true. */
+export const isOwner = (): boolean => owner;
+export async function checkOwner(): Promise<boolean> { return owner = await verifyWildsTester(); }
+
+const modal = (): HTMLElement => {
+  let m = document.getElementById('devModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'devModal';
+    m.className = 'modal-bg';
+    m.style.zIndex = '62';
+    m.onclick = e => { if (e.target === m) m!.classList.remove('open'); };
+    document.getElementById('app')!.append(m);
+  }
+  return m;
+};
+const close = (): void => modal().classList.remove('open');
+
+export async function openDev(): Promise<void> {
+  SFX.click();
+  if (!await checkOwner()) { showToast('DEV mode needs the owner account. Check your sign-in and connection.'); return; }
+  draw();
+  modal().classList.add('open');
+}
+export function showForTest(): void { if (import.meta.env.DEV) { draw(); modal().classList.add('open'); } }
+function draw(): void {
+  const m = modal(), inBattle = document.getElementById('battleScreen')?.classList.contains('active');
+  m.innerHTML = `<div class="px-panel modal-box dev-box">
+    <div class="set-head"><b class="set-tab on">🔨 DEV MODE</b><button class="px-btn set-x" data-a="x" aria-label="Close">✕</button></div>
+    <div class="settings-body">
+      <div class="set-row"><span>🛡 Invincible<small>HP never drops, a full board clears itself. Never in PvP.</small></span>
+        <button class="set-sw ${dev.god ? 'on' : ''}" data-a="god" aria-pressed="${dev.god}"><i></i><span>${dev.god ? 'ON' : 'OFF'}</span></button></div>
+      <div class="set-row"><span>🔓 Everything unlocked<small>${dev.sandbox ? 'ON. Nothing you do now is saved. Turn it off to get your real hero back.' : 'All classes, zones, units, gear, skills, 999,999 coins. A sandbox: your real save is not touched.'}</small></span>
+        <button class="set-sw ${dev.sandbox ? 'on' : ''}" data-a="all" aria-pressed="${dev.sandbox}"><i></i><span>${dev.sandbox ? 'ON' : 'OFF'}</span></button></div>
+      <div class="set-group">MOVE VIEWER</div>
+      <div class="dev-classes">${IDS.map(id => `<button class="set-tile" data-c="${id}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${CLASSES[id].en}</b></button>`).join('')}</div>
+      <p class="dev-note">${inBattle ? 'Finish this fight first.' : 'Pick a class: a practice fight opens with a button for every move.'}</p>
+    </div></div>`;
+  m.querySelectorAll<HTMLButtonElement>('[data-c]').forEach(b => {
+    drawMenuHero(b.querySelector('canvas'), { ...save, classId: b.dataset.c as ClassId, abStage: 0 });
+    b.onclick = () => { SFX.click(); close(); train(b.dataset.c as ClassId); };
+  });
+  m.querySelector<HTMLElement>('[data-a="x"]')!.onclick = () => { SFX.click(); close(); };
+  m.querySelector<HTMLElement>('[data-a="god"]')!.onclick = () => { SFX.click(); dev.god = !dev.god; draw(); badge(); };
+  m.querySelector<HTMLElement>('[data-a="all"]')!.onclick = () => {
+    SFX.click();
+    if (dev.sandbox) { // the device still holds the real hero: load it again
+      try { sessionStorage.setItem('xmas_autoplay_v1', '1'); } catch { /* title screen instead */ }
+      location.reload();
+      return;
+    }
+    unlockAll();
+    close();
+    badge();
+    showToast('Everything is unlocked. Nothing is saved until you turn it off.');
+    if (document.getElementById('lobbyScreen')?.classList.contains('active')) showScreen('lobbyScreen');
+  };
+  hydrateAllIcons();
+}
+
+function unlockAll(): void {
+  dev.sandbox = true;
+  const zones = Object.fromEntries(Array.from({ length: ZONE_COUNT }, (_, i) => [i + 1, true]));
+  Object.assign(save, {
+    level: Math.max(60, save.level), coins: 999_999, gems: 999, bossCores: 99, towerBest: Math.max(28, save.towerBest || 0),
+    clearedCampaign: true, endingSeen: true, hardUnlocked: true, hardCleared: { ...zones }, hellCleared: { ...zones },
+    stars: Object.fromEntries(STAGES.filter(s => s.zone <= ZONE_COUNT).map(s => [s.id, 3])),
+    facilities: { cabin: 10, forge: 10, tavern: 10, shop: 10, gate: 10 },
+    unlockedUnits: UNITS.map(u => u.id), unitLevels: Object.fromEntries(UNITS.map(u => [u.id, MAX_UNIT_LV])),
+    inventory: Object.keys(ITEMS), ownedBoards: [...boards.map(b => b.id)], loot: { ...save.loot, enh_stone: 999, star_frag: 999 },
+    ultLv: Object.fromEntries(IDS.map(id => [id, 4])), campQuestStep: 9, seenTutorial: true, seenCampTut: true, seenClassTut: true
+  });
+}
+
+/** A strip that says which cheats are on, so it is never forgotten. */
+export function badge(): void {
+  document.getElementById('devBadge')?.remove();
+  const t = [dev.sandbox && !dev.training ? 'SANDBOX: NOT SAVED' : '', dev.god ? 'INVINCIBLE' : ''].filter(Boolean).join(' • ');
+  if (!t) return;
+  const b = document.createElement('button');
+  b.id = 'devBadge';
+  b.textContent = 'DEV ' + t;
+  b.onclick = () => { void openDev(); };
+  document.getElementById('app')!.append(b);
+}
+
+// ───────── move viewer ─────────
+export function trainForTest(id: ClassId): void { if (import.meta.env.DEV) train(id); }
+function train(id: ClassId): void {
+  if (!dev.training) { snap = JSON.stringify(save); wasSandbox = dev.sandbox; wasGod = dev.god; }
+  dev.sandbox = dev.god = dev.training = true;
+  badge();
+  save.classId = id;
+  save.level = Math.max(30, save.level);
+  save.activeBuffs = [];
+  save.seenTutorial = true;
+  setLevel();
+  const s = makeEncounterStage(1, false);
+  startEncounterBattle({ ...s, boss: 'Training Dummy', hp: 9_999_999 }, false, () => leave());
+  window.clearInterval(keep);
+  keep = window.setInterval(() => {
+    const on = document.getElementById('battleScreen')?.classList.contains('active');
+    document.getElementById('devMoves')?.classList.toggle('show', !!on);
+    if (on && battle.active) battle.bossHp = battle.bossMaxHp;
+  }, 300);
+  bar(id);
+}
+function setLevel(): void {
+  save.skills = Object.fromEntries((SKILLS[save.classId] || []).map(k => [k.id, lv]));
+  save.ultLv = { ...save.ultLv, [save.classId]: Math.min(4, lv) };
+}
+function leave(): void {
+  window.clearInterval(keep);
+  document.getElementById('devMoves')?.remove();
+  const old = JSON.parse(snap);
+  for (const k of Object.keys(save)) if (!(k in old)) delete (save as unknown as Record<string, unknown>)[k];
+  Object.assign(save, old);
+  dev.training = false; dev.sandbox = wasSandbox; dev.god = wasGod;
+  battle.active = false;
+  badge();
+  showScreen('lobbyScreen');
+}
+const ready = (): boolean => battle.active && battle.phase === 'PUZZLE' && !battle.swing;
+function strike(crit: boolean, hits: number): void {
+  if (!ready()) return;
+  battle.turnDmg = Math.max(10, battle.playerAtk); battle.turnCombo = hits; battle.turnHeal = battle.turnShield = 0;
+  battle.turnCritBonus = crit ? 999 : 0;
+  const c = battle.playerCrit;
+  if (!crit) battle.playerCrit = -999;
+  void runPlayerAction().finally(() => { battle.playerCrit = c; });
+}
+/** ULT effects break real blocks: give them some. */
+function fillBoard(): void {
+  let src = phys.grid.flat().find(c => c && c.kind === 'unit') || null;
+  if (!src) src = { id: 1, kind: 'unit', slotIdx: 0, power: 1, animY: 0, animVy: 0, impactT: 0, tiltDir: 1 } as unknown as typeof src;
+  const top = [5, 6, 4, 5, 7, 5];
+  let id = 900_000 + Math.floor(Math.random() * 90_000);
+  for (let r = 0; r < phys.grid.length; r++) for (let c = 0; c < 6; c++) phys.grid[r][c] = r >= top[c] ? { ...src!, id: id++, slotIdx: Math.floor(Math.random() * 4) } as typeof src : null;
+}
+function bar(id: ClassId): void {
+  document.getElementById('devMoves')?.remove();
+  const el = document.createElement('div');
+  el.id = 'devMoves';
+  const add = (row: HTMLElement, label: string, fn: () => void, cls = ''): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.className = 'px-btn ' + cls;
+    b.textContent = label;
+    b.onclick = fn;
+    row.append(b);
+    return b;
+  };
+  const top = document.createElement('div'), moves = document.createElement('div');
+  const step = (d: number) => { if (battle.phase === 'PUZZLE') train(IDS[(IDS.indexOf(id) + d + IDS.length) % IDS.length]); };
+  add(top, '<', () => step(-1));
+  const name = document.createElement('b');
+  name.textContent = CLASSES[id].en;
+  top.append(name);
+  add(top, '>', () => step(1));
+  const l = add(top, 'SKILL LV.' + lv, () => { lv = lv % 5 + 1; setLevel(); l.textContent = 'SKILL LV.' + lv; });
+  add(top, 'HIDE', () => { const off = moves.style.display !== 'none'; moves.style.display = off ? 'none' : ''; });
+  add(top, 'EXIT', leave, 'btn-berry');
+  add(moves, 'STRIKE', () => strike(false, 1), 'btn-sage');
+  add(moves, 'COMBO x3', () => strike(false, 3), 'btn-sage');
+  add(moves, 'CRITICAL', () => strike(true, 1), 'btn-sage');
+  for (const k of SKILLS[id].filter(k => k.kind === 'active')) add(moves, k.name, () => { if (battle.active && battle.phase !== 'CUTIN') void fireAutoSkill(k, lv); }, 'btn-gold');
+  add(moves, SPECIALS[id].name, () => { if (ready()) fireSpecial(1); }, 'btn-gold');
+  add(moves, 'ULT: ' + CLASSES[id].activeName, () => { if (!ready()) return; fillBoard(); battle.skillGauge = 100; void useClassSkill(); }, 'btn-berry');
+  add(moves, 'GET HIT', () => { if (ready()) void runBossAction(); });
+  add(moves, 'ARMOR BREAK', () => { if (ready()) void showArmorBreak('player', 1, getActiveStageObj()); });
+  add(moves, 'CLEAR STATUS', () => { battle.bossFreezeTimer = battle.bossChillTimer = battle.playerShield = battle.playerHasteTimer = 0; battle.bossFrozen = false; notifyHudUpdate(); });
+  el.append(top, moves);
+  document.getElementById('app')!.append(el);
+}

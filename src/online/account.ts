@@ -12,7 +12,7 @@
  * - Same hero on both sides: the newer copy (save.savedAt) wins.
  * - The Firebase SDK is loaded lazily (dynamic import): guests never download it.
  */
-import { persistSave } from '../state/saveStore';
+import { dev, persistSave } from '../state/saveStore';
 import { getRoster, heroKey, MAX_HEROES, replaceRoster, writeRoster, type Roster, type SlotHero } from '../state/roster';
 import { FIREBASE_WEB_CONFIG } from './firebaseConfig';
 import type { Auth, User } from 'firebase/auth';
@@ -185,7 +185,7 @@ async function writeCloud(r: Roster, extra?: { prev?: SlotHero[] }, keepalive = 
 }
 
 async function uploadIfNewer(keepalive: boolean): Promise<void> {
-  if (!fbUser || conflict) return;
+  if (!fbUser || conflict || dev.sandbox) return;
   if (!keepalive) persistSave();
   const r = getRoster();
   if (signature(r) === lastSig) return;

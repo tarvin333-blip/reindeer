@@ -130,7 +130,8 @@ import {
 import { runLoading } from './ui/loadingScreen';
 import { startTutorialLayerWatcher } from './ui/tutorialSpotlight';
 import { initPixelIcons } from './ui/pixelIcons';
-import { exploreDebug, exploreGoHome, exploreHomeClick, hasExpedition, initExploreInputs, renderExploreScreen, startExploration, tickAndRenderExplore } from './explore/exploreScene';
+import { initWorld } from './online/world';
+import { exploreDebug, exploreGoHome, exploreHomeClick, hasExpedition, initExploreInputs, renderExploreScreen, startExploration, tickAndRenderExplore, togglePk } from './explore/exploreScene';
 import { openCloudModal, closeCloudModal, cloudBackupClick, cloudRestoreClick } from './online/cloudSave';
 import { setManualTopic, closeSettings, openSettings, setSettingsTab, settingsAct } from './ui/settingsModal';
 import {
@@ -173,6 +174,7 @@ Object.assign(window, {
   setBagTab,
   selectBagItem,
   startExploration,
+  togglePk,
   hasExpeditionSave: hasExpedition,
   exploreGoHome,
   exploreHomeClick,
@@ -343,6 +345,7 @@ function bootstrap(): void {
     if (ids.some(id => id !== 'postgame_slot')) showToast('🔓 A hidden class has been unlocked! Check class select on a new game.');
   });
   initExploreInputs();
+  initWorld();
   initCampInputs();
   initCampDrawerBridge();
   initWorldMapInputs();

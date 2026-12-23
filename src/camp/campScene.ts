@@ -13,7 +13,8 @@ import {
 import { getLoadedSprite } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawMapHero, mapHeroReady, mapHeroFrame } from '../graphics/heroSprites';
-import { pvpState, syncHallOfFame, autoVillagePresence } from '../online/pvpService';
+import { pvpState, autoVillagePresence } from '../online/pvpService';
+import { isLive, onlineOn, placeMe, VILLAGE, walkOthers, type Walker } from '../online/world';
 import { ensurePlayerPvpId, type PvpHeroProfile } from '../online/pvpTypes';
 import { save, uiFlags } from '../state/saveStore';
 
@@ -21,17 +22,6 @@ interface Footprint {
   x: number;
   y: number;
   age: number;
-}
-
-interface CampVisitor {
-  profile: PvpHeroProfile;
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  pauseTimer: number;
-  facingLeft: boolean;
-  walking: boolean;
 }
 
 interface StrollingNpc {
@@ -70,9 +60,9 @@ export const campState = {
   keys: new Set<string>()
 };
 
-let campVisitors: CampVisitor[] = [];
-let visitorSyncRequested = false;
-let visitorSourceSig = '';
+/** Real players standing in the village right now (PATCH 212). */
+let campVisitors: Walker[] = [];
+const VILLAGE_CAP = 12;
 
 const strollingNpcs: StrollingNpc[] = VILLAGE_NPCS.map((meta, idx) => ({
   meta,
@@ -86,13 +76,13 @@ const strollingNpcs: StrollingNpc[] = VILLAGE_NPCS.map((meta, idx) => ({
 
 let onOpenFacility: ((id: FacilityId) => void) | null = null;
 let onProximityChange: ((id: FacilityId | null) => void) | null = null;
-let onInspectVisitor: ((profile: PvpHeroProfile) => void) | null = null;
+let onInspectVisitor: ((id: string) => void) | null = null;
 let onInteractNpc: ((npcId: VillageNpcId) => void) | null = null;
 
 export function registerCampCallbacks(
   openCb: (id: FacilityId) => void,
   proxCb: (id: FacilityId | null) => void,
-  visitorCb?: (profile: PvpHeroProfile) => void,
+  visitorCb?: (id: string) => void,
   npcCb?: (npcId: VillageNpcId) => void
 ): void {
   onOpenFacility = openCb;
@@ -102,8 +92,6 @@ export function registerCampCallbacks(
 }
 
 export function getCampVisitorById(profileId: string): PvpHeroProfile | null {
-  const hit = campVisitors.find(v => v.profile.id === profileId);
-  if (hit) return hit.profile;
   return pvpState.profiles.find(p => p.id === profileId) || null;
 }
 
@@ -123,97 +111,13 @@ function isBlockedByBuilding(x: number, y: number): boolean {
   return false;
 }
 
-function pickVisitorSpot(): { x: number; y: number } {
-  for (let i = 0; i < 14; i++) {
-    const p = pickVisitorSpotRaw();
-    if (!isBlockedByBuilding(p.x, p.y)) return p;
-  }
-  return { x: 120, y: 200 };
-}
-
-function pickVisitorSpotRaw(): { x: number; y: number } {
-  // Walkable snowy plaza spots around campfire & shops
-  const zones: [number, number, number, number][] = [
-    [68, 172, 136, 212],
-    [42, 198, 148, 224],
-    [82, 158, 114, 158],
-    [82, 158, 226, 274]
-  ];
-  const [x0, x1, y0, y1] = zones[Math.floor(Math.random() * zones.length)];
-  return {
-    x: x0 + Math.random() * (x1 - x0),
-    y: y0 + Math.random() * (y1 - y0)
-  };
-}
-
-const VILLAGE_CAP = 10;
-const crowdShuffle = new Map<string, number>();
-function pickVillageCrowd(pool: PvpHeroProfile[], friends: Set<string>, myLv: number): PvpHeroProfile[] {
-  if (pool.length <= VILLAGE_CAP) return pool;
-  const jitter = (id: string) => {
-    if (!crowdShuffle.has(id)) crowdShuffle.set(id, Math.random() * 3);
-    return crowdShuffle.get(id)!;
-  };
-  return [...pool]
-    .sort((a, b) => {
-      const fa = friends.has(a.id) ? 0 : 1;
-      const fb = friends.has(b.id) ? 0 : 1;
-      if (fa !== fb) return fa - fb;
-      return Math.abs((a.level || 1) - myLv) + jitter(a.id) - (Math.abs((b.level || 1) - myLv) + jitter(b.id));
-    })
-    .slice(0, VILLAGE_CAP);
-}
-
-function ensureCampVisitors(): void {
-  if (!visitorSyncRequested) visitorSyncRequested = true;
+/** Only heroes whose player is in the village at this moment. Friends first when it is crowded. */
+function ensureCampVisitors(dt: number): void {
   autoVillagePresence();
-  const myId = ensurePlayerPvpId();
-  // Real online players ONLY — no AI rivals/bots wandering the village
-  const pool = pvpState.profiles.filter(p => p.id !== myId && !p.isBot && !p.id.startsWith('BOT-'));
-  if (pool.length === 0) {
-    if (campVisitors.length > 0) {
-      campVisitors = [];
-      visitorSourceSig = '';
-    }
-    return;
-  }
-
-  // Village avatars (PATCH 48): saved hero snapshots from the server, NOT live players — they
-  // stroll here even while their owner is offline, so you can add friends / challenge them.
-  // Up to VILLAGE_CAP: everyone. Above it: friends first, then heroes closest to your level
-  // (shuffled once per session so the crowd changes between visits).
-  const chosen = pickVillageCrowd(pool, new Set(save.friends || []), save.level || 1);
-  const sig = chosen.map(p => `${p.id}:${p.rating}`).join(',');
-  if (sig === visitorSourceSig && campVisitors.length > 0) return;
-  visitorSourceSig = sig;
-
-  const existingById = new Map(campVisitors.map(v => [v.profile.id, v]));
-  campVisitors = chosen.map((profile, idx) => {
-    const prev = existingById.get(profile.id);
-    if (prev) {
-      prev.profile = profile;
-      return prev;
-    }
-    const startSpots: [number, number][] = [
-      [74, 166],
-      [164, 174],
-      [96, 224],
-      [148, 218],
-      [120, 146]
-    ];
-    const [sx, sy] = idx < startSpots.length ? startSpots[idx] : (() => { const sp = pickVisitorSpot(); return [sp.x, sp.y]; })();
-    const nxt = pickVisitorSpot();
-    return {
-      profile,
-      x: sx,
-      y: sy,
-      tx: nxt.x,
-      ty: nxt.y,
-      pauseTimer: 0.8 + Math.random() * 2.4,
-      facingLeft: idx % 2 === 1,
-      walking: false
-    };
-  });
+  const id = ensurePlayerPvpId(), friends = new Set(save.friends || []);
+  placeMe(VILLAGE, { id, name: save.name, classId: save.classId, level: save.level || 1, x: campState.px, y: campState.py, walking: campState.walking, seed: 0, mode: 'village', pk: false, busy: !!uiFlags.activeDrawer });
+  const all = onlineOn() ? walkOthers(dt) : [];
+  campVisitors = all.length <= VILLAGE_CAP ? all : [...all].sort((a, b) => +friends.has(b.id) - +friends.has(a.id)).slice(0, VILLAGE_CAP);
 }
 
 export function walkToFacility(id: FacilityId, autoOpen = true): void {
@@ -269,9 +173,9 @@ export function initCampInputs(): void {
 
     // 2) Check if user tapped any wandering hero in the village!
     for (const v of campVisitors) {
-      if (Math.hypot(cx - v.x, cy - (v.y - 4)) <= 16) {
+      if (Math.hypot(cx - v.sx, cy - (v.sy - 4)) <= 16) {
         SFX.click();
-        if (onInspectVisitor) onInspectVisitor(v.profile);
+        if (onInspectVisitor) onInspectVisitor(v.id);
         return;
       }
     }
@@ -393,7 +297,6 @@ campPlayerBob0.height = 24;
 const campPlayerBob1 = document.createElement('canvas');
 campPlayerBob1.width = 24;
 campPlayerBob1.height = 24;
-const visitorSpriteCache = new Map<string, [HTMLCanvasElement, HTMLCanvasElement]>();
 
 export function tickAndRenderCamp(dt: number, tSec: number): void {
   fitCampStageBox();
@@ -579,45 +482,8 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
     }
   }
 
-  // Strolling Other Heroes from PvP Server / Rivals (interactive!)
-  ensureCampVisitors();
-  for (const v of campVisitors) {
-    if (v.pauseTimer > 0) {
-      v.pauseTimer -= dt;
-      v.walking = false;
-      if (v.pauseTimer <= 0) {
-        const nxt = pickVisitorSpot();
-        v.tx = nxt.x;
-        v.ty = nxt.y;
-      }
-    } else {
-      const dx = v.tx - v.x;
-      const dy = v.ty - v.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= 2) {
-        v.x = v.tx;
-        v.y = v.ty;
-        v.walking = false;
-        v.pauseTimer = 1.6 + Math.random() * 2.8;
-      } else {
-        const vSpd = 24;
-        const nvx = v.x + (dx / dist) * Math.min(dist, vSpd * dt);
-        const nvy = v.y + (dy / dist) * Math.min(dist, vSpd * dt);
-        if (isBlockedByBuilding(nvx, nvy)) {
-          v.tx = v.x;
-          v.ty = v.y;
-          v.walking = false;
-          v.pauseTimer = 0.6;
-        } else {
-          v.x = nvx;
-          v.y = nvy;
-          v.walking = true;
-          if (dx < -0.15) v.facingLeft = true;
-          else if (dx > 0.15) v.facingLeft = false;
-        }
-      }
-    }
-  }
+  // Real players who are here right now: they walk where their owner walks
+  ensureCampVisitors(dt);
 
   // Draw all strolling NPCs + visitors + player hero sorted by Y for true 2D depth!
   const drawQueue: Array<{ y: number; draw: () => void }> = [];
@@ -653,43 +519,17 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
 
   for (const v of campVisitors) {
     drawQueue.push({
-      y: v.y,
+      y: v.sy,
       draw: () => {
-        const va = motionOf(v, dt, v.walking, v.x);
-        const vph = tSec * 4 + v.y * 0.05;
-        const vBob = v.walking ? (vph % 1) < 0.5 : Math.floor(tSec * 2 + v.y) % 2 === 1;
-        let pair = visitorSpriteCache.get(v.profile.id);
-        if (!pair) {
-          const c0 = document.createElement('canvas');
-          c0.width = 24;
-          c0.height = 24;
-          const c1 = document.createElement('canvas');
-          c1.width = 24;
-          c1.height = 24;
-          const baseOpts = {
-            raceId: v.profile.raceId,
-            classId: v.profile.classId,
-            hairColor: v.profile.hairColor,
-            hairStyle: v.profile.hairStyle,
-            trimColor: v.profile.trimColor,
-            equipped: v.profile.equipped,
-            abStage: 0
-          };
-          drawHero24(c0, { ...baseOpts, bob: false });
-          drawHero24(c1, { ...baseOpts, bob: true });
-          pair = [c0, c1];
-          visitorSpriteCache.set(v.profile.id, pair);
-        }
-        // Other heroes use their class's chibi map sprite (same as your own hero) when it exists
-        const sp = mapHeroFrame(v.walking, vph, tSec + (v.y % 7) * 0.13, v.profile.classId) ?? (vBob ? pair[1] : pair[0]);
-        const vx = Math.round(v.x);
-        const vFoot = Math.round(v.y) + 10;
-        const vp = hopPose(vph, va.moving, 2.5, tSec, v.y);
-        const vsw = Math.round(10 * (1 - vp.air * 0.4));
+        const va = motionOf(v, dt, v.walking, v.sx), ph = tSec * 4.5 + v.level * 0.13;
+        const sp = mapHeroFrame(v.walking, ph, tSec + (v.level % 7) * 0.13, v.classId);
+        if (!sp) return;
+        const vx = Math.round(v.sx), vFoot = Math.round(v.sy) + 10, vp = hopPose(ph, va.moving, 3, tSec, v.level);
+        const vsw = Math.round(12 * (1 - vp.air * 0.4));
         c.fillStyle = 'rgba(54, 45, 66, 0.30)';
-        c.fillRect(vx - Math.round(vsw / 2), vFoot - 3, vsw, 2);
-        va.faceS = easeToward(va.faceS, v.facingLeft ? -1 : 1, dt);
-        drawSquash(c, sp, vx, vFoot - vp.lift, sp.width, vp.sx, vp.sy, va.faceS, va.moving * 0.06 * (v.facingLeft ? -1 : 1));
+        c.fillRect(vx - Math.round(vsw / 2), vFoot - 3, vsw, 3);
+        va.faceS = easeToward(va.faceS, v.face, dt);
+        drawSquash(c, sp, vx, vFoot - vp.lift, sp.width, vp.sx, vp.sy, va.faceS, va.moving * 0.07 * v.face);
       }
     });
   }
@@ -749,7 +589,7 @@ function syncCampDomLabels(): void {
     '|' +
     FACILITY_LIST.map(f => `${f.id}:${save.facilities[f.id] || 0}`).join(',') +
     '|' +
-    campVisitors.map(v => v.profile.id).join(',') +
+    campVisitors.map(v => `${v.id}:${v.name}`).join(',') + (onlineOn() ? (isLive() ? 'on' : 'wait') : 'off') +
     '|' +
     friendsKey +
     '|' +
@@ -768,11 +608,11 @@ function syncCampDomLabels(): void {
     }).join('');
 
     const visHtml = campVisitors.map((v, idx) => {
-      const isFriend = friends.has(v.profile.id);
-      const leftPct = ((v.x / CAMP_W) * 100).toFixed(2);
-      const topPct = (((v.y - 18) / CAMP_H) * 100).toFixed(2);
-      const shortName = v.profile.name.slice(0, 9);
-      return `<button id="visTag_${idx}" class="camp-visitor-tag ${isFriend ? 'friend' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="openVisitorModal('${v.profile.id}')">${isFriend ? '♥ ' : ''}${shortName}</button>`;
+      const isFriend = friends.has(v.id);
+      const leftPct = ((v.sx / CAMP_W) * 100).toFixed(2);
+      const topPct = (((v.sy - 24) / CAMP_H) * 100).toFixed(2);
+      const shortName = v.name.slice(0, 12);
+      return `<button id="visTag_${idx}" class="camp-visitor-tag ${isFriend ? 'friend' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="openVisitorModal('${v.id}')">${isFriend ? '♥ ' : ''}${shortName}</button>`;
     }).join('');
 
     const npcHtml = strollingNpcs.map(n => {
@@ -784,7 +624,9 @@ function syncCampDomLabels(): void {
       return `<button id="npcTag_${n.meta.id}" class="camp-npc-tag ${hasEv ? 'has-quest' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="interactCampNpc('${n.meta.id}')">${hasEv ? (hasQ && !getActiveEventForNpc(n.meta.id, save) ? '? ' : '❗ ') : '💬 '}${n.meta.shortName}</button>`;
     }).join('');
 
-    layer.innerHTML = facHtml + visHtml + npcHtml;
+    const n = campVisitors.length;
+    const net = !onlineOn() ? '' : `<span class="online-chip">${isLive() ? (n ? `🟢 ${n + 1} heroes here` : '🟢 Only you here') : 'Connecting'}</span>`;
+    layer.innerHTML = facHtml + visHtml + npcHtml + net;
     return;
   }
 
@@ -794,8 +636,8 @@ function syncCampDomLabels(): void {
     campVisitors.forEach((v, idx) => {
       const el = document.getElementById(`visTag_${idx}`);
       if (el) {
-        el.style.left = `${((v.x / CAMP_W) * 100).toFixed(2)}%`;
-        el.style.top = `${(((v.y - 18) / CAMP_H) * 100).toFixed(2)}%`;
+        el.style.left = `${((v.sx / CAMP_W) * 100).toFixed(2)}%`;
+        el.style.top = `${(((v.sy - 24) / CAMP_H) * 100).toFixed(2)}%`;
       }
     });
     strollingNpcs.forEach(n => {

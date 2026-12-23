@@ -1,3 +1,8 @@
+import { openDev } from '../ui/devMode';
+import { challenge, elsewhere, isLive, onlineOn, peekZone, placeMe, registerChallenge, walkOthers, wildsArea, type Walker } from '../online/world';
+import { ensurePlayerPvpId } from '../online/pvpTypes';
+import { cancelLiveDuel, duelStarted, hostWildsDuel, joinWildsDuel, waitingIn } from '../battle/liveDuel';
+import { triggerAppShake } from '../battle/physics';
 import { type Foundry, buildFoundry, bakeFoundry, drawFoundry, drawDepot } from './foundry';
 import { assemble, pave, fixtures, furnish, type Court } from './courts';
 import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BONBON_HP } from './candy';
@@ -690,7 +695,20 @@ function closeModal(): void {
 }
 
 // ───────────────────────── entry / exit ─────────────────────────
-export function startExploration(fresh: boolean, zoneArg?: number, requested?: Difficulty): void {
+let finding = false;
+/** `seed` = join somebody's map. A new trip without one looks for real players in the zone first and lands on their map. */
+export function startExploration(fresh: boolean, zoneArg?: number, requested?: Difficulty, seed?: number): void {
+  if (finding) return;
+  if (fresh && seed === undefined && onlineOn()) {
+    const z = zoneArg || getExplorationZone(), mode = normalizeDifficulty(requested ?? 'normal');
+    if (isZoneUnlocked(z, mode)) {
+      const old = save.expedition?.seed;
+      finding = true;
+      showToast('Looking for heroes in this zone...');
+      void peekZone(z, ensurePlayerPvpId()).then(list => { finding = false; startExploration(true, z, mode, list.find(v => v.mode === mode && v.seed !== old)?.seed ?? Math.floor(Math.random() * 1e9)); });
+      return;
+    }
+  }
   SFX.click();
   const exp = save.expedition;
   const mode = normalizeDifficulty(requested ?? (!fresh ? exp?.difficulty : 'normal'));
@@ -718,8 +736,8 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     }
     showToast(exp.warp >= 0 ? 'Resumed at your last warp point' : 'Expedition resumed');
   } else {
-    const seed = Math.floor(Math.random() * 1e9);
-    ex = generate(seed, zone, mode);
+    ex = generate(seed ?? Math.floor(Math.random() * 1e9), zone, mode);
+    pk.on = false;
     save.expedition = { rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
@@ -773,6 +791,8 @@ export function expeditionZone(): number { return save.expedition?.zone || getEx
 export function expeditionDifficulty(): Difficulty { return normalizeDifficulty(save.expedition?.difficulty); }
 
 export function exploreGoHome(): void {
+  pk.on = false;
+  pk.met.clear();
   closeModal();
   ex = null;
   encounter.active = false;
@@ -874,6 +894,8 @@ function startMapAttack(target?: Monster): void {
   const st = ex;
   if (!st || st.paused || encounter.active || st.attack || st.attackCooldown > 0 ||
       !document.getElementById('exploreScreen')?.classList.contains('active')) return;
+  const foe = target ? undefined : pkTarget(st);
+  if (foe) { void strikeHero(foe); return; }
   const m = target ?? attackTarget(st);
   // Lock the outcome at input. An empty swing cannot hit a monster that walks in later.
   if (target && !inStrikeRange(st, target)) return;
@@ -888,6 +910,107 @@ function startMapAttack(target?: Monster): void {
   st.attackCooldown = wildStrikeTiming(save.classId).cooldown;
   drawBattleHero(attackHero, { swing: false });
 }
+
+// ───────────────────────── real players on the map: PK (PATCH 212) ─────────────────────────
+// Consent rule: only heroes who BOTH have PK switched on can attack each other. The fight is a live duel (each on
+// their own board); afterwards both are back on the map and nobody can touch them for PK_REST_MS.
+const PK_REST_MS = 12_000;
+const pk = { on: false, restUntil: 0, met: new Set<string>() };
+const resting = (): boolean => performance.now() < pk.restUntil;
+let heroes: Walker[] = [];
+
+function pkTarget(st: ExploreState): Walker | undefined {
+  if (!pk.on || resting()) return undefined;
+  let best: Walker | undefined, d = wildStrikeRange(save.classId) + 6;
+  for (const w of heroes) {
+    const at = Math.hypot(w.sx - st.hx, w.sy - st.hy);
+    if (w.pk && !w.busy && at < d) { d = at; best = w; }
+  }
+  return best;
+}
+export function togglePk(): void {
+  SFX.click();
+  if (!ex || ex.paused) return;
+  if (pk.on) { pk.on = false; showToast('PK off. Nobody can attack you.'); return; }
+  showModal('⚔️ TURN PK ON?', 'Heroes with a <b style="color:var(--berry-d);">red name</b> have PK on. With PK on you can <b>ATTACK</b> them, and they can attack you, any time you meet.<br><br>The fight is a live duel. <b>Winner:</b> coins and XP (first 5 wins a day). <b>Loser:</b> -5% current XP and wakes up at the last warp stone with half HP. Coins, loot and gear are never taken.', [
+    { label: 'PK ON', cls: 'btn-berry', fn: () => { pk.on = true; showToast('PK on. Watch out for red names!'); } },
+    { label: 'STAY PEACEFUL', cls: 'btn-sage' }
+  ]);
+}
+/** After a PK fight: back on the same map. won = null: it never started, or the other side left. */
+function backFromPk(won: boolean | null): void {
+  pk.restUntil = performance.now() + PK_REST_MS;
+  if (!ex) { showScreen('lobbyScreen'); return; }
+  const st = ex;
+  if (won === false) {
+    const w = st.warps.find(x => x.idx === (save.expedition?.warp ?? -1));
+    st.hx = w ? w.x : st.gate.x; st.hy = w ? w.y + 10 : st.gate.y - 24;
+    if (w) w.armed = false;
+    st.gate.armed = false;
+    save.currentHp = Math.max(1, Math.round(maxHp() / 2));
+    persistSave();
+  }
+  st.grace = 3;
+  st.path = []; st.walking = false;
+  closeModal();
+  showScreen('exploreScreen');
+  startZoneAudio(st.zone);
+}
+async function strikeHero(w: Walker): Promise<void> {
+  const st = ex;
+  if (!st) return;
+  st.path = []; st.walking = false;
+  st.face = w.sx < st.hx ? -1 : 1;
+  SFX.classAttack(save.classId);
+  showModal(`⚔️ YOU ATTACK ${w.name}!`, 'Crossing blades...', [{ label: 'CALL IT OFF', fn: () => { cancelLiveDuel(); } }]);
+  const code = await hostWildsDuel(backFromPk);
+  if (!code || !await challenge(w.id, code)) { cancelLiveDuel(); closeModal(); showToast(`${w.name} slipped away.`); return; }
+  window.setTimeout(() => {
+    if (duelStarted() || !waitingIn(code)) return; // the fight is on, or it was called off
+    cancelLiveDuel(); closeModal(); showToast(`${w.name} slipped away.`);
+  }, 9000);
+}
+registerChallenge(ch => {
+  const st = ex, foe = heroes.find(w => w.id === ch.from);
+  if (!st || !pk.on || resting() || !foe?.pk || encounter.active || duelStarted() || !document.getElementById('exploreScreen')?.classList.contains('active')) return;
+  st.path = []; st.walking = false; st.attack = undefined;
+  SFX.hit(2);
+  triggerAppShake(true);
+  showModal(`⚔️ ${ch.name} ATTACKS YOU!`, 'Defend yourself!', []);
+  window.setTimeout(() => {
+    void joinWildsDuel(ch.code, backFromPk).then(ok => { if (!ok) { closeModal(); showToast(`${ch.name} backed off.`); } });
+  }, 900);
+});
+
+/** Everyone else on this map, drawn at their place in the depth queue. Names: red = PK on, blue = peaceful. */
+function drawHeroes(c: CanvasRenderingContext2D, st: ExploreState, camX: number, camY: number, dt: number, tSec: number, q: { y: number; draw: () => void }[]): void {
+  const target = pkTarget(st);
+  for (const w of heroes) {
+    const d = Math.hypot(w.sx - st.hx, w.sy - st.hy);
+    if (!pk.met.has(w.id)) { pk.met.add(w.id); showToast(`${w.name} is on this map!`); SFX.win(); }
+    if (d < 90 && !w.met) { w.met = true; bumpQuest('meet_hero'); }
+    if (Math.abs(w.sx - camX - VW / 2) > VW / 2 + 24 || Math.abs(w.sy - camY - VH / 2) > VH / 2 + 40) continue;
+    q.push({ y: w.sy, draw: () => {
+      const a = monAnim.get(w) ?? { faceS: w.face, lx: 0, ly: 0, moving: 0, chaseT: -9, wasChasing: false };
+      monAnim.set(w, a);
+      a.moving += ((w.walking ? 1 : 0) - a.moving) * Math.min(1, dt * 10);
+      a.faceS = easeToward(a.faceS, w.face, dt);
+      const ph = tSec * 4.5 + w.level * 0.13, sp = mapHeroFrame(w.walking, ph, tSec, w.classId);
+      if (!sp) return;
+      const pose = hopPose(ph, a.moving, 3, tSec, w.level), x = Math.round(w.sx - camX), foot = Math.round(w.sy - camY) + 10, sh = Math.round(12 * (1 - pose.air * 0.4));
+      c.fillStyle = w.pk ? 'rgba(200,40,60,0.4)' : 'rgba(54,45,66,0.34)';
+      c.fillRect(x - Math.round(sh / 2), foot - 3, sh, 3);
+      drawSquash(c, sp, x, foot - pose.lift, sp.width, pose.sx, pose.sy, a.faceS, a.moving * 0.07 * w.face);
+      drawText(c, w.name, x, foot - 34, w.pk ? '#ff7a86' : '#bfe6ff');
+      if (w.busy) drawText(c, 'IN BATTLE', x, foot - 44, '#ffdc81');
+      if (target === w) {
+        c.fillStyle = '#ff5a6e';
+        c.fillRect(x - 12, foot + 1, 24, 2); c.fillRect(x - 12, foot - 2, 2, 4); c.fillRect(x + 10, foot - 2, 2, 4);
+      }
+    } });
+  }
+}
+
 function tickMapAttack(st: ExploreState, dt: number): boolean {
   st.attackCooldown = Math.max(0, st.attackCooldown - dt);
   if (st.rewardFx) {
@@ -1375,6 +1498,7 @@ function bindDevTravel(): void {
       };
       menu.prepend(el);
     };
+    action('INVINCIBLE & MORE',()=>{void openDev();});
     action('REVEAL MAP',()=>{st.explored.fill(1);st.miniDirty=true;});
     if(targets.length) action('TRAVEL',()=>{
       const target=targets[select.selectedIndex]?.point;
@@ -1441,6 +1565,17 @@ function updateHud(): void {
     button.classList.toggle('quick-ready', !!target && !!ex && quickEligible(ex,target));
   }
   set('exAttackHint', ex?.attack ? (ex.attack.target ? 'STRIKING...' : 'MISS') : target && ex ? `LV.${save.level} vs LV.${enemyLevel(ex,target)} • ${quickEligible(ex,target) ? 'QUICK KILL' : 'FIRST STRIKE'}` : `LV.${save.level} • Range ${wildStrikeRange(save.classId)/T} tiles`);
+  const foe = ex && !ex.paused ? pkTarget(ex) : undefined;
+  if (foe && button) { button.classList.add('in-range'); set('exAttackHint', `ATTACK ${foe.name} LV.${foe.level} • PK`); }
+  const pkBtn = document.getElementById('exPk');
+  if (pkBtn) {
+    const show = onlineOn() ? '' : 'none';
+    if (pkBtn.style.display !== show) pkBtn.style.display = show;
+    pkBtn.classList.toggle('on', pk.on);
+  }
+  set('exPkTxt', pk.on ? 'PK ON' : 'PK OFF');
+  const away = elsewhere();
+  set('exHeroes', !onlineOn() ? '' : !isLive() ? '...' : `${heroes.length + 1} here${away > 0 ? ` • ${away} on other maps` : ''}`);
   set('exHp', `${hp}/${mx}`);
   set('exCoins', String(save.coins));
   set('exLoot', String(lootCount()));
@@ -1730,6 +1865,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   if (st.magma) drawRivers(c,st.magma,st.base,camX,camY,VW,VH,tSec);
   if(st.foundry) drawFoundry(c,st.foundry,camX,camY,VW,VH,tSec);
   const q: { y: number; draw: () => void }[] = [];
+  placeMe(wildsArea(st.zone), { id: ensurePlayerPvpId(), name: save.name, classId: save.classId, level: save.level || 1, x: st.hx, y: st.hy, walking: st.walking && !st.paused, seed: st.seed, mode: st.difficulty, pk: pk.on, busy: st.paused || resting() });
+  heroes = onlineOn() ? walkOthers(dt) : [];
+  drawHeroes(c, st, camX, camY, dt, tSec, q);
   if(st.court) fixtures(c,st.court,camX,camY,tSec,q,st.hx,st.hy);
   paintForest(c, st, q, camX, camY, VW, VH, MW, tSec, !!planted);
   if (planted) drawPlants(c, st, planted, q, camX, camY, VW, VH, tSec);
@@ -2020,6 +2158,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
   for (const ch of st.chests) if (!ch.opened && seen(ch.x, ch.y)) dot(ch.x, ch.y, '#e0a93a', 0);
   for (const ev of st.events) if (!ev.done && seen(ev.x, ev.y)) dot(ev.x, ev.y, ev.id >= 106 ? '#ffb22c' : '#fffaf0', ev.id >= 106 ? 1 : 0);
   for (const lm of st.landmarks) if (seen(lm.x, lm.y)) dot(lm.x, lm.y, lm.done ? '#8a8098' : '#c9a0ff', 1);
+  for (const w of heroes) { dot(w.sx, w.sy, '#14102a', 1); dot(w.sx, w.sy, w.pk ? '#ff3a55' : '#63d0ff', 0); } // seen even through the fog, so heroes can find each other
   const boss=st.monsters.find(m=>m.boss);
   if (boss && !st.bossDead && seen(boss.x,boss.y)) dot(boss.x,boss.y,'#ff3a55',2);
   if (Math.floor(tSec * 3) % 2 === 0) dot(st.hx, st.hy, '#ffffff', 1);

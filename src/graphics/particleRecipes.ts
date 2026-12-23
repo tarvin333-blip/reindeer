@@ -131,6 +131,11 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.35, () => { const a = T(); burst(a.x, a.y, { count: 28, speed: 130, pal: PAL.fire, ground: a.ground, big: 0.45 }); });
       break;
     // ---- ice: charge on the caster, shards jump out of the spikes and rattle on the ice
+    case 'skill_icelance': // cold gathers on the shaft; the point bursts out behind the enemy; the ridge sheds chips
+      gather(anchorOf('hero').x + anchorOf('hero').w * 0.6, anchorOf('hero').y, { count: 22, radius: 34, ms: dur * 0.3, pal: PAL.ice });
+      at(dur * 0.44, () => { const a = T(); burst(a.x + a.w * 0.3, a.y, { count: 26, speed: 230, pal: PAL.ice, angle: -0.15, spread: 0.7, ground: a.ground, life: 0.8, bounce: 0.4 }); });
+      at(dur * 0.66, () => { const a = T(); burst(a.x, a.y, { count: 18, speed: 120, pal: PAL.ice, angle: -0.6, spread: 1.6, ground: a.ground, life: 0.8, big: 0.4 }); });
+      break;
     case 'skill_ice':
       gather(C().x, C().y, { count: 20, radius: 30, ms: dur * 0.25, pal: PAL.ice });
       at(dur * 0.2, () => { const a = T(); burst(a.x, a.ground - 4, { count: 22, speed: 140, pal: PAL.ice, angle: -Math.PI / 2, spread: 1.6, ground: a.ground, life: 1.0, bounce: 0.5 }); });

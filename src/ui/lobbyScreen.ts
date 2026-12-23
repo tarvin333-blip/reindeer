@@ -58,11 +58,13 @@ import { drawUnitIcon } from '../graphics/blockArt';
 import { drawMenuHero } from '../graphics/heroSprites';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
+import { fetchProfile } from '../online/pvpService';
+import { onlineOn, peekZone } from '../online/world';
 import { getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { getPlayerStats, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { getActiveEventForNpc, VILLAGE_NPC_MAP, type VillageNpcId } from '../data/campEvents';
 import { sceneArt } from '../explore/scenery';
-import { expeditionDifficulty, expeditionZone, hasExpedition, isZoneCleared, isZoneUnlocked, zoneBossStage } from '../explore/exploreScene';
+import { expeditionDifficulty, expeditionZone, hasExpedition, isZoneCleared, isZoneUnlocked, startExploration, zoneBossStage } from '../explore/exploreScene';
 import { CLASS_QUOTES, segBar } from './charCreateScreen';
 import { getCutInAssetPath, HERO_POSE_SETS, heroPosePath } from '../graphics/assetLoader';
 import { isAdultMode } from '../state/saveStore';
@@ -784,11 +786,13 @@ function renderVisitorModal(p: PvpHeroProfile): void {
 }
 
 export function openVisitorModal(profileId: string): void {
-  const p = getCampVisitorById(profileId);
-  if (!p) return;
   SFX.click();
-  activeVisitor = p;
-  renderVisitorModal(p);
+  void fetchProfile(profileId).then(p => {
+    if (!p) { showToast('Could not read this hero right now.'); return; }
+    if (!document.getElementById('lobbyScreen')?.classList.contains('active')) return;
+    activeVisitor = p;
+    renderVisitorModal(p);
+  });
 }
 
 export function closeVisitorModal(): void {
@@ -906,10 +910,7 @@ export function initCampDrawerBridge(): void {
   registerCampCallbacks(
     id => openFacilityDrawer(id),
     nearId => renderCampPrompt(nearId),
-    profile => {
-      activeVisitor = profile;
-      renderVisitorModal(profile);
-    },
+    id => openVisitorModal(id),
     npcId => interactCampNpc(npcId)
   );
 }
@@ -1908,6 +1909,7 @@ function renderGateContent(container: HTMLElement, gateLv: number,
           <div class="gate-zone-sub">${open ? `${boss.boss} · HP ${boss.hp} · KO -${defeatRate(mode, z)}% XP` : `Beat ${mode === 'hell' && !save.hardCleared?.[z] ? 'HARD Zone ' + z : mode.toUpperCase() + ' Zone ' + (z - 1)} first`}</div>
         </div>
       </div>
+      <div class="gate-live" data-live="${z}"></div>
       <div class="gate-zone-actions">
         ${save.hardUnlocked ? `<div class="gate-mode-switch" aria-label="Zone ${z} difficulty">
           <button class="px-btn ${mode === 'normal' ? 'btn-sage' : ''}" data-gate-zone="${z}" data-gate-mode="normal" aria-pressed="${mode === 'normal'}">NORMAL</button>
@@ -1933,6 +1935,23 @@ function renderGateContent(container: HTMLElement, gateLv: number,
     </div>
     <div class="fit-scroll gate-zone-list">${cards}</div>
   `;
+  // Who is out there right now? A map can be shared: JOIN starts a trip on the map they are exploring.
+  if (onlineOn()) for (const z of zones) void peekZone(z, save.pvpId || '').then(list => {
+    const mode = save.hardUnlocked ? normalizeDifficulty(save.zoneDifficulty?.[z]) : 'normal';
+    const here = list.filter(v => v.mode === mode), row = container.querySelector(`[data-live="${z}"]`);
+    if (!row || !here.length || !isZoneUnlocked(z, mode)) return;
+    const mine = hasExpedition() && expeditionZone() === z && expeditionDifficulty() === mode ? save.expedition!.seed : -1;
+    const same = here.filter(v => v.seed === mine), host = here.find(v => v.seed !== mine);
+    row.innerHTML = `<span>🟢 ${here.slice(0, 2).map(v => v.name).join(', ')}${here.length > 2 ? ` +${here.length - 2}` : ''} ${same.length ? 'on your map' : 'exploring'}</span>`;
+    if (host && !same.length) {
+      const b = document.createElement('button');
+      b.className = 'px-btn btn-gold';
+      b.textContent = 'JOIN ' + host.name;
+      b.onclick = () => { closeFacilityDrawer(); startExploration(true, z, mode, host.seed); };
+      row.append(b);
+    }
+    hydrateAllIcons();
+  });
   const group = container.querySelector('select')!;
   group.onchange = () => renderGateContent(container,gateLv,Number(group.value));
   container.querySelectorAll<HTMLButtonElement>('[data-page]').forEach(b=>{

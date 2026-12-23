@@ -13,10 +13,10 @@ export const ROW = { reap: 0, scythe: 1, skull: 2, chain: 3, trap: 4, rain: 5, s
 export type ClassFx = 'skill_reap' | 'skill_execute' | 'skill_chain' | 'skill_snare' | 'skill_pierce' | 'skill_volley' | 'skill_barrage'
   | 'reap_hit' | 'arrow_hit' | 'skill_freeze' | 'boss_hit';
 export const CLASS_MS: Record<string, number> = {
-  skill_reap: 1050, skill_execute: 1500, skill_chain: 1200, skill_snare: 1200, skill_pierce: 950, skill_volley: 1250, skill_barrage: 1400
+  skill_icelance: 1350, skill_reap: 1050, skill_execute: 1500, skill_chain: 1200, skill_snare: 1200, skill_pierce: 950, skill_volley: 1250, skill_barrage: 1400
 };
 export const CLASS_HIT: Record<string, number> = {
-  skill_reap: 0.3, skill_execute: 0.44, skill_chain: 0.36, skill_snare: 0.24, skill_pierce: 0.34, skill_volley: 0.36
+  skill_icelance: 0.44, skill_reap: 0.3, skill_execute: 0.44, skill_chain: 0.36, skill_snare: 0.24, skill_pierce: 0.34, skill_volley: 0.36
 };
 export const classFxImage = img;
 export interface FxStage { front: C; back: C; half: number; hb: BodyBox; bb: BodyBox; ground: number }

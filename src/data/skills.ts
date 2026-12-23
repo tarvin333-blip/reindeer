@@ -17,7 +17,7 @@ export interface SkillDef {
   effect?: ActiveEffect;
   base?: number;
   perLv?: number;
-  vfx?: 'skill_smite' | 'skill_judgement' | 'skill_holylight' | 'skill_battlerest' | 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe' | 'skill_reap' | 'skill_execute' | 'skill_chain' | 'skill_pierce' | 'skill_barrage' | 'skill_snare' | 'skill_volley';
+  vfx?: 'skill_smite' | 'skill_judgement' | 'skill_holylight' | 'skill_battlerest' | 'skill_blizzard' | 'skill_shieldslam' | 'skill_bulwark' | 'skill_earthsplit' | 'skill_slash' | 'skill_flurry' | 'skill_wind' | 'skill_adrenaline' | 'skill_ice' | 'skill_icelance' | 'skill_holy' | 'skill_quake' | 'skill_haste' | 'skill_ward' | 'skill_freeze' | 'skill_arrow' | 'skill_scythe' | 'skill_icelance' | 'skill_reap' | 'skill_execute' | 'skill_chain' | 'skill_pierce' | 'skill_barrage' | 'skill_snare' | 'skill_volley';
   // passive
   pkind?: PassiveKind;
   pcolor?: SkillColor; // for 'drop'
@@ -58,7 +58,7 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
   ],
   frost: [
     // Branch A — GLACIER (offense / control)
-    { id: 'fr_lance', kind: 'active', name: 'Ice Lance', icon: '❄️', color: 'frost', need: 6, effect: 'chill', base: 1.5, perLv: 0.5, vfx: 'skill_ice', branch: 0, desc: 'Every 6 BLUE blocks: an ice lance for {v}% ATK damage that chills the enemy.' },
+    { id: 'fr_lance', kind: 'active', name: 'Ice Lance', icon: '❄️', color: 'frost', need: 6, effect: 'chill', base: 1.5, perLv: 0.5, vfx: 'skill_icelance', branch: 0, desc: 'Every 6 BLUE blocks: hurl an ice lance through the enemy for {v}% ATK damage that chills the enemy.' },
     { id: 'fr_flow', kind: 'passive', name: 'Cold Snap', icon: '❄️', pkind: 'coldsnap', perLvStat: 12, branch: 0, req: 'fr_lance', reqLv: 2, desc: 'Your strike has a {v}% chance to chill the enemy.' },
     { id: 'fr_freeze', kind: 'active', name: 'Deep Freeze', icon: '❄️', color: 'gold', need: 9, effect: 'freeze', base: 2, perLv: 0.5, vfx: 'skill_freeze', branch: 0, req: 'fr_flow', reqLv: 2, desc: 'Every 9 GOLD blocks: freeze the enemy for {v}s.' },
     { id: 'fr_blizzard', kind: 'active', name: 'Blizzard', icon: '🌨️', color: 'crimson', need: 8, effect: 'blizzard', base: 0.6, perLv: 0.2, vfx: 'skill_blizzard', branch: 0, req: 'fr_freeze', reqLv: 3, capstone: true, desc: 'Every 8 RED blocks: a blizzard strikes 4 times for {v}% ATK each and chills the enemy.' },

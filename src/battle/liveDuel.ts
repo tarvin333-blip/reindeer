@@ -11,6 +11,7 @@ import { clearQueueIfMine, createDuelRoom, findRandomDuel, joinDuelRoom, postToQ
 import { buildLocalPlayerProfile, pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { battle, spawnFloat, spawnTurnEnemyObstacles, triggerAppShake } from './physics';
 import { receiveDuelHit } from './combat';
+import { cleanProfile } from '../online/pvpService';
 import { showToast } from '../ui/screenManager';
 
 export const duel = {
@@ -76,8 +77,9 @@ function resetCounters(): void {
 }
 
 const handlers = {
-  onOpponent: (p: PvpHeroProfile) => {
-    if (duel.active) return;
+  onOpponent: (raw: PvpHeroProfile) => {
+    const p = cleanProfile(raw, String(raw?.id));
+    if (duel.active || !p) return;
     duel.opp = p;
     duel.active = true;
     stopQueueTimer();
@@ -106,6 +108,30 @@ export async function hostLiveDuel(): Promise<void> {
   } catch (e) {
     setLobby({ status: 'error', error: (e as Error).message });
   }
+}
+
+/** PK in the Wilds (PATCH 212): the same live duel, but it starts and ends on the map. back(won) puts the hero there again. */
+export const wildsDuel = { back: null as ((won: boolean | null) => void) | null, won: null as boolean | null };
+export const duelStarted = (): boolean => duel.active;
+export const waitingIn = (code: string): boolean => duel.link?.code === code;
+export async function hostWildsDuel(back: (won: boolean | null) => void): Promise<string | null> {
+  await hostLiveDuel();
+  if (!duel.link) return null;
+  wildsDuel.back = back; wildsDuel.won = null;
+  return (duel.link as DuelLink).code;
+}
+export async function joinWildsDuel(code: string, back: (won: boolean | null) => void): Promise<boolean> {
+  await joinLiveDuel(code);
+  if (!duel.link) return false;
+  if (!duel.active) { wildsDuel.back = back; wildsDuel.won = null; }
+  return true;
+}
+/** Called when a duel's result screen closes. True = the hero went back to the map. */
+export function returnToWilds(): boolean {
+  const { back, won } = wildsDuel;
+  wildsDuel.back = null; wildsDuel.won = null;
+  back?.(won);
+  return !!back;
 }
 
 /** Random match: join whoever is waiting in the queue, or wait there yourself (refreshing the slot). */
@@ -149,6 +175,7 @@ export function cancelLiveDuel(): void {
   stopQueueTimer();
   if (duel.link && duel.link.role === 'host') void clearQueueIfMine(duel.link.code);
   if (duel.link) duel.link.close(duel.link.role === 'host');
+  if (!duel.active) wildsDuel.back = null; // called off before it began
   duel.link = null;
   duel.active = false;
   duel.opp = null;

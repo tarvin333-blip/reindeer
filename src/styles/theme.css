@@ -4517,3 +4517,31 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 :is(.set-row, .set-tile, .set-tab, .man-page h3, .ld-tip-tag, #cloudModal .modal-box > div, #accountModal .modal-box > div) > .pxi, :is(.set-row, .set-tile) :is(span, label) .pxi {
   filter: drop-shadow(1px 0 0 #a9a2dc) drop-shadow(-1px 0 0 #a9a2dc) drop-shadow(0 1px 0 #a9a2dc) drop-shadow(0 -1px 0 #a9a2dc);
 }
+
+/* Real players on the map (PATCH 212) */
+.online-chip { position: absolute; left: 4px; top: 4px; z-index: 6; padding: 2px 6px; background: rgba(28, 24, 48, 0.8); color: #f6ecd6; font-size: 12px; line-height: 1.2; pointer-events: none; display: inline-flex; align-items: center; gap: 3px; }
+.ex-pk { position: absolute; right: 6px; top: 110px; z-index: 7; width: 74px; padding: 5px 0; font: inherit; font-size: 13px; cursor: pointer; color: #d9d2e6; background: rgba(28, 24, 48, 0.86); border: 2px solid #6f6579; }
+.ex-pk.on { color: #fff; background: #a32836; border-color: #ffb3bd; }
+.ex-heroes { position: absolute; right: 6px; top: 143px; z-index: 6; max-width: 120px; padding: 1px 5px; text-align: right; font-size: 12px; line-height: 1.2; color: #dff0ff; background: rgba(28, 24, 48, 0.62); pointer-events: none; }
+.ex-heroes:empty { display: none; }
+.gate-live { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #c9f5cf; }
+.gate-live:empty { display: none; }
+.gate-live span { flex: 1; min-width: 0; }
+.gate-live .px-btn { padding: 4px 8px; font-size: 13px; }
+
+/* DEV mode (PATCH 213) */
+.dev-box small { display: block; font-size: 12px; line-height: 1.25; opacity: 0.8; }
+.dev-classes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dev-classes canvas { width: 48px; height: 48px; }
+.dev-note { margin: 6px 0 0; font-size: 13px; }
+#devBadge { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 57; padding: 1px 8px; border: 0; font: inherit; font-size: 12px; color: #2a2336; background: #ffd98a; cursor: pointer; white-space: nowrap; }
+#devMoves { display: none; position: absolute; left: 6px; right: 6px; bottom: 16px; z-index: 56; padding: 5px; background: rgba(20, 16, 36, 0.9); border: 2px solid #e6c67e; color: #f6ecd6; }
+#devMoves.show { display: block; }
+#devMoves > div { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#devMoves > div + div { margin-top: 5px; }
+#devMoves b { flex: 1; text-align: center; font-size: 15px; }
+#devMoves .px-btn { padding: 5px 7px; font-size: 13px; }
+#devModal .set-row > span { white-space: normal; overflow: visible; color: #f6ecd6; font-weight: 700; }
+#devModal .set-row { height: auto; padding: 8px 10px; }
+#devModal .set-row small { font-weight: 400; margin-top: 2px; color: #d9d2e6; white-space: normal; }
+#devModal .set-group { color: #8a5a20; }

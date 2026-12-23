@@ -36,6 +36,8 @@ const LOADING_TIPS: string[] = [
   'Shop items go into your 🎒 bag. Open it from the top bar (or the 🎒 in the Wilds) to eat soup and heal, or arm a buff for your next fight.',
   'Skill trees: unlock a skill to open the next one in its branch. The ★ capstone at the bottom is the strongest.',
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
+  'Every hero walking in your village is a real player who is there right now. Tap one to say hello with a friend request.',
+  'PK in the Wilds only works between two heroes who both switched it on. A red name means PK on.',
   'Your hero name shows up in other players\' villages, so every hero needs a unique name (rename any time with the pencil in the Cabin).',
   'PvP avatars fight with their owner\'s real combo skill, and after 60 s OVERTIME makes their hits stronger. Finish fast!',
   'Archer tree: MARKSMAN ends in Barrage (6 arrows, double on a chilled enemy), TRAPPER makes a chilled enemy hit softer.',
