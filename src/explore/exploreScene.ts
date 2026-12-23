@@ -41,6 +41,7 @@ import { drawWeather } from './biomeArt';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS, wildEnemyLevel, canQuickKill } from '../data/exploreData';
 import { STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
 import { runLoading } from '../ui/loadingScreen';
+import { hasFood } from '../ui/bagModal';
 import { getBossStandAssetPath, minionSheetPath } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawMapHero, mapHeroPath, mapHeroReady, mapHeroFrame, drawBattleHero } from '../graphics/heroSprites';
@@ -646,9 +647,6 @@ function addLoot(id: string, n = 1): void {
   if (!save.loot) save.loot = {};
   save.loot[id] = (save.loot[id] || 0) + n;
 }
-function lootCount(): number {
-  return Object.values(save.loot || {}).reduce((a, n) => a + n, 0);
-}
 
 function persistExpedition(warp?: number): void {
   if (!ex) return;
@@ -1040,7 +1038,7 @@ function tickMapAttack(st: ExploreState, dt: number): boolean {
     st.monsters = st.monsters.filter(m => !m.dead);
     persistExpedition();
     m.onWin?.();
-    showToast(`QUICK KILL! +${r.coins}G • +${r.xp} XP${r.levelUp ? ' • LEVEL UP!' : ''} • ${r.items.join(' • ')}`);
+    showToast(`QUICK KILL! +${r.coins}\u00a0G • +${r.xp} XP${r.levelUp ? ' • LEVEL UP!' : ''} • ${r.items.join(' • ')}`);
     SFX.win();
     return true;
   }
@@ -1072,7 +1070,7 @@ function openChest(ch: Chest): void {
   }
   persistExpedition();
   SFX.click();
-  showModal('📦 TREASURE CHEST', `<b style="color:var(--gold-d);">+${coins}G</b><br>${items.join('<br>')}${extra}`, [{ label: 'NICE!', cls: 'btn-gold' }]);
+  showModal('📦 TREASURE CHEST', `<b style="color:var(--gold-d);">+${coins}\u00a0G</b><br>${items.join('<br>')}${extra}`, [{ label: 'NICE!', cls: 'btn-gold' }]);
 }
 
 function siteName(zone:number, kind:string) {
@@ -1132,7 +1130,7 @@ function runEvent(ev: EventPoi): void {
       }});
       const loot = () => { const item = rollLoot(z, 0.35); addLoot(item.id); showToast('Found '+item.name); };
       const heal = (part:number) => () => showToast('+' + healPct(part) + ' HP');
-      const coins = () => { save.coins += 12*tier; showToast('+' + 12*tier + 'G'); };
+      const coins = () => { save.coins += 12*tier; showToast('+' + 12*tier + '\u00a0G'); };
       const scout = () => {
         const st=ex!;
         for(let i=0;i<st.explored.length;i++){
@@ -1151,21 +1149,21 @@ function runEvent(ev: EventPoi): void {
       };
       const clue = ex.passMarked ? collect('SCOUT NEARBY (map)',scout) : collect('MARK THE PASS (map)',revealPass);
       const options: Record<string,[string,ModalBtn,ModalBtn]> = {
-        mailbox:['A red envelope bears a ranger’s seal. Read the route or trade the stamp?',clue,collect('SELL STAMP (+12G)',coins)],
+        mailbox:['A red envelope bears a ranger’s seal. Read the route or trade the stamp?',clue,collect('SELL STAMP (+12\u00a0G)',coins)],
         choir:['A choir of bells sings of the hidden bridge. Which tune will you play?',clue,collect('LULLABY (+25% HP)',heal(0.25))],
         beacon:['A blue signal lamp cuts through the whiteout. Aim it at the pass or check the supply tin.',clue,collect('SEARCH TIN (loot)',loot)],
         tent:['A scout left a chart and a flask of hot tea inside the tent.',clue,collect('DRINK TEA (+25% HP)',heal(0.25))],
         mushroom:['Blue spores drift toward a hidden tunnel. Follow them or pick a glowing cap.',clue,collect('PICK CAP (loot)',loot)],
         harp:['A crystal harp answers every note with an echo. Listen for a passage or a healing chord.',clue,collect('PLAY A CHORD (+25% HP)',heal(0.25))],
         winch:['A taut rope leads into the mist. Trace its path or haul up the old basket.',clue,collect('LIFT BASKET (loot)',loot)],
-        mirror:['Beyond the glass, a bridge hangs over the void. Study the reflection or take the silver frame.',clue,collect('SELL FRAME (+48G)',coins)],
+        mirror:['Beyond the glass, a bridge hangs over the void. Study the reflection or take the silver frame.',clue,collect('SELL FRAME (+48\u00a0G)',coins)],
         crown:['A crown lies on a velvet cushion. Its jewels form a plan of the citadel.',clue,collect('TAKE A JEWEL (loot)',loot)],
         organ:['The palace organ can call the gatekeeper or play a hymn of renewal.',clue,collect('PLAY HYMN (+30% HP)',heal(0.30))],
-        oven:['A tray of gingerbread is still warm.',collect('EAT (+25% HP)',heal(0.25)),collect('SELL THE BATCH (+12G)',coins)],
+        oven:['A tray of gingerbread is still warm.',collect('EAT (+25% HP)',heal(0.25)),collect('SELL THE BATCH (+12\u00a0G)',coins)],
         sled:['A snowbound sled holds a map and a sealed crate.',collect('READ THE MAP (reveal area)',scout),collect('OPEN CRATE (loot)',loot)],
         clock:['The clockwork robin needs one last turn of the key.',collect('REPAIR (+60 XP)',()=>{save.xp+=60;showToast('+60 XP');}),collect('SALVAGE (loot)',loot)],
         prism:['The crystal hums in time with your heartbeat.',collect('FOCUS (reveal area)',scout),collect('RESTORE (+30% HP)',heal(0.30))],
-        forge:['A handful of embers still burns in the forge.',collect('SELL EMBERS (+60G)',coins),collect('SEARCH THE ASH (loot)',loot)]
+        forge:['A handful of embers still burns in the forge.',collect('SELL EMBERS (+60\u00a0G)',coins),collect('SEARCH THE ASH (loot)',loot)]
       };
       if (z===6) {
         options.organ=['The furnace glows. Read the smoke signals or warm up by the hearth.',clue,collect('REST (+30% HP)',heal(0.30))];
@@ -1197,7 +1195,7 @@ function runEvent(ev: EventPoi): void {
     }
     case 'merchant':
       showModal('🧳 WANDERING MERCHANT', 'A bundled-up trader offers a steaming mug of cocoa. "Restores a third of your health, friend!"', [
-        { label: `BUY COCOA (${40 + tier * 10}G) +35% HP`, cls: 'btn-gold', fn: () => {
+        { label: `BUY COCOA (${40 + tier * 10}\u00a0G) +35% HP`, cls: 'btn-gold', fn: () => {
           const cost = 40 + tier * 10;
           if (save.coins < cost) { showToast('Not enough coins'); ev.armed = false; return; }
           save.coins -= cost;
@@ -1223,9 +1221,9 @@ function runEvent(ev: EventPoi): void {
       break;
     case 'altar':
       showModal('🗿 CURSED ALTAR', 'A dark altar hums with Krampus magic. Offer your strength... or pray for luck?', [
-        { label: `OFFER 12% HP → +${70 * tier}G`, fn: () => {
+        { label: `OFFER 12% HP → +${70 * tier}\u00a0G`, fn: () => {
           save.currentHp = Math.max(1, curHp() - Math.round(maxHp() * 0.12));
-          save.coins += 70 * tier; showToast(`The altar pays +${70 * tier}G`); finish();
+          save.coins += 70 * tier; showToast(`The altar pays +${70 * tier}\u00a0G`); finish();
         } },
         { label: 'PRAY (rare loot... or ambush!)', cls: 'btn-berry', fn: () => {
           finish();
@@ -1242,7 +1240,7 @@ function runEvent(ev: EventPoi): void {
       break;
     default:
       showModal('⛲ FROZEN WELL', 'An old well, iced over. People say a coin tossed in brings luck.', [
-        { label: 'TOSS 20G', fn: () => {
+        { label: 'TOSS 20\u00a0G', fn: () => {
           if (save.coins < 20) { showToast('Not enough coins'); ev.armed = false; return; }
           save.coins -= 20;
           if (Math.random() < 0.5) { save.gems += 1; showToast('A gem glimmers up! +1 gem'); }
@@ -1291,7 +1289,7 @@ function runLandmark(lm: Landmark): void {
       const items = lootLines(3, 0.35);
       finish();
       SFX.victory();
-      showModal(`${name}: RELIC CHEST`, `The seal shatters!<br><b style="color:var(--gold-d);">+${coins}G</b><br>✨ Star Fragment<br>${items}`, [{ label: 'AMAZING!', cls: 'btn-gold' }]);
+      showModal(`${name}: RELIC CHEST`, `The seal shatters!<br><b style="color:var(--gold-d);">+${coins}\u00a0G</b><br>✨ Star Fragment<br>${items}`, [{ label: 'AMAZING!', cls: 'btn-gold' }]);
       return;
     }
     case 'hut':
@@ -1303,7 +1301,7 @@ function runLandmark(lm: Landmark): void {
           else if (r < 0.6) {
             const coins = 70 * tier;
             save.coins += coins; save.gems += 1; persistExpedition();
-            showModal(name, `Under a loose floorboard: a hidden stash!<br><b style="color:var(--gold-d);">+${coins}G</b> • 💎 +1 gem`, [{ label: 'SCORE!', cls: 'btn-gold' }]);
+            showModal(name, `Under a loose floorboard: a hidden stash!<br><b style="color:var(--gold-d);">+${coins}\u00a0G</b> • 💎 +1 gem`, [{ label: 'SCORE!', cls: 'btn-gold' }]);
           } else {
             const h = healPct(0.3);
             const items = lootLines(2, 0.12);
@@ -1348,7 +1346,7 @@ function runLandmark(lm: Landmark): void {
             addLoot('star_frag', 2);
             const items = lootLines(2, 0.45);
             persistExpedition();
-            showModal(`${name}: THE HOARD`, `<b style="color:var(--gold-d);">+${coins}G</b><br>✨ Star Fragment x2<br>${items}`, [{ label: 'WORTH IT!', cls: 'btn-gold' }]);
+            showModal(`${name}: THE HOARD`, `<b style="color:var(--gold-d);">+${coins}\u00a0G</b><br>✨ Star Fragment x2<br>${items}`, [{ label: 'WORTH IT!', cls: 'btn-gold' }]);
           });
         } }, leave
       ]);
@@ -1578,7 +1576,11 @@ function updateHud(): void {
   set('exHeroes', !onlineOn() ? '' : !isLive() ? '...' : `${heroes.length + 1} here${away > 0 ? ` • ${away} on other maps` : ''}`);
   set('exHp', `${hp}/${mx}`);
   set('exCoins', String(save.coins));
-  set('exLoot', String(lootCount()));
+  // the bag button counts what can be USED; hurt with food in the bag, it turns into a red HEAL button
+  const usable = Object.values(save.bag || {}).reduce((a, n) => a + (n > 0 ? n : 0), 0), eat = hp / mx < 0.5 && hasFood();
+  set('exLoot', usable ? String(usable) : '');
+  set('exBagTxt', eat ? 'HEAL' : 'BAG');
+  document.getElementById('exBag')?.classList.toggle('hurt', eat);
   set('exZone', (ex && ex.difficulty !== 'normal' ? '[' + ex.difficulty.toUpperCase() + '] ' : '') + (BIOMES[ex?.zone || 1] || BIOMES[1]).name);
   const bar = document.getElementById('exHpFill');
   if (bar) bar.style.width = `${Math.max(0, Math.min(100, (hp / mx) * 100))}%`;
@@ -2069,7 +2071,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const cx=Math.round(x+(st.hx-camX-x)*f+Math.cos(a)*radius), cy=Math.round(y+(st.hy-camY-y)*f+Math.sin(a)*radius);
       c.fillStyle=i%2?'#ffe185':'#a7ebca'; c.fillRect(cx,cy,3,3);
     }
-    drawText(c,`+${r.coins}G  +${r.xp}XP`,x,y-Math.round(p*18),'#fff0a1');
+    drawText(c,`+${r.coins}\u00a0G  +${r.xp}XP`,x,y-Math.round(p*18),'#fff0a1');
   }
 
   if (st.largeSites) for (const ev of st.events) {

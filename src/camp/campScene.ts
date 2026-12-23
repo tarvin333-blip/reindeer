@@ -601,7 +601,7 @@ function syncCampDomLabels(): void {
     const facHtml = FACILITY_LIST.map(f => {
       const lv = save.facilities[f.id] || 0;
       const isNear = campState.nearFacility === f.id;
-      const label = lv > 0 ? `${f.name} LV.${lv}` : `🔒 ${f.name} (${f.unlockCost}G)`;
+      const label = lv > 0 ? `${f.name} LV.${lv}` : `🔒 ${f.name} (${f.unlockCost}\u00a0G)`;
       const leftPct = ((f.x / CAMP_W) * 100).toFixed(2);
       const topPct = (((f.y + 24) / CAMP_H) * 100).toFixed(2);
       return `<button class="camp-label-tag ${isNear ? 'near' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="walkToFacility('${f.id}', true)">${label}</button>`;

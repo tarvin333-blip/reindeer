@@ -264,7 +264,7 @@
         </div>
         <div style="display:flex; align-items:center; gap:4px;">
           <span class="res-chip" style="min-width:74px; position:relative;">❤️ <span id="exHp">0/0</span></span>
-          <button class="res-chip" style="cursor:pointer; border:none; font:inherit;" onclick="openBag()" title="Open your bag">🎒 <span id="exLoot">0</span></button>
+          <button id="exBag" class="px-btn btn-gold ex-bag" onclick="openBag()" title="Open your bag and use items">🎒 <span id="exBagTxt">BAG</span><b id="exLoot"></b></button>
           <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="exCoins">0</span></span>
         </div>
       </div>
@@ -295,15 +295,16 @@
             <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
             <span>CAMP</span>
           </button>
-          <span class="px-font" style="font-size:8px; color:var(--berry-d);">PVP ARENA</span>
+          <span class="px-font pvp-title">PVP ARENA</span>
         </div>
         <div style="display:flex; align-items:center; gap:4px;">
           <span class="res-chip" style="color:var(--gold-d);">🏆 <span id="pvpMyElo">1000</span></span>
           <button class="px-btn btn-gold" style="padding:4px 7px; font-size:13px;" onclick="refreshPvpHallOfFame()" title="Refresh rankings">🔄</button>
         </div>
       </div>
-      <div id="pvpStatusBar" class="px-panel" style="padding:7px 9px;"></div>
-      <div id="pvpTabs" style="display:flex; gap:5px;"></div>
+      <div class="pvp-ring"><canvas id="pvpRing" class="px"></canvas><div id="pvpRingTags"></div></div>
+      <div id="pvpStatusBar" class="pvp-plate"></div>
+      <div id="pvpTabs" class="pvp-tabs"></div>
       <div id="pvpBody" class="pvp-body"></div>
     </section>
 

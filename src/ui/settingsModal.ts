@@ -164,7 +164,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'First Strike: one free ATK-based hit and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',
       'New trips lead through Whiteout Pass, Glacier Cavern and Frost Rift to the Ice Citadel. Look for crossings in the rift. Blizzards do not damage you.',
-      'RESCUE appears in a fourth courtyard on new trips in Zones 1–5. Move one tile at a time, collect the key and reach home for 30–70G once per trip. Leaving resets only the route.',
+      'RESCUE appears in a fourth courtyard on new trips in Zones 1–5. Move one tile at a time, collect the key and reach home for 30–70\u00a0G once per trip. Leaving resets only the route.',
       'Fresh trips in Zones 1-5 have a third courtyard marked PUZZLE. Follow the clue to earn one Enhance Stone per trip. Retry freely or leave and start over later.',
       'Tap the gold star in front of a local site to walk there and explore, or press E nearby. The star disappears after you collect a reward. MARK THE PASS reveals the approach on your mini-map. Look for ? events, chests and 5 landmarks (ruins, hut, giant tree, spring, deep pit).',
       'Find the narrow crossing along the north bank. Some turns lead to dead ends. Tap only explored ground inside the pass. Beat the zone boss to unlock the next zone. Dying only costs XP.'
@@ -180,7 +180,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🏆 PvP',
     lines: [
-      'Hall of Fame / Matchmaking: fight other players\' avatars (they fight with their owner\'s real combo skill). Changes ELO.',
+      'RANKS shows the top heroes, RIVALS picks three near your ELO. Tap a hero, check their deck and the stakes, then CHALLENGE. They fight as avatars with their owner\'s real combo skill. Changes ELO.',
+      'TEAM is what others fight when they challenge you. Update it after you change gear or units.',
       '🔴 LIVE DUEL: 🎲 RANDOM MATCH finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO.',
       'HP in PvP is shown in %: an avatar has a bigger HP pool than your own hero, but it hits softer, so only the % matters.',
       'The heroes walking in your village are real players who are there right now. Tap one to see their card or add them as a friend.',

@@ -279,7 +279,7 @@ export function rewardText(r: QuestReward, itemName?: (id: string) => string, lo
   if (r.cores) out.push(`💠 +${r.cores} Boss Core`);
   if (r.item) out.push(`🎁 ${itemName ? itemName(r.item) : r.item} (quest only)`);
   if (r.perk) out.push(`★ ${PERK_TEXT[r.perk].name}: ${PERK_TEXT[r.perk].desc}`);
-  if (r.coins) out.push(`💰 ${r.coins}G`);
+  if (r.coins) out.push(`💰 ${r.coins}\u00a0G`);
   if (r.gems) out.push(`💎 ${r.gems}`);
   for (const [id, n] of Object.entries(r.loot || {})) out.push(`${lootName ? lootName(id) : id} x${n}`);
   return out;

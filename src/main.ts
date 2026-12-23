@@ -105,6 +105,7 @@ import {
   refreshPvpHallOfFame,
   renderPvpScreen,
   setHofSort,
+  selectPvpHero,
   setPvpTab,
   togglePvpServerConfig,
   uploadMyPvpDefense
@@ -242,6 +243,7 @@ Object.assign(window, {
   openPvpArena,
   setPvpTab,
   setHofSort,
+  selectPvpHero,
   togglePvpServerConfig,
   refreshPvpHallOfFame,
   uploadMyPvpDefense,

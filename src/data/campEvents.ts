@@ -127,7 +127,7 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
         activeSide: 'left'
       }
     ],
-    rewardLabel: '+80G • +1 Snow Gem',
+    rewardLabel: '+80\u00a0G • +1 Snow Gem',
     applyReward: s => {
       s.coins += 80;
       s.gems += 1;
@@ -224,7 +224,7 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
         activeSide: 'left'
       }
     ],
-    rewardLabel: '+110G • FREE! Aegis Shield buff (next stage)',
+    rewardLabel: '+110\u00a0G • FREE! Aegis Shield buff (next stage)',
     applyReward: s => {
       s.coins += 110;
       if (!s.activeBuffs.includes('buff_aegis')) s.activeBuffs.push('buff_aegis');
@@ -255,7 +255,7 @@ export const CAMP_NPC_EVENTS: CampNpcEvent[] = [
         activeSide: 'left'
       }
     ],
-    rewardLabel: '+150G • +2 Snow Gems',
+    rewardLabel: '+150\u00a0G • +2 Snow Gems',
     applyReward: s => {
       s.coins += 150;
       s.gems += 2;

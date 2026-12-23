@@ -21,6 +21,9 @@ function hpNow(): { hp: number; max: number } {
   return { hp: Math.min(max, save.currentHp ?? max), max };
 }
 
+const FOOD = SHOP_CONSUMABLES.filter(s => s.type === 'heal').map(s => s.id);
+export const hasFood = (): boolean => FOOD.some(id => (save.bag?.[id] || 0) > 0);
+
 let bagTab: 'all' | 'items' | 'mats' = 'all';
 let bagSel = '';
 export function setBagTab(t: 'all' | 'items' | 'mats'): void { SFX.click(); bagTab = t; render(); }
@@ -64,7 +67,7 @@ function render(): void {
       const d = LOOT_BY_ID[sel.id];
       info = `<div class="info-head">${materialIcon(sel.id, d.icon)}<b>${d.name}</b><span class="info-tag">x${sel.n}</span></div>
         <div class="info-text">${d.use ? `<b style="color:var(--berry-d);">🔨 ${d.use}.</b>` : 'Monster material. No other use yet: sell it at the Item Shop (crafting is planned).'}</div>
-        <div class="info-actions"><span class="info-price">🪙 ${d.price}G each</span></div>`;
+        <div class="info-actions"><span class="info-price">🪙 ${d.price}\u00a0G each</span></div>`;
     }
   }
   body.innerHTML = `
@@ -81,6 +84,8 @@ function render(): void {
 export function openBag(): void {
   SFX.click();
   setExplorePaused(true);
+  const { hp, max } = hpNow();
+  if (hp < max / 2 && hasFood()) { bagTab = 'items'; bagSel = FOOD.find(id => (save.bag?.[id] || 0) > 0)!; } // hurt: the food is already picked
   render();
   document.getElementById('bagModal')?.classList.add('open');
 }

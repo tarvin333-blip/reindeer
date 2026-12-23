@@ -173,7 +173,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   obstacle_armor: {
     pointer: '⚠️ New board hazard!',
     title: '🛡️ Armor Slime (takes 2 hits to break)',
-    body: 'Armor Slimes block board space. <b>Blast the blocks next to them 2 times</b> (or use a <b>★ NOVA Bomb</b> to shatter instantly). Clearing one gives <b>+18G and +18% ULT gauge!</b>'
+    body: 'Armor Slimes block board space. <b>Blast the blocks next to them 2 times</b> (or use a <b>★ NOVA Bomb</b> to shatter instantly). Clearing one gives <b>+18\u00a0G and +18% ULT gauge!</b>'
   },
   obstacle_curse: {
     pointer: '⚠️ New board hazard!',
@@ -866,7 +866,7 @@ function winTower(stage: StageDef, floor: number): void {
   document.getElementById('winTitle')!.textContent = floorName(floor) + ' CLEARED';
   document.getElementById('winPerkWrap')!.style.display = 'none';
   document.getElementById('winRewards')!.innerHTML = `
-    <div class="win-summary-row"><b>+${stage.coins}G</b><b>+${stage.xp} XP</b></div>
+    <div class="win-summary-row"><b>+${stage.coins}\u00a0G</b><b>+${stage.xp} XP</b></div>
     <div class="win-loot-pill">${loot.label}</div>
     ${save.level > before ? '<b>LEVEL UP! LV.' + save.level + '</b>' : ''}
     ${unlocks.length ? '<div>Cabin > ' + (floor === SPECIAL_FLOOR ? 'Skills' : 'Runes') + ': ' + unlocks.join(' + ') + '</div>' : ''}
@@ -994,7 +994,7 @@ function handleEncounterWin(sObj: StageDef): void {
     winRewards.innerHTML = `
       <div class="win-summary-row"><span>❤️ HP LEFT</span><b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></div>
       <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire / warp point or head home to rest' : 'Remaining HP carries over while you explore'}</div>
-      <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}G</b></div>
+      <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}\u00a0G</b></div>
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="win-loot-pill">🎒 LOOT: ${drops.join(' • ')}</div>
       ${gearHtml}
@@ -1371,7 +1371,7 @@ export function handleWin(sObj: StageDef): void {
       }
     },
     {
-      label: `🎁 DROP: Coin Pouch (+${35 + (isPvp ? (opp?.level || 1) * 8 : sObj.id * 12)}G)`,
+      label: `🎁 DROP: Coin Pouch (+${35 + (isPvp ? (opp?.level || 1) * 8 : sObj.id * 12)}\u00a0G)`,
       apply: () => {
         save.coins += 35 + (isPvp ? (opp?.level || 1) * 8 : sObj.id * 12);
       }
@@ -1437,7 +1437,7 @@ export function handleWin(sObj: StageDef): void {
       ${eloRow}
       <div class="win-summary-row"><span>⏱️ TIME: <b>${timeTxt}</b></span><span>💥 COMBOS: <b>${combosDone}</b> • ❤️ <b>${isPvp ? `${Math.ceil(battle.playerHp / Math.max(1, battle.playerMaxHp) * 100)}%` : `${Math.round(battle.playerHp)}/${battle.playerMaxHp}`}</b></span></div>
       ${!isPvp ? `<div style="font-size:12.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage'}</div>` : ''}
-      <div class="win-summary-row"><span>💰 COIN REWARD</span><b style="color:var(--gold-d);">+${rewardCoins}G ${!isPvp && gateLv > 1 ? `(Gate LV.${gateLv})` : ''}</b></div>
+      <div class="win-summary-row"><span>💰 COIN REWARD</span><b style="color:var(--gold-d);">+${rewardCoins}\u00a0G ${!isPvp && gateLv > 1 ? `(Gate LV.${gateLv})` : ''}</b></div>
       <div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${rewardGems} gems</b></div>
       <div class="win-summary-row"><span>✨ EXPERIENCE (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${xpPct}%; background-color:var(--sage);"></div></div>

@@ -137,6 +137,7 @@ export function enterLobbyWithPreload(onEntered?: () => void): void {
       label: 'PREPARING REINDEER VILLAGE...',
       images: [
         `${base}assets/maps/camp_bg.png`,
+        ...['room_arena.webp', 'pvp_podium.png', 'pvp_vs.png'].map(f => `${base}assets/ui/${f}`),
         `${base}assets/npcs/cabin.png`,
         `${base}assets/npcs/shop.png`,
         `${base}assets/npcs/forge.png`,

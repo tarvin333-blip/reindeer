@@ -3761,7 +3761,8 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .hs-xp i { display: block; height: 100%; background: var(--gold); }
 .hs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 6px; font-size: 14px; font-weight: 700; }
 .hs-btns { display: flex; flex-direction: column; gap: 3px; }
-.hs-btns .px-btn { width: 34px; height: 28px; padding: 0; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+.hs-btns .px-btn i { font: 700 12px/1 'Jersey 15', monospace; margin-left: 4px; }
+.hs-btns .px-btn { width: 68px; height: 28px; padding: 0; font-size: 15px; display: flex; align-items: center; justify-content: center; }
 .eq-row { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
 .eq-tile { width: 54px; height: 54px; flex-shrink: 0; flex-direction: column; position: relative; }
 .eq-tile .eq-lbl { position: absolute; top: 1px; left: 2px; font-size: 9px; color: var(--ink-muted); line-height: 1; }
@@ -4528,3 +4529,85 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .cs-car-slide.pos-back { visibility: hidden; }
 #classSelectScreen canvas.rig-live, .hs-hero canvas.rig-live { filter: none; transition: none; pointer-events: none; }
 .hs-hero canvas.rig-live { position: absolute; }
+
+/* ===== PvP Arena (PATCH 227): painted ice colosseum, heroes stand in the ring, dark plates on the ice, parchment for the stakes ===== */
+#pvpScreen { background: #18264e url('/assets/ui/room_arena.webp') center top / max(100%, 384px) auto no-repeat; image-rendering: pixelated; gap: 5px; }
+#pvpScreen .lobby-top { background: none; border: none; box-shadow: none; padding: 7px 11px 8px; border-image: url('/assets/ui/tab_off.png') 12 fill / 11px stretch; border-style: solid; border-width: 0; }
+.pvp-title { font-size: 9px; color: #fff3d6; text-shadow: 2px 2px 0 #3a1c24; }
+#pvpScreen .res-chip { background: #221c30; color: #ffd98a !important; border-color: #dfb96e; }
+.pvp-ring { position: relative; flex: none; height: 190px; margin: 0 -8px; }
+#pvpRing { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pvp-tag { position: absolute; bottom: 0; transform: translateX(-50%); max-width: 116px; padding: 2px 7px 3px; text-align: center; white-space: nowrap; line-height: 1; background: #1b1838; box-shadow: 0 0 0 1px #14102a, 0 0 0 2px #e0a440; }
+.pvp-tag b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: #fff3d6; }
+.pvp-tag small { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: #ffd98a; }
+.pvp-tag.p1 { box-shadow: 0 0 0 1px #14102a, 0 0 0 2px #c3d2e6; } .pvp-tag.p2 { box-shadow: 0 0 0 1px #14102a, 0 0 0 2px #c9824a; }
+.pvp-tag.p0, .pvp-tag.p1, .pvp-tag.p2 { max-width: 62px; padding-inline: 3px; }
+.pvp-tag.p0 b, .pvp-tag.p1 b, .pvp-tag.p2 b { font-size: 12.5px; }
+.pvp-tag.foe { box-shadow: 0 0 0 1px #14102a, 0 0 0 2px #e0546a; }
+
+.pvp-plate { flex: none; color: #fff3d6; text-shadow: 1px 1px 0 #14102a; padding: 6px 10px 7px; border-image: url('/assets/ui/hud_plate.png') 8 fill / 8px stretch; border-style: solid; border-width: 0; }
+#pvpStatusBar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; white-space: nowrap; }
+#pvpStatusBar .gold { color: #ffd98a; font-size: 16px; } #pvpStatusBar .win { color: #8fe39a; } #pvpStatusBar .lose { color: #ff9a8c; }
+.pvp-tabs { display: flex; gap: 3px; flex: none; }
+.pvp-tabs button {
+  flex: 1; min-width: 0; height: 36px; padding: 0 2px; font: 700 14px 'Jersey 15', monospace; color: #d9cdbb; text-shadow: 1px 1px 0 #1d1a1c; white-space: nowrap; cursor: pointer; background: none;
+  border-image: url('/assets/ui/tab_off.png') 8 9 8 9 fill / 8px 9px stretch; border-style: solid; border-width: 0;
+}
+.pvp-tabs button.active { color: #fff6dc; border-image: url('/assets/ui/tab_on.png') 10 13 10 13 fill / 9px 12px stretch; }
+
+#pvpBody { display: flex; flex-direction: column; gap: 5px; overflow: hidden; padding: 0; }
+#pvpList { display: flex; flex-direction: column; gap: 4px; min-height: 52px; padding: 2px; scrollbar-width: none; }
+#pvpList::-webkit-scrollbar { display: none; }
+#pvpList > * { flex-shrink: 0; }
+.pvp-sort { flex: none; display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: #fff3d6; background: #1b1838e0; padding: 2px 4px 2px 9px; }
+.pvp-sort span { flex: 1; }
+.pvp-sort button, .pvp-server button { font: 700 13px 'Jersey 15', monospace; color: #cfc4e0; background: #2f2a52; border: 0; padding: 5px 9px; cursor: pointer; }
+.pvp-sort button.on { background: #ffd98a; color: #3c2015; }
+.pvp-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 54px; padding: 3px 11px 3px 8px; text-align: left; font-family: inherit; color: #fff3d6; text-shadow: 1px 1px 0 #14102a; cursor: pointer; background: none;
+  border-image: url('/assets/ui/hud_plate.png') 8 fill / 8px stretch; border-style: solid; border-width: 0;
+}
+.pvp-row.me { border-image-source: url('/assets/ui/hud_frost.png'); }
+.pvp-row.sel { box-shadow: 0 0 0 2px #ffd98a; }
+.pvp-lead { flex: none; width: 28px; text-align: center; font-size: 17px; font-weight: 700; color: #ffd98a; }
+.pvp-row canvas { flex: none; }
+.pvp-who { flex: 1; min-width: 0; line-height: 1.1; }
+.pvp-who b { font-size: 16px; } .pvp-who i { font: 700 12px 'Jersey 15', monospace; margin-left: 6px; padding: 0 5px; background: #8fe39a; color: #14302a; text-shadow: none; }
+.pvp-row small { display: block; margin-top: 3px; font-size: 13px; color: #cfc4e0; }
+.pvp-num { flex: none; text-align: right; line-height: 1.1; } .pvp-num b { font-size: 16px; color: #ffd98a; }
+.pvp-empty, .pvp-note { font-size: 13.5px; line-height: 1.35; font-weight: 700; text-align: center; color: #fff3d6; background: #1b1838e0; padding: 7px 10px; }
+
+.pvp-scroll { flex: none; display: flex; flex-direction: column; gap: 5px; padding: 11px 27px 12px; color: #3c2015; border-image: url('/assets/ui/scroll.png') 9 22 10 22 fill / 9px 22px 10px 22px stretch; border-style: solid; border-width: 0; }
+.pvp-vsline { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 700; } .pvp-vsline b { font-size: 17px; }
+.pvp-deck { display: flex; justify-content: center; gap: 6px; }
+.pvp-deck span { width: 40px; text-align: center; } .pvp-deck canvas { display: block; width: 40px; height: 40px; image-rendering: pixelated; background: #39405e; box-shadow: inset 0 0 0 2px #14102a, 0 0 0 1px #d9a441; }
+.pvp-deck small { display: block; font-size: 12px; font-weight: 700; margin-top: 2px; }
+.pvp-stake { display: flex; flex-direction: column; align-items: center; font-size: 13.5px; font-weight: 700; line-height: 1.3; }
+.pvp-stake .win { color: #22663c; } .pvp-stake .lose { color: #a02a34; }
+.pvp-go { width: 100%; min-height: 38px; font-size: 17px; }
+.pvp-or { text-align: center; font-size: 13px; font-weight: 700; }
+.pvp-room { display: flex; gap: 5px; } .pvp-room .px-btn { font-size: 13.5px; padding: 6px 7px; white-space: nowrap; }
+.pvp-room input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: 3px; font-size: 17px; text-align: center; }
+.pvp-rules { display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; font-weight: 700; padding: 11px 13px; }
+.pvp-stats { line-height: 1.2; } .pvp-stats b { font-size: 18px; margin-right: 7px; } .pvp-stats > span { color: #cfc4e0; font-size: 14px; font-weight: 700; }
+.pvp-stats div { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14.5px; font-weight: 700; }
+.pvp-server { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; font-size: 12.5px; }
+.pvp-cfg { width: 100%; display: flex; flex-direction: column; gap: 5px; } .pvp-cfg input { width: 100%; box-sizing: border-box; }
+#pvpScreen .duel-wait { font-size: 15px; padding: 12px; --ink-muted: #cfc4e0; --berry-d: #ffb3a6; }
+#pvpScreen .duel-wait .px-btn { text-shadow: none; } #pvpScreen .duel-code { color: #ffd98a; }
+@media (max-height: 700px) {
+  #pvpScreen { background-position-y: -44px; }
+  .pvp-ring { height: 142px; }
+  .pvp-scroll { gap: 3px; padding-block: 9px 10px; } .pvp-deck canvas { width: 32px; height: 32px; }
+  .pvp-go { min-height: 34px; }
+}
+
+/* the bag in the Wilds is a button: gold = open and use, red HEAL = you are hurt and carry food */
+#exploreScreen .lobby-top > div:first-child { min-width: 0; overflow: hidden; } #exploreScreen .lobby-top > div:last-child { flex: none; }
+@media (max-width: 380px) { #exploreScreen .lobby-top .res-chip { min-width: 0 !important; padding-inline: 4px; font-size: 13px; } #exploreScreen .lobby-top .px-btn { padding-inline: 5px !important; } #exZone { font-size: 6px !important; } }
+.ex-bag { position: relative; font-size: 14px; padding: 4px 8px; gap: 3px; }
+.ex-bag b { min-width: 14px; padding: 0 3px; margin-left: 2px; font-size: 13px; line-height: 15px; text-align: center; color: #fff; background: #b8272c; text-shadow: none; }
+.ex-bag b:empty { display: none; }
+.ex-bag.hurt { color: #fff; border-image-source: url('/assets/ui/btn_berry.png'); animation: bagCall 1s steps(2, jump-none) infinite; }
+@keyframes bagCall { to { filter: brightness(1.3); } }
+@media (prefers-reduced-motion: reduce) { .ex-bag.hurt { animation: none; } }

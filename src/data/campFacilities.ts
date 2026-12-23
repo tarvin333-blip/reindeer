@@ -155,7 +155,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
       'Recruit cost -25% • Bond XP +60% • CRIT +8%',
       'Recruit cost -30% • Bond XP +80% • CRIT +11%',
       'Recruit cost -35% • Bond XP +100% • CRIT +14%',
-      '★ Legendary Tavern: Recruit cost -40% • Bond x2.2 • CRIT +18% • Win bonus +25G',
+      '★ Legendary Tavern: Recruit cost -40% • Bond x2.2 • CRIT +18% • Win bonus +25\u00a0G',
       'Recruit -43% • Bond x2.5 • CRIT +20%',
       'Recruit -46% • Bond x2.8 • CRIT +22%'
     ]

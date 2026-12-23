@@ -35,7 +35,7 @@ export function purchaseBlock(s: ShopSave, item: ShopConsumableDef): string | nu
     if ((s.bag?.[id] || 0) + n > BAG_STACK) return 'Not enough Bag space for this purchase!';
   }
   const price = shopPrice(item, s.facilities.shop);
-  return s.coins < price ? `Not enough coins (need ${price}G)` : null;
+  return s.coins < price ? `Not enough coins (need ${price}\u00a0G)` : null;
 }
 /** Check all constraints before changing anything; packs are delivered atomically. */
 export function purchaseShopItem(s: ShopSave, item: ShopConsumableDef): string | null {

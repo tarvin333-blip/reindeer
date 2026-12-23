@@ -118,7 +118,7 @@ function advanceCampQuest(fromStep: number): void {
     if (save.coins < need) {
       const grant = need - save.coins + 20;
       save.coins += grant;
-      showToast(`✅ Deck set! The Elder grants a training fund +${grant}G — go to the "Tavern" and recruit a new unit! (2/3)`);
+      showToast(`✅ Deck set! The Elder grants a training fund +${grant}\u00a0G — go to the "Tavern" and recruit a new unit! (2/3)`);
     } else {
       showToast('✅ Deck set! Next (2/3): go to the "Tavern" and recruit 1 new unit!');
     }
@@ -128,7 +128,7 @@ function advanceCampQuest(fromStep: number): void {
     if (save.coins < need) {
       const grant = need - save.coins + 20;
       save.coins += grant;
-      showToast(`✅ Unit recruited! The Elder grants a forge fund +${grant}G — go to the "Forge" and upgrade a unit! (3/3)`);
+      showToast(`✅ Unit recruited! The Elder grants a forge fund +${grant}\u00a0G — go to the "Forge" and upgrade a unit! (3/3)`);
     } else {
       showToast('✅ Unit recruited! Final step (3/3): go to the "Forge" and upgrade a unit once!');
     }
@@ -305,7 +305,7 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   }
   const cost = curLv === 0 ? f.unlockCost : f.upgradeCosts[curLv - 1];
   if (save.coins < cost) {
-    showToast(`Not enough coins (need ${cost}G)`);
+    showToast(`Not enough coins (need ${cost}\u00a0G)`);
     return;
   }
   save.coins -= cost;
@@ -519,7 +519,7 @@ export function sellLoot(id: string, one = false): void {
   bumpQuest('sell', had - (save.loot?.[id] || 0));
   SFX.click();
   persistSave();
-  showToast(`Sold for +${gold}G`);
+  showToast(`Sold for +${gold}\u00a0G`);
   renderLobby();
 }
 
@@ -529,7 +529,7 @@ export function sellAllLoot(): void {
   if (!total) return;
   SFX.click();
   persistSave();
-  showToast(`Sold all loot for +${total}G!`);
+  showToast(`Sold all loot for +${total}\u00a0G!`);
   renderLobby();
 }
 
@@ -601,7 +601,7 @@ export function unlockUnit(unitId: string): void {
   }
   const cost = getRecruitCost(u.unlockCost);
   if (save.coins < cost) {
-    showToast(`Not enough coins (need ${cost}G)`);
+    showToast(`Not enough coins (need ${cost}\u00a0G)`);
     return;
   }
   save.coins -= cost;
@@ -641,7 +641,7 @@ export function eatTavernMeal(): void {
     return;
   }
   if (save.coins < cost) {
-    showToast(`Not enough coins (need ${cost}G)`);
+    showToast(`Not enough coins (need ${cost}\u00a0G)`);
     return;
   }
   save.coins -= cost;
@@ -671,7 +671,7 @@ export function upgradeUnit(unitId: string): void {
   const rawCost = getUnitUpgradeCost(u, curLv);
   const cost = Math.round(rawCost * getForgeDiscountMult(forgeLv));
   if (save.coins < cost) {
-    showToast(`Not enough coins (need ${cost}G)`);
+    showToast(`Not enough coins (need ${cost}\u00a0G)`);
     return;
   }
   save.coins -= cost;
@@ -716,11 +716,11 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
   if (lv === 0) {
     const canAfford = save.coins >= f.unlockCost;
     bar.innerHTML = `<span style="font-size:14.5px; font-weight:700;">🔒 ${f.name}</span>
-      <button class="px-btn btn-gold" style="font-size:13px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">UNLOCK ${f.unlockCost}G</button>`;
+      <button class="px-btn btn-gold" style="font-size:13px; padding:4px 8px;" ${canAfford ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${f.id}')">UNLOCK ${f.unlockCost}\u00a0G</button>`;
   } else if (nearId === 'gate') {
     const canUp = lv < facilityLimit(save) && save.coins >= f.upgradeCosts[lv - 1];
     const upBtn = lv < facilityLimit(save)
-      ? `<button class="px-btn btn-gold" style="font-size:12.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}G)</button>`
+      ? `<button class="px-btn btn-gold" style="font-size:12.5px; padding:4px 7px;" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('gate')">LEVEL UP LV.${lv + 1} (${f.upgradeCosts[lv - 1]}\u00a0G)</button>`
       : '';
     bar.innerHTML = `<span style="font-size:11px; font-weight:700;">${f.name} <span class="px-font" style="font-size:7px; color:var(--sage-d);">LV.${lv}/${MAX_FACILITY_LV}</span></span>
       <div style="display:flex; gap:4px;">${upBtn}<button class="px-btn btn-sage" style="font-size:13px; padding:4px 9px;" onclick="openFacilityDrawer('gate')">🗺️ WORLD MAP</button></div>`;
@@ -1024,7 +1024,7 @@ export function renderLobby(): void {
           <div class="shop-rpg-info-col">
             <div class="shop-rpg-toprow">
               <span class="shop-rpg-nameplate">🔒 ??? (Owner)</span>
-              <span class="shop-currency-row">🪙 ${save.coins}G &nbsp;💎 ${save.gems}</span>
+              <span class="shop-currency-row">🪙 ${save.coins}\u00a0G &nbsp;💎 ${save.gems}</span>
             </div>
             <div class="shop-rpg-bubble">"Build the <b>${f.name}</b> to unlock its services and meet the owner!"</div>
           </div>
@@ -1056,7 +1056,7 @@ export function renderLobby(): void {
     upgradeBarHtml = `
       <div class="shop-rpg-upgrade-bar" title="LV.${lv}: ${f.levelPerks[lv - 1]}">
         <div class="up-next"><b>LV.${lv} ▶ ${lv + 1}:</b> ${f.levelPerks[lv]}</div>
-        <button class="px-btn btn-gold up-btn" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">⬆ ${upCost}G</button>
+        <button class="px-btn btn-gold up-btn" ${canUp ? '' : 'disabled'} onclick="unlockOrUpgradeFacility('${fid}')">⬆ ${upCost}\u00a0G</button>
       </div>
     `;
   } else {
@@ -1076,7 +1076,7 @@ export function renderLobby(): void {
         <div class="shop-rpg-info-col">
           <div class="shop-rpg-toprow">
             <span class="shop-rpg-nameplate">${npc.name}</span>
-            <span class="shop-currency-row">🪙 ${save.coins}G &nbsp;💎 ${save.gems}</span>
+            <span class="shop-currency-row">🪙 ${save.coins}\u00a0G &nbsp;💎 ${save.gems}</span>
           </div>
           <div class="shop-rpg-bubble">"${npc.line}"</div>
           ${upgradeBarHtml}
@@ -1248,9 +1248,9 @@ function renderCabinContent(container: HTMLElement): void {
           </div>
         </div>
         <div class="hs-btns">
-          <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()" title="Rest: free full heal">🛏</button>
-          <button class="px-btn ${sel === '__class' ? 'btn-gold' : ''}" onclick="selectInv('__class')" title="Class skills">📖</button>
-          <button class="px-btn" onclick="openRecustomize()" title="Rename">✏</button>
+          <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()" title="Rest: free full heal">🛏<i>REST</i></button>
+          <button class="px-btn ${sel === '__class' ? 'btn-gold' : ''}" onclick="selectInv('__class')" title="Class skills">📖<i>CLASS</i></button>
+          <button class="px-btn" onclick="openRecustomize()" title="Rename">✏<i>NAME</i></button>
         </div>
       </div>
       <div class="eq-row">
@@ -1555,7 +1555,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       </div><canvas class="board-preview" width="330" height="330" aria-hidden="true"></canvas></div>
       <div class="px-inset info-panel"><div class="info-head"><b>${item.name}</b></div>
       <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}</div>
-      <div class="info-actions">${!owned && item.price ? item.price+'G' : ''}
+      <div class="info-actions">${!owned && item.price ? item.price+'\u00a0G' : ''}
       <button class="px-btn btn-gold" data-equip ${worn || (!owned && (!item.price || save.coins<item.price))?'disabled':''}>${label}</button></div></div>`;
     previewBoard(container.querySelector<HTMLCanvasElement>('.board-preview')!,item);
     container.querySelectorAll<HTMLButtonElement>('[data-board]').forEach(b=>b.onclick=()=>{
@@ -1595,7 +1595,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
          <div class="info-actions"><button class="px-btn" disabled>🔒 SHOP LV.${item.minShopLv}</button></div>`
       : `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${shopItemIcon(item)}" width="12" height="12"></canvas><b>${item.name}</b>${owned ? `<span class="info-tag">in bag x${owned}</span>` : ''}</div>
          <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">${item.type === 'pack' ? (item.contents?.loot ? 'Delivered to Forge materials.' : 'All contents delivered immediately; no pack to open.') : item.type === 'gem' || item.type === 'gem3' ? 'Gems delivered immediately.' : `Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}`}</span>${blocked ? `<br/>${blocked}` : ''}</div>
-         <div class="info-actions"><span class="info-price">🪙 ${cost}G${discPct > 0 ? ` <s>${item.costCoins}</s>` : ''}</span>
+         <div class="info-actions"><span class="info-price">🪙 ${cost}\u00a0G${discPct > 0 ? ` <s>${item.costCoins}</s>` : ''}</span>
            <button class="px-btn btn-gold" ${blocked ? 'disabled' : ''} onclick="buyShopItem('${item.id}')">BUY</button></div>`;
   } else if (!lootEntries.length) {
     grid = `<div class="info-text" style="padding:10px; text-align:center;">Nothing to sell yet. Explore the Wilds to collect materials!</div>`;
@@ -1608,10 +1608,10 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
     const forge = FORGE_MATS.includes(selId);
     info = `<div class="info-head">${materialIcon(selId, d.icon)}<b>${d.name}</b><span class="info-tag">x${n}</span></div>
       <div class="info-text">${d.use ? `<b style="color:var(--berry-d);">🔨 ${d.use}.</b> Keep it unless you have plenty.` : 'Monster material. No other use yet: sell it for coins (crafting is planned).'}</div>
-      <div class="info-actions"><span class="info-price">🪙 ${each}G each</span>
+      <div class="info-actions"><span class="info-price">🪙 ${each}\u00a0G each</span>
         <button class="px-btn" onclick="sellLoot('${selId}', true)">SELL 1</button>
-        <button class="px-btn ${forge ? '' : 'btn-gold'}" onclick="sellLoot('${selId}')">SELL x${n} = ${each * n}G</button></div>
-      ${lootTotal > 0 ? `<button class="px-btn btn-gold" style="width:100%; margin-top:4px; font-size:12.5px;" onclick="sellAllLoot()">SELL ALL MONSTER MATERIALS +${lootTotal}G <span style="font-size:11px;">(keeps Forge materials)</span></button>` : ''}`;
+        <button class="px-btn ${forge ? '' : 'btn-gold'}" onclick="sellLoot('${selId}')">SELL x${n} = ${each * n}\u00a0G</button></div>
+      ${lootTotal > 0 ? `<button class="px-btn btn-gold" style="width:100%; margin-top:4px; font-size:12.5px;" onclick="sellAllLoot()">SELL ALL MONSTER MATERIALS +${lootTotal}\u00a0G <span style="font-size:11px;">(keeps Forge materials)</span></button>` : ''}`;
   }
   container.innerHTML = `${tabs}<div class="fit-scroll">${grid}</div><div class="px-inset info-panel">${info}</div>`;
 }
@@ -1631,7 +1631,7 @@ export function claimTavernQuest(questId: string): void {
   save.gems += q.rewardGems;
   SFX.win();
   persistSave();
-  showToast(`Quest reward +${q.rewardCoins}G and +${q.rewardGems} gems!`);
+  showToast(`Quest reward +${q.rewardCoins}\u00a0G and +${q.rewardGems} gems!`);
   renderLobby();
 }
 
@@ -1645,7 +1645,7 @@ export function giveBondGift(unitId: string, giftId: string): void {
   const u = getUnitById(unitId);
   if (!gift || !u) return;
   if (save.coins < gift.costCoins) {
-    showToast(`Not enough coins (need ${gift.costCoins}G)`);
+    showToast(`Not enough coins (need ${gift.costCoins}\u00a0G)`);
     return;
   }
   const prevXp = save.unitBonds[unitId] || 0;
@@ -1704,7 +1704,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     </div>
     <div class="meal-strip">
       <span>🍲 <b>Stew</b> ${save.mealBuff ? '<span style="color:var(--sage-d);">✓ +12% HP & ATK next fight</span>' : 'full HP + 12% HP & ATK next fight'} <span class="meal-hp">❤ ${curHp}/${pSt.maxHp}</span></span>
-      <button class="px-btn btn-gold" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ FULL' : '🍲 25G'}</button>
+      <button class="px-btn btn-gold" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ FULL' : '🍲 25\u00a0G'}</button>
     </div>
   `;
 
@@ -1777,7 +1777,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
        <div class="info-actions"><button class="px-btn" disabled>🔒 TAVERN LV.${reqLv}</button></div>`
     : `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b> ${unitColorTag(u)}<span class="info-tag" style="color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
        <div class="info-text">DMG ${u.baseDmg} • ${u.trait} <span style="color:var(--ink-muted);">(${u.gender})</span></div>
-       <div class="info-actions"><span class="info-price">🪙 ${cost}G${discPct > 0 ? ` <s>${u.unlockCost}</s>` : ''}</span>
+       <div class="info-actions"><span class="info-price">🪙 ${cost}\u00a0G${discPct > 0 ? ` <s>${u.unlockCost}</s>` : ''}</span>
          <button class="px-btn btn-gold" ${save.coins >= cost ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">RECRUIT</button></div>`;
   container.innerHTML = head.replace('</div>\n    <div class="meal-strip">', `${note}</div>\n    <div class="meal-strip">`) +
     `<div class="fit-scroll">${iconGridHtml('recruit', entries, u.id)}</div><div class="px-inset info-panel">${info}</div>`;
@@ -1865,7 +1865,7 @@ function renderTower(container: HTMLElement, gateLv: number): void {
         <div><b>${stage.isBoss ? 'GUARDIAN' : floor % 4 === 3 ? 'ICE STORM' : 'CHALLENGE'}</b>
           <div>${stage.boss}</div>HP ${stage.hp} · ATK ${stage.atk}<br>${stage.iceDrops} obstacles per turn</div>
       </div>
-      <div class="win-loot-pill">+${stage.coins}G · +${stage.xp} XP · ${loot.label}</div>
+      <div class="win-loot-pill">+${stage.coins}\u00a0G · +${stage.xp} XP · ${loot.label}</div>
       <div>Full HP each floor. Wins autosave. Defeat: -${defeatRate('normal', 0, floor)}% XP. Clear Floor 20 for Infinity.</div>
     </div>
     <div class="tower-actions">

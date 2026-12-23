@@ -4,6 +4,7 @@ import { cancelLiveDuel, getDuelLobbyState, hostLiveDuel, joinLiveDuel, randomLi
 import { CLASSES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { drawMenuHero } from '../graphics/heroSprites';
+import { drawUnitIcon } from '../graphics/blockArt';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import {
   getFirebaseConfig,
@@ -17,6 +18,8 @@ import {
 } from '../online/pvpService';
 import { buildLocalPlayerProfile, calcEloDelta, getProfileDeck, type PvpHeroProfile } from '../online/pvpTypes';
 import { isCampQuestLocked } from './lobbyScreen';
+import { preloadSprite } from '../graphics/assetLoader';
+import { PVP_ART, setRing } from './pvpRing';
 import { showScreen, showToast } from './screenManager';
 
 type PvpTab = 'hof' | 'match' | 'defense' | 'live';
@@ -25,6 +28,7 @@ type HofSort = 'rating' | 'power';
 let activeTab: PvpTab = 'hof';
 let hofSort: HofSort = 'rating';
 let showServerCfg = false;
+let selected = '';
 
 export function openPvpArena(): void {
   if (isCampQuestLocked()) {
@@ -33,6 +37,7 @@ export function openPvpArena(): void {
     return;
   }
   SFX.click();
+  PVP_ART.forEach(a => void preloadSprite(a));
   showScreen('pvpScreen');
   void syncHallOfFame(false).then(() => renderPvpScreen());
 }
@@ -144,203 +149,119 @@ function renderAvatarLater(canvasId: string, p: PvpHeroProfile, flip = false): v
   });
 }
 
+const online = () => pvpState.mode !== 'local';
+const foeOf = (id: string, list: PvpHeroProfile[], meId: string) =>
+  list.find(p => p.id === id && p.id !== meId) ?? list.find(p => p.id !== meId) ?? null;
+
+export function selectPvpHero(id: string): void {
+  SFX.click();
+  selected = id;
+  renderPvpScreen();
+}
+
+/** one hero as a row of the list */
+function rowHtml(p: PvpHeroProfile, lead: string, sel: boolean, me: boolean): string {
+  return `<button class="pvp-row ${sel ? 'sel' : ''} ${me ? 'me' : ''}" onclick="selectPvpHero('${p.id}')">
+    <span class="pvp-lead">${lead}</span>
+    <canvas id="av_${p.id}" class="px sp-24-2x" width="24" height="24"></canvas>
+    <span class="pvp-who"><b>${p.name}</b>${me ? '<i>YOU</i>' : ''}<small>LV.${p.level} ${(CLASSES[p.classId] || CLASSES.striker).en}</small></span>
+    <span class="pvp-num"><b>🏆 ${p.rating}</b><small>⚔ ${p.powerScore}</small></span>
+  </button>`;
+}
+
+const deckHtml = (p: PvpHeroProfile, lv = false) =>
+  `<div class="pvp-deck">${getProfileDeck(p).map(id => `<span title="${getUnitById(id).name}"><canvas data-unit="${id}"></canvas>${lv ? `<small>LV.${p.deckLevels?.[id] || 1}</small>` : ''}</span>`).join('')}</div>`;
+
+/** the parchment under the list: who is this, what is at stake, CHALLENGE */
+function foePanel(p: PvpHeroProfile, me: PvpHeroProfile): string {
+  const gem = p.rating >= me.rating;
+  return `<div class="pvp-scroll">
+    <div class="pvp-vsline"><b>${p.name}</b><span>${p.wins} W · ${p.losses} L · ★ ${p.starsTotal}</span></div>
+    ${deckHtml(p)}
+    <div class="pvp-stake"><span class="win">WIN +${calcEloDelta(me.rating, p.rating, true)} ELO · 🪙 ${70 + p.level * 14}\u00a0G${gem ? ' · 💎 1' : ''}</span><span class="lose">LOSE ${calcEloDelta(me.rating, p.rating, false)} ELO · -5% XP</span></div>
+    <button class="px-btn btn-berry pvp-go" onclick="challengePvpById('${p.id}')">⚔️ CHALLENGE</button>
+  </div>`;
+}
+
+const tag = (x: string, cls: string, name: string, sub: string) => `<span class="pvp-tag ${cls}" style="left:${x}"><b>${name}</b><small>${sub}</small></span>`;
+
 export function renderPvpScreen(): void {
   const me = buildLocalPlayerProfile();
   const list = pvpState.profiles.length > 0 ? pvpState.profiles : [me];
-  const sortedByRating = [...list].sort((a, b) => b.rating - a.rating || b.powerScore - a.powerScore);
-  const myRank = sortedByRating.findIndex(p => p.id === me.id) + 1;
-
+  const byElo = [...list].sort((a, b) => b.rating - a.rating || b.powerScore - a.powerScore);
+  const body = document.getElementById('pvpBody'), status = document.getElementById('pvpStatusBar');
+  const tabs = document.getElementById('pvpTabs'), tags = document.getElementById('pvpRingTags');
+  if (!body || !status || !tabs || !tags) return;
   const eloEl = document.getElementById('pvpMyElo');
   if (eloEl) eloEl.textContent = String(me.rating);
 
-  const statusBar = document.getElementById('pvpStatusBar');
-  if (statusBar) {
-    const modeLabel =
-      pvpState.mode === 'firebase'
-        ? '<span style="color:var(--sage-d);">🟢 ONLINE Firebase (syncs on change)</span>'
-        : pvpState.mode === 'supabase'
-          ? '<span style="color:var(--sage-d);">🟢 ONLINE Supabase (syncs on change)</span>'
-          : '<span style="color:var(--gold-d);">🏠 SIMULATED SERVER (ready for Firebase)</span>';
-    statusBar.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-        <span style="font-size:13px; font-weight:700;">${modeLabel}</span>
-        <span style="font-size:12.5px; color:var(--ink-muted);">UPDATED: ${pvpState.isSyncing ? 'syncing...' : formatSyncTime(pvpState.lastSyncedAt)}</span>
-      </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:13.5px; font-weight:700;">
-        <span>YOUR RANK: <b style="color:var(--berry-d);">#${myRank || 1}</b> • POWER <b>${me.powerScore}</b></span>
-        <span>WINS <b style="color:var(--sage-d);">${me.wins}</b> / LOSSES <b style="color:var(--berry-d);">${me.losses}</b></span>
-      </div>
-    `;
-  }
+  status.innerHTML = `<span>RANK <b class="gold">#${byElo.findIndex(p => p.id === me.id) + 1 || 1}</b></span><span>⚔ POWER <b>${me.powerScore}</b></span>
+    <span><b class="win">${me.wins} W</b> · <b class="lose">${me.losses} L</b></span>
+    <span title="Updated ${formatSyncTime(pvpState.lastSyncedAt)}">${online() ? '🟢 ONLINE' : '🏠 OFFLINE'}</span>`;
+  const tab = (t: PvpTab, label: string) => `<button class="${activeTab === t ? 'active' : ''}" onclick="setPvpTab('${t}')">${label}</button>`;
+  tabs.innerHTML = tab('hof', '🏆 RANKS') + tab('match', '⚔️ RIVALS') + tab('live', '🔴 LIVE') + tab('defense', '🛡️ TEAM');
 
-  const tabsEl = document.getElementById('pvpTabs');
-  if (tabsEl) {
-    tabsEl.innerHTML = `
-      <button class="px-btn ${activeTab === 'hof' ? 'btn-gold' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('hof')">🏆 Hall of Fame</button>
-      <button class="px-btn ${activeTab === 'match' ? 'btn-berry' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('match')">⚔️ MATCHMAKING</button>
-      <button class="px-btn ${activeTab === 'defense' ? 'btn-sage' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('defense')">🪪 DEFENSE</button>
-      <button class="px-btn ${activeTab === 'live' ? 'btn-berry' : ''}" style="flex:1; font-size:13.5px; padding:6px 4px;" onclick="setPvpTab('live')">🔴 LIVE DUEL</button>
-    `;
-  }
+  const keep = document.getElementById('pvpList')?.scrollTop ?? 0;
+  const drawn: PvpHeroProfile[] = [];
+  const none = `<div class="pvp-empty">No other heroes here yet.<br>Invite a friend, or try 🔴 LIVE &gt; 🎲 RANDOM MATCH.</div>`;
 
-  const body = document.getElementById('pvpBody');
-  if (!body) return;
-
-  const avatarJobs: Array<{ id: string; profile: PvpHeroProfile; flip?: boolean }> = [];
-
-  if (activeTab === 'live') {
-    body.innerHTML = liveDuelHtml();
-  } else if (activeTab === 'hof') {
-    const displayList =
-      hofSort === 'power'
-        ? [...list].sort((a, b) => b.powerScore - a.powerScore || b.rating - a.rating)
-        : sortedByRating;
-
+  if (activeTab === 'hof') {
+    const rows = (hofSort === 'power' ? [...list].sort((a, b) => b.powerScore - a.powerScore || b.rating - a.rating) : byElo).slice(0, 25);
+    const foe = foeOf(selected, rows, me.id);
+    drawn.push(...rows);
     body.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px;">
-        <span style="font-size:13.5px; font-weight:700; color:var(--ink-muted);">HALL OF FAME (${displayList.length} players)</span>
-        <div style="display:flex; gap:4px;">
-          <button class="px-btn ${hofSort === 'rating' ? 'btn-gold' : ''}" style="font-size:12.5px; padding:3px 6px;" onclick="setHofSort('rating')">SORT: ELO</button>
-          <button class="px-btn ${hofSort === 'power' ? 'btn-gold' : ''}" style="font-size:12.5px; padding:3px 6px;" onclick="setHofSort('power')">SORT: POWER</button>
-        </div>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        ${displayList
-          .slice(0, 25)
-          .map((p, idx) => {
-            const rank = idx + 1;
-            const isMe = p.id === me.id;
-            const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
-            const cls = CLASSES[p.classId] || CLASSES.striker;
-            const cid = `hofAv_${idx}`;
-            avatarJobs.push({ id: cid, profile: p });
-            const winGain = calcEloDelta(me.rating, p.rating, true);
-            return `<div class="list-card ${isMe ? 'pvp-me-card' : ''}">
-              <div class="pvp-rank-badge ${rank <= 3 ? 'top' : ''}">${medal}</div>
-              <div class="px-surface" style="padding:2px; background-color:var(--stage-slate);">
-                <canvas id="${cid}" class="px sp-24-2x" width="24" height="24"></canvas>
-              </div>
-              <div style="flex:1; min-width:0;">
-                <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                  <span style="font-size:15px; font-weight:700; color:var(--ink);">${p.name}</span>
-                  ${isMe ? '<span class="pvp-tag-me">YOU</span>' : p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}
-                </div>
-                <div style="font-size:12.5px; color:var(--ink-muted);">LV.${p.level} ${cls.en} • POWER ${p.powerScore} • ★${p.starsTotal}</div>
-                <div style="font-size:13px; font-weight:700; color:var(--gold-d);">🏆 ELO ${p.rating} <span style="color:var(--ink-muted); font-weight:600;">(${p.wins}W-${p.losses}L)</span></div>
-              </div>
-              ${
-                isMe
-                  ? `<span style="font-size:13px; font-weight:700; color:var(--sage-d); padding:0 4px;">RANK ${rank}</span>`
-                  : `<button class="px-btn btn-berry" style="font-size:13px; padding:5px 8px; flex-direction:column; gap:1px;" onclick="challengePvpById('${p.id}')">
-                      <span>⚔️ CHALLENGE</span>
-                      <span style="font-size:11px; opacity:0.9;">+${winGain} ELO · KO -5% XP</span>
-                    </button>`
-              }
-            </div>`;
-          })
-          .join('')}
-      </div>
-    `;
+      <div class="pvp-sort"><span>${list.length} ${list.length === 1 ? 'HERO' : 'HEROES'}</span>
+        <button class="${hofSort === 'rating' ? 'on' : ''}" onclick="setHofSort('rating')">BY ELO</button><button class="${hofSort === 'power' ? 'on' : ''}" onclick="setHofSort('power')">BY POWER</button></div>
+      <div id="pvpList" class="fit-scroll">${rows.map((p, i) => rowHtml(p, ['🥇', '🥈', '🥉'][i] ?? `#${i + 1}`, p.id === foe?.id, p.id === me.id)).join('')}${foe ? '' : none}</div>
+      ${foe ? foePanel(foe, me) : ''}`;
+    setRing({ kind: 'podium', top: rows.slice(0, 3).map(p => p.classId) });
+    const sub = (p: PvpHeroProfile) => hofSort === 'power' ? `⚔ ${p.powerScore}` : `🏆 ${p.rating}`;
+    tags.innerHTML = [[1, 'calc(50% - 72px)'], [0, '50%'], [2, 'calc(50% + 66px)']].map(([i, x]) => rows[+i] ? tag(String(x), `p${i}`, rows[+i].name, sub(rows[+i])) : '').join('');
   } else if (activeTab === 'match') {
     const picks = pickMatchmakingOpponents(list, me.id, me.rating);
-    const tierLabels = ['🟢 Similar rival', '🟡 Close match', '🔴 Elite challenger'];
-
+    const foe = foeOf(selected, picks, me.id);
+    drawn.push(...picks);
+    const tier = (p: PvpHeroProfile) => p.rating <= me.rating ? '🟢' : p.rating - me.rating < 120 ? '🟡' : '🔴';
     body.innerHTML = `
-      <div class="px-inset" style="padding:7px 9px; font-size:13.5px; line-height:1.45; margin-bottom:8px;">
-        <b>⚔️ Online PvP (Fair Deck AI):</b> Rivals use the <b>real skills of the 5 units in their owner\'s deck</b> to simulate blast combos + send nuisance blocks to your board! Win to earn <b>ELO + coins + gems</b>. Defeat costs 5% current XP.
-      </div>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        ${picks.length ? '' : '<div class="px-inset" style="padding:10px; font-size:14px; text-align:center; line-height:1.5;">No other heroes online yet.<br>Invite a friend, or try 🔴 LIVE DUEL > 🎲 RANDOM MATCH.</div>'}
-        ${picks
-          .map((p, idx) => {
-            const cls = CLASSES[p.classId] || CLASSES.striker;
-            const cid = `matchAv_${idx}`;
-            avatarJobs.push({ id: cid, profile: p, flip: true });
-            const winGain = calcEloDelta(me.rating, p.rating, true);
-            const rewardCoins = 70 + p.level * 14;
-            const rewardGems = p.rating >= me.rating ? 1 : 0;
-            const deckNames = getProfileDeck(p)
-              .map(uid => getUnitById(uid).name)
-              .join(' • ');
-            return `<div class="px-panel" style="padding:8px; display:flex; flex-direction:column; gap:6px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:700;">
-                <span>${tierLabels[idx] || '⚔️ Rival'}</span>
-                <span style="color:var(--gold-d);">🏆 ELO ${p.rating}</span>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <div class="px-surface" style="padding:3px; background-color:var(--stage-slate);">
-                  <canvas id="${cid}" class="px sp-24-2x" width="24" height="24"></canvas>
-                </div>
-                <div style="flex:1; min-width:0;">
-                  <div style="font-size:16px; font-weight:700;">${p.name} ${p.isBot ? '<span class="pvp-tag-bot">RIVAL AI</span>' : '<span class="pvp-tag-real">PLAYER</span>'}</div>
-                  <div style="font-size:13px; color:var(--ink-muted);">LV.${p.level} ${cls.th} • POWER ${p.powerScore}</div>
-                  <div style="font-size:13px; font-weight:700; color:var(--sage-d);">WIN REWARD: +${winGain} ELO • +${rewardCoins}G${rewardGems ? ' • +1 gem' : ''}</div>
-                </div>
-              </div>
-              <div style="font-size:11.5px; color:var(--ink-muted); background:rgba(67,57,79,0.08); padding:3px 6px;">🎴 DECK: ${deckNames}</div>
-              <button class="px-btn btn-berry" style="width:100%; font-size:15.5px; padding:7px;" onclick="challengePvpById('${p.id}')">
-                ⚔️ CHALLENGE ${p.name}!
-              </button>
-            </div>`;
-          })
-          .join('')}
-      </div>
-    `;
+      <div id="pvpList" class="fit-scroll">${picks.map(p => rowHtml(p, tier(p), p.id === foe?.id, false)).join('') || none}
+        <div class="pvp-note">Rivals fight as avatars: their owner's 5 units, combo skill and gear. They also drop junk on your board. 🟢 even · 🟡 close · 🔴 stronger</div></div>
+      ${foe ? foePanel(foe, me) : ''}`;
+    setRing({ kind: 'duel', me: me.classId, foe: foe?.classId ?? null });
+    tags.innerHTML = tag('max(62px, calc(50% - 132px))', 'side', me.name, `LV.${me.level}`) + tag('min(calc(100% - 62px), calc(50% + 132px))', 'side foe', foe?.name ?? '???', foe ? `LV.${foe.level}` : 'nobody yet');
+  } else if (activeTab === 'live') {
+    const typed = (document.getElementById('duelCodeInput') as HTMLInputElement | null)?.value ?? '';
+    body.innerHTML = liveDuelHtml();
+    const input = document.getElementById('duelCodeInput') as HTMLInputElement | null;
+    if (input) input.value = typed;
+    const st = getDuelLobbyState().status;
+    setRing({ kind: 'duel', me: me.classId, foe: null, seeking: st === 'searching' || st === 'waiting' || st === 'joining' });
+    tags.innerHTML = tag('max(62px, calc(50% - 132px))', 'side', me.name, `LV.${me.level}`) + tag('min(calc(100% - 62px), calc(50% + 132px))', 'side foe', '???', st === 'searching' ? 'searching' : 'live player');
   } else {
-    const cls = CLASSES[me.classId] || CLASSES.striker;
-    const fb = getFirebaseConfig();
-    const cfg = getSupabaseConfig();
-    const myDeckNames = getProfileDeck(me)
-      .map(uid => `${getUnitById(uid).name} (LV.${me.deckLevels?.[uid] || 1})`)
-      .join(' • ');
-    avatarJobs.push({ id: 'pvpMyDefCanvas', profile: me });
+    const cls = CLASSES[me.classId] || CLASSES.striker, fb = getFirebaseConfig(), cfg = getSupabaseConfig();
     body.innerHTML = `
-      <div class="px-panel" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <div class="px-surface" style="padding:4px; background-color:var(--stage-slate);">
-            <canvas id="pvpMyDefCanvas" class="px sp-24-3x" width="24" height="24"></canvas>
-          </div>
-          <div style="flex:1; min-width:0;">
-            <div style="font-size:17px; font-weight:700;">${me.name} (LV.${me.level})</div>
-            <div style="font-size:13.5px; color:var(--berry-d); font-weight:700;">${cls.en} — ${cls.th}</div>
-            <div style="font-size:13px; color:var(--ink-muted);">HP ${me.stats.maxHp} • ATK ${me.stats.atk} • DEF ${me.stats.def} • SPD ${me.stats.spd}</div>
-            <div style="font-size:13.5px; font-weight:700; color:var(--gold-d); margin-top:2px;">TOTAL POWER: ${me.powerScore} • ELO ${me.rating}</div>
-          </div>
-        </div>
-        <div style="font-size:12.5px; color:var(--ink); background:rgba(67,57,79,0.08); padding:4px 6px;">🎴 <b>YOUR DEFENSE DECK:</b> ${myDeckNames}</div>
-        <div class="px-inset" style="padding:7px; font-size:13px; color:var(--ink-muted); line-height:1.45;">
-          After upgrading gear or units in camp, press the button below to update your defender so other players on the server can challenge it (it also updates automatically after every PvP match).
-        </div>
-        <button class="px-btn btn-sage" style="width:100%; font-size:15.5px; padding:8px;" onclick="uploadMyPvpDefense()">
-          ☁️ UPLOAD DEFENDER TO SERVER
-        </button>
+      <div id="pvpList" class="fit-scroll">
+        <div class="pvp-plate pvp-stats"><b>${me.name}</b><span>LV.${me.level} ${cls.en}</span>
+          <div><span>❤ ${me.stats.maxHp}</span><span>⚔ ${me.stats.atk}</span><span>🛡 ${me.stats.def}</span><span>✨ ${me.stats.mag}</span><span>⚡ ${me.stats.spd}</span></div></div>
+        <div class="pvp-note">This is the team other players fight when they challenge you, even while you are away.</div>
+        <div class="pvp-plate pvp-server"><span>${fb ? '🟢 Firebase' : cfg ? '🟢 Supabase' : '🏠 No server'} · updated ${formatSyncTime(pvpState.lastSyncedAt)}</span><button onclick="togglePvpServerConfig()">${showServerCfg ? 'HIDE' : 'SERVER'}</button>
+        ${showServerCfg ? `<div class="pvp-cfg">
+            <label>Firebase Realtime Database URL</label>
+            <input id="pvpFirebaseUrl" class="px-input" placeholder="https://your-app.firebasedatabase.app" value="${fb?.dbUrl || ''}" />
+            <label>or Supabase</label>
+            <input id="pvpSupaUrl" class="px-input" placeholder="https://xxxxx.supabase.co" value="${cfg?.url || ''}" />
+            <input id="pvpSupaKey" class="px-input" placeholder="Supabase Anon Public Key" value="${cfg?.anonKey || ''}" />
+            <button class="px-btn btn-gold" onclick="applyPvpServerConfig()">SAVE & SYNC</button></div>` : ''}</div>
       </div>
-
-      <div class="px-panel" style="padding:9px; margin-top:8px;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:14.5px; font-weight:700;">🔥 ONLINE SERVER SETUP (Firebase / Supabase)</span>
-          <button class="px-btn" style="font-size:12.5px; padding:3px 7px;" onclick="togglePvpServerConfig()">${showServerCfg ? 'HIDE' : 'SETUP'}</button>
-        </div>
-        <div style="font-size:12.5px; color:var(--ink-muted); margin-top:3px;">
-          STATUS: <b>${fb ? '🔥 Firebase (' + fb.dbUrl.replace('https://', '').slice(0, 26) + '...)' : cfg ? 'Supabase (' + cfg.url.replace('https://', '').slice(0, 24) + '...)' : 'Simulated server mode'}</b>
-        </div>
-        ${
-          showServerCfg
-            ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
-                <label style="font-size:12.5px; font-weight:700; color:var(--berry-d);">🔥 Firebase Realtime Database URL (recommended — just one field!)</label>
-                <input id="pvpFirebaseUrl" class="px-input" placeholder="https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app" value="${fb?.dbUrl || ''}" />
-                <label style="font-size:12.5px; font-weight:700; color:var(--ink-muted); margin-top:2px;">or Supabase (if not using Firebase)</label>
-                <input id="pvpSupaUrl" class="px-input" placeholder="https://xxxxx.supabase.co" value="${cfg?.url || ''}" />
-                <input id="pvpSupaKey" class="px-input" placeholder="Supabase Anon Public Key" value="${cfg?.anonKey || ''}" />
-                <button class="px-btn btn-gold" style="width:100%; font-size:14.5px; padding:6px;" onclick="applyPvpServerConfig()">SAVE & SYNC SERVER</button>
-              </div>`
-            : ''
-        }
-      </div>
-    `;
+      <div class="pvp-scroll"><div class="pvp-vsline"><b>DEFENSE DECK</b><span>change it in Cabin &gt; DECK</span></div>${deckHtml(me, true)}
+        <button class="px-btn btn-sage pvp-go" onclick="uploadMyPvpDefense()">☁️ UPDATE MY TEAM</button></div>`;
+    setRing({ kind: 'defense', me: me.classId, deck: getProfileDeck(me) });
+    tags.innerHTML = '';
   }
 
-  avatarJobs.forEach(j => renderAvatarLater(j.id, j.profile, j.flip));
+  const el = document.getElementById('pvpList');
+  if (el) el.scrollTop = keep;
+  drawn.forEach(p => renderAvatarLater(`av_${p.id}`, p, activeTab === 'match'));
+  body.querySelectorAll<HTMLCanvasElement>('canvas[data-unit]').forEach(c => drawUnitIcon(c, c.dataset.unit!));
   hydrateAllIcons();
 }
 
@@ -354,44 +275,45 @@ function liveDuelHtml(): string {
   const busy = st.status === 'creating' || st.status === 'joining' || st.status === 'starting' || st.status === 'searching';
   let statusHtml = '';
   if (st.status === 'waiting' && st.code) {
-    statusHtml = `<div class="px-inset duel-wait">
+    statusHtml = `<div class="pvp-plate duel-wait">
         <div style="font-size:13px; color:var(--ink-muted);">ROOM CODE — tell your friend:</div>
         <div class="duel-code">${st.code}</div>
         <div style="font-size:13px; color:var(--ink-muted);" class="duel-dots">Waiting for your friend to join</div>
         <button class="px-btn" style="font-size:13px; padding:5px 10px; margin-top:6px;" onclick="cancelLiveDuelClick()">CANCEL</button>
       </div>`;
   } else if (st.status === 'searching') {
-    statusHtml = `<div class="px-inset duel-wait">
+    statusHtml = `<div class="pvp-plate duel-wait">
         <div class="duel-dots">🎲 Looking for an opponent</div>
         <div style="font-size:12.5px; color:var(--ink-muted);">Keep this screen open. Anyone who taps RANDOM MATCH joins you.</div>
         <button class="px-btn" style="font-size:13px; padding:5px 10px; margin-top:6px;" onclick="cancelLiveDuelClick()">CANCEL</button>
       </div>`;
   } else if (st.status === 'creating') {
-    statusHtml = `<div class="px-inset duel-wait duel-dots">Opening a room</div>`;
+    statusHtml = `<div class="pvp-plate duel-wait duel-dots">Opening a room</div>`;
   } else if (st.status === 'joining') {
-    statusHtml = `<div class="px-inset duel-wait"><span class="duel-dots">Joining room ${st.code || ''}</span>
+    statusHtml = `<div class="pvp-plate duel-wait"><span class="duel-dots">Joining room ${st.code || ''}</span>
         <button class="px-btn" style="font-size:13px; padding:5px 10px; margin-top:6px;" onclick="cancelLiveDuelClick()">CANCEL</button></div>`;
   } else if (st.status === 'starting') {
-    statusHtml = `<div class="px-inset duel-wait">⚔️ Starting the duel...</div>`;
+    statusHtml = `<div class="pvp-plate duel-wait">⚔️ Starting the duel...</div>`;
   } else if (st.status === 'error') {
-    statusHtml = `<div class="px-inset duel-wait" style="color:var(--berry-d); font-weight:700;">⚠️ ${st.error || 'Something went wrong.'}</div>`;
+    statusHtml = `<div class="pvp-plate duel-wait" style="color:var(--berry-d); font-weight:700;">⚠️ ${st.error || 'Something went wrong.'}</div>`;
   }
+  const off = busy || st.status === 'waiting' ? 'disabled' : '';
   return `
-    <div class="px-panel" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
-      <div style="font-size:16px; font-weight:700;">🔴 LIVE DUEL</div>
-      <div style="font-size:13px; color:var(--ink-muted); line-height:1.45;">
-        Both of you play your OWN board at the same time. Every strike, skill and ULT you land hits your opponent for real,
-        your freezes hold their strikes, and big hits push junk onto their board. First one knocked out (or overflowed) loses.
-        Defeat: -2% current XP. No ELO change.
-      </div>
-      ${statusHtml}
-      <button class="px-btn btn-gold" style="width:100%; font-size:15.5px; padding:8px;" ${busy || st.status === 'waiting' ? 'disabled' : ''} onclick="randomLiveDuelClick()">🎲 RANDOM MATCH</button>
-      <div style="font-size:12.5px; color:var(--ink-muted); text-align:center;">or play a friend with a room code</div>
-      <button class="px-btn btn-berry" style="width:100%; font-size:15.5px; padding:8px;" ${busy || st.status === 'waiting' ? 'disabled' : ''} onclick="hostLiveDuelClick()">🏠 CREATE ROOM</button>
-      <div style="display:flex; gap:6px; align-items:stretch;">
-        <input id="duelCodeInput" class="px-input" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters"
-          style="flex:1; text-transform:uppercase; letter-spacing:4px; font-size:18px; text-align:center;" />
-        <button class="px-btn btn-sage" style="font-size:15px; padding:6px 12px;" ${busy || st.status === 'waiting' ? 'disabled' : ''} onclick="joinLiveDuelClick()">JOIN</button>
+    <div id="pvpList" class="fit-scroll">
+      ${statusHtml || `<div class="pvp-plate pvp-rules">
+        <span>⚔️ Both play your OWN board at the same time.</span>
+        <span>💥 Your strikes, skills and ULT hit for real.</span>
+        <span>❄ Freezes hold their strikes, big hits send junk.</span>
+        <span>🏆 First one knocked out or overflowed loses.</span></div>
+        <div class="pvp-note">No ELO change. Defeat: -2% current XP.</div>`}
+    </div>
+    <div class="pvp-scroll">
+      <button class="px-btn btn-gold pvp-go" ${off} onclick="randomLiveDuelClick()">🎲 RANDOM MATCH</button>
+      <div class="pvp-or">or play a friend with a room code</div>
+      <div class="pvp-room">
+        <button class="px-btn btn-berry" ${off} onclick="hostLiveDuelClick()">🏠 CREATE ROOM</button>
+        <input id="duelCodeInput" class="px-input" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" />
+        <button class="px-btn btn-sage" ${off} onclick="joinLiveDuelClick()">JOIN</button>
       </div>
     </div>`;
 }

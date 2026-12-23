@@ -104,7 +104,7 @@ function bountyHtml(): string {
     const ready = !claimed && p >= q.target;
     return `<div class="q-bounty ${claimed ? 'claimed' : ''}">
       <div class="q-bt"><b>${esc(q.title)}</b><span>${claimed ? '✅' : `${p}/${q.target}`}</span></div>
-      <div class="q-bd">${esc(q.desc)} • 💰 ${q.rewardCoins}G 💎 ${q.rewardGems}</div>
+      <div class="q-bd">${esc(q.desc)} • 💰 ${q.rewardCoins}\u00a0G 💎 ${q.rewardGems}</div>
       ${ready ? `<button class="px-btn btn-gold" style="font-size:12px;padding:2px 8px" onclick="claimBountyClick('${q.id}')">🎁 CLAIM</button>` : bar(p, q.target)}
     </div>`;
   }).join('');
