@@ -14,6 +14,7 @@ export type ScreenId =
   | 'worldMapScreen'
   | 'exploreScreen'
   | 'pvpScreen'
+  | 'raidScreen'
   | 'battleScreen';
 
 const screenRenderers = new Map<ScreenId, () => void>();
@@ -120,7 +121,7 @@ export function showScreen(id: ScreenId): void {
   if (id !== 'exploreScreen') stopZoneAudio();
   if (id === 'titleScreen') {
     playBgm('intro');
-  } else if (id === 'classSelectScreen' || id === 'lobbyScreen') {
+  } else if (id === 'classSelectScreen' || id === 'lobbyScreen' || id === 'raidScreen') {
     playBgm('main');
   }
 

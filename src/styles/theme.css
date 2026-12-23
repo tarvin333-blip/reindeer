@@ -4637,3 +4637,67 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   #campDrawer #campDrawerTitle { font-size: 14.5px !important; padding-inline: 5px; }
   #campDrawer .gift-row .px-btn { font-size: 9.8px; padding-inline: 0; }
 }
+
+/* ===== Two-player boss raid (PATCH 231) ===== */
+#raidScreen { background: #18264e url('/assets/ui/room_gate.webp') center top / 100% 100% no-repeat; image-rendering: pixelated; gap: 5px; }
+#raidScreen .lobby-top { background: none; border: none; box-shadow: none; padding: 7px 11px 8px; border-image: url('/assets/ui/tab_off.png') 12 fill / 11px stretch; border-style: solid; border-width: 0; }
+#raidScreen .res-chip { background: #221c30; color: #ffd98a; border-color: #dfb96e; }
+.raid-ring { position: relative; flex: none; height: clamp(124px, 31dvh, 300px); box-shadow: 0 0 0 2px #14102a, 0 0 0 4px #e0a440; margin: 4px 4px 3px; }
+#raidRing { position: absolute; inset: 0; width: 100%; height: 100%; }
+#raidBody { display: flex; flex-direction: column; gap: 5px; overflow: hidden; padding: 0; }
+.raid-pick { display: flex; gap: 5px; align-items: stretch; flex: none; }
+.raid-pick .px-btn { width: 44px; font-size: 20px; }
+.raid-pick .pvp-plate { flex: 1; min-width: 0; text-align: center; line-height: 1.15; }
+.raid-pick b { display: block; font-size: 18px; color: #ffd98a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-pick span { font-size: 14px; }
+.raid-modes { display: flex; gap: 3px; flex: none; }
+.raid-modes button { flex: 1; height: 32px; font: 14px 'Jersey 15', monospace; color: #d9cdbb; cursor: pointer; background: none; border-image: url('/assets/ui/tab_off.png') 8 9 8 9 fill / 8px 9px stretch; border-style: solid; border-width: 0; }
+.raid-modes button.on { color: #fff6dc; border-image-source: url('/assets/ui/tab_on.png'); }
+.raid-modes button:disabled:not(.on) { opacity: 0.5; }
+.raid-help { display: flex; flex-direction: column; gap: 5px; font-size: 14.5px; line-height: 1.2; padding: 9px 13px 10px; }
+.raid-help > b { font-size: 15px; color: #ffd98a; }
+.raid-help i { display: inline-block; width: 22px; font-style: normal; }
+.h-crimson b { color: #ff9a8c; } .h-frost b { color: #9fd6ff; } .h-emerald b { color: #8fe39a; } .h-gold b { color: #ffd98a; }
+.raid-wait { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 15.5px; padding: 12px; }
+.raid-wait small { font-size: 13.5px; color: #cfc4e0; } .raid-wait .duel-code { color: #ffd98a; } .raid-wait .bad { color: #ffb3a6; }
+.raid-wait .px-btn { text-shadow: none; font-size: 14px; padding: 5px 12px; }
+.raid-pay { text-align: center; font-size: 13.5px; }
+@media (max-height: 700px) { .raid-help { gap: 2px; font-size: 14px; } }
+/* World Gate: the two special modes side by side */
+.gate-modes { display: flex; gap: 6px; flex: none; }
+#campDrawer .gate-modes .px-btn { flex: 1; min-width: 0; flex-wrap: wrap; row-gap: 0; column-gap: 5px; padding: 6px 4px 7px; font-size: 15px; line-height: 1.1; white-space: nowrap; }
+.gate-modes small { flex: 0 0 100%; font-size: 12.5px; margin-top: 2px; }
+.px-btn.raid-entry { border-image-source: url('/assets/ui/btn_gold.png'); }
+
+/* in the fight: the partner's strip lies between the plates and the stage */
+.raid-bar { display: none; }
+.raid-bar.on { position: relative; z-index: 3; display: flex; align-items: center; gap: 7px; flex: none; height: 20px; padding: 0 8px; color: #fff3d6; font-size: 13.5px; line-height: 1; text-shadow: 1px 1px 0 #14102a; border-image: url('/assets/ui/hud_frost.png') 8 fill / 7px stretch; border-style: solid; border-width: 0; }
+.raid-bar b { flex: 0 1 auto; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raid-gauge { position: relative; flex: 1; height: 13px; overflow: hidden; background: #14102a; box-shadow: 0 0 0 1px #6a5a86; }
+.raid-gauge i { display: block; height: 100%; width: 0; background: linear-gradient(#c9f7a4 0 2px, #7fdc6c 2px 6px, #3fae58 6px 10px, #22794c 10px); }
+.raid-gauge span { position: absolute; inset: 0; text-align: center; font-size: 13px; line-height: 13px; white-space: nowrap; text-shadow: 1px 0 0 #14102a, -1px 0 0 #14102a, 0 1px 0 #14102a, 0 -1px 0 #14102a; }
+.raid-bar.waking { border-image-source: url('/assets/ui/hud_danger.png'); }
+.raid-bar.waking i, .raid-down i { background: linear-gradient(#fff2b8 0 2px, #ffcf5e 2px 6px, #e0962a 6px 10px, #a35f1c 10px); }
+.raid-bar.gone { filter: grayscale(0.8); }
+.mate-slot { display: none; }
+.raid-stage .mate-slot { display: block; position: absolute; left: -14px; bottom: 9px; width: 96px; height: 96px; z-index: 0; }
+.raid-stage #bPlayerWrap { margin-left: 54px; }
+#bMateCanvas { width: 96px; height: 96px; image-rendering: pixelated; }
+.mate-slot.windup-b { animation: windupP 0.2s steps(3, end) forwards; }
+.mate-slot.dash { animation: mateDash 0.44s forwards; }
+@keyframes mateDash { 0% { transform: translateX(-12px); animation-timing-function: steps(8, end); } 28%, 100% { transform: translateX(84px); } }
+.mate-slot.return-b { animation: mateHome 0.46s forwards; }
+@keyframes mateHome { 0% { transform: translateX(84px); } 14% { transform: translateX(60px); } 30% { transform: translateX(36px); } 48% { transform: translateX(20px); } 66% { transform: translateX(8px); } 84%, 100% { transform: none; } }
+.mate-slot.recoil-light { animation: recoilP 0.72s steps(2, end); }
+/* a fallen hero lies in the snow: a quarter turn keeps every pixel square */
+.mate-slot.down #bMateCanvas, .me-down #bPlayerCanvas { transform: translateY(27px) rotate(-90deg); filter: saturate(0.55) brightness(0.8); }
+.me-down .hero-reach, .mate-slot.down .hero-reach { display: none !important; }
+.mate-slot.gone { opacity: 0.35; }
+#bMateCanvas.gift { animation: mateGift 0.5s steps(2, end); }
+@keyframes mateGift { 0%, 30% { filter: brightness(1.9); transform: translateY(-3px); } 60% { transform: translateY(-6px); } 100% { filter: none; transform: none; } }
+.dmg-mate { color: #bfe6ff; font-size: 17px; text-shadow: 1px 0 0 #1d2a52, -1px 0 0 #1d2a52, 0 1px 0 #1d2a52, 0 -1px 0 #1d2a52; }
+.raid-down { display: none; }
+.raid-down.on { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: rgba(16, 12, 37, 0.66); }
+.raid-down .pvp-plate { width: min(84%, 300px); display: flex; flex-direction: column; gap: 9px; text-align: center; padding: 15px 16px 17px; font-size: 16px; }
+.raid-down b { font-size: 12px; color: #ffb3a6; }
+.raid-down .raid-gauge { flex: none; height: 17px; } .raid-down .raid-gauge span { line-height: 17px; font-size: 15px; }

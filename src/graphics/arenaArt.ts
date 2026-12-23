@@ -26,6 +26,14 @@ export function sceneCard(stage: StageDef): string {
   const i = sceneFor(stage, false), n = i < 15 ? 3 : 2;
   return `url(${rowPath(i)}) ${(i < 15 ? i % 3 : (i - 15) % 2) * 100 / (n - 1)}% 58% / ${n * 100}% auto`;
 }
+/** A stage's backdrop drawn into any canvas, cropped to its shape (raid screen). */
+export function paintScene(c: CanvasRenderingContext2D, stage: StageDef, W: number, H: number): boolean {
+  const i = sceneFor(stage, false), img = sharedImage(rowPath(i));
+  if (!img.complete || !img.naturalWidth) return false;
+  const w = i < 15 ? 418 : 627, h = img.naturalHeight - 6, k = Math.max(W / (w - 6), H / h), sw = W / k, sh = H / k;
+  c.drawImage(img, (i < 15 ? i % 3 : (i - 15) % 2) * w + 3 + (w - 6 - sw) / 2, 3 + (h - sh) * 0.67, sw, sh, 0, 0, W, H);
+  return true;
+}
 export function setArena(stage: StageDef, duel: boolean) {
   boss = !duel && stage.isBoss;
   scene = sceneFor(stage, duel);

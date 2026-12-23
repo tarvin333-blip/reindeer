@@ -142,6 +142,8 @@ export const battle = {
   pvpOpponent: null as import('../online/pvpTypes').PvpHeroProfile | null,
   pvpStartT: 0, // performance.now() when the PvP fight started (overtime ramp)
   liveDuel: false, // LIVE friend duel (PATCH 65): the opponent is a real player, no avatar AI
+  raid: false, // two-player boss raid (PATCH 231, coopRaid.ts): shared boss HP, a real partner
+  raidDown: false, // I am knocked out in a raid: the partner breaks blocks to wake me
   miracleUsed: false, // Cleric ★ Miracle fired this battle
   duelFrozenT: 0, // seconds my strikes are held because the opponent froze me
   pvpStageObj: null as import('../data/itemsAndStages').StageDef | null

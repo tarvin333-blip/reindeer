@@ -16,7 +16,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -56,7 +56,7 @@ export interface QuestDef {
   needStar?: number; // stage id that must be beaten first
   reward: QuestReward;
   /** Where the GO button sends the player. */
-  go?: { fac: FacilityId; sub?: string } | 'wilds' | 'pvp';
+  go?: { fac: FacilityId; sub?: string } | 'wilds' | 'pvp' | 'raid';
 }
 
 // Count only currently worn, compatible pieces, even when loading a legacy save.
@@ -108,6 +108,12 @@ export const QUESTS: QuestDef[] = [
     teach: 'Other heroes explore the same Wilds as you. The World Map shows who is out there: <b>JOIN</b> puts you on their map. A <b>red name</b> has PK on; nobody can attack you while yours is off.',
     goal: 'Walk up to another player in the Wilds', reward: { gems: 2, coins: 150 }, go: 'wilds' },
 
+  { id: 'qe_raid', chain: 'raid', npc: 'elder', title: 'Two Pairs of Antlers', target: 1, key: 'raid_win', minLevel: 4,
+    teach: 'Some guardians are better met by <b>two</b>. At the World Gate choose <b>BOSS RAID</b>, open a room for a friend or look for a random partner. You both play your own board, but the boss is the same!',
+    goal: 'Win 1 boss raid', reward: { cores: 1, gems: 3 }, go: 'raid' },
+  { id: 'qe_raid_help', chain: 'raid', npc: 'elder', title: 'Never Fight Alone', target: 5, key: 'raid_help', minLevel: 4,
+    teach: 'In a raid, <b>6 or more blocks</b> in one clear send help: RED rallies your partner, BLUE slows the boss, GREEN heals, GOLD shields. If your partner falls, break blocks to wake them.',
+    goal: 'Send help 5 times in boss raids', reward: { sp: 1, cores: 1 }, go: 'raid' },
   { id: 'qf_hell_forge', chain: 'hellforge', npc: 'forge', title: 'Beyond the Anvil', target: 9, needStar: 15,
     state: s => s.facilities.forge || 0,
     teach: 'Beat Hard Zone 1 to unlock village LV.9. Upgrade the Forge for gear up to +12. Hell Zone 1 unlocks LV.10 and +15 at the Forge.',

@@ -1929,7 +1929,8 @@ function renderGateContent(container: HTMLElement, gateLv: number,
       <b>WORLD MAP</b> ${gateLv > 1 ? `· Coins x${bonus.coin} · XP x${bonus.xp}` : ''}
       <div>${save.hardUnlocked ? 'Hard +50%, Hell +100% coins & EXP. Hell needs the zone’s Hard clear and previous Hell clear. A new trip replaces the saved map.' : 'Beat each guardian to open the next zone. Finish the story to unlock Hard.'}</div>
     </div>
-    <button class="px-btn tower-entry" ${save.hellCleared?.[1] ? '' : 'disabled'}>FROST TOWER · ${save.hellCleared?.[1] ? floorName((save.towerBest || 0) + 1) : 'Clear Hell Zone 1'}</button>
+    <div class="gate-modes"><button class="px-btn raid-entry" onclick="closeFacilityDrawer(); openRaid()">🤝 BOSS RAID<small>2 heroes, 1 boss</small></button>
+    <button class="px-btn tower-entry" ${save.hellCleared?.[1] ? '' : 'disabled'}>FROST TOWER<small>${save.hellCleared?.[1] ? floorName((save.towerBest || 0) + 1) : 'Clear Hell Zone 1'}</small></button></div>
     <div style="display:flex;gap:6px;align-items:center;flex:none">
       <button class="px-btn" data-page="-1" aria-label="Previous zones" ${page===0?'disabled':''}>&lt;</button>
       <select class="px-btn" style="flex:1;min-width:0" aria-label="Zone group">${Array.from({length:Math.ceil(ZONE_COUNT/5)},(_,i)=>

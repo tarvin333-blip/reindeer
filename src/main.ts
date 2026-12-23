@@ -109,6 +109,7 @@ import {
   togglePvpServerConfig,
   uploadMyPvpDefense
 } from './ui/pvpScreen';
+import { closeRaid, openRaid, raidAct, renderRaidScreen } from './ui/raidScreen';
 import {
   openAgeGateIfNeeded,
   registerScreenRenderer,
@@ -240,6 +241,9 @@ Object.assign(window, {
   selectWorldNode,
   renderWorldMapCard,
   openPvpArena,
+  openRaid,
+  closeRaid,
+  raidAct,
   setPvpTab,
   setHofSort,
   selectPvpHero,
@@ -290,6 +294,7 @@ registerScreenRenderer('classSelectScreen', renderClassSelect);
 registerScreenRenderer('lobbyScreen', renderLobby);
 registerScreenRenderer('worldMapScreen', renderWorldMapCard);
 registerScreenRenderer('pvpScreen', renderPvpScreen);
+registerScreenRenderer('raidScreen', renderRaidScreen);
 registerScreenRenderer('exploreScreen', renderExploreScreen);
 
 let lastT = 0;

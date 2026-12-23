@@ -13,12 +13,14 @@ import type { PvpHeroProfile } from './pvpTypes';
 
 export type DuelRole = 'host' | 'guest';
 export interface DuelMsg {
-  k: 'hit' | 'st' | 'frz' | 'dead' | 'quit' | 'go';
+  k: 'hit' | 'st' | 'frz' | 'dead' | 'quit' | 'go' | 'help' | 'win';
   from: DuelRole;
   [key: string]: unknown;
 }
+/** A room for the two-player boss raid carries the boss the host picked (PATCH 231). */
+export interface RaidPick { zone: number; diff: string }
 export interface DuelHandlers {
-  onOpponent: (p: PvpHeroProfile) => void;
+  onOpponent: (p: PvpHeroProfile, raid?: RaidPick) => void;
   onMsg: (m: DuelMsg) => void;
   onError: (msg: string) => void;
 }
@@ -46,56 +48,59 @@ export function newRoomCode(): string {
  * { code, id, at }. A searcher joins the waiting room if it is fresh, else hosts a room and posts it there.
  * The host refreshes `at` while it waits; a slot older than QUEUE_STALE_MS is ignored. */
 const QUEUE_KEY = 'QUEU';
+/** Raid partners wait in their own slot (room codes never contain an I, so the key cannot clash). */
+const RAID_QUEUE_KEY = 'RAID';
+const localQueue = (key: string) => key === QUEUE_KEY ? 'xmas_duel_queue' : 'xmas_raid_queue';
 const QUEUE_STALE_MS = 40 * 1000;
 interface QueueSlot { code: string; id: string; at: number }
 
-async function readQueue(): Promise<QueueSlot | null> {
+async function readQueue(key = QUEUE_KEY): Promise<QueueSlot | null> {
   if (useLocalTransport()) {
-    try { return JSON.parse(localStorage.getItem('xmas_duel_queue') || 'null'); } catch { return null; }
+    try { return JSON.parse(localStorage.getItem(localQueue(key)) || 'null'); } catch { return null; }
   }
   const base = dbBase();
   if (!base) return null;
-  const res = await fetch(`${base}/duels/${QUEUE_KEY}.json`);
+  const res = await fetch(`${base}/duels/${key}.json`);
   if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Firebase rules block /duels.' : `Server error ${res.status}`);
   return (await res.json()) as QueueSlot | null;
 }
-async function writeQueue(slot: QueueSlot | null): Promise<void> {
+async function writeQueue(slot: QueueSlot | null, key = QUEUE_KEY): Promise<void> {
   if (useLocalTransport()) {
-    if (slot) localStorage.setItem('xmas_duel_queue', JSON.stringify(slot));
-    else localStorage.removeItem('xmas_duel_queue');
+    if (slot) localStorage.setItem(localQueue(key), JSON.stringify(slot));
+    else localStorage.removeItem(localQueue(key));
     return;
   }
   const base = dbBase();
   if (!base) return;
-  await fetch(`${base}/duels/${QUEUE_KEY}.json`, slot
+  await fetch(`${base}/duels/${key}.json`, slot
     ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(slot) }
     : { method: 'DELETE' }).catch(() => undefined);
 }
 
 /** Post my room in the queue (also used to refresh it while waiting). */
-export async function postToQueue(code: string, myId: string): Promise<void> {
-  await writeQueue({ code, id: myId, at: Date.now() });
+export async function postToQueue(code: string, myId: string, raid = false): Promise<void> {
+  await writeQueue({ code, id: myId, at: Date.now() }, raid ? RAID_QUEUE_KEY : QUEUE_KEY);
 }
 /** Remove the queue slot if it still points at my room. */
-export async function clearQueueIfMine(code: string): Promise<void> {
+export async function clearQueueIfMine(code: string, raid = false): Promise<void> {
   try {
-    const q = await readQueue();
-    if (q && q.code === code) await writeQueue(null);
+    const key = raid ? RAID_QUEUE_KEY : QUEUE_KEY, q = await readQueue(key);
+    if (q && q.code === code) await writeQueue(null, key);
   } catch { /* ignore */ }
 }
 
 /** Find a random opponent: join a waiting room, or host one and wait in the queue. */
-export async function findRandomDuel(me: PvpHeroProfile, h: DuelHandlers): Promise<{ link: DuelLink; hosting: boolean }> {
-  const q = await readQueue();
+export async function findRandomDuel(me: PvpHeroProfile, h: DuelHandlers, raid?: RaidPick): Promise<{ link: DuelLink; hosting: boolean }> {
+  const key = raid ? RAID_QUEUE_KEY : QUEUE_KEY, q = await readQueue(key);
   if (q && q.id !== me.id && Date.now() - q.at < QUEUE_STALE_MS) {
     try {
-      const link = await joinDuelRoom(q.code, me, h);
-      await writeQueue(null); // the slot is taken
+      const link = await joinDuelRoom(q.code, me, h, !!raid);
+      await writeQueue(null, key); // the slot is taken
       return { link, hosting: false };
     } catch { /* room vanished or full: host instead */ }
   }
-  const link = await createDuelRoom(me, h);
-  await postToQueue(link.code, me.id);
+  const link = await createDuelRoom(me, h, raid);
+  await postToQueue(link.code, me.id, !!raid);
   return { link, hosting: true };
 }
 export function cleanRoomCode(raw: string): string {
@@ -107,23 +112,23 @@ function useLocalTransport(): boolean {
 }
 
 /* ---------------- Local (BroadcastChannel) transport, for tests ---------------- */
-function openLocal(role: DuelRole, code: string, me: PvpHeroProfile, h: DuelHandlers): DuelLink {
+function openLocal(role: DuelRole, code: string, me: PvpHeroProfile, h: DuelHandlers, raid?: RaidPick, wantRaid = !!raid): DuelLink {
   const ch = new BroadcastChannel('xmas_duel_' + code);
   let gotOpp = false;
   ch.onmessage = e => {
-    const d = e.data as { t: string; p?: PvpHeroProfile; m?: DuelMsg };
-    if (d.t === 'join' && role === 'host' && d.p && !gotOpp) {
+    const d = e.data as { t: string; p?: PvpHeroProfile; m?: DuelMsg; raid?: RaidPick; want?: boolean };
+    if (d.t === 'join' && role === 'host' && d.p && !gotOpp && !!d.want === !!raid) {
       gotOpp = true;
-      ch.postMessage({ t: 'host', p: me });
-      h.onOpponent(d.p);
+      ch.postMessage({ t: 'host', p: me, raid });
+      h.onOpponent(d.p, raid);
     } else if (d.t === 'host' && role === 'guest' && d.p && !gotOpp) {
       gotOpp = true;
-      h.onOpponent(d.p);
+      h.onOpponent(d.p, d.raid);
     } else if (d.t === 'ev' && d.m && d.m.from !== role) {
       h.onMsg(d.m);
     }
   };
-  if (role === 'guest') ch.postMessage({ t: 'join', p: me });
+  if (role === 'guest') ch.postMessage({ t: 'join', p: me, want: wantRaid });
   return {
     code, role,
     send: m => ch.postMessage({ t: 'ev', m: { ...m, from: role } }),
@@ -137,7 +142,7 @@ function dbBase(): string | null {
   return cfg ? cfg.dbUrl.replace(/\/+$/, '') : null;
 }
 
-function openFirebase(role: DuelRole, code: string, me: PvpHeroProfile, h: DuelHandlers, joinedAt: number): DuelLink {
+function openFirebase(role: DuelRole, code: string, me: PvpHeroProfile, h: DuelHandlers, joinedAt: number, raid?: RaidPick): DuelLink {
   const base = dbBase()!;
   const roomUrl = `${base}/duels/${code}`;
   const seen = new Set<string>();
@@ -155,7 +160,7 @@ function openFirebase(role: DuelRole, code: string, me: PvpHeroProfile, h: DuelH
   const handleOpp = (p: PvpHeroProfile | null | undefined) => {
     if (!p || gotOpp) return;
     gotOpp = true;
-    h.onOpponent(p);
+    h.onOpponent(p, raid);
   };
 
   const es = new EventSource(`${roomUrl}.json`);
@@ -201,8 +206,8 @@ function openFirebase(role: DuelRole, code: string, me: PvpHeroProfile, h: DuelH
 }
 
 /** Host: reserve a free code, write the room, and wait for a guest. */
-export async function createDuelRoom(me: PvpHeroProfile, h: DuelHandlers): Promise<DuelLink> {
-  if (useLocalTransport()) return openLocal('host', newRoomCode(), me, h);
+export async function createDuelRoom(me: PvpHeroProfile, h: DuelHandlers, raid?: RaidPick): Promise<DuelLink> {
+  if (useLocalTransport()) return openLocal('host', newRoomCode(), me, h, raid);
   const base = dbBase();
   if (!base) throw new Error('Online server is not configured.');
   for (let tries = 0; tries < 5; tries++) {
@@ -214,25 +219,26 @@ export async function createDuelRoom(me: PvpHeroProfile, h: DuelHandlers): Promi
     const put = await fetch(`${base}/duels/${code}.json`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ host: me, created: Date.now() })
+      body: JSON.stringify({ host: me, created: Date.now(), ...(raid ? { raid } : {}) })
     });
     if (!put.ok) throw new Error(put.status === 401 || put.status === 403 ? 'Firebase rules block /duels.' : `Server error ${put.status}`);
-    return openFirebase('host', code, me, h, Date.now());
+    return openFirebase('host', code, me, h, Date.now(), raid);
   }
   throw new Error('Could not find a free room code, try again.');
 }
 
 /** Guest: join an open room by its 4-letter code. */
-export async function joinDuelRoom(rawCode: string, me: PvpHeroProfile, h: DuelHandlers): Promise<DuelLink> {
+export async function joinDuelRoom(rawCode: string, me: PvpHeroProfile, h: DuelHandlers, wantRaid = false): Promise<DuelLink> {
   const code = cleanRoomCode(rawCode);
   if (code.length !== 4) throw new Error('Room codes have 4 letters.');
-  if (useLocalTransport()) return openLocal('guest', code, me, h);
+  if (useLocalTransport()) return openLocal('guest', code, me, h, undefined, wantRaid);
   const base = dbBase();
   if (!base) throw new Error('Online server is not configured.');
   const res = await fetch(`${base}/duels/${code}.json`);
   if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Firebase rules block /duels.' : `Server error ${res.status}`);
-  const room = (await res.json()) as { host?: PvpHeroProfile; guest?: PvpHeroProfile; created?: number } | null;
+  const room = (await res.json()) as { host?: PvpHeroProfile; guest?: PvpHeroProfile; created?: number; raid?: RaidPick } | null;
   if (!room || !room.host || (room.created && Date.now() - room.created > ROOM_TTL_MS)) throw new Error('No open room with that code.');
+  if (!!room.raid !== wantRaid) throw new Error(wantRaid ? 'That code is a LIVE DUEL room. Join it in the PvP Arena.' : 'That code is a BOSS RAID room. Join it at the World Gate.');
   if (room.host.id === me.id) throw new Error('That is your own room.');
   if (room.guest && room.guest.id !== me.id) throw new Error('That room is already full.');
   const patch = await fetch(`${base}/duels/${code}.json`, {
@@ -241,5 +247,5 @@ export async function joinDuelRoom(rawCode: string, me: PvpHeroProfile, h: DuelH
     body: JSON.stringify({ guest: me })
   });
   if (!patch.ok) throw new Error(`Server error ${patch.status}`);
-  return openFirebase('guest', code, me, h, Date.now());
+  return openFirebase('guest', code, me, h, Date.now(), room.raid);
 }

@@ -650,6 +650,16 @@ oWWWWWoWo
 oWWWWWWWo
 .ooooooo.`);
 
+const BROKEN = mk(`
+.oo...oo.
+oRRo.oRRo
+oRWRooRRo
+oRRo.oRRo
+oRRRooRRo
+.oRo.oRo.
+..oRRoo..
+...ooo...`, { R: '#e0546a' });
+
 /** Emoji → pixel icon (merged into pixelIcons.ts MAPPING). */
 export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🎒': BAG, '🎵': NOTE, '🕹': STICK, '🪨': STONE, '⚙': GEAR, '☁': CLOUD, '👤': PERSON, '👥': PEOPLE, '🗑': BIN, '🔞': ADULT,
@@ -664,5 +674,5 @@ export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🧠': BRAIN, '🔊': SPEAKER, '🎬': CLAPPER, '🪪': IDCARD, '🌪': TORNADO, '🌨': SNOWCLOUD,
   '🍬': CANDY, '🦴': BONE, '🧀': CHEESE, '🧵': SPOOL, '🏰': CASTLE, '📍': PIN, '🧳': SUITCASE,
   '🥶': COLD, '🗿': STATUE, '💧': DROP, '⛲': FOUNTAIN, '🏛': TEMPLE, '🕳': HOLE, '💢': ANGER,
-  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP, '🎲': DICE
+  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP, '🎲': DICE, '💔': BROKEN
 });

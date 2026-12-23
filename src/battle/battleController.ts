@@ -36,6 +36,8 @@ import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { preloadSpriteFx, spriteFxPaths } from '../graphics/spriteFx';
 import { bossRigId, clearStageSplatter, GORE_SPRITE_PATHS } from '../graphics/splatterFx';
 import { recordPvpMatchResult } from '../online/pvpService';
+import { cancelRaid, onRaidBattleInit, raid, raidFall, raidOver, raidQuit, registerRaidHooks, tickRaid } from './coopRaid';
+import { raidPay, raidStage, RAID_DAILY } from '../data/raid';
 import { cancelLiveDuel, duelHpPool, duelReportLose, duelReportQuit, onDuelBattleInit, registerDuelHooks, returnToWilds, tickDuel, wildsDuel } from './liveDuel';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { dev, getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
@@ -443,7 +445,7 @@ function updateSidePanels(): void {
     special, charge, save.classId, battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
     Math.ceil(encounter.active ? encounter.stun : 0), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
     act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active,
-    Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
+    Math.ceil(raid.rallyT), Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
   ].join('|');
   if (sig === sideSig) return;
   sideSig = sig;
@@ -458,6 +460,7 @@ function updateSidePanels(): void {
   // PRISM (PATCH 120): one pip per block colour broken since the last strike; 3+ colours add to the combo
   if (battle.turnColors.length) left.push(card('PRISM', `<span class="prism-pips">${battle.turnColors.map(c => `<i style="background:${COLOR_GROUP_STYLE[c as UnitColorGroup].rim}"></i>`).join('')}</span>`, '', battle.turnColors.length >= 3 ? 'prism-on' : ''));
   if (battle.playerHasteTimer > 0) left.push(card('HASTE', `⚡${Math.ceil(battle.playerHasteTimer)}s`));
+  if (battle.raid && raid.rallyT > 0) left.push(card('RALLY', `⚔️${Math.ceil(raid.rallyT)}s`));
   if (battle.playerSlowTimer > 0) left.push(card('SLOW', `❄${Math.ceil(battle.playerSlowTimer)}s`, '', 'danger'));
   if (battle.playerShield > 0) left.push(card('SHIELD', `🛡${battle.playerShield}`));
   if (battle.duelFrozenT > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.duelFrozenT)}s`, '', 'danger'));
@@ -590,7 +593,7 @@ export function updateBattleHUD(): void {
   const bBossAbPips = document.getElementById('bBossAbPips');
   const bBossIntent = document.getElementById('bBossIntent');
 
-  if (bBossName) setText(bBossName, sObj.towerFloor ? `[${sObj.towerFloor > SUMMIT ? "∞" + (sObj.towerFloor - SUMMIT) : "F" + sObj.towerFloor}] ${sObj.boss}` : encounter.active && encounter.difficulty !== 'normal' && !battle.pvpOpponent ? '[' + encounter.difficulty.toUpperCase() + '] ' + sObj.boss : sObj.boss);
+  if (bBossName) setText(bBossName, battle.raid && raid.diff !== 'normal' ? `[${raid.diff.toUpperCase()}] ${sObj.boss}` : sObj.towerFloor ? `[${sObj.towerFloor > SUMMIT ? "∞" + (sObj.towerFloor - SUMMIT) : "F" + sObj.towerFloor}] ${sObj.boss}` : encounter.active && encounter.difficulty !== 'normal' && !battle.pvpOpponent ? '[' + encounter.difficulty.toUpperCase() + '] ' + sObj.boss : sObj.boss);
   if (bBossHpTxt) setText(bBossHpTxt, pvpPct
     ? `${pct(battle.bossHp, battle.bossMaxHp)}${battle.bossShield > 0 ? ` (+${pct(battle.bossShield, battle.bossMaxHp)})` : ''}`
     : `${battle.bossHp}/${battle.bossMaxHp}${battle.bossShield > 0 ? ` (+${battle.bossShield})` : ''}`);
@@ -731,7 +734,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     ...spriteFxPaths(),
     ...battleSheetPaths()
   ];
-  imgs.push(...new Set([...heroBattleSheets(cls), ...(battle.pvpOpponent ? heroBattleSheets(battle.pvpOpponent.classId) : [])]));
+  imgs.push(...new Set([...heroBattleSheets(cls), ...(battle.pvpOpponent ? heroBattleSheets(battle.pvpOpponent.classId) : []), ...(battle.raid && raid.mate ? heroBattleSheets(raid.mate.classId) : [])]));
   preloadSpriteFx();
   if (isAdultMode()) {
     imgs.push(
@@ -767,7 +770,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   imgs.push(UNIT_SHEET, OBSTACLE_SHEET, arenaPath(sObj, !!battle.pvpOpponent));
   const skinArt = boardArtPath();
   if (skinArt) imgs.push(skinArt);
-  const story = sObj.towerFloor || battle.pvpOpponent || dev.training ? null : getPreBattleStory(sObj.id, save.name, save.classId);
+  const story = sObj.towerFloor || battle.raid || battle.pvpOpponent || dev.training ? null : getPreBattleStory(sObj.id, save.name, save.classId);
   for (const step of story?.steps ?? []) for (const art of [step.leftArt, step.rightArt]) if (art) imgs.push(art);
   const aud = ['audio/battle_normal.mp3'];
   if (story) aud.push('audio/bgm_story.mp3');
@@ -776,7 +779,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   clearStageVfx();
   runLoading(
     {
-      label: sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `PREPARING STAGE ${sObj.id}: ${sObj.boss}...`,
+      label: battle.raid ? `BOSS RAID: ${sObj.boss}...` : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `PREPARING STAGE ${sObj.id}: ${sObj.boss}...`,
       images: imgs,
       audio: aud,
       sfxPack: true,
@@ -789,6 +792,89 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       warmAudio(later);
     }
   );
+}
+
+/** Two-player boss raid (PATCH 231): the room is full, both phones load the same boss. */
+function startRaidBattle(): void {
+  encounter.active = false;
+  battle.pvpOpponent = null;
+  battle.liveDuel = false;
+  battle.raid = true;
+  battle.raidDown = false;
+  const stage = battle.pvpStageObj = raidStage(raid.zone, raid.diff);
+  preloadAndLaunchBattle(stage);
+}
+
+function leaveRaid(): void {
+  cancelRaid();
+  battle.pvpStageObj = null;
+  showScreen('raidScreen');
+}
+
+/** Everyone gets their own loot. No stars, no zone unlocks, village HP untouched. */
+function winRaid(sObj: StageDef): void {
+  battle.active = false;
+  raidOver(true);
+  SFX.victory();
+  playBgm('victory', { crossfade: true });
+  const today = new Date().toISOString().slice(0, 10);
+  if (!save.raidDay || save.raidDay.d !== today) save.raidDay = { d: today, n: 0 };
+  const paid = save.raidDay.n < RAID_DAILY;
+  const pay = raidPay(save, raid.zone, raid.diff), own = pay.zone === raid.zone && pay.diff === raid.diff;
+  const stage = { ...raidStage(pay.zone, pay.diff), gems: 0 };
+  let coins: number, xp: number, rows: string;
+  const prevLv = save.level;
+  if (paid) {
+    save.raidDay.n++;
+    const r = grantWildRewards({ ...stage, coins: Math.round(stage.coins * 1.5), xp: Math.round(stage.xp * 1.5), gems: 1 }, true, pay.diff);
+    save.bossCores = (save.bossCores || 0) + 1;
+    save.loot!.enh_stone = (save.loot!.enh_stone || 0) + 3;
+    coins = r.rewardCoins; xp = r.rewardXp;
+    rows = `<div class="win-loot-pill">🎒 LOOT: ${r.drops.join(' • ')}</div><div class="win-loot-pill">🤝 RAID BONUS: 🪨 x3 • 💎 x1 • 💠 Boss Core x1</div>${r.gearHtml}`;
+  } else {
+    coins = Math.round(stage.coins * 0.25); xp = Math.round(stage.xp * 0.25);
+    save.coins += coins; save.xp += xp;
+    while (save.xp >= xpToNext(save.level)) { save.xp -= xpToNext(save.level); save.level++; }
+    rows = '<div class="win-loot-pill">Today\'s full rewards are used up. Helping still pays a little.</div>';
+  }
+  save.questStats ??= { wins: 0, combos: 0 };
+  save.questStats.wins++;
+  bumpQuest('win');
+  bumpQuest('raid_win');
+  persistSave();
+  document.getElementById('winStars')!.innerHTML = '';
+  document.getElementById('winTitle')!.textContent = save.level > prevLv ? `★ LEVEL UP! LV.${prevLv} → LV.${save.level}` : `RAID CLEARED: ${sObj.boss}!`;
+  const total = Math.max(1, raid.mine + raid.theirs), share = Math.max(0, Math.min(100, Math.round(raid.mine / total * 100)));
+  document.getElementById('winRewards')!.innerHTML = `
+    <div class="win-summary-row"><span>⚔️ YOU <b>${share}%</b></span><span>${raid.mate?.name ?? 'Partner'} <b>${100 - share}%</b></span></div>
+    <div class="win-summary-row"><span>🤝 HELP SENT <b>${raid.helps}</b></span><span>RESCUES <b>${raid.rescues}</b></span></div>
+    <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${coins}\u00a0G</b></div>
+    <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${xp} XP</b></div>
+    ${rows}
+    <div>${own ? '' : `Paid as Zone ${pay.zone}, the furthest you have opened. `}Full rewards today: ${save.raidDay.n}/${RAID_DAILY}</div>`;
+  const icon = document.querySelector<HTMLCanvasElement>('#winRewards [data-reward]');
+  if (icon) drawItemIcon16(icon, icon.dataset.reward!);
+  document.getElementById('winPerkWrap')!.style.display = 'none';
+  uiFlags.nextStagePerk = null;
+  const btn = document.getElementById('btnWinNext')!;
+  btn.style.display = 'inline-flex';
+  btn.textContent = '🤝 RAID AGAIN';
+  document.getElementById('btnWinLobby')!.textContent = 'BACK TO CAMP';
+  document.getElementById('winModal')!.classList.add('open');
+  hydrateAllIcons();
+}
+
+function loseRaid(why: string): void {
+  if (!battle.active) return;
+  battle.active = false;
+  raidOver(false);
+  SFX.defeat();
+  playBgm('intro', { crossfade: true });
+  const lp = document.getElementById('losePose') as HTMLImageElement | null;
+  if (lp && HERO_POSE_SETS[save.classId || '']) { lp.src = heroPosePath(save.classId!, 'cut_fall'); lp.style.display = 'block'; }
+  const left = Math.ceil(battle.bossHp / Math.max(1, battle.bossMaxHp) * 100);
+  document.getElementById('loseReason')!.textContent = `${why} The boss had ${left}% HP left. A raid costs no XP, coins or loot.`;
+  document.getElementById('loseModal')!.classList.add('open');
 }
 
 export function startPvpBattle(opponent: PvpHeroProfile, live = false): void {
@@ -1035,7 +1121,7 @@ function launchBattleInternal(sObj: StageDef): void {
   const st = getPlayerStats(isPvp);
   const hasMealBuff = !isPvp && !!save.mealBuff;
   const boostedMaxHp = hasMealBuff ? Math.round(st.maxHp * 1.12) : st.maxHp;
-  const startHp = sObj.towerFloor ? boostedMaxHp : isPvp
+  const startHp = sObj.towerFloor || battle.raid ? boostedMaxHp : isPvp
     ? st.maxHp
     : hasMealBuff
       ? boostedMaxHp
@@ -1102,6 +1188,7 @@ function launchBattleInternal(sObj: StageDef): void {
   phys.hazMoveIdx = 0;
   resetHazardPlan();
   { const bc = document.getElementById('bBossCanvas'); if (bc) delete bc.dataset.bossKey; } // new fight: repaint the enemy
+  if (battle.raid) onRaidBattleInit();
   if (battle.liveDuel) {
     // LIVE duel: both players get the PvP avatar HP pool (strikes are tuned for it), always full
     battle.playerMaxHp = duelHpPool();
@@ -1203,7 +1290,7 @@ function launchBattleInternal(sObj: StageDef): void {
         }
       );
     } else {
-      const story = sObj.towerFloor || dev.training ? null : getPreBattleStory(sObj.id, save.name, save.classId);
+      const story = sObj.towerFloor || battle.raid || dev.training ? null : getPreBattleStory(sObj.id, save.name, save.classId);
       if (story) {
         playBgm('story', { crossfade: true });
         playStorySequence(story.replayable ? null : story.id, story.steps, () => {
@@ -1242,7 +1329,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   if (ov && sub && main) {
     sub.textContent = battle.pvpOpponent
       ? `⚔️ PVP ARENA • VS ${battle.pvpOpponent.name} (ELO ${battle.pvpOpponent.rating})`
-      : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `STAGE ${sObj.id} • VS ${sObj.boss}`;
+      : battle.raid ? `BOSS RAID • ${save.name} + ${raid.mate?.name ?? ''}` : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `STAGE ${sObj.id} • VS ${sObj.boss}`;
     main.textContent = 'READY...';
     main.classList.remove('rf-fight');
     ov.classList.add('show');
@@ -1274,7 +1361,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   ov?.classList.remove('show');
   if (!battle.active) return;
 
-  if (!save.seenTutorial && !battle.liveDuel) {
+  if (!save.seenTutorial && !battle.liveDuel && !battle.raid) {
     handleTutorialEvent('start');
   } else {
     tutorialStep = -1;
@@ -1304,6 +1391,7 @@ function showWinPose(sObj?: StageDef): void {
 const DUEL_DAILY = 5;
 
 export function handleWin(sObj: StageDef): void {
+  if (battle.raid && !battle.active) return; // my strike and the partner's message can both report the win
   if (sObj.trial && (!encounter.active || sObj !== battle.pvpStageObj ||
       save.expedition?.seed !== sObj.trial.seed || save.expedition.used.includes(sObj.trial.site))) return;
   if (sObj.towerFloor && (!battle.active || !encounter.active || sObj !== battle.pvpStageObj ||
@@ -1311,6 +1399,7 @@ export function handleWin(sObj: StageDef): void {
   showWinPose(sObj);
   const perkWrap0 = document.getElementById('winPerkWrap');
   if (perkWrap0) perkWrap0.style.display = '';
+  if (battle.raid) return winRaid(sObj);
   if (encounter.active && !battle.pvpOpponent) {
     if (sObj.towerFloor) return winTower(sObj, sObj.towerFloor);
     handleEncounterWin(sObj);
@@ -1587,6 +1676,7 @@ export function handleLose(reason: string): void {
     updateBattleHUD();
     return;
   }
+  if (battle.raid) { raidFall(reason); return; } // down, not out: the partner can wake me
   if (battle.liveDuel) { duelReportLose(); battle.duelFrozenT = 0; wildsDuel.won = false; }
   battle.active = false;
   SFX.defeat();
@@ -1638,6 +1728,7 @@ export function winGoLobby(): void {
   document.getElementById('winModal')?.classList.remove('open');
   document.getElementById('loseModal')?.classList.remove('open');
   if (battle.liveDuel) cancelLiveDuel();
+  if (battle.raid) { cancelRaid(); battle.pvpStageObj = null; showScreen('lobbyScreen'); return; }
   if (encounter.active) {
     finishEncounter(true, true);
     return;
@@ -1653,6 +1744,7 @@ export function winGoLobby(): void {
 
 export function winNext(): void {
   document.getElementById('winModal')?.classList.remove('open');
+  if (battle.raid) { leaveRaid(); return; }
   if (battle.liveDuel) cancelLiveDuel();
   if (encounter.active) {
     const endingPending = !battle.pvpStageObj?.towerFloor && encounter.difficulty === 'normal' && battle.stageId === FINAL_STAGE_ID && !save.endingSeen;
@@ -1677,6 +1769,7 @@ export function loseRestart(): void {
     return;
   }
   document.getElementById('loseModal')?.classList.remove('open');
+  if (battle.raid) { leaveRaid(); return; }
   if (battle.liveDuel) {
     // a live duel can't be retried alone: back to the arena to make a new room
     cancelLiveDuel();
@@ -1695,6 +1788,7 @@ export function loseRestart(): void {
 export function retreatToLobby(): void {
   if (battle.phase !== 'ACTION' && battle.phase !== 'RESOLVING') {
     battle.active = false;
+    if (battle.raid) { raidQuit(); leaveRaid(); return; }
     if (encounter.active) {
       finishEncounter(false);
       return;
@@ -1730,6 +1824,7 @@ export function initBattleInputs(): void {
       } else handleLose(reason);
     }
   );
+  registerRaidHooks(startRaidBattle, (won, why) => { if (won) handleWin(getActiveStageObj()); else loseRaid(why); });
   registerActionTrigger(() => void runPlayerAction());
   registerBlocksBrokenHook(onBlocksBroken);
   registerTutorialHook(handleTutorialEvent);
@@ -1752,7 +1847,7 @@ export function initBattleInputs(): void {
   // finger can tap the SWAP button without dropping the piece.
   let boardPointer = -1;
   canvas.addEventListener('pointerdown', e => {
-    if (!battle.active || battle.phase !== 'PUZZLE') return;
+    if (!battle.active || battle.raidDown || battle.phase !== 'PUZZLE') return;
     if (boardPointer !== -1 && boardPointer !== e.pointerId) return;
     ensureAudio();
     boardPointer = e.pointerId;
@@ -1772,14 +1867,14 @@ export function initBattleInputs(): void {
     if (!phys.isDown) return;
     phys.isDown = false;
     if (e.type === 'pointercancel') return;
-    if (!battle.active || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
+    if (!battle.active || battle.raidDown || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
     void dropPieceInColumn(phys.hoverCol);
   };
   window.addEventListener('pointerup', boardUp);
   window.addEventListener('pointercancel', boardUp);
 
   const canPlay = (): boolean =>
-    battle.active && battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction)
+    battle.active && !battle.raidDown && battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction)
     && !!document.getElementById('battleScreen')?.classList.contains('active');
   initSwapButton({
     active: canPlay,
@@ -1809,6 +1904,7 @@ export function tickBattle(dt: number): void {
   if (dev.god && !battle.pvpOpponent && battle.active) battle.playerHp = battle.playerMaxHp;
   if (dev.training) battle.bossAtb = 0;
   if (battle.liveDuel && !battle.tutorialPaused) tickDuel(dt);
+  if (battle.raid) { tickRaid(dt); if (!battle.active) return; }
   const oppP = battle.pvpOpponent;
   const foe = getActiveStageObj();
   if (!oppP && foe && isMinionType(foe.type)) {
@@ -1853,13 +1949,13 @@ export function tickBattle(dt: number): void {
 
     // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
     // Blocks piled above the dashed line = instant defeat.
-    if (battle.phase === 'PUZZLE' && !battle.bossActing && !battle.tutorialPaused && phys.grid[0].some(cell => cell && cell.animY >= 0)) {
+    if (battle.phase === 'PUZZLE' && !battle.raidDown && !battle.bossActing && !battle.tutorialPaused && phys.grid[0].some(cell => cell && cell.animY >= 0)) {
       battle.playerHp = 0;
       updateBattleHUD();
       handleLose('The blocks piled over the line!');
       return;
     }
-    const atbLive = battle.phase !== 'CUTIN' && !battle.tutorialPaused;
+    const atbLive = battle.phase !== 'CUTIN' && !battle.tutorialPaused && !battle.raidDown;
     if (atbLive) {
       if (battle.playerHasteTimer > 0) battle.playerHasteTimer = Math.max(0, battle.playerHasteTimer - dt);
       if (battle.playerSlowTimer > 0) battle.playerSlowTimer = Math.max(0, battle.playerSlowTimer - dt);

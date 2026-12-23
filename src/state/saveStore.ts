@@ -54,6 +54,7 @@ export interface SaveState {
   savedAt?: number; // ms of the last persistSave (Google account sync picks the newer copy, PATCH 90)
   pvpRating?: number; // ELO rating (starts at 1000)
   comboPar?: number; // running average combo multiplier of the player's strikes (PvP ghost skill, PATCH 63)
+  raidDay?: { d: string; n: number }; // fully paid boss raids today (PATCH 231)
   duelDay?: { d: string; n: number }; // live friend duel rewards claimed today (PATCH 65, max DUEL_DAILY)
   pvpWins?: number;
   pvpLosses?: number;

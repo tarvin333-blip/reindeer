@@ -9,6 +9,7 @@ import { isChibi } from '../graphics/chibiBoss';
 import { bumpQuest } from '../state/questState';
 import { LANTERN_HEAL, cleansable } from './obstacleRules';
 import { runSignatureHazard, tickColumnLocks } from './bossHazards';
+import { raidAtkMult, raidBlocks } from './coopRaid';
 import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
@@ -213,7 +214,7 @@ export async function runPlayerAction(): Promise<void> {
   const mult = getComboMult();
   // PvP ghost skill: remember how well this player combos (slow running average of strike multipliers)
   if (battle.turnDmg > 0 && !battle.pvpOpponent) save.comboPar = Math.round(((save.comboPar ?? 1.6) * 0.92 + Math.min(5, mult) * 0.08) * 1000) / 1000;
-  const baseTotal = Math.round(battle.turnDmg * mult);
+  const baseTotal = Math.round(battle.turnDmg * mult * raidAtkMult());
   const comboSnapshot = battle.turnCombo;
   const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
   const volleyBonus = baseTotal > 0 && Math.random() * 100 < passiveValue('volley');
@@ -331,7 +332,7 @@ export async function runPlayerAction(): Promise<void> {
       nextHp = Math.max(1, enrageFloor);
       battle.bossEnraged = true;
       triggeredEnrageThisTurn = true;
-      const emergencyShield = Math.round(battle.bossMaxHp * (sObj.isBoss ? 0.2 : 0.14));
+      const emergencyShield = Math.round(battle.bossMaxHp * (battle.raid ? 0.1 : sObj.isBoss ? 0.2 : 0.14));
       battle.bossShield += emergencyShield;
       battle.bossSpd = Math.min(32, Math.round(battle.bossSpd * 1.24 * 10) / 10);
       SFX.bossEnrage();
@@ -416,7 +417,7 @@ export async function runPlayerAction(): Promise<void> {
  */
 export async function runBossAction(): Promise<void> {
   if (battle.liveDuel) return; // a real player attacks via receiveDuelHit instead
-  if (!battle.active || battle.bossActing || battle.phase === 'CUTIN') return;
+  if (!battle.active || battle.raidDown || battle.bossActing || battle.phase === 'CUTIN') return;
   battle.bossActing = true;
   battle.bossAtb = 0;
   try {
@@ -617,7 +618,7 @@ async function bossActionBody(): Promise<void> {
   if (lit > 0 && battle.bossHp > 0) {
     // the light never lifts an enraged enemy back over its Last-Stand line
     const cap = battle.bossEnraged ? Math.round(battle.bossMaxHp * 0.3) : battle.bossMaxHp;
-    const heal = Math.max(0, Math.min(Math.round(battle.bossMaxHp * LANTERN_HEAL * lit), cap - battle.bossHp));
+    const heal = Math.max(0, Math.min(Math.round(battle.bossMaxHp * LANTERN_HEAL * lit * (battle.raid ? 0.5 : 1)), cap - battle.bossHp));
     if (heal > 0) {
       battle.bossHp += heal;
       SFX.heal();
@@ -642,7 +643,7 @@ async function bossActionBody(): Promise<void> {
   battle.bossIntentIdx = (battle.bossIntentIdx + 1) % sObj.intents.length;
 
   if (!battle.active) return;
-  if (battle.playerHp <= 0) {
+  if (battle.playerHp <= 0 && !battle.raidDown) {
     callbacks?.onLose('Your HP has run out!');
     return;
   }
@@ -882,7 +883,7 @@ function frozenVuln(): number {
 }
 
 function applyAutoSkillDamage(raw: number): number {
-  raw *= frozenVuln();
+  raw *= frozenVuln() * raidAtkMult();
   const sObj = getActiveStageObj();
   const baseDefPct = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
   let left = Math.max(6, Math.round(raw * (1 - baseDefPct)));
@@ -1333,6 +1334,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
 /** Called by the block-detonation code: advances every unlocked auto skill that listens to this color. */
 export function onBlocksBroken(group: string, count: number): void {
   if (!battle.active || count <= 0) return;
+  raidBlocks(group, count);
   if (group === CLASSES[save.classId].atkColor && hasSpecial(save.towerBest, !!battle.pvpOpponent || battle.liveDuel)) {
     const total = (battle.skillCtr.special || 0) + count;
     battle.skillCtr.special = total % SPECIAL_NEED;

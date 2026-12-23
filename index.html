@@ -308,6 +308,22 @@
       <div id="pvpBody" class="pvp-body"></div>
     </section>
 
+    <!-- Two-player boss raid (PATCH 231) -->
+    <section id="raidScreen" class="screen">
+      <div class="px-panel lobby-top">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="px-btn" style="padding:4px 7px; font-size:13.7px;" onclick="closeRaid()">
+            <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
+            <span>CAMP</span>
+          </button>
+          <span class="px-font pvp-title">BOSS RAID</span>
+        </div>
+        <span class="res-chip">2 HEROES</span>
+      </div>
+      <div class="raid-ring"><canvas id="raidRing" class="px"></canvas></div>
+      <div id="raidBody" class="pvp-body"></div>
+    </section>
+
     <!-- ============================================================
          SCREEN 5: BATTLE SCREEN
          ============================================================ -->
@@ -331,10 +347,13 @@
           <div class="hud-charge"><div id="bBossAtbFill" class="atb-fill-b" style="width:0%;"></div><span id="bBossIntent">⚔️ Strike 14</span></div>
         </div>
       </div>
+      <!-- raid partner: name, HP, and how many blocks wake them -->
+      <div id="raidBar" class="raid-bar"><b id="raidMateName"></b><div class="raid-gauge"><i id="raidMateFill"></i><span id="raidMateTxt"></span></div></div>
       <div id="battleStage" class="battle-stage">
         <canvas id="stageBgCanvas" class="px" width="215" height="110"></canvas>
         <canvas id="stageBackFxCanvas" class="stage-hd-fx back"></canvas>
         <div class="fighters-row">
+          <div class="mate-slot"><canvas id="bMateCanvas" class="px" width="32" height="32"></canvas></div>
           <div id="bPlayerWrap" class="fighter-slot">
             <div id="bPlayerBubble" class="speech-bub"></div>
             <canvas id="bPlayerCanvas" class="px sp-24-4x" width="24" height="24"></canvas>
@@ -369,6 +388,7 @@
         <button id="swapFab" class="swap-fab" aria-label="Swap the pair"><span class="swap-arrows">⇄</span><span class="swap-lbl">SWAP</span></button>
         <div id="sideL" class="side-panel side-l"></div>
         <div id="sideR" class="side-panel side-r"></div>
+        <div id="raidDown" class="raid-down"><div class="pvp-plate"><b class="px-font">YOU ARE DOWN</b><span id="raidDownTxt"></span><div class="raid-gauge"><i id="raidDownFill"></i><span id="raidDownNum"></span></div></div></div>
         <div id="dimVeil" class="dim-veil">
           <div class="px-panel px-font" style="padding:8px 12px; font-size:9px;">COMBAT PHASE</div>
         </div>

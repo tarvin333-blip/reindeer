@@ -25,6 +25,17 @@ let tab: Tab = 'settings';
 
 const MANUAL: { title: string; lines: string[] }[] = [
   {
+    title: '🤝 Boss raid (2 players)',
+    lines: [
+      'World Gate > BOSS RAID. RANDOM PARTNER finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend.',
+      'Each of you plays your own board, but the boss and its HP are shared. It attacks you both, each on its own clock.',
+      'Break 6 or more blocks in one clear to send help. RED: partner hits 30% harder for a while. BLUE: the boss slows for both. GREEN: partner heals. GOLD: partner gets a shield. Bigger clears help more.',
+      'HP 0 or a full board knocks you DOWN. Your partner wakes you by breaking blocks (12, then 18, 24, up to 30). If you are both down, the raid is lost.',
+      'Losing costs no XP, coins or loot, and your village HP stays as it was. The first 3 wins each day pay in full: coins and XP x1.5, elite loot, 3 Enhance Stones, 1 gem and 1 Boss Core.',
+      'You may help a friend with a boss you have not reached. You are then paid for your own furthest zone.'
+    ]
+  },
+  {
     title: '🌟 Class specials',
     lines: [
       'Clear Frost Tower Floor 10 to unlock a free automatic skill. Check Cabin > Skills > Special. Existing clears count.',
@@ -211,7 +222,7 @@ const TOPICS: [string, string][] = [
   ['🧩', 'Board'], ['⚔️', 'Skills'], ['🎴', 'Deck'], ['❤️', 'HP'],
   ['🏡', 'Village'], ['🌲', 'Wilds'], ['📜', 'Quests'], ['😈', 'Zones'],
   ['🔨', 'Gear'], ['🛡', 'Sets'], ['🧠', 'Points'], ['🌟', 'Class'],
-  ['🏰', 'Tower'], ['💀', 'Runes'], ['🏆', 'PvP'], ['☁️', 'Save']
+  ['🤝', 'Raid'], ['🏰', 'Tower'], ['💀', 'Runes'], ['🏆', 'PvP'], ['☁️', 'Save']
 ];
 let topic = 0;
 
