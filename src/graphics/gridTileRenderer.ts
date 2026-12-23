@@ -150,7 +150,11 @@ export function drawGridUnitTile(
   const fw = opts.fusedW || 1;
   const fh = opts.fusedH || 1;
   blit(c, unitBlock(unitId, size, fw, fh, !!opts.overcharged, !!opts.cursed), x, y, size * fw, size * fh);
-  if (fw * fh >= 2) cornerTag(c, Math.round(x + size * fw) - 3, Math.round(y + size * fh) - 4, `x${fw * fh}`, (opts.pulse ?? 0) > 0.5 ? '#fff4c4' : '#ffd35c');
+  if (fw * fh >= 2) fusedTag(c, x, y, size, fw, fh, opts.pulse ?? 0);
+}
+/** "x4" in the corner of a merged block (drawn again on top of a stone or ice shell). */
+export function fusedTag(c: CanvasRenderingContext2D, x: number, y: number, size: number, fw: number, fh: number, pulse: number): void {
+  cornerTag(c, Math.round(x + size * fw) - 3, Math.round(y + size * fh) - 4, `x${fw * fh}`, pulse > 0.5 ? '#fff4c4' : '#ffd35c');
 }
 
 /** Crash Orb: a round bauble whose rim and sparks blink. */

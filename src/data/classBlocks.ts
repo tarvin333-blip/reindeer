@@ -4,6 +4,8 @@
  * matched as before; breaking one does a small version of the ULT, and the ULT itself uses every one still standing.
  *  STONE: breaking it gives shield and its rock falls on the next block below and crushes it. ULT: thrown at the enemy.
  *  ICE:   while it stands, junk touching it is frozen in time. Breaking it throws ice shards. ULT: all shatter, longer freeze.
+ * PATCH 247 (user): when such a block MERGES, one shell closes round the whole merged block, but it is worth only as many
+ * Stone or Ice Blocks as the skills made (one gem on the shell for each): merging never makes more of them for free.
  * PATCH 246 (user): the Striker's Flurry CUTS blocks and the Cleric's Smite LIGHTS them (they take the colour beside them).
  * All four are small versions of the ULT, so a hero's skills touch the board ONCE, and again only after the ULT was used.
  * Which blocks are cut or lit is decided in data/boardPicks.ts.
@@ -53,9 +55,9 @@ export function imbueText(skill: string, lv: number): string {
   return now ? `Once per ULT: ${WHAT[move](now)}.${more > now ? ` Next level: ${more}.` : ''}` : `LV.${first}: once per ULT, ${WHAT[move](n[first - 1])}.`;
 }
 
-/** Junk that stands beside an Ice Block does not age. */
-export function besideIce(grid: readonly (readonly ({ rim?: ClassBlock } | null)[])[], r: number, c: number): boolean {
-  return grid[r - 1]?.[c]?.rim === 'ice' || grid[r + 1]?.[c]?.rim === 'ice' || grid[r]?.[c - 1]?.rim === 'ice' || grid[r]?.[c + 1]?.rim === 'ice';
+/** Junk that stands beside an Ice Block, or beside a merged block with ice round it, does not age. */
+export function besideIce(grid: readonly (readonly ({ rim?: ClassBlock; shell?: ClassBlock } | null)[])[], r: number, c: number): boolean {
+  return [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([a, b]) => { const k = grid[r + a]?.[c + b]; return k?.rim === 'ice' || k?.shell === 'ice'; });
 }
 
 /**

@@ -53,6 +53,7 @@ const LOADING_TIPS: string[] = [
   'Cleric tree: JUDGEMENT turns every heal into damage (Zeal), SANCTUARY ends in Miracle: once per fight a knockout hit leaves you at 1 HP.',
   'Vanguard: Stone Blocks (Shield Slam or Bulwark LV.3) drop their rock on the block below. Break them above junk, or keep them for the ULT.',
   'Ice Mage: Ice Blocks (Ice Lance or Aurora Ward LV.3) freeze the junk beside them. A frozen bomb does not count down.',
+  'Stone or ice round a merged block? The gems on its shell count how many Stone or Ice Blocks are inside.',
   'Striker: from LV.3 Flurry Slash also cuts lone blocks and junk in two. It never touches a group you are building.',
   'Cleric: from LV.3 Smite also gives lone blocks the colour of the group beside them, so your next clear is bigger.',
   'Skills reach your board once, then again after each ULT. A ULT you save too long holds them back.',

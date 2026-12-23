@@ -34,5 +34,6 @@ assert.deepEqual(rockLandings([{ r: 0, c: 5 }], 6, filled), [{ r: 0, c: 5, to: 6
 const g = [[null, { rim: 'ice' as const }, null], [{ rim: 'stone' as const }, {}, null], [null, null, null]];
 assert.ok(besideIce(g, 1, 1));
 assert.ok(!besideIce(g, 2, 0));
+assert.ok(besideIce([[{ shell: 'ice' as const }, null]], 0, 1)); // ice round a merged block counts on every side of it
 assert.ok(!besideIce(g, 1, 2));
 console.log('class blocks ok');

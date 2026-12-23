@@ -204,7 +204,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'SKILLS ON THE BOARD: some skills also do a small version of the ULT to your blocks. It works ONCE, then again after you use your ULT. The skill card beside the board shows it.',
       'CUT (Striker: Flurry Slash LV.3): cuts 2 to 4 lone blocks or junk in two and adds 40% ATK each to your next strike. Never a group you are building. LIGHT (Cleric: Smite LV.3): gives 2 to 4 lone blocks the colour of the group beside them.',
       'STONE BLOCKS (Vanguard: Shield Slam or Bulwark LV.3, Earthsplitter): match them by colour as always. Each gives shield, and its rock falls and crushes the block below. His ULT throws every one at the enemy (+60 damage each).',
-      'ICE BLOCKS (Ice Mage: Ice Lance or Aurora Ward LV.3, Blizzard): junk beside one is frozen and does not count down, grow or heal the enemy. Broken, it hits with shards and chills. Her ULT shatters them all and freezes the enemy 0.4 s longer for each.'
+      'ICE BLOCKS (Ice Mage: Ice Lance or Aurora Ward LV.3, Blizzard): junk beside one is frozen and does not count down, grow or heal the enemy. Broken, it hits with shards and chills. Her ULT shatters them all and freezes the enemy 0.4 s longer for each.',
+      'MERGED: when a Stone or Ice Block merges, one shell closes round the whole block. The gems on the shell count the Stone or Ice Blocks inside: 1 gem pays once, 3 gems pay three times. The ULT takes only the shell, the merged block stays.'
     ]
   },
   {

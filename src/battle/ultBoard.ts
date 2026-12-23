@@ -16,7 +16,7 @@ import { setTileScale } from '../graphics/blockArt';
 import { drawGridUnitTile } from '../graphics/gridTileRenderer';
 import { drawEnemyObstacleTile } from '../graphics/gridTileRenderer';
 import { crumbleSpikes, raiseSpike, resetSpikes } from './rockWave';
-import { paintRim, resetClassBlocks } from './classBlocks';
+import { crackShell, paintRim, paintRock, resetClassBlocks, shatterShells } from './classBlocks';
 import { burstCoat, coat, crackCoat, resetCoats, STONE_MS } from './stoneCoat';
 import { getUnitById, getUnitColorGroup } from '../data/units';
 import {
@@ -198,7 +198,7 @@ registerBoardOverlay(drawOverlay);
 export async function frostSnowfall(perCol: number, perCellDmg: number): Promise<void> {
   const cs = phys.cellSize;
   const u = unit();
-  // Targets: the top `perCol` blocks of every column, and every Ice Block wherever it stands (PATCH 245)
+  // Targets: the top `perCol` blocks of every column, and every Ice Block wherever it stands (PATCH 245; a merged block loses only its ice)
   const targets: { id: number; col: number }[] = [];
   for (let c = 0; c < COLS; c++) {
     let got = 0;
@@ -209,7 +209,7 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
         got++;
       }
     }
-    for (let r = 0; r < ROWS; r++) { const cell = phys.grid[r][c]; if (cell?.rim === 'ice' && !targets.some(t => t.id === cell.id)) targets.push({ id: cell.id, col: c }); }
+    for (let r = 0; r < ROWS; r++) { const cell = phys.grid[r][c]; if (cell?.rim === 'ice' && !cell.shell && !targets.some(t => t.id === cell.id)) targets.push({ id: cell.id, col: c }); }
   }
   if (!targets.length) return;
 
@@ -241,6 +241,7 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
     if (i % 3 === 0) SFX.iceShatter(Math.floor(i / 3));
   });
   for (const t of targets) frozen.delete(t.id);
+  shatterShells('ice');
   applyGravity();
 }
 
@@ -358,6 +359,7 @@ export function splitCells(cells: [number, number][], dir: number, ms: number, w
 export async function vanguardGroundPound(perCellDmg: number, rows: number, fromX: number | undefined, onJunk: (n: number, stones: number) => void, onShield: () => void): Promise<void> {
   const cs = phys.cellSize;
   let junk = 0, stones = 0, thrown = 0, lastHit = 0;
+  const inMerged = new Set(phys.grid.flatMap(row => row.filter(k => k?.rim && k.shell).map(k => k!.id))); // noted before the table hops
   const wave = boardJolt(row => {
     for (let c = 0; c < COLS; c++) {
       const cell = phys.grid[row][c];
@@ -379,13 +381,17 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
         const tile = document.createElement('canvas'), g = tile.getContext('2d')!;
         tile.width = tile.height = Math.round(cs);
         setTileScale(1);
-        drawGridUnitTile(g, 0, 0, Math.round(cs), getDeckUnitId(cell.slotIdx));
-        paintRim(g, 0, 0, Math.round(cs), cell);
-        cell.rim = undefined;
-        shatterBoardCells([[row, c]], '#8a7aa0', perCellDmg, true);
+        const merged = inMerged.has(cell.id); // a merged block stays: only the rock round it is torn off and thrown
+        if (merged) { paintRock(g, Math.round(cs)); crackShell(row, c); }
+        else {
+          drawGridUnitTile(g, 0, 0, Math.round(cs), getDeckUnitId(cell.slotIdx));
+          paintRim(g, 0, 0, Math.round(cs), cell);
+          cell.rim = undefined;
+          shatterBoardCells([[row, c]], '#8a7aa0', perCellDmg, true);
+        }
         stones++;
         lastHit = Math.max(lastHit, performance.now() + flingJunk(tile, row, c, thrown++, () => { SFX.crunch(thrown % 6); triggerAppShake(true); }));
-        continue;
+        if (!merged) continue;
       }
       if (cell.kind === 'unit' && cell.cursed) { cell.cursed = false; cell.overcharged = true; junk++; curseBreak(row, c); }
       if (cell.animY >= 0) { cell.animY = -1; cell.animVy = -235; } // the whole table hops

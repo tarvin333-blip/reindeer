@@ -23,6 +23,7 @@ import {
   drawCrashOrbTile,
   drawEnemyObstacleTile,
   drawGridUnitTile,
+  fusedTag,
   drawStarBombTile,
   type EnemyObstacleType
 } from '../graphics/gridTileRenderer';
@@ -52,6 +53,8 @@ export interface GridCell {
   /** Stone or Ice Block (data/classBlocks.ts); `rimT0` = when its shell starts to grow (performance.now). */
   rim?: ClassBlock;
   rimT0?: number;
+  /** Part of a merged block with a Stone or Ice Block in it: the shell goes round all of it. Set while drawing; only `rim` counts. */
+  shell?: ClassBlock;
 }
 
 export interface QueuePiece {
@@ -231,12 +234,15 @@ export function registerHudUpdater(fn: () => void): void {
   hudUpdater = fn;
 }
 /** Stone and Ice Blocks broken since the last flush; battle/classBlocks.ts pays them out and lets the rocks fall. */
-export interface BrokenRim { r: number; c: number; kind: ClassBlock }
+export interface BrokenRim { r: number; c: number; kind: ClassBlock; /** Only a piece of a merged block's shell: it bursts but is worth nothing. */ plain?: boolean }
 let rimQueue: BrokenRim[] = [];
 let rimHook: ((cells: BrokenRim[]) => Promise<void>) | null = null;
 let rimPainter: ((ctx: CanvasRenderingContext2D, x: number, y: number, cs: number, cell: GridCell) => void) | null = null;
-export function registerClassBlocks(broken: typeof rimHook, paint: typeof rimPainter): void { rimHook = broken; rimPainter = paint; }
-const noteRim = (cell: GridCell | null, r: number, c: number): void => { if (cell?.rim) rimQueue.push({ r, c, kind: cell.rim }); };
+/** The Stone or Ice Blocks inside a merged block: row i, column j. */
+export interface Inlay { k: GridCell; i: number; j: number }
+let shellPainter: ((ctx: CanvasRenderingContext2D, x: number, y: number, cs: number, w: number, h: number, inlays: Inlay[]) => void) | null = null;
+export function registerClassBlocks(broken: typeof rimHook, paint: typeof rimPainter, shell: typeof shellPainter): void { rimHook = broken; rimPainter = paint; shellPainter = shell; }
+const noteRim = (cell: GridCell | null, r: number, c: number): void => { if (cell?.rim) rimQueue.push({ r, c, kind: cell.rim }); else if (cell?.shell) rimQueue.push({ r, c, kind: cell.shell, plain: true }); };
 async function flushRims(): Promise<void> {
   if (!rimQueue.length) return;
   const cells = rimQueue;
@@ -874,7 +880,7 @@ function spawnDissolvePixelStream(
  * Pass 1: 2x2+ Giant Power Blocks (x4, x6, x9...)
  * Pass 2: 1x2+ Vertical Towers & 2x1+ Horizontal Bars (x2, x3, x4...)
  */
-interface PowerBlock {
+export interface PowerBlock {
   r: number;
   c: number;
   w: number;
@@ -883,7 +889,7 @@ interface PowerBlock {
   isPower: boolean; // true for 2x2+, false for 1xN / Nx1 fused bar
 }
 
-function findPowerBlocks(): {
+export function findPowerBlocks(): {
   blocks: PowerBlock[];
   covered: Set<string>;
   powerCells: Set<string>;
@@ -1121,7 +1127,7 @@ export function spreadVines(): void {
   const next: [number, number][] = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const k = phys.grid[r][c];
-    if (k?.kind !== 'unit' || k.rim === 'ice') continue;
+    if (k?.kind !== 'unit' || k.rim === 'ice' || k.shell === 'ice') continue;
     const touches = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dr, dc]) => {
       const nb = phys.grid[r + dr]?.[c + dc];
       return nb?.kind === 'enemy' && (nb.enemyType === 'vine' || nb.enemyType === 'vineroot');
@@ -2119,9 +2125,13 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       pulse
     });
     if (pb.isPower) drawHeartShine(ctx, bx, by, bw, bh, px, beatIdx, beatPh, pb.r * 7 + pb.c * 13 + pb.slotIdx);
-    if (rimPainter) for (let i = 0; i < pb.h; i++) for (let j = 0; j < pb.w; j++) {
-      const k = phys.grid[pb.r + i][pb.c + j];
-      if (k?.rim) rimPainter(ctx, bx + j * cs, by + i * cs, cs, k);
+    // a Stone or Ice Block inside: one shell round the whole merged block
+    let inlays: Inlay[] | null = null;
+    for (let i = 0; i < pb.h; i++) for (let j = 0; j < pb.w; j++) { const k = phys.grid[pb.r + i][pb.c + j]; if (k?.rim) (inlays ??= []).push({ k, i, j }); }
+    for (let i = 0; i < pb.h; i++) for (let j = 0; j < pb.w; j++) { const k = phys.grid[pb.r + i][pb.c + j]; if (k && (inlays || k.shell)) k.shell = inlays?.[0].k.rim; }
+    if (inlays && shellPainter) {
+      shellPainter(ctx, bx, by, cs, pb.w, pb.h, inlays);
+      fusedTag(ctx, bx, by, cs, pb.w, pb.h, pulse);
     }
     ctx.restore();
   }
@@ -2151,6 +2161,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
         });
         // wet jelly: single blocks catch the light too, only rarer than Power Blocks
         if (!cell.animY && !cell.cursed) drawHeartShine(ctx, x, y, cs, cs, px, beatIdx, beatPh, r * 5 + c * 7, 11);
+        if (cell.shell) cell.shell = undefined;
         if (cell.rim) rimPainter?.(ctx, x, y, cs, cell);
       } else if (cell.kind === 'crash' && cell.slotIdx !== undefined) {
         drawCrashOrbTile(ctx, x, y, cs, getDeckUnitId(cell.slotIdx), tSec);

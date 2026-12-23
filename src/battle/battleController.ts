@@ -139,7 +139,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   class_stone: {
     pointer: 'Your own rock!',
     title: 'Stone Block',
-    body: 'Your skill turned blocks to <b>stone</b>. Match its colour as always: each one gives <b>shield</b>, and its rock <b>falls and crushes the block below</b>. Your ULT throws every Stone Block at the enemy, twice as hard as junk. Skills make new ones <b>after each ULT</b>.'
+    body: 'Your skill turned blocks to <b>stone</b>. Match its colour as always: each one gives <b>shield</b>, and its rock <b>falls and crushes the block below</b>. When it <b>merges</b>, the rock closes round the whole block; the <b>gems</b> on it count your Stone Blocks. Your ULT throws every one at the enemy. Skills make new ones <b>after each ULT</b>.'
   },
   class_cut: {
     pointer: 'A clean cut!',
@@ -154,7 +154,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   class_ice: {
     pointer: 'Your own ice!',
     title: 'Ice Block',
-    body: 'Your skill turned blocks to <b>ice</b>. Junk <b>beside</b> an Ice Block is frozen: bombs stop counting, snowballs stop growing. Break it and <b>shards</b> hit and chill the enemy. Your ULT shatters them all and freezes the enemy longer. Skills make new ones <b>after each ULT</b>.'
+    body: 'Your skill turned blocks to <b>ice</b>. Junk <b>beside</b> an Ice Block is frozen: bombs stop counting, snowballs stop growing. When it <b>merges</b>, ice closes round the whole block; the <b>gems</b> on it count your Ice Blocks. Break it: <b>shards</b> hit and chill the enemy. Your ULT shatters them all and freezes the enemy longer. Skills make new ones <b>after each ULT</b>.'
   },
   obstacle_mould: {
     pointer: 'Match its colour!',
@@ -445,7 +445,7 @@ function updateSkillChips(): void {
 }
 
 let sideSig = '';
-let sideW = -1;
+let sideW = 99; // unknown yet: do not open the chip row for a moment, the board would jump
 /** Info cards in the margins beside the grid: buffs / combo (left), auto-skills + next enemy move (right). */
 function updateSidePanels(): void {
   const L = document.getElementById('sideL');
@@ -1921,7 +1921,7 @@ export function initBattleInputs(): void {
   });
 
   const board = document.getElementById('gameCanvas')?.parentElement;
-  const resizeBoard = () => { if (battle.active) resizeBattleCanvas(); };
+  const resizeBoard = () => { if (battle.active) { resizeBattleCanvas(); renderBattleCanvas(); } }; // drawn at once: a resized canvas is blank until the next frame
   if (board && typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeBoard).observe(board);
   else window.addEventListener('resize', resizeBoard);
 }
