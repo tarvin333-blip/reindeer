@@ -1,7 +1,8 @@
 /**
  * DEV MODE (PATCH 213, user request): only the owner's verified Google account sees it (Settings > DEV MODE, and the
  * DEV button in the Wilds). INVINCIBLE, UNLOCK EVERYTHING in a sandbox that is never saved, and a MOVE VIEWER:
- * a training fight where every strike, skill, special and ULT of any class plays at the press of a button.
+ * a training fight where every strike, skill, special and ULT of any class, and every move, armour break and cut-in of
+ * the zone bosses 1-10 (PATCH 225), plays at the press of a button.
  */
 import { SFX } from '../audio/sfx';
 import { fireAutoSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
@@ -15,13 +16,16 @@ import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { SKILLS } from '../data/skills';
 import { MAX_UNIT_LV, UNITS } from '../data/units';
 import { boards } from '../graphics/boardSkins';
+import { drawChibi } from '../graphics/chibiBoss';
 import { drawMenuHero } from '../graphics/heroSprites';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { verifyWildsTester } from '../online/account';
-import { dev, save } from '../state/saveStore';
+import { dev, isAdultMode, save } from '../state/saveStore';
 import { showScreen, showToast } from './screenManager';
 
 const IDS: ClassId[] = ['frost', 'striker', 'vanguard', 'cleric', 'archer', 'scythe'];
+/** the bosses of zones 1-10 */
+const BOSSES = Array.from({ length: ZONE_COUNT }, (_, i) => STAGES.find(s => s.isBoss && s.artId === i + 1)!);
 let owner = false, lv = 3, snap = '', wasSandbox = false, wasGod = false, keep = 0;
 /** Settings shows its DEV tile only when this is true. */
 export const isOwner = (): boolean => owner;
@@ -59,11 +63,18 @@ function draw(): void {
         <button class="set-sw ${dev.sandbox ? 'on' : ''}" data-a="all" aria-pressed="${dev.sandbox}"><i></i><span>${dev.sandbox ? 'ON' : 'OFF'}</span></button></div>
       <div class="set-group">MOVE VIEWER</div>
       <div class="dev-classes">${IDS.map(id => `<button class="set-tile" data-c="${id}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${CLASSES[id].en}</b></button>`).join('')}</div>
-      <p class="dev-note">${inBattle ? 'Finish this fight first.' : 'Pick a class: a practice fight opens with a button for every move.'}</p>
+      <div class="set-group">BOSS VIEWER</div>
+      <div class="dev-classes">${BOSSES.map((b, i) => `<button class="set-tile" data-b="${i}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${b.boss}</b></button>`).join('')}</div>
+      <p class="dev-note">${inBattle ? 'Finish this fight first.' : 'Pick a hero or a boss: a practice fight opens with a button for every move and cut-in.'}</p>
     </div></div>`;
   m.querySelectorAll<HTMLButtonElement>('[data-c]').forEach(b => {
     drawMenuHero(b.querySelector('canvas'), { ...save, classId: b.dataset.c as ClassId, abStage: 0 });
     b.onclick = () => { SFX.click(); close(); train(b.dataset.c as ClassId); };
+  });
+  m.querySelectorAll<HTMLButtonElement>('[data-b]').forEach(b => {
+    const i = Number(b.dataset.b);
+    drawChibi(b.querySelector('canvas')!, BOSSES[i].type as Parameters<typeof drawChibi>[1], 0, false);
+    b.onclick = () => { SFX.click(); close(); train(save.classId, i); };
   });
   m.querySelector<HTMLElement>('[data-a="x"]')!.onclick = () => { SFX.click(); close(); };
   m.querySelector<HTMLElement>('[data-a="god"]')!.onclick = () => { SFX.click(); dev.god = !dev.god; draw(); badge(); };
@@ -110,8 +121,8 @@ export function badge(): void {
 }
 
 // ───────── move viewer ─────────
-export function trainForTest(id: ClassId): void { if (import.meta.env.DEV) train(id); }
-function train(id: ClassId): void {
+export function trainForTest(id: ClassId, boss = -1): void { if (import.meta.env.DEV) train(id, boss); }
+function train(id: ClassId, boss = -1): void {
   if (!dev.training) { snap = JSON.stringify(save); wasSandbox = dev.sandbox; wasGod = dev.god; }
   dev.sandbox = dev.god = dev.training = true;
   badge();
@@ -120,15 +131,15 @@ function train(id: ClassId): void {
   save.activeBuffs = [];
   save.seenTutorial = true;
   setLevel();
-  const s = makeEncounterStage(1, false);
-  startEncounterBattle({ ...s, boss: 'Training Dummy', hp: 9_999_999 }, false, () => leave());
+  const s = boss < 0 ? { ...makeEncounterStage(1, false), boss: 'Training Dummy' } : BOSSES[boss];
+  startEncounterBattle({ ...s, hp: 9_999_999 }, false, () => leave());
   window.clearInterval(keep);
   keep = window.setInterval(() => {
     const on = document.getElementById('battleScreen')?.classList.contains('active');
     document.getElementById('devMoves')?.classList.toggle('show', !!on);
     if (on && battle.active) battle.bossHp = battle.bossMaxHp;
   }, 300);
-  bar(id);
+  bar(id, boss);
 }
 function setLevel(): void {
   save.skills = Object.fromEntries((SKILLS[save.classId] || []).map(k => [k.id, lv]));
@@ -162,7 +173,7 @@ function fillBoard(): void {
   let id = 900_000 + Math.floor(Math.random() * 90_000);
   for (let r = 0; r < phys.grid.length; r++) for (let c = 0; c < 6; c++) phys.grid[r][c] = r >= top[c] ? { ...src!, id: id++, slotIdx: Math.floor(Math.random() * 4) } as typeof src : null;
 }
-function bar(id: ClassId): void {
+function bar(id: ClassId, boss: number): void {
   document.getElementById('devMoves')?.remove();
   const el = document.createElement('div');
   el.id = 'devMoves';
@@ -175,15 +186,34 @@ function bar(id: ClassId): void {
     return b;
   };
   const top = document.createElement('div'), moves = document.createElement('div');
-  const step = (d: number) => { if (battle.phase === 'PUZZLE') train(IDS[(IDS.indexOf(id) + d + IDS.length) % IDS.length]); };
+  const step = (d: number) => { if (battle.phase !== 'PUZZLE' || battle.bossActing) return; if (boss >= 0) train(id, (boss + d + BOSSES.length) % BOSSES.length); else train(IDS[(IDS.indexOf(id) + d + IDS.length) % IDS.length]); };
   add(top, '<', () => step(-1));
   const name = document.createElement('b');
-  name.textContent = CLASSES[id].en;
+  name.textContent = boss >= 0 ? BOSSES[boss].boss : CLASSES[id].en;
   top.append(name);
   add(top, '>', () => step(1));
-  const l = add(top, 'SKILL LV.' + lv, () => { lv = lv % 5 + 1; setLevel(); l.textContent = 'SKILL LV.' + lv; });
+  const l = boss >= 0 ? null : add(top, 'SKILL LV.' + lv, () => { lv = lv % 5 + 1; setLevel(); l!.textContent = 'SKILL LV.' + lv; });
   add(top, 'HIDE', () => { const off = moves.style.display !== 'none'; moves.style.display = off ? 'none' : ''; });
   add(top, 'EXIT', leave, 'btn-berry');
+  if (boss >= 0) {
+    // every move of the boss; HEAVY plays the cut-in of the armour it wears right now
+    BOSSES[boss].intents.forEach((m, i) => add(moves, m.label, () => {
+      if (!ready() || battle.bossActing) return;
+      battle.bossIntentIdx = i;
+      void runBossAction();
+    }, m.type === 'heavy' ? 'btn-berry' : 'btn-gold'));
+    for (const n of [1, 2, 3]) add(moves, 'ARMOR BREAK ' + n, () => {
+      if (!ready() || battle.bossActing) return;
+      if (!isAdultMode()) showToast('Armor break cut-ins only play with 18+ mode ON.');
+      battle.bossStage = n;
+      notifyHudUpdate();
+      void showArmorBreak('boss', n, getActiveStageObj());
+    }, 'btn-sage');
+    add(moves, 'FULL ARMOR', () => { battle.bossStage = 0; notifyHudUpdate(); });
+    el.append(top, moves);
+    document.getElementById('app')!.append(el);
+    return;
+  }
   add(moves, 'STRIKE', () => strike(false, 1), 'btn-sage');
   add(moves, 'COMBO x3', () => strike(false, 3), 'btn-sage');
   add(moves, 'CRITICAL', () => strike(true, 1), 'btn-sage');

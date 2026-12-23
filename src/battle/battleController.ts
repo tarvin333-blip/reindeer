@@ -767,7 +767,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   imgs.push(UNIT_SHEET, OBSTACLE_SHEET, arenaPath(sObj, !!battle.pvpOpponent));
   const skinArt = boardArtPath();
   if (skinArt) imgs.push(skinArt);
-  const story = sObj.towerFloor || battle.pvpOpponent ? null : getPreBattleStory(sObj.id, save.name, save.classId);
+  const story = sObj.towerFloor || battle.pvpOpponent || dev.training ? null : getPreBattleStory(sObj.id, save.name, save.classId);
   for (const step of story?.steps ?? []) for (const art of [step.leftArt, step.rightArt]) if (art) imgs.push(art);
   const aud = ['audio/battle_normal.mp3'];
   if (story) aud.push('audio/bgm_story.mp3');
@@ -1204,7 +1204,7 @@ function launchBattleInternal(sObj: StageDef): void {
         }
       );
     } else {
-      const story = sObj.towerFloor ? null : getPreBattleStory(sObj.id, save.name, save.classId);
+      const story = sObj.towerFloor || dev.training ? null : getPreBattleStory(sObj.id, save.name, save.classId);
       if (story) {
         playBgm('story', { crossfade: true });
         playStorySequence(story.replayable ? null : story.id, story.steps, () => {
