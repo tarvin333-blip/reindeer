@@ -148,6 +148,8 @@ export interface LoadingOptions {
   sfxPack?: boolean;
   minMs?: number;
   forceShow?: boolean;
+  /** set-up work that needs the loaded files (GPU uploads, shaders): the screen stays up until it is done */
+  warm?: () => void | Promise<void>;
 }
 
 /** Fetch music that is only needed later in a scene, one file at a time, without holding the player. */
@@ -235,7 +237,12 @@ export function runLoading(opts: LoadingOptions, onDone: () => void): void {
     );
   }
 
-  void Promise.all(promises).then(() => {
+  void Promise.all(promises).then(async () => {
+    if (opts.warm) {
+      // two frames first, so the bar is painted before the heavy work starts
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      try { await Promise.race([opts.warm(), new Promise<void>(r => window.setTimeout(r, 6000))]); } catch (e) { console.warn(e); }
+    }
     const elapsed = performance.now() - startedAt;
     const wait = Math.max(0, minMs - elapsed);
     window.setTimeout(() => {

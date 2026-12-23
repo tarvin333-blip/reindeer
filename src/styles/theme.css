@@ -41,6 +41,15 @@
   user-select: none;
 }
 
+/* PATCH 230: Jersey 15 has ONE weight. Browsers fake a bold by smearing every letter sideways, which closed the holes
+   in 6, 8 and 3 (player feedback). No fake bold anywhere; instead every Jersey text is drawn 8% larger. */
+@font-face {
+  font-family: 'Jersey 15';
+  src: url('@fontsource/jersey-15/files/jersey-15-latin-400-normal.woff2') format('woff2');
+  font-weight: 100 900; font-display: block; size-adjust: 108%;
+}
+*, *::before, *::after { font-synthesis: none; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -3559,7 +3568,7 @@ body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
 .lobby-top > div:first-child { flex: 1; min-width: 0; }
 .lb-namecol { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .lb-res-row { display: flex; gap: 3px; margin-top: 2px; }
-.lb-res-row .res-chip { font-size: 12.5px; padding: 0 4px; gap: 3px; }
+.lb-res-row .res-chip { font-size: 16px; line-height: 17px; padding: 0 5px; gap: 4px; }
 .lb-btn-row { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: 4px; }
 /* Village letterbox: continue the map's own edge colours instead of a dark slate band */
 #campViewport.camp-viewport {
@@ -4614,3 +4623,17 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 
 /* the Gate has no shopkeeper: its money sits on its own strip above the upgrade (PATCH 229) */
 #campDrawerUpgradeBar > .shop-currency-row { display: block; width: fit-content; margin: 0 0 4px auto; }
+
+/* PATCH 230: numbers in the fight use the clear font too, bigger than before */
+#bPlayerHpTxt, #bBossHpTxt { font-family: 'Jersey 15', monospace; font-size: 16px; line-height: 12px; letter-spacing: 0.5px; }
+.hud-charge > span { font-size: 12px; }
+#battleScreen :is(#bTurnDmg, #bTurnHeal, #bTurnShield, #bTurnCombo) { font-family: 'Jersey 15', monospace; font-size: 14px !important; line-height: 10px; text-shadow: 1px 1px 0 #14102a; }
+#bSkillPct { font-family: 'Jersey 15', monospace; font-size: 15px !important; line-height: 1; }
+/* room for the larger letters */
+#campDrawer .camp-drawer-head > * { white-space: nowrap; }
+#campDrawer .fit-tabs button, #campDrawer .eq-sets { letter-spacing: 0; }
+#campDrawer .eq-sets, #campDrawer .eq-sets .px-inset { font-size: 11px !important; line-height: 1.2; }
+@media (max-width: 380px) {
+  #campDrawer #campDrawerTitle { font-size: 14.5px !important; padding-inline: 5px; }
+  #campDrawer .gift-row .px-btn { font-size: 9.8px; padding-inline: 0; }
+}

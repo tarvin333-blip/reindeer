@@ -7,7 +7,6 @@ import { AUTOPLAY_KEY } from './state/roster';
 import { accountAct, closeAccount, initAccountUi, openAccount } from './ui/accountUi';
 import { showPatchLabel } from './version';
 import { startUpdateCheck } from './updateCheck';
-import '@fontsource/jersey-15/latin-400.css';
 import '@fontsource/press-start-2p/latin-400.css';
 import './styles/theme.css';
 
@@ -323,7 +322,7 @@ function loop(ts: number): void {
     tickAndRenderWorldMap(dt, tSec);
   }
 
-  if (document.getElementById('battleScreen')?.classList.contains('active')) drawArena(tSec);
+  if (battle.phase !== 'CUTIN' && document.getElementById('battleScreen')?.classList.contains('active')) drawArena(tSec);
   tickBattle(dt);
   updateAndDrawSplatter(dt);
   requestAnimationFrame(loop);

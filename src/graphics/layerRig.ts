@@ -982,7 +982,8 @@ const POSES = ['atk_a', 'atk_b', 'atk_c', 'hurt_a', 'hurt_b'];
 export const cutInRigKeys = (heroes: string[]) => heroes.flatMap(h => POSES.map(p => `${h}_${p}`)).filter(k => k in LAYER_RIGS);
 let ready: LayerRigView | null = null;
 // one art pixel is about one CSS px in the band: 2x is already sharp, 3x only costs frames
-const cutInDpr = () => Math.min(2, window.devicePixelRatio || 1);
+let bandDpr = 2; // drops by itself when a phone cannot keep up, and stays there
+const cutInDpr = () => Math.min(bandDpr, window.devicePixelRatio || 1);
 export async function warmCutInRig(heroes: string[]): Promise<void> {
   const keys = cutInRigKeys(heroes);
   if (ready && !ready.lost && keys.every(k => ready!.keys().includes(k))) return;
@@ -1012,9 +1013,14 @@ export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: n
   const want = hurt ? (stage >= 2 ? ['hurt_b', 'hurt_a'] : ['hurt_a']) : ['atk_c', 'atk_b', 'atk_a'].slice(2 - Math.min(2, stage));
   const key = want.map(p => `${hero}_${p}`).find(k => k in LAYER_RIGS);
   if (!key || !ready || ready.lost || !ready.pick(key)) return null;
-  const v = ready, dpr = cutInDpr(), c = v.canvas, { focus, at, tall } = v.rig.frame!;
-  [c.width, c.height] = [Math.round(cssW * dpr), Math.round(cssH * dpr)];
-  const T0 = 0.95, art = (cssH / tall) * dpr;
+  const v = ready, c = v.canvas, { focus, at, tall } = v.rig.frame!;
+  const T0 = 0.95;
+  let dpr = 1, art = 1, last = 0, slow = 0;
+  const fit = () => {
+    dpr = cutInDpr(); art = (cssH / tall) * dpr;
+    [c.width, c.height] = [Math.round(cssW * dpr), Math.round(cssH * dpr)];
+  };
+  fit();
   const from = hurt ? 0.02 : 0.3; // when the body meets the stop
   v.jolt = t => {
     const s = t - T0 - from;
@@ -1027,6 +1033,10 @@ export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: n
   return {
     canvas: c,
     draw(k, sec) {
+      const ms = (sec - last) * 1000;
+      last = sec;
+      slow = ms > 24 && ms < 200 ? slow + 1 : Math.max(0, slow - 0.5);
+      if (slow >= 6 && dpr > 1) { bandDpr = Math.max(1, dpr - 0.5); slow = 0; fit(); }
       const e = 1 - (1 - Math.min(1, sec / (hurt ? 0.7 : 0.5))) ** 3;
       const open = 1 - (1 - Math.max(0, Math.min(1, (sec - (hurt ? 0 : 0.14)) / (hurt ? 0.55 : 0.5)))) ** 3;
       const z = art * (hurt ? 1.1 - 0.08 * ease(0, 1, k) + 0.1 * (1 - e) : 1 + 0.05 * ease(0, 1, k) + 0.12 * (1 - e));

@@ -781,11 +781,10 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       audio: aud,
       sfxPack: true,
       minMs: 700,
-      forceShow: true
+      forceShow: true,
+      warm: async () => { warmUpStageVfx(); await warmCutInRig(rigged); }
     },
     () => {
-      warmUpStageVfx();
-      void warmCutInRig(rigged);
       launchBattleInternal(sObj);
       warmAudio(later);
     }
@@ -1795,6 +1794,7 @@ export function initBattleInputs(): void {
   else window.addEventListener('resize', resizeBoard);
 }
 
+let cutInFrame = 0;
 export function tickBattle(dt: number): void {
   if (!battle.active) return;
   if (tickFreezeFx(freezeShown(battle.bossFreezeTimer))) updateBattleHUD();
@@ -1897,5 +1897,7 @@ export function tickBattle(dt: number): void {
       }
     }
   }
+  // the board stands still behind a cut-in: every 4th frame is enough, the rest belongs to the hero
+  if (battle.phase === 'CUTIN' && ++cutInFrame % 4) return;
   renderBattleCanvas(performance.now() / 1000);
 }

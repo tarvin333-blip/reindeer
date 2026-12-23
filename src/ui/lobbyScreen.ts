@@ -711,7 +711,7 @@ export function renderCampPrompt(nearId: FacilityId | null = campState.nearFacil
   const bar = document.getElementById('campPromptBar');
   if (!bar) return;
   if (!nearId) {
-    bar.innerHTML = `<span style="font-size:13.5px; color:var(--ink-muted); font-weight:700;">Tap the snow to walk • Tap a building or the bar below to enter</span>`;
+    bar.innerHTML = `<span style="font-size:13.5px; color:var(--ink-muted); font-weight:700;">Tap the snow to walk • Tap a building to enter</span>`;
     return;
   }
   const f = FACILITIES[nearId];
@@ -1184,7 +1184,7 @@ function renderCabinContent(container: HTMLElement): void {
     <div class="inv-filter-row fit-tabs" style="margin-bottom:0;">
       <button class="inv-filter-btn ${isHero ? 'active' : ''}" onclick="setCabinSubTab('hero')">HERO<span class="cabin-extra"> & GEAR</span></button>
       <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'deck' ? 'active' : ''}" onclick="setCabinSubTab('deck')">DECK</button>
-      <button class="inv-filter-btn ${isSkills ? 'active' : ''}" onclick="setCabinSubTab('skills')">SKILLS${availableSkillPoints() > 0 ? ` <span class="cabin-extra">(${availableSkillPoints()} SP</span>!<span class="cabin-extra">)</span>` : ''}</button>
+      <button class="inv-filter-btn ${isSkills ? 'active' : ''}" onclick="setCabinSubTab('skills')">SKILLS${availableSkillPoints() > 0 ? ` <span class="cabin-extra">(${availableSkillPoints()}</span>!<span class="cabin-extra">)</span>` : ''}</button>
       <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'runes' ? 'active' : ''}" onclick="setCabinSubTab('runes')">RUNES</button>
     </div>
   `;

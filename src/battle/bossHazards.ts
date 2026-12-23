@@ -260,7 +260,7 @@ function drawSealed(ctx: CanvasRenderingContext2D, c: number, alpha: number, tur
   for (let i = 1; i <= 3; i++) px(ctx, x + (cs * i) / 4 - bw / 2, y, bw, h, '#6b5488');
   for (let r = 0; r < ROWS; r += 3) px(ctx, x + 2, y + r * cs + cs / 2, cs - 4, bw, '#8a72a8');
   if (turns > 0) {
-    ctx.font = `bold ${Math.round(cs * 0.36)}px "Press Start 2P", monospace`;
+    ctx.font = `${Math.round(cs * 0.36)}px "Press Start 2P", monospace`;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f4ead6';
     ctx.fillText(String(turns), x + cs / 2, y + cs * 0.7);
