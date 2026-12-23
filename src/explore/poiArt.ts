@@ -23,8 +23,10 @@ const EVENTS: Record<string, number> = {
 };
 const rows = Object.keys(EVENTS);
 const eventSheet = (zone: number): string => `${dir()}events${zone === 6 ? '-ash' : ''}.webp`;
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-const step = (t: number): number => still.matches ? 0 : Math.floor(t * 6) % 8;
+// read when drawing, so tests can import this file outside a browser
+let calm: MediaQueryList | undefined;
+const still = (): boolean => (calm ??= matchMedia('(prefers-reduced-motion: reduce)')).matches;
+const step = (t: number): number => still() ? 0 : Math.floor(t * 6) % 8;
 
 /** Everything a trip into this zone draws from here (goes into the Wilds loading list). */
 export const poiPaths = (zone: number): string[] => [...(SITES[zone] ? [`${dir()}poi-${zone}.webp`] : []), eventSheet(zone), `${dir()}chests.webp`, `${dir()}fox.webp`];
