@@ -1903,12 +1903,6 @@ let cutInFrame = 0;
 export function tickBattle(dt: number): void {
   if (!battle.active) return;
   if (tickFreezeFx(freezeShown(battle.bossFreezeTimer))) updateBattleHUD();
-  // shield aura: blue pixel rim (no motes: they said nothing, PATCH 215) while any shield points remain
-  {
-    const pw = document.getElementById('bPlayerWrap');
-    const on = battle.playerShield > 0;
-    if (pw && pw.classList.contains('shielded') !== on) pw.classList.toggle('shielded', on);
-  }
   // animated hero sprite (idle loop / attack / hurt frames)
   if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing, frozen: battle.duelFrozenT > 0 });
   if (dev.god && !battle.pvpOpponent && battle.active) battle.playerHp = battle.playerMaxHp;
@@ -1959,7 +1953,7 @@ export function tickBattle(dt: number): void {
 
     // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
     // Blocks piled above the dashed line = instant defeat.
-    if (battle.phase === 'PUZZLE' && !battle.raidDown && !battle.bossActing && !battle.tutorialPaused && phys.grid[0].some(cell => cell && cell.animY >= 0)) {
+    if (battle.phase === 'PUZZLE' && !battle.raidDown && !battle.bossActing && !battle.tutorialPaused && phys.grid[0].some(cell => cell && cell.animY >= 0 && !cell.thrownT)) {
       battle.playerHp = 0;
       updateBattleHUD();
       handleLose('The blocks piled over the line!');

@@ -186,7 +186,6 @@ function brace(): void {
   battle.bossShield += Math.round(battle.bossMaxHp * 0.1);
   battle.bossSpd = Math.min(32, Math.round(battle.bossSpd * 12.4) / 10);
   SFX.bossEnrage();
-  spawnCombatVfx('boss', 'shield', 800);
 }
 
 /** Called for every clear on my board. */
@@ -243,7 +242,6 @@ function receiveHelp(g: unknown, n: number): void {
     const sh = Math.round(battle.playerMaxHp * v);
     battle.playerShield += sh;
     spawnFloat(`🛡 +${sh}`, false, 'dmg-shield');
-    spawnCombatVfx('hero', 'shield', 800);
     SFX.shield();
     showToast(`🛡️ ${who} shields you!`);
   }

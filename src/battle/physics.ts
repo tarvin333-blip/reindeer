@@ -46,6 +46,8 @@ export interface GridCell {
   animVy: number;   // Gravity velocity (slow start -> fast end)
   impactT: number;  // 1..0 elastic squash, bounce, and tilt timer after landing
   tiltDir: number;  // -1 or 1 tilt lean direction on impact
+  /** Seconds until the thing the enemy threw (bossFx.ts) lands here and becomes this block; only a ghost until then. */
+  thrownT?: number;
 }
 
 export interface QueuePiece {
@@ -1001,7 +1003,7 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
       }
       if (candidates.length > 0) {
         const pick = candidates[Math.floor(Math.random() * candidates.length)];
-        if (sObj.isBoss && !battle.pvpOpponent) {
+        if (!battle.pvpOpponent) {
           const r = phys.grid.findIndex(row => row.includes(pick));
           impacts.push({...cellCenter(r,phys.grid[r].indexOf(pick)),kind:'curse'});
         }
@@ -1047,7 +1049,7 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
       tiltDir: Math.random() < 0.5 ? -1 : 1
     };
     if (!isOpening) {
-      if (sObj.isBoss && !battle.pvpOpponent) impacts.push({...cellCenter(0,col),kind:enemyType});
+      if (!battle.pvpOpponent) impacts.push({...cellCenter(row,col),kind:enemyType,cell:phys.grid[row][col]!});
       if (enemyType === 'bomb') emitTutorialEvent('obstacle_bomb');
       else if (enemyType === 'armor') emitTutorialEvent('obstacle_armor');
     }
@@ -1695,7 +1697,7 @@ function hasFallingCells(): boolean {
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const cell = phys.grid[r][c];
-      if (cell && cell.animY < -0.5) return true;
+      if (cell && (cell.animY < -0.5 || cell.thrownT)) return true;
     }
   }
   return false;
@@ -1844,7 +1846,10 @@ export function stepGridAnimations(dt: number): void {
       const cell = phys.grid[r][c];
       if (!cell) continue;
 
-      if (cell.animY < 0) {
+      if (cell.thrownT) {
+        cell.thrownT = Math.max(0, cell.thrownT - dt);
+        if (!cell.thrownT) { cell.impactT = 1; SFX.land(LAND_SOUND[cell.enemyType || 'ice'] ?? (cell.enemyType as 'ice') ?? 'ice', 0.8); }
+      } else if (cell.animY < 0) {
         cell.animVy = Math.min(1350, cell.animVy + gravity * dt);
         cell.animY += cell.animVy * dt;
         if (cell.animY >= 0) {
@@ -2086,6 +2091,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       const tf = getCellVisualTransform(cell, tSec);
 
       ctx.save();
+      if (cell.thrownT) ctx.globalAlpha = 0.2;
       // Anchor squash/tilt near bottom-center of tile so it bounces naturally off the surface below!
       ctx.translate(x + cs / 2, y + cs * 0.82 + tf.hopY);
       ctx.rotate(tf.rot);

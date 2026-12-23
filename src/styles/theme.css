@@ -3519,14 +3519,6 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 #bPlayerWrap:has(.hero-sprite) .speech-bub { bottom: 92px; }
 .stage-freeze-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; image-rendering: pixelated; }
 .stage-particle-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; image-rendering: pixelated; }
-/* Shield aura (any shield points left): crisp light-blue pixel rim hugging the hero, pulsing */
-/* sprite heroes draw their shield rim in the canvas (heroSprites.ts); old 24px heroes keep a STATIC rim */
-#bPlayerWrap.shielded canvas#bPlayerCanvas:not(.hero-sprite) { filter: drop-shadow(3px 0 0 rgba(150,220,255,0.8)) drop-shadow(-3px 0 0 rgba(150,220,255,0.8)) drop-shadow(0 3px 0 rgba(150,220,255,0.8)) drop-shadow(0 -3px 0 rgba(150,220,255,0.8)); }
-@keyframes shieldAura {
-  0%, 100% { filter: drop-shadow(3px 0 0 rgba(111, 208, 255, 0.55)) drop-shadow(-3px 0 0 rgba(111, 208, 255, 0.55)) drop-shadow(0 3px 0 rgba(111, 208, 255, 0.55)) drop-shadow(0 -3px 0 rgba(111, 208, 255, 0.55)); }
-  50% { filter: drop-shadow(3px 0 0 rgba(200, 240, 255, 0.95)) drop-shadow(-3px 0 0 rgba(200, 240, 255, 0.95)) drop-shadow(0 3px 0 rgba(200, 240, 255, 0.95)) drop-shadow(0 -3px 0 rgba(200, 240, 255, 0.95)); }
-}
-
 /* ===== Skill tree (PATCH 42) ===== */
 .skill-tree { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0; }
 .st-col { display:flex; flex-direction:column; align-items:stretch; }

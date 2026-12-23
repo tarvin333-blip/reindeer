@@ -148,7 +148,6 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   const c = canvasEl.getContext('2d', { willReadFrequently: true });
   if (!c) return;
   const now = performance.now();
-  const shielded = !!canvasEl.closest('.shielded');
   const hurt = !!canvasEl.closest(isMain ? '.recoil-p' : '.recoil-light, .recoil-heavy');
   const windup = !!canvasEl.closest(isMain ? '.windup-p, .windup-p-heavy' : '.windup-b');
   if (opts.swing) { if (!pt.swing) pt.swing = now; } else pt.swing = 0;
@@ -180,37 +179,26 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
     pt.holdF = -1;
     frame = set.idle[Math.floor(now / set.idleMs) % set.idle.length];
   }
-  // Shield aura drawn IN the canvas (a CSS filter re-rendered every frame lagged phones):
-  // a 1px light-blue rim around the silhouette that pulses in 4 steps.
-  const pulse = shielded ? Math.floor(((Math.sin(now / 220) + 1) / 2) * 3.99) : -1;
-  // Only repaint when something visible changed (frame / flip / rim step), not every frame.
+  // Only repaint when something visible changed (frame / flip), not every frame.
   if (frame >= ACT && !act) frame = set.atk[0];
-  const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${pulse}|${opts.frozen ? 1 : 0}`;
+  const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${opts.frozen ? 1 : 0}`;
   if (canvasEl.dataset.heroKey === key) return;
   canvasEl.dataset.heroKey = key;
   const big = frame >= ACT;
   const src = big ? act! : img, n = big ? frame - ACT : frame, B = big ? 64 : F;
-  const buf = compose(src, n, B, !!opts.flipX, pulse, !!opts.frozen);
+  const buf = compose(src, n, B, !!opts.flipX, !!opts.frozen);
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, F, F);
   c.drawImage(buf, big ? -16 : 0, big ? -28 : 0);
   drawReach(canvasEl, big ? buf : null);
 }
 
-/** One finished frame (flip, shield rim, ice silhouette) on a scratch canvas. */
-function compose(src: HTMLImageElement, n: number, B: number, flip: boolean, pulse: number, frozen: boolean): HTMLCanvasElement {
-  const [out, tint] = [scratch(0, B), scratch(1, B)];
+/** One finished frame (flip, ice silhouette) on a scratch canvas. */
+function compose(src: HTMLImageElement, n: number, B: number, flip: boolean, frozen: boolean): HTMLCanvasElement {
+  const out = scratch(B);
   const c = out.getContext('2d')!;
   c.save();
   if (flip) { c.translate(B, 0); c.scale(-1, 1); }
-  if (pulse >= 0) {
-    const tc = tint.getContext('2d')!;
-    tc.drawImage(src, n * B, 0, B, B, 0, 0, B, B);
-    tc.globalCompositeOperation = 'source-in';
-    tc.fillStyle = ['rgba(111,208,255,0.55)', 'rgba(140,220,255,0.7)', 'rgba(170,230,255,0.85)', 'rgba(205,242,255,1)'][pulse];
-    tc.fillRect(0, 0, B, B);
-    c.drawImage(tint, 1, 0); c.drawImage(tint, -1, 0); c.drawImage(tint, 0, 1); c.drawImage(tint, 0, -1);
-  }
   c.drawImage(src, n * B, 0, B, B, 0, 0, B, B);
   c.restore();
   if (frozen) { // trapped in ice: flat dark-ice silhouette behind the crystal (freezeFx.ts)
@@ -223,9 +211,9 @@ function compose(src: HTMLImageElement, n: number, B: number, flip: boolean, pul
   return out;
 }
 
-const scratchCv: HTMLCanvasElement[] = [];
-function scratch(i: number, B: number): HTMLCanvasElement {
-  const cv = scratchCv[i] ||= document.createElement('canvas');
+let scratchCv: HTMLCanvasElement | undefined;
+function scratch(B: number): HTMLCanvasElement {
+  const cv = scratchCv ||= document.createElement('canvas');
   cv.width = cv.height = B; // also clears it and resets the context
   return cv;
 }

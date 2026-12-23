@@ -172,7 +172,7 @@ export function runSignatureHazard(): boolean {
   if (m.op === 'drop') {
     for (const c of dropTargets(p)) {
       const row = getDropRow(c);
-      if (dropInto(c, m.kind)) impacts.push({...cellCenter(row,c),kind:m.kind});
+      if (dropInto(c, m.kind)) impacts.push({...cellCenter(row,c),kind:m.kind,cell:phys.grid[row][c]!});
     }
     if (impacts.length) teach(m.kind);
   } else if (m.op === 'curse') {
@@ -186,7 +186,10 @@ export function runSignatureHazard(): boolean {
     }
     emitTutorialEvent('obstacle_curse');
   } else if (m.op === 'rowTop') {
-    for (let c = 0; c < COLS; c++) if (!p.gaps.includes(c) && dropInto(c, m.kind)) impacts.push({...cellCenter(0,c),kind:m.kind});
+    for (let c = 0; c < COLS; c++) {
+      const row = getDropRow(c);
+      if (!p.gaps.includes(c) && dropInto(c, m.kind)) impacts.push({...cellCenter(row,c),kind:m.kind,cell:phys.grid[row][c]!});
+    }
     spawnCanvasText(mid.x, phys.gridY + phys.cellSize * 1.4, `${m.kind.toUpperCase()} ROW!`, '#b53a46', 16, 1.4);
     if (m.kind === 'mould') teach('mould'); else emitTutorialEvent('hazard_row');
   } else if (m.op === 'rowBottom') {

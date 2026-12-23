@@ -14,7 +14,7 @@ interface Special {
 
 export const SPECIALS: Record<ClassId, Special> = {
   striker: { name: 'Solar Edge', effect: 'Slash for 180% ATK and gain 12% ULT.', target: 'boss', fx: 'slash', palette: 'fire' },
-  vanguard: { name: 'Iron Rampart', effect: 'Gain a shield worth 12% max HP. Bash for 200% DEF.', target: 'hero', fx: 'shield', palette: 'steel' },
+  vanguard: { name: 'Iron Rampart', effect: 'Gain a shield worth 12% max HP. Bash for 200% DEF.', target: 'hero', fx: 'skill_bulwark', palette: 'steel' },
   frost: { name: 'Polar Night', effect: 'Hit for 150% MAG and freeze for 1.5s. Hit for 225% MAG instead if already frozen.', target: 'boss', fx: 'skill_polar', palette: 'ice' },
   cleric: { name: 'Dawn Halo', effect: 'Restore 12% max HP. Excess healing becomes a shield. Remove Slow.', target: 'hero', fx: 'skill_holy', palette: 'holy' },
   archer: { name: 'Pinning Shot', effect: 'Pierce for 160% ATK and push enemy ATB back 20 points.', target: 'boss', fx: 'skill_pierce', palette: 'green' },

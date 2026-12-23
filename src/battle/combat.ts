@@ -4,7 +4,8 @@ import { setBurst } from '../graphics/setBurst';
 import { anchorOf, burst, gather } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
 import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
-import { bossCast } from '../graphics/bossFx';
+import { classImpact, enemyCast } from '../graphics/bossFx';
+import { CUT_GAP, PEAK, arrowShot, cuts, cutsHit } from '../graphics/hitFx';
 import { isChibi } from '../graphics/chibiBoss';
 import { bumpQuest } from '../state/questState';
 import { LANTERN_HEAL, cleansable } from './obstacleRules';
@@ -14,7 +15,7 @@ import { SFX } from '../audio/sfx';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, WARM_MS, WARM_HIT, warmMilkSplash, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, WARM_MS, WARM_HIT, warmMilkSplash, playStage, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
@@ -205,7 +206,6 @@ export async function runPlayerAction(): Promise<void> {
     if (battle.turnShield > 0) {
       battle.playerShield += battle.turnShield;
       spawnFloat(`🛡 +${battle.turnShield}`, false, 'dmg-shield');
-      spawnCombatVfx('hero', 'shield', 800);
       SFX.shield();
     }
     notifyHudUpdate();
@@ -228,6 +228,9 @@ export async function runPlayerAction(): Promise<void> {
   const bWrap = document.getElementById('bBossWrap');
   const liveCritChance = Math.min(92, battle.playerCrit + (save.classId === 'scythe' && (battle.bossChillTimer > 0 || battle.bossFrozen) ? 15 : 0) + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
 
+  /** One swing of the hero. `cuts` = crescents that flash out of it before the damage lands. */
+  interface Beat { dmg: number; crit: boolean; heavy: boolean; last: boolean; cuts: number }
+  const beats: Beat[] = [];
   let anyCrit = false;
   const sureCrit = baseTotal > 0 && takeSureCrit();
   let triggeredEnrageThisTurn = false;
@@ -242,7 +245,13 @@ export async function runPlayerAction(): Promise<void> {
     const isHeavy = isCrit || (isFinisher && hits >= 2);
     const critApplied = isCrit ? Math.round(rawHit * battle.playerCritMult) : rawHit;
     // Apply Enemy Defense (strong zone/boss armor + 28% extra toughness during Final 30% Enrage!)
-    const finalDmg = Math.max(8, Math.round(critApplied * strikeMult()));
+    beats.push({ dmg: Math.max(8, Math.round(critApplied * strikeMult())), crit: isCrit, heavy: isHeavy, last: isFinisher, cuts: 1 });
+  }
+  // PATCH 239 (user): blades swing ONCE; the combo is a row of crescents ("ching ching ching"), then one wound and one number
+  const blade = save.classId === 'striker' || save.classId === 'scythe';
+  if (blade && beats.length > 1) beats.splice(0, beats.length, { dmg: beats.reduce((t, b) => t + b.dmg, 0), crit: anyCrit, heavy: true, last: true, cuts: beats.length });
+  for (const [i, beat] of beats.entries()) {
+    const h = i + 1, finalDmg = beat.dmg, isCrit = beat.crit, isHeavy = beat.heavy, isFinisher = beat.last;
 
     // PATCH 115 (user: slower beats that hold): slow anticipation, fast strike, the impact is HELD,
     // then a slow eased return. Inner hits of a combo stay snappier; the finisher / heavy hits linger.
@@ -265,27 +274,26 @@ export async function runPlayerAction(): Promise<void> {
     }
     // the attack sample builds up (whoosh) and peaks ~0.25-0.4s in: start it with the wind-up so the peak lands on the hit
     SFX.classAttack(save.classId, h);
+    for (let k = 1; k < beat.cuts; k++) window.setTimeout(() => { if (battle.active) SFX.classAttack(save.classId, k + 1); }, k * CUT_GAP + 60);
     await sleep(windMs);
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'strike-p-heavy' : 'strike-p');
     spawnAfterimages('bPlayerCanvas', isHeavy ? 3 : 2, isHeavy ? 45 : 40);
     battle.swing = true;
+    if (save.classId === 'archer') { const a = arrowShot(strikeMs, isCrit); playStage(a.ms, a.draw); }
     drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: true });
     await sleep(strikeMs);
 
-    // Distinct Pixel-Art Combat VFX per class & hit type (Slash / Pierce / Smash / Magic!)
-    const hitVfx: CombatVfxType =
-      save.classId === 'vanguard'
-        ? 'smash'
-        : save.classId === 'frost'
-          ? 'ice_bolt'
-          : save.classId === 'cleric'
-            ? 'star_bolt'
-            : isCrit || h % 2 === 0 ? 'pierce' : 'slash';
-    if (hitVfx !== 'ice_bolt' && hitVfx !== 'star_bolt') spawnCombatVfx('boss', hitVfx, isHeavy ? 480 : 380);
-    if (isCrit && save.classId === 'striker') {
-      spawnCombatVfx('boss', 'slash', 460);
+    // The blow itself: drawn impacts (hitFx.ts). Bolts and arrows already burst on this very frame.
+    if (blade) {
+      const c = cuts(beat.cuts, save.classId === 'scythe', isCrit);
+      playStage(c.ms, c.draw);
+      await sleep(cutsHit(beat.cuts) + PEAK);
+    } else if (save.classId === 'vanguard') {
+      spawnCombatVfx('boss', 'smash', isHeavy ? 620 : 520);
+      await sleep(PEAK);
     }
+    if (!battle.active) { battle.swing = false; return; }
 
     // Apply against Boss Shield first, then Boss HP
     let leftDmg = finalDmg;
@@ -338,7 +346,6 @@ export async function runPlayerAction(): Promise<void> {
       battle.bossShield += emergencyShield;
       battle.bossSpd = Math.min(32, Math.round(battle.bossSpd * 1.24 * 10) / 10);
       SFX.bossEnrage();
-      spawnCombatVfx('boss', 'shield', 800);
       spawnFloat(`🛡 +${emergencyShield}`, true, 'dmg-shield');
     }
 
@@ -487,7 +494,6 @@ async function bossActionBody(): Promise<void> {
   const chibi = !battle.pvpOpponent && isChibi(sObj);
   if (chibi && intent.type !== 'attack' && intent.type !== 'heavy') {
     bWrap?.classList.replace('windup-b', 'cast-b');
-    if (intent.type !== 'hazard') bossCast(sObj, intent.type);
   }
   if (intent.type === 'attack' || intent.type === 'heavy') {
     if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
@@ -520,18 +526,19 @@ async function bossActionBody(): Promise<void> {
     const snare = battle.bossChillTimer > 0 || battle.bossFrozen ? 1 - passiveValue('snare') / 100 : 1;
     const bdmg = Math.max(5, Math.round(rawDmg * snare * (1 - CLASSES[save.classId].dmgReduce)) - Math.floor(battle.playerDef * 0.5));
     if (snare < 1) window.setTimeout(() => spawnFloat('SNARED', false, 'dmg-shield'), 150);
+    // the move is drawn first, its blow lands `cast.hit` ms later: lunge, sound, recoil and damage all wait for that frame
+    const cast = enemyCast(sObj, intent.type, intent.label, { chibi, cls: battle.pvpOpponent?.classId });
+    window.setTimeout(() => { if (!battle.active) return; if (intent.type === 'heavy') SFX.hurtHeavy(); else SFX.bossHit(); }, Math.max(0, cast.hit - 130));
+    await sleep(cast.strike);
     if (bWrap) {
       bWrap.className = 'fighter-slot strike-b';
       if (chibi && intent.type === 'heavy') bWrap.classList.add('finisher-' + sObj.type);
     }
-    if (chibi) bossCast(sObj, intent.type);
     spawnAfterimages('bBossCanvas', 2, 45);
-    if (intent.type === 'heavy') SFX.hurtHeavy();
-    else SFX.bossHit();
-    await sleep(130);
+    await sleep(cast.hit - cast.strike);
+    if (!battle.active || battle.bossHp <= 0) { if (bWrap) bWrap.className = 'fighter-slot'; return; } // beaten in the middle of its own move
 
     if (pWrap) pWrap.className = 'fighter-slot recoil-p';
-    if (!chibi) spawnCombatVfx('hero', intent.type === 'heavy' ? 'smash' : 'boss_hit', intent.type === 'heavy' ? 480 : 400);
     triggerAppShake(true);
     let left = bdmg;
     // Glacier Armor (Ice Mage capstone): with a shield up, take less damage and chill the attacker
@@ -546,7 +553,7 @@ async function bossActionBody(): Promise<void> {
       const abs = Math.min(battle.playerShield, left);
       battle.playerShield -= abs;
       left -= abs;
-      if (abs > 0) { spawnCombatVfx('hero', 'shield', 600); ironCounter(); }
+      if (abs > 0) ironCounter();
     }
     left = miracleGuard(left);
     battle.playerHp = Math.max(0, battle.playerHp - left);
@@ -592,7 +599,6 @@ async function bossActionBody(): Promise<void> {
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'shield') {
     SFX.bossShield();
-    spawnCombatVfx('boss', 'shield', 800);
     battle.bossShield += intent.value;
     spawnFloat(`🛡 +${intent.value}`, true, 'dmg-shield');
     notifyHudUpdate();
@@ -600,7 +606,6 @@ async function bossActionBody(): Promise<void> {
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'hazard') {
     SFX.bossHazard();
-    if (!chibi) spawnCombatVfx('hero', 'magic', 520);
     // PATCH 121: the enemy's own signature board move (falls back to the generic drop)
     if (!runSignatureHazard()) spawnTurnEnemyObstacles(battle.stageId, false);
     if (sObj.zone >= 2) {
@@ -1291,20 +1296,28 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 * lng);
       break;
     }
-    case 'cuts': { // Thousand Cuts: 5 fast slashes, each its own hit; the last one hits double
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1300);
-      for (let k = 0; k < 5; k++) {
-        window.setTimeout(() => {
-          if (!battle.active) return;
-          const last = k === 4;
-          const dmg = applyAutoSkillDamage((battle.playerAtk * (val / 100) + 2 * lv) * (last ? 2 : 1));
-          spawnCombatVfx('boss', 'slash', last ? 420 : 300);
-          SFX.classAttack('striker', (k % 3) + 1);
-          triggerAppShake(last);
-          hitFloat(dmg, last ? 'dmg-crit' : 'dmg-heavy');
-          notifyHudUpdate();
-        }, 160 + k * (k === 4 ? 210 : 150));
-      }
+    case 'cuts': { // Thousand Cuts: five crescents, then every wound opens at once (the last one counts double)
+      const hit = cutsHit(5) + PEAK, c = cuts(5, false, true);
+      playStage(c.ms, c.draw);
+      window.setTimeout(() => { if (battle.active && d.vfx) spawnCombatVfx('boss', d.vfx, 1300); }, hit - 286); // its X peaks on the hit
+      for (let k = 0; k < 5; k++) window.setTimeout(() => { if (battle.active) SFX.classAttack('striker', (k % 3) + 1); }, k * CUT_GAP);
+      window.setTimeout(() => {
+        if (!battle.active) return;
+        const sum: Dealt = { hp: 0, sh: 0 };
+        for (let k = 0; k < 5; k++) {
+          const dmg = applyAutoSkillDamage((battle.playerAtk * (val / 100) + 2 * lv) * (k === 4 ? 2 : 1));
+          sum.hp += dmg.hp;
+          sum.sh += dmg.sh;
+        }
+        SFX.boom();
+        triggerAppShake(true);
+        if (bWrap) {
+          bWrap.className = 'fighter-slot recoil-heavy';
+          window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420);
+        }
+        hitFloat(sum, 'dmg-crit');
+        notifyHudUpdate();
+      }, hit);
       break;
     }
     case 'heal': {
@@ -1543,7 +1556,6 @@ function fireSetSkill(set: GearSetDef): void {
     case 'cookieWall': {
       const sh = Math.round(max * 0.2);
       battle.playerShield += sh;
-      spawnCombatVfx('hero', 'shield', 800);
       SFX.shield();
       window.setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 200);
       break;
@@ -1632,7 +1644,7 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
   if (heavy) SFX.hurtHeavy();
   else SFX.bossHit();
   if (pWrap) pWrap.className = 'fighter-slot recoil-p';
-  spawnCombatVfx('hero', heavy ? 'smash' : 'boss_hit', heavy ? 480 : 400);
+  classImpact(battle.pvpOpponent?.classId ?? '', heavy);
   triggerAppShake(heavy);
   let left = Math.max(1, Math.round(raw * mult));
   const gArmor = passiveValue('glacierarmor');
@@ -1645,7 +1657,7 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
     const abs = Math.min(battle.playerShield, left);
     battle.playerShield -= abs;
     left -= abs;
-    if (abs > 0) { spawnCombatVfx('hero', 'shield', 600); ironCounter(); }
+    if (abs > 0) ironCounter();
   }
   left = miracleGuard(left);
   battle.playerHp = Math.max(0, battle.playerHp - left);

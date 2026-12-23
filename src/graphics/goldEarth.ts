@@ -106,7 +106,6 @@ export function drawBash(p: number, s: FxStage | null): boolean {
   const { front: F, back: B, half: u, bb, ground } = s, floor = ground + u, d = clamp((p - 0.5) / 0.42);
   if (d < 1) put(B, u, fallen(d), bb.cx + 4 * u, floor, { up: punch(p / 0.2) * sink(d), glow: 1 - p * 3 });
   dust(F, u, bb.cx, ground, 40 * u, p / 0.75, 3);
-  if (p < 0.62) put(F, u, at('bash', p / 0.62), bb.cx - bb.w * 0.2, bb.cy, { air: true });
   rubble(F, u, bb.cx, ground - 4 * u, floor, 8, 11, p * 0.8, { life: 0.8, speed: 100, big: 0 });
   return true;
 }

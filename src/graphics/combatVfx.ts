@@ -20,7 +20,6 @@ export type CombatVfxType =
   | 'bash_hit'
   | 'magic'
   | 'heal'
-  | 'shield'
   | 'boss_hit'
   | 'frost_skill'
   | 'cleric_skill'
@@ -56,6 +55,8 @@ interface ActiveVfx {
   type: CombatVfxType;
   t0: number;
   dur: number;
+  /** An effect that brings its own picture (hitFx.ts, bossFx.ts). */
+  draw?: Draw;
 }
 
 const W = 320;
@@ -68,6 +69,7 @@ let GROUND_Y = 146;
 
 import { drawBlizzard, drawPolarNight, warmStorm } from './iceStorms';
 import { drawIceLance } from './iceLance';
+import { kit, type Draw } from './hitFx';
 import { drawClassFx, type ClassFx, type FxStage } from './classFx';
 import { heroCastState } from './heroSprites';
 import { drawStrikerUlt } from './strikerUlt';
@@ -557,6 +559,12 @@ export function clearStageVfx(): void {
   clearHdLayers();
 }
 
+/** Runs a drawn effect on the screen-resolution layers for `ms` milliseconds. */
+export function playStage(ms: number, draw: Draw): void {
+  activeEffects.push({ skillLevel: 1, target: 'boss', type: 'slash', t0: performance.now(), dur: Math.max(60, ms), draw });
+  if (!rafId) rafId = requestAnimationFrame(tickVfx);
+}
+
 export function spawnCombatVfx(
   target: 'hero' | 'boss',
   type: CombatVfxType,
@@ -568,6 +576,9 @@ export function spawnCombatVfx(
     if (type === 'pierce' && save.classId === 'archer') type = 'arrow_hit';
     if (type === 'smash' && save.classId === 'vanguard') type = 'bash_hit';
   }
+  const art = kit(target, type); // plain hits are illustrated flipbooks at their own pace
+  if (art) playStage(art.ms, art.draw);
+  if (art && type !== 'bash_hit') return; // the shield also throws up its ore spikes (goldEarth.ts)
   particlesFor(target, type, Math.max(240, durationMs));
   if (spawnSpriteFx(target, type)) return;
   activeEffects.push({
@@ -605,6 +616,7 @@ function tickVfx(now: number): void {
     const p = (now - fx.t0) / fx.dur;
     if (p >= 1) continue;
     next.push(fx);
+    if (fx.draw) { const s = fxStage(); if (s) fx.draw(s, now - fx.t0); continue; }
     const clampedP = Math.max(0, Math.min(1, p));
     // anchor on the fighter's BODY (its opaque pixels), not the middle of its image frame
     const body = bodyBox(fx.target === 'hero' ? 'bPlayerCanvas' : 'bBossCanvas', cx.canvas);
@@ -649,45 +661,15 @@ function tickVfx(now: number): void {
         drawIceLance(clampedP, fxStage(), fx.skillLevel || 1);
         break;
       case 'skill_reap': case 'skill_execute': case 'skill_chain': case 'skill_snare': case 'skill_pierce':
-      case 'skill_volley': case 'skill_barrage': case 'reap_hit': case 'arrow_hit':
+      case 'skill_volley': case 'skill_barrage':
         if (!drawClassFx(fx.type, clampedP, fxStage())) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 183 }, clampedP);
-        break;
-      case 'slash': // one clean crescent cut down-right across the target
-        crescent(cx, { x: tx - 2, y: ty + 8, r: 30, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.gold, sparks: 7, seed: 2 }, clampedP);
-        rayBurst(cx, { x: tx + 2, y: ty, rays: 6, len: 16, width: 3, pal: PAL.gold, delay: 0.28, seed: 4 }, clampedP);
-        break;
-      case 'boss_hit': // three claw rakes, staggered
-        if (fx.target === 'hero' && drawClassFx('boss_hit', clampedP, fxStage())) break;
-        for (let k = 0; k < 3; k++) {
-          crescent(cx, { x: tx + 10 + k * 7, y: ty - 6 + k * 3, r: 22, a0: -2.5, a1: 0.2, tilt: 0.95, squash: 0.42, width: 8, pal: PAL.blood, sparks: 3, seed: 7 + k }, (clampedP - k * 0.07) / 0.86);
-        }
-        break;
-      case 'pierce': // spear of light thrusts in, star bursts at the tip
-        streak(cx, { x0: tx - 58, y0: ty + 2, x1: tx + 4, y1: ty - 1, width: 7, pal: PAL.gold }, clampedP);
-        rayBurst(cx, { x: tx + 2, y: ty - 1, rays: 8, len: 18, width: 3, pal: PAL.gold, delay: 0.22, seed: 5 }, clampedP);
         break;
       case 'bash_hit': // the Vanguard's shield (goldEarth.ts)
         drawBash(clampedP, fxStage());
         break;
-      case 'smash': // heavy hit: tapered impact star + dust on the floor
-        rayBurst(cx, { x: tx, y: ty, rays: 10, len: 26, width: 5, pal: PAL.fire, seed: 3 }, clampedP);
-        groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 36);
-        break;
-      case 'magic':
-        rayImplode(cx, { x: tx, y: ty, rays: 6, len: 22, width: 3, pal: PAL.violet, seed: 71 }, clampedP / 0.45);
-        rayBurst(cx, { x: tx, y: ty, rays: 8, len: 18, width: 4, pal: PAL.violet, delay: 0.4, seed: 72 }, clampedP);
-        break;
       case 'heal':
         healCrosses(cx, tx, ty, clampedP);
         motes(cx, tx, GROUND_Y - 4, clampedP, PAL.green, 10, 14, 81);
-        break;
-      case 'shield':
-        if (!wardRing(cx, body, clampedP)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 22, 6);
-        break;
-      case 'skill_slash': // fiery X: two crescents crossing, then a burst
-        crescent(cx, { x: tx - 2, y: ty + 8, r: 32, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.fire, sparks: 8, seed: 11 }, clampedP / 0.8);
-        crescent(cx, { x: tx + 2, y: ty + 8, r: 32, a0: -0.64, a1: -2.94, tilt: 0.6, squash: 0.5, width: 16, pal: PAL.fire, sparks: 8, seed: 12 }, (clampedP - 0.16) / 0.8);
-        rayBurst(cx, { x: tx, y: ty - 2, rays: 10, len: 24, width: 4, pal: PAL.fire, delay: 0.32, seed: 13 }, clampedP);
         break;
       case 'skill_ice': // user-drawn ice spikes burst out under the target
         iceSpike(cx, tx - 20, GROUND_Y + 2, (clampedP - 0.1) / 0.85, 1);
@@ -766,9 +748,6 @@ function tickVfx(now: number): void {
       case 'skill_arrow':
         streak(cx, { x0: HERO_X + 10, y0: CENTER_Y - 4, x1: tx, y1: ty - 2, width: 5, pal: PAL.steel }, clampedP / 0.7);
         rayBurst(cx, { x: tx, y: ty - 2, rays: 8, len: 18, width: 3, pal: PAL.gold, delay: 0.3, seed: 131 }, clampedP);
-        break;
-      case 'skill_scythe':
-        crescent(cx, { x: tx + 4, y: ty + 10, r: 34, a0: -0.3, a1: -2.9, tilt: 0.2, squash: 0.55, width: 15, pal: PAL.reaper, sparks: 8, seed: 141 }, clampedP / 0.8);
         break;
       case 'scythe_skill':
         drawReaperUlt(clampedP, fxStage());

@@ -19,6 +19,7 @@ export const CLASS_HIT: Record<string, number> = {
   skill_icelance: 0.44, skill_reap: 0.3, skill_execute: 0.44, skill_chain: 0.36, skill_snare: 0.24, skill_pierce: 0.34, skill_volley: 0.36
 };
 export const classFxImage = img;
+/** What a stage effect draws on: both layers, the two bodies, half a hero pixel, the floor. */
 export interface FxStage { front: C; back: C; half: number; hb: BodyBox; bb: BodyBox; ground: number }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -38,6 +39,8 @@ function cel(c: C, s: FxStage, row: number, f: number, x: number, y: number, o: 
   c.drawImage(img, Math.min(8, Math.max(0, f)) * 64, row * 64, 64, show, -S / 2, o.foot ? S - show * u : 0, S, show * u);
   c.restore();
 }
+/** The Archer's arrow (points right; `flip` for an enemy archer). */
+export function arrowSprite(s: FxStage, x: number, y: number, flip = false, a = 1): void { cel(s.front, s, ROW.arrow, 0, x, y, { flip, a, k: 1.25 }); }
 /** Frames `from`..8 spread over q = 0..1, easing out so the bright frames hold longest. */
 const play = (q: number, from = 0) => from + Math.floor(clamp(q) ** 1.25 * (8.99 - from));
 

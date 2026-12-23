@@ -105,8 +105,8 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       gather(T().x, T().y, { count: 30, radius: 40, ms: dur * 0.55, pal: PAL.ice });
       break;
     // ---- buffs on our own body
-    case 'shield': case 'skill_ward': {
-      const pal = type === 'skill_ward' ? PAL.ice : PAL.ice;
+    case 'skill_ward': {
+      const pal = PAL.ice;
       gather(T().x, T().y, { count: 24, radius: 36, ms: dur * 0.3, pal });
       break;
     }
