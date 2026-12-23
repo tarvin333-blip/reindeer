@@ -303,35 +303,16 @@ export function hasteLines(ms = 700): void {
 // enemy, the bottom rows crack and are crushed, and the plates of gold they leave fly home and build his shield.
 const STONE = ['#fff0c0', '#d8a24a', '#8a5a34', '#4a2f2a'];
 /**
- * Vanguard ULT, first beat: the ground under the board is struck in the same moment as the shield lands (PATCH 236, user:
- * stage and board need no link, one theme is enough). A golden shock front runs up the table and knocks everything loose.
- * `rowHit(r)` = the front passes row r. Returns ms until it is through.
+ * Vanguard ULT, first beat: the table is struck from below in the same moment as the shield lands. Everything on it jumps,
+ * bottom row first, and dust is pressed out along the floor: no wave, no light (PATCH 244, the golden crescent is gone, user).
+ * `rowHit(r)` = row r is thrown up. Returns ms until the top row has jumped.
  */
-export function hammerWave(rowHit: (r: number) => void, slam: () => void): number {
-  if (!open()) return 0;
-  const UP = 520, yb = Y(ROWS), mid = X(COLS / 2);
-  let row = ROWS, hit = false;
-  run(UP + 260, (c, t) => {
-    if (!hit) {
-      hit = true; slam();
-      for (let i = 0; i < 9; i++) spray(X(0) + (i + 0.5) / 9 * COLS * G.cs, yb - 1, 4, STONE, { vx: 40, vy: 150, big: 0.6, land: false, g: 420, life: 0.7 });
-    }
-    const u = clamp(t / UP), e = 1 - (1 - u) ** 1.7, H = (ROWS + 1.6) * G.cs, y = yb - H * e, half = COLS * G.cs / 2;
-    while (row > 0 && Y(row - 1) + G.cs / 2 > y) rowHit(--row);
-    if (u >= 1) return;
-    // the front: a burning crest as wide as the board, dust and stones dragged up behind it
-    if (!colossus.ready()) return;
-    const fw = colossus.spr('front')[2] * 1.5, fh = colossus.spr('front')[3] * 1.5, off = Math.max(0, half - fw / 2), fade = 1 - u ** 3;
-    if (earthReady()) for (let i = 0; i < 7; i++) {
-      const lag = 14 + hash(i + 3) * 26, b = (i - 3) / 3.4, yy = y + b * b * 12 + lag;
-      if (yy > yb) continue;
-      if (i % 2) art(c, earth, earth.at('cloud', clamp(u * 0.8 + hash(i) * 0.2), 3), mid + b * half, yy, { a: 0.8 * fade, flip: i > 3 });
-      else art(c, earth, earth.spr('pebble', i), mid + b * half, yy - 6, { a: fade });
-    }
-    for (const [d, n] of [[-off, 3], [off, 5], [0, 0]]) art(c, colossus, colossus.spr('front', Math.floor(t / 50) + n), mid + d, y + fh / 2, { air: true, a: fade });
-    c.globalAlpha = 1;
-  });
-  return UP;
+export function boardJolt(rowHit: (r: number) => void, slam: () => void): number {
+  slam();
+  const STEP = 26;
+  for (let k = 0; k < ROWS; k++) window.setTimeout(() => { if (battle.active) rowHit(ROWS - 1 - k); }, k * STEP);
+  thudDust();
+  return ROWS * STEP;
 }
 /** A piece of junk is knocked off the board and thrown into the enemy: a hitch, a high arc, quarter turns, crash. */
 export function flingJunk(tile: HTMLCanvasElement, r: number, col: number, i: number, crash: () => void): number {

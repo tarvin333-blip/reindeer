@@ -20,6 +20,8 @@ export const VANGUARD_ULT_MS = 2700;
 export const COLOSSUS = { raise: 0.05, leap: 0.14, gone: 0.23, drop: 0.34, impact: 0.42, melt: 0.62, bare: 0.8, home: 0.95 };
 /** How deep the point sits in the floor (art px). */
 const EMBED = 5;
+/** Seal: frames 0-11 it draws itself, 12-23 it turns (a loop). Its circle lies SEAL_UP art px below the middle of the frame. */
+const SEAL_FORM = 12, SEAL_UP = 7;
 
 /** The whole shield with one slanted band of light on it (g 0..1), painted on its own pixels. */
 let lit: HTMLCanvasElement | null = null;
@@ -43,20 +45,6 @@ const smooth = (v: number): number => v * v * (3 - 2 * v);
 const easeOut = (v: number): number => 1 - (1 - v) ** 3;
 type C = CanvasRenderingContext2D;
 
-/** Flat pixel ellipse ring on the floor, broken into dashes so it reads as engraved light. */
-function seal(c: C, x: number, y: number, rx: number, ry: number, u: number, turn: number, col: string, dash: number): void {
-  c.fillStyle = col;
-  const n = Math.ceil(rx / u * 5), seen = new Set<string>();
-  for (let i = 0; i < n; i++) {
-    const a = i / n * Math.PI * 2;
-    if (dash && Math.floor((i / n + turn) * dash * 2) % 2) continue;
-    const X = Math.round(Math.cos(a) * rx / u), Y = Math.round(Math.sin(a) * ry / u), k = `${X},${Y}`;
-    if (seen.has(k)) continue;
-    seen.add(k);
-    c.fillRect(Math.round(x) + X * u, Math.round(y) + Y * u, u, u);
-  }
-}
-
 export function drawVanguardUlt(p: number, s: FxStage | null): boolean {
   if (!s || !colossus.ready()) return false;
   if (p >= 1) return true;
@@ -73,18 +61,23 @@ export function drawVanguardUlt(p: number, s: FxStage | null): boolean {
   B.save(); B.globalAlpha = dusk * 0.58; B.fillStyle = '#2a1330'; B.fillRect(0, 0, B.canvas.width, B.canvas.height); B.restore();
   if (p >= K.leap) dust(F, u, hb.cx, ground, 76 * u, (p - K.leap) / 0.16, 2); // take-off dust
 
-  // sparks draw together into the seal while a shaft of light narrows onto it
+  // a circle of light draws itself on the floor, back to front, its cross opens and turns; then a shaft of light narrows onto it
   const q = clamp((p - K.leap - 0.02) / (K.impact - K.leap - 0.02));
   if (q > 0 && p < K.impact) {
-    const e = easeOut(clamp(q / 0.7)), whole = q > 0.5;
-    B.save();
-    for (const [w, a, col] of [[1, 0.2, '#ffb52e'], [0.62, 0.26, '#ffd45e'], [0.26, 0.4, '#fff6c8']] as [number, number, string][]) {
-      const w2 = Math.max(U, Math.round((w * (12 + 34 * (1 - e) + 20)) / 2) * U);
-      B.globalAlpha = a * smooth(clamp(q * 1.6)); B.fillStyle = col;
-      B.fillRect(Math.round(cx - w2 / 2), 0, w2, foot);
+    const sx = Math.max(28 * U, Math.min(cv.width - 28 * U, cx)), mid = ground - 5 * U; // always whole on the stage
+    put(B, u, q < 0.5 ? at('seal', q / 0.5, 0, SEAL_FORM - 1) : spr('seal', SEAL_FORM + Math.floor((q - 0.5) / 0.5 * SEAL_FORM * 1.5) % SEAL_FORM), sx, mid - SEAL_UP * U, { air: true });
+    const n = smooth(clamp((q - 0.45) / 0.4));
+    if (n > 0) {
+      // fine rays, bright in the middle; each one ends on the curve of the circle, so the shaft stands on the floor
+      const w = Math.round(17 * (1.5 - 0.5 * n));
+      B.save();
+      for (let X = -w; X <= w; X++) {
+        const e = 1 - (X / (w + 1)) ** 2, ray = Math.abs(Math.sin(X * 2.4 + Math.sin(X * 1.3 + p * 40)));
+        B.globalAlpha = n * e * (0.12 + 0.4 * ray * ray); B.fillStyle = e > 0.88 ? '#fff3b8' : e > 0.5 ? '#ffd23e' : '#ff9e1f';
+        B.fillRect(Math.round(sx) + X * U - u, 0, U, mid + Math.round(4 * Math.sqrt(e)) * U);
+      }
+      B.restore();
     }
-    B.restore();
-    put(B, u, whole ? spr('seal', Math.floor(p * 60) % 4 ? 6 : 5) : at('seal', q / 0.5), cx, foot - 4 * U, { air: true });
   }
 
   // it falls: ease-in, with tall streaks of gold torn off its edges

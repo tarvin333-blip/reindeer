@@ -1,6 +1,21 @@
 {
   "banners": [
     {
+      "id": "xmas-2026",
+      "tag": "EVENT",
+      "title": "MERRY CHRISTMAS!",
+      "art": "xmas",
+      "text": "The whole village has packed a present for every hero.",
+      "lines": [
+        "Open your MAIL and take the gift",
+        "500 G, 10 gems and 10 Enhance Stones",
+        "Until 31 December, once for each hero"
+      ],
+      "from": "2026-12-24",
+      "to": "2026-12-31",
+      "go": "mail"
+    },
+    {
       "id": "kitten-xmas",
       "tag": "EVENT",
       "title": "KITTEN CHRISTMAS",
@@ -77,6 +92,20 @@
     }
   ],
   "mail": [
+    {
+      "id": "xmas-gift-2026",
+      "title": "Merry Christmas, hero!",
+      "text": "Snow on the roofs, cocoa on the stove, and a place by the fire for you. Everyone in the village put something in this parcel. Thank you for bringing the light back to us. Merry Christmas!",
+      "from": "2026-12-24",
+      "to": "2026-12-31",
+      "gift": {
+        "coins": 500,
+        "gems": 10,
+        "loot": {
+          "enh_stone": 10
+        }
+      }
+    },
     {
       "id": "beta-kittens",
       "title": "14 kittens for you!",

@@ -11,7 +11,7 @@
  */
 import { SFX } from '../audio/sfx';
 import { sharedImage } from '../graphics/assetLoader';
-import { bladeCuts, CUT_MS, freeSoul, curseBreak, flingJunk, hammerWave, hasteLines, leafBurst, leafWind, resetFlow, snowDrift, soulTide, strikeShield, thudDust } from './boardFlow';
+import { bladeCuts, boardJolt, CUT_MS, freeSoul, curseBreak, flingJunk, hasteLines, leafBurst, leafWind, resetFlow, snowDrift, soulTide, strikeShield, thudDust } from './boardFlow';
 import { setTileScale } from '../graphics/blockArt';
 import { drawEnemyObstacleTile } from '../graphics/gridTileRenderer';
 import { crumbleSpikes, raiseSpike, resetSpikes } from './rockWave';
@@ -353,7 +353,7 @@ function splitCells(cells: [number, number][], dir: number, ms: number): void {
 export async function vanguardGroundPound(perCellDmg: number, rows: number, fromX: number | undefined, onJunk: (n: number) => void, onShield: () => void): Promise<void> {
   const cs = phys.cellSize;
   let junk = 0, thrown = 0, lastHit = 0;
-  const wave = hammerWave(row => {
+  const wave = boardJolt(row => {
     for (let c = 0; c < COLS; c++) {
       const cell = phys.grid[row][c];
       if (!cell) continue;
@@ -378,7 +378,7 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
     phys.canvasShake = 13;
     triggerAppShake(true);
   });
-  await sleep(wave + 60);
+  await sleep(wave + 260); // the hop comes down
   applyGravity();
   const rest = lastHit - performance.now();
   if (junk) window.setTimeout(() => { if (battle.active) onJunk(junk); }, Math.max(0, rest));
