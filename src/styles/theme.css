@@ -4051,10 +4051,21 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 }
 .control-pad .swap-fab { cursor: grab; pointer-events: none; }
 .board-shop .icon-grid { grid-template-columns: repeat(var(--boards),minmax(0,48px)); justify-content:center; }
-.board-preview { display:block; height:auto; width:min(100%,330px); aspect-ratio:1; margin:6px auto; image-rendering:pixelated; }
+.board-preview { display:block; height:330px; width:auto; max-width:100%; object-fit:contain; margin:6px auto; }
+.board-info .info-head { justify-content:space-between; }
+.board-info .info-head > b { min-width:0; }
+.board-sliders { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
+.board-slider { gap:6px; }
+.board-slider output { width:38px; }
+.board-sliders .board-slider { font-size:15px; }
+@media (min-height:700px) {
+  .board-sliders .board-slider { flex-wrap:wrap; }
+  .board-sliders .board-slider input[type=range] { order:3; flex:1 0 100%; }
+}
 @media (max-height:660px) {
   .board-shop .icon-grid { grid-template-columns:repeat(var(--boards),minmax(0,42px)); }
-  .board-preview { width:min(100%,172px); }
+  .board-preview { height:min(232px,34dvh); }
+  .board-shop .board-preview { height:158px; width:262px; object-fit:cover; object-position:bottom; }
 }
 .ice-arena.themed-board { border: 0; box-shadow: none; }
 

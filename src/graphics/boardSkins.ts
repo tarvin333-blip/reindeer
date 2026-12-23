@@ -39,25 +39,58 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
     canvas.style.background = CLASSIC;
     return;
   }
+  canvas.style.background = '';
   const image = sharedImage(sheetOf(board));
   const draw = () => {
     if (!canvas.isConnected || !image.naturalWidth) return;
-    const cell = 33, w = canvas.width, h = canvas.height, gutter = (w-cell*6)/2;
+    // the margins have the proportions of this phone's own battle board, at twice the pixels so small sizes stay clean
+    const cell = 33, gutter = Math.round(cell*margin()), h = canvas.height/2, w = canvas.width = (gutter+cell*3)*4;
     const c = canvas.getContext('2d')!;
-    const made = compose(image,w,h,gutter,cell,w-gutter,board.id);
-    c.drawImage(made.back,0,0);
+    const made = compose(image,w/2,h,gutter,cell,w/2-gutter,board.id,2);
+    c.save();
+    c.scale(2,2);
+    c.drawImage(made.back,0,0,w/2,h);
     // a small pile of the player's own blocks shows how the scenery overlaps the board
-    setTileScale(1);
+    setTileScale(2);
     const rows = Math.floor(h/cell), y0 = h-rows*cell;
     for (let y=1;y<rows;y++) for (let x=0;x<6;x++) {
       c.fillStyle = (x+y)%2 ? '#14172bcf' : '#292941cf';
       c.fillRect(gutter+x*cell,y0+y*cell,cell,cell);
-      if (y>=rows-[4,3,2,2,3,4][x]) c.drawImage(unitBlock(save.deck[(y*2+x*3)%save.deck.length],cell,1,1,false,false),gutter+x*cell,y0+y*cell);
+      if (y>=rows-[4,3,2,2,3,4][x]) c.drawImage(unitBlock(save.deck[(y*2+x*3)%save.deck.length],cell,1,1,false,false),gutter+x*cell,y0+y*cell,cell,cell);
     }
-    c.drawImage(made.front,0,0);
+    c.globalAlpha = boardView().alpha/100;
+    for (const s of made.sides) c.drawImage(s.art,s.x,s.y,s.w,s.h);
+    c.restore();
   };
   for (const img of [image,sharedImage(UNIT_SHEET)]) if (!img.complete) img.addEventListener('load',draw,{once:true});
   draw();
+}
+
+/**
+ * PATCH 237 (user): the scenery is never trimmed. Each side is one whole figure in front of the blocks; the PLAYER decides
+ * how big it stands (and so how much of the board it covers) and how see-through it is. Kept per device.
+ */
+export interface BoardView { size:number; alpha:number }
+export const VIEW_RANGE = { size:[40,180], alpha:[20,100] } as const;
+export const VIEW_DEFAULT: BoardView = { size:80, alpha:100 };
+const VIEW_KEY = 'reindeer_board_view_v1', MARGIN_KEY = 'reindeer_board_margin_v1';
+let view: BoardView | undefined;
+export function boardView(): BoardView {
+  if (view) return view;
+  let raw: Partial<BoardView> = {};
+  try { raw = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { /* defaults */ }
+  const fit = (v:unknown,[lo,hi]:readonly [number,number],d:number) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo,Math.min(hi,Math.round(v))) : d;
+  return view = { size:fit(raw.size,VIEW_RANGE.size,VIEW_DEFAULT.size), alpha:fit(raw.alpha,VIEW_RANGE.alpha,VIEW_DEFAULT.alpha) };
+}
+export function setBoardView(next:Partial<BoardView>) {
+  view = { ...boardView(), ...next };
+  try { localStorage.setItem(VIEW_KEY,JSON.stringify(view)); } catch { /* private mode */ }
+}
+/** Side margin of this phone's battle board, in cells (measured in the last fight). */
+function margin() {
+  let m = 0;
+  try { m = Number(localStorage.getItem(MARGIN_KEY)); } catch { /* default */ }
+  return m > .2 && m < 6 ? Math.min(3,m) : 1.25;
 }
 
 let active = boards[0];
@@ -72,25 +105,23 @@ export function prepareBoard() {
 }
 
 /**
- * PATCH 190 (user): each skin is a pair of 96x304 cut-outs (left | right in one sheet) standing against the
- * sides of the playfield at the blocks' own pixel size. They have no frame: the top opens into the sky, and
- * whatever crosses the edge of the board stands IN FRONT of the outer columns with a drop shadow.
+ * PATCH 190 / 237 (user): each skin is a pair of whole cut-out figures (left | right halves of one sheet) standing against
+ * the sides of the playfield. They have no frame: the top opens into the sky, and what crosses the edge of the board
+ * stands IN FRONT of the blocks. One art pixel = one CSS pixel at size 100 on a 46px cell.
  */
-const SIDE_W = 96;
-/** Lamp positions are measured on the lowest 304 rows; tall sheets only add sky above. */
-const BASE_H = 304;
 interface Theme { sky:string; glow:string; light:string; drift:'rise'|'fall'|'ember'; tile:number; lamps:[side:0|1,x:number,y:number,r:number,color:string][] }
 const themes: Record<string, Theme> = {
-  cocoa: { sky:'#1c1636', glow:'#8a3c56', light:'#fff0dc', drift:'fall', tile:92, lamps:[[1,38,90,14,'#ffb040'],[1,73,138,14,'#ffb040'],[1,30,250,16,'#ffb040']] },
-  wyrm: { sky:'#150c1e', glow:'#8c2a26', light:'#ffa23c', drift:'ember', tile:25, lamps:[[1,37,118,20,'#ff8a2c'],[1,64,185,18,'#ff5a1c'],[0,60,240,20,'#ff4a1c']] },
-  astral: { sky:'#080c2c', glow:'#3a3fa8', light:'#a8ecff', drift:'rise', tile:30, lamps:[[1,46,245,24,'#4ce8ff']] },
-  velvet: { sky:'#16060f', glow:'#6c1a34', light:'#ffd48c', drift:'rise', tile:90, lamps:[[0,55,74,24,'#ffb84c'],[1,48,140,22,'#ffd88c']] },
-  mecha: { sky:'#0a1424', glow:'#2c5878', light:'#ffb04c', drift:'ember', tile:48, lamps:[[0,62,62,12,'#ff6a4c'],[1,64,150,26,'#3cc8ff'],[1,44,250,14,'#3cc8ff']] },
-  garage: { sky:'#0c0a1c', glow:'#54205c', light:'#ff7a4c', drift:'rise', tile:75, lamps:[[0,45,58,28,'#ff6a2c'],[1,64,71,18,'#ffa02c']] },
-  viking: { sky:'#0c1a2c', glow:'#3c7490', light:'#e4f6ff', drift:'fall', tile:40, lamps:[[1,40,104,12,'#4cc8ff'],[1,56,190,24,'#4cc8ff']] },
-  ronin: { sky:'#140812', glow:'#8c2430', light:'#ff5c44', drift:'fall', tile:40, lamps:[[0,68,188,18,'#ff3c2c'],[1,71,108,14,'#ff9c3c'],[1,8,139,14,'#ff9c3c'],[1,14,189,14,'#ff9c3c']] }
+  cocoa: { sky:'#1c1636', glow:'#8a3c56', light:'#fff0dc', drift:'fall', tile:92, lamps:[[1,57,100,14,'#ffb040'],[1,41,160,14,'#ffb040'],[1,35,272,16,'#ffb040']] },
+  wyrm: { sky:'#150c1e', glow:'#8c2a26', light:'#ffa23c', drift:'ember', tile:25, lamps:[[1,66,160,20,'#ff8a2c'],[1,67,215,20,'#ff5a1c'],[1,93,114,14,'#ffb040'],[0,60,235,20,'#ff4a1c']] },
+  astral: { sky:'#080c2c', glow:'#3a3fa8', light:'#a8ecff', drift:'rise', tile:30, lamps:[[1,30,262,24,'#4ce8ff'],[0,43,268,18,'#b07cff']] },
+  velvet: { sky:'#16060f', glow:'#6c1a34', light:'#ffd48c', drift:'rise', tile:90, lamps:[[0,58,18,26,'#ffb84c'],[1,58,120,22,'#ffd88c']] },
+  mecha: { sky:'#0a1424', glow:'#2c5878', light:'#ffb04c', drift:'ember', tile:48, lamps:[[0,66,24,10,'#ff6a4c'],[1,53,180,26,'#3cc8ff'],[1,60,235,20,'#3cc8ff']] },
+  garage: { sky:'#0c0a1c', glow:'#54205c', light:'#ff7a4c', drift:'rise', tile:75, lamps:[[0,71,42,28,'#ff6a2c'],[1,94,22,16,'#ffa02c']] },
+  viking: { sky:'#0c1a2c', glow:'#3c7490', light:'#e4f6ff', drift:'fall', tile:40, lamps:[[1,75,177,26,'#4cc8ff']] },
+  ronin: { sky:'#140812', glow:'#8c2430', light:'#ff5c44', drift:'fall', tile:40, lamps:[[1,39,178,16,'#ff9c3c'],[1,96,98,14,'#ff9c3c'],[0,106,60,16,'#ff3c2c'],[0,106,25,14,'#ff3c2c']] }
 };
-interface Scene { back:HTMLCanvasElement; front:HTMLCanvasElement; edge:[number,number]; top:number; poke:number; lamps:HTMLCanvasElement[] }
+interface Side { art:HTMLCanvasElement; x:number; y:number; w:number; h:number; k:number }
+interface Scene { back:HTMLCanvasElement; sides:[Side,Side]; lamps:HTMLCanvasElement[] }
 let scene: Scene | undefined;
 let sceneKey = '';
 let place = { gutter:0, right:0, cell:0 };
@@ -104,19 +135,41 @@ function sheet(w:number,h:number): [HTMLCanvasElement, CanvasRenderingContext2D]
   return [cv,c];
 }
 
+/** One half of the sheet: the figure alone, plus where its opaque part starts and ends. */
+const cuts = new Map<string,{art:HTMLCanvasElement; x0:number; x1:number}>();
+function cut(img:HTMLImageElement,side:number) {
+  const key = img.src+side, old = cuts.get(key);
+  if (old) return old;
+  const W = img.naturalWidth/2, H = img.naturalHeight, [art,c] = sheet(W,H);
+  c.drawImage(img,side*W,0,W,H,0,0,W,H);
+  const px = c.getImageData(0,0,W,H).data;
+  let x0 = W, x1 = 0;
+  for (let i=3;i<px.length;i+=4) if (px[i]) { const x = ((i-3)/4)%W; if (x<x0) x0 = x; if (x>x1) x1 = x; }
+  const made = { art, x0, x1:x1+1 };
+  cuts.set(key,made);
+  return made;
+}
 /** One flat-coloured copy of a side, for shadows and far silhouettes. */
-function shade(img:HTMLImageElement,side:number,color:string) {
-  const SIDE_H = img.naturalHeight;
-  const [cv,c] = sheet(SIDE_W,SIDE_H);
-  c.drawImage(img,side*SIDE_W,0,SIDE_W,SIDE_H,0,0,SIDE_W,SIDE_H);
+function shade(src:HTMLCanvasElement,color:string) {
+  const [cv,c] = sheet(src.width,src.height);
+  c.drawImage(src,0,0);
   c.globalCompositeOperation = 'source-in';
   c.fillStyle = color;
-  c.fillRect(0,0,SIDE_W,SIDE_H);
+  c.fillRect(0,0,cv.width,cv.height);
+  return cv;
+}
+/** Any size stays crisp: whole pixels first (nearest), then one smooth step down. */
+function resize(src:HTMLCanvasElement,w:number,h:number) {
+  const up = Math.max(1,Math.ceil(w/src.width)), [big,b] = sheet(src.width*up,src.height*up), [cv,c] = sheet(w,h);
+  b.drawImage(src,0,0,big.width,big.height);
+  c.imageSmoothingEnabled = w !== big.width;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(big,0,0,w,h);
   return cv;
 }
 
-function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:number,right:number,id:string): Scene {
-  const t = themes[id], SIDE_H = img.naturalHeight;
+function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:number,right:number,id:string,dpr:number): Scene {
+  const t = themes[id];
   const [back,c] = sheet(w,h);
   const sky = c.createLinearGradient(0,0,0,h);
   sky.addColorStop(0,t.sky); sky.addColorStop(.78,t.glow); sky.addColorStop(1,t.sky);
@@ -131,58 +184,33 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
     c.fillRect(x,y,2,2);
     if (j%7===0) { c.fillRect(x-2,y,6,1); c.fillRect(x,y-2,1,6); }
   }
-  c.globalAlpha = 1;
-  // the scenery may reach at most a third of a cell over the outer columns
-  const poke = Math.round(Math.min(cell*.34,gutter*.4));
-  const top = h-SIDE_H;
-  const edge: [number,number] = [gutter+poke-SIDE_W, right-poke];
-  // far layer: the same shapes twice as large, flat and dim, rising into the sky
+  const pair = [cut(img,0),cut(img,1)];
+  // far layer: the same shapes much larger, flat and dim, rising into the sky
   c.globalAlpha = .3;
-  c.drawImage(shade(img,1,t.sky),Math.round(gutter*.2)-SIDE_W,h-SIDE_H*2+60,SIDE_W*2,SIDE_H*2);
-  c.drawImage(shade(img,0,t.sky),Math.round(w-gutter*.2)-SIDE_W,h-SIDE_H*2+60,SIDE_W*2,SIDE_H*2);
+  const far = [shade(pair[1].art,t.sky),shade(pair[0].art,t.sky)], fw = far[0].width*2, fh = far[0].height*2;
+  c.drawImage(far[0],Math.round(gutter*.2-fw*.62),h-fh+90,fw,fh);
+  c.drawImage(far[1],Math.round(w-gutter*.2-fw*.38),h-fh+90,fw,fh);
   c.globalAlpha = 1;
-  // rim light behind each side, so dark figures read against the dark sky
-  for (const [side,dx] of [[0,2],[1,-2]] as const) {
-    c.globalAlpha = .55;
-    c.drawImage(shade(img,side,t.light),edge[side]+dx,top);
-  }
-  c.globalAlpha = 1;
-  const [front,f] = sheet(w,h);
-  // wide margins (short phones): carry the scenery outward with its own mirror image
-  if (edge[0]>0) for (const side of [0,1] as const) {
-    c.save();
-    c.translate(side ? edge[1]+SIDE_W*2 : edge[0],top);
-    c.scale(-1,1);
-    c.drawImage(img,side*SIDE_W,0,SIDE_W,SIDE_H,0,0,SIDE_W,SIDE_H);
-    c.restore();
-  }
-  for (const side of [0,1] as const) f.drawImage(img,side*SIDE_W,0,SIDE_W,SIDE_H,edge[side],top,SIDE_W,SIDE_H);
-  if (top<0) { // short boards: the tops melt into the sky instead of being cut
-    f.globalCompositeOperation = 'destination-out';
-    const fade = f.createLinearGradient(0,0,0,cell*2);
-    fade.addColorStop(0,'#000'); fade.addColorStop(1,'transparent');
-    f.fillStyle = fade; f.fillRect(0,0,w,cell*2);
-    f.globalCompositeOperation = 'source-over';
-  }
-  c.drawImage(front,0,0);
-  // the front layer keeps only what crosses the playfield, on top of its own shadow
-  const [over,o] = sheet(w,h);
-  o.save();
-  o.beginPath(); o.rect(gutter,0,right-gutter,h); o.clip();
-  o.globalAlpha = .42;
-  o.drawImage(shade(img,0,'#070512'),edge[0]+4,top+4);
-  o.drawImage(shade(img,1,'#070512'),edge[1]-4,top+4);
-  o.globalAlpha = 1;
-  o.drawImage(front,0,0);
-  o.clearRect(0,0,w,cell*2.2); // the drop lane and the overflow line stay clean
-  o.restore();
+  // both figures are whole: the outer side touches the edge of the screen, the inner side covers what it covers
+  const k = boardView().size/100*cell/46, lean = cell*.2;
+  const sides = pair.map(({art,x0,x1},i) => {
+    const sw = Math.round(art.width*k*dpr)/dpr, sh = Math.round(art.height*k*dpr)/dpr, real = (x1-x0)*k;
+    const gap = Math.max(1,gutter+lean-real);               // small figures step up to the board
+    const x = i ? w-gap-x1*k : gap-x0*k, y = h-sh;
+    const flat = resize(art,Math.round(sw*dpr),Math.round(sh*dpr)), pad = Math.round(4*dpr), [whole,g] = sheet(flat.width+pad*2,flat.height+pad);
+    const dark = shade(flat,'#070512'), rim = shade(flat,t.light), step = Math.max(1,Math.round(dpr));
+    g.globalAlpha = .4; g.drawImage(dark,pad+(i ? -pad : pad)*.8,pad);
+    g.globalAlpha = .3; for (const [dx,dy] of [[-step,0],[step,0],[0,-step]]) g.drawImage(rim,pad+dx,pad+dy);
+    g.globalAlpha = 1; g.drawImage(flat,pad,pad);
+    return { art:whole, x:Math.round((x-pad/dpr)*dpr)/dpr, y:y-pad/dpr, w:whole.width/dpr, h:whole.height/dpr, k };
+  }) as [Side,Side];
   // lamp glows are painted once: three flat rings each
-  const lamps = t.lamps.map(([,,,r,color]) => {
-    const [cv,g] = sheet(r*2,r*2);
+  const lamps = t.lamps.map(([,,,r0,color]) => {
+    const r = Math.max(4,Math.round(r0*k)), [cv,g] = sheet(r*2,r*2);
     g.fillStyle = color;
     g.globalAlpha = .16;
-    for (let k=1;k<=3;k++) {
-      const R = Math.round(r*k/3);
+    for (let n=1;n<=3;n++) {
+      const R = Math.round(r*n/3);
       for (let yy=-R;yy<R;yy+=2) {
         const half = Math.round(Math.sqrt(R*R-yy*yy)/2)*2;
         g.fillRect(r-half,r+yy,half*2,2);
@@ -190,19 +218,21 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
     }
     return cv;
   });
-  return { back, front:over, edge, top:h-BASE_H, poke, lamps };
+  return { back, sides, lamps };
 }
 
 export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter:number,cell:number,right:number) {
   if (!themes[active.id]) return false;
   const img = sharedImage(sheetOf(active));
   if (!img.naturalWidth) return false;
-  const key = [active.id,w,h,gutter,cell,right].join('/');
+  const key = [active.id,w,h,gutter,cell,right,boardView().size].join('/');
   if (!scene || key !== sceneKey) {
-    scene = compose(img,w,h,gutter,cell,right,active.id);
+    const k = ctx.canvas.width/w;
+    scene = compose(img,w,h,gutter,cell,right,active.id,k);
     place = { gutter, right, cell };
+    try { localStorage.setItem(MARGIN_KEY,(gutter/cell).toFixed(2)); } catch { /* the preview uses its default */ }
     // stored opaque and at device size, so every frame is a plain copy
-    const k = ctx.canvas.width/w, full = document.createElement('canvas');
+    const full = document.createElement('canvas');
     full.width = ctx.canvas.width; full.height = ctx.canvas.height;
     const b = full.getContext('2d',{alpha:false})!;
     b.imageSmoothingEnabled = false;
@@ -215,20 +245,22 @@ export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter
 }
 
 let clear: [number,number] = [1,1];
-/** Drawn over the blocks. `hover` = column being aimed at: the scenery turns glassy over an aimed edge column. */
-export function paintBoardEdges(c:CanvasRenderingContext2D,t:number,hover:number,cols:number) {
+/** Drawn over the blocks. `hover` = column being aimed at: a figure turns glassy while the column behind it is aimed at. */
+export function paintBoardEdges(c:CanvasRenderingContext2D,w:number,h:number,t:number,hover:number,cols:number) {
   if (!scene) return;
-  const { front, edge, top, poke, lamps } = scene, { width:w, height:h } = front, { gutter, right } = place;
-  clear = clear.map((v,i) => v+((hover===(i ? cols-1 : 0) ? .3 : 1)-v)*.2) as [number,number];
+  const { sides, lamps } = scene, { gutter, right, cell } = place, solid = boardView().alpha/100;
+  // how many columns each figure stands on
+  const deep = [Math.ceil((sides[0].x+sides[0].w-gutter)/cell-.15),Math.ceil((right-sides[1].x)/cell-.15)];
+  const aimed = [hover>=0 && hover<deep[0], hover>=0 && hover>=cols-deep[1]];
+  clear = clear.map((v,i) => v+((aimed[i] ? Math.min(.3,solid) : solid)-v)*.2) as [number,number];
   c.save();
-  // only the two strips that cross the playfield (+4px of shadow)
-  c.globalAlpha = clear[0]; c.drawImage(front,gutter,0,poke+5,h,gutter,0,poke+5,h);
-  c.globalAlpha = clear[1]; c.drawImage(front,right-poke-5,0,poke+5,h,right-poke-5,0,poke+5,h);
+  sides.forEach((s,i) => { c.globalAlpha = clear[i]; c.drawImage(s.art,s.x,s.y,s.w,s.h); });
   const theme = themes[active.id];
   // lamps, eyes and lava breathe in a few hard steps
-  theme.lamps.forEach(([side,x,y,r],i) => {
-    c.globalAlpha = reduced.matches ? .7 : .65+Math.round(Math.sin(t*(2.1+i*.6)+i*2)*2)/2*.35;
-    c.drawImage(lamps[i],edge[side]+x-r,top+y-r);
+  theme.lamps.forEach(([side,x,y],i) => {
+    const s = sides[side], g = lamps[i];
+    c.globalAlpha = clear[side]*(reduced.matches ? .7 : .65+Math.round(Math.sin(t*(2.1+i*.6)+i*2)*2)/2*.35);
+    c.drawImage(g,Math.round(s.x+4+x*s.k-g.width/2),Math.round(s.y+4+y*s.k-g.height/2));
   });
   if (!reduced.matches) {
     c.fillStyle = theme.light;

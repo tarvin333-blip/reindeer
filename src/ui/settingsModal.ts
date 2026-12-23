@@ -12,6 +12,7 @@ import { onlineOn, setOnline } from '../online/world';
 import { openAccount, settingsAccountRow } from './accountUi';
 import { openHeroSelect } from './heroSelect';
 import { checkOwner, isOwner, openDev } from './devMode';
+import { editBoardView } from './boardView';
 import { editControl } from './touchControls';
 import { isAdultMode, save } from '../state/saveStore';
 import { PATCH } from '../version';
@@ -92,7 +93,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🧩 Battle board',
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
-      'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. Scenery overlaps the outer columns and turns see-through while you aim there.',
+      'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. The figures stand in front of the blocks: set their size and opacity in Shop > SKINS or Settings > BOARD SKIN. They turn glassy while you aim behind them.',
       'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > TOUCH BUTTONS lets you drag each button and adjust size and opacity.',
       'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
@@ -266,6 +267,7 @@ function settingsHtml(): string {
     <div class="set-row"><span>👥 Meet online heroes</span>${sw(onlineOn(), 'online', 'Meet online heroes')}</div>
     <div class="set-tiles">
       ${tile('🕹', 'TOUCH BUTTONS', 'controls')}
+      ${tile('🖼', 'BOARD SKIN', 'board')}
       ${isOwner() ? tile('🔨', 'DEV MODE', 'dev') : ''}
       ${tile('☁️', 'CLOUD SAVE', 'cloud')}
       ${onScreen('titleScreen') ? tile('🎬', 'REPLAY INTRO', 'intro') : ''}
@@ -342,6 +344,7 @@ export function settingsAct(what: string): void {
     editControl(document.getElementById('settingsBody')!, 'attack');
     return;
   }
+  else if (what === 'board') { SFX.click(); editBoardView(document.getElementById('settingsBody')!); return; }
   else if (what === 'adult') toggleAdultMode();
   else if (what === 'dev') { document.getElementById('settingsModal')?.classList.remove('open'); void openDev(); return; }
   else if (what === 'online') { SFX.click(); setOnline(!onlineOn()); }

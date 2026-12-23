@@ -2,6 +2,7 @@ import { mailTick, openMail } from './mailModal';
 import { showUnlocks } from './unlockTour';
 import { hasGoodsArt, materialIcon, winterImage } from '../graphics/winterArt';
 import { sceneCard } from '../graphics/arenaArt';
+import { bindBoardSliders, boardSliders } from './boardView';
 import { visibleBoards, equippedBoard, ownsBoard, swatch, previewBoard } from '../graphics/boardSkins';
 import { ZONE_COUNT } from '../data/realms';
 import { SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
@@ -1559,12 +1560,15 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
     const label = worn ? 'EQUIPPED' : owned ? 'EQUIP' : item.price ? 'BUY & EQUIP' : 'LOCKED';
     container.innerHTML = tabs + `<div class="fit-scroll board-shop"><div class="icon-grid" style="--boards:${Math.ceil(list.length/2)}">
       ${list.map(b=>`<button class="icon-tile ${b===item?'sel':''}" data-board="${b.id}" aria-label="${b.name}" style="background:${swatch(b)}">${ownsBoard(b)?'':'<span class="slot-lock">🔒</span>'}</button>`).join('')}
-      </div><canvas class="board-preview" width="330" height="330" aria-hidden="true"></canvas></div>
-      <div class="px-inset info-panel"><div class="info-head"><b>${item.name}</b></div>
+      </div><canvas class="board-preview" width="560" height="660" aria-hidden="true"></canvas></div>
+      <div class="px-inset info-panel board-info"><div class="info-head"><b>${item.name}</b>
+      <span class="info-actions">${!owned && item.price ? item.price+'\u00a0G' : ''}
+      <button class="px-btn btn-gold" data-equip ${worn || (!owned && (!item.price || save.coins<item.price))?'disabled':''}>${label}</button></span></div>
       <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}</div>
-      <div class="info-actions">${!owned && item.price ? item.price+'\u00a0G' : ''}
-      <button class="px-btn btn-gold" data-equip ${worn || (!owned && (!item.price || save.coins<item.price))?'disabled':''}>${label}</button></div></div>`;
-    previewBoard(container.querySelector<HTMLCanvasElement>('.board-preview')!,item);
+      ${item.id === 'classic' ? '' : `<div class="board-sliders">${boardSliders()}</div>`}</div>`;
+    const paint = () => previewBoard(container.querySelector<HTMLCanvasElement>('.board-preview')!,item);
+    paint();
+    bindBoardSliders(container,paint);
     container.querySelectorAll<HTMLButtonElement>('[data-board]').forEach(b=>b.onclick=()=>{
       gridSel.skin=b.dataset.board!;
       if (save.quests?.qs_board?.s === 'active') { bumpQuest('skin_preview'); persistSave(); }

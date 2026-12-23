@@ -185,6 +185,15 @@ const PENCIL = mk(`
 oSYo....
 oSo.....
 oo......`, { P: '#e8a0b0', Y: '#f6c94a', S: '#e8d4a0' });
+const PICTURE = mk(`
+oooooooo
+oGGGGGGo
+oGBBBYGo
+oGBWBBGo
+oGWWWBGo
+oGTTTTGo
+oGGGGGGo
+oooooooo`, { G: '#d9a02a', B: '#8fd0f0', Y: '#fff0a8', W: '#ffffff', T: '#58b868' });
 const BULB = mk(`
 .ooooo.
 oYYYYYo
@@ -691,7 +700,7 @@ oWWRRRRoo
 
 /** Emoji → pixel icon (merged into pixelIcons.ts MAPPING). */
 export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
-  '🎒': BAG, '🎵': NOTE, '🕹': STICK, '🪨': STONE, '⚙': GEAR, '☁': CLOUD, '👤': PERSON, '👥': PEOPLE, '🗑': BIN, '🔞': ADULT,
+  '🎒': BAG, '🎵': NOTE, '🕹': STICK, '🖼': PICTURE, '🪨': STONE, '⚙': GEAR, '☁': CLOUD, '👤': PERSON, '👥': PEOPLE, '🗑': BIN, '🔞': ADULT,
   '🔴': DOT('#e0546a', '#b03850'), '🟢': DOT('#58b868', '#388848'), '🟡': DOT('#f6c94a', '#d9a02a'),
   '🥇': MEDAL('#f6c94a', '#d9a02a'), '🥈': MEDAL('#d0d8e0', '#98a4b0'), '🥉': MEDAL('#d0905a', '#a06838'),
   '⬆': UP, '⬇': DOWN, '▶': RIGHT, '◀': LEFT, '▼': TRI_DOWN, '↔': SWAP, '⇄': SWAP, '🔄': SWAP,
