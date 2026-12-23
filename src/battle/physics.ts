@@ -113,6 +113,8 @@ export const battle = {
   playerAtb: 0,
   atkCharge: 0,
   skillCtr: {} as Record<string, number>,
+  /** A skill may touch the board: spent by the first one, back when the ULT is used (battle/boardSkills.ts). */
+  boardReady: true,
   playerHasteTimer: 0,
   playerSlowTimer: 0,
   playerShield: 0,
@@ -217,7 +219,9 @@ export type TutorialEvent =
   | 'hazard_row'
   | 'hazard_seal'
   | 'class_stone'
-  | 'class_ice';
+  | 'class_ice'
+  | 'class_cut'
+  | 'class_light';
 
 let hudUpdater: (() => void) | null = null;
 let actionTrigger: (() => void) | null = null;
@@ -253,9 +257,9 @@ export function registerBoardOverlay(fn: (ctx: CanvasRenderingContext2D) => void
 
 /**
  * Shatter board cells from a ULT effect: counts as broken blocks of their colour (strike charge +
- * auto skills), adds damage, throws shards. The caller runs applyGravity() when the effect ends.
+ * auto skills, unless `charge` is false: blocks a skill breaks must not set off the next skill), adds damage, throws shards. The caller runs applyGravity() when the effect ends.
  */
-export function shatterBoardCells(cells: [number, number][], shard: string, perCell: number, quiet = false): number {
+export function shatterBoardCells(cells: [number, number][], shard: string, perCell: number, quiet = false, charge = true): number {
   const byGroup = new Map<string, number>();
   let n = 0;
   for (const [r, c] of cells) {
@@ -279,7 +283,7 @@ export function shatterBoardCells(cells: [number, number][], shard: string, perC
   const spdMult = Math.max(0.6, Math.min(2, battle.playerSpd / 14));
   for (const [g, cnt] of byGroup) {
     battle.atkCharge += cnt * (g === cls.atkColor ? 1 : 1 / 3) * spdMult;
-    blocksBrokenHook?.(g, cnt);
+    if (charge) blocksBrokenHook?.(g, cnt);
   }
   battle.playerAtb = Math.min(100, (battle.atkCharge / cls.atkNeed) * 100);
   battle.turnDmg += Math.round(n * perCell);

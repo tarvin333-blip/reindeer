@@ -5,7 +5,7 @@
  * Innkeeper = units, bonds, skills, Scout (Elder's 2nd chain via the Gate) = Wilds, bosses, PvP.
  * Rewards are things you cannot farm: skill points, Boss Cores, quest-only gear and board perks.
  */
-import { CLASS_BLOCK } from './classBlocks';
+import { TOUCHES_BOARD } from './classBlocks';
 import { CHAPTER_MAP, looked } from './unlocks';
 import { ITEMS, type EquipSlot } from './itemsAndStages';
 import { countGearSets, SET_MIN_CLEAR, SET_COOLDOWN } from './gearSets';
@@ -121,9 +121,9 @@ export const QUESTS: QuestDef[] = [
     teach: 'Bosses bring their own blocks. <b>Snowballs</b> grow, <b>gears</b> must all be loosened, <b>hot ingots</b> burn back, <b>lanterns</b> heal the enemy. Read NEXT and break them in time.',
     goal: 'Beat 8 trick blocks', reward: { sp: 1, loot: { enh_stone: 3 } }, go: 'wilds' },
 
-  { id: 'qe_class_block', chain: 'classblock', npc: 'elder', title: 'Rock and Ice', target: 6, key: 'class_block', minLevel: 4, when: s => s.classId in CLASS_BLOCK,
-    teach: 'At <b>LV.3</b> Shield Slam and Bulwark leave <b>Stone Blocks</b> on your board; Ice Lance and Aurora Ward leave <b>Ice Blocks</b>. Match their colour as always. Rock falls and crushes the block below, ice freezes the junk beside it.',
-    goal: 'Break 6 Stone or Ice Blocks', reward: { sp: 1, cores: 1 }, go: 'wilds' },
+  { id: 'qe_class_block', chain: 'classblock', npc: 'elder', title: 'Skills on the Board', target: 6, key: 'class_block', minLevel: 4, when: s => TOUCHES_BOARD.includes(s.classId),
+    teach: 'At <b>LV.3</b> some skills reach your board. Vanguard: <b>Stone Blocks</b>. Ice Mage: <b>Ice Blocks</b>. Striker: Flurry Slash <b>cuts</b> lone blocks. Cleric: Smite gives them the <b>colour</b> beside them. It works once, then again after your <b>ULT</b>.',
+    goal: 'Break Stone or Ice Blocks, or cut or light up blocks', reward: { sp: 1, cores: 1 }, go: 'wilds' },
 
   { id: 'qe_meet', chain: 'online', npc: 'elder', title: 'Footprints in the Snow', target: 1, key: 'meet_hero',
     teach: 'Other heroes explore the same Wilds as you. The World Map shows who is out there: <b>JOIN</b> puts you on their map. A <b>red name</b> has PK on; nobody can attack you while yours is off.',

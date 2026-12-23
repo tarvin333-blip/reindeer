@@ -1,3 +1,5 @@
+import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
+import { boardReady } from './boardSkills';
 import { OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
@@ -137,12 +139,22 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   class_stone: {
     pointer: 'Your own rock!',
     title: 'Stone Block',
-    body: 'Your skill turned blocks to <b>stone</b>. Match its colour as always: each one gives <b>shield</b>, and its rock <b>falls and crushes the block below</b>. Your ULT throws every Stone Block at the enemy, twice as hard as junk.'
+    body: 'Your skill turned blocks to <b>stone</b>. Match its colour as always: each one gives <b>shield</b>, and its rock <b>falls and crushes the block below</b>. Your ULT throws every Stone Block at the enemy, twice as hard as junk. Skills make new ones <b>after each ULT</b>.'
+  },
+  class_cut: {
+    pointer: 'A clean cut!',
+    title: 'Cut Blocks',
+    body: 'Flurry Slash also cuts <b>lone blocks and junk</b> in two and adds them to your next strike. It never harms a group you are building. A skill touches the board <b>once</b>, then again after you use your <b>ULT</b>.'
+  },
+  class_light: {
+    pointer: 'Light on your blocks!',
+    title: 'Blocks of Light',
+    body: 'Smite also gives <b>lone blocks</b> the colour of the group beside them, so your groups grow. A skill touches the board <b>once</b>, then again after you use your <b>ULT</b>.'
   },
   class_ice: {
     pointer: 'Your own ice!',
     title: 'Ice Block',
-    body: 'Your skill turned blocks to <b>ice</b>. Junk <b>beside</b> an Ice Block is frozen: bombs stop counting, snowballs stop growing. Break it and <b>shards</b> hit and chill the enemy. Your ULT shatters them all and freezes the enemy longer.'
+    body: 'Your skill turned blocks to <b>ice</b>. Junk <b>beside</b> an Ice Block is frozen: bombs stop counting, snowballs stop growing. Break it and <b>shards</b> hit and chill the enemy. Your ULT shatters them all and freezes the enemy longer. Skills make new ones <b>after each ULT</b>.'
   },
   obstacle_mould: {
     pointer: 'Match its colour!',
@@ -456,7 +468,7 @@ function updateSidePanels(): void {
   const sig = [
     special, charge, save.classId, battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
     Math.ceil(encounter.active ? encounter.stun : 0), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
-    act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active,
+    act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active, boardReady(),
     Math.ceil(raid.rallyT), Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
   ].join('|');
   if (sig === sideSig) return;
@@ -481,6 +493,11 @@ function updateSidePanels(): void {
   else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`, '', 'cold'));
   L.innerHTML = left.join('');
   const right: string[] = [];
+  // skills that touch the board: what the next cast does there, or that it waits for the ULT
+  const touch = (id: string): string => {
+    const n = imbueCount(id, skillLevel(id)), move = boardMove(id);
+    return n && move ? `<small class="touch${boardReady() ? ' on' : ''}">${boardReady() ? `${w >= 40 ? MOVE_LABEL[move] + ' ' : '+'}${n}` : w >= 40 ? 'after ULT' : 'ULT'}</small>` : '';
+  };
   const danger = battle.bossAtb >= 75 && battle.bossFreezeTimer <= 0;
   const ic = intent.type === 'attack' ? '⚔️' : intent.type === 'heavy' ? '💥' : intent.type === 'heal' ? '💚' : intent.type === 'shield' ? '🛡️' : '❄️';
   if (battle.liveDuel) {
@@ -491,7 +508,7 @@ function updateSidePanels(): void {
   } else right.push(card('NEXT', ic, `<small style="font-size:10px; color:inherit;">${intent.type === 'attack' || intent.type === 'heavy' || intent.type === 'heal' || intent.type === 'shield' ? intent.value : (intent.type === 'hazard' && nextHazardText()) || intent.label}</small>`, danger ? 'danger' : ''));
   act.forEach(d => {
     const c = Math.min(d.need!, Math.floor(battle.skillCtr[d.id] || 0));
-    right.push(card(w >= 52 ? `${d.icon} ${d.name.split(' ')[0]}` : d.icon, `${c}/${d.need}`, `<div class="sbar"><i style="width:${(c / d.need!) * 100}%; background:${CHIP_COL[d.color!]};"></i></div>`));
+    right.push(card(w >= 52 ? `${d.icon} ${d.name.split(' ')[0]}` : d.icon, `${c}/${d.need}`, `<div class="sbar"><i style="width:${(c / d.need!) * 100}%; background:${CHIP_COL[d.color!]};"></i></div>${touch(d.id)}`));
   });
   R.innerHTML = right.join('');
 }
@@ -1167,6 +1184,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.playerAtb = Math.min(60, gateMults.startAtb);
   battle.atkCharge = (battle.playerAtb / 100) * CLASSES[save.classId].atkNeed;
   battle.skillCtr = {};
+  battle.boardReady = true;
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
   battle.playerShield = 0;

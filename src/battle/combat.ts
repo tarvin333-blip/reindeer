@@ -34,8 +34,9 @@ import { getProfileDeck } from '../online/pvpTypes';
 import { isAdultMode, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import { aimLock, giftStar } from './boardFlow';
-import { countRims, imbue, registerRimPay } from './classBlocks';
-import { ICE_CHILL, ICE_CHILL_MAX, ICE_SHARDS, ICE_ULT_FREEZE, imbueCount, STONE_CRUSH, STONE_SHIELD, STONE_THROW } from '../data/classBlocks';
+import { castOnBoard, rearmBoard } from './boardSkills';
+import { countRims, registerRimPay } from './classBlocks';
+import { ICE_CHILL, ICE_CHILL_MAX, ICE_SHARDS, ICE_ULT_FREEZE, STONE_CRUSH, STONE_SHIELD, STONE_THROW } from '../data/classBlocks';
 import { archerArrowRain, clericSanctify, frostSnowfall, scytheReap, strikerXSlash, vanguardGroundPound } from './ultBoard';
 import { staggerStars } from './boardFlow';
 import {
@@ -682,6 +683,7 @@ export async function useClassSkill(): Promise<void> {
     sub: cls.th
   });
   battle.phase = 'PUZZLE';
+  void rearmBoard();
   if (c !== 'vanguard' && c !== 'striker' && c !== 'archer' && c !== 'scythe') { // these have their own choreography (shieldFall, rushDash, skyShot, callReaper)
     heroCast();
     spawnCombatVfx('hero', 'staff_crystal', 740);
@@ -1214,9 +1216,8 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       notifyHudUpdate();
     }, at);
   };
-  // Vanguard and Ice Mage: from LV.3 (capstones: at once) the skill also leaves Stone or Ice Blocks on the board
-  const turned = imbueCount(d.id, lv);
-  if (turned) window.setTimeout(() => { if (battle.active && battle.skillCtr === ctrNow) imbue(d.id.startsWith('va_') ? 'stone' : 'ice', turned); }, d.effect === 'shield' ? 420 : d.effect === 'blizzard' ? BLIZZARD_HITS[3] * BLIZZARD_MS : d.effect === 'quake' ? JAWS_MS * JAWS.hit : Math.max(260, hitDelay));
+  // once per ULT the skill also reaches the board: Stone and Ice Blocks, cuts, light (boardSkills.ts)
+  castOnBoard(d.id, lv, d.effect === 'shield' ? 420 : d.effect === 'blizzard' ? BLIZZARD_HITS[3] * BLIZZARD_MS : d.effect === 'quake' ? JAWS_MS * JAWS.hit : Math.max(260, hitDelay));
   switch (d.effect) {
     case 'dmg':
     case 'heavy':

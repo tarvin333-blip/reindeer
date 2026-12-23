@@ -1,22 +1,27 @@
 import assert from 'node:assert/strict';
-import { besideIce, CLASS_BLOCK, IMBUE, imbueCount, imbueText, rockLandings } from '../src/data/classBlocks';
+import { besideIce, boardMove, CLASS_BLOCK, IMBUE, imbueCount, imbueText, rockLandings, TOUCHES_BOARD } from '../src/data/classBlocks';
 import { SKILLS } from '../src/data/skills';
 
-// every skill that makes a class block exists, belongs to a class that has one, and never gets weaker
+// every skill that touches the board exists, belongs to a class that may, and never gets weaker
 const all = Object.entries(SKILLS).flatMap(([cls, list]) => list.map(s => ({ cls, id: s.id, kind: s.kind })));
 for (const [id, n] of Object.entries(IMBUE)) {
   const s = all.find(k => k.id === id);
-  assert.ok(s && s.kind === 'active' && s.cls in CLASS_BLOCK, id);
+  assert.ok(s && s.kind === 'active' && TOUCHES_BOARD.includes(s.cls as 'frost'), id);
+  const move = boardMove(id);
+  assert.ok(move && (CLASS_BLOCK[s.cls as 'frost'] ?? (s.cls === 'striker' ? 'cut' : 'light')) === move, id);
   assert.equal(n.length, 5);
   n.forEach((v, i) => assert.ok(i === 0 || v >= n[i - 1], id));
-  assert.ok(imbueText(id, 1).length < 125 && imbueText(id, 5).length < 125);
+  assert.ok([1, 3, 4, 5].every(lv => imbueText(id, lv).length < 135));
 }
 assert.equal(imbueCount('va_slam', 0), 0);
 assert.equal(imbueCount('va_slam', 2), 0);
 assert.equal(imbueCount('va_slam', 3), 2);
-assert.equal(imbueCount('st_flurry', 5), 0);
+assert.equal(imbueCount('st_flurry', 5), 4);
+assert.equal(imbueCount('ar_pierce', 5), 0);
 assert.match(imbueText('fr_lance', 1), /^LV\.3/);
 assert.equal(imbueText('va_heavy', 3), '');
+assert.match(imbueText('st_flurry', 3), /cuts 2 .*Next level: 3\.$/);
+assert.ok(!imbueText('va_slam', 3).includes('Next level'));
 
 // a rock falls through holes to the first block; two rocks of one column take two cells; an empty column = the floor
 const grid = ['......', '#.....', '......', '#..#..', '#..#..', '#..#..'];

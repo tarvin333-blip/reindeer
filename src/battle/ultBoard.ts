@@ -36,7 +36,7 @@ import {
 interface Fx {
   t0: number;
   dur: number;
-  draw: (ctx: CanvasRenderingContext2D, k: number, now: number) => void;
+  draw: (ctx: CanvasRenderingContext2D, k: number, now: number, t0: number) => void;
 }
 const fxs: Fx[] = [];
 /** cell id -> time (ms) the ice started forming on it */
@@ -60,7 +60,7 @@ function posOf(id: number): { r: number; c: number } | null {
 function cellXY(r: number, c: number): { x: number; y: number } {
   return { x: phys.gridX + c * phys.cellSize, y: phys.gridY + r * phys.cellSize };
 }
-function addFx(dur: number, draw: Fx['draw']): void {
+export function addFx(dur: number, draw: Fx['draw']): void {
   fxs.push({ t0: performance.now(), dur, draw });
 }
 
@@ -189,7 +189,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D): void {
       fxs.splice(i, 1);
       continue;
     }
-    if (k >= 0) f.draw(ctx, k, now);
+    if (k >= 0) f.draw(ctx, k, now, f.t0);
   }
 }
 registerBoardOverlay(drawOverlay);
@@ -316,8 +316,8 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
   applyGravity();
 }
 /** The stroke has gone through these blocks: each shows as two halves slid apart along the cut (dir 1 = \, -1 = /, 0 = flat).
- *  When the block breaks, its halves fly off to either side and fall. */
-function splitCells(cells: [number, number][], dir: number, ms: number): void {
+ *  When the block breaks, its halves fly off to either side and fall. `wait` = ms until the blade is through. */
+export function splitCells(cells: [number, number][], dir: number, ms: number, wait = 0): void {
   const src = document.getElementById('gameCanvas') as HTMLCanvasElement | null, cs = phys.cellSize;
   if (!src) return;
   const z = src.width / phys.cw;
@@ -328,8 +328,9 @@ function splitCells(cells: [number, number][], dir: number, ms: number): void {
     im.width = im.height = Math.ceil(cs * z);
     im.getContext('2d')!.drawImage(src, Math.round(x * z), Math.round(y * z), im.width, im.height, 0, 0, im.width, im.height);
     let broke = 0;
-    const t0 = performance.now();
+    const t0 = performance.now() + wait;
     addFx(ms, (ctx, _k, now) => {
+      if (now < t0) return;
       if (!broke && phys.grid[r][c]?.id !== cell.id) broke = now;
       const q = broke ? (now - broke) / 420 : 0;
       if (q >= 1) return;
