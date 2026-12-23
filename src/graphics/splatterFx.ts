@@ -356,12 +356,17 @@ const MIRRORED_CUTIN_PATHS = new Set([
 ].map(path => import.meta.env.BASE_URL + 'assets/' + path));
 
 /** dark, mid, light of the living cut-in: deeper than the banner colours so the hero stands out */
-const RIG_SCENE: Record<string, [string, string, string]> = { frost: ['#24508c', '#4c8fd0', '#c8ecff'] };
+const RIG_SCENE: Record<string, [string, string, string]> = {
+  frost: ['#24508c', '#4c8fd0', '#c8ecff'],
+  vanguard: ['#5a3a86', '#a07ad0', '#ffe6a8']
+};
+/** armour break: the band turns hot */
+const HURT_SCENE: [string, string, string] = ['#7a2438', '#c8505a', '#ffd9b0'];
 
 /** Living cut-in: rays and driven streaks behind, the rigged hero in front, everything stays inside the band. */
 async function playRigCutIn(
   ov: HTMLElement, strip: HTMLElement, cv: HTMLCanvasElement, cx: CanvasRenderingContext2D, caption: HTMLElement | null,
-  rig: { canvas: HTMLCanvasElement; draw(k: number, sec: number): void }, enemy: boolean, [dark, mid, light]: [string, string, string]
+  rig: { canvas: HTMLCanvasElement; draw(k: number, sec: number): void }, enemy: boolean, [dark, mid, light]: [string, string, string], hurt: boolean
 ): Promise<void> {
   const W = 195, H = 110, [ow, oh] = [cv.width, cv.height];
   [cv.width, cv.height] = [W, H];
@@ -370,9 +375,10 @@ async function playRigCutIn(
   strip.classList.add('rigged');
   strip.classList.toggle('boss-side', enemy);
   caption?.classList.toggle('boss-side', enemy);
-  strip.style.backgroundColor = '#16243f';
+  strip.style.backgroundColor = hurt ? '#2a1024' : '#1b1838';
+  const away = hurt !== enemy; // streaks always run the way the blow travels
   const glow = cx.createRadialGradient(88, 52, 8, 88, 52, 118);
-  glow.addColorStop(0, mid); glow.addColorStop(0.45, dark); glow.addColorStop(1, '#131d38');
+  glow.addColorStop(0, mid); glow.addColorStop(0.45, dark); glow.addColorStop(1, hurt ? '#2a1024' : '#1b1838');
   const scene = (sec: number) => {
     cx.globalAlpha = 1; cx.fillStyle = glow; cx.fillRect(0, 0, W, H);
     cx.fillStyle = light;
@@ -386,8 +392,9 @@ async function playRigCutIn(
     }
     for (let i = 0; i < 24; i++) { // wind: fast when she rushes in, then a drift
       const len = 18 + (i * 19) % 46, speed = 60 + (i * 37) % 70;
-      const x = (i * 61 + sec * speed + 260 * (1 - Math.exp(-sec * 4)) * 0.8) % (W + 80) - 70, y = (i * 47) % H;
-      for (let q = 0; q < 4; q++) { cx.globalAlpha = 0.1 + q * 0.13; cx.fillRect(Math.round(x + q * len / 4), y, Math.ceil(len / 4), i % 5 ? 1 : 2); }
+      const run = (i * 61 + sec * speed + 260 * (1 - Math.exp(-sec * 4)) * 0.8) % (W + 80) - 70, y = (i * 47) % H;
+      const x = away ? W - run - len : run;
+      for (let q = 0; q < 4; q++) { cx.globalAlpha = 0.1 + (away ? 3 - q : q) * 0.13; cx.fillRect(Math.round(x + q * len / 4), y, Math.ceil(len / 4), i % 5 ? 1 : 2); }
     }
     const flash = Math.max(0, 1 - sec / 0.2) * 0.8;
     if (flash) { cx.globalAlpha = flash; cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, W, H); }
@@ -489,13 +496,14 @@ export async function playCutIn({
   const heroKey = ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'].includes(theme) ? theme : save.classId;
   const isPvpBoss = who === 'boss' && stageObj?.id === 900 && ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'].includes(theme);
 
-  // PATCH 220: heroes with a layered rig come alive in their own skill cut-in
-  if (isSkill && (who === 'hero' || isPvpBoss)) {
+  // PATCH 220/221: heroes with rigged poses come alive, both when they strike and when their armour breaks
+  if (who === 'hero' || isPvpBoss) {
     const heroId = isPvpBoss ? theme : heroKey;
-    const band = 220, rig = openCutInRig(heroId, ov.clientWidth || strip.clientWidth || 390, band);
+    const band = 220, rig = openCutInRig(heroId, isAdultMode() ? abStage : 0, !isSkill, ov.clientWidth || strip.clientWidth || 390, band);
     if (rig) {
+      titleEl.textContent = title.split(' • ')[0]; // a short plate keeps the hero in view
       portraitImg?.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
-      await playRigCutIn(ov, strip, cv, cx, captionEl, rig, who === 'boss', RIG_SCENE[heroId] || themeCols[heroId] || themeCols.striker);
+      await playRigCutIn(ov, strip, cv, cx, captionEl, rig, who === 'boss', isSkill ? RIG_SCENE[heroId] || themeCols[heroId] || themeCols.striker : HURT_SCENE, !isSkill);
       return;
     }
   }

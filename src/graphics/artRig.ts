@@ -30,13 +30,6 @@ const RIGS: Record<string, Rig> = {
     eyes: [[153, 92, 10, 4], [170, 94, 7, 3]],
     glow: [-999, -999, 1, 1]
   },
-  vanguard: {
-    size: [395, 593],
-    cloth: [{ area: [80, 440, 45, 80], root: [110, 300], move: [-6, 2], lag: 0.5 }], // cape
-    breath: { full: 190, none: 300, lift: 2.8 },
-    eyes: [[177, 106, 10, 4], [198, 107, 7, 4]],
-    glow: [310, 340, 40, 70]
-  },
   archer: {
     size: [307, 460],
     cloth: [

@@ -5,19 +5,23 @@
  * All numbers are art pixels. A new hero = cut layers + one LAYER_RIGS entry.
  */
 import { preloadSprite, sharedImage } from './assetLoader';
+import { RIG_BOXES } from './rigBoxes';
 
 type V2 = [number, number];
 type V3 = [number, number, number];
 type V4 = [number, number, number, number];
+interface Hang { root: V2; len: number; radial?: boolean; curve: number; move: V2; phase: V3; wave: number; push?: V2; hold: number }
 interface Layer {
   /** [atlas x, atlas y, art x, art y, width, height] */
   box: [number, number, number, number, number, number];
   /** parallax: > 0 is nearer than the body */
   depth: number;
   /** cloth or hair: hangs from `root`, `len` long; radial = measured from the root point, else straight down */
-  hang?: { root: V2; len: number; radial?: boolean; curve: number; move: V2; phase: V3; wave: number; push?: V2; hold: number };
-  /** a stiff thing held at `grip` */
-  grip?: V2;
+  hang?: Hang;
+  /** a stiff thing held at [x, y] that rocks by `rock` (default 1) */
+  grip?: V2; rock?: number;
+  /** loose shards and light that burst out of this point */
+  burst?: V2;
   body?: boolean;
 }
 interface LayerRig {
@@ -25,17 +29,32 @@ interface LayerRig {
   layers: Layer[]; // back to front
   /** chest line lifts by `lift`; still below `none` */
   breath: { full: number; none: number; lift: number };
+  /** the torso sways above the first line and stands still below the second */
+  up: V2;
   neck: { pivot: V2; top: number; bottom: number };
   /** soft masses [cx, cy, rx, ry] that follow the body on a spring */
   soft: [V4, V4];
-  eyes: [V4, V4];
-  glow: V4;
-  /** cut-in framing: the point put at the picture's focus */
-  focus: V2;
+  /** a hand resting on something that does not move */
+  pin?: V4;
+  /** the skirt's hem swings between two lines, except the legs between x0 and x1 */
+  hem?: { y: V2; x: V2 };
+  eyes?: [V4, V4];
+  glow?: V4;
+  /** cut-in framing: this art point lands at `at` (fractions of the band), `tall` art px fill the band's height */
+  frame?: { focus: V2; at: V2; tall: number };
 }
 
 const vert = (y0: number, len: number, move: V2, phase: V3, wave: number, hold: number, x = 0, curve = 1.35) =>
   ({ root: [x, y0] as V2, len, curve, move, phase, wave, hold });
+/** a cape or a mane streaming away from one point */
+const stream = (x: number, y: number, len: number, move: V2, phase: V3 = [0.016, -0.006, -2.3], push: V2 = [0, 0]): Hang =>
+  ({ root: [x, y], len, radial: true, curve: 1.35, move, phase, wave: 1.7, push, hold: 1 });
+/** a cut-in pose: layer boxes come from docs/rig/poses.py */
+const pose = (key: string, parts: Record<string, Omit<Layer, 'box'>>, rest: Omit<LayerRig, 'size' | 'atlas' | 'layers'>): LayerRig => {
+  const { size, atlas, box } = RIG_BOXES[key];
+  return { size, atlas, layers: Object.entries(parts).filter(([n]) => box[n]).map(([n, l]) => ({ ...l, box: box[n] })), ...rest };
+};
+const BODY = { depth: 0, body: true };
 
 const LAYER_RIGS: Record<string, LayerRig> = {
   frost: {
@@ -51,13 +70,103 @@ const LAYER_RIGS: Record<string, LayerRig> = {
       { box: [290, 433, 161, 118, 20, 51], depth: 0.7, hang: vert(120, 45, [3.4, 0.6], [0, 0, 1], 1.3, 1, 171) },
       { box: [167, 3, 68, 52, 132, 293], depth: 1.3, grip: [112, 150] }
     ],
-    breath: { full: 178, none: 246, lift: 2.4 },
+    breath: { full: 178, none: 246, lift: 2.4 }, up: [185, 300],
     neck: { pivot: [157, 140], top: 132, bottom: 154 },
     soft: [[128, 184, 17, 20], [160, 184, 21, 21]],
+    hem: { y: [330, 440], x: [125, 183] },
     eyes: [[137, 116, 8, 4], [155, 111, 11, 6]],
-    glow: [86, 85, 26, 34],
-    focus: [152, 112]
-  }
+    glow: [86, 85, 26, 34]
+  },
+  frost_atk_a: pose('frost_atk_a', {
+    capeL: { depth: -1.6, hang: stream(132, 132, 135, [8, 9], [0.03, 0, 0], [-2, -2]) },
+    capeR: { depth: -1.4, hang: vert(122, 80, [6, 2], [0.02, 0, 1], 1.5, 1, 195) },
+    tail: { depth: -1, hang: stream(163, 86, 108, [7, 10], undefined, [-2, -3]) },
+    body: BODY,
+    fx: { depth: 1.2, burst: [345, 112] },
+    staff: { depth: 1.4, grip: [285, 122], rock: 0.35 }
+  }, {
+    breath: { full: 125, none: 180, lift: 2.6 }, up: [150, 235], neck: { pivot: [185, 105], top: 98, bottom: 114 },
+    soft: [[152, 136, 16, 15], [184, 134, 18, 16]], glow: [372, 98, 45, 26], frame: { focus: [248, 100], at: [0.5, 0.47], tall: 196 }
+  }),
+  frost_atk_b: pose('frost_atk_b', {
+    capeL: { depth: -1.6, hang: stream(125, 165, 100, [8, 6], [0.03, 0, 0], [-2, 0]) },
+    capeR: { depth: -1.4, hang: stream(185, 165, 115, [8, 5], [0.02, 0, 1], [2, 0]) },
+    tail: { depth: -1, hang: stream(147, 116, 85, [6, 5]) },
+    body: BODY,
+    fx: { depth: 1.2, burst: [292, 158] },
+    staff: { depth: 1.2, grip: [85, 95], rock: 0.8 }
+  }, {
+    breath: { full: 165, none: 225, lift: 2.6 }, up: [190, 280], neck: { pivot: [168, 148], top: 141, bottom: 157 },
+    soft: [[133, 180, 15, 15], [164, 180, 17, 15]], glow: [138, 25, 30, 30], frame: { focus: [185, 140], at: [0.5, 0.48], tall: 190 }
+  }),
+  frost_hurt_a: pose('frost_hurt_a', {
+    capeL: { depth: -1.6, hang: stream(150, 134, 145, [9, 9], [0.03, 0, 0], [-4, -2]) },
+    capeR: { depth: -1.4, hang: vert(145, 50, [5, 2], [0.02, 0, 1], 1.5, 1, 205) },
+    tail: { depth: -1, hang: stream(165, 55, 150, [8, 13], undefined, [-4, 0]) },
+    fx: { depth: -0.6, burst: [385, 140] }, // behind the hero: nothing flies across the face
+    body: BODY,
+    staff: { depth: 1.2, grip: [205, 150], rock: 0.5 }
+  }, {
+    breath: { full: 145, none: 205, lift: 2.8 }, up: [170, 250], neck: { pivot: [188, 122], top: 104, bottom: 126 },
+    soft: [[171, 157, 17, 16], [203, 155, 14, 15]], frame: { focus: [215, 112], at: [0.5, 0.48], tall: 200 }
+  }),
+  frost_hurt_b: pose('frost_hurt_b', {
+    capeL: { depth: -1.6, hang: stream(152, 138, 125, [8, 7], [0.03, 0, 0], [-3, 0]) },
+    capeR: { depth: -1.4, hang: stream(235, 132, 125, [8, 5], [0.02, 0, 1], [2, 0]) },
+    tail: { depth: -1, hang: stream(182, 76, 105, [8, 9], undefined, [-3, -1]) },
+    fx: { depth: -0.6, burst: [200, 120] }, // behind the hero: nothing flies across the face
+    body: BODY
+  }, {
+    breath: { full: 125, none: 185, lift: 3.2 }, up: [150, 240], neck: { pivot: [208, 98], top: 90, bottom: 106 },
+    soft: [[172, 137, 15, 15], [211, 136, 18, 16]], frame: { focus: [205, 95], at: [0.5, 0.48], tall: 180 }
+  }),
+  vanguard: pose('vanguard', {
+    cape: { depth: -1.6, hang: { ...vert(222, 235, [8, 3], [0.03, 0, 0], 1.6, 0.6, 110), push: [-1.5, 0] } },
+    body: BODY,
+    shield: { depth: 0.3, grip: [312, 300], rock: 0 }
+  }, {
+    breath: { full: 190, none: 292, lift: 2.8 }, up: [205, 330], neck: { pivot: [188, 152], top: 138, bottom: 162 },
+    soft: [[196, 203, 58, 24], [188, 258, 50, 32]], pin: [308, 262, 52, 48],
+    eyes: [[178, 106, 9, 4], [198, 106, 7, 4]], glow: [307, 352, 34, 62]
+  }),
+  vanguard_atk_a: pose('vanguard_atk_a', {
+    capeL: { depth: -1.6, hang: stream(150, 120, 170, [9, 9], [0.022, 0, 0], [-3, -2]) },
+    capeR: { depth: -1.4, hang: vert(150, 50, [5, 2], [0.02, 0, 1], 1.5, 1, 258) },
+    body: BODY,
+    shield: { depth: 2, grip: [286, 158], rock: 0.6 }
+  }, {
+    breath: { full: 125, none: 190, lift: 2.8 }, up: [165, 235], neck: { pivot: [252, 108], top: 84, bottom: 112 },
+    soft: [[222, 124, 44, 22], [214, 164, 38, 22]], glow: [345, 160, 30, 52], frame: { focus: [225, 95], at: [0.43, 0.49], tall: 196 }
+  }),
+  vanguard_atk_b: pose('vanguard_atk_b', {
+    capeL: { depth: -1.6, hang: stream(150, 130, 165, [9, 9], [0.022, 0, 0], [-3, -2]) },
+    capeR: { depth: -1.4, hang: vert(172, 60, [5, 2], [0.02, 0, 1], 1.5, 1, 285) },
+    body: BODY,
+    shield: { depth: 2, grip: [322, 160], rock: 0.6 },
+    fx: { depth: 2.4, burst: [400, 200] }
+  }, {
+    breath: { full: 150, none: 225, lift: 2.8 }, up: [195, 262], neck: { pivot: [262, 128], top: 104, bottom: 130 },
+    soft: [[228, 154, 48, 24], [218, 196, 42, 25]], glow: [406, 140, 36, 60], frame: { focus: [262, 108], at: [0.45, 0.5], tall: 220 }
+  }),
+  vanguard_hurt_a: pose('vanguard_hurt_a', {
+    capeL: { depth: -1.6, hang: stream(150, 145, 150, [9, 8], [0.022, 0, 0], [-4, 0]) },
+    capeR: { depth: -1.4, hang: vert(160, 50, [5, 2], [0.02, 0, 1], 1.5, 1, 270) },
+    fx: { depth: -0.6, burst: [250, 100] }, // behind the hero: nothing flies across the face
+    body: BODY,
+    shield: { depth: 1.6, grip: [298, 150], rock: 1 }
+  }, {
+    breath: { full: 125, none: 195, lift: 3 }, up: [170, 240], neck: { pivot: [240, 105], top: 84, bottom: 110 },
+    soft: [[216, 130, 44, 22], [212, 170, 40, 23]], frame: { focus: [232, 100], at: [0.43, 0.49], tall: 206 }
+  }),
+  vanguard_hurt_b: pose('vanguard_hurt_b', {
+    capeL: { depth: -1.6, hang: stream(110, 200, 130, [9, 6], [0.022, 0, 0], [-3, 0]) },
+    fx: { depth: -0.6, burst: [230, 140] }, // behind the hero: nothing flies across the face
+    body: BODY,
+    shield: { depth: 1.4, grip: [292, 180], rock: 0.7 }
+  }, {
+    breath: { full: 150, none: 235, lift: 3.4 }, up: [205, 280], neck: { pivot: [238, 118], top: 100, bottom: 124 },
+    soft: [[208, 160, 50, 26], [205, 210, 42, 26]], frame: { focus: [245, 118], at: [0.43, 0.5], tall: 222 }
+  })
 };
 
 export const hasLayerRig = (id: string) => id in LAYER_RIGS;
@@ -66,19 +175,21 @@ export const layerRigPath = (id: string) => `${import.meta.env.BASE_URL}assets/r
 const VERT = `precision highp float;
 attribute vec2 p;varying vec2 src;varying vec2 art;
 uniform vec2 atlas;uniform vec4 org;uniform vec2 view;uniform vec3 cam;uniform float t,wind,par;
-uniform float body,held;uniform vec2 root;uniform vec4 hang;uniform vec4 move;uniform vec3 phase;uniform vec2 grip;
+uniform float body,held,rock;uniform vec2 up;uniform vec4 pin,hem,burst;uniform vec2 root;uniform vec4 hang;uniform vec4 move;uniform vec3 phase;uniform vec2 grip;
 uniform vec3 breath;uniform float air,late;uniform vec2 sway;uniform vec4 neck;uniform float tilt;uniform vec4 soft[2];uniform vec2 loose;
 float blob(vec2 q,vec4 e){vec2 d=(q-e.xy)/e.zw;float r=dot(d,d);return exp(-r*r*.9);}
 vec2 torso(vec2 q){
-  float up=1.-smoothstep(185.,300.,q.y);
-  vec2 d=vec2(sway.x*up,sway.y*up-breath.z*air*(1.-smoothstep(breath.x,breath.y,q.y)));
+  float u=1.-smoothstep(up.x,up.y,q.y);
+  vec2 d=vec2(sway.x*u,sway.y*u-breath.z*air*(1.-smoothstep(breath.x,breath.y,q.y)));
   float a=blob(q,soft[0]),b=blob(q,soft[1]),w=min(1.,a+b);
   vec2 c=(soft[0].xy+soft[1].xy)*.5;
   float low=mix(.55,1.15,smoothstep(-1.,1.,(q.y-c.y)/soft[1].w));
   d+=vec2((q.x-c.x)*.035*air,1.*air-2.2*late)*w;
   d+=loose*w*low;
   float h=1.-smoothstep(neck.z,neck.w,q.y);
-  return d+h*vec2(-(q.y-neck.y),q.x-neck.x)*tilt;
+  d+=h*vec2(-(q.y-neck.y),q.x-neck.x)*tilt;
+  if(pin.z>0.)d*=smoothstep(.6,1.4,length((q-pin.xy)/pin.zw));
+  return d;
 }
 float clip01(float v){return clamp(v,0.,1.15);}
 float flow(float s,float f){
@@ -92,14 +203,18 @@ void main(){
     d=mix(d,torso(root),held>=1.?1.:held*s);
     d+=a*(vec2(move.x*flow(s*hang.z,f),move.y*flow(s*hang.z,f+1.3))+move.zw);
   }
-  if(grip.x>0.){float a=.0087*sin(1.05*t-.3);vec2 r=p-grip;d=torso(grip)+vec2(-r.y,r.x)*a;}
-  if(body>.5){float s=smoothstep(330.,440.,p.y)*(1.-smoothstep(118.,132.,p.x)*(1.-smoothstep(176.,190.,p.x)));d.x+=3.2*s*flow(s*1.4,p.x*.02+.5);}
+  if(grip.x>0.){float a=.0087*rock*sin(1.05*t-.3);vec2 r=p-grip;d=torso(grip)+vec2(-r.y,r.x)*a;}
+  if(body>.5&&hem.y>0.){float s=smoothstep(hem.x,hem.y,p.y)*(1.-smoothstep(hem.z-7.,hem.z+7.,p.x)*(1.-smoothstep(hem.w-7.,hem.w+7.,p.x)));d.x+=3.2*s*flow(s*1.4,p.x*.02+.5);}
+  if(burst.x>0.){
+    vec2 r=p-burst.xy;float c=cos(burst.w),s=sin(burst.w);
+    d=vec2(c*r.x-s*r.y,s*r.x+c*r.y)*burst.z-r+vec2(sin(1.4*t+p.y*.045),cos(1.2*t+p.x*.04))*1.4;
+  }
   src=p-org.zw+org.xy;art=p;
   vec2 q=(p+d+vec2(par,0.))*cam.z+cam.xy;
   gl_Position=vec4(q/view*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }`;
 const FRAG = `precision highp float;varying vec2 src;varying vec2 art;uniform sampler2D tex;uniform vec2 atlas;uniform vec4 org;
-uniform float sharp,lid,body,t,sweep;uniform vec4 eye[2];uniform vec4 glow;uniform float shine;
+uniform float sharp,lid,body,t,sweep;uniform vec4 eye[2];uniform vec4 glow;uniform float shine,fade;
 vec4 px(vec2 v){v-=.5;vec2 i=floor(v),f=clamp((v-i-.5)*sharp+.5,0.,1.);return texture2D(tex,(i+f+.5)/atlas);}
 void main(){
   vec4 c=px(src);
@@ -116,7 +231,7 @@ void main(){
     c.rgb+=c.a*exp(-dot(g,g))*(.1+.1*sin(2.09*t)+.42*band)*vec3(.75,.95,1.);
   }
   float w=(art.x*.9+art.y*.5-sweep)/18.;c.rgb+=c.a*exp(-w*w)*.38*vec3(.8,.95,1.);
-  gl_FragColor=vec4(min(c.rgb,c.aaa),c.a);
+  gl_FragColor=vec4(min(c.rgb,c.aaa),c.a)*fade;
 }`;
 
 const ease = (a: number, b: number, v: number) => { const x = Math.max(0, Math.min(1, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -133,17 +248,23 @@ function blinkAt(t: number): number {
   return Math.max(one(u), n % 3 === 1 ? one(u - 0.36) : 0);
 }
 
-export interface RigFrame { cam?: V3; wind?: number; depth?: number; sweep?: number }
+export interface RigFrame { cam?: V3; wind?: number; depth?: number; sweep?: number; burst?: V3 }
+interface Loaded { rig: LayerRig; tex: WebGLTexture | null; vbo: WebGLBuffer | null; ibo: WebGLBuffer | null; parts: { l: Layer; from: number; n: number }[] }
 
 export class LayerRigView {
   readonly canvas = document.createElement('canvas');
   lost = false;
   private gl: WebGLRenderingContext;
   private u: Record<string, WebGLUniformLocation | null> = {};
-  private parts: { l: Layer; from: number; n: number }[] = [];
+  private all = new Map<string, Loaded>();
+  private now!: Loaded;
+  /** shoves the whole body (a hit, the stop after a dash); art px, by time */
+  jolt: (t: number) => V2 = () => [0, 0];
   private t = 0; private x: V2 = [0, 0]; private v: V2 = [0, 0];
 
-  constructor(readonly rig: LayerRig, img: HTMLImageElement) {
+  get rig(): LayerRig { return this.now.rig; }
+
+  constructor(rigs: Record<string, { rig: LayerRig; img: HTMLImageElement }>) {
     const gl = this.canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
     if (!gl) throw new Error('no webgl');
     this.gl = gl;
@@ -159,9 +280,19 @@ export class LayerRigView {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('layerRig link');
     gl.useProgram(prog);
-    for (const n of ['atlas', 'org', 'view', 'cam', 't', 'wind', 'par', 'body', 'held', 'root', 'hang', 'move', 'phase', 'grip', 'breath', 'air', 'late', 'sway', 'neck', 'tilt', 'soft', 'loose', 'sharp', 'lid', 'sweep', 'eye', 'glow', 'shine']) this.u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['atlas', 'org', 'view', 'cam', 't', 'wind', 'par', 'body', 'held', 'root', 'hang', 'move', 'phase', 'grip', 'breath', 'air', 'late', 'sway', 'neck', 'tilt', 'soft', 'loose', 'sharp', 'lid', 'sweep', 'eye', 'glow', 'shine', 'fade', 'rock', 'up', 'pin', 'hem', 'burst']) this.u[n] = gl.getUniformLocation(prog, n);
+    gl.enableVertexAttribArray(0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    for (const [key, { rig, img }] of Object.entries(rigs)) this.all.set(key, this.load(rig, img));
+    this.pick(Object.keys(rigs)[0]);
+    this.reset(1);
+  }
+
+  private load(rig: LayerRig, img: HTMLImageElement): Loaded {
+    const { gl } = this, pts: number[] = [], idx: number[] = [], C = 4, parts: Loaded['parts'] = [];
     // one mesh of 4px cells per layer
-    const pts: number[] = [], idx: number[] = [], C = 4;
     for (const l of rig.layers) {
       const [, , x, y, w, h] = l.box, nx = Math.ceil(w / C), ny = Math.ceil(h / C), base = pts.length / 2, from = idx.length;
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) pts.push(x + Math.min(w, i * C), y + Math.min(h, j * C));
@@ -169,28 +300,42 @@ export class LayerRigView {
         const a = base + j * (nx + 1) + i, b = a + nx + 1;
         idx.push(a, a + 1, b, a + 1, b + 1, b);
       }
-      this.parts.push({ l, from, n: idx.length - from });
+      parts.push({ l, from, n: idx.length - from });
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const vbo = gl.createBuffer(), ibo = gl.createBuffer(), tex = gl.createTexture();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform2fv(this.u.atlas, rig.atlas);
-    gl.uniform3f(this.u.breath, rig.breath.full, rig.breath.none, rig.breath.lift);
-    gl.uniform4f(this.u.neck, ...rig.neck.pivot, rig.neck.top, rig.neck.bottom);
-    gl.uniform4fv(this.u.soft, rig.soft.flat());
-    gl.uniform4fv(this.u.eye, rig.eyes.flat());
-    gl.uniform4fv(this.u.glow, rig.glow);
-    this.reset(1);
+    return { rig, tex, vbo, ibo, parts };
+  }
+
+  keys(): string[] { return [...this.all.keys()]; }
+
+  /** switches to another loaded picture */
+  pick(key: string): boolean {
+    const { gl, u } = this, it = this.all.get(key);
+    if (!it) return false;
+    this.now = it;
+    const { rig } = it;
+    gl.bindTexture(gl.TEXTURE_2D, it.tex);
+    gl.bindBuffer(gl.ARRAY_BUFFER, it.vbo);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, it.ibo);
+    gl.uniform2fv(u.atlas, rig.atlas);
+    gl.uniform3f(u.breath, rig.breath.full, rig.breath.none, rig.breath.lift);
+    gl.uniform2fv(u.up, rig.up);
+    gl.uniform4f(u.neck, ...rig.neck.pivot, rig.neck.top, rig.neck.bottom);
+    gl.uniform4fv(u.soft, rig.soft.flat());
+    gl.uniform4fv(u.pin, rig.pin ?? [0, 0, 0, 0]);
+    gl.uniform4f(u.hem, ...(rig.hem?.y ?? [0, 0] as V2), ...(rig.hem?.x ?? [0, 0] as V2));
+    gl.uniform4fv(u.eye, (rig.eyes ?? [[0, 0, 0, 0], [0, 0, 0, 0]]).flat());
+    gl.uniform4fv(u.glow, rig.glow ?? [-999, -999, 1, 1]);
+    return true;
   }
 
   /** `push` throws the soft parts (the hero has just stopped after a dash) */
@@ -198,8 +343,8 @@ export class LayerRigView {
     this.t = t; this.x = this.anchor(t); this.v = push;
   }
   private anchor(t: number): V2 {
-    const w = weightAt(t);
-    return [Math.sin(1.05 * t) * 1.4 + w[0], w[1] - this.rig.breath.lift * breathAt(t)];
+    const w = weightAt(t), j = this.jolt(t);
+    return [Math.sin(1.05 * t) * 1.4 + w[0] + j[0], w[1] + j[1] - this.rig.breath.lift * breathAt(t)];
   }
 
   draw(t: number, f: RigFrame = {}): void {
@@ -216,7 +361,7 @@ export class LayerRigView {
         this.x[i] += this.v[i] * dt;
       }
     }
-    const a = this.anchor(t), w = weightAt(t), lim = (v: number, m: number) => m * Math.tanh(v / m);
+    const a = this.anchor(t), w = weightAt(t), j = this.jolt(t), lim = (v: number, m: number) => m * Math.tanh(v / m);
     const cam = f.cam ?? [0, 0, canvas.width / rig.size[0]];
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -227,17 +372,21 @@ export class LayerRigView {
     gl.uniform1f(u.wind, f.wind ?? 0);
     gl.uniform1f(u.air, breathAt(t));
     gl.uniform1f(u.late, breathAt(t - 0.25));
-    gl.uniform2f(u.sway, Math.sin(1.05 * t) * 1.4 + w[0], w[1]);
-    gl.uniform1f(u.tilt, -0.021 * Math.sin(1.05 * t - 0.7) - 0.006 * Math.sin(2.1 * t - 0.4) - w[0] * 0.004);
+    gl.uniform2f(u.sway, Math.sin(1.05 * t) * 1.4 + w[0] + j[0], w[1] + j[1]);
+    gl.uniform1f(u.tilt, -0.021 * Math.sin(1.05 * t - 0.7) - 0.006 * Math.sin(2.1 * t - 0.4) - w[0] * 0.004 - j[0] * 0.005);
     gl.uniform2f(u.loose, lim((this.x[0] - a[0]) * 1.3, 2.6), lim((this.x[1] - a[1]) * 2.1, 4.2));
-    gl.uniform1f(u.lid, blinkAt(t));
+    gl.uniform1f(u.lid, rig.eyes ? blinkAt(t) : 0);
     gl.uniform1f(u.sweep, f.sweep ?? -999);
-    for (const { l, from, n } of this.parts) {
+    for (const { l, from, n } of this.now.parts) {
       const h = l.hang;
       gl.uniform4f(u.org, l.box[0], l.box[1], l.box[2], l.box[3]);
       gl.uniform1f(u.par, l.depth * (f.depth ?? 0));
       gl.uniform1f(u.body, l.body ? 1 : 0);
-      gl.uniform1f(u.shine, l.grip ? 1 : 0);
+      gl.uniform1f(u.shine, l.grip && rig.glow ? 1 : 0);
+      gl.uniform1f(u.rock, l.rock ?? 1);
+      const [size, turn, alpha] = f.burst ?? [1, 0, 1];
+      gl.uniform4f(u.burst, ...(l.burst ?? [0, 0] as V2), size, turn);
+      gl.uniform1f(u.fade, l.burst ? alpha : 1);
       gl.uniform2fv(u.grip, l.grip ?? [0, 0]);
       gl.uniform4f(u.hang, h?.len ?? 0, h?.curve ?? 1, h?.wave ?? 0, h?.radial ? 1 : 0);
       if (h) {
@@ -254,17 +403,19 @@ export class LayerRigView {
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-async function build(id: string): Promise<LayerRigView | null> {
-  const path = layerRigPath(id);
-  if (!LAYER_RIGS[id] || calm() || !(await preloadSprite(path))) return null;
-  try { return new LayerRigView(LAYER_RIGS[id], sharedImage(path)); } catch (e) { console.warn(e); return null; }
+async function build(ids: string[]): Promise<LayerRigView | null> {
+  if (calm()) return null;
+  const got: Record<string, { rig: LayerRig; img: HTMLImageElement }> = {};
+  for (const id of ids) if (LAYER_RIGS[id] && await preloadSprite(layerRigPath(id))) got[id] = { rig: LAYER_RIGS[id], img: sharedImage(layerRigPath(id)) };
+  if (!Object.keys(got).length) return null;
+  try { return new LayerRigView(got); } catch (e) { console.warn(e); return null; }
 }
 
 /** Living portrait for a menu. `rigfail` fires on the canvas when the still image has to come back. */
 export function mountLayerRig(id: string, onReady: () => void, onFail: () => void): { canvas: HTMLCanvasElement; stop(): void } {
   const host = document.createElement('canvas'); // swapped for the real one as soon as the layers are loaded
   let view: LayerRigView | null = null, raf = 0, off = false;
-  void build(id).then(v => {
+  void build([id]).then(v => {
     if (!v) { onFail(); return; }
     if (off || !host.isConnected) { v.free(); return; }
     view = v;
@@ -289,41 +440,58 @@ export function mountLayerRig(id: string, onReady: () => void, onFail: () => voi
   return { canvas: host, stop() { off = true; cancelAnimationFrame(raf); view?.free(); } };
 }
 
-// ---- cut-in: one prepared view, built behind the loading screen ----
-let ready: { id: string; view: LayerRigView } | null = null;
-export async function warmCutInRig(id: string): Promise<void> {
-  if (!hasLayerRig(id) || (ready?.id === id && !ready.view.lost)) return;
-  ready?.view.free();
+// ---- cut-ins: one prepared view with every pose of the heroes in this fight, built behind the loading screen ----
+const POSES = ['atk_a', 'atk_b', 'hurt_a', 'hurt_b'];
+export const cutInRigKeys = (heroes: string[]) => heroes.flatMap(h => POSES.map(p => `${h}_${p}`)).filter(k => k in LAYER_RIGS);
+let ready: LayerRigView | null = null;
+export async function warmCutInRig(heroes: string[]): Promise<void> {
+  const keys = cutInRigKeys(heroes);
+  if (ready && !ready.lost && keys.every(k => ready!.keys().includes(k))) return;
+  ready?.free();
   ready = null;
-  const view = await build(id);
+  const view = keys.length ? await build(keys) : null;
   if (!view) return;
-  ready = { id, view };
+  ready = view;
   view.canvas.width = view.canvas.height = 8;
-  view.draw(1);
+  for (const k of view.keys()) { view.pick(k); view.draw(1); }
 }
 
-/** The hero rushes in, stops, and hair, cloth and body settle while the camera creeps closer (k = 0..1). */
-export function openCutInRig(id: string, cssW: number, cssH: number): { canvas: HTMLCanvasElement; draw(k: number, sec: number): void } | null {
-  if (!ready || ready.id !== id || ready.view.lost) return null;
-  const v = ready.view, dpr = Math.min(3, window.devicePixelRatio || 1), c = v.canvas;
+/**
+ * Attack: the hero rushes in, stops, the blow bursts open and hair, cloth and body follow through.
+ * Hurt: the blow throws the hero back from the enemy's side, shards fly, everything swings after it and settles.
+ */
+export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: number, cssH: number): { canvas: HTMLCanvasElement; draw(k: number, sec: number): void } | null {
+  const key = `${hero}_${hurt ? (stage >= 2 ? 'hurt_b' : 'hurt_a') : stage >= 1 ? 'atk_b' : 'atk_a'}`;
+  if (!ready || ready.lost || !ready.pick(key)) return null;
+  const v = ready, dpr = Math.min(3, window.devicePixelRatio || 1), c = v.canvas, { focus, at, tall } = v.rig.frame!;
   [c.width, c.height] = [Math.round(cssW * dpr), Math.round(cssH * dpr)];
-  const T0 = 0.95;
-  v.reset(T0, [16, 26]);
-  const art = (cssH / 147) * dpr; // the band shows about 147 art px of her
+  const T0 = 0.95, art = (cssH / tall) * dpr;
+  const from = hurt ? 0.02 : 0.3; // when the body meets the stop
+  v.jolt = t => {
+    const s = t - T0 - from;
+    if (s < 0) return [0, 0];
+    return hurt
+      ? [-11 * Math.exp(-3.2 * s) * Math.sin(Math.min(8.5 * s, 40)), 5 * Math.exp(-3.6 * s) * Math.sin(10 * s)]
+      : [8 * Math.exp(-3.6 * s) * Math.sin(8.5 * s), 3 * Math.exp(-4 * s) * Math.sin(9 * s)];
+  };
+  v.reset(T0, hurt ? [-30, 30] : [18, 26]);
   return {
     canvas: c,
     draw(k, sec) {
-      const e = 1 - (1 - Math.min(1, sec / 0.5)) ** 3;
-      const z = art * (1.02 + 0.06 * ease(0, 1, k) + 0.1 * (1 - e));
-      const x = c.width * (0.45 + 0.02 * k) - (1 - e) * c.width * 0.45;
+      const e = 1 - (1 - Math.min(1, sec / (hurt ? 0.7 : 0.5))) ** 3;
+      const open = 1 - (1 - Math.max(0, Math.min(1, (sec - (hurt ? 0 : 0.14)) / (hurt ? 0.55 : 0.5)))) ** 3;
+      const z = art * (hurt ? 1.1 - 0.08 * ease(0, 1, k) + 0.1 * (1 - e) : 1 + 0.05 * ease(0, 1, k) + 0.12 * (1 - e));
+      const shake = hurt ? 5 * dpr * Math.exp(-sec * 7) : 0;
+      const x = c.width * (at[0] + (hurt ? -0.02 : 0.02) * (k - 0.5) + (hurt ? 0.3 : -0.5) * (1 - e)) + shake * Math.sin(sec * 70);
       v.draw(T0 + sec, {
-        cam: [x - v.rig.focus[0] * z, c.height * 0.48 - v.rig.focus[1] * z, z],
-        wind: 1.5 * Math.exp(-sec * 2.2), depth: (1 - e) * 5 - 1.4 + 1.6 * k,
-        sweep: sec < 0.45 ? -999 : 60 + 320 * Math.min(1, (sec - 0.45) / 0.7)
+        cam: [x - focus[0] * z, c.height * at[1] - focus[1] * z + shake * Math.cos(sec * 61), z],
+        wind: (hurt ? 2 : 1.6) * Math.exp(-sec * 1.9), depth: (1 - e) * (hurt ? -4 : 5) - 1.2 + 1.8 * k,
+        burst: hurt ? [0.35 + 0.65 * open + 0.09 * sec, 0, Math.min(1, sec / 0.08)] : [0.5 + 0.5 * open + 0.03 * sec, -0.7 * (1 - open) + 0.035 * sec, Math.min(1, open * 2)],
+        sweep: hurt || sec < 0.45 ? -999 : 60 + 420 * Math.min(1, (sec - 0.45) / 0.7)
       });
     }
   };
 }
 
 /** test hook (scratch capture scripts) */
-export const __view = () => (import.meta.env.DEV ? ready?.view : undefined);
+export const __view = () => (import.meta.env.DEV ? ready : undefined);
