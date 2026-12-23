@@ -34,35 +34,9 @@ export const JAWS_MS = 1900, JAWS = { crack: 0.17, rise: 0.27, hit: 0.36, fall: 
 export const WALL_MS = 1600, WALL = { up: [0.03, 0.12, 0.21], ring: 0.34, sink: 0.62 };
 export const GEODE_MS = 1900, GEODE = { up: 0.15, split: 0.2, heal: 0.36, close: 0.76 };
 
-/** Gold ore worked into an existing sheet of rock (the user's sheets): only stone pixels take it, dust does not. */
-const oreSheets = new Map<HTMLImageElement, HTMLCanvasElement>();
-export function oreSheet(img: HTMLImageElement, fw: number, amount = 1): CanvasImageSource | null {
-  if (!img.complete || !img.naturalWidth) return null;
-  const hit = oreSheets.get(img);
-  if (hit) return hit;
-  const cv = document.createElement('canvas');
-  cv.width = img.naturalWidth; cv.height = img.naturalHeight;
-  const c = cv.getContext('2d', { willReadFrequently: true })!;
-  c.drawImage(img, 0, 0);
-  const d = c.getImageData(0, 0, cv.width, cv.height), H = cv.height;
-  for (let y = 0; y < H; y++) for (let x = 0; x < cv.width; x++) {
-    const i = (y * cv.width + x) * 4, r = d.data[i], b = d.data[i + 2], lum = r * 0.3 + d.data[i + 1] * 0.59 + b * 0.11;
-    if (d.data[i + 3] < 120 || lum > 135 || lum < 30 || r - b > 42) continue;
-    const X = (x % fw) - fw / 2, Y = H - y;
-    // a few wandering veins climbing out of the ground, thick and thin
-    const n = Math.sin(X * 0.33 + Math.sin(Y * 0.21) * 2.3 + Math.sin(X * 0.09 + Y * 0.05) * 3), thick = 0.16 + 0.13 * Math.sin(Y * 0.37 + X * 0.2);
-    if (Math.abs(n) > thick * amount) continue;
-    const col = lum > 95 ? [255, 216, 78] : lum > 62 ? [245, 168, 28] : [184, 105, 15];
-    d.data[i] = col[0]; d.data[i + 1] = col[1]; d.data[i + 2] = col[2];
-  }
-  c.putImageData(d, 0, 0);
-  oreSheets.set(img, cv);
-  return cv;
-}
-
 // ───────── drawing ─────────
 /** One frame of the atlas; `i` wraps for loose stones, clamps for animations (see `at`). */
-export const spr = A.spr, earthReady = A.ready, earthImage = img;
+export const earth = A, spr = A.spr, earthReady = A.ready, earthImage = img;
 
 /** The gold of every sprite on its own, in white heat: laid over a stone, its veins light up. */
 let veins: HTMLCanvasElement | null = null;
@@ -97,7 +71,7 @@ function rubble(c: C, u: number, x: number, y: number, ground: number, n: number
   }
 }
 /** Soil thrown up: billows that roll apart along the floor. Narrow ones start late, wide ones are two clouds side by side. */
-function dust(c: C, u: number, x: number, ground: number, w: number, q: number, seed: number): void {
+export function dust(c: C, u: number, x: number, ground: number, w: number, q: number, seed: number): void {
   if (q <= 0 || q >= 1) return;
   const W = w / u, flip = seed % 2 > 0, y = ground + 2 * u;
   if (W < 34) { put(c, u, at('cloud', q, 5), x, y, { flip }); return; }
@@ -305,13 +279,13 @@ export function drawGeode(p: number, s: FxStage | null): boolean {
 }
 
 /** Ore torn out of the floor round his fallen colossus (ULT). `q` = time since the impact, `end` = when it crumbles (fractions). */
-export function oreCrown(s: FxStage, x: number, q: number, end: number, sec: number): void {
+export function oreCrown(s: FxStage, x: number, q: number, end: number, sec: number, wide = 1): void {
   if (!earthReady()) return;
   const { front: F, back: B, half: u, ground } = s, floor = ground + u, down = (i: number): number => gone(q, end + i * 0.012, 0.1), d = clamp((q - end) / 0.12);
-  for (const [dx, i] of [[-42, 0], [46, 1]]) if (d < 1) put(B, u, fallen(d), x + dx * u, floor, { up: punch((q - i * 0.02) / 0.06) * sink(d), flip: dx < 0, glow: 1 - q * 9 });
-  ([[-44, 'spike', 5, 0], [46, 'spike', 2, 1], [-58, 'ore', 0, 1], [34, 'ore', 2, 2], [-31, 'boulder', 0, 2], [60, 'boulder', 3, 3]] as [number, Name, number, number][]).forEach(([dx, n, k, i]) => put(F, u, spr(n, k), x + dx * u + jolt(q, end - 0.03, 0.03, u), floor + 2 * u, { up: punch((q - 0.01 - i * 0.012) / 0.06) * down(i) * (n === 'spike' ? 0.7 : 1), flip: dx < 0, glow: 1 - q * 9 }));
-  dust(F, u, x, ground, 90 * u, q / 0.18, 4);
-  rubble(F, u, x, floor, floor, 20, 90, q * sec, { spread: 2.5, speed: 150, life: 1.1 });
+  for (const [dx, i] of [[-42, 0], [46, 1]]) if (d < 1) put(B, u, fallen(d), x + dx * wide * u, floor, { up: punch((q - i * 0.02) / 0.06) * sink(d), flip: dx < 0, glow: 1 - q * 9 });
+  ([[-44, 'spike', 5, 0], [46, 'spike', 2, 1], [-58, 'ore', 0, 1], [34, 'ore', 2, 2], [-31, 'boulder', 0, 2], [60, 'boulder', 3, 3]] as [number, Name, number, number][]).forEach(([dx, n, k, i]) => put(wide > 1 && Math.abs(dx) < 44 ? B : F, u, spr(n, k), x + dx * wide * u + jolt(q, end - 0.03, 0.03, u), floor + 2 * u, { up: punch((q - 0.01 - i * 0.012) / 0.06) * down(i) * (n === 'spike' ? 0.7 : 1), flip: dx < 0, glow: 1 - q * 9 }));
+  dust(F, u, x, ground, 90 * wide * u, q / 0.18, 4);
+  rubble(wide > 1 ? B : F, u, x, floor, floor, 20, 90, q * sec, { spread: 2.5, speed: 150, life: 1.1 });
 }
 
 /** Light up the veins and touch every move behind the loading screen, so no skill hitches the first time it fires. */

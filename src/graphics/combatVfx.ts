@@ -74,7 +74,7 @@ import { drawStrikerUlt } from './strikerUlt';
 import { drawFrostUlt } from './frostUlt';
 import { drawArcherUlt } from './archerUlt';
 import { drawReaperUlt } from './reaperUlt';
-import { drawVanguardUlt } from './vanguardUlt';
+import { drawVanguardUlt, warmVanguardUlt } from './vanguardUlt';
 import { drawBash, drawGeode, drawJaws, drawPhalanx, drawRam, warmGoldEarth } from './goldEarth';
 import { clearSpriteFx, spawnSpriteFx } from './spriteFx';
 import { crescent, domeArcs, motes, PAL, pillar, rayBurst, rayImplode, streak } from './pixelArtFx';
@@ -533,7 +533,7 @@ export function warmUpStageVfx(): void {
     const im = sharedImage(p);
     if (im.complete && im.naturalWidth) cx.drawImage(im, 0, 0, 1, 1);
   }
-  if (save.classId === 'vanguard') warmGoldEarth();
+  if (save.classId === 'vanguard') { warmGoldEarth(); warmVanguardUlt(); }
   if (save.classId === 'frost') warmStorm();
   const hero = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
   if (hero && hero.width) cx.drawImage(hero, 0, 0, 1, 1);

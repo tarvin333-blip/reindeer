@@ -9,6 +9,9 @@
  */
 import { sharedImage } from '../graphics/assetLoader';
 import { bodyRect } from '../graphics/bodyAnchor';
+import { earth, earthReady } from '../graphics/goldEarth';
+import type { Atlas, Put, Spr } from '../graphics/spriteAtlas';
+import { colossus } from '../graphics/vanguardUlt';
 import { battle, COLS, phys, ROWS } from './physics';
 
 type C = CanvasRenderingContext2D;
@@ -42,7 +45,7 @@ function open(): boolean {
   const a = app.getBoundingClientRect(), b = board.getBoundingClientRect(), s = stage?.getBoundingClientRect();
   const P = 2 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1), k = b.width / phys.cw / P;
   G.w = Math.ceil(a.width / P); G.h = Math.ceil(a.height / P);
-  if (cv.width !== G.w || cv.height !== G.h) { cv.width = G.w; cv.height = G.h; }
+  if (cv.width !== G.w * 2 || cv.height !== G.h * 2) { cv.width = G.w * 2; cv.height = G.h * 2; } // 1 backing px = 1 CSS px, drawn in cells of 2
   cv.style.left = `${a.left}px`; cv.style.top = `${a.top}px`; cv.style.width = `${G.w * P}px`; cv.style.height = `${G.h * P}px`;
   G.cs = phys.cellSize * k;
   G.ox = (b.left - a.left) / P + phys.gridX * k;
@@ -69,7 +72,10 @@ function run(dur: number, draw: Scene['draw'], delay = 0): void {
 function tick(now: number): void {
   raf = 0;
   if (!g || !cv) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
+  g.scale(2, 2);
+  g.imageSmoothingEnabled = false;
   if (!battle.active) { resetFlow(); return; }
   for (let i = scenes.length - 1; i >= 0; i--) if (now - scenes[i].t0 >= scenes[i].dur) scenes.splice(i, 1);
   for (const s of scenes) if (now >= s.t0) { g.save(); s.draw(g, now - s.t0); g.restore(); }
@@ -91,6 +97,13 @@ const px = (c: C, x: number, y: number, w: number, h: number, col: string): void
   c.fillStyle = col;
   c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
 };
+/** An illustrated sprite on the hero's pixel size (3 CSS px), placed in flow cells but moved in single CSS px. `turn` = quarter turns. */
+function art<N extends string>(c: C, a: Atlas<N>, s: Spr, x: number, y: number, o: Put & { turn?: number } = {}): void {
+  c.save();
+  c.scale(0.5, 0.5);
+  if (o.turn) { c.translate(Math.round(x * 2), Math.round(y * 2)); c.rotate(o.turn * Math.PI / 2); a.put(c, 1.5, s, 0, 0, o); } else a.put(c, 1.5, s, x * 2, y * 2, o);
+  c.restore();
+}
 const X = (c: number): number => G.ox + c * G.cs;
 const Y = (r: number): number => G.oy + r * G.cs;
 /** Top row of the stack in a column (ROWS = empty). */
@@ -296,15 +309,12 @@ export function hammerWave(fromX: number | undefined, rowHit: (r: number) => voi
   let row = ROWS, hit = false;
   run(DOWN + UP + 260, (c, t) => {
     const k = clamp(t / DOWN);
-    if (t < DOWN + 90) for (const P of paths) for (const rim of [2, 0]) { // rim first, then the hot core; a heavy pulse: thin tail, thick white head, ease-in
+    if (t < DOWN && colossus.ready()) for (const P of paths) for (const lag of [22, 11, 0]) { // a comet of light down each edge, with two fading echoes: ease-in
       const len = P.slice(1).map((q, i) => Math.abs(q[0] - P[i][0]) + Math.abs(q[1] - P[i][1])), all = len.reduce((m, n) => m + n, 0);
-      const head = all * k * k, tail = Math.max(0, head - 90 * (1 - clamp((t - DOWN) / 90)));
-      for (let d = tail; d < head; d += 2) {
-        let q = d, i = 0;
-        while (i < 2 && q > len[i]) q -= len[i++];
-        const f = Math.min(1, q / Math.max(1, len[i])), x = P[i][0] + (P[i + 1][0] - P[i][0]) * f, y = P[i][1] + (P[i + 1][1] - P[i][1]) * f, w = 1 + 7 * (1 - (head - d) / 90) + rim;
-        px(c, x - w / 2, y - w / 2, w, w, rim ? '#d9821c' : w > 5 ? '#fffbe0' : '#ffc62e');
-      }
+      let q = Math.max(0, all * k * k - lag), i = 0;
+      while (i < 2 && q > len[i]) q -= len[i++];
+      const f = Math.min(1, q / Math.max(1, len[i])), [ax, ay] = P[i], [bx, by] = P[i + 1];
+      art(c, colossus, colossus.spr('comet', Math.floor(t / 45) + lag), ax + (bx - ax) * f, ay + (by - ay) * f, { air: true, a: 1 - lag * 0.032, turn: by > ay ? 1 : 0, flip: by === ay && bx < ax });
     }
     if (t < DOWN) return;
     if (!hit) {
@@ -314,14 +324,16 @@ export function hammerWave(fromX: number | undefined, rowHit: (r: number) => voi
     const u = clamp((t - DOWN) / UP), e = 1 - (1 - u) ** 1.7, H = (ROWS + 1.6) * G.cs, y = yb - H * e, half = COLS * G.cs / 2;
     while (row > 0 && Y(row - 1) + G.cs / 2 > y) rowHit(--row);
     if (u >= 1) return;
-    // the front: a bowed bar of pressed air, hottest in the middle, with torn dust hanging under it
-    for (let d = -half; d < half; d += 2) {
-      const b = d / half, yy = y + b * b * 13, th = (7 - 4 * b * b) * (1 - u * 0.5), xx = X(0) + half + d, n = hash(Math.floor(d / 2) + 7);
-      c.globalAlpha = 1 - u * u;
-      px(c, xx, yy, 2, th, '#ffc62e'); px(c, xx, yy, 2, Math.max(1, th * 0.45), '#fffbe0'); px(c, xx, yy + th, 2, 2, '#c0701c');
-      c.globalAlpha = 0.55 * (1 - u);
-      if (n > 0.35) px(c, xx, yy + th + 3 + n * 6, 2, 5 + n * 16, n > 0.7 ? '#ffe9a8' : '#b98a4c');
+    // the front: a burning crest as wide as the board, dust and stones dragged up behind it
+    if (!colossus.ready()) return;
+    const fw = colossus.spr('front')[2] * 1.5, fh = colossus.spr('front')[3] * 1.5, off = Math.max(0, half - fw / 2), fade = 1 - u ** 3;
+    if (earthReady()) for (let i = 0; i < 7; i++) {
+      const lag = 14 + hash(i + 3) * 26, b = (i - 3) / 3.4, yy = y + b * b * 12 + lag;
+      if (yy > yb) continue;
+      if (i % 2) art(c, earth, earth.at('cloud', clamp(u * 0.8 + hash(i) * 0.2), 3), mid + b * half, yy, { a: 0.8 * fade, flip: i > 3 });
+      else art(c, earth, earth.spr('pebble', i), mid + b * half, yy - 6, { a: fade });
     }
+    for (const [d, n] of [[-off, 3], [off, 5], [0, 0]]) art(c, colossus, colossus.spr('front', Math.floor(t / 50) + n), mid + d, y + fh / 2, { air: true, a: fade });
     c.globalAlpha = 1;
   });
   return DOWN + UP;
@@ -341,10 +353,7 @@ export function flingJunk(tile: HTMLCanvasElement, r: number, col: number, i: nu
     if (k >= 1) {
       if (!done) { done = true; crash(); const [x, y] = at(1); spray(x, y, 12, ['#ffffff', '#a9b4d8', '#5a6288', '#ffc62e'], { vx: 120, vy: 120, big: 0.7, g: 420, life: 0.7, land: false }); }
       const q = (t - MS) / 200, [x, y] = at(1);
-      if (q < 1) for (let a = 0; a < 8; a++) { // impact star
-        const L = (a % 2 ? 7 : 13) * easeOut(q), n = a * Math.PI / 4;
-        for (let d = L * q; d < L; d += 1.5) px(c, x + Math.cos(n) * d - 1, y + Math.sin(n) * d - 1, 2, 2, d < L * 0.6 ? '#fffbe0' : '#ffc62e');
-      }
+      if (q < 1 && earthReady()) art(c, earth, earth.at('bash', q), x, y, { air: true });
       return;
     }
     const e = k < 0.12 ? k * 0.3 : 0.036 + 0.964 * ((k - 0.12) / 0.88) ** 1.35;
@@ -372,35 +381,22 @@ export function curseBreak(r: number, col: number): void {
 /** Cracks jump through the bottom rows in hard steps, left to right (the way the spikes will come). */
 export function crackRows(rows: number, jolt: (step: number) => void): { ms: number; stop: () => void } {
   if (!open()) return { ms: 0, stop: () => undefined };
-  const sx = X(0) + 1, STEPS = 4, GAP = 110;
-  type Seg = { x: number; y: number; X: number; Y: number; at: number; w: number };
-  const segs: Seg[] = [], far = Math.max(sx - X(0), X(COLS) - sx);
-  for (let r = ROWS - rows; r < ROWS; r++) for (const dir of [1]) {
-    let x = sx, y = Y(r) + G.cs * 0.5, n = r * 31 + dir;
-    while (x > X(0) && x < X(COLS)) {
-      const nx = Math.max(X(0), Math.min(X(COLS), x + dir * (5 + hash(n) * 6))), ny = Y(r) + G.cs * (0.1 + hash(n + 1) * 0.8), at = Math.abs(x - sx) / far;
-      segs.push({ x, y, X: nx, Y: ny, at, w: G.cs < 18 ? 1 : 2 });
-      if (hash(n + 2) > 0.45) { const up = hash(n + 3) > 0.5 ? -1 : 1, bx = Math.max(X(0), Math.min(X(COLS), nx + dir * (2 + hash(n + 5) * 5))), by = Math.max(Y(ROWS - rows), Math.min(Y(ROWS), ny + up * G.cs * (0.4 + hash(n + 4) * 0.4))); segs.push({ x: nx, y: ny, X: bx, Y: by, at: at + 0.12, w: 1 }); }
-      x = nx; y = ny; n += 7;
-    }
-  }
+  const STEPS = 4, GAP = 110;
   let on = true, last = -1;
   run(6000, (c, t) => {
     if (!on) return;
-    const st = Math.min(STEPS, Math.floor(t / GAP) + 1), p = st / STEPS;
+    const st = Math.min(STEPS, Math.floor(t / GAP) + 1), into = clamp((t - (st - 1) * GAP) / 45), p = (st - 1 + (t < STEPS * GAP ? easeOut(into) : 1)) / STEPS;
     if (st !== last) { last = st; if (t < STEPS * GAP) jolt(st); }
-    for (const s of segs) {
-      if (s.at > p) continue;
-      const rr = Math.floor(((s.y + s.Y) / 2 - G.oy) / G.cs), cc = Math.floor(((s.x + s.X) / 2 - G.ox) / G.cs);
-      if (!phys.grid[rr]?.[cc]) continue;
-      const n = Math.ceil(Math.max(Math.abs(s.X - s.x), Math.abs(s.Y - s.y)));
-      for (let i = 0; i <= n; i++) {
-        const x = s.x + (s.X - s.x) * i / n, y = s.y + (s.Y - s.y) * i / n;
-        const wide = s.w > 1 && hash(Math.floor(x / 3)) > 0.6 ? 1 : 0; // ragged, never a wire
-        px(c, x, y + s.w + wide, s.w, 1, '#f3c27a'); px(c, x, y - wide, s.w, s.w + wide * 2, '#2a1520');
-        // gold ore wells up inside the crack behind the running tip (PATCH 216, user)
-        if (s.w > 1 && p - s.at > 0.12 && hash(Math.floor(x / 5) + s.at) > 0.25) px(c, x, y, s.w, 1, Math.sin(x * 0.25 - t / 70) > 0.75 ? '#fff6c8' : '#f5a81c');
-      }
+    if (!colossus.ready()) return;
+    for (let r = ROWS - rows; r < ROWS; r++) {
+      const s = colossus.spr('crack', r), w = s[2] * 1.5, y = Y(r) + G.cs / 2, tip = X(0) + COLS * G.cs * p;
+      c.save(); // only where there is something to crack, and only behind the running tip
+      c.beginPath();
+      for (let col = 0; col < COLS; col++) if (phys.grid[r]?.[col] && X(col) < tip) c.rect(X(col), y - G.cs / 2, Math.min(G.cs, tip - X(col)) + 0.5, G.cs);
+      c.clip();
+      for (let x = X(0) + w / 2; x - w / 2 < X(COLS); x += w) art(c, colossus, s, x, y, { air: true });
+      c.restore();
+      if (p < 1) art(c, colossus, colossus.spr('comet', st + r), tip - 10, y, { air: true, a: 1 - into * 0.6 });
     }
   });
   return { ms: STEPS * GAP, stop: () => { on = false; } };
@@ -411,49 +407,48 @@ export function thudDust(): void {
   const y = Y(ROWS), mid = X(COLS / 2);
   run(520, (c, t) => {
     const k = t / 520, e = easeOut(k);
-    for (let i = 0; i < 26; i++) {
-      const dir = i % 2 ? 1 : -1, d = (COLS * G.cs * 0.62) * e * (0.35 + 0.65 * hash(i)), r = (3 + hash(i + 8) * 5) * (1 - k * 0.7), x = mid + dir * d, yy = y - r - hash(i + 3) * 8 * e;
-      c.globalAlpha = 0.8 * (1 - k);
-      px(c, x - r, yy - r * 0.6, r * 2, r * 1.2, '#d9b98a'); px(c, x - r * 0.6, yy - r, r * 1.2, r * 2, '#d9b98a'); px(c, x - r * 0.5, yy - r * 0.7, r, r * 0.6, '#fff0d0');
-    }
-    c.globalAlpha = 1;
+    if (!earthReady()) return;
+    for (let i = 0; i < 8; i++) { const dir = i % 2 ? 1 : -1, n = i >> 1; art(c, earth, earth.at('cloud', clamp(k * 1.25 - n * 0.07), 1), mid + dir * COLS * G.cs * (0.06 + n * 0.1 + e * 0.12), y + 1, { flip: dir > 0 }); }
   });
 }
-const PLATE = ['.ooooo.', 'ohhhggo', 'ohgggdo', 'ohggddo', '.oggdo.', '..odo..', '...o...'], PLATE_COL: Record<string, string> = { o: '#8a4a1a', h: '#fff6c8', g: '#ffc62e', d: '#d98a1c' };
-const colossus = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/vanguard_ult.webp`);
+const PLATE = ['ohhgo', 'ohggd', 'ogggd', '.ogd.', '..o..'], PLATE_COL: Record<string, string> = { o: '#8a4a1a', h: '#fff6c8', g: '#ffc62e', d: '#d98a1c' };
 /** The shield of gold that builds itself in front of the hero, one plate per crushed block. */
 export function buildShield(total: number, ready: () => void): (r: number, col: number, i: number) => void {
   if (!open()) return () => undefined;
-  const W = 26, H = 31, art = document.createElement('canvas');
-  art.width = W; art.height = H;
-  const a = art.getContext('2d')!;
-  a.imageSmoothingEnabled = false;
-  if (colossus.complete && colossus.naturalWidth) a.drawImage(colossus, 9, 1, 78, 93, 0, 0, W, H);
+  const [sx, sy, W, H] = colossus.spr('small'), plate = document.createElement('canvas');
+  plate.width = W; plate.height = H;
+  const a = plate.getContext('2d')!;
+  if (colossus.ready()) a.drawImage(colossus.img, sx, sy, W, H, 0, 0, W, H);
   // 12 plates, laid from the point upwards
   const cells = Array.from({ length: 12 }, (_, i) => ({ x: [1, 0, 2][i % 3], y: 3 - Math.floor(i / 3) })), born = cells.map(() => -1);
+  const cut = (n: number, i: number, of: number): [number, number] => { const p0 = Math.round(n * i / of); return [p0, Math.round(n * (i + 1) / of) - p0]; };
+  const build = document.createElement('canvas');
+  build.width = W; build.height = H + 6;
+  const b = build.getContext('2d')!;
   let got = 0, full = -1, told = false;
   const HOLD = 620;
   run(5200, (c, t) => {
-    const n = Math.min(12, Math.floor(got / total * 12 + 0.001)), x = Math.round(G.heroX + 13 - W / 2), y = Math.round(G.midY + 4 - H / 2);
+    const n = Math.min(12, Math.floor(got / total * 12 + 0.001));
     if (full < 0 && (got >= total || t > 4200)) full = t;
     if (full >= 0 && !told) { told = true; ready(); }
-    const out = full < 0 ? 0 : clamp((t - full - HOLD) / 260);
-    if (out >= 1) return;
-    c.save();
-    if (out && Math.floor(t / 35) % 2) c.globalAlpha = 0.25; // blinks into him
+    const gone = full < 0 ? 0 : clamp((t - full - HOLD) / 260);
+    if (gone >= 1) return;
+    b.globalCompositeOperation = 'source-over';
+    b.clearRect(0, 0, W, H + 6);
     cells.forEach((p, i) => {
       if (full < 0 && i >= n) return;
       if (born[i] < 0) born[i] = t;
-      const px0 = [0, 9, 17][p.x], pw = [9, 8, 9][p.x], ph = [8, 8, 8, 7][p.y], drop = Math.max(0, 1 - (t - born[i]) / 90), oy = -Math.round(drop * 5);
-      c.drawImage(art, px0, p.y * 8, pw, ph, x + px0, y + p.y * 8 + oy, pw, ph);
-      if (t - born[i] < 110) { c.save(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.8; px(c, x + px0, y + p.y * 8 + oy, pw, ph, '#fffbe0'); c.restore(); }
+      const [x, w] = cut(W, p.x, 3), [y, h] = cut(H, p.y, 4), oy = 6 - Math.round(Math.max(0, 1 - (t - born[i]) / 90) * 5);
+      b.drawImage(plate, x, y, w, h, x, y + oy, w, h);
+      if (t - born[i] < 80) { b.globalCompositeOperation = 'source-atop'; b.fillStyle = 'rgba(255,226,130,.5)'; b.fillRect(x, y + oy, w, h); b.globalCompositeOperation = 'source-over'; }
     });
     if (full >= 0 && t - full < 380) { // one light crosses the finished shield
-      const s = (t - full) / 380 * (W + H) - 6;
-      c.globalCompositeOperation = 'source-atop';
-      for (let j = 0; j < H; j++) px(c, x + s - j, y + j, 5, 1, '#fffbe0');
+      const s = Math.round((t - full) / 380 * (W + H)) - 4;
+      b.globalCompositeOperation = 'source-atop'; b.fillStyle = '#fffbe0';
+      for (let j = 0; j < H + 6; j++) b.fillRect(s - j, j, 4, 1);
     }
-    c.restore();
+    if (gone && Math.floor(t / 35) % 2) c.globalAlpha = 0.25; // blinks into him
+    c.drawImage(build, Math.round(G.heroX + 15 - W * 0.75), Math.round(G.midY + 4 - H * 0.75 - 9), W * 1.5, (H + 6) * 1.5);
   });
   return (r, col, i) => {
     const x0 = X(col) + G.cs / 2, y0 = Y(r) + G.cs / 2, MS = 600 + (i % 3) * 60, side = i % 2 ? 1 : -1;
@@ -465,7 +460,7 @@ export function buildShield(total: number, ready: () => void): (r: number, col: 
       for (let j = 7; j > 0; j--) { const [x, y] = at(Math.max(0, e - j * 0.018)); c.globalAlpha = 0.6 * (1 - j / 8); px(c, x - 1, y - 1, 3 - j * 0.3, 3 - j * 0.3, '#ffc62e'); }
       c.globalAlpha = 1;
       const [x, y] = at(e);
-      PLATE.forEach((row, b) => { for (let q = 0; q < 7; q++) if (row[q] !== '.') px(c, x - 3 + q, y - 3 + b, 1, 1, PLATE_COL[row[q]]); });
+      PLATE.forEach((row, b) => { for (let q = 0; q < row.length; q++) if (row[q] !== '.') { c.fillStyle = PLATE_COL[row[q]]; c.fillRect(Math.round(x * 2) / 2 - 3.75 + q * 1.5, Math.round(y * 2) / 2 - 3.75 + b * 1.5, 1.5, 1.5); } });
     });
   };
 }
