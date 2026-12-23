@@ -2,6 +2,7 @@ const R='/reindeer/src/graphics/';
 const {LayerRigView,layerRigPath}=await import(R+'layerRig.ts');
 const {sharedImage,preloadSprite}=await import(R+'assetLoader.ts');
 const title=await import(R+'panoramaIntro.ts');
+window.__flake=(await import('/reindeer/src/battle/boardFlow.ts')).flake;
 const W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});
 const load=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error(u));i.src=u});
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v)},out=v=>1-(1-clamp(v))**3,inn=v=>clamp(v)**3;

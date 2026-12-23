@@ -25,8 +25,23 @@ add(at+B/4,wrap(t=>blow('vanguard_atk_a',t+.12,{}),20,.001));add(at+B/4,wrap(t=>
 add(at+B/4,wrap(t=>blow('scythe_atk_b',t+.12,{}),20,.001));add(at+B/4,wrap(t=>blow('striker_atk_a',t+.12,{zoom:.8,dx:26}),20,.001));
 // 6 THE BLOW
 add(bt(47),wrap((t,len)=>{const p=pic('clash',1.5-.42*out(t/.5)+.10*t,.52,.5);const [x,y]=p(.54,.515);glow(x,y,520+900*inn(t/len),'255,230,170',.45+.55*inn(t/len));flakes(t,2.2,150,4);v();fade('255,250,238',inn((t-len*.55)/(len*.45)))},40));
-// 7 SILENCE
-add(window.__end0,(t)=>{fade('255,250,238',Math.exp(-t*9))});
-// 8 the star comes home: castle at dusk, the name of the game
-add(30,(t,len,T)=>{village(T,.10*(1-ease(t/len*1.1)));const L=window.logo,z=4,a=ease((t-.25)/1.2),x=Math.round((W-L.width*z)/8)*4,y=230;fade('3,3,12',1-ease(t/1.3));c.imageSmoothingEnabled=false;c.globalAlpha=a;c.drawImage(L,x,y,L.width*z,L.height*z);c.globalAlpha=1;{const g=c.createLinearGradient(0,1380,0,H);g.addColorStop(0,'rgba(10,10,34,0)');g.addColorStop(.45,'rgba(10,10,34,.62)');g.addColorStop(1,'rgba(10,10,34,.8)');c.globalAlpha=ease((t-.9)/.9);c.fillStyle=g;c.fillRect(0,1380,W,540);c.globalAlpha=1}say(t,1.3,len+.6,'Play free',1560,{size:20,rgb:[255,226,150]});say(t,1.5,len+.6,'in your browser',1670,{size:16});fade('0,0,0',ease((t-len+.3)/.28))});
+// 7 THE BREAK: black, one deep THUMMM, a hair of light, three snow crystals; the logo grows out of that line
+const THUM=.52,LINE=790,LG=2.05; // seconds after the cut; y of the ornament line inside the logo
+const line=t=>{const u=t-THUM;if(u<0)return;const w=W*.5*(out(u/.42)-.42*ease((u-.9)/1.2)),a=Math.exp(-Math.max(0,u-.25)*1.05)*(1-ease((u-1.75)/.6));
+ const g=c.createLinearGradient(W/2-w,0,W/2+w,0);for(const [p,q] of [[0,0],[.3,.75],[.5,1],[.7,.75],[1,0]])g.addColorStop(p,`rgba(214,236,255,${q*a})`);c.fillStyle=g;c.fillRect(W/2-w,LINE,w*2,4);
+ c.save();c.translate(W/2,LINE+2);c.scale(1,.16);c.translate(-W/2,-LINE-2);glow(W/2,LINE+2,w*1.05+1,'120,180,255',.62*a);c.restore()};
+// [start x, start y, speed x, speed y, radius, swing phase, spin, delay]
+const FL=[[830,250,-150,330,15,0,3.2,.30],[330,-60,-40,420,9,2.1,-4.5,.75],[1010,560,-215,270,21,4.0,2.1,.95]];
+const flakes3=t=>{for(const [x0,y0,vx,vy,R,p,sp,d] of FL){const u=t-THUM-d+.35;if(u<0)continue;const x=x0+vx*u+Math.sin(u*2.1+p)*46,y=y0+vy*u+Math.sin(u*4.2+p)*14,tb=Math.sin(u*1.5+p)*.95;
+ const lit=Math.exp(-(((y-LINE)/230)**2))*Math.exp(-Math.max(0,t-THUM-.3)*.6),a=ease(u/.5)*(1-ease((t-2.75)/.75))*(.5+.5*lit);
+ const im=window.__flake(R,((Math.floor(u*sp+p)%10)+10)%10),n=(R*2+3)*4,w=n*Math.max(.12,Math.abs(Math.cos(tb)));glow(x,y,n*.9,'130,190,255',.16*a+.2*lit*a);c.globalAlpha=a;c.imageSmoothingEnabled=false;c.drawImage(im,x-w/2,y-n/2,w,n);c.globalAlpha=1}};
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];let LD;
+/** the logo opens up and down from its own ornament line, grain by grain */
+const logo=k=>{if(k<=0)return;const L=window.logo,x=Math.round((W-L.width*4)/8)*4;const q=document.createElement('canvas');q.width=L.width;q.height=L.height;const g=q.getContext('2d',{willReadFrequently:true});g.drawImage(L,0,0);
+ if(k<1){const d=g.getImageData(0,0,L.width,L.height);for(let j=0;j<L.height;j++)for(let i=0;i<L.width;i++){const th=Math.abs(j-140)/140*.62+(BAY[(j&3)*4+(i&3)]+.5)/16*.36;if(k<th)d.data[(j*L.width+i)*4+3]=0}g.putImageData(d,0,0)}
+ c.imageSmoothingEnabled=false;c.drawImage(q,x,230,L.width*4,L.height*4)};
+const END=32,T7=at;
+add(T7+2.75,(t)=>{fade('255,250,238',.8*Math.exp(-t*13));c.save();if(t>THUM)shake(t-THUM,14,4);line(t);flakes3(t);logo(ease((t-LG)/1.25));c.restore()});
+// 8 the world comes back behind it: castle at dusk, the name of the game
+add(END,(t,len,T)=>{const u=T-T7;village(T,.10*(1-ease(t/len*1.1)));fade('3,3,12',1-ease(t/1.5));flakes3(u);{const g=c.createLinearGradient(0,1380,0,H);g.addColorStop(0,'rgba(10,10,34,0)');g.addColorStop(.45,'rgba(10,10,34,.62)');g.addColorStop(1,'rgba(10,10,34,.8)');c.globalAlpha=ease((t-.5)/.9);c.fillStyle=g;c.fillRect(0,1380,W,540);c.globalAlpha=1}logo(ease((u-LG)/1.25));say(t,.95,len+.6,'Play free',1560,{size:20,rgb:[255,226,150]});say(t,1.15,len+.6,'in your browser',1670,{size:16});fade('0,0,0',ease((t-len+.35)/.33))});
 window.__S=S;return S};
