@@ -9,18 +9,22 @@ export function boardSliders(): string {
     `<label class="control-slider board-slider">${NAME[k]}<input type="range" data-view="${k}" min="${VIEW_RANGE[k][0]}" max="${VIEW_RANGE[k][1]}" step="5" value="${v[k]}"><output></output></label>`).join('');
 }
 const PAIRS: [Pair, string][] = [['both', 'BOTH'], ['left', 'LEFT x2'], ['right', 'RIGHT x2']];
-/** Both figures, or the same one on both sides (turned round or not). */
-export const boardPairs = (): string =>
-  `<div class="board-pairs">${PAIRS.map(([id, name]) => `<button class="px-btn" data-pair="${id}">${name}</button>`).join('')}<button class="px-btn" data-mirror>MIRROR</button></div>`;
+const RESET = '<button class="px-btn" data-reset>RESET</button>';
+/** Both figures, or the same one on both sides (turned round or not). `reset` = with the way back to the first look. */
+export const boardPairs = (reset = false): string =>
+  `<div class="board-pairs">${PAIRS.map(([id, name]) => `<button class="px-btn" data-pair="${id}">${name}</button>`).join('')}<button class="px-btn" data-mirror>MIRROR</button>${reset ? RESET : ''}</div>`;
 export function bindBoardSliders(root: HTMLElement, changed: () => void): void {
   let frame = 0;
   const again = (): void => { cancelAnimationFrame(frame); frame = requestAnimationFrame(changed); };
   const canvas = root.querySelector<HTMLCanvasElement>('.board-preview');
-  if (canvas && root.querySelector('[data-view]')) dragPreview(canvas, again);
-  const pairs = [...root.querySelectorAll<HTMLButtonElement>('[data-pair]')], mirror = root.querySelector<HTMLButtonElement>('[data-mirror]');
+  if (canvas && root.querySelector('[data-view]')) dragPreview(canvas, () => { mark(); again(); });
+  const pairs = [...root.querySelectorAll<HTMLButtonElement>('[data-pair]')], mirror = root.querySelector<HTMLButtonElement>('[data-mirror]'), reset = root.querySelector<HTMLButtonElement>('[data-reset]');
+  const sliders: (() => void)[] = [];
   const mark = (): void => {
     const v = boardView();
     pairs.forEach(b => b.classList.toggle('btn-gold', b.dataset.pair === v.pair));
+    // grey while everything is as it came
+    if (reset) reset.disabled = (Object.keys(VIEW_DEFAULT) as (keyof typeof v)[]).every(k => v[k] === VIEW_DEFAULT[k]);
     if (!mirror) return;
     mirror.disabled = v.pair === 'both';
     mirror.classList.toggle('btn-sage', v.mirror && v.pair !== 'both');
@@ -28,6 +32,7 @@ export function bindBoardSliders(root: HTMLElement, changed: () => void): void {
   };
   pairs.forEach(b => { b.onclick = () => { setBoardView({ pair: b.dataset.pair as Pair }); mark(); again(); }; });
   if (mirror) mirror.onclick = () => { setBoardView({ mirror: !boardView().mirror }); mark(); again(); };
+  if (reset) reset.onclick = () => { setBoardView(VIEW_DEFAULT); sliders.forEach(f => f()); mark(); again(); };
   mark();
   root.querySelectorAll<HTMLInputElement>('[data-view]').forEach(el => {
     const show = () => {
@@ -35,9 +40,11 @@ export function bindBoardSliders(root: HTMLElement, changed: () => void): void {
       el.parentElement!.querySelector('output')!.value = el.value + '%';
     };
     show();
+    sliders.push(() => { el.value = String(boardView()[el.dataset.view as Key]); show(); });
     el.oninput = () => {
       setBoardView({ [el.dataset.view as Key]: el.valueAsNumber });
       show();
+      mark();
       again();
     };
   });
@@ -56,12 +63,11 @@ export function editBoardView(body: HTMLElement): void {
     ${boardSliders()}
     ${boardPairs()}
     <div class="control-tabs">
-      <button class="px-btn" data-reset>RESET</button>
+      ${RESET}
       <button class="px-btn btn-sage" onclick="setSettingsTab('settings')">DONE</button>
     </div>`;
   body.scrollTop = 0;
   const paint = () => previewBoard(body.querySelector<HTMLCanvasElement>('.board-preview')!, board);
   paint();
   bindBoardSliders(body, paint);
-  body.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => { setBoardView(VIEW_DEFAULT); editBoardView(body); };
 }

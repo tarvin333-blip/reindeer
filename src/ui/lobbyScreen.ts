@@ -1565,7 +1565,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       <span class="info-actions">${!owned && item.price ? item.price+'\u00a0G' : ''}
       <button class="px-btn btn-gold" data-equip ${worn || (!owned && (!item.price || save.coins<item.price))?'disabled':''}>${label}</button></span></div>
       <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}${item.id === 'classic' ? '' : ' • Drag a figure to move it'}</div>
-      ${item.id === 'classic' ? '' : boardPairs()}
+      ${item.id === 'classic' ? '' : boardPairs(true)}
       ${item.id === 'classic' ? '' : `<div class="board-sliders">${boardSliders()}</div>`}</div>`;
     const paint = () => previewBoard(container.querySelector<HTMLCanvasElement>('.board-preview')!,item);
     paint();

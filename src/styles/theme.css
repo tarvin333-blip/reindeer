@@ -4048,6 +4048,7 @@ canvas.board-preview { touch-action:none; cursor:grab; }
 canvas.board-preview.held { cursor:grabbing; }
 .board-pairs { display:flex; gap:5px; }
 .board-pairs .px-btn { flex:1 1 auto; font-size:13px; padding:4px 5px; min-height:28px; white-space:nowrap; }
+@media (max-width:379px) { .board-pairs { gap:3px; } .board-pairs .px-btn { padding:4px 1px; min-width:0; } }
 .board-info .info-head { justify-content:space-between; }
 .board-info .info-head > b { min-width:0; }
 .board-sliders { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
