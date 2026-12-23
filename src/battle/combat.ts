@@ -29,6 +29,7 @@ import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/s
 import { getProfileDeck } from '../online/pvpTypes';
 import { isAdultMode, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
+import { aimLock, giftStar } from './boardFlow';
 import { archerArrowRain, clericSanctify, frostSnowfall, scytheReap, strikerXSlash, vanguardGroundPound } from './ultBoard';
 import { staggerStars } from './boardFlow';
 import {
@@ -716,7 +717,6 @@ export async function useClassSkill(): Promise<void> {
     const rainDmg = Math.round(battle.playerAtk * 3 * (aLv >= 3 ? 1.5 : 1)); // ULT LV.3: +50%
     battle.turnDmg += rainDmg;
     battle.turnCritBonus += 100;
-    phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
     const ctr = battle.skillCtr, live = (): boolean => battle.active && battle.skillCtr === ctr;
     spawnCombatVfx('boss', 'archer_skill', ARCHER_ULT_MS);
     skyShot();
@@ -727,9 +727,18 @@ export async function useClassSkill(): Promise<void> {
     window.setTimeout(() => {
       if (!live()) return;
       spawnFloat(`+${rainDmg}`, true, 'dmg-heavy');
-      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.5, 'bTurnDmgWrap', '#7ea890', '#537a64', `🏹 +${rainDmg}`, 800, 0);
-      window.setTimeout(() => { if (live()) spawnFloat('✦ SURE CRIT', false, 'dmg-crit'); }, 750);
+      window.setTimeout(() => { if (live()) aimLock(() => { SFX.classAttack('archer', 3); spawnFloat('✦ SURE CRIT', true, 'dmg-crit'); }); }, 750);
     }, ARCHER_ULT_MS * RAIN.hit + 260);
+    // the burst's heart falls into the hero's hand: the piece being aimed turns into the free Star Bomb
+    window.setTimeout(() => {
+      if (live()) giftStar(phys.hoverCol, () => {
+        if (!live()) return;
+        phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
+        SFX.classSkill('archer');
+        spawnCanvasText(phys.cw * 0.5, phys.gridY + phys.cellSize * 0.8, '★ STAR BOMB!', '#ffd35c', 14);
+        notifyHudUpdate();
+      });
+    }, ARCHER_ULT_MS * RAIN.hit + 60);
     showToast(`🏹 Rain of Arrows! +${rainDmg} ATK • next strike is a guaranteed crit • free Star Bomb!`);
   } else if (c === 'striker') {
     battle.dashRush = true;

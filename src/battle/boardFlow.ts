@@ -230,38 +230,55 @@ export function snowDrift(frostAt: (col: number) => void): number {
   return total;
 }
 
-// ───────────────────────── Striker: golden silk ribbons ─────────────────────────
-const stag = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/striker_ult.webp`);
-export interface Dash { from: [number, number]; to: [number, number]; delay: number }
-/** The spirit stag gallops each line (row / column, may lie off-board) trailing silk; at `burst` all ribbons snap tight. */
-export function goldenRibbons(lines: Dash[], RUN: number, burst: number, touch: (line: number, k: number) => void): void {
-  run(burst + 420, (c, t) => {
-    const fray = clamp((t - burst) / 420), tight = smooth(clamp((t - burst + 220) / 220));
+// ───────────────────────── Striker: the blade is faster than the eye ─────────────────────────
+/** from / to are row, column and lie off the board, so every stroke enters and leaves it. */
+export interface Cut { from: [number, number]; to: [number, number]; delay: number }
+/** One razor stroke per line: it crosses in CUT_MS, sharp at both ends, white heart, gold body, crimson back edge.
+ *  A hairline of light stays in the wound until `release`, then goes out along the stroke. cut(i) = the blade is through. */
+export const CUT_MS = 90;
+export function bladeCuts(lines: Cut[], release: number, cut: (line: number) => void): void {
+  const done = new Set<number>();
+  run(release + 260, (c, t) => {
+    const lastCut = lines[lines.length - 1].delay + CUT_MS;
+    const dark = Math.min(clamp(t / 60), 1 - clamp((t - release) / 160));
+    c.fillStyle = `rgba(18,8,24,${(0.5 * dark).toFixed(3)})`; // the world holds its breath around the blade
+    c.fillRect(0, Math.round(G.oy - G.cs), G.w, Math.ceil(G.h));
     lines.forEach((ln, n) => {
-      const k = clamp((t - ln.delay) / RUN), e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
-      if (t < ln.delay) return;
-      touch(n, e);
+      const q = t - ln.delay;
+      if (q < 0) return;
+      if (q >= CUT_MS && !done.has(n)) { done.add(n); cut(n); }
       const ax = X(ln.from[1]) + G.cs / 2, ay = Y(ln.from[0]) + G.cs / 2, bx = X(ln.to[1]) + G.cs / 2, by = Y(ln.to[0]) + G.cs / 2;
       const len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len;
-      const wave = (s: number, st: number): number => (Math.sin(s * 11 - t * 0.011 + st * 2.1) * 6 + Math.sin(s * 5 + t * 0.006 + st) * 4) * (1 - tight) * Math.min(1, (e - s) * 6);
-      for (let st = 0; st < 3; st++) for (let d = 0; d < len * e; d += 1.5) {
-        const s = d / len, body = Math.sin(Math.PI * clamp(s / Math.max(0.05, e))), o = wave(s, st);
-        // twisting silk: width breathes along the cloth, so it shows its face, then its edge
-        const w = Math.max(1, (st === 1 ? 6.5 : 3.5) * body * (0.45 + 0.55 * Math.abs(Math.sin(s * 9 - t * 0.008 + st))) * (1 - fray) + tight * 2 * (1 - fray));
-        if (fray > 0 && hash(d * 3 + st) < fray * 1.2) continue;
-        const x = ax + (bx - ax) * s + nx * o, y = ay + (by - ay) * s + ny * o;
-        px(c, x - w / 2, y - w / 2, w + 1, w + 1, st === 1 ? '#ffc62e' : '#f08a1c');
-        px(c, x - w / 4, y - w / 2, Math.max(1, w / 2), Math.max(1, w / 2), st === 1 || tight > 0.5 ? '#fffbe0' : '#ffe27a');
+      const head = easeOut(clamp(q / CUT_MS)), fade = clamp((q - CUT_MS - 40) / 170), gone = clamp((t - release) / 200);
+      for (let d = 0; d <= len; d += 0.5) {
+        const s = d / len;
+        if (s > head || s < gone) continue;
+        const x = ax + (bx - ax) * s, y = ay + (by - ay) * s, tip = Math.sin(Math.PI * clamp(s / Math.max(0.02, head)));
+        const w = 9 * Math.pow(tip, 0.8) * (1 - fade) * (1 - fade); // needle, belly, needle
+        // the crescent: its back bows out, its cutting edge stays dead straight on the line
+        for (let o = 0; o < w; o += 0.5) { const k = o / w; px(c, x + nx * o, y + ny * o, 1, 1, k < 0.42 ? '#ffffff' : k < 0.68 ? '#ffe27a' : k < 0.84 ? '#ffb52e' : '#d8244c'); }
+        if (fade > 0.2) px(c, x, y, 1, 1, t > lastCut + 120 && Math.abs(s - ((t - lastCut) / 260)) < 0.05 ? '#ffffff' : '#ffe27a'); // the wound, a glint runs along it
       }
-      if (k < 1) {
-        const hx = ax + (bx - ax) * e, hy = ay + (by - ay) * e;
-        if (stag.complete && stag.naturalWidth) {
-          c.save(); c.translate(Math.round(hx), Math.round(hy)); if (bx < ax) c.scale(-1, 1);
-          c.drawImage(stag, (Math.floor(t / 45) % 8) * 64, 0, 64, 64, -34, -38, 64, 64); c.restore();
+      if (q > CUT_MS && q < CUT_MS + 150) { // chips of light fly on in the direction of the cut
+        const k = (q - CUT_MS) / 150;
+        for (let i = 0; i < 9; i++) {
+          const s = hash(i + n * 9), l = (1 - k) * (5 + hash(i) * 9), go = 10 + 34 * easeOut(k), sd = (hash(i + 4) - 0.5) * 16;
+          const x = ax + (bx - ax) * s + ((bx - ax) / len) * go + nx * sd, y = ay + (by - ay) * s + ((by - ay) / len) * go + ny * sd;
+          for (let d = 0; d < l; d++) px(c, x + ((bx - ax) / len) * d, y + ((by - ay) / len) * d, 1, 1, d > l * 0.6 ? '#ffffff' : '#ffb52e');
         }
-        if (Math.random() < 0.8) spray(hx, hy + 8, 2, ['#ffffff', '#ffe27a', '#ffb52e'], { vx: 50, vy: 40, g: 120, land: false, life: 0.6 });
       }
     });
+  });
+}
+/** Haste: gusts of speed race up both sides of the board to the hero once the blocks have burst. */
+export function hasteLines(ms = 700): void {
+  run(ms, (c, t) => {
+    const k = t / ms;
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 ? 1 : -1, ph = (k * 1.7 + hash(i)) % 1, bx = side < 0 ? G.ox - 3 - hash(i + 2) * 9 : X(COLS) + 3 + hash(i + 2) * 9;
+      const e = ph * ph, y = Y(ROWS) + (G.midY - Y(ROWS)) * e, x = bx + (G.heroX - bx) * Math.pow(e, 4), l = (8 + 26 * ph) * (1 - k);
+      for (let d = 0; d < l; d++) px(c, x, y + d, 1, 1, d < l * 0.3 ? '#ffffff' : d < l * 0.7 ? '#ffe27a' : '#ff7a3c');
+    }
   });
 }
 
@@ -508,6 +525,13 @@ export function leafWind(cols: { c: number; r: number }[], depth: number, struck
       }
       if (k >= 1 && !seen.has(i)) { seen.add(i); struck(i); spray(X(col) + G.cs / 2 + off, Y(r), 9, ['#ffffff', '#ffe27a', '#ffb52e'], { vx: 60, vy: 90 }); spray(X(col) + G.cs / 2, Y(r), 4, LEAVES, { vx: 50, vy: 60, g: 40, life: 1.6, leaf: true, land: false }); }
     }
+    for (let i = 0; i < hits; i++) { // the arrows stay in the block, quivering, until it breaks
+      const { c: col, r } = cols[i % cols.length], q = t - landAt(i);
+      if (q < 0 || !ids.has(phys.grid[r]?.[col]?.id ?? -2)) continue;
+      const x = X(col) + G.cs / 2 + (i >= cols.length ? 0.24 : -0.2) * G.cs, bend = Math.sin(q * 0.06) * 3 * Math.exp(-q / 130);
+      for (let d = 0; d < 17; d++) px(c, x + bend * (d / 17) ** 2, Y(r) + 5 - d, 1, 1, '#8a5a34');
+      for (let d = 11; d < 18; d++) { const f = d % 2 ? 2 : 1; px(c, x + bend * (d / 17) ** 2 - f, Y(r) + 5 - d, f * 2 + 1, 1, d % 2 ? '#ffffff' : '#ffcf3f'); }
+    }
     // vines: two strands twist down the struck blocks, leaves pop out behind the growing tip, then flowers open
     cols.forEach(({ c: col, r }, n) => {
       const q = clamp((t - landAt(n)) / (GROW + (hits - cols.length) * GAP)), wilt = clamp((t - end - 700) / 500);
@@ -527,6 +551,51 @@ export function leafWind(cols: { c: number; r: number }[], depth: number, struck
     });
   });
   return end;
+}
+const STAR = ['.....o.....', '....ogo....', '....ogo....', 'ooooghgoooo', '.oghhhhhgo.', '..oghhhgo..', '..oghhhgo..', '.oghgoghgo.', '.ogo...ogo.', '.o.......o.'], STAR_COL: Record<string, string> = { o: '#e08a1c', g: '#ffcf3f', h: '#fffbe0' };
+/** The giant arrow bursts and its heart, a star, arcs down into the hero's hand above the board: that is the free Star Bomb. */
+export function giftStar(col: number, caught: () => void): number {
+  if (!open()) { caught(); return 0; }
+  const FLY = 720;
+  let hit = false;
+  run(FLY + 420, (c, t) => {
+    const k = clamp(t / FLY), at = (v: number): [number, number] => {
+      const e = v * v * (3 - 2 * v), tx = X(col) + G.cs / 2, ty = Y(-1) + G.cs / 2 - 2;
+      return [G.foeX + (tx - G.foeX) * e, G.midY + (ty - G.midY) * v * v - Math.sin(Math.PI * v) * 34];
+    };
+    if (k < 1) {
+      for (let j = 22; j > 0; j--) { // a comet tail that thins to a point
+        const [x, y] = at(Math.max(0, k - j * 0.012)), w = (1 - j / 23) * 7;
+        c.globalAlpha = 1 - j / 24; px(c, x - w / 2, y - w / 2, w, w, j < 7 ? '#fffbe0' : j < 14 ? '#ffcf3f' : '#ff7ac0');
+      }
+      c.globalAlpha = 1;
+      const [x, y] = at(k), turn = Math.abs(Math.cos(t * 0.011)), z = 1 + k;
+      STAR.forEach((row, j) => { for (let i = 0; i < 11; i++) if (row[i] !== '.') px(c, x + (i - 5) * z * Math.max(0.25, turn), y + (j - 5) * z, Math.ceil(z), Math.ceil(z), STAR_COL[row[i]]); });
+      return;
+    }
+    if (!hit) { hit = true; caught(); }
+    const q = (t - FLY) / 420, [x, y] = at(1); // caught: eight tapering rays open around it
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + 0.39, r0 = 12 + 26 * easeOut(q), l = (i % 2 ? 9 : 15) * (1 - q);
+      for (let d = 0; d < l; d++) px(c, x + Math.cos(a) * (r0 + d), y + Math.sin(a) * (r0 + d), d < l * 0.4 ? 2 : 1, d < l * 0.4 ? 2 : 1, d < l * 0.5 ? '#ffffff' : '#ffcf3f');
+    }
+  });
+  return FLY;
+}
+/** Sure crit: four golden arrowheads close in on the enemy's heart and bite. */
+export function aimLock(bite: () => void): void {
+  if (!open()) return;
+  let hit = false;
+  run(760, (c, t) => {
+    const k = clamp(t / 340), e = k * k, r = 46 - 30 * e, out = clamp((t - 560) / 200), a0 = (1 - e) * 1.3;
+    if (k >= 1 && !hit) { hit = true; bite(); }
+    c.globalAlpha = 1 - out;
+    for (let i = 0; i < 4; i++) {
+      const a = a0 + i * Math.PI / 2, dx = Math.cos(a), dy = Math.sin(a);
+      for (let d = 0; d < 12; d += 0.5) { const w = d < 9 ? d * 0.7 : 1.5; for (let o = -w; o <= w; o += 0.5) px(c, G.foeX + dx * (r + d) - dy * o, G.midY + dy * (r + d) + dx * o, 1, 1, d >= 9 ? '#8a5a34' : o < 0 ? '#fffbe0' : '#ffcf3f'); }
+    }
+    c.globalAlpha = 1;
+  });
 }
 /** A vine-wrapped block breaks: its leaves whirl away. */
 export function leafBurst(r: number, col: number): void {

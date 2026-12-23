@@ -1,17 +1,17 @@
 /**
  * ULT effects on the puzzle board (PATCH 42). Each class ultimate also reshapes the blocks:
  *  - Ice Mage  snow crystals drift down, settle on every column and freeze it, then the ice shatters from the top row down.
- *  - Striker   the spirit stag runs an X trailing silk ribbons; blocks on the X explode.
+ *  - Striker   two strokes too fast to see split every block on the X; a beat later the halves fly apart, faster and faster.
  *  - Vanguard  the shock throws every piece of junk into the enemy, the bottom rows are crushed, their plates build his shield.
  *  - Cleric    warm milk turns the fullest columns into the board's top colour + the next piece is its Crash Orb.
- *  - Archer    wind and arrows strike the tallest columns, vines bloom, the blocks burst into leaves.
+ *  - Archer    arrows stick in the tallest columns, vines bloom, the blocks burst into leaves; a star falls into the hand = Star Bomb.
  *  - Reaper    a violet tide rolls over the fullest rows; the souls of the blocks swim home.
  * The flowing pictures live in boardFlow.ts; this file owns which blocks are hit and when.
  * Pixel squares only, no outlines, eased motion (see .claude/skills/pixel-game-juice).
  */
 import { SFX } from '../audio/sfx';
 import { sharedImage } from '../graphics/assetLoader';
-import { freeSoul, buildShield, crackRows, curseBreak, flingJunk, goldenRibbons, hammerWave, leafBurst, leafWind, resetFlow, snowDrift, soulTide, thudDust } from './boardFlow';
+import { bladeCuts, CUT_MS, freeSoul, buildShield, crackRows, curseBreak, flingJunk, hammerWave, hasteLines, leafBurst, leafWind, resetFlow, snowDrift, soulTide, thudDust } from './boardFlow';
 import { setTileScale } from '../graphics/blockArt';
 import { drawEnemyObstacleTile } from '../graphics/gridTileRenderer';
 import { crumbleSpikes, raiseSpike, resetSpikes } from './rockWave';
@@ -137,15 +137,16 @@ function drawIce(ctx: CanvasRenderingContext2D, r: number, c: number, p: number,
  * then the block gives way with a white impact frame, hit-stop, a heavy clack and chunks.
  * The gap shrinks for long lists so a full ULT never drags past ~1.2 s.
  */
-async function crunchCells(cells: [number, number][], shard: string, perCellDmg: number, after?: (r: number, c: number, i: number) => void, o: { gap?: number; from?: number; quiet?: boolean } = {}): Promise<void> {
+async function crunchCells(cells: [number, number][], shard: string, perCellDmg: number, after?: (r: number, c: number, i: number) => void, o: { gap?: number; from?: number; quiet?: boolean; rush?: boolean } = {}): Promise<void> {
   const live = cells.filter(([r, c]) => phys.grid[r]?.[c]);
   if (!live.length) return;
-  const gap = o.gap ?? Math.max(45, Math.min(90, Math.round(1100 / live.length)));
+  const base = o.gap ?? Math.max(45, Math.min(90, Math.round(1100 / live.length)));
   const cs = phys.cellSize;
   for (let i = 0; i < live.length; i++) {
     const [r, c] = live[i];
     const cell = phys.grid[r][c];
     if (!cell) continue;
+    const gap = o.rush ? Math.max(24, base * Math.pow(0.8, i)) : base; // rush: every block breaks sooner than the last
     await sleep(Math.round(gap * 0.45));
     if (phys.grid[r][c]?.id !== cell.id) continue;
     const { x, y } = cellXY(r, c);
@@ -269,31 +270,28 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
       if (n > best.n || (n === best.n && r > best.r)) best = { r, c, n };
     }
   }
-  const RUN = 430, GAP = 260;
+  const GAP = 190, HOLD = 430;
   const slashes: { cells: [number, number][] }[] = [
-    { cells: diagCells(best.r, best.c, 1, 1) },  // down-right: top-left -> bottom-right
-    { cells: diagCells(best.r, best.c, 1, -1) }  // down-left: top-right -> bottom-left
+    { cells: diagCells(best.r, best.c, 1, 1) },  // top-left -> bottom-right
+    { cells: diagCells(best.r, best.c, 1, -1) }  // top-right -> bottom-left
   ];
-  // ULT LV.2: a third, horizontal run through the crossing row
+  // ULT LV.2: a third, horizontal stroke through the crossing row
   if (rowSlash) slashes.push({ cells: Array.from({ length: COLS }, (_, c) => [best.r, c] as [number, number]) });
   const ctr = { x: phys.gridX + best.c * cs + cs / 2, y: phys.gridY + best.r * cs + cs / 2 };
-  const touched = new Set<string>();
   const lines = slashes.map(({ cells }, i) => {
-    const a = cells[0], b = cells[cells.length - 1], dr = Math.sign(b[0] - a[0]) || (i < 2 ? 1 : 0), dc = Math.sign(b[1] - a[1]) || 1;
+    const a = cells[0], b = cells[cells.length - 1], dr = i < 2 ? 1 : 0, dc = i === 1 ? -1 : 1;
     return { from: [a[0] - dr * 1.5, a[1] - dc * 1.5] as [number, number], to: [b[0] + dr * 1.5, b[1] + dc * 1.5] as [number, number], delay: i * GAP };
   });
-  const burst = (slashes.length - 1) * GAP + RUN + 200;
-  slashes.forEach((_, i) => setTimeout(() => SFX.classSkill('striker'), i * GAP));
-  goldenRibbons(lines, RUN, burst, (n, k) => {
-    const cells = slashes[n].cells, f = Math.round(k * (cells.length + 2)) - 2;
-    const at = cells[f];
-    if (!at || touched.has(`${n}:${f}`)) return;
-    touched.add(`${n}:${f}`);
-    const cell = phys.grid[at[0]][at[1]];
-    if (cell) cell.impactT = 0.8; // the block jolts as the stag runs over it
+  const release = (slashes.length - 1) * GAP + CUT_MS + HOLD;
+  phys.ultHold = performance.now() + release + 400;
+  bladeCuts(lines, release, n => {
+    SFX.classSkill('striker');
+    phys.hitStop = Math.max(phys.hitStop, 0.06);
+    phys.canvasShake = Math.max(phys.canvasShake, 5);
+    splitCells(slashes[n].cells, n === 2 ? 0 : n === 0 ? 1 : -1, release - lines[n].delay - CUT_MS + 2600);
   });
-  await sleep(burst);
-  // Blocks on the X give way one at a time, from the crossing outwards
+  await sleep(release);
+  // One beat of silence, then the blocks remember they were cut: from the crossing outwards, faster and faster
   const seen = new Set<string>();
   const xCells: [number, number][] = [];
   for (const sl of slashes) for (const [r, c] of sl.cells) {
@@ -301,19 +299,51 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
     if (!seen.has(k)) { seen.add(k); xCells.push([r, c]); }
   }
   xCells.sort((a, b) => Math.max(Math.abs(a[0] - best.r), Math.abs(a[1] - best.c)) - Math.max(Math.abs(b[0] - best.r), Math.abs(b[1] - best.c)));
-  await crunchCells(xCells, '#ffe07a', perCellDmg, (r, c) => {
-    spawnShockwave(phys.gridX + c * cs + cs / 2, phys.gridY + r * cs + cs / 2, cs * 0.8, '#ffe07a', 2);
-  });
-  // Finisher: impact star where the two slashes crossed
+  await crunchCells(xCells, '#ffe07a', perCellDmg, undefined, { gap: 120, rush: true, quiet: true });
   phys.flash = 1;
   phys.flashRect = { x: ctr.x, y: ctr.y, r: cs * 2.2 };
-  spawnShockwave(ctr.x, ctr.y, cs * 2.4, '#ffe07a', 5);
-  spawnParticles(ctr.x, ctr.y, '#ffe07a', 16);
   phys.canvasShake = 10;
   triggerAppShake(true);
   SFX.boom();
+  hasteLines();
   await sleep(120);
   applyGravity();
+}
+/** The stroke has gone through these blocks: each shows as two halves slid apart along the cut (dir 1 = \, -1 = /, 0 = flat).
+ *  When the block breaks, its halves fly off to either side and fall. */
+function splitCells(cells: [number, number][], dir: number, ms: number): void {
+  const src = document.getElementById('gameCanvas') as HTMLCanvasElement | null, cs = phys.cellSize;
+  if (!src) return;
+  const z = src.width / phys.cw;
+  for (const [r, c] of cells) {
+    const cell = phys.grid[r]?.[c];
+    if (!cell) continue;
+    const { x, y } = cellXY(r, c), im = document.createElement('canvas');
+    im.width = im.height = Math.ceil(cs * z);
+    im.getContext('2d')!.drawImage(src, Math.round(x * z), Math.round(y * z), im.width, im.height, 0, 0, im.width, im.height);
+    let broke = 0;
+    const t0 = performance.now();
+    addFx(ms, (ctx, _k, now) => {
+      if (!broke && phys.grid[r][c]?.id !== cell.id) broke = now;
+      const q = broke ? (now - broke) / 420 : 0;
+      if (q >= 1) return;
+      const slide = Math.round(Math.min(1, (now - t0) / 90) * cs * 0.09), tx = dir ? Math.SQRT1_2 : 1, ty = dir * Math.SQRT1_2;
+      if (!broke) { ctx.fillStyle = '#1a1230'; ctx.fillRect(x, y, cs, cs); }
+      for (const h of [-1, 1]) {
+        const ox = h * (slide * tx + q * cs * (dir ? 0.9 : 0.35)), oy = h * slide * ty + (broke ? q * q * cs * 2.6 - q * cs * (h < 0 ? 1 : 0.4) : 0);
+        ctx.save();
+        ctx.globalAlpha = q > 0.6 ? 1 - (q - 0.6) / 0.4 : 1;
+        ctx.translate(Math.round(x + ox), Math.round(y + oy));
+        ctx.beginPath();
+        if (dir === 0) ctx.rect(0, h < 0 ? 0 : cs / 2 + 1, cs, cs / 2 - 1);
+        else if (dir === 1) { ctx.moveTo(h < 0 ? 0 : 2, h < 0 ? 2 : 0); ctx.lineTo(h < 0 ? 0 : cs, h < 0 ? cs : 0); ctx.lineTo(h < 0 ? cs - 2 : cs, h < 0 ? cs : cs - 2); }
+        else { ctx.moveTo(h < 0 ? 0 : cs, h < 0 ? 0 : cs); ctx.lineTo(h < 0 ? cs - 2 : cs, h < 0 ? 0 : 2); ctx.lineTo(h < 0 ? 0 : 2, h < 0 ? cs - 2 : cs); }
+        ctx.clip();
+        ctx.drawImage(im, 0, 0, cs, cs);
+        ctx.restore();
+      }
+    });
+  }
 }
 
 // ─────────────────────────── Vanguard: Ground Pound ───────────────────────────
@@ -592,11 +622,10 @@ export async function archerArrowRain(perCellDmg: number, nCols = 2, perCol = 2)
     const { c, r } = cols[i % cols.length], cell = phys.grid[r]?.[c];
     if (cell) cell.impactT = 0.85;
     SFX.classAttack('archer', (i % 3) + 1);
-    spawnShockwave(phys.gridX + c * cs + cs / 2, phys.gridY + r * cs, cs * 0.7, '#ffe27a', 2);
   }));
   const cells: [number, number][] = [];
   for (let k = 0; k < perCol; k++) for (const { c, r } of cols) if (r + k < ROWS) cells.push([r + k, c]);
-  await crunchCells(cells, '#4fb86a', perCellDmg, (r, c) => leafBurst(r, c));
+  await crunchCells(cells, '#4fb86a', perCellDmg, (r, c) => leafBurst(r, c), { quiet: true });
   applyGravity();
 }
 
