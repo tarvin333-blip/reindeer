@@ -13,8 +13,10 @@ import { SFX } from '../audio/sfx';
 import { sharedImage } from '../graphics/assetLoader';
 import { bladeCuts, boardJolt, CUT_MS, freeSoul, curseBreak, flingJunk, hasteLines, leafBurst, leafWind, resetFlow, snowDrift, soulTide, strikeShield, thudDust } from './boardFlow';
 import { setTileScale } from '../graphics/blockArt';
+import { drawGridUnitTile } from '../graphics/gridTileRenderer';
 import { drawEnemyObstacleTile } from '../graphics/gridTileRenderer';
 import { crumbleSpikes, raiseSpike, resetSpikes } from './rockWave';
+import { paintRim, resetClassBlocks } from './classBlocks';
 import { burstCoat, coat, crackCoat, resetCoats, STONE_MS } from './stoneCoat';
 import { getUnitById, getUnitColorGroup } from '../data/units';
 import {
@@ -66,6 +68,7 @@ export function resetUltBoard(): void {
   resetFlow();
   resetSpikes();
   resetCoats();
+  resetClassBlocks();
   phys.ultHold = 0;
   fxs.length = 0;
   frozen.clear();
@@ -195,7 +198,7 @@ registerBoardOverlay(drawOverlay);
 export async function frostSnowfall(perCol: number, perCellDmg: number): Promise<void> {
   const cs = phys.cellSize;
   const u = unit();
-  // Targets: the top `perCol` blocks of every column
+  // Targets: the top `perCol` blocks of every column, and every Ice Block wherever it stands (PATCH 245)
   const targets: { id: number; col: number }[] = [];
   for (let c = 0; c < COLS; c++) {
     let got = 0;
@@ -206,6 +209,7 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
         got++;
       }
     }
+    for (let r = 0; r < ROWS; r++) { const cell = phys.grid[r][c]; if (cell?.rim === 'ice' && !targets.some(t => t.id === cell.id)) targets.push({ id: cell.id, col: c }); }
   }
   if (!targets.length) return;
 
@@ -217,7 +221,7 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
       if (posOf(t.id)) frozen.set(t.id, performance.now() + k * CREEP);
     });
   });
-  await sleep(wait + (perCol - 1) * CREEP + FROST_MS + 320); // one silent beat, everything frozen
+  await sleep(wait + (Math.min(ROWS, Math.max(...Array.from({ length: COLS }, (_, c) => targets.filter(t => t.col === c).length))) - 1) * CREEP + FROST_MS + 320); // one silent beat, everything frozen
   // Shatter from the TOP row downwards
   const rows = new Map<number, [number, number][]>();
   for (const t of targets) {
@@ -349,10 +353,10 @@ function splitCells(cells: [number, number][], dir: number, ms: number): void {
 }
 
 // ─────────────────────────── Vanguard: Ground Pound ───────────────────────────
-/** onJunk(n): everything knocked off has hit the enemy (n = junk + broken curses). onShield: his shield stands. */
-export async function vanguardGroundPound(perCellDmg: number, rows: number, fromX: number | undefined, onJunk: (n: number) => void, onShield: () => void): Promise<void> {
+/** onJunk(n, stones): everything knocked off has hit the enemy (n = junk + broken curses, stones = Stone Blocks). onShield: his shield stands. */
+export async function vanguardGroundPound(perCellDmg: number, rows: number, fromX: number | undefined, onJunk: (n: number, stones: number) => void, onShield: () => void): Promise<void> {
   const cs = phys.cellSize;
-  let junk = 0, thrown = 0, lastHit = 0;
+  let junk = 0, stones = 0, thrown = 0, lastHit = 0;
   const wave = boardJolt(row => {
     for (let c = 0; c < COLS; c++) {
       const cell = phys.grid[row][c];
@@ -370,6 +374,18 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
         }));
         continue;
       }
+      if (cell.rim === 'stone' && cell.slotIdx !== undefined) { // his own rocks go along with the junk, and hit harder
+        const tile = document.createElement('canvas'), g = tile.getContext('2d')!;
+        tile.width = tile.height = Math.round(cs);
+        setTileScale(1);
+        drawGridUnitTile(g, 0, 0, Math.round(cs), getDeckUnitId(cell.slotIdx));
+        paintRim(g, 0, 0, Math.round(cs), cell);
+        cell.rim = undefined;
+        shatterBoardCells([[row, c]], '#8a7aa0', perCellDmg, true);
+        stones++;
+        lastHit = Math.max(lastHit, performance.now() + flingJunk(tile, row, c, thrown++, () => { SFX.crunch(thrown % 6); triggerAppShake(true); }));
+        continue;
+      }
       if (cell.kind === 'unit' && cell.cursed) { cell.cursed = false; cell.overcharged = true; junk++; curseBreak(row, c); }
       if (cell.animY >= 0) { cell.animY = -1; cell.animVy = -235; } // the whole table hops
     }
@@ -381,8 +397,8 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
   await sleep(wave + 260); // the hop comes down
   applyGravity();
   const rest = lastHit - performance.now();
-  if (junk) window.setTimeout(() => { if (battle.active) onJunk(junk); }, Math.max(0, rest));
-  await sleep(junk ? 380 : 120); // whatever stood on the junk settles first
+  if (junk || stones) window.setTimeout(() => { if (battle.active) onJunk(junk, stones); }, Math.max(0, rest));
+  await sleep(junk || stones ? 380 : 120); // whatever stood on the junk settles first
   // stone creeps over the bottom rows from the floor up, spreading out from where the shield came down
   const box = document.getElementById('gameCanvas')?.getBoundingClientRect();
   const c0 = box && fromX ? Math.max(0, Math.min(COLS - 1, Math.floor(((fromX - box.left) / box.width * phys.cw - phys.gridX) / cs))) : 2;

@@ -30,6 +30,7 @@
       "to": "2027-01-31",
       "go": "mail"
     },
+    {"id": "patch-245", "tag": "NEW", "title": "STONE AND ICE BLOCKS", "art": "news", "text": "The Vanguard and the Ice Mage now leave their own blocks on your board.", "lines": ["Stone: gives shield, and its rock crushes the block below", "Ice: freezes the junk beside it, then breaks into shards", "Both make the ULT stronger"], "from": "2026-12-23", "to": "2027-01-20", "go": "quests"},
     {
       "id": "patch-235",
       "tag": "NEW",

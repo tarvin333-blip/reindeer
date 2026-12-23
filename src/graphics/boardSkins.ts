@@ -119,9 +119,9 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
 /** left / right = that figure on both sides, `mirror` turns the copy round; onlyL / onlyR = that figure alone, `turn` turns it round. */
 export type Pair = 'both' | 'left' | 'right' | 'onlyL' | 'onlyR';
 const PAIR_IDS: readonly unknown[] = ['both','left','right','onlyL','onlyR'];
-export interface BoardView { size:number; alpha:number; lx:number; ly:number; rx:number; ry:number; pair:Pair; mirror:boolean; turn:boolean }
+export interface BoardView { size:number; alpha:number; lx:number; ly:number; rx:number; ry:number; pair:Pair; mirror:boolean; turn:boolean; /** a figure turns glassy while the column behind it is aimed at */ glass:boolean }
 export const VIEW_RANGE = { size:[40,180], alpha:[20,100], x:[-900,900], y:[-1000,300] } as const;
-export const VIEW_DEFAULT: BoardView = { size:80, alpha:100, lx:0, ly:0, rx:0, ry:0, pair:'both', mirror:true, turn:false };
+export const VIEW_DEFAULT: BoardView = { size:80, alpha:100, lx:0, ly:0, rx:0, ry:0, pair:'both', mirror:true, turn:false, glass:false };
 const VIEW_KEY = 'reindeer_board_view_v1', MARGIN_KEY = 'reindeer_board_margin_v1';
 let view: BoardView | undefined;
 export function boardView(): BoardView {
@@ -131,7 +131,7 @@ export function boardView(): BoardView {
   const fit = (v:unknown,[lo,hi]:readonly [number,number],d:number) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo,Math.min(hi,Math.round(v))) : d;
   return view = { size:fit(raw.size,VIEW_RANGE.size,VIEW_DEFAULT.size), alpha:fit(raw.alpha,VIEW_RANGE.alpha,VIEW_DEFAULT.alpha),
     lx:fit(raw.lx,VIEW_RANGE.x,0), ly:fit(raw.ly,VIEW_RANGE.y,0), rx:fit(raw.rx,VIEW_RANGE.x,0), ry:fit(raw.ry,VIEW_RANGE.y,0),
-    pair:PAIR_IDS.includes(raw.pair) ? raw.pair! : 'both', mirror:raw.mirror !== false, turn:raw.turn === true };
+    pair:PAIR_IDS.includes(raw.pair) ? raw.pair! : 'both', mirror:raw.mirror !== false, turn:raw.turn === true, glass:raw.glass === true };
 }
 export function setBoardView(next:Partial<BoardView>) {
   view = { ...boardView(), ...next };
@@ -335,7 +335,7 @@ export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter
   if (!themes[active.id]) return false;
   const img = sharedImage(sheetOf(active));
   if (!img.naturalWidth) return false;
-  const key = [active.id,w,h,gutter,cell,right,JSON.stringify({ ...boardView(), alpha:0 })].join('/');
+  const key = [active.id,w,h,gutter,cell,right,JSON.stringify({ ...boardView(), alpha:0, glass:false })].join('/');
   if (!scene || key !== sceneKey) {
     const k = ctx.canvas.width/w;
     scene = compose(img,w,h,gutter,cell,right,active.id,k);
@@ -355,12 +355,12 @@ export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter
 }
 
 let clear: [number,number] = [1,1];
-/** Drawn over the blocks. `hover` = column being aimed at: a figure turns glassy while the column behind it is aimed at. */
+/** Drawn over the blocks. `hover` = column being aimed at: with `glass` on (player's choice, off by default) a figure in front of it turns glassy. */
 export function paintBoardEdges(c:CanvasRenderingContext2D,w:number,h:number,t:number,hover:number,cols:number) {
   if (!scene) return;
   const { sides, lamps } = scene, { gutter, right, cell } = place, solid = boardView().alpha/100;
   // a figure is in the way when it covers a good part of the column being aimed at
-  const left = gutter+hover*cell, aimed = sides.map(s => hover>=0 && hover<cols && s.from<left+cell*.85 && s.to>left+cell*.15);
+  const left = gutter+hover*cell, aimed = sides.map(s => boardView().glass && hover>=0 && hover<cols && s.from<left+cell*.85 && s.to>left+cell*.15);
   clear = clear.map((v,i) => v+((aimed[i] ? Math.min(.3,solid) : solid)-v)*.2) as [number,number];
   c.save();
   sides.forEach((s,i) => { c.globalAlpha = clear[i]; drawSide(c,s,t); });

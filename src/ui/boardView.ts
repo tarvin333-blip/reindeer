@@ -8,6 +8,8 @@ export function boardSliders(): string {
   return (['size', 'alpha'] as const).map(k =>
     `<label class="control-slider board-slider">${NAME[k]}<input type="range" data-view="${k}" min="${VIEW_RANGE[k][0]}" max="${VIEW_RANGE[k][1]}" step="5" value="${v[k]}"><output></output></label>`).join('');
 }
+/** Off = the figures always look the same; on = a figure turns glassy while you aim behind it. */
+export const boardGlass = '<button class="px-btn board-glass" data-glass></button>';
 const RESET = '<button class="px-btn" data-reset>RESET</button>';
 /** LEFT / RIGHT switch each figure on or off; with one of them left, x2 puts it on both sides and MIRROR turns it round. `reset` = with the way back to the first look. */
 export const boardPairs = (reset = false): string =>
@@ -19,11 +21,12 @@ export function bindBoardSliders(root: HTMLElement, changed: () => void): void {
   const again = (): void => { cancelAnimationFrame(frame); frame = requestAnimationFrame(changed); };
   const canvas = root.querySelector<HTMLCanvasElement>('.board-preview');
   if (canvas && root.querySelector('[data-view]')) dragPreview(canvas, () => { mark(); again(); });
-  const figures = [...root.querySelectorAll<HTMLButtonElement>('[data-side]')], twin = root.querySelector<HTMLButtonElement>('[data-twin]'), mirror = root.querySelector<HTMLButtonElement>('[data-mirror]'), reset = root.querySelector<HTMLButtonElement>('[data-reset]');
+  const figures = [...root.querySelectorAll<HTMLButtonElement>('[data-side]')], twin = root.querySelector<HTMLButtonElement>('[data-twin]'), mirror = root.querySelector<HTMLButtonElement>('[data-mirror]'), reset = root.querySelector<HTMLButtonElement>('[data-reset]'), glass = root.querySelector<HTMLButtonElement>('[data-glass]');
   const sliders: (() => void)[] = [];
   const mark = (): void => {
     const v = boardView(), { on, twin: two } = inUse(v.pair), turned = two ? v.mirror : v.turn;
     figures.forEach((b, i) => { b.classList.toggle('btn-gold', on[i]); b.setAttribute('aria-pressed', String(on[i])); });
+    if (glass) { glass.textContent = `FADE WHILE AIMING: ${v.glass ? 'ON' : 'OFF'}`; glass.classList.toggle('btn-sage', v.glass); glass.setAttribute('aria-pressed', String(v.glass)); }
     // grey while everything is as it came
     if (reset) reset.disabled = (Object.keys(VIEW_DEFAULT) as (keyof typeof v)[]).every(k => v[k] === VIEW_DEFAULT[k]);
     if (!mirror || !twin) return;
@@ -42,6 +45,7 @@ export function bindBoardSliders(root: HTMLElement, changed: () => void): void {
   });
   if (twin) twin.onclick = () => { const { on, twin: two } = inUse(boardView().pair); pick(on[0] ? (two ? 'onlyL' : 'left') : (two ? 'onlyR' : 'right')); };
   if (mirror) mirror.onclick = () => { const v = boardView(); setBoardView(inUse(v.pair).twin ? { mirror: !v.mirror } : { turn: !v.turn }); mark(); again(); };
+  if (glass) glass.onclick = () => { setBoardView({ glass: !boardView().glass }); mark(); };
   if (reset) reset.onclick = () => { setBoardView(VIEW_DEFAULT); sliders.forEach(f => f()); mark(); again(); };
   mark();
   root.querySelectorAll<HTMLInputElement>('[data-view]').forEach(el => {
@@ -69,9 +73,10 @@ export function editBoardView(body: HTMLElement): void {
   body.innerHTML = `
     <div class="control-caption">${worn.id === 'classic' ? `Sample: ${board.name}. Skins are sold in the Item Shop` : board.name}</div>
     <canvas class="board-preview" width="560" height="660" aria-hidden="true"></canvas>
-    <div class="control-caption">Drag a figure to move it. It turns glassy when you aim behind it.</div>
+    <div class="control-caption">Drag a figure to move it.</div>
     ${boardSliders()}
     ${boardPairs()}
+    ${boardGlass}
     <div class="control-tabs">
       ${RESET}
       <button class="px-btn btn-sage" onclick="setSettingsTab('settings')">DONE</button>

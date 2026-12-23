@@ -1,8 +1,9 @@
+import { imbueText } from '../data/classBlocks';
 import { mailTick, openMail } from './mailModal';
 import { showUnlocks } from './unlockTour';
 import { hasGoodsArt, materialIcon, winterImage } from '../graphics/winterArt';
 import { sceneCard } from '../graphics/arenaArt';
-import { bindBoardSliders, boardPairs, boardSliders } from './boardView';
+import { bindBoardSliders, boardGlass, boardPairs, boardSliders } from './boardView';
 import { visibleBoards, equippedBoard, ownsBoard, swatch, previewBoard } from '../graphics/boardSkins';
 import { ZONE_COUNT } from '../data/realms';
 import { SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
@@ -466,6 +467,7 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
       <div class="info-text">${pips} LV.${lv}/${MAX_SKILL_LV}<br/>${lv > 0 ? `<b>Now:</b> ${skillValueText(sel, lv)}` : `<b>Locked.</b> ${skillValueText(sel, 1)}`}
         ${!skillReqMet(sel) ? `<br/><span style="color:var(--berry-d);">🔒 Needs <b>${defs.find(d => d.id === sel.req)?.name}</b> at LV.${sel.reqLv}</span>` : ''}
         ${nextTxt && lv > 0 ? `<br/><span style="color:var(--sage-d);"><b>Next:</b> ${nextTxt}</span>` : ''}
+        ${imbueText(sel.id, lv) ? `<br/><span style="color:var(--lav-d, #6a5a92);">${imbueText(sel.id, lv)}</span>` : ''}
         <br/><span style="color:var(--ink-muted); font-size:12px;">${isActive ? `Fires by itself when you break ${sel.need} ${color} blocks.` : 'Always on: changes how the board or your strikes work.'}</span></div>
       <div class="info-actions"><button class="px-btn" onclick="respecSkillsClick()">↺ RESET</button>
         <button class="px-btn btn-gold" ${lv >= MAX_SKILL_LV || sp < 1 || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv === 0 ? 'UNLOCK (1 SP)' : lv >= MAX_SKILL_LV ? 'MAX' : '⬆ LV UP (1 SP)'}</button></div>`;
@@ -1566,8 +1568,8 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       <button class="px-btn btn-gold" data-equip ${worn || (!owned && (!item.price || save.coins<item.price))?'disabled':''}>${label}</button></span></div>
       <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}${item.id === 'classic' ? '' : ' • Drag a figure to move it'}</div>
       ${item.id === 'classic' ? '' : boardPairs(true)}
-      ${item.id === 'classic' ? '' : `<div class="board-sliders">${boardSliders()}</div>`}</div>`;
-    const paint = () => previewBoard(container.querySelector<HTMLCanvasElement>('.board-preview')!,item);
+      ${item.id === 'classic' ? '' : `<div class="board-sliders">${boardSliders()}</div>${boardGlass}`}</div>`;
+    const paint = () => { const cv = container.querySelector<HTMLCanvasElement>('.board-preview'); if (cv) previewBoard(cv,item); }; // the drawer may have moved on by the next frame
     paint();
     bindBoardSliders(container,paint);
     container.querySelectorAll<HTMLButtonElement>('[data-board]').forEach(b=>b.onclick=()=>{

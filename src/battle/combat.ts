@@ -5,7 +5,7 @@ import { anchorOf, burst, gather } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
 import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { classImpact, enemyCast } from '../graphics/bossFx';
-import { CUT_GAP, PEAK, arrowShot, cuts, cutsHit } from '../graphics/hitFx';
+import { CUT_GAP, PEAK, arrowShot, cuts, cutsHit, shots } from '../graphics/hitFx';
 import { isChibi } from '../graphics/chibiBoss';
 import { bumpQuest } from '../state/questState';
 import { LANTERN_HEAL, cleansable } from './obstacleRules';
@@ -34,6 +34,8 @@ import { getProfileDeck } from '../online/pvpTypes';
 import { isAdultMode, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import { aimLock, giftStar } from './boardFlow';
+import { countRims, imbue, registerRimPay } from './classBlocks';
+import { ICE_CHILL, ICE_CHILL_MAX, ICE_SHARDS, ICE_ULT_FREEZE, imbueCount, STONE_CRUSH, STONE_SHIELD, STONE_THROW } from '../data/classBlocks';
 import { archerArrowRain, clericSanctify, frostSnowfall, scytheReap, strikerXSlash, vanguardGroundPound } from './ultBoard';
 import { staggerStars } from './boardFlow';
 import {
@@ -788,12 +790,14 @@ export async function useClassSkill(): Promise<void> {
         staggerStars();
         window.setTimeout(() => { if (live()) spawnFloat('STAGGER!', true, 'dmg-crit skill-name'); }, 380);
       }
-      void vanguardGroundPound(12 + battle.playerAtk * 0.5, rows, shieldLanding(), n => {
+      void vanguardGroundPound(12 + battle.playerAtk * 0.5, rows, shieldLanding(), (n, stones) => {
         if (!live()) return;
-        battle.turnDmg += n * 30;
+        const dmg = (n + stones * STONE_THROW) * 30;
+        battle.turnDmg += dmg;
+        if (stones) { bumpQuest('class_block', stones); stoneShield(stones); }
         reel();
-        spawnCanvasText(phys.cw * 0.5, phys.gridY + phys.cellSize * 3, `JUNK x${n}!`, '#ffc62e', 20);
-        spawnFloat(`+${dealt(n * 30)} POWER`, false, 'dmg-crit skill-name');
+        spawnCanvasText(phys.cw * 0.5, phys.gridY + phys.cellSize * 3, [n ? `JUNK x${n}` : '', stones ? `STONE x${stones}` : ''].filter(Boolean).join(' + ') + '!', '#ffc62e', n && stones ? 16 : 20);
+        spawnFloat(`+${dealt(dmg)} POWER`, false, 'dmg-crit skill-name');
         notifyHudUpdate();
       }, () => {
         if (!live()) return;
@@ -807,7 +811,8 @@ export async function useClassSkill(): Promise<void> {
     showToast(`🛡️ Gift Smash! Junk is thrown at the enemy • bottom ${rows} rows crushed • Shield +${ultShield}!`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
-    const fz = ultLevel('frost') >= 2 ? 7 : 5.5; // ULT LV.2: longer freeze (bigger crystal clusters)
+    // ULT LV.2: longer freeze (bigger crystal clusters); every Ice Block on the board adds a little more
+    const fz = Math.round((( ultLevel('frost') >= 2 ? 7 : 5.5) + countRims('ice') * ICE_ULT_FREEZE) * 10) / 10;
     const wait = FROST_STOP_MS / 1000;           // the enemy is held while the clock runs, then freezes for the full time
     if (battle.bossFreezeTimer <= 0) holdFreezeFx(FROST_STOP_MS);
     battle.bossFrozen = true;
@@ -918,6 +923,32 @@ function applyAutoSkillDamage(raw: number): Dealt {
   battle.bossHp = Math.max(Math.min(battle.bossHp, floor), battle.bossHp - left);
   return { hp: before - battle.bossHp, sh };
 }
+
+// ───────── Stone and Ice Blocks (PATCH 245): what they pay when they break ─────────
+function stoneShield(n: number): void {
+  const sh = Math.max(4, Math.round(battle.playerMaxHp * STONE_SHIELD / 100)) * n;
+  battle.playerShield += sh;
+  SFX.shield();
+  spawnFloat(`🛡 +${sh}`, false, 'dmg-shield');
+  notifyHudUpdate();
+}
+registerRimPay({
+  stone: stoneShield,
+  crush: () => 10 + battle.playerAtk * STONE_CRUSH / 100,
+  ice(n) {
+    const s = shots('boss', [{ n: n >= 3 ? 'iceBig' : 'ice' }]), ctr = battle.skillCtr;
+    playStage(s.ms, s.draw);
+    window.setTimeout(() => {
+      if (!battle.active || battle.skillCtr !== ctr) return;
+      hitFloat(applyAutoSkillDamage(n * (battle.playerAtk * ICE_SHARDS / 100 + 4)), 'dmg-magic');
+      battle.bossChillTimer = Math.max(battle.bossChillTimer, Math.min(ICE_CHILL_MAX, battle.bossChillTimer + n * ICE_CHILL));
+      SFX.iceShatter(2);
+      const w = document.getElementById('bBossWrap');
+      if (w?.className === 'fighter-slot') { w.className = 'fighter-slot recoil-light'; window.setTimeout(() => { w.className = 'fighter-slot'; }, 260); }
+      notifyHudUpdate();
+    }, PEAK);
+  }
+});
 
 /** Cleric Zeal: every heal also smites the enemy for a share of the HP healed. */
 function zealSmite(healed: number): void {
@@ -1183,6 +1214,9 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       notifyHudUpdate();
     }, at);
   };
+  // Vanguard and Ice Mage: from LV.3 (capstones: at once) the skill also leaves Stone or Ice Blocks on the board
+  const turned = imbueCount(d.id, lv);
+  if (turned) window.setTimeout(() => { if (battle.active && battle.skillCtr === ctrNow) imbue(d.id.startsWith('va_') ? 'stone' : 'ice', turned); }, d.effect === 'shield' ? 420 : d.effect === 'blizzard' ? BLIZZARD_HITS[3] * BLIZZARD_MS : d.effect === 'quake' ? JAWS_MS * JAWS.hit : Math.max(260, hitDelay));
   switch (d.effect) {
     case 'dmg':
     case 'heavy':

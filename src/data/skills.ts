@@ -186,7 +186,7 @@ export const ULT_UPGRADABLE: Record<string, string[]> = {
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ],
   vanguard: [
-    'Base: throws every obstacle at the enemy (+30 damage each), crushes the bottom 2 rows, shield +30.',
+    'Base: throws every obstacle at the enemy (+30 damage each), crushes the bottom 2 rows, shield +30. Stone Blocks fly too (+60 each).',
     'LV.2: the golden shield crushes the bottom 3 rows.',
     'LV.3: shield +80 and the enemy is STAGGERED (its attack gauge resets).',
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
@@ -210,7 +210,7 @@ export const ULT_UPGRADABLE: Record<string, string[]> = {
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
   ],
   frost: [
-    'Base: freeze the boss 5.5s, magic burst, falling snow freezes and shatters the top 2 blocks of every column.',
+    'Base: freeze the boss 5.5s, magic burst, falling snow freezes and shatters the top 2 blocks of every column. Every Ice Block shatters too: freeze +0.4s each.',
     'LV.2: 9 ice spikes, freeze lasts 7s, the snow shatters the top 3 blocks per column.',
     'LV.3: a frozen boss takes +25% damage from everything.',
     'LV.4: after the ultimate, the ULT gauge restarts at 25%.'

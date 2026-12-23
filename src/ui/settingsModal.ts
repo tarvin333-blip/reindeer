@@ -93,7 +93,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🧩 Battle board',
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
-      'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. The figures stand in front of the blocks: drag them where you like, set size and opacity, switch LEFT or RIGHT off, or show one figure on both sides (x2), in Shop > SKINS or Settings > BOARD SKIN. RESET brings the first look back. They turn glassy while you aim behind them. Kitten Christmas moves, and it is a free gift: open your MAIL.',
+      'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. The figures stand in front of the blocks: drag them where you like, set size and opacity, switch LEFT or RIGHT off, or show one figure on both sides (x2), in Shop > SKINS or Settings > BOARD SKIN. RESET brings the first look back. FADE WHILE AIMING makes a figure see-through while you aim behind it (off at first). Kitten Christmas moves, and it is a free gift: open your MAIL.',
       'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > TOUCH BUTTONS lets you drag each button and adjust size and opacity.',
       'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
@@ -200,7 +200,9 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🧠 Skill points',
     lines: [
       '1 point per hero level. Cabin > SKILLS. Every class has a skill tree: 2 branches, each ending in a ★ capstone.',
-      'Zone bosses drop Boss Cores: spend them to upgrade your ULT.'
+      'Zone bosses drop Boss Cores: spend them to upgrade your ULT.',
+      'STONE BLOCKS (Vanguard: Shield Slam or Bulwark LV.3, Earthsplitter): match them by colour as always. Each gives shield, and its rock falls and crushes the block below. His ULT throws every one at the enemy (+60 damage each).',
+      'ICE BLOCKS (Ice Mage: Ice Lance or Aurora Ward LV.3, Blizzard): junk beside one is frozen and does not count down, grow or heal the enemy. Broken, it hits with shards and chills. Her ULT shatters them all and freezes the enemy 0.4 s longer for each.'
     ]
   },
   {

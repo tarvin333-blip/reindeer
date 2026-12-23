@@ -1,0 +1,53 @@
+/**
+ * Class blocks (PATCH 245, user design): the stone of the Vanguard's ULT and the ice of the Ice Mage's ULT, made by their
+ * other skills. A skill turns ordinary blocks on your board into Stone or Ice Blocks. They keep their colour and are
+ * matched as before; breaking one does a small version of the ULT, and the ULT itself uses every one still standing.
+ *  STONE: breaking it gives shield and its rock falls on the next block below and crushes it. ULT: thrown at the enemy.
+ *  ICE:   while it stands, junk touching it is frozen in time. Breaking it throws ice shards. ULT: all shatter, longer freeze.
+ */
+import type { ClassId } from './racesAndClasses';
+
+export type ClassBlock = 'stone' | 'ice';
+export const CLASS_BLOCK: Partial<Record<ClassId, ClassBlock>> = { vanguard: 'stone', frost: 'ice' };
+/** How many blocks a skill turns at skill level 1..5. */
+export const IMBUE: Record<string, readonly number[]> = {
+  va_slam: [0, 0, 2, 2, 3], va_bulwark: [0, 0, 2, 2, 3], va_quake: [3, 3, 4, 4, 5],
+  fr_lance: [0, 0, 2, 2, 3], fr_aurora: [0, 0, 2, 2, 3], fr_blizzard: [3, 3, 4, 4, 5]
+};
+/** No more than this many stand on a board. */
+export const CLASS_BLOCK_MAX = 8;
+/** Stone Block: shield in % of max HP, and what a block crushed by its rock deals (% ATK). */
+export const STONE_SHIELD = 2.5, STONE_CRUSH = 40;
+/** Ice Block: shards in % ATK, chill it adds (s), and how much longer the ULT freezes for each one standing (s). */
+export const ICE_SHARDS = 30, ICE_CHILL = 1.5, ICE_CHILL_MAX = 10, ICE_ULT_FREEZE = 0.4;
+/** In the Vanguard's ULT a thrown Stone Block hits like this many pieces of junk. */
+export const STONE_THROW = 2;
+
+export const imbueCount = (skill: string, lv: number): number => (lv > 0 ? IMBUE[skill]?.[Math.min(5, lv) - 1] ?? 0 : 0);
+/** One line for the skill panel, '' for skills that make no class block. */
+export function imbueText(skill: string, lv: number): string {
+  const n = IMBUE[skill];
+  if (!n) return '';
+  const now = imbueCount(skill, Math.max(1, lv)), stone = skill.startsWith('va_'), first = n.findIndex(v => v > 0) + 1;
+  const what = stone ? 'Stone Blocks: +shield, and the rock crushes the block below' : 'Ice Blocks: freeze junk beside them, break into shards';
+  return now ? `Also turns ${now} blocks into ${what}.` : `LV.${first}: also turns ${n[first - 1]} blocks into ${what}.`;
+}
+
+/** Junk that stands beside an Ice Block does not age. */
+export function besideIce(grid: readonly (readonly ({ rim?: ClassBlock } | null)[])[], r: number, c: number): boolean {
+  return grid[r - 1]?.[c]?.rim === 'ice' || grid[r + 1]?.[c]?.rim === 'ice' || grid[r]?.[c - 1]?.rim === 'ice' || grid[r]?.[c + 1]?.rim === 'ice';
+}
+
+/**
+ * Where the rocks of broken Stone Blocks land: each falls through empty cells to the first thing under it. Two rocks in one
+ * column take two different cells, the lower rock first. `to` = rows means it reached the floor.
+ */
+export function rockLandings(rocks: readonly { r: number; c: number }[], rows: number, filled: (r: number, c: number) => boolean): { r: number; c: number; to: number }[] {
+  const taken = new Set<string>();
+  return [...rocks].sort((a, b) => b.r - a.r).map(({ r, c }) => {
+    let to = r + 1;
+    while (to < rows && (!filled(to, c) || taken.has(`${to},${c}`))) to++;
+    taken.add(`${to},${c}`);
+    return { r, c, to };
+  });
+}

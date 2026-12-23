@@ -4051,6 +4051,7 @@ canvas.board-preview.held { cursor:grabbing; }
 @media (max-width:379px) { .board-pairs { gap:3px; } .board-pairs .px-btn { padding:4px 1px; min-width:0; } }
 .board-info .info-head { justify-content:space-between; }
 .board-info .info-head > b { min-width:0; }
+.board-glass { width:100%; font-size:13px; padding:4px 5px; min-height:28px; }
 .board-sliders { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
 .board-slider { gap:6px; }
 .board-slider output { width:38px; }

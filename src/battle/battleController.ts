@@ -134,6 +134,16 @@ interface ContextHintDef {
 }
 
 const CONTEXT_HINTS: Record<string, ContextHintDef> = {
+  class_stone: {
+    pointer: 'Your own rock!',
+    title: 'Stone Block',
+    body: 'Your skill turned blocks to <b>stone</b>. Match its colour as always: each one gives <b>shield</b>, and its rock <b>falls and crushes the block below</b>. Your ULT throws every Stone Block at the enemy, twice as hard as junk.'
+  },
+  class_ice: {
+    pointer: 'Your own ice!',
+    title: 'Ice Block',
+    body: 'Your skill turned blocks to <b>ice</b>. Junk <b>beside</b> an Ice Block is frozen: bombs stop counting, snowballs stop growing. Break it and <b>shards</b> hit and chill the enemy. Your ULT shatters them all and freezes the enemy longer.'
+  },
   obstacle_mould: {
     pointer: 'Match its colour!',
     title: 'Candy Mould',

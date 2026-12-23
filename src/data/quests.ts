@@ -5,6 +5,7 @@
  * Innkeeper = units, bonds, skills, Scout (Elder's 2nd chain via the Gate) = Wilds, bosses, PvP.
  * Rewards are things you cannot farm: skill points, Boss Cores, quest-only gear and board perks.
  */
+import { CLASS_BLOCK } from './classBlocks';
 import { CHAPTER_MAP, looked } from './unlocks';
 import { ITEMS, type EquipSlot } from './itemsAndStages';
 import { countGearSets, SET_MIN_CLEAR, SET_COOLDOWN } from './gearSets';
@@ -17,7 +18,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -119,6 +120,10 @@ export const QUESTS: QuestDef[] = [
   { id: 'qe_guardians', chain: 'tricks', npc: 'elder', title: 'Know Their Tricks', target: 8, key: 'new_block', minLevel: 6,
     teach: 'Bosses bring their own blocks. <b>Snowballs</b> grow, <b>gears</b> must all be loosened, <b>hot ingots</b> burn back, <b>lanterns</b> heal the enemy. Read NEXT and break them in time.',
     goal: 'Beat 8 trick blocks', reward: { sp: 1, loot: { enh_stone: 3 } }, go: 'wilds' },
+
+  { id: 'qe_class_block', chain: 'classblock', npc: 'elder', title: 'Rock and Ice', target: 6, key: 'class_block', minLevel: 4, when: s => s.classId in CLASS_BLOCK,
+    teach: 'At <b>LV.3</b> Shield Slam and Bulwark leave <b>Stone Blocks</b> on your board; Ice Lance and Aurora Ward leave <b>Ice Blocks</b>. Match their colour as always. Rock falls and crushes the block below, ice freezes the junk beside it.',
+    goal: 'Break 6 Stone or Ice Blocks', reward: { sp: 1, cores: 1 }, go: 'wilds' },
 
   { id: 'qe_meet', chain: 'online', npc: 'elder', title: 'Footprints in the Snow', target: 1, key: 'meet_hero',
     teach: 'Other heroes explore the same Wilds as you. The World Map shows who is out there: <b>JOIN</b> puts you on their map. A <b>red name</b> has PK on; nobody can attack you while yours is off.',

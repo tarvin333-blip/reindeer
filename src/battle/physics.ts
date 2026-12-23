@@ -1,4 +1,5 @@
 import { boardScale, setTileScale } from '../graphics/blockArt';
+import { besideIce, type ClassBlock } from '../data/classBlocks';
 import { SNOWBALL_MAX, age, clearsOnLanding, remainingHp, obstacleStats } from './obstacleRules';
 import { paintBoard, paintBoardEdges } from '../graphics/boardSkins';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
@@ -48,6 +49,9 @@ export interface GridCell {
   tiltDir: number;  // -1 or 1 tilt lean direction on impact
   /** Seconds until the thing the enemy threw (bossFx.ts) lands here and becomes this block; only a ghost until then. */
   thrownT?: number;
+  /** Stone or Ice Block (data/classBlocks.ts); `rimT0` = when its shell starts to grow (performance.now). */
+  rim?: ClassBlock;
+  rimT0?: number;
 }
 
 export interface QueuePiece {
@@ -211,7 +215,9 @@ export type TutorialEvent =
   | 'obstacle_armor'
   | 'obstacle_curse'
   | 'hazard_row'
-  | 'hazard_seal';
+  | 'hazard_seal'
+  | 'class_stone'
+  | 'class_ice';
 
 let hudUpdater: (() => void) | null = null;
 let actionTrigger: (() => void) | null = null;
@@ -219,6 +225,19 @@ let tutorialHook: ((ev: TutorialEvent) => void) | null = null;
 
 export function registerHudUpdater(fn: () => void): void {
   hudUpdater = fn;
+}
+/** Stone and Ice Blocks broken since the last flush; battle/classBlocks.ts pays them out and lets the rocks fall. */
+export interface BrokenRim { r: number; c: number; kind: ClassBlock }
+let rimQueue: BrokenRim[] = [];
+let rimHook: ((cells: BrokenRim[]) => Promise<void>) | null = null;
+let rimPainter: ((ctx: CanvasRenderingContext2D, x: number, y: number, cs: number, cell: GridCell) => void) | null = null;
+export function registerClassBlocks(broken: typeof rimHook, paint: typeof rimPainter): void { rimHook = broken; rimPainter = paint; }
+const noteRim = (cell: GridCell | null, r: number, c: number): void => { if (cell?.rim) rimQueue.push({ r, c, kind: cell.rim }); };
+async function flushRims(): Promise<void> {
+  if (!rimQueue.length) return;
+  const cells = rimQueue;
+  rimQueue = [];
+  await rimHook?.(cells);
 }
 let blocksBrokenHook: ((group: string, count: number) => void) | null = null;
 const boardOverlays: ((ctx: CanvasRenderingContext2D) => void)[] = [];
@@ -250,9 +269,11 @@ export function shatterBoardCells(cells: [number, number][], shard: string, perC
     }
     const pt = cellCenter(r, c);
     if (!quiet) spawnParticles(pt.x, pt.y, shard, 7);
+    noteRim(cell, r, c);
     phys.grid[r][c] = null;
     n++;
   }
+  void flushRims();
   if (!n) return 0;
   const cls = CLASSES[save.classId];
   const spdMult = Math.max(0.6, Math.min(2, battle.playerSpd / 14));
@@ -315,6 +336,7 @@ export function resizeBattleCanvas(): void {
 }
 
 export function resetGrid(): void {
+  rimQueue = [];
   phys.grid = Array.from({ length: ROWS }, () => Array<GridCell | null>(COLS).fill(null));
   phys.particles = [];
   phys.shockwaves = [];
@@ -1084,10 +1106,10 @@ function witherVines(): number {
 /** Each enemy turn a root swallows one neighbouring unit block (never an empty cell, so the pile gets no taller). */
 export function spreadVines(): void {
   let roots = 0, vines = 0;
-  for (const row of phys.grid) for (const k of row) {
+  for (let r = 0; r < ROWS; r++) for (const k of phys.grid[r]) {
     if (k?.kind !== 'enemy') continue;
-    // a fresh root rests one enemy turn, so it can be cut before it creeps
-    if (k.enemyType === 'vineroot') { if (k.timer) k.timer--; else roots++; }
+    // a fresh root rests one enemy turn, so it can be cut before it creeps; an Ice Block beside it stops it
+    if (k.enemyType === 'vineroot') { if (k.timer) k.timer--; else if (!besideIce(phys.grid, r, phys.grid[r].indexOf(k))) roots++; }
     if (k.enemyType === 'vine') vines++;
   }
   let grow = Math.min(roots, roots * VINES_PER_ROOT - vines);
@@ -1095,7 +1117,7 @@ export function spreadVines(): void {
   const next: [number, number][] = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const k = phys.grid[r][c];
-    if (k?.kind !== 'unit') continue;
+    if (k?.kind !== 'unit' || k.rim === 'ice') continue;
     const touches = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dr, dc]) => {
       const nb = phys.grid[r + dr]?.[c + dc];
       return nb?.kind === 'enemy' && (nb.enemyType === 'vine' || nb.enemyType === 'vineroot');
@@ -1111,6 +1133,11 @@ export function spreadVines(): void {
   }
 }
 
+/** Junk that changes every enemy turn. Beside an Ice Block it stands still. */
+const AGES: string[] = ['lantern', 'snowball', 'gear', 'ingot'];
+function frozenJunk(x: number, y: number): void {
+  spawnCanvasText(x, y, 'FROZEN', '#2f78b8', 12);
+}
 /** Snowballs grow, loose gears tighten, ingots cool. Returns how many lanterns are shining for the enemy. */
 export function ageObstacles(): number {
   let lit = 0;
@@ -1118,6 +1145,7 @@ export function ageObstacles(): number {
     const k = phys.grid[r][c];
     if (k?.kind !== 'enemy') continue;
     const pt = cellCenter(r, c);
+    if (k.enemyType && AGES.includes(k.enemyType) && besideIce(phys.grid, r, c)) { frozenJunk(pt.x, pt.y); continue; }
     if (k.enemyType === 'lantern') {
       if (k.timer) { k.timer--; continue; }
       lit++;
@@ -1142,7 +1170,7 @@ export function ageObstacles(): number {
 }
 
 /** Gears hold each other in place: once every gear on the board is loose, they all burst together. */
-function releaseGears(): void {
+export function releaseGears(): void {
   const gears: [number, number][] = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const k = phys.grid[r][c];
@@ -1178,6 +1206,7 @@ export function tickEnemyBombTimers(): number {
     for (let c = 0; c < COLS; c++) {
       const cell = phys.grid[r][c];
       if (cell && cell.kind === 'enemy' && cell.enemyType === 'bomb' && cell.timer !== undefined) {
+        if (besideIce(phys.grid, r, c)) { const pt = cellCenter(r, c); frozenJunk(pt.x, pt.y); continue; }
         cell.timer--;
         if (cell.timer <= 0) {
           const pt = cellCenter(r, c);
@@ -1199,6 +1228,104 @@ export function tickEnemyBombTimers(): number {
   return bombDmg;
 }
 
+/** One blast reaches the cell: junk takes a hit, a cursed unit is freed. */
+export function hitObstacle(nr: number, nc: number, isHeavyBlast: boolean, blastColor?: UnitColorGroup): void {
+  const neighbor = phys.grid[nr][nc];
+  if (!neighbor) return;
+  const pt = cellCenter(nr, nc);
+
+  if (neighbor.kind === 'unit' && neighbor.cursed) {
+    // Free cursed unit & grant Overcharge!
+    neighbor.cursed = false;
+    neighbor.overcharged = true;
+    SFX.heal();
+    spawnParticles(pt.x, pt.y, '#dfb96e', 12);
+    spawnCanvasText(pt.x, pt.y - 6, '✦ +50%', '#ba954a');
+  } else if (neighbor.kind === 'enemy') {
+    const hp=neighbor.hp ?? 1;
+    neighbor.hp=remainingHp(neighbor.enemyType ?? 'ice',hp,isHeavyBlast,blastColor,neighbor.color);
+    if(neighbor.hp===hp) return;
+    if (neighbor.hp <= 0) {
+      phys.grid[nr][nc] = null;
+      bumpQuest('junk');
+      if (neighbor.enemyType === 'mould') {
+        const skAdd = Math.round(14 * CLASSES[save.classId].chargeMult);
+        battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
+        save.coins += 12;
+        bumpQuest('new_block');
+        SFX.unitSkill('gold');
+        spawnParticles(pt.x, pt.y, '#f7a8c4', 16);
+        spawnCanvasText(pt.x, pt.y, '🪙 +12', '#ba954a');
+      } else if (neighbor.enemyType === 'vineroot') {
+        const n = witherVines();
+        bumpQuest('new_block');
+        battle.turnShield += 10 + n * 6;
+        SFX.shield();
+        spawnParticles(pt.x, pt.y, '#76b08c', 18);
+        spawnCanvasText(pt.x, pt.y, `ROOT CUT +${10 + n * 6}`, '#467d5e');
+      } else if (neighbor.enemyType === 'snowball') {
+        const sh = 8 + hp * 8;
+        battle.turnShield += sh;
+        bumpQuest('new_block');
+        SFX.shield();
+        spawnParticles(pt.x, pt.y, '#8cd2ff', 10 + hp * 6);
+        spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#8cd2ff', '#2f78b8', `🛡 +${sh}`, 720, 40);
+      } else if (neighbor.enemyType === 'ingot') {
+        // still hot: the forge fire turns on the enemy. Cooled: only scrap coins
+        bumpQuest('new_block');
+        if (neighbor.timer) {
+          const dmg = 60 + Math.round(battle.playerAtk * 1.5);
+          battle.turnDmg += dmg;
+          SFX.bombDefuse();
+          spawnParticles(pt.x, pt.y, '#ff8a2c', 22);
+          spawnShockwave(pt.x, pt.y, phys.cellSize * 1.4, '#ff8a2c', 4);
+          spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#ff8a2c', '#c4501c', `⚔ +${dealt(dmg)}`, 820, 30);
+        } else {
+          save.coins += 10;
+          SFX.unitSkill('gold');
+          spawnParticles(pt.x, pt.y, '#8a88a4', 14);
+          spawnCanvasText(pt.x, pt.y, '🪙 +10', '#ba954a');
+        }
+      } else if (neighbor.enemyType === 'lantern') {
+        const heal = Math.round(battle.playerMaxHp * 0.04);
+        battle.turnHeal += heal;
+        bumpQuest('new_block');
+        SFX.heal();
+        spawnParticles(pt.x, pt.y, '#ff7ab8', 20);
+        spawnCanvasText(pt.x, pt.y, `♥ +${heal}`, '#c43c7c');
+      } else if (neighbor.enemyType === 'ice') {
+        battle.turnShield += 14;
+        SFX.shield();
+        spawnParticles(pt.x, pt.y, '#83a8c2', 14);
+        spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#83a8c2', '#50799c', '🛡 +14', 720, 40);
+      } else if (neighbor.enemyType === 'bomb') {
+        const counterDmg = 45 + battle.playerAtk;
+        battle.turnDmg += counterDmg;
+        SFX.bombDefuse();
+        spawnParticles(pt.x, pt.y, '#e07b67', 20);
+        spawnShockwave(pt.x, pt.y, phys.cellSize * 1.5, '#dfb96e', 4);
+        spawnCanvasText(pt.x, pt.y, `💥 +${dealt(counterDmg)}`, '#b55443');
+        spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dealt(counterDmg)}`, 820, 30);
+      } else if (neighbor.enemyType === 'armor') {
+        save.coins += 18;
+        const skAdd = Math.round(16 * CLASSES[save.classId].chargeMult);
+        battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
+        SFX.unitSkill('gold');
+        spawnParticles(pt.x, pt.y, '#a58fbc', 16);
+        spawnCanvasText(pt.x, pt.y, '🪙 +18', '#ba954a');
+        spawnFlyOrb(pt.x, pt.y, 'bSkillBarWrap', '#a58fbc', '#745e8c', `⚡ +${skAdd}%`, 790, 50);
+      }
+    } else {
+      // Cracked armor slime!
+      SFX.land('armor', 1.0);
+      const gear = neighbor.enemyType === 'gear';
+      neighbor.impactT = 0.7;
+      spawnParticles(pt.x, pt.y, gear ? '#ffb72f' : neighbor.enemyType === 'snowball' ? '#8cd2ff' : '#b6a7cc', 8);
+      spawnCanvasText(pt.x, pt.y, gear ? 'LOOSE!' : '💢', gear ? '#b8741c' : '#745e8c', gear ? 13 : undefined);
+    }
+  }
+}
+
 /**
  * Handles clearing/damaging enemy obstacles & cursed units adjacent to a detonation!
  */
@@ -1218,100 +1345,7 @@ function hitAdjacentObstacles(
       if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || checked.has(k)) continue;
       checked.add(k);
 
-      const neighbor = phys.grid[nr][nc];
-      if (!neighbor) continue;
-      const pt = cellCenter(nr, nc);
-
-      if (neighbor.kind === 'unit' && neighbor.cursed) {
-        // Free cursed unit & grant Overcharge!
-        neighbor.cursed = false;
-        neighbor.overcharged = true;
-        SFX.heal();
-        spawnParticles(pt.x, pt.y, '#dfb96e', 12);
-        spawnCanvasText(pt.x, pt.y - 6, '✦ +50%', '#ba954a');
-      } else if (neighbor.kind === 'enemy') {
-        const hp=neighbor.hp ?? 1;
-        neighbor.hp=remainingHp(neighbor.enemyType ?? 'ice',hp,isHeavyBlast,blastColor,neighbor.color);
-        if(neighbor.hp===hp) continue;
-        if (neighbor.hp <= 0) {
-          phys.grid[nr][nc] = null;
-          bumpQuest('junk');
-          if (neighbor.enemyType === 'mould') {
-            const skAdd = Math.round(14 * CLASSES[save.classId].chargeMult);
-            battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
-            save.coins += 12;
-            bumpQuest('new_block');
-            SFX.unitSkill('gold');
-            spawnParticles(pt.x, pt.y, '#f7a8c4', 16);
-            spawnCanvasText(pt.x, pt.y, '🪙 +12', '#ba954a');
-          } else if (neighbor.enemyType === 'vineroot') {
-            const n = witherVines();
-            bumpQuest('new_block');
-            battle.turnShield += 10 + n * 6;
-            SFX.shield();
-            spawnParticles(pt.x, pt.y, '#76b08c', 18);
-            spawnCanvasText(pt.x, pt.y, `ROOT CUT +${10 + n * 6}`, '#467d5e');
-          } else if (neighbor.enemyType === 'snowball') {
-            const sh = 8 + hp * 8;
-            battle.turnShield += sh;
-            bumpQuest('new_block');
-            SFX.shield();
-            spawnParticles(pt.x, pt.y, '#8cd2ff', 10 + hp * 6);
-            spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#8cd2ff', '#2f78b8', `🛡 +${sh}`, 720, 40);
-          } else if (neighbor.enemyType === 'ingot') {
-            // still hot: the forge fire turns on the enemy. Cooled: only scrap coins
-            bumpQuest('new_block');
-            if (neighbor.timer) {
-              const dmg = 60 + Math.round(battle.playerAtk * 1.5);
-              battle.turnDmg += dmg;
-              SFX.bombDefuse();
-              spawnParticles(pt.x, pt.y, '#ff8a2c', 22);
-              spawnShockwave(pt.x, pt.y, phys.cellSize * 1.4, '#ff8a2c', 4);
-              spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#ff8a2c', '#c4501c', `⚔ +${dealt(dmg)}`, 820, 30);
-            } else {
-              save.coins += 10;
-              SFX.unitSkill('gold');
-              spawnParticles(pt.x, pt.y, '#8a88a4', 14);
-              spawnCanvasText(pt.x, pt.y, '🪙 +10', '#ba954a');
-            }
-          } else if (neighbor.enemyType === 'lantern') {
-            const heal = Math.round(battle.playerMaxHp * 0.04);
-            battle.turnHeal += heal;
-            bumpQuest('new_block');
-            SFX.heal();
-            spawnParticles(pt.x, pt.y, '#ff7ab8', 20);
-            spawnCanvasText(pt.x, pt.y, `♥ +${heal}`, '#c43c7c');
-          } else if (neighbor.enemyType === 'ice') {
-            battle.turnShield += 14;
-            SFX.shield();
-            spawnParticles(pt.x, pt.y, '#83a8c2', 14);
-            spawnFlyOrb(pt.x, pt.y, 'bTurnShieldWrap', '#83a8c2', '#50799c', '🛡 +14', 720, 40);
-          } else if (neighbor.enemyType === 'bomb') {
-            const counterDmg = 45 + battle.playerAtk;
-            battle.turnDmg += counterDmg;
-            SFX.bombDefuse();
-            spawnParticles(pt.x, pt.y, '#e07b67', 20);
-            spawnShockwave(pt.x, pt.y, phys.cellSize * 1.5, '#dfb96e', 4);
-            spawnCanvasText(pt.x, pt.y, `💥 +${dealt(counterDmg)}`, '#b55443');
-            spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dealt(counterDmg)}`, 820, 30);
-          } else if (neighbor.enemyType === 'armor') {
-            save.coins += 18;
-            const skAdd = Math.round(16 * CLASSES[save.classId].chargeMult);
-            battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
-            SFX.unitSkill('gold');
-            spawnParticles(pt.x, pt.y, '#a58fbc', 16);
-            spawnCanvasText(pt.x, pt.y, '🪙 +18', '#ba954a');
-            spawnFlyOrb(pt.x, pt.y, 'bSkillBarWrap', '#a58fbc', '#745e8c', `⚡ +${skAdd}%`, 790, 50);
-          }
-        } else {
-          // Cracked armor slime!
-          SFX.land('armor', 1.0);
-          const gear = neighbor.enemyType === 'gear';
-          neighbor.impactT = 0.7;
-          spawnParticles(pt.x, pt.y, gear ? '#ffb72f' : neighbor.enemyType === 'snowball' ? '#8cd2ff' : '#b6a7cc', 8);
-          spawnCanvasText(pt.x, pt.y, gear ? 'LOOSE!' : '💢', gear ? '#b8741c' : '#745e8c', gear ? 13 : undefined);
-        }
-      }
+      hitObstacle(nr, nc, isHeavyBlast, blastColor);
     }
   }
   releaseGears();
@@ -1351,6 +1385,7 @@ function explodeStarBomb(sr: number, sc: number): [number, number][] {
       } else if (cell.kind === 'enemy' && cell.enemyType === 'armor') {
         save.coins += 18;
       }
+      noteRim(cell, nr, nc);
       phys.grid[nr][nc] = null;
       cleared.push([nr, nc]);
     }
@@ -1419,6 +1454,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
               const cleared = explodeStarBomb(r, c);
               hitAdjacentObstacles(cleared, true);
               notifyHudUpdate();
+              await flushRims();
               return true;
             }
           }
@@ -1532,6 +1568,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
     phys.canvasShake = Math.min(12, 2.8 + ringIdx * 1.1 + cluster.length * 0.9 + chain * 1.4);
 
     for (const [r, c] of ringCells) {
+      noteRim(phys.grid[r][c], r, c);
       phys.grid[r][c] = null;
       const pt = cellCenter(r, c);
       spawnParticles(pt.x, pt.y, '#d6eeff', 6); // Crystalline ice shards
@@ -1690,6 +1727,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
   emitTutorialEvent('detonate');
   if (battle.skillGauge >= 100) emitTutorialEvent('skill_ready');
   notifyHudUpdate();
+  await flushRims(); // rocks of Stone Blocks fall and crush before the stack comes down
   return true;
 }
 
@@ -2077,6 +2115,10 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       pulse
     });
     if (pb.isPower) drawHeartShine(ctx, bx, by, bw, bh, px, beatIdx, beatPh, pb.r * 7 + pb.c * 13 + pb.slotIdx);
+    if (rimPainter) for (let i = 0; i < pb.h; i++) for (let j = 0; j < pb.w; j++) {
+      const k = phys.grid[pb.r + i][pb.c + j];
+      if (k?.rim) rimPainter(ctx, bx + j * cs, by + i * cs, cs, k);
+    }
     ctx.restore();
   }
 
@@ -2105,6 +2147,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
         });
         // wet jelly: single blocks catch the light too, only rarer than Power Blocks
         if (!cell.animY && !cell.cursed) drawHeartShine(ctx, x, y, cs, cs, px, beatIdx, beatPh, r * 5 + c * 7, 11);
+        if (cell.rim) rimPainter?.(ctx, x, y, cs, cell);
       } else if (cell.kind === 'crash' && cell.slotIdx !== undefined) {
         drawCrashOrbTile(ctx, x, y, cs, getDeckUnitId(cell.slotIdx), tSec);
       } else if (cell.kind === 'star_bomb') {
