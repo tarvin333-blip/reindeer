@@ -5,6 +5,7 @@
  * Innkeeper = units, bonds, skills, Scout (Elder's 2nd chain via the Gate) = Wilds, bosses, PvP.
  * Rewards are things you cannot farm: skill points, Boss Cores, quest-only gear and board perks.
  */
+import { CHAPTER_MAP, looked } from './unlocks';
 import { ITEMS, type EquipSlot } from './itemsAndStages';
 import { countGearSets, SET_MIN_CLEAR, SET_COOLDOWN } from './gearSets';
 import type { SaveState } from '../state/saveStore';
@@ -52,6 +53,8 @@ export interface QuestDef {
   key?: QKey;
   /** ...or read a state of the save (gear +N, bond level, boss beaten). */
   state?: (s: SaveState) => number;
+  /** Hidden until this is true. */
+  when?: (s: SaveState) => boolean;
   minLevel?: number;
   needStar?: number; // stage id that must be beaten first
   reward: QuestReward;
@@ -70,7 +73,20 @@ function matchingPieces(s: SaveState): number {
 const maxPlus = (s: SaveState) => Math.max(0, ...Object.values(s.gearPlus || {}));
 const beat = (id: number) => (s: SaveState) => ((s.stars?.[id] || 0) > 0 ? 1 : 0);
 
+function tourQuest(id: string, title: string, goal: string, reward: QuestReward): QuestDef {
+  const c = CHAPTER_MAP[id];
+  return { id: 'qt_' + id, chain: 'tour_' + id, npc: 'elder', title, goal, reward, target: c.features.length,
+    when: c.open, state: s => looked(s, c), teach: `${c.lead} The Elder shows you around: ${c.features.map(f => f.name).join(', ')}.` };
+}
+
 export const QUESTS: QuestDef[] = [
+  // ── Tours of newly unlocked features (PATCH 232): started and claimed by ui/unlockTour.ts ──
+  tourQuest('hard', 'A New Winter: the Tour', 'Look at everything that opened after Krampus', { gems: 3, loot: { enh_stone: 10 } }),
+  tourQuest('hard1', 'The Fire Below: the Tour', 'Look at everything a Hard win opened', { gems: 3, loot: { enh_stone: 12 } }),
+  tourQuest('hell1', 'Above the Clouds: the Tour', 'Look at everything a Hell win opened', { gems: 5, loot: { enh_stone: 15, star_frag: 2 } }),
+  tourQuest('rune', 'Marks of Winter: the Tour', 'Look at the runes', { loot: { enh_stone: 8 } }),
+  tourQuest('special', 'A Gift of Winter: the Tour', 'Look at your class special', { loot: { enh_stone: 8 } }),
+  tourQuest('summit', 'Beyond the Summit: the Tour', 'Look at everything the summit opened', { gems: 5, loot: { star_frag: 5 } }),
   // ── Reindeer Elder: blocks & combat ──
   { id: 'qe_win', npc: 'elder', title: 'First Snowfall', target: 1, key: 'win',
     teach: 'Blocks only break when a round <b>Crash Orb</b> of the SAME colour touches them. The whole connected group shatters, and bigger groups hit harder. Win one battle to show me!',

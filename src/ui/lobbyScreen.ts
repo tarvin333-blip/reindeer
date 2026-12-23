@@ -1,3 +1,4 @@
+import { showUnlocks } from './unlockTour';
 import { hasGoodsArt, materialIcon, winterImage } from '../graphics/winterArt';
 import { sceneCard } from '../graphics/arenaArt';
 import { visibleBoards, equippedBoard, ownsBoard, swatch, previewBoard } from '../graphics/boardSkins';
@@ -933,7 +934,6 @@ function showPendingEnding(): boolean {
       save.hardUnlocked = true;
       persistSave();
       renderLobby();
-      showToast('HARD MODE UNLOCKED — Visit the Village Gate!');
     });
   return true;
 }
@@ -975,7 +975,7 @@ export function renderLobby(): void {
   const fid = uiFlags.activeDrawer;
   if (!fid) {
     drawer.classList.remove('open');
-    if (!showPendingEnding()) startGuidedTutorial('camp', false);
+    if (!showPendingEnding() && !showUnlocks()) startGuidedTutorial('camp', false);
     requestAnimationFrame(() => syncCampQuestSpotlight());
     return;
   }

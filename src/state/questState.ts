@@ -46,6 +46,7 @@ export function questStatus(q: QuestDef): QuestStatus {
   const chain = QUESTS.filter(x => chainOf(x) === chainOf(q));
   const i = chain.indexOf(q);
   if (i > 0 && store()[chain[i - 1].id]?.s !== 'done') return 'locked';
+  if (q.when && !q.when(save)) return 'locked';
   if (q.minLevel && save.level < q.minLevel) return 'locked';
   if (q.needStar && !(save.stars?.[q.needStar] > 0)) return 'locked';
   return 'available';

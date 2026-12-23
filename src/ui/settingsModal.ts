@@ -158,6 +158,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '📜 Quests',
     lines: [
+      'New features open after the story, after Hard and Hell Zone 1, and in the Frost Tower. The Elder shows you each one in the village and pays you for the tour.',
       'Villagers with a <b>?</b> have a quest (pale ? = new, gold ? = done, come back to claim). <b>!</b> = a free gift or event.',
       'Each villager teaches one part of the game: Elder = blocks & combat (and later the Wilds), Smith = gear & forge, Shopkeeper = items & bag, Bartender = units, bonds & skills.',
       'Rewards you cannot get anywhere else: skill points, Boss Cores, quest-only gear and board perks (Opening Star, Chain Star, Orb Magnet).',

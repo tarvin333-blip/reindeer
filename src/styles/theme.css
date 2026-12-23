@@ -4701,3 +4701,42 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .raid-down .pvp-plate { width: min(84%, 300px); display: flex; flex-direction: column; gap: 9px; text-align: center; padding: 15px 16px 17px; font-size: 16px; }
 .raid-down b { font-size: 12px; color: #ffb3a6; }
 .raid-down .raid-gauge { flex: none; height: 17px; } .raid-down .raid-gauge span { line-height: 17px; font-size: 15px; }
+
+/* ===== NEW THINGS UNLOCKED + guided look (PATCH 232) ===== */
+.unlock-layer { display: none; position: absolute; inset: 0; z-index: 115; overflow: hidden; color: #fff3d6; font-family: 'Jersey 15', monospace; }
+.unlock-layer.scene { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 12px 16px; background: #1b1636; }
+.unlock-layer.tour, .unlock-layer.done { display: block; }
+.ul-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.unlock-layer > :not(.ul-bg):not(.tour-shade):not(.tour-ring):not(.tour-card) { position: relative; z-index: 1; }
+.ul-hero { flex: 1 1 0; min-height: 90px; width: 100%; display: flex; justify-content: center; align-items: flex-end; }
+.ul-hero::before { content: ''; position: absolute; left: 50%; top: 54%; width: 720px; height: 720px; margin: -360px 0 0 -360px; background: repeating-conic-gradient(#ffd98a3d 0 9deg, #ffd98a00 0 22.5deg); -webkit-mask-image: radial-gradient(circle, #000 0 90px, #0000 250px); mask-image: radial-gradient(circle, #000 0 90px, #0000 250px); animation: winRays 40s steps(160) infinite; }
+.ul-hero img { position: relative; height: 100%; max-width: 92%; object-fit: contain; object-position: center bottom; animation: winHop 620ms steps(1, end) both; }
+.ul-title { text-align: center; padding: 9px 26px 11px; border-image: url('/assets/ui/tab_on.png') 14 fill / 12px stretch; border-style: solid; border-width: 0; flex: none; max-width: 100%; }
+.ul-title small { display: block; font-size: 15px; color: #ffd98a; line-height: 1.1; margin-bottom: 5px; }
+.ul-title b { font-size: 14px; line-height: 1.35; font-weight: 400; text-shadow: 2px 2px 0 #4a0a10; }
+.ul-lead { font-size: 16px; text-align: center; line-height: 1.2; text-shadow: 1px 1px 0 #14102a; flex: none; }
+.ul-list { width: 100%; display: flex; flex-direction: column; gap: 5px; flex: none; }
+.ul-card { display: flex; align-items: center; gap: 10px; padding: 8px 12px 9px; border-image: url('/assets/ui/hud_plate.png') 8 fill / 7px stretch; border-style: solid; border-width: 0; font-size: 14.5px; line-height: 1.15; }
+.ul-card i { flex: none; width: 26px; font-size: 24px; font-style: normal; text-align: center; }
+.ul-card b { display: block; font-size: 16.5px; color: #ffd98a; font-weight: 400; margin-bottom: 1px; }
+.scene .ul-card, .scene .ul-go { animation: ulPop 420ms calc(500ms + var(--i) * 260ms) steps(6, end) both; }
+@keyframes ulPop { 0% { opacity: 0; transform: translateY(20px); } 45% { opacity: 1; transform: translateY(-5px); } 72% { transform: translateY(2px); } 100% { opacity: 1; transform: none; } }
+.ul-go { flex: none; width: 100%; font-size: 18px; padding: 10px; }
+.tour-shade { position: absolute; inset: 0; background: rgba(16, 12, 37, 0.74); }
+.tour-ring { position: absolute; box-shadow: 0 0 0 3px #ffd98a, 0 0 0 5px #14102a, inset 0 0 0 2px #14102a; cursor: pointer; animation: tourPulse 1.2s steps(4, end) infinite alternate; }
+@keyframes tourPulse { to { box-shadow: 0 0 0 5px #fff3b0, 0 0 0 7px #14102a, inset 0 0 0 2px #14102a; } }
+.tour-card { position: absolute; left: 8px; right: 8px; bottom: 12px; display: flex; gap: 11px; align-items: stretch; padding: 13px 14px 14px; border-image: url('/assets/ui/hud_plate.png') 8 fill / 8px stretch; border-style: solid; border-width: 0; }
+.tour-card.up { bottom: auto; top: 10px; }
+.tour-face { flex: none; width: 82px; overflow: hidden; position: relative; background: #3a2f5c; box-shadow: 0 0 0 2px #dfb96e; }
+.tour-face img { position: absolute; left: 50%; top: 4px; height: 190px; transform: translateX(-50%); }
+.tour-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tour-head { display: flex; justify-content: space-between; align-items: baseline; color: #ffd98a; font-size: 18px; }
+.tour-head b { font-weight: 400; } .tour-head small { font-size: 15px; color: #cfc4e0; }
+.tour-txt { font-size: 15.5px; line-height: 1.25; } .tour-txt b { color: #ffd98a; font-weight: 400; }
+.tour-main .px-btn { align-self: flex-end; min-width: 108px; font-size: 16px; }
+.ul-done { position: absolute !important; left: 14px; right: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 7px; }
+@media (max-height: 700px) { .unlock-layer.scene { gap: 5px; padding: 6px 10px 10px; } .ul-card { padding: 5px 11px 6px; font-size: 14px; } .ul-card b { font-size: 15.5px; } .ul-lead { font-size: 15px; } .ul-go { padding: 7px; } }
+@media (prefers-reduced-motion: reduce) { .unlock-layer * { animation: none !important; } }
+/* board skins: the shelf rules left these tiles without a height */
+#campDrawer .board-shop .icon-grid .icon-tile { height: 48px; min-height: 48px; }
+@media (max-height: 660px) { #campDrawer .board-shop .icon-grid .icon-tile { height: 42px; min-height: 42px; } }
