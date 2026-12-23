@@ -11,4 +11,5 @@ for n,b,im in sorted(items,key=lambda i:-i[2].height):
 at=Image.new('RGBA',(AW,y+row+G))
 for n,b,im in items: at.paste(im,pos[n]);print(f"    {n}: [{pos[n][0]}, {pos[n][1]}, {b[0]}, {b[1]}, {im.width}, {im.height}],")
 import os;R='../../public/assets/';os.makedirs(R+'rigs',exist_ok=True);at.save(R+'rigs/frost.webp',lossless=True,exact=False);print(at.size)
-Image.open('art.png').resize((W*2,H*2),0).save(R+'portraits/frost.png',optimize=True)
+# the rig keeps the source direction (LayerRig.mirror turns it); the still portrait faces right like every hero
+Image.open('art.png').transpose(Image.FLIP_LEFT_RIGHT).resize((W*2,H*2),0).save(R+'portraits/frost.png',optimize=True)

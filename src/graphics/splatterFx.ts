@@ -358,7 +358,11 @@ const MIRRORED_CUTIN_PATHS = new Set([
 /** dark, mid, light of the living cut-in: deeper than the banner colours so the hero stands out */
 const RIG_SCENE: Record<string, [string, string, string]> = {
   frost: ['#24508c', '#4c8fd0', '#c8ecff'],
-  vanguard: ['#5a3a86', '#a07ad0', '#ffe6a8']
+  vanguard: ['#5a3a86', '#a07ad0', '#ffe6a8'],
+  striker: ['#3a2a5a', '#8a5a8c', '#ffe0a0'],
+  archer: ['#1f5a4a', '#58a878', '#f0ffc0'],
+  cleric: ['#3c6a6a', '#8cb8a0', '#fff2c0'],
+  scythe: ['#3a2c78', '#8468c8', '#d8f0ff']
 };
 /** armour break: the band turns hot */
 const HURT_SCENE: [string, string, string] = ['#7a2438', '#c8505a', '#ffd9b0'];

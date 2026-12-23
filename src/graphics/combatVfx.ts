@@ -59,7 +59,7 @@ interface ActiveVfx {
 }
 
 const W = 320;
-const H = 152;
+const H = 134;
 // Default anchors; re-measured every frame from the fighters' BODIES (opaque pixels) in tickVfx.
 let HERO_X = 56;
 let BOSS_X = 264;

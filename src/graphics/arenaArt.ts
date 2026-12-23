@@ -48,14 +48,14 @@ export function drawArena(t: number, hero?: string) {
     return;
   }
   frames.set(cv,key);
-  const W=420,H=210;
+  const W=420,H=hero?210:178;
   if(cv.width!==W || cv.height!==H){cv.width=W;cv.height=H;}
   const col = i < 15 ? i%3 : (i-15)%2;
   const h = img.naturalHeight-6;
   const srcH = Math.min(h,(w-6)*H/W);
   c.drawImage(img,col*w+3,3+(h-srcH)*.67,w-6,srcH,0,0,W,H);
   const shade=c.createLinearGradient(0,0,hero?W:0,hero?0:H);
-  shade.addColorStop(0, hero?'#130f2cbf':'#14132f99');
+  shade.addColorStop(0, hero?'#130f2cbf':'#14132f66');
   shade.addColorStop(.55,'#14132f24');
   shade.addColorStop(1,'#100c254a');
   c.fillStyle=shade;c.fillRect(0,0,W,H);

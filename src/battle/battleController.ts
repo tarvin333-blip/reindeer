@@ -111,9 +111,9 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
   },
   {
     pointer: '⬆️ STRIKE counter & Last-Stand shield at 30%',
-    targetId: 'battleStage',
+    targetId: 'battleHud',
     title: 'TUTORIAL (3/4): Blast blocks + beware of Rage mode!',
-    body: '<b>Your hero strikes when you break enough blocks of your CLASS COLOR</b> — watch the <b>STRIKE counter</b> under the HP bars (other colors count 1/3). Break blocks to build damage, then the strike releases it! When an enemy drops to <b>30%</b> HP it raises a <b>🔥 Last-Stand shield + extra defense</b> — save a big combo or your ultimate to finish it!'
+    body: '<b>Your hero strikes when you break enough blocks of your CLASS COLOR</b> — watch the <b>STRIKE counter</b> under your HP bar (other colors count 1/3). Break blocks to build damage, then the strike releases it! When an enemy drops to <b>30%</b> HP it raises a <b>🔥 Last-Stand shield + extra defense</b> — save a big combo or your ultimate to finish it!'
   },
   {
     pointer: '🏘️ ULT button & camp upgrades',
@@ -248,7 +248,7 @@ function renderTutorialCoach(): void {
   const st = TUTORIAL_STEPS[tutorialStep];
   tutorialWaitingAction = st.requireAction ?? null;
   box.classList.toggle('hands-on', !!tutorialWaitingAction);
-  box.classList.toggle('bottom-pos', st.targetId === 'battleStage');
+  box.classList.toggle('bottom-pos', st.targetId === 'battleHud');
 
   if (ptrEl) ptrEl.textContent = st.pointer;
   titleEl.textContent = st.title;

@@ -311,36 +311,27 @@
          SCREEN 5: BATTLE SCREEN
          ============================================================ -->
     <section id="battleScreen" class="screen">
+      <!-- HP plates sit ABOVE the stage (PATCH 223): nothing covers the fighters or the effects, and no head covers a gauge -->
+      <div id="battleHud" class="battle-hud-row">
+        <div class="fighter-hud">
+          <div class="hud-top"><span id="bPlayerName">Noel</span><span id="bPlayerShield"></span><div id="bPlayerAbPips" class="ab-pips"></div></div>
+          <div class="hud-gauge"><div id="bPlayerHpSegs" class="hp-seg-track"></div><span id="bPlayerHpTxt" class="px-font">150</span></div>
+          <div class="hud-charge"><div id="bPlayerAtbFill" class="atb-fill-p" style="width:15%;"></div><span id="bAtbLbl">STRIKE 0/4 GOLD</span></div>
+        </div>
+        <div class="hud-sums">
+          <span id="bTurnDmgWrap" class="hud-stat-pill"><canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas><span id="bTurnDmg">0</span></span>
+          <span id="bTurnHealWrap" class="hud-stat-pill"><canvas class="px ic-12-1x" data-icon="heart" width="12" height="12"></canvas><span id="bTurnHeal">0</span></span>
+          <span id="bTurnShieldWrap" class="hud-stat-pill"><canvas class="px ic-12-1x" data-icon="shield" width="12" height="12"></canvas><span id="bTurnShield">0</span></span>
+          <span id="bTurnCombo" class="px-font">x1.0</span>
+        </div>
+        <div class="fighter-hud foe">
+          <div class="hud-top"><div id="bBossAbPips" class="ab-pips"></div><span id="bBossName">BOSS</span></div>
+          <div class="hud-gauge"><div id="bBossHpSegs" class="hp-seg-track"></div><span id="bBossHpTxt" class="px-font">240</span></div>
+          <div class="hud-charge"><div id="bBossAtbFill" class="atb-fill-b" style="width:0%;"></div><span id="bBossIntent">⚔️ Strike 14</span></div>
+        </div>
+      </div>
       <div id="battleStage" class="battle-stage">
         <canvas id="stageBgCanvas" class="px" width="215" height="110"></canvas>
-        <div class="battle-hud-row">
-          <div class="fighter-hud">
-            <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700;">
-              <span id="bPlayerName">Noel</span>
-              <span id="bPlayerHpTxt" class="px-font" style="font-size:7px;">150</span>
-            </div>
-            <div id="bPlayerHpSegs" class="hp-seg-track"></div>
-            <div class="atb-track"><div id="bPlayerAtbFill" class="atb-fill-p" style="width:15%;"></div></div>
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div id="bPlayerAbPips" class="ab-pips"></div>
-              <span id="bPlayerShield" style="font-size:11.7px; font-weight:700; color:var(--frost-d);"></span>
-            </div>
-          </div>
-
-          <div class="fighter-hud" style="text-align:right;">
-            <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700;">
-              <span id="bBossHpTxt" class="px-font" style="font-size:7px;">240</span>
-              <span id="bBossName" style="color:var(--berry-d); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">BOSS</span>
-            </div>
-            <div id="bBossHpSegs" class="hp-seg-track"></div>
-            <div class="atb-track"><div id="bBossAtbFill" class="atb-fill-b" style="width:0%;"></div></div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-              <span id="bBossIntent" style="font-size:11.7px; font-weight:700; color:var(--berry-d); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">⚔️ Strike 14</span>
-              <div id="bBossAbPips" class="ab-pips"></div>
-            </div>
-          </div>
-        </div>
-
         <canvas id="stageBackFxCanvas" class="stage-hd-fx back"></canvas>
         <div class="fighters-row">
           <div id="bPlayerWrap" class="fighter-slot">
@@ -353,33 +344,16 @@
           </div>
         </div>
 
-        <!-- Backing sizes set the pixel size of every effect: 320x152 matches the 3x fighters (PATCH 207) -->
-        <canvas id="stageSplatterCanvas" class="px" width="288" height="140"></canvas>
-        <canvas id="stageFreezeCanvas" class="px stage-freeze-canvas" width="320" height="152"></canvas>
-        <canvas id="stageParticleCanvas" class="px stage-particle-canvas" width="320" height="152"></canvas>
+        <!-- Backing sizes set the pixel size of every effect: 320x134 matches the 3x fighters (PATCH 207) -->
+        <canvas id="stageSplatterCanvas" class="px" width="288" height="122"></canvas>
+        <canvas id="stageFreezeCanvas" class="px stage-freeze-canvas" width="320" height="134"></canvas>
+        <canvas id="stageParticleCanvas" class="px stage-particle-canvas" width="320" height="134"></canvas>
         <canvas id="stageFrontFxCanvas" class="stage-hd-fx front"></canvas>
-        <canvas id="stageVfxCanvas" class="px stage-vfx-canvas" width="320" height="152"></canvas>
+        <canvas id="stageVfxCanvas" class="px stage-vfx-canvas" width="320" height="134"></canvas>
         <canvas id="stageSpriteFxCanvas" class="px stage-vfx-canvas sprite-fx" width="480" height="240"></canvas>
         <div id="cutinBanner" class="px-font cutin-banner">BATTLE PHASE!</div>
         <div id="critFlash" class="crit-flash"></div>
         <div id="battleFxLayer" class="fx-layer"></div>
-      </div>
-
-      <div class="px-panel turn-strip">
-        <div id="bAtbLbl" style="font-size:12.3px; font-weight:700; color:var(--gold-d); white-space:nowrap;">STRIKE 0/4 GOLD</div>
-        <div style="display:flex; gap:4px; font-size:13.7px; font-weight:700; align-items:center; flex-wrap:wrap; justify-content:center;">
-          <span id="bTurnDmgWrap" class="hud-stat-pill" style="color:#c95d49;">
-            <canvas class="px ic-12-1x" data-icon="sword" width="12" height="12"></canvas><span id="bTurnDmg">0</span>
-          </span>
-          <span id="bTurnHealWrap" class="hud-stat-pill" style="color:#4d8565;">
-            <canvas class="px ic-12-1x" data-icon="heart" width="12" height="12"></canvas><span id="bTurnHeal">0</span>
-          </span>
-          <span id="bTurnShieldWrap" class="hud-stat-pill" style="color:#4d7b9e;">
-            <canvas class="px ic-12-1x" data-icon="shield" width="12" height="12"></canvas><span id="bTurnShield">0</span>
-          </span>
-          <span id="bTurnCombo" class="px-font" style="font-size:7.5px; color:var(--gold-d);">x1.0</span>
-        </div>
-        
       </div>
 
       <div id="skillChips" style="display:none; gap:4px; padding:2px 6px; flex-wrap:wrap; font-size:13px;"></div>

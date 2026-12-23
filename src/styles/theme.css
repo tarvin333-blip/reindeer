@@ -926,14 +926,14 @@ body {
 .battle-stage {
   position: relative;
   /* One fixed height for every fight (PATCH 207): any change here also resizes the board. */
-  height: 178px;
+  height: 158px;
   flex: 0 0 auto;
   border: 2px solid rgba(67, 57, 79, 0.28);
   background-color: var(--snow-1);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 6px;
 }
 .battle-stage.spotlight {
@@ -941,7 +941,7 @@ body {
   box-shadow: inset 0 0 0 2px var(--gold);
 }
 @media (max-height: 755px) {
-  .battle-stage { height: 168px; }
+  .battle-stage { height: 148px; }
 }
 #stageBgCanvas {
   position: absolute;
@@ -1363,16 +1363,6 @@ body {
 @keyframes lungeR { 0%,100% { transform: translateX(0); } 50% { transform: translateX(28px); } }
 @keyframes lungeL { 0%,100% { transform: translateX(0); } 50% { transform: translateX(-28px); } }
 
-.turn-strip {
-  padding: 4px 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  flex-shrink: 0;
-  border: none;
-  box-shadow: inset 0 2px 0 var(--hi), inset 0 -2px 0 var(--sh);
-}
 .drop-orbs {
   display: flex;
   gap: 4px;
@@ -1511,6 +1501,7 @@ body {
   text-overflow: ellipsis;
 }
 #toast.show { display: block; }
+#toast.in-battle { box-sizing: border-box; width: calc(100% - 18px); max-width: none; min-height: 32px; padding: 3px 8px; font-size: 13px; line-height: 13px; text-align: center; white-space: normal; }
 
 /* ============================================================
    FULL-SCREEN PIXEL SPLATTER & DRAMATIC PIXEL CUT-IN TIME
@@ -3998,14 +3989,6 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   .smith-stage ~ .info-panel .info-text { font-size:12px; line-height:1.15; }
 }
 
-/* Long Echo names and six-digit HP need separate lines on phones. */
-#battleStage.chibi-stage .fighter-hud > div:first-child:has(#bBossName) {
-  flex-direction: column-reverse;
-  gap: 2px;
-  line-height: 1;
-}
-#battleStage.chibi-stage #bBossName { font-size: clamp(10px, 2.8vw, 12px); }
-
 /* Large PvE bosses. The fixed foot line stays independent of HUD height. */
 .battle-stage.chibi-stage {
   /* 41 body pixels at the hero's own 3x pixel size (PATCH 207): about a third taller than the hero (PATCH 190, user) */
@@ -4033,31 +4016,7 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
   bottom: 0;
   image-rendering: pixelated;
 }
-.chibi-stage .battle-hud-row { z-index: 3; }
-.chibi-stage .fighter-hud { padding: 2px 4px; }
-.chibi-stage .fighter-hud:last-child { background-color: rgba(232, 223, 208, .8); }
-.chibi-stage .hp-seg-track { margin: 2px 0; }
-.chibi-stage #bPlayerName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.chibi-stage #bPlayerHpTxt { flex-shrink: 0; }
 .chibi-stage #bBossBubble { bottom: 60px; }
-@media (max-height: 755px) {
-  .chibi-stage .fighter-hud { line-height: 1; }
-}
-.chibi-stage .fighter-hud:last-child .atb-track { margin-left: 22px; }
-.chibi-stage .fighter-hud > div:has(> #bBossAbPips) { position: relative; }
-.chibi-stage #bBossAbPips {
-  position: absolute;
-  left: 0;
-  top: -8px;
-  margin-top: 0;
-  gap: 2px;
-}
-.chibi-stage #bBossAbPips .ab-pip { width: 5px; }
-.chibi-stage #bBossIntent { max-width: 100%; }
-@media (max-width: 360px) {
-  .chibi-stage #bBossHpTxt { font-size: 6px !important; }
-  .chibi-stage #bBossIntent { font-size: 11px !important; }
-}
 
 .attack-area { position: absolute; inset: 0 0 44px; pointer-events: none; z-index: 6; }
 .attack-fab { pointer-events: auto; background: var(--berry); color: var(--cream); }
@@ -4265,47 +4224,56 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .death-inner { z-index: 2; }
 
 /* ===== Battle HUD (PATCH 201): dark lacquer plates with gold trim and snow, plank bars, crystal gauges ===== */
-.battle-stage .fighter-hud, .chibi-stage .fighter-hud, .chibi-stage .fighter-hud:last-child {
-  position: relative; width: 48%; background: none; padding: 7px 9px 7px; color: #fff3d6; line-height: 1;
-  border-image: url('/assets/ui/hud_plate.png') 8 fill / 10px stretch; border-style: solid; border-width: 0; text-shadow: 1px 1px 0 #14102a;
+/* PATCH 223 (user): the plates stand in their own row above the stage, so gauges, bosses and effects never cover each other */
+.battle-hud-row { position: relative; z-index: 3; flex: none; display: flex; align-items: stretch; gap: 3px; margin: 1px 0 -2px; }
+.fighter-hud, .hud-sums {
+  position: relative; box-sizing: border-box; background: none; color: #fff3d6; line-height: 1; text-shadow: 1px 1px 0 #14102a;
+  border-image: url('/assets/ui/hud_plate.png') 8 fill / 8px stretch; border-style: solid; border-width: 0;
 }
-.battle-stage .fighter-hud::before {
+.fighter-hud { flex: 1 1 0; width: auto; min-width: 0; padding: 5px 7px 4px; }
+.fighter-hud::before {
   content: ''; position: absolute; left: 7px; right: 7px; top: -3px; height: 8px; pointer-events: none;
   background: url('/assets/ui/hud_snow.png') 0 0 / 48px 8px repeat-x; image-rendering: pixelated;
 }
-.battle-hud-row { gap: 4px; }
-.battle-stage { padding: 5px; }
-.fighter-hud > div:first-child { padding-top: 2px; }
-#bPlayerName { color: #fff3d6; }
-#battleStage #bBossName { color: #ffb3a6 !important; }
-#bPlayerHpTxt, #bBossHpTxt { font-size: 8px !important; letter-spacing: 0; line-height: 13px; }
-.battle-stage .hp-seg-track, .chibi-stage .hp-seg-track {
-  height: 13px; box-sizing: border-box; margin: 3px -2px 2px; padding: 3px; gap: 1px; background: none;
+.hud-top { display: flex; align-items: center; gap: 4px; height: 13px; }
+#bPlayerName, #bBossName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; line-height: 13px; font-weight: 700; }
+#bBossName { color: #ffb3a6; text-align: right; }
+#bPlayerShield { flex: none; font-size: 11.5px; color: #a9dcff; }
+.fighter-hud .ab-pips { flex: none; margin: 0; gap: 2px; }
+.fighter-hud .ab-pip { width: 6px; height: 5px; background: #ffcf5e; box-shadow: inset 0 -2px 0 #c07a26, 0 0 0 1px #14102a; }
+.fighter-hud .ab-pip.broken { background: #3a3258; box-shadow: 0 0 0 1px #14102a; }
+.hud-gauge { position: relative; height: 13px; margin: 2px -1px 3px; }
+.hud-gauge .hp-seg-track {
+  height: 13px; box-sizing: border-box; margin: 0; padding: 3px; gap: 1px; background: none;
   border-image: url('/assets/ui/hud_bar.png') 3 fill / 3px stretch; border-style: solid; border-width: 0;
 }
-.battle-stage .hp-seg { height: 7px; background: #2b2444; }
+.fighter-hud .hp-seg { height: 7px; background: #2b2444; }
 .hp-seg > i { display: block; height: 100%; }
-.battle-stage .hp-seg > .on-p { background: linear-gradient(#c9f7a4 0 1px, #7fdc6c 1px 3px, #3fae58 3px 5px, #22794c 5px); }
-.battle-stage .hp-seg > .on-b { background: linear-gradient(#ffc9b8 0 1px, #ff7a6b 1px 3px, #d93a4c 3px 5px, #8f1f3e 5px); }
-.battle-stage .atb-track { height: 5px; background: #14102a; box-shadow: 0 0 0 1px #6a5a86; }
-#bPlayerShield { color: #a9dcff !important; }
-#bBossIntent { color: #ffd98a !important; }
-.battle-stage .ab-pip { background: #ffcf5e; box-shadow: inset 0 -2px 0 #c07a26, 0 0 0 1px #14102a; }
-.battle-stage .ab-pip.broken { background: #3a3258; box-shadow: 0 0 0 1px #14102a; }
+.fighter-hud .hp-seg > .on-p { background: linear-gradient(#c9f7a4 0 1px, #7fdc6c 1px 3px, #3fae58 3px 5px, #22794c 5px); }
+.fighter-hud .hp-seg > .on-b { background: linear-gradient(#ffc9b8 0 1px, #ff7a6b 1px 3px, #d93a4c 3px 5px, #8f1f3e 5px); }
+#bPlayerHpTxt, #bBossHpTxt { position: absolute; inset: 0; text-align: center; white-space: nowrap; pointer-events: none; font-size: 8px; line-height: 13px; color: #fff; }
+.hud-gauge > span, .hud-charge > span { text-shadow: 1px 0 0 #14102a, -1px 0 0 #14102a, 0 1px 0 #14102a, 0 -1px 0 #14102a, 1px 1px 0 #14102a; }
+/* the charge bar says what it is charging: my strike, the enemy's next move */
+.hud-charge { position: relative; height: 12px; overflow: hidden; background: #14102a; box-shadow: 0 0 0 1px #6a5a86; }
+.hud-charge > div { height: 100%; }
+.hud-charge > span { position: absolute; inset: 0; padding: 0 3px; text-align: center; font-size: 11.5px; line-height: 12px; font-weight: 700; color: #ffe2a0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-charge :is(canvas, svg, img) { width: 11px !important; height: 11px !important; vertical-align: -2px !important; margin: 0 1px 0 0 !important; }
+.hud-sums { flex: 0 0 52px; padding: 4px 5px 3px; display: flex; flex-direction: column; justify-content: space-between; font-size: 11.5px; font-weight: 700; }
+.hud-sums .hud-stat-pill { display: flex; align-items: center; gap: 3px; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; line-height: 10px; }
+.hud-sums canvas { width: 10px; height: 10px; flex: none; }
+.battle-stage { padding: 5px; }
 
-#battleScreen .turn-strip, #battleScreen .held-info-bar, #battleScreen .battle-bottom {
+#battleScreen .held-info-bar, #battleScreen .battle-bottom {
   background: none; box-shadow: none; border-style: solid; border-width: 0; color: #fff3d6; text-shadow: 1px 1px 0 #1d1a1c;
   border-image: url('/assets/ui/tab_off.png') 12 fill / 10px stretch;
 }
 #battleScreen { background: #2a2640; }
-#battleScreen .turn-strip { padding: 6px 11px; }
 #battleScreen .held-info-bar { padding: 5px 10px; }
 #battleScreen .battle-bottom { padding: 8px 9px 9px; }
-#battleScreen #bAtbLbl { color: #ffd98a !important; }
 #battleScreen #bTurnDmgWrap { color: #ff9a80 !important; }
 #battleScreen #bTurnHealWrap { color: #8fe39a !important; }
 #battleScreen #bTurnShieldWrap { color: #9fd6ff !important; }
-#battleScreen #bTurnCombo { color: #ffd98a !important; font-size: 9px !important; }
+#battleScreen #bTurnCombo { color: #ffd98a !important; font-size: 7px !important; line-height: 9px; }
 #battleScreen .hud-pulse { background-color: rgba(255, 217, 138, 0.28) !important; }
 #battleScreen .held-help-btn { width: 22px; height: 22px; background: #ffd98a; color: #3c2015; box-shadow: 0 0 0 2px #1d1a28, inset 0 -3px 0 #c98a34; }
 #battleScreen .next-box {
@@ -4330,14 +4298,6 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .side-card small { color: #ffd98a; }
 .side-card .sbar { height: 5px; background: #14102a; box-shadow: 0 0 0 1px #6a5a86; margin: 3px 2px 0; }
 .side-panel { gap: 2px; }
-/* HP numbers sit ON the gauge: one line less, so the plate stays clear of the boss's face */
-#battleStage .fighter-hud > div:first-child, #battleStage.chibi-stage .fighter-hud > div:first-child:has(#bBossName) { display: block !important; height: 15px; box-sizing: border-box; line-height: 13px; }
-#battleStage #bPlayerName, #battleStage #bBossName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-#battleStage #bPlayerHpTxt, #battleStage #bBossHpTxt {
-  position: absolute; left: 0; right: 0; top: 25px; z-index: 2; text-align: center; pointer-events: none; font-size: 8px !important; line-height: 13px; color: #fff;
-  text-shadow: 1px 0 0 #14102a, -1px 0 0 #14102a, 0 1px 0 #14102a, 0 -1px 0 #14102a, 1px 1px 0 #14102a;
-}
-
 /* Victory window: the hero on a small stage of turning light, title on a red ribbon */
 .win-stage { position: relative; margin: -4px -4px 0; height: clamp(120px, 27dvh, 232px); overflow: hidden; background: #241d45; box-shadow: inset 0 0 0 2px #14102a, inset 0 0 0 4px #e0a440; }
 .win-stage:has(#winPose[style*="none"]) { display: none; }

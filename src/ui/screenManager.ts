@@ -27,6 +27,15 @@ export function showToast(msg: string): void {
   const t = document.getElementById('toast');
   if (!t) return;
   t.textContent = msg;
+  // In a fight the message lies on the plank under the stage, never on the HP plates (PATCH 223)
+  const bar = document.getElementById('heldInfoBar'), box = t.offsetParent as HTMLElement | null ?? t.parentElement;
+  const fight = !!bar?.offsetHeight && !!box && !!document.getElementById('battleScreen')?.classList.contains('active');
+  t.classList.toggle('in-battle', fight);
+  t.style.top = '';
+  if (fight) {
+    const r = box!.getBoundingClientRect(), zoom = r.height / box!.offsetHeight || 1;
+    t.style.top = `${Math.round((bar!.getBoundingClientRect().top - r.top) / zoom)}px`;
+  }
   t.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), 2000);

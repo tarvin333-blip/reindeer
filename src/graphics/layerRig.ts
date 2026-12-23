@@ -25,13 +25,17 @@ interface Layer {
   body?: boolean;
 }
 interface LayerRig {
+  /** The layers were cut from art that looks left: draw them turned round, like the still portrait (PATCH 223). */
+  mirror?: boolean;
   size: V2; atlas: V2;
   layers: Layer[]; // back to front
   /** chest line lifts by `lift`; still below `none` */
   breath: { full: number; none: number; lift: number };
   /** the torso sways above the first line and stands still below the second */
   up: V2;
-  neck: { pivot: V2; top: number; bottom: number };
+  neck: { pivot: V2; top: number; bottom: number;
+    /** only this far left and right of the neck (a raised arm or a bow beside the head stays with the body) */
+    wide?: number };
   /** soft masses [cx, cy, rx, ry] that follow the body on a spring */
   soft: [V4, V4];
   /** how far the soft masses swing (default 1); `gain` = stronger sway for pictures drawn bigger than ~480 art px */
@@ -60,6 +64,7 @@ const BODY = { depth: 0, body: true };
 
 const LAYER_RIGS: Record<string, LayerRig> = {
   frost: {
+    mirror: true,
     size: [321, 481], atlas: [512, 571],
     layers: [
       { box: [3, 433, 63, 170, 181, 135], depth: -1.6, hang: vert(196, 100, [8, 3.6], [0.035, 0, 0], 1.6, 0.6, 150) },
@@ -123,12 +128,12 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     soft: [[172, 137, 15, 15], [211, 136, 18, 16]], frame: { focus: [205, 95], at: [0.5, 0.48], tall: 180 }
   }),
   vanguard: pose('vanguard', {
-    cape: { depth: -1.6, hang: { ...vert(222, 235, [8, 3], [0.03, 0, 0], 1.6, 0.6, 110), push: [-1.5, 0] } },
+    cape: { depth: -1.6, hang: { ...vert(222, 235, [10, 3.6], [0.03, 0, 0], 1.6, 0.6, 110), push: [-1.5, 0] } },
     body: BODY,
     shield: { depth: 0.3, grip: [312, 300], rock: 0 }
   }, {
-    breath: { full: 190, none: 292, lift: 2.8 }, up: [205, 330], neck: { pivot: [188, 152], top: 138, bottom: 162 },
-    soft: [[196, 203, 58, 24], [188, 258, 50, 32]], pin: [308, 262, 52, 48],
+    breath: { full: 190, none: 292, lift: 3.4 }, up: [205, 330], neck: { pivot: [188, 152], top: 138, bottom: 162 },
+    soft: [[196, 203, 58, 24], [188, 258, 50, 32]], gain: 1.3, pin: [308, 262, 52, 48],
     eyes: [[178, 106, 9, 4], [198, 106, 7, 4]], glow: [307, 352, 34, 62]
   }),
   striker: pose('striker', {
@@ -138,8 +143,8 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     body: BODY,
     rope: { depth: 0.6, hang: vert(268, 40, [4.2, 0.8], [0.03, 0, 0.5], 1.2, 1, 178) }
   }, {
-    breath: { full: 165, none: 245, lift: 2.5 }, up: [225, 350], neck: { pivot: [163, 118], top: 103, bottom: 122 },
-    soft: [[157, 163, 18, 18], [184, 163, 15, 18]], eyes: [[153, 92, 10, 4], [170, 94, 7, 3]]
+    breath: { full: 165, none: 245, lift: 3 }, up: [225, 350], neck: { pivot: [163, 118], top: 103, bottom: 122 },
+    soft: [[157, 163, 18, 18], [184, 163, 15, 18]], gain: 1.15, eyes: [[153, 92, 10, 4], [170, 94, 7, 3]]
   }),
   archer: pose('archer', {
     scarfT: { depth: -0.8, hang: { ...stream(186, 150, 60, [4, 8], [0.02, 0, 0]), wave: 1.9 } },
@@ -148,8 +153,8 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     scarfB: { depth: 0.9, hang: { ...stream(163, 156, 72, [4, 8], [0.02, 0, 1]), wave: 1.9 } },
     feather: { depth: 0.6, hang: stream(140, 84, 36, [2.6, 3], [0, 0, 0.6]) }
   }, {
-    breath: { full: 160, none: 235, lift: 2.4 }, up: [225, 345], neck: { pivot: [147, 133], top: 122, bottom: 139 },
-    soft: [[149, 167, 13, 16], [165, 167, 12, 16]], eyes: [[143, 105, 8, 5], [157, 106, 6, 4]]
+    breath: { full: 160, none: 235, lift: 2.9 }, up: [225, 345], neck: { pivot: [147, 133], top: 122, bottom: 139 },
+    soft: [[149, 167, 13, 16], [165, 167, 12, 16]], gain: 1.15, eyes: [[143, 105, 8, 5], [157, 106, 6, 4]]
   }),
   cleric: pose('cleric', {
     hair: { depth: -1.2, hang: { ...stream(178, 176, 165, [11, 8], [0.012, -0.004, 0]), push: [-1, 0] } },
@@ -214,6 +219,160 @@ const LAYER_RIGS: Record<string, LayerRig> = {
   }, {
     breath: { full: 150, none: 235, lift: 3.4 }, up: [205, 280], neck: { pivot: [238, 118], top: 100, bottom: 124 },
     soft: [[208, 160, 50, 26], [205, 210, 42, 26]], frame: { focus: [245, 118], at: [0.43, 0.5], tall: 222 }
+  }),
+  striker_atk_a: pose('striker_atk_a', {
+    coatL: { depth: -1.6, hang: stream(148, 172, 140, [8, 10], [0.03, 0, 0], [-3, -2]) },
+    fx: { depth: -0.6, burst: [300, 150] },
+    body: BODY,
+    staff: { depth: 1.2, grip: [306, 153], rock: 0.4 }
+  }, {
+    breath: { full: 140, none: 190, lift: 2.4 }, up: [175, 245], neck: { pivot: [212, 122], top: 114, bottom: 128, wide: 70 },
+    soft: [[188, 146, 18, 15], [214, 150, 15, 13]], bounce: 0.6, glow: [385, 150, 60, 14], frame: { focus: [226, 106], at: [0.45, 0.49], tall: 218 }
+  }),
+  striker_atk_b: pose('striker_atk_b', {
+    coatL: { depth: -1.6, hang: stream(175, 170, 170, [10, 9], [0.03, 0, 0], [-3, -2]) },
+    coatR: { depth: -1.2, hang: stream(243, 212, 45, [3, 4], [0.02, 0, 1], [2, 0]) },
+    fx: { depth: -0.6, burst: [330, 215] },
+    body: BODY
+  }, {
+    breath: { full: 180, none: 240, lift: 2.8 }, up: [215, 285], neck: { pivot: [240, 180], top: 168, bottom: 185, wide: 60 },
+    soft: [[214, 196, 19, 15], [238, 190, 15, 15]], frame: { focus: [248, 140], at: [0.49, 0.52], tall: 215 }
+  }),
+  striker_hurt_a: pose('striker_hurt_a', {
+    fx: { depth: -0.6, burst: [265, 170] },
+    coatL: { depth: -1.6, hang: stream(155, 206, 105, [7, 7], [0.03, 0, 0], [-3, 0]) },
+    rag: { depth: -1, hang: stream(262, 145, 45, [4, 4], [0.03, 0, 1], [-3, 0]) },
+    body: BODY,
+    staff: { depth: 1.2, grip: [100, 158], rock: 0.6 }
+  }, {
+    breath: { full: 130, none: 200, lift: 2.8 }, up: [185, 250], neck: { pivot: [215, 118], top: 104, bottom: 122, wide: 80 },
+    soft: [[197, 141, 15, 14], [217, 146, 13, 14]], bounce: 0.8, glow: [45, 80, 60, 70], frame: { focus: [226, 98], at: [0.48, 0.5], tall: 208 }
+  }),
+  striker_hurt_b: pose('striker_hurt_b', {
+    fx: { depth: -0.6, burst: [225, 150] },
+    coatL: { depth: -1.6, hang: stream(160, 202, 150, [9, 8], [0.03, 0, 0], [-3, 0]) },
+    rag: { depth: -0.8, hang: stream(148, 155, 34, [4, 3], [0.03, 0, 1], [-2, 0]) },
+    body: BODY,
+    staff: { depth: 1.2, grip: [272, 212], rock: 0.5 }
+  }, {
+    breath: { full: 155, none: 215, lift: 2.8 }, up: [205, 250], neck: { pivot: [220, 130], top: 118, bottom: 134, wide: 80 },
+    soft: [[209, 161, 15, 16], [233, 166, 14, 16]], bounce: 0.8, glow: [350, 250, 70, 35], frame: { focus: [226, 104], at: [0.48, 0.49], tall: 208 }
+  }),
+  cleric_atk_a: pose('cleric_atk_a', {
+    hair: { depth: -1.2, hang: stream(105, 85, 105, [10, 9], [0.016, -0.006, 0], [-3, -2]) },
+    fx: { depth: -0.6, burst: [325, 112] },
+    body: BODY,
+    staff: { depth: 1.2, grip: [235, 143], rock: 0.35 }
+  }, {
+    breath: { full: 130, none: 190, lift: 2.6 }, up: [165, 235], neck: { pivot: [138, 108], top: 100, bottom: 114, wide: 60 },
+    soft: [[118, 146, 15, 13], [142, 146, 14, 13]], bounce: 0.5, glow: [318, 112, 40, 40], frame: { focus: [186, 104], at: [0.5, 0.5], tall: 204 }
+  }),
+  cleric_atk_b: pose('cleric_atk_b', {
+    hair: { depth: -1.2, hang: stream(185, 95, 125, [10, 10], [0.016, -0.006, 0], [-3, -1]) },
+    fx: { depth: -0.6, burst: [400, 75] },
+    body: BODY,
+    staff: { depth: 1.2, grip: [326, 132], rock: 0.35 }
+  }, {
+    breath: { full: 150, none: 215, lift: 2.6 }, up: [195, 242], neck: { pivot: [232, 126], top: 118, bottom: 133, wide: 60 },
+    soft: [[214, 173, 15, 12], [240, 170, 13, 12]], bounce: 0.5, glow: [398, 68, 45, 45], frame: { focus: [258, 112], at: [0.5, 0.49], tall: 212 }
+  }),
+  cleric_hurt_a: pose('cleric_hurt_a', {
+    fx: { depth: -0.6, burst: [375, 205] },
+    hair: { depth: -1.2, hang: stream(138, 150, 120, [7, 8], [0.016, -0.006, 0], [-2, 0]) },
+    capeR: { depth: -1, hang: stream(212, 182, 55, [5, 5], [0.03, 0, 1], [-3, 0]) },
+    body: BODY,
+    staff: { depth: 1.2, grip: [248, 226], rock: 0.5 }
+  }, {
+    breath: { full: 212, none: 275, lift: 2.8 }, up: [250, 318], neck: { pivot: [160, 186], top: 177, bottom: 193, wide: 60 },
+    soft: [[145, 228, 15, 13], [166, 228, 13, 13]], bounce: 0.5, glow: [340, 200, 40, 40], frame: { focus: [198, 176], at: [0.49, 0.49], tall: 208 }
+  }),
+  cleric_hurt_b: pose('cleric_hurt_b', {
+    fx: { depth: -0.6, burst: [210, 140] },
+    hair: { depth: -1.2, hang: stream(170, 95, 150, [8, 9], [0.016, -0.006, 0], [-2, 0]) },
+    body: BODY,
+    staff: { depth: 1.2, grip: [300, 122], rock: 0.4 }
+  }, {
+    breath: { full: 165, none: 230, lift: 2.8 }, up: [205, 253], neck: { pivot: [195, 140], top: 129, bottom: 145, wide: 60 },
+    soft: [[178, 185, 14, 13], [200, 185, 13, 13]], bounce: 0.5, glow: [360, 60, 45, 45], frame: { focus: [218, 116], at: [0.5, 0.49], tall: 210 }
+  }),
+  archer_atk_a: pose('archer_atk_a', {
+    scarfT: { depth: -1.4, hang: { ...stream(158, 200, 158, [5, 12], [0.02, 0, 0], [-2, -2]), wave: 1.9 } },
+    fx: { depth: 0, grip: [372, 176], rock: 0 },
+    body: BODY
+  }, {
+    breath: { full: 195, none: 260, lift: 2.6 }, up: [240, 290], neck: { pivot: [205, 168], top: 158, bottom: 174, wide: 62 },
+    soft: [[180, 209, 15, 14], [200, 209, 14, 14]], bounce: 0.8, glow: [340, 176, 90, 14], frame: { focus: [236, 160], at: [0.49, 0.5], tall: 218 }
+  }),
+  archer_atk_b: pose('archer_atk_b', {
+    scarfT: { depth: -1.4, hang: { ...stream(120, 120, 120, [5, 11], [0.02, 0, 0], [-2, -3]), wave: 1.9 } },
+    scarfB: { depth: -1.6, hang: { ...stream(115, 170, 118, [5, 11], [0.02, 0, 1.2], [-2, 2]), wave: 1.9 } },
+    fx: { depth: 0, grip: [378, 172], rock: 0 },
+    body: BODY
+  }, {
+    breath: { full: 172, none: 235, lift: 2.8 }, up: [212, 258], neck: { pivot: [180, 140], top: 132, bottom: 148, wide: 58 },
+    soft: [[142, 191, 16, 14], [167, 189, 14, 14]], bounce: 0.8, glow: [410, 170, 70, 60], frame: { focus: [218, 118], at: [0.48, 0.5], tall: 212 }
+  }),
+  archer_hurt_a: pose('archer_hurt_a', {
+    fx: { depth: -0.6, burst: [230, 170] },
+    scarfT: { depth: -1, hang: { ...stream(234, 160, 98, [9, 6], [0, 0.03, 0], [-4, 0]), wave: 1.9 } },
+    body: BODY,
+    staff: { depth: 1.2, grip: [356, 172], rock: 0.4 }
+  }, {
+    breath: { full: 180, none: 240, lift: 3 }, up: [212, 280], neck: { pivot: [212, 164], top: 154, bottom: 170, wide: 70 },
+    soft: [[216, 193, 17, 14], [242, 186, 15, 14]], bounce: 0.8, frame: { focus: [226, 144], at: [0.49, 0.5], tall: 216 }
+  }),
+  archer_hurt_b: pose('archer_hurt_b', {
+    fx: { depth: -0.6, burst: [195, 150] },
+    scarfT: { depth: -1, hang: { ...stream(206, 150, 85, [6, 8], [0.02, 0, 0], [-3, 0]), wave: 1.9 } },
+    scarfB: { depth: -1.2, hang: { ...stream(206, 194, 85, [6, 9], [0.02, 0, 1.2], [-3, 0]), wave: 1.9 } },
+    body: BODY
+  }, {
+    breath: { full: 190, none: 255, lift: 2.8 }, up: [235, 282], neck: { pivot: [170, 157], top: 148, bottom: 164, wide: 58 },
+    soft: [[150, 206, 16, 14], [174, 206, 14, 14]], bounce: 0.8, frame: { focus: [196, 138], at: [0.49, 0.5], tall: 212 }
+  }),
+  scythe_atk_a: pose('scythe_atk_a', {
+    capeL: { depth: -1.8, hang: stream(168, 95, 175, [9, 13], [0.02, 0, 0], [-3, -3]) },
+    coatL: { depth: -1.4, hang: stream(172, 156, 125, [8, 9], [0.02, 0, 1], [-3, -2]) },
+    fx: { depth: -0.6, burst: [300, 150] },
+    body: BODY,
+    ribbon: { depth: 1.4, hang: { ...stream(355, 219, 72, [5, 6], [0.03, 0, 0], [-3, -1]), wave: 1.9 } },
+    staff: { depth: 1.2, grip: [286, 157], rock: 0.25 }
+  }, {
+    breath: { full: 120, none: 170, lift: 2.2 }, up: [150, 215], neck: { pivot: [228, 96], top: 88, bottom: 104, wide: 60 },
+    soft: [[196, 131, 15, 11], [214, 129, 13, 11]], bounce: 0.4, glow: [440, 170, 40, 80], frame: { focus: [250, 116], at: [0.47, 0.49], tall: 234 }
+  }),
+  scythe_atk_b: pose('scythe_atk_b', {
+    fx: { depth: -0.6, burst: [235, 190] },
+    capeL: { depth: -1.8, hang: stream(185, 165, 165, [10, 12], [0.02, 0, 0], [-3, -2]) },
+    coatL: { depth: -1.4, hang: stream(185, 220, 115, [8, 8], [0.02, 0, 1], [-2, -1]) },
+    coatR: { depth: -1.2, hang: stream(243, 222, 55, [4, 4], [0.02, 0, 1.6], [2, 0]) },
+    body: BODY,
+    ribbon: { depth: 1.4, hang: { ...stream(342, 284, 60, [5, 6], [0.03, 0, 0], [-3, -1]), wave: 1.9 } },
+    staff: { depth: 1.2, grip: [294, 222], rock: 0.3 }
+  }, {
+    breath: { full: 185, none: 230, lift: 2.2 }, up: [215, 290], neck: { pivot: [236, 166], top: 157, bottom: 172, wide: 60 },
+    soft: [[208, 196, 15, 11], [228, 196, 13, 11]], bounce: 0.4, glow: [410, 260, 45, 90], frame: { focus: [238, 152], at: [0.47, 0.46], tall: 238 }
+  }),
+  scythe_hurt_a: pose('scythe_hurt_a', {
+    fx: { depth: -0.6, burst: [330, 150] },
+    capeL: { depth: -1.8, hang: stream(250, 105, 195, [9, 13], [0.02, 0, 0], [-5, 0]) },
+    coatL: { depth: -1.4, hang: stream(232, 200, 135, [8, 8], [0.02, 0, 1], [-4, 0]) },
+    body: BODY,
+    staff: { depth: 1.2, grip: [160, 160], rock: 0.4 }
+  }, {
+    breath: { full: 160, none: 215, lift: 2.6 }, up: [200, 275], neck: { pivot: [305, 142], top: 134, bottom: 150, wide: 70 },
+    soft: [[263, 173, 15, 11], [286, 169, 14, 11]], bounce: 0.4, glow: [60, 230, 60, 70], frame: { focus: [292, 124], at: [0.49, 0.49], tall: 214 }
+  }),
+  scythe_hurt_b: pose('scythe_hurt_b', {
+    fx: { depth: -0.6, burst: [205, 150] },
+    blade: { depth: -0.8, grip: [280, 136], rock: 0.35 },
+    capeL: { depth: -1.6, hang: stream(150, 165, 130, [8, 6], [0.02, 0, 0], [-3, 0]) },
+    capeR: { depth: -1.5, hang: stream(245, 170, 130, [8, 6], [0.02, 0, 1], [2, 0]) },
+    body: BODY,
+    ribbon: { depth: -0.4, hang: { ...vert(92, 78, [6, 1.6], [0.02, 0, 0], 1.8, 1, 145), push: [-3, 0] } }
+  }, {
+    breath: { full: 145, none: 212, lift: 2.6 }, up: [200, 248], neck: { pivot: [205, 120], top: 111, bottom: 126, wide: 62 },
+    soft: [[199, 161, 15, 13], [228, 161, 14, 13]], bounce: 0.45, glow: [70, 110, 60, 90], frame: { focus: [206, 104], at: [0.48, 0.5], tall: 208 }
   })
 };
 
@@ -223,8 +382,8 @@ export const layerRigPath = (id: string) => `${import.meta.env.BASE_URL}assets/r
 const VERT = `precision highp float;
 attribute vec2 p;varying vec2 src;varying vec2 art;
 uniform vec2 atlas;uniform vec4 org;uniform vec2 view;uniform vec3 cam;uniform float t,wind,par;
-uniform float body,held,rock;uniform vec2 up;uniform vec4 pin,hem,burst;uniform float gain,amp;uniform vec2 nudge;uniform vec2 root;uniform vec4 hang;uniform vec4 move;uniform vec3 phase;uniform vec2 grip;
-uniform vec3 breath;uniform float air,late;uniform vec2 sway;uniform vec4 neck;uniform float tilt;uniform vec4 soft[2];uniform vec2 loose;
+uniform float body,held,rock;uniform vec2 up;uniform vec4 pin,hem,burst;uniform float gain,amp;uniform vec2 nudge;uniform float turn;uniform vec2 root;uniform vec4 hang;uniform vec4 move;uniform vec3 phase;uniform vec2 grip;
+uniform vec3 breath;uniform float air,late;uniform vec2 sway;uniform vec4 neck;uniform float tilt,wide;uniform vec4 soft[2];uniform vec2 loose;
 float blob(vec2 q,vec4 e){vec2 d=(q-e.xy)/e.zw;float r=dot(d,d);return exp(-r*r*.9);}
 vec2 torso(vec2 q){
   float u=1.-smoothstep(up.x,up.y,q.y);
@@ -234,7 +393,7 @@ vec2 torso(vec2 q){
   float low=mix(.55,1.15,smoothstep(-1.,1.,(q.y-c.y)/soft[1].w));
   d+=vec2((q.x-c.x)*.035*air,1.*air-2.2*late)*w;
   d+=loose*w*low;
-  float h=1.-smoothstep(neck.z,neck.w,q.y);
+  float h=(1.-smoothstep(neck.z,neck.w,q.y))*(1.-smoothstep(wide*.6,wide,abs(q.x-neck.x)));
   d+=h*vec2(-(q.y-neck.y),q.x-neck.x)*tilt;
   if(pin.z>0.)d*=smoothstep(.6,1.4,length((q-pin.xy)/pin.zw));
   return d;
@@ -258,7 +417,9 @@ void main(){
     d=vec2(c*r.x-s*r.y,s*r.x+c*r.y)*burst.z-r+vec2(sin(1.4*t+p.y*.045),cos(1.2*t+p.x*.04))*1.4;
   }
   src=p-org.zw+org.xy;art=p;
-  vec2 q=(p+d*amp+vec2(par,0.))*cam.z+cam.xy+nudge;
+  vec2 q=(p+d*amp+vec2(par,0.))*cam.z+cam.xy;
+  if(turn>.5)q.x=view.x-q.x;
+  q+=nudge;
   gl_Position=vec4(q/view*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }`;
 const FRAG = `precision highp float;varying vec2 src;varying vec2 art;uniform sampler2D tex;uniform vec2 atlas;uniform vec4 org;
@@ -335,7 +496,7 @@ export class LayerRigView {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('layerRig link');
     gl.useProgram(prog);
-    for (const n of ['atlas', 'org', 'view', 'cam', 't', 'wind', 'par', 'body', 'held', 'root', 'hang', 'move', 'phase', 'grip', 'breath', 'air', 'late', 'sway', 'neck', 'tilt', 'soft', 'loose', 'sharp', 'lid', 'sweep', 'eye', 'glow', 'shine', 'fade', 'rock', 'up', 'pin', 'hem', 'burst', 'gain', 'amp', 'nudge', 'flat_']) this.u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['atlas', 'org', 'view', 'cam', 't', 'wind', 'par', 'body', 'held', 'root', 'hang', 'move', 'phase', 'grip', 'breath', 'air', 'late', 'sway', 'neck', 'tilt', 'soft', 'loose', 'sharp', 'lid', 'sweep', 'eye', 'glow', 'shine', 'fade', 'rock', 'up', 'pin', 'hem', 'burst', 'gain', 'amp', 'nudge', 'flat_', 'wide', 'turn']) this.u[n] = gl.getUniformLocation(prog, n);
     gl.enableVertexAttribArray(0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -390,6 +551,7 @@ export class LayerRigView {
     gl.uniform3f(u.breath, rig.breath.full, rig.breath.none, rig.breath.lift);
     gl.uniform2fv(u.up, rig.up);
     gl.uniform4f(u.neck, ...rig.neck.pivot, rig.neck.top, rig.neck.bottom);
+    gl.uniform1f(u.wide, rig.neck.wide ?? 9999);
     gl.uniform4fv(u.soft, rig.soft.flat());
     gl.uniform4fv(u.pin, rig.pin ?? [0, 0, 0, 0]);
     gl.uniform4f(u.hem, ...(rig.hem?.y ?? [0, 0] as V2), ...(rig.hem?.x ?? [0, 0] as V2));
@@ -440,6 +602,7 @@ export class LayerRigView {
     gl.uniform1f(u.lid, rig.eyes ? blinkAt(t) : 0);
     gl.uniform1f(u.sweep, f.sweep ?? -999);
     gl.uniform1f(u.amp, f.amp ?? 1);
+    gl.uniform1f(u.turn, this.rig.mirror ? 1 : 0);
     for (const flat of f.shadow ? [1, 0] : [0]) {
     gl.uniform1f(u.flat_, flat);
     gl.uniform2fv(u.nudge, flat ? f.shadow! : [0, 0]);
