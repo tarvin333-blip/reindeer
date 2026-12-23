@@ -8,30 +8,40 @@ export function boardSliders(): string {
   return (['size', 'alpha'] as const).map(k =>
     `<label class="control-slider board-slider">${NAME[k]}<input type="range" data-view="${k}" min="${VIEW_RANGE[k][0]}" max="${VIEW_RANGE[k][1]}" step="5" value="${v[k]}"><output></output></label>`).join('');
 }
-const PAIRS: [Pair, string][] = [['both', 'BOTH'], ['left', 'LEFT x2'], ['right', 'RIGHT x2']];
 const RESET = '<button class="px-btn" data-reset>RESET</button>';
-/** Both figures, or the same one on both sides (turned round or not). `reset` = with the way back to the first look. */
+/** LEFT / RIGHT switch each figure on or off; with one of them left, x2 puts it on both sides and MIRROR turns it round. `reset` = with the way back to the first look. */
 export const boardPairs = (reset = false): string =>
-  `<div class="board-pairs">${PAIRS.map(([id, name]) => `<button class="px-btn" data-pair="${id}">${name}</button>`).join('')}<button class="px-btn" data-mirror>MIRROR</button>${reset ? RESET : ''}</div>`;
+  `<div class="board-pairs"><button class="px-btn" data-side="0">LEFT</button><button class="px-btn" data-side="1">RIGHT</button><button class="px-btn" data-twin aria-label="Same figure on both sides">x2</button><button class="px-btn" data-mirror>MIRROR</button>${reset ? RESET : ''}</div>`;
+/** Which figures are in use, and whether the only one stands on both sides. */
+const inUse = (p: Pair) => ({ on: [p !== 'right' && p !== 'onlyR', p !== 'left' && p !== 'onlyL'], twin: p === 'left' || p === 'right' });
 export function bindBoardSliders(root: HTMLElement, changed: () => void): void {
   let frame = 0;
   const again = (): void => { cancelAnimationFrame(frame); frame = requestAnimationFrame(changed); };
   const canvas = root.querySelector<HTMLCanvasElement>('.board-preview');
   if (canvas && root.querySelector('[data-view]')) dragPreview(canvas, () => { mark(); again(); });
-  const pairs = [...root.querySelectorAll<HTMLButtonElement>('[data-pair]')], mirror = root.querySelector<HTMLButtonElement>('[data-mirror]'), reset = root.querySelector<HTMLButtonElement>('[data-reset]');
+  const figures = [...root.querySelectorAll<HTMLButtonElement>('[data-side]')], twin = root.querySelector<HTMLButtonElement>('[data-twin]'), mirror = root.querySelector<HTMLButtonElement>('[data-mirror]'), reset = root.querySelector<HTMLButtonElement>('[data-reset]');
   const sliders: (() => void)[] = [];
   const mark = (): void => {
-    const v = boardView();
-    pairs.forEach(b => b.classList.toggle('btn-gold', b.dataset.pair === v.pair));
+    const v = boardView(), { on, twin: two } = inUse(v.pair), turned = two ? v.mirror : v.turn;
+    figures.forEach((b, i) => { b.classList.toggle('btn-gold', on[i]); b.setAttribute('aria-pressed', String(on[i])); });
     // grey while everything is as it came
     if (reset) reset.disabled = (Object.keys(VIEW_DEFAULT) as (keyof typeof v)[]).every(k => v[k] === VIEW_DEFAULT[k]);
-    if (!mirror) return;
-    mirror.disabled = v.pair === 'both';
-    mirror.classList.toggle('btn-sage', v.mirror && v.pair !== 'both');
-    mirror.textContent = v.pair === 'both' ? 'MIRROR' : `MIRROR ${v.mirror ? 'ON' : 'OFF'}`;
+    if (!mirror || !twin) return;
+    twin.disabled = mirror.disabled = v.pair === 'both';
+    twin.classList.toggle('btn-sage', two);
+    mirror.classList.toggle('btn-sage', turned && v.pair !== 'both');
+    mirror.textContent = v.pair === 'both' ? 'MIRROR' : `MIRROR ${turned ? 'ON' : 'OFF'}`;
   };
-  pairs.forEach(b => { b.onclick = () => { setBoardView({ pair: b.dataset.pair as Pair }); mark(); again(); }; });
-  if (mirror) mirror.onclick = () => { setBoardView({ mirror: !boardView().mirror }); mark(); again(); };
+  const pick = (pair: Pair): void => { setBoardView({ pair }); mark(); again(); };
+  // switching one off leaves the other; one figure always stays, so switching off the last one calls the other
+  figures.forEach((b, i) => {
+    b.onclick = () => {
+      const { on, twin: two } = inUse(boardView().pair);
+      pick(!on[i] ? 'both' : i ? (two ? 'left' : 'onlyL') : (two ? 'right' : 'onlyR'));
+    };
+  });
+  if (twin) twin.onclick = () => { const { on, twin: two } = inUse(boardView().pair); pick(on[0] ? (two ? 'onlyL' : 'left') : (two ? 'onlyR' : 'right')); };
+  if (mirror) mirror.onclick = () => { const v = boardView(); setBoardView(inUse(v.pair).twin ? { mirror: !v.mirror } : { turn: !v.turn }); mark(); again(); };
   if (reset) reset.onclick = () => { setBoardView(VIEW_DEFAULT); sliders.forEach(f => f()); mark(); again(); };
   mark();
   root.querySelectorAll<HTMLInputElement>('[data-view]').forEach(el => {

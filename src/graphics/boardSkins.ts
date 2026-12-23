@@ -114,12 +114,14 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
 /**
  * PATCH 237 (user): the scenery is never trimmed. Each side is one whole figure in front of the blocks; the PLAYER decides
  * how big it stands (and so how much of the board it covers), how see-through it is, WHERE it stands and whether both sides
- * show the same figure (PATCH 238). Kept per device. lx / ly / rx / ry = how far the left / right figure was moved, in 1/100 cell.
+ * show the same figure (PATCH 238) or only one of them stands there (PATCH 243). Kept per device. lx / ly / rx / ry = how far the left / right figure was moved, in 1/100 cell.
  */
-export type Pair = 'both' | 'left' | 'right';
-export interface BoardView { size:number; alpha:number; lx:number; ly:number; rx:number; ry:number; pair:Pair; mirror:boolean }
+/** left / right = that figure on both sides, `mirror` turns the copy round; onlyL / onlyR = that figure alone, `turn` turns it round. */
+export type Pair = 'both' | 'left' | 'right' | 'onlyL' | 'onlyR';
+const PAIR_IDS: readonly unknown[] = ['both','left','right','onlyL','onlyR'];
+export interface BoardView { size:number; alpha:number; lx:number; ly:number; rx:number; ry:number; pair:Pair; mirror:boolean; turn:boolean }
 export const VIEW_RANGE = { size:[40,180], alpha:[20,100], x:[-900,900], y:[-1000,300] } as const;
-export const VIEW_DEFAULT: BoardView = { size:80, alpha:100, lx:0, ly:0, rx:0, ry:0, pair:'both', mirror:true };
+export const VIEW_DEFAULT: BoardView = { size:80, alpha:100, lx:0, ly:0, rx:0, ry:0, pair:'both', mirror:true, turn:false };
 const VIEW_KEY = 'reindeer_board_view_v1', MARGIN_KEY = 'reindeer_board_margin_v1';
 let view: BoardView | undefined;
 export function boardView(): BoardView {
@@ -129,7 +131,7 @@ export function boardView(): BoardView {
   const fit = (v:unknown,[lo,hi]:readonly [number,number],d:number) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo,Math.min(hi,Math.round(v))) : d;
   return view = { size:fit(raw.size,VIEW_RANGE.size,VIEW_DEFAULT.size), alpha:fit(raw.alpha,VIEW_RANGE.alpha,VIEW_DEFAULT.alpha),
     lx:fit(raw.lx,VIEW_RANGE.x,0), ly:fit(raw.ly,VIEW_RANGE.y,0), rx:fit(raw.rx,VIEW_RANGE.x,0), ry:fit(raw.ry,VIEW_RANGE.y,0),
-    pair:raw.pair === 'left' || raw.pair === 'right' ? raw.pair : 'both', mirror:raw.mirror !== false };
+    pair:PAIR_IDS.includes(raw.pair) ? raw.pair! : 'both', mirror:raw.mirror !== false, turn:raw.turn === true };
 }
 export function setBoardView(next:Partial<BoardView>) {
   view = { ...boardView(), ...next };
@@ -275,7 +277,8 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
   }
   const v = boardView(), W = img.naturalWidth/2;
   // which half stands on each side, and whether it is turned round
-  const who = [0,1].map(i => { const half = v.pair === 'both' ? i : v.pair === 'left' ? 0 : 1; return { half, flip:half !== i && v.mirror }; });
+  const alone = v.pair === 'onlyL' ? 0 : v.pair === 'onlyR' ? 1 : -1;
+  const who = [0,1].map(i => { const half = v.pair === 'left' ? 0 : v.pair === 'right' ? 1 : i; return { half, on:alone < 0 || alone === i, flip:alone < 0 ? half !== i && v.mirror : v.turn }; });
   const pair = who.map(s => cut(img,s.half,s.flip));
   // far layer: the same shapes much larger, flat and dim, rising into the sky
   c.globalAlpha = .3;
@@ -287,6 +290,7 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
   const k = v.size/100*cell/46, lean = cell*.2;
   const film = t.moves && sharedImage(movesOf(id));
   const sides = pair.map(({art,x0,x1},i) => {
+    if (!who[i].on) return { parts:[], art:sheet(1,1)[0], x:0, y:0, w:0, h:0, k, from:-1e4, to:-1e4 }; // nobody stands here
     const sw = Math.round(art.width*k*dpr)/dpr, sh = Math.round(art.height*k*dpr)/dpr, real = (x1-x0)*k;
     const gap = Math.max(1,gutter+lean-real);               // small figures step up to the board
     const x = (i ? w-gap-x1*k : gap-x0*k)+(i ? v.rx : v.lx)*cell/100, y = h-sh+(i ? v.ry : v.ly)*cell/100;
@@ -311,7 +315,7 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
     return { parts, art:whole, x:Math.round((x-pad/dpr)*dpr)/dpr, y:y-pad/dpr, w:whole.width/dpr, h:whole.height/dpr, k, from:x+x0*k, to:x+x1*k };
   }) as [Side,Side];
   // lamp glows are painted once: three flat rings each
-  const lamps: Lamp[] = who.flatMap(({half,flip},side) => t.lamps.filter(l => l[0] === half).map(([,lx,ly,r0,color]) => {
+  const lamps: Lamp[] = who.flatMap(({half,flip,on},side) => t.lamps.filter(l => on && l[0] === half).map(([,lx,ly,r0,color]) => {
     const r = Math.max(4,Math.round(r0*k)), [cv,g] = sheet(r*2,r*2);
     g.fillStyle = color;
     g.globalAlpha = .16;
