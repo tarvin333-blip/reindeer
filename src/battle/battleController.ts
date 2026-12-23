@@ -2,7 +2,7 @@ import { OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
 import { arenaPath, setArena } from '../graphics/arenaArt';
-import { boardArtPath, prepareBoard } from '../graphics/boardSkins';
+import { boardArtPaths, prepareBoard } from '../graphics/boardSkins';
 import { hasSpecial, SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { RUNES, slotFloors } from '../data/runes';
 import { defeatRate } from '../data/defeat';
@@ -770,8 +770,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   }
   // PATCH 195: everything on screen at FIGHT is fetched here; later music streams in behind the fight
   imgs.push(UNIT_SHEET, OBSTACLE_SHEET, arenaPath(sObj, !!battle.pvpOpponent));
-  const skinArt = boardArtPath();
-  if (skinArt) imgs.push(skinArt);
+  imgs.push(...boardArtPaths());
   const story = sObj.towerFloor || battle.raid || battle.pvpOpponent || dev.training ? null : getPreBattleStory(sObj.id, save.name, save.classId);
   for (const step of story?.steps ?? []) for (const art of [step.leftArt, step.rightArt]) if (art) imgs.push(art);
   const aud = ['audio/battle_normal.mp3'];

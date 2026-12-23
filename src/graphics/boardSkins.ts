@@ -1,10 +1,12 @@
 import { isAdultMode, save } from '../state/saveStore';
 import { sharedImage } from './assetLoader';
 import { UNIT_SHEET, setTileScale, unitBlock } from './blockArt';
+import { CAT_LAMPS, CAT_MOVES } from './boardMoves';
 
 const root = import.meta.env.BASE_URL + 'assets/boards/';
 export const boards = [
   { id:'classic', name:'Classic Ice', price:0, note:'Original board' },
+  { id:'cats', name:'Kitten Christmas', price:0, note:'Beta gift in your MAIL • Moving kittens' },
   { id:'cocoa', name:'Cocoa Pals', price:0, note:'Claim A Cozy Board' },
   { id:'wyrm', name:'Ember Wyrm', price:1200, note:'+1 ATK in PvE' },
   { id:'astral', name:'Starward', price:0, note:'Unlock Hard Mode • +1 DEF in PvE' },
@@ -28,6 +30,7 @@ export function equippedBoard() {
   return visibleBoards().find(b => b.id === save.boardSkin && ownsBoard(b)) || boards[0];
 }
 const sheetOf = (b: Board) => `${root}${b.id}.webp`;
+const movesOf = (id: string) => `${root}${id}_moves.webp`;
 const CLASSIC = 'repeating-conic-gradient(#96abbc 0 25%,#8fa5b6 0 50%) 0 0 / 18px 18px';
 export function swatch(b: Board) {
   const t = themes[b.id];
@@ -63,6 +66,7 @@ export function dragPreview(canvas:HTMLCanvasElement,changed:() => void) {
   };
   canvas.onpointerup = canvas.onpointercancel = () => { held = undefined; canvas.classList.remove('held'); };
 }
+let running = 0;
 // The shop must never change the equipped skin or overwrite the battle cache.
 export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
   if (!themes[board.id]) {
@@ -70,12 +74,12 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
     return;
   }
   canvas.style.background = '';
-  const image = sharedImage(sheetOf(board));
+  const image = sharedImage(sheetOf(board)), film = themes[board.id].moves && sharedImage(movesOf(board.id)), mine = ++running;
   const draw = () => {
-    if (!canvas.isConnected || !image.naturalWidth) return;
+    if (!canvas.isConnected || !image.naturalWidth || mine !== running) return;
     // the margins have the proportions of this phone's own battle board, at twice the pixels so small sizes stay clean
     const cell = 33, gutter = Math.round(cell*margin()), h = canvas.height/2, w = canvas.width = (gutter+cell*3)*4;
-    const c = canvas.getContext('2d')!;
+    const show = canvas.getContext('2d')!, [still,c] = sheet(w,canvas.height);
     const made = compose(image,w/2,h,gutter,cell,w/2-gutter,board.id,2);
     shown = { sides:made.sides, w:w/2, h, cell };
     c.save();
@@ -89,11 +93,21 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
       c.fillRect(gutter+x*cell,y0+y*cell,cell,cell);
       if (y>=rows-[4,3,2,2,3,4][x]) c.drawImage(unitBlock(save.deck[(y*2+x*3)%save.deck.length],cell,1,1,false,false),gutter+x*cell,y0+y*cell,cell,cell);
     }
-    c.globalAlpha = boardView().alpha/100;
-    for (const s of made.sides) c.drawImage(s.art,s.x,s.y,s.w,s.h);
     c.restore();
+    const look = () => {
+      if (!canvas.isConnected || mine !== running) return;
+      show.globalAlpha = 1;
+      show.drawImage(still,0,0);
+      show.save();
+      show.scale(2,2);
+      show.globalAlpha = boardView().alpha/100;
+      for (const s of made.sides) drawSide(show,s,performance.now()/1000);
+      show.restore();
+      if (made.sides.some(s => s.parts.length)) setTimeout(look,90);
+    };
+    look();
   };
-  for (const img of [image,sharedImage(UNIT_SHEET)]) if (!img.complete) img.addEventListener('load',draw,{once:true});
+  for (const img of film ? [image,film,sharedImage(UNIT_SHEET)] : [image,sharedImage(UNIT_SHEET)]) if (!img.complete) img.addEventListener('load',draw,{once:true});
   draw();
 }
 
@@ -130,12 +144,15 @@ function margin() {
 
 let active = boards[0];
 /** Art of the equipped skin (null = Classic), for the loading screen. */
-export const boardArtPath = () => themes[equippedBoard().id] ? sheetOf(equippedBoard()) : null;
+export const boardArtPaths = () => {
+  const b = equippedBoard(), t = themes[b.id];
+  return t ? t.moves ? [sheetOf(b),movesOf(b.id)] : [sheetOf(b)] : [];
+};
 export function prepareBoard() {
   active = equippedBoard();
   const themed = !!themes[active.id];
   document.getElementById('iceArena')?.classList.toggle('themed-board', themed);
-  if (themed) sharedImage(sheetOf(active));
+  for (const path of boardArtPaths()) sharedImage(path);
   return active.id;
 }
 
@@ -144,8 +161,14 @@ export function prepareBoard() {
  * the sides of the playfield. They have no frame: the top opens into the sky, and what crosses the edge of the board
  * stands IN FRONT of the blocks. One art pixel = one CSS pixel at size 100 on a 46px cell.
  */
-interface Theme { sky:string; glow:string; light:string; drift:'rise'|'fall'|'ember'; tile:number; lamps:[side:0|1,x:number,y:number,r:number,color:string][] }
+interface Theme { sky:string; glow:string; light:string; drift:'rise'|'fall'|'ember'; tile:number; lamps:[side:0|1,x:number,y:number,r:number,color:string][]; moves?:readonly Move[] }
+/**
+ * A living part of a figure (PATCH 240): a window of the half sheet at x / y, redrawn from a strip of frames in `{id}_moves.webp`.
+ * The loop starts and ends on the still picture, then rests `rest` ms, so every part has its own rhythm.
+ */
+export interface Move { side:0|1; x:number; y:number; w:number; h:number; sx:number; sy:number; n:number; ms:number; rest:number; at:number }
 const themes: Record<string, Theme> = {
+  cats: { sky:'#141a3c', glow:'#7a4a70', light:'#fff4e0', drift:'fall', tile:100, lamps:CAT_LAMPS, moves:CAT_MOVES },
   cocoa: { sky:'#1c1636', glow:'#8a3c56', light:'#fff0dc', drift:'fall', tile:92, lamps:[[1,57,100,14,'#ffb040'],[1,41,160,14,'#ffb040'],[1,35,272,16,'#ffb040']] },
   wyrm: { sky:'#150c1e', glow:'#8c2a26', light:'#ffa23c', drift:'ember', tile:25, lamps:[[1,66,160,20,'#ff8a2c'],[1,67,215,20,'#ff5a1c'],[1,93,114,14,'#ffb040'],[0,60,235,20,'#ff4a1c']] },
   astral: { sky:'#080c2c', glow:'#3a3fa8', light:'#a8ecff', drift:'rise', tile:30, lamps:[[1,30,262,24,'#4ce8ff'],[0,43,268,18,'#b07cff']] },
@@ -156,7 +179,9 @@ const themes: Record<string, Theme> = {
   ronin: { sky:'#140812', glow:'#8c2430', light:'#ff5c44', drift:'fall', tile:40, lamps:[[1,39,178,16,'#ff9c3c'],[1,96,98,14,'#ff9c3c'],[0,106,60,16,'#ff3c2c'],[0,106,25,14,'#ff3c2c']] }
 };
 /** `from` / `to` = where the figure itself starts and ends (its picture has empty room around it). */
-interface Side { art:HTMLCanvasElement; x:number; y:number; w:number; h:number; k:number; from:number; to:number }
+interface Side { art:HTMLCanvasElement; x:number; y:number; w:number; h:number; k:number; from:number; to:number; parts:Part[] }
+/** One moving window of a side, in the pixels of `art`: `f(i)` = frame i ready to copy (shadow and rim included), 0 = the still picture, `now` = the one on show. */
+interface Part { x:number; y:number; w:number; h:number; move:Move; f:(i:number)=>HTMLCanvasElement; now:number }
 interface Lamp { art:HTMLCanvasElement; side:number; x:number; y:number }
 interface Scene { back:HTMLCanvasElement; sides:[Side,Side]; lamps:Lamp[] }
 let scene: Scene | undefined;
@@ -197,13 +222,39 @@ function shade(src:HTMLCanvasElement,color:string) {
   return cv;
 }
 /** Any size stays crisp: whole pixels first (nearest), then one smooth step down. */
-function resize(src:HTMLCanvasElement,w:number,h:number) {
-  const up = Math.max(1,Math.ceil(w/src.width)), [big,b] = sheet(src.width*up,src.height*up), [cv,c] = sheet(w,h);
+/** `src` drawn w x h large, of which only the piece [x, y, width, height] is kept. */
+function resize(src:HTMLCanvasElement,w:number,h:number,[x,y,pw,ph]:[number,number,number,number]) {
+  const up = Math.max(1,Math.ceil(w/src.width)), [big,b] = sheet(src.width*up,src.height*up), [cv,c] = sheet(pw,ph);
   b.drawImage(src,0,0,big.width,big.height);
   c.imageSmoothingEnabled = w !== big.width;
   c.imageSmoothingQuality = 'high';
-  c.drawImage(big,0,0,w,h);
+  c.drawImage(big,-x,-y,w,h);
   return cv;
+}
+
+/** The still figure with one window replaced by frame n of its film. */
+function posed(art:HTMLCanvasElement,film:HTMLImageElement,m:Move,n:number,mx:number,flip:boolean) {
+  const [cv,c] = sheet(art.width,art.height);
+  c.drawImage(art,0,0);
+  c.clearRect(mx,m.y,m.w,m.h);
+  c.translate(flip ? mx+m.w : mx,m.y);
+  if (flip) c.scale(-1,1);
+  c.drawImage(film,m.sx+(n-1)*m.w,m.sy,m.w,m.h,0,0,m.w,m.h);
+  return cv;
+}
+/** A side as it looks at time t (seconds). */
+function drawSide(c:CanvasRenderingContext2D,s:Side,t:number) {
+  // the figure is one picture: a window is repainted only when its film moves on, so a frame costs one copy
+  let g: CanvasRenderingContext2D | undefined;
+  for (const p of s.parts) {
+    const { move:m, x, y, w, h } = p, film = m.n*m.ms, q = (t*1000+m.at)%(film+m.rest), n = q < film ? 1+Math.floor(q/m.ms) : 0;
+    if (n === p.now) continue;
+    g ??= s.art.getContext('2d')!;
+    g.clearRect(x,y,w,h);
+    g.drawImage(p.f(n),x,y);
+    p.now = n;
+  }
+  c.drawImage(s.art,s.x,s.y,s.w,s.h);
 }
 
 function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:number,right:number,id:string,dpr:number): Scene {
@@ -234,16 +285,30 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
   c.globalAlpha = 1;
   // both figures are whole: the outer side touches the edge of the screen, the inner side covers what it covers
   const k = v.size/100*cell/46, lean = cell*.2;
+  const film = t.moves && sharedImage(movesOf(id));
   const sides = pair.map(({art,x0,x1},i) => {
     const sw = Math.round(art.width*k*dpr)/dpr, sh = Math.round(art.height*k*dpr)/dpr, real = (x1-x0)*k;
     const gap = Math.max(1,gutter+lean-real);               // small figures step up to the board
     const x = (i ? w-gap-x1*k : gap-x0*k)+(i ? v.rx : v.lx)*cell/100, y = h-sh+(i ? v.ry : v.ly)*cell/100;
-    const flat = resize(art,Math.round(sw*dpr),Math.round(sh*dpr)), pad = Math.round(4*dpr), [whole,g] = sheet(flat.width+pad*2,flat.height+pad);
-    const dark = shade(flat,'#070512'), rim = shade(flat,t.light), step = Math.max(1,Math.round(dpr));
-    g.globalAlpha = .4; g.drawImage(dark,pad+(i ? -pad : pad)*.8,pad);
-    g.globalAlpha = .3; for (const [dx,dy] of [[-step,0],[step,0],[0,-step]]) g.drawImage(rim,pad+dx,pad+dy);
-    g.globalAlpha = 1; g.drawImage(flat,pad,pad);
-    return { art:whole, x:Math.round((x-pad/dpr)*dpr)/dpr, y:y-pad/dpr, w:whole.width/dpr, h:whole.height/dpr, k, from:x+x0*k, to:x+x1*k };
+    const dw = Math.round(sw*dpr), dh = Math.round(sh*dpr), pad = Math.round(4*dpr), step = Math.max(1,Math.round(dpr));
+    // the figure with its shadow and rim, or only the piece [x, y, width, height] of it
+    const paint = (src:HTMLCanvasElement,X:number,Y:number,pw:number,ph:number) => {
+      const flat = resize(src,dw,dh,[X-pad*2,Y-pad*2,pw+pad*2,ph+pad*2]), [out,g] = sheet(pw,ph), dark = shade(flat,'#070512'), rim = shade(flat,t.light);
+      g.globalAlpha = .4; g.drawImage(dark,-pad+(i ? -pad : pad)*.8,0);
+      g.globalAlpha = .3; for (const [dx,dy] of [[-step,0],[step,0],[0,-step]]) g.drawImage(rim,dx-pad,dy-pad);
+      g.globalAlpha = 1; g.drawImage(flat,-pad,-pad);
+      return out;
+    };
+    const whole = paint(art,0,0,dw+pad*2,dh+pad), { half, flip } = who[i];
+    const parts = !film?.naturalWidth || reduced.matches ? [] : (t.moves ?? []).filter(m => m.side === half).map(move => {
+      // the window in device pixels. Windows are cut a few art pixels wider than what moves in them, so rim and shadow fit too
+      const mx = flip ? art.width-move.x-move.w : move.x, X = pad+Math.floor(mx/art.width*dw), Y = pad+Math.floor(move.y/art.height*dh);
+      const R = pad+Math.ceil((mx+move.w)/art.width*dw), B = Math.min(whole.height,pad+Math.ceil((move.y+move.h)/art.height*dh));
+      const made: HTMLCanvasElement[] = [];
+      const f = (n:number) => made[n] ??= paint(n ? posed(art,film,move,n,mx,flip) : art,X,Y,R-X,B-Y);
+      return { x:X, y:Y, w:R-X, h:B-Y, move, f, now:0 };
+    });
+    return { parts, art:whole, x:Math.round((x-pad/dpr)*dpr)/dpr, y:y-pad/dpr, w:whole.width/dpr, h:whole.height/dpr, k, from:x+x0*k, to:x+x1*k };
   }) as [Side,Side];
   // lamp glows are painted once: three flat rings each
   const lamps: Lamp[] = who.flatMap(({half,flip},side) => t.lamps.filter(l => l[0] === half).map(([,lx,ly,r0,color]) => {
@@ -294,7 +359,7 @@ export function paintBoardEdges(c:CanvasRenderingContext2D,w:number,h:number,t:n
   const left = gutter+hover*cell, aimed = sides.map(s => hover>=0 && hover<cols && s.from<left+cell*.85 && s.to>left+cell*.15);
   clear = clear.map((v,i) => v+((aimed[i] ? Math.min(.3,solid) : solid)-v)*.2) as [number,number];
   c.save();
-  sides.forEach((s,i) => { c.globalAlpha = clear[i]; c.drawImage(s.art,s.x,s.y,s.w,s.h); });
+  sides.forEach((s,i) => { c.globalAlpha = clear[i]; drawSide(c,s,t); });
   const theme = themes[active.id];
   // lamps, eyes and lava breathe in a few hard steps
   lamps.forEach(({ art:g, side, x, y },i) => {

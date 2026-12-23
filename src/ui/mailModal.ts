@@ -8,6 +8,7 @@ import { onMail, banners, blockSender, claimed, claimLetter, claimOfficial, dele
 import { fetchProfile } from '../online/pvpService';
 import { period, type Banner } from '../data/news';
 import type { ClassId } from '../data/racesAndClasses';
+import { boards, equippedBoard, ownsBoard, previewBoard } from '../graphics/boardSkins';
 import { preloadSprite } from '../graphics/assetLoader';
 import { drawMenuHero } from '../graphics/heroSprites';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
@@ -25,14 +26,14 @@ const $ = (id: string) => document.getElementById(id);
 const isOpen = () => !!$('mailModal')?.classList.contains('open');
 const art = (b: Banner) => `${import.meta.env.BASE_URL}assets/news/${b.art}.webp`;
 
-interface Row { id: string; title: string; from: string; text: string; when: string; gift?: string; got: boolean; read: boolean; sender?: string; cls?: ClassId }
+interface Row { id: string; title: string; from: string; text: string; when: string; gift?: string; skin?: string; got: boolean; read: boolean; sender?: string; cls?: ClassId }
 function ago(t: number): string {
   const m = Math.max(0, (Date.now() - t) / 60000);
   return m < 1 ? 'now' : m < 60 ? `${Math.floor(m)} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`;
 }
 function rows(): Row[] {
   return [
-    ...official().map(m => ({ id: m.id, title: m.title, from: 'Snowy Post Office', text: m.text, when: period(m), gift: m.gift && giftText(m.gift), got: claimed(m.id), read: !!save.newsRead?.includes(m.id) })),
+    ...official().map(m => ({ id: m.id, title: m.title, from: 'Snowy Post Office', text: m.text, when: period(m), gift: m.gift && giftText(m.gift), skin: m.gift?.skin, got: claimed(m.id), read: !!save.newsRead?.includes(m.id) })),
     ...letters().map(l => ({ id: l.k, title: l.t || 'A gift for you!', from: l.n, text: l.t || 'No words, just a gift.', when: ago(l.at), gift: l.g && giftText(FRIEND_GIFT), got: !!l.got, read: !!l.r, sender: l.f, cls: l.c }))
   ];
 }
@@ -53,11 +54,13 @@ function mailTab(): string {
     <div class="px-inset info-panel mail-paper">
       <div class="mail-head">${cur.sender ? '<canvas id="mailFace" class="px" width="24" height="24"></canvas>' : ''}<span><b>${cur.sender ? cur.from : cur.title}</b><small>${cur.sender ? cur.when : 'From: ' + cur.from}</small></span></div>
       <div class="mail-text">${cur.text}</div>
+      ${cur.skin ? '<canvas class="board-preview mail-skin" width="560" height="660" aria-hidden="true"></canvas>' : ''}
       ${cur.gift ? `<div class="mail-gift">${cur.got ? '✔ Opened: ' : '🎁 '}${cur.gift}</div>` : ''}
       <div class="info-actions">
         <button class="px-btn" data-del>${cur.gift && !cur.got ? 'THROW AWAY' : 'DELETE'}</button>
         ${cur.sender ? '<button class="px-btn" data-block>BLOCK</button><button class="px-btn btn-sage" data-reply>REPLY</button>' : ''}
         ${cur.gift && !cur.got ? `<button class="px-btn btn-gold" data-claim>${open > 1 ? 'OPEN GIFT' : '🎁 OPEN GIFT'}</button>` : ''}
+        ${cur.skin && cur.got ? `<button class="px-btn btn-gold" data-wear="${cur.skin}" ${equippedBoard().id === cur.skin ? 'disabled' : ''}>${equippedBoard().id === cur.skin ? 'ON YOUR BOARD' : 'PUT IT ON'}</button>` : ''}
       </div></div>
     ${open > 1 ? `<button class="px-btn btn-gold" data-all>🎁 OPEN ALL ${open} GIFTS</button>` : ''}`;
 }
@@ -107,6 +110,15 @@ function render(): void {
   });
   on('[data-reply]', () => { to = letters().find(x => x.k === sel)?.f || to; tab = 'write'; render(); });
   on('[data-claim]', () => openGifts([sel]));
+  on('[data-wear]', el => {
+    const b = boards.find(x => x.id === el.dataset.wear);
+    if (!b || !ownsBoard(b)) return;
+    save.boardSkin = b.id; persistSave(); SFX.craft();
+    showToast(`${b.name} is on your board!`);
+    render();
+  });
+  const pic = body.querySelector<HTMLCanvasElement>('.mail-skin'), inside = boards.find(b => b.id === rows().find(r => r.id === sel)?.skin);
+  if (pic && inside) previewBoard(pic, inside);
   on('[data-all]', () => openGifts(rows().filter(r => r.gift && !r.got).map(r => r.id)));
   on('[data-to]', el => { to = el.dataset.to!; render(); });
   on('[data-gift]', () => { gift = !gift; render(); });

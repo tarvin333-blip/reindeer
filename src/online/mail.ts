@@ -9,7 +9,7 @@
 import { cleanName, getFirebaseConfig } from './pvpService';
 import { ensurePlayerPvpId } from './pvpTypes';
 import { CLASSES, type ClassId } from '../data/racesAndClasses';
-import { parseNews, plain, running, type Banner, type Gift, type News, type OfficialMail } from '../data/news';
+import { GIFT_SKINS, parseNews, plain, running, type Banner, type Gift, type News, type OfficialMail } from '../data/news';
 import { LOOT_BY_ID } from '../data/exploreData';
 import { SHOP_CONSUMABLES } from '../data/campFacilities';
 import { BAG_STACK } from '../data/shop';
@@ -114,6 +114,7 @@ export async function sendLetter(to: string, text: string, gift: boolean): Promi
 /* ---------------- Gifts ---------------- */
 export function giftText(g: Gift): string {
   const out: string[] = [];
+  if (g.skin) out.push(`🖼️ Board skin: ${GIFT_SKINS[g.skin]}`);
   if (g.coins) out.push(`🪙 ${g.coins}\u00a0G`);
   if (g.gems) out.push(`💎 ${g.gems}`);
   for (const [id, n] of Object.entries(g.loot || {})) out.push(`${LOOT_BY_ID[id].icon} ${LOOT_BY_ID[id].name} x${n}`);
@@ -126,6 +127,8 @@ function give(g: Gift): string | null {
   for (const [id, n] of Object.entries(g.bag || {})) if ((bag[id] || 0) + n > BAG_STACK) return `Your bag cannot hold more ${SHOP_CONSUMABLES.find(s => s.id === id)?.name}. Use some first.`;
   save.coins += g.coins || 0;
   save.gems += g.gems || 0;
+  const mine = Array.isArray(save.ownedBoards) ? save.ownedBoards : (save.ownedBoards = []);
+  if (g.skin && !mine.includes(g.skin)) mine.push(g.skin);
   for (const [id, n] of Object.entries(g.loot || {})) loot[id] = (loot[id] || 0) + n;
   for (const [id, n] of Object.entries(g.bag || {})) bag[id] = (bag[id] || 0) + n;
   return null;

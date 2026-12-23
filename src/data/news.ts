@@ -1,8 +1,8 @@
 /**
  * Official news and gift mail (PATCH 233). Everything comes from `public/news.json`: edit that file on `main` and the
  * live game shows it, no code change. Only people who can push to the repo can write it, so official gifts are safe.
- *  banners: { id, tag: NEW | EVENT | UPDATE | NOTICE, title, text, lines[], art: raid | news | xmas, from, to, go? }
- *  mail:    { id, title, text, from, to, gift?: { coins, gems, loot: { enh_stone: 5 }, bag: { heal_soup: 1 } } }
+ *  banners: { id, tag: NEW | EVENT | UPDATE | NOTICE, title, text, lines[], art: raid | news | xmas | cats, from, to, go? }
+ *  mail:    { id, title, text, from, to, gift?: { coins, gems, loot: { enh_stone: 5 }, bag: { heal_soup: 1 }, skin: 'cats' } }
  * Dates: "2026-12-25" (from = start of that day, to = end of that day, player's own clock) or a full ISO time.
  * An id is claimed / seen once per hero, so a new gift needs a NEW id.
  */
@@ -10,9 +10,11 @@ import { LOOT_BY_ID } from './exploreData';
 import { SHOP_CONSUMABLES } from './campFacilities';
 
 export const TAGS = ['NEW', 'EVENT', 'UPDATE', 'NOTICE'] as const;
-export const NEWS_ART = ['raid', 'news', 'xmas'] as const;
+export const NEWS_ART = ['raid', 'news', 'xmas', 'cats'] as const;
 export const NEWS_GO = ['raid', 'pvp', 'mail', 'wilds', 'quests', 'shop'] as const;
-export interface Gift { coins?: number; gems?: number; loot?: Record<string, number>; bag?: Record<string, number> }
+/** Board skins that can arrive by mail (ids of graphics/boardSkins.ts). */
+export const GIFT_SKINS: Record<string, string> = { cats: 'Kitten Christmas' };
+export interface Gift { coins?: number; gems?: number; loot?: Record<string, number>; bag?: Record<string, number>; skin?: string }
 export interface Banner { id: string; tag: string; title: string; text: string; lines: string[]; art: string; from: number; to: number; go?: string }
 export interface OfficialMail { id: string; title: string; text: string; from: number; to: number; gift?: Gift }
 export interface News { banners: Banner[]; mail: OfficialMail[] }
@@ -41,9 +43,10 @@ export function cleanGift(raw: unknown): Gift | undefined {
   const gift: Gift = {
     coins: whole(g.coins, 20000), gems: whole(g.gems, 200),
     loot: counts(g.loot, id => Object.prototype.hasOwnProperty.call(LOOT_BY_ID, id), 200),
-    bag: counts(g.bag, id => SHOP_CONSUMABLES.some(s => s.id === id && (s.type === 'heal' || s.type === 'buff')), 9)
+    bag: counts(g.bag, id => SHOP_CONSUMABLES.some(s => s.id === id && (s.type === 'heal' || s.type === 'buff')), 9),
+    ...(Object.prototype.hasOwnProperty.call(GIFT_SKINS, String(g.skin)) ? { skin: String(g.skin) } : {})
   };
-  return gift.coins || gift.gems || Object.keys(gift.loot!).length || Object.keys(gift.bag!).length ? gift : undefined;
+  return gift.coins || gift.gems || Object.keys(gift.loot!).length || Object.keys(gift.bag!).length || gift.skin ? gift : undefined;
 }
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && /^[\w.-]{1,40}$/.test(x.id)) : []);
 

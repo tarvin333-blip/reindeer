@@ -10,7 +10,7 @@ for (const [i, b] of n.banners.entries()) { ok(b.title && b.text && b.from < b.t
 for (const [i, m] of n.mail.entries()) {
   ok(m.from < m.to, m.id);
   const g = live.mail[i].gift;
-  if (g) ok(Object.keys(m.gift?.loot || {}).length === Object.keys(g.loot || {}).length && Object.keys(m.gift?.bag || {}).length === Object.keys(g.bag || {}).length, `${m.id}: unknown item`);
+  if (g) ok(Object.keys(m.gift?.loot || {}).length === Object.keys(g.loot || {}).length && Object.keys(m.gift?.bag || {}).length === Object.keys(g.bag || {}).length && m.gift?.skin === g.skin, `${m.id}: unknown item`);
 }
 ok(plain('<img src=x onerror="a()">', 99).indexOf('<') < 0, 'text is escaped');
 ok(cleanGift({ coins: -5, loot: { nope: 3, toString: 2, __proto__: 1 } }) === undefined, 'bad gifts are dropped');
