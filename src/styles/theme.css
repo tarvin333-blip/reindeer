@@ -4052,6 +4052,10 @@ body.overlay-modal-open .quest-tracker { visibility: hidden; }
 .control-pad .swap-fab { cursor: grab; pointer-events: none; }
 .board-shop .icon-grid { grid-template-columns: repeat(var(--boards),minmax(0,48px)); justify-content:center; }
 .board-preview { display:block; height:330px; width:auto; max-width:100%; object-fit:contain; margin:6px auto; }
+canvas.board-preview { touch-action:none; cursor:grab; }
+canvas.board-preview.held { cursor:grabbing; }
+.board-pairs { display:flex; gap:5px; }
+.board-pairs .px-btn { flex:1 1 auto; font-size:13px; padding:4px 5px; min-height:28px; white-space:nowrap; }
 .board-info .info-head { justify-content:space-between; }
 .board-info .info-head > b { min-width:0; }
 .board-sliders { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }

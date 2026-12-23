@@ -16,7 +16,7 @@ const LOADING_TIPS: string[] = [
   'Some gold stars offer Guardian Trials. Read the pattern, then fight for Elite loot and a Star Fragment or go back for a safe reward.',
   'Watch NEXT. After a row, the General targets the middle and the Snowman King fills low columns.',
   'Shop > SKINS changes the puzzle board. Finish A Cozy Board for Cocoa Pals, or save gold for a mecha, a garage, a viking or an oni gate. Skin bonuses never apply in PvP.',
-  'Board skin too big or too small? Settings > BOARD SKIN sets its size and how see-through it is.',
+  'Board skin too big or too small? Settings > BOARD SKIN: drag the figures, set their size and how see-through they are, or mirror one to both sides.',
   'Defeat costs a share of your current XP. Your level, coins, gear and runes are safe.',
   'Clear Tower floors 1, 8 and 20 for rune slots. Equip free PvE bonuses in Cabin > RUNES.',
   'Smite gains extra beams at skill levels 3 and 5. Watch the halo for the incoming strike. Judgement lands three separate hits.',

@@ -2,7 +2,7 @@ import { mailTick, openMail } from './mailModal';
 import { showUnlocks } from './unlockTour';
 import { hasGoodsArt, materialIcon, winterImage } from '../graphics/winterArt';
 import { sceneCard } from '../graphics/arenaArt';
-import { bindBoardSliders, boardSliders } from './boardView';
+import { bindBoardSliders, boardPairs, boardSliders } from './boardView';
 import { visibleBoards, equippedBoard, ownsBoard, swatch, previewBoard } from '../graphics/boardSkins';
 import { ZONE_COUNT } from '../data/realms';
 import { SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
@@ -1564,7 +1564,8 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       <div class="px-inset info-panel board-info"><div class="info-head"><b>${item.name}</b>
       <span class="info-actions">${!owned && item.price ? item.price+'\u00a0G' : ''}
       <button class="px-btn btn-gold" data-equip ${worn || (!owned && (!item.price || save.coins<item.price))?'disabled':''}>${label}</button></span></div>
-      <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}</div>
+      <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}${item.id === 'classic' ? '' : ' • Drag a figure to move it'}</div>
+      ${item.id === 'classic' ? '' : boardPairs()}
       ${item.id === 'classic' ? '' : `<div class="board-sliders">${boardSliders()}</div>`}</div>`;
     const paint = () => previewBoard(container.querySelector<HTMLCanvasElement>('.board-preview')!,item);
     paint();

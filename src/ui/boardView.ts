@@ -1,5 +1,5 @@
 /** How big and how see-through the board scenery stands (PATCH 237, user: "let the player set it"). Used in Shop > SKINS and in Settings. */
-import { VIEW_DEFAULT, VIEW_RANGE, boardView, equippedBoard, previewBoard, setBoardView, visibleBoards } from '../graphics/boardSkins';
+import { VIEW_DEFAULT, VIEW_RANGE, boardView, dragPreview, equippedBoard, previewBoard, setBoardView, visibleBoards, type Pair } from '../graphics/boardSkins';
 
 type Key = 'size' | 'alpha';
 const NAME: Record<Key, string> = { size: 'Size', alpha: 'Opacity' };
@@ -8,8 +8,27 @@ export function boardSliders(): string {
   return (['size', 'alpha'] as const).map(k =>
     `<label class="control-slider board-slider">${NAME[k]}<input type="range" data-view="${k}" min="${VIEW_RANGE[k][0]}" max="${VIEW_RANGE[k][1]}" step="5" value="${v[k]}"><output></output></label>`).join('');
 }
+const PAIRS: [Pair, string][] = [['both', 'BOTH'], ['left', 'LEFT x2'], ['right', 'RIGHT x2']];
+/** Both figures, or the same one on both sides (turned round or not). */
+export const boardPairs = (): string =>
+  `<div class="board-pairs">${PAIRS.map(([id, name]) => `<button class="px-btn" data-pair="${id}">${name}</button>`).join('')}<button class="px-btn" data-mirror>MIRROR</button></div>`;
 export function bindBoardSliders(root: HTMLElement, changed: () => void): void {
   let frame = 0;
+  const again = (): void => { cancelAnimationFrame(frame); frame = requestAnimationFrame(changed); };
+  const canvas = root.querySelector<HTMLCanvasElement>('.board-preview');
+  if (canvas && root.querySelector('[data-view]')) dragPreview(canvas, again);
+  const pairs = [...root.querySelectorAll<HTMLButtonElement>('[data-pair]')], mirror = root.querySelector<HTMLButtonElement>('[data-mirror]');
+  const mark = (): void => {
+    const v = boardView();
+    pairs.forEach(b => b.classList.toggle('btn-gold', b.dataset.pair === v.pair));
+    if (!mirror) return;
+    mirror.disabled = v.pair === 'both';
+    mirror.classList.toggle('btn-sage', v.mirror && v.pair !== 'both');
+    mirror.textContent = v.pair === 'both' ? 'MIRROR' : `MIRROR ${v.mirror ? 'ON' : 'OFF'}`;
+  };
+  pairs.forEach(b => { b.onclick = () => { setBoardView({ pair: b.dataset.pair as Pair }); mark(); again(); }; });
+  if (mirror) mirror.onclick = () => { setBoardView({ mirror: !boardView().mirror }); mark(); again(); };
+  mark();
   root.querySelectorAll<HTMLInputElement>('[data-view]').forEach(el => {
     const show = () => {
       el.style.setProperty('--v', (el.valueAsNumber - +el.min) / (+el.max - +el.min) * 100 + '%');
@@ -19,8 +38,7 @@ export function bindBoardSliders(root: HTMLElement, changed: () => void): void {
     el.oninput = () => {
       setBoardView({ [el.dataset.view as Key]: el.valueAsNumber });
       show();
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(changed);
+      again();
     };
   });
 }
@@ -34,8 +52,9 @@ export function editBoardView(body: HTMLElement): void {
   body.innerHTML = `
     <div class="control-caption">${worn.id === 'classic' ? `Sample: ${board.name}. Skins are sold in the Item Shop` : board.name}</div>
     <canvas class="board-preview" width="560" height="660" aria-hidden="true"></canvas>
+    <div class="control-caption">Drag a figure to move it. It turns glassy when you aim behind it.</div>
     ${boardSliders()}
-    <div class="control-caption">Bigger art covers more blocks. It turns glassy when you aim behind it.</div>
+    ${boardPairs()}
     <div class="control-tabs">
       <button class="px-btn" data-reset>RESET</button>
       <button class="px-btn btn-sage" onclick="setSettingsTab('settings')">DONE</button>

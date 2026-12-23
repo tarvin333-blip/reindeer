@@ -33,6 +33,36 @@ export function swatch(b: Board) {
   const t = themes[b.id];
   return t ? `url(${sheetOf(b)}) 0% ${t.tile}% / 220% auto no-repeat, linear-gradient(${t.sky}, ${t.glow})` : CLASSIC;
 }
+/** What the preview shows, so a finger can take hold of a figure. */
+let shown: { sides:[Side,Side]; w:number; h:number; cell:number } | undefined;
+/** Drag a figure in the preview to move it (PATCH 238). */
+export function dragPreview(canvas:HTMLCanvasElement,changed:() => void) {
+  let held: { i:number; x:number; y:number; vx:number; vy:number } | undefined;
+  const spot = (e:PointerEvent) => { // pointer in preview units, whatever object-fit and app zoom do
+    const r = canvas.getBoundingClientRect(), { w, h } = shown!, cover = getComputedStyle(canvas).objectFit === 'cover';
+    const s = (cover ? Math.max : Math.min)(r.width/w,r.height/h);
+    return { x:(e.clientX-r.left-(r.width-w*s)/2)/s, y:(e.clientY-r.top-(r.height-h*s)*(cover ? 1 : .5))/s };
+  };
+  canvas.onpointerdown = e => {
+    if (!shown) return;
+    const p = spot(e), v = boardView(), on = shown.sides.map(s => p.x>s.from-6 && p.x<s.to+6 && p.y>s.y);
+    const i = on[0] !== on[1] ? (on[1] ? 1 : 0) : Math.abs(p.x-(shown.sides[0].from+shown.sides[0].to)/2) <= Math.abs(p.x-(shown.sides[1].from+shown.sides[1].to)/2) ? 0 : 1;
+    held = { i, ...p, vx:i ? v.rx : v.lx, vy:i ? v.ry : v.ly };
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add('held');
+  };
+  canvas.onpointermove = e => {
+    if (!held || !shown) return;
+    const p = spot(e), s = shown.sides[held.i], v = boardView(), { cell, w, h } = shown, [nx,ny] = held.i ? [v.rx,v.ry] : [v.lx,v.ly];
+    // its middle always stays on the board, so a figure can never be lost
+    const mid = (s.from+s.to)/2-nx*cell/100, top = s.y-ny*cell/100;
+    const x = Math.max(-mid,Math.min(w-mid,held.vx*cell/100+p.x-held.x)), y = Math.max(-top,Math.min(s.h*.5,h*.35,held.vy*cell/100+p.y-held.y));
+    const to = [Math.round(x/cell*100),Math.round(y/cell*100)];
+    setBoardView(held.i ? { rx:to[0], ry:to[1] } : { lx:to[0], ly:to[1] });
+    changed();
+  };
+  canvas.onpointerup = canvas.onpointercancel = () => { held = undefined; canvas.classList.remove('held'); };
+}
 // The shop must never change the equipped skin or overwrite the battle cache.
 export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
   if (!themes[board.id]) {
@@ -47,6 +77,7 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
     const cell = 33, gutter = Math.round(cell*margin()), h = canvas.height/2, w = canvas.width = (gutter+cell*3)*4;
     const c = canvas.getContext('2d')!;
     const made = compose(image,w/2,h,gutter,cell,w/2-gutter,board.id,2);
+    shown = { sides:made.sides, w:w/2, h, cell };
     c.save();
     c.scale(2,2);
     c.drawImage(made.back,0,0,w/2,h);
@@ -68,11 +99,13 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
 
 /**
  * PATCH 237 (user): the scenery is never trimmed. Each side is one whole figure in front of the blocks; the PLAYER decides
- * how big it stands (and so how much of the board it covers) and how see-through it is. Kept per device.
+ * how big it stands (and so how much of the board it covers), how see-through it is, WHERE it stands and whether both sides
+ * show the same figure (PATCH 238). Kept per device. lx / ly / rx / ry = how far the left / right figure was moved, in 1/100 cell.
  */
-export interface BoardView { size:number; alpha:number }
-export const VIEW_RANGE = { size:[40,180], alpha:[20,100] } as const;
-export const VIEW_DEFAULT: BoardView = { size:80, alpha:100 };
+export type Pair = 'both' | 'left' | 'right';
+export interface BoardView { size:number; alpha:number; lx:number; ly:number; rx:number; ry:number; pair:Pair; mirror:boolean }
+export const VIEW_RANGE = { size:[40,180], alpha:[20,100], x:[-900,900], y:[-1000,300] } as const;
+export const VIEW_DEFAULT: BoardView = { size:80, alpha:100, lx:0, ly:0, rx:0, ry:0, pair:'both', mirror:true };
 const VIEW_KEY = 'reindeer_board_view_v1', MARGIN_KEY = 'reindeer_board_margin_v1';
 let view: BoardView | undefined;
 export function boardView(): BoardView {
@@ -80,7 +113,9 @@ export function boardView(): BoardView {
   let raw: Partial<BoardView> = {};
   try { raw = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { /* defaults */ }
   const fit = (v:unknown,[lo,hi]:readonly [number,number],d:number) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo,Math.min(hi,Math.round(v))) : d;
-  return view = { size:fit(raw.size,VIEW_RANGE.size,VIEW_DEFAULT.size), alpha:fit(raw.alpha,VIEW_RANGE.alpha,VIEW_DEFAULT.alpha) };
+  return view = { size:fit(raw.size,VIEW_RANGE.size,VIEW_DEFAULT.size), alpha:fit(raw.alpha,VIEW_RANGE.alpha,VIEW_DEFAULT.alpha),
+    lx:fit(raw.lx,VIEW_RANGE.x,0), ly:fit(raw.ly,VIEW_RANGE.y,0), rx:fit(raw.rx,VIEW_RANGE.x,0), ry:fit(raw.ry,VIEW_RANGE.y,0),
+    pair:raw.pair === 'left' || raw.pair === 'right' ? raw.pair : 'both', mirror:raw.mirror !== false };
 }
 export function setBoardView(next:Partial<BoardView>) {
   view = { ...boardView(), ...next };
@@ -120,8 +155,10 @@ const themes: Record<string, Theme> = {
   viking: { sky:'#0c1a2c', glow:'#3c7490', light:'#e4f6ff', drift:'fall', tile:40, lamps:[[1,75,177,26,'#4cc8ff']] },
   ronin: { sky:'#140812', glow:'#8c2430', light:'#ff5c44', drift:'fall', tile:40, lamps:[[1,39,178,16,'#ff9c3c'],[1,96,98,14,'#ff9c3c'],[0,106,60,16,'#ff3c2c'],[0,106,25,14,'#ff3c2c']] }
 };
-interface Side { art:HTMLCanvasElement; x:number; y:number; w:number; h:number; k:number }
-interface Scene { back:HTMLCanvasElement; sides:[Side,Side]; lamps:HTMLCanvasElement[] }
+/** `from` / `to` = where the figure itself starts and ends (its picture has empty room around it). */
+interface Side { art:HTMLCanvasElement; x:number; y:number; w:number; h:number; k:number; from:number; to:number }
+interface Lamp { art:HTMLCanvasElement; side:number; x:number; y:number }
+interface Scene { back:HTMLCanvasElement; sides:[Side,Side]; lamps:Lamp[] }
 let scene: Scene | undefined;
 let sceneKey = '';
 let place = { gutter:0, right:0, cell:0 };
@@ -137,10 +174,11 @@ function sheet(w:number,h:number): [HTMLCanvasElement, CanvasRenderingContext2D]
 
 /** One half of the sheet: the figure alone, plus where its opaque part starts and ends. */
 const cuts = new Map<string,{art:HTMLCanvasElement; x0:number; x1:number}>();
-function cut(img:HTMLImageElement,side:number) {
-  const key = img.src+side, old = cuts.get(key);
+function cut(img:HTMLImageElement,side:number,flip:boolean) {
+  const key = img.src+side+flip, old = cuts.get(key);
   if (old) return old;
   const W = img.naturalWidth/2, H = img.naturalHeight, [art,c] = sheet(W,H);
+  if (flip) { c.translate(W,0); c.scale(-1,1); }
   c.drawImage(img,side*W,0,W,H,0,0,W,H);
   const px = c.getImageData(0,0,W,H).data;
   let x0 = W, x1 = 0;
@@ -184,7 +222,10 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
     c.fillRect(x,y,2,2);
     if (j%7===0) { c.fillRect(x-2,y,6,1); c.fillRect(x,y-2,1,6); }
   }
-  const pair = [cut(img,0),cut(img,1)];
+  const v = boardView(), W = img.naturalWidth/2;
+  // which half stands on each side, and whether it is turned round
+  const who = [0,1].map(i => { const half = v.pair === 'both' ? i : v.pair === 'left' ? 0 : 1; return { half, flip:half !== i && v.mirror }; });
+  const pair = who.map(s => cut(img,s.half,s.flip));
   // far layer: the same shapes much larger, flat and dim, rising into the sky
   c.globalAlpha = .3;
   const far = [shade(pair[1].art,t.sky),shade(pair[0].art,t.sky)], fw = far[0].width*2, fh = far[0].height*2;
@@ -192,20 +233,20 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
   c.drawImage(far[1],Math.round(w-gutter*.2-fw*.38),h-fh+90,fw,fh);
   c.globalAlpha = 1;
   // both figures are whole: the outer side touches the edge of the screen, the inner side covers what it covers
-  const k = boardView().size/100*cell/46, lean = cell*.2;
+  const k = v.size/100*cell/46, lean = cell*.2;
   const sides = pair.map(({art,x0,x1},i) => {
     const sw = Math.round(art.width*k*dpr)/dpr, sh = Math.round(art.height*k*dpr)/dpr, real = (x1-x0)*k;
     const gap = Math.max(1,gutter+lean-real);               // small figures step up to the board
-    const x = i ? w-gap-x1*k : gap-x0*k, y = h-sh;
+    const x = (i ? w-gap-x1*k : gap-x0*k)+(i ? v.rx : v.lx)*cell/100, y = h-sh+(i ? v.ry : v.ly)*cell/100;
     const flat = resize(art,Math.round(sw*dpr),Math.round(sh*dpr)), pad = Math.round(4*dpr), [whole,g] = sheet(flat.width+pad*2,flat.height+pad);
     const dark = shade(flat,'#070512'), rim = shade(flat,t.light), step = Math.max(1,Math.round(dpr));
     g.globalAlpha = .4; g.drawImage(dark,pad+(i ? -pad : pad)*.8,pad);
     g.globalAlpha = .3; for (const [dx,dy] of [[-step,0],[step,0],[0,-step]]) g.drawImage(rim,pad+dx,pad+dy);
     g.globalAlpha = 1; g.drawImage(flat,pad,pad);
-    return { art:whole, x:Math.round((x-pad/dpr)*dpr)/dpr, y:y-pad/dpr, w:whole.width/dpr, h:whole.height/dpr, k };
+    return { art:whole, x:Math.round((x-pad/dpr)*dpr)/dpr, y:y-pad/dpr, w:whole.width/dpr, h:whole.height/dpr, k, from:x+x0*k, to:x+x1*k };
   }) as [Side,Side];
   // lamp glows are painted once: three flat rings each
-  const lamps = t.lamps.map(([,,,r0,color]) => {
+  const lamps: Lamp[] = who.flatMap(({half,flip},side) => t.lamps.filter(l => l[0] === half).map(([,lx,ly,r0,color]) => {
     const r = Math.max(4,Math.round(r0*k)), [cv,g] = sheet(r*2,r*2);
     g.fillStyle = color;
     g.globalAlpha = .16;
@@ -216,8 +257,8 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
         g.fillRect(r-half,r+yy,half*2,2);
       }
     }
-    return cv;
-  });
+    return { art:cv, side, x:flip ? W-lx : lx, y:ly };
+  }));
   return { back, sides, lamps };
 }
 
@@ -225,7 +266,7 @@ export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter
   if (!themes[active.id]) return false;
   const img = sharedImage(sheetOf(active));
   if (!img.naturalWidth) return false;
-  const key = [active.id,w,h,gutter,cell,right,boardView().size].join('/');
+  const key = [active.id,w,h,gutter,cell,right,JSON.stringify({ ...boardView(), alpha:0 })].join('/');
   if (!scene || key !== sceneKey) {
     const k = ctx.canvas.width/w;
     scene = compose(img,w,h,gutter,cell,right,active.id,k);
@@ -249,16 +290,15 @@ let clear: [number,number] = [1,1];
 export function paintBoardEdges(c:CanvasRenderingContext2D,w:number,h:number,t:number,hover:number,cols:number) {
   if (!scene) return;
   const { sides, lamps } = scene, { gutter, right, cell } = place, solid = boardView().alpha/100;
-  // how many columns each figure stands on
-  const deep = [Math.ceil((sides[0].x+sides[0].w-gutter)/cell-.15),Math.ceil((right-sides[1].x)/cell-.15)];
-  const aimed = [hover>=0 && hover<deep[0], hover>=0 && hover>=cols-deep[1]];
+  // a figure is in the way when it covers a good part of the column being aimed at
+  const left = gutter+hover*cell, aimed = sides.map(s => hover>=0 && hover<cols && s.from<left+cell*.85 && s.to>left+cell*.15);
   clear = clear.map((v,i) => v+((aimed[i] ? Math.min(.3,solid) : solid)-v)*.2) as [number,number];
   c.save();
   sides.forEach((s,i) => { c.globalAlpha = clear[i]; c.drawImage(s.art,s.x,s.y,s.w,s.h); });
   const theme = themes[active.id];
   // lamps, eyes and lava breathe in a few hard steps
-  theme.lamps.forEach(([side,x,y],i) => {
-    const s = sides[side], g = lamps[i];
+  lamps.forEach(({ art:g, side, x, y },i) => {
+    const s = sides[side];
     c.globalAlpha = clear[side]*(reduced.matches ? .7 : .65+Math.round(Math.sin(t*(2.1+i*.6)+i*2)*2)/2*.35);
     c.drawImage(g,Math.round(s.x+4+x*s.k-g.width/2),Math.round(s.y+4+y*s.k-g.height/2));
   });

@@ -93,7 +93,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🧩 Battle board',
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
-      'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. The figures stand in front of the blocks: set their size and opacity in Shop > SKINS or Settings > BOARD SKIN. They turn glassy while you aim behind them.',
+      'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. The figures stand in front of the blocks: drag them where you like, set size and opacity, or show the same figure on both sides, in Shop > SKINS or Settings > BOARD SKIN. They turn glassy while you aim behind them.',
       'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > TOUCH BUTTONS lets you drag each button and adjust size and opacity.',
       'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
       'Blocks ONLY break when a round Crash Orb touches blocks of the SAME colour: the whole connected group shatters. Bigger groups = bigger multiplier.',
