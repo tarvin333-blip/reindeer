@@ -278,6 +278,9 @@ export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills' | 'runes'): void 
 }
 
 /** Jump from an item card to another facility tab (e.g. Cabin item → Forge ENHANCE with that item selected). */
+/** what the player owns: every screen that takes money shows it */
+const PURSE = () => `<span class="shop-currency-row">🪙 ${save.coins}\u00a0G &nbsp;💎 ${save.gems}</span>`;
+
 export function openFacilityTab(id: FacilityId, sub: string): void {
   if (id === 'forge') {
     uiFlags.craftSubTab = sub as 'gear' | 'enhance' | 'units';
@@ -1024,13 +1027,13 @@ export function renderLobby(): void {
           <div class="shop-rpg-info-col">
             <div class="shop-rpg-toprow">
               <span class="shop-rpg-nameplate">🔒 ??? (Owner)</span>
-              <span class="shop-currency-row">🪙 ${save.coins}\u00a0G &nbsp;💎 ${save.gems}</span>
+              ${PURSE()}
             </div>
             <div class="shop-rpg-bubble">"Build the <b>${f.name}</b> to unlock its services and meet the owner!"</div>
           </div>
         </div>
       `
-      : '';
+      : PURSE();
     drawerBody.innerHTML = `
       <div class="px-inset" style="padding:12px; text-align:center; display:flex; flex-direction:column; gap:8px;">
         <div style="font-size:17px; font-weight:700; color:var(--berry-d);">${f.name} NOT BUILT YET</div>
@@ -1076,7 +1079,7 @@ export function renderLobby(): void {
         <div class="shop-rpg-info-col">
           <div class="shop-rpg-toprow">
             <span class="shop-rpg-nameplate">${npc.name}</span>
-            <span class="shop-currency-row">🪙 ${save.coins}\u00a0G &nbsp;💎 ${save.gems}</span>
+            ${PURSE()}
           </div>
           <div class="shop-rpg-bubble">"${npc.line}"</div>
           ${upgradeBarHtml}
@@ -1084,7 +1087,7 @@ export function renderLobby(): void {
       </div>
     `;
   } else {
-    drawerHeaderBar.innerHTML = upgradeBarHtml;
+    drawerHeaderBar.innerHTML = PURSE() + upgradeBarHtml; // no shopkeeper here: the money gets its own strip
   }
 
   drawerBody.classList.toggle('fit-body', fid === 'shop' || fid === 'forge' || fid === 'tavern' || fid === 'cabin' || fid === 'gate');

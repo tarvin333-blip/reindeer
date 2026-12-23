@@ -663,6 +663,7 @@ function persistExpedition(warp?: number): void {
 
 // ───────────────────────── modal ─────────────────────────
 interface ModalBtn { label: string; cls?: string; fn?: () => void }
+const purse = () => `<br><b>You have 🪙 ${save.coins}\u00a0G</b>`;
 function showModal(title: string, body: string, buttons: ModalBtn[]): void {
   if (ex) ex.paused = true;
   const m = document.getElementById('exploreModal');
@@ -1194,7 +1195,7 @@ function runEvent(ev: EventPoi): void {
       break;
     }
     case 'merchant':
-      showModal('🧳 WANDERING MERCHANT', 'A bundled-up trader offers a steaming mug of cocoa. "Restores a third of your health, friend!"', [
+      showModal('🧳 WANDERING MERCHANT', 'A bundled-up trader offers a steaming mug of cocoa. "Restores a third of your health, friend!"' + purse(), [
         { label: `BUY COCOA (${40 + tier * 10}\u00a0G) +35% HP`, cls: 'btn-gold', fn: () => {
           const cost = 40 + tier * 10;
           if (save.coins < cost) { showToast('Not enough coins'); ev.armed = false; return; }
@@ -1239,7 +1240,7 @@ function runEvent(ev: EventPoi): void {
       ]);
       break;
     default:
-      showModal('⛲ FROZEN WELL', 'An old well, iced over. People say a coin tossed in brings luck.', [
+      showModal('⛲ FROZEN WELL', 'An old well, iced over. People say a coin tossed in brings luck.' + purse(), [
         { label: 'TOSS 20\u00a0G', fn: () => {
           if (save.coins < 20) { showToast('Not enough coins'); ev.armed = false; return; }
           save.coins -= 20;
