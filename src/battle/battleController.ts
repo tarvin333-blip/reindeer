@@ -4,7 +4,7 @@ import { OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
 import { arenaPath, setArena } from '../graphics/arenaArt';
-import { boardArtPaths, prepareBoard } from '../graphics/boardSkins';
+import { boardArtPaths, prepareBoard, warmBoard } from '../graphics/boardSkins';
 import { hasSpecial, SPECIAL_FLOOR, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { RUNES, slotFloors } from '../data/runes';
 import { defeatRate } from '../data/defeat';
@@ -44,7 +44,7 @@ import { cancelLiveDuel, duelHpPool, duelReportLose, duelReportQuit, onDuelBattl
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { dev, getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
-import { runLoading, warmAudio } from '../ui/loadingScreen';
+import { curtainUp, runLoading, warmAudio } from '../ui/loadingScreen';
 import { showScreen, showToast } from '../ui/screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from '../ui/tutorialSpotlight';
 import {
@@ -813,7 +813,9 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       sfxPack: true,
       minMs: 700,
       forceShow: true,
-      warm: async () => { splitChars('⚔'); warmUpStageVfx(); await warmCutInRig(rigged); }
+      warm: async () => { splitChars('⚔'); warmUpStageVfx(); await warmCutInRig(rigged); },
+      // PATCH 251: the fight is set up and drawn behind the loading screen, the board skin with all its moving parts too
+      settle: async () => { await sleep(120); await warmBoard(); }
     },
     () => {
       launchBattleInternal(sObj);
@@ -1302,7 +1304,7 @@ function launchBattleInternal(sObj: StageDef): void {
   document.getElementById('battleStage')?.classList.toggle('realm-stage', !battle.pvpOpponent && sObj.zone > 5);
   showScreen('battleScreen');
 
-  setTimeout(() => {
+  setTimeout(async () => {
     resizeBattleCanvas();
     resetGrid();
     spawnTurnEnemyObstacles(sObj.id, true);
@@ -1315,6 +1317,8 @@ function launchBattleInternal(sObj: StageDef): void {
       }
     }
     updateBattleHUD();
+    await curtainUp();
+    if (!battle.active) return;
     if (battle.liveDuel) {
       void runReadyFightIntro(sObj); // no dialogue: the other player is already playing
     } else if (battle.pvpOpponent) {

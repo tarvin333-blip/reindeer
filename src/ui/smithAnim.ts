@@ -74,11 +74,8 @@ function loop(now: number): void {
   if (!c) return;
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, W, H);
-  // forge glow on the wall
-  c.fillStyle = '#3a2a2a'; c.fillRect(0, 0, W, H);
-  c.fillStyle = '#4a3030'; c.fillRect(0, H - 4, W, 4);
-  const flick = 0.5 + 0.5 * Math.sin(now / 140) * Math.sin(now / 53);
-  c.fillStyle = `rgba(255,140,60,${0.12 + 0.06 * flick})`; c.fillRect(0, 0, 12, H);
+  // the smithy itself is the stage's background picture (theme.css); a shadow keeps the smith on its floor
+  c.fillStyle = 'rgba(12,10,20,.5)'; c.fillRect(SX + 4, H - 3, 26, 2); c.fillRect(SX + 7, H - 1, 20, 1);
 
   const ms = play ? now - play.t0 : -1;
   const pose = play ? poseAt(ms) : 0;

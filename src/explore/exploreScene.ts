@@ -45,7 +45,7 @@ import { encounter, grantQuickKill, startEncounterBattle } from '../battle/battl
 import { drawWeather } from './biomeArt';
 import { BIOMES, LOOT_BY_ID, makeEncounterStage, rollLoot, ZONE_MONSTERS, wildEnemyLevel, canQuickKill } from '../data/exploreData';
 import { ITEMS, STAGES, type MinionType, type StageDef } from '../data/itemsAndStages';
-import { runLoading } from '../ui/loadingScreen';
+import { curtainUp, runLoading } from '../ui/loadingScreen';
 import { hasFood } from '../ui/bagModal';
 import { getBossStandAssetPath, minionSheetPath } from '../graphics/assetLoader';
 import { drawHero24 } from '../graphics/heroRenderer';
@@ -68,7 +68,8 @@ const WH = MH * T;
 const VW = 240;
 let VH = 320; // grows on tall phones so the map fills the screen (fitBox)
 const HERO_SPEED = 78;
-const FOG_R = 7;
+// what the hero sees round himself: tall like the screen (PATCH 251)
+const SIGHT_X = 8, SIGHT_Y = 11;
 
 interface Monster {
   id: number;
@@ -148,7 +149,7 @@ interface ExploreState {
   mini: HTMLCanvasElement;
   miniImg: ImageData | null;
   miniDirty: boolean;
-  fogDirty?: boolean;
+  fogDirty?: false | 'all' | number[]; // the tiles uncovered since the last picture [x0, y0, x1, y1]
   edge?: Edge; // head start against this trip's guardian
 }
 
@@ -804,12 +805,16 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   }
   // PATCH 195: a zone's art is fetched before the first step (skipped entirely once it is cached)
   const trip = ex;
-  runLoading({ label: 'ENTERING THE WILDS...', images: wildsArt(trip), minMs: 350 }, () => {
+  runLoading({ label: 'ENTERING THE WILDS...', images: wildsArt(trip), minMs: 350, settle: () => { /* the map draws itself behind the screen */ } }, async () => {
     if (ex !== trip) return;
     ex.grace = 2;
     reveal(ex);
     showScreen('exploreScreen');
     startZoneAudio(ex.zone);
+    ex.paused = true;
+    await curtainUp();
+    if (ex !== trip) return;
+    ex.paused = false;
     if (ex.candy) showToast('Amber syrup slows you. Heart candies restore 10% HP!');
     if (ex.magma) showToast('Cross at narrow spots. Lava burns every 0.5s!');
     if (!save.seenHints) save.seenHints = [];
@@ -846,6 +851,15 @@ export function setExplorePaused(p: boolean): void {
   if (!ex) return;
   if (document.getElementById('exploreModal')?.classList.contains('open')) return; // its own modal owns the pause
   ex.paused = p;
+}
+/** What to do on this map, for the strip under the HUD while no quest is being followed (PATCH 251). */
+export function wildsGoal(): string {
+  if (!ex) return 'QUESTS';
+  const done = (id: number): boolean => ex!.events.some(e => e.id === id && e.done);
+  if (!ex.bossDead) return `<b>${zoneBossStage(ex.zone).boss}</b> guards the far north`;
+  if (ex.events.some(e => e.id === 96) && !done(96)) return "<b>Guardian beaten!</b> Open its hoard in the north";
+  const left = ex.chests.filter(c => !c.opened).length;
+  return left ? `<b>Zone cleared!</b> ${left} chest${left > 1 ? 's' : ''} still hidden here` : '<b>Zone cleared!</b> Every chest is open';
 }
 export function hasExpedition(): boolean { return !!save.expedition; }
 export function expeditionZone(): number { return save.expedition?.zone || getExplorationZone(); }
@@ -1063,7 +1077,7 @@ function drawHeroes(c: CanvasRenderingContext2D, st: ExploreState, camX: number,
       c.fillStyle = w.pk ? 'rgba(200,40,60,0.4)' : 'rgba(54,45,66,0.34)';
       c.fillRect(x - Math.round(sh / 2), foot - 3, sh, 3);
       drawSquash(c, sp, x, foot - pose.lift, sp.width, pose.sx, pose.sy, a.faceS, a.moving * 0.07 * w.face);
-      drawText(c, w.name, x, foot - 34, w.pk ? '#ff7a86' : '#bfe6ff');
+      drawText(c, w.name, x, foot - 34, w.pk ? '#ff7a86' : '#bfe6ff', true);
       if (w.busy) drawText(c, 'IN BATTLE', x, foot - 44, '#ffdc81');
       if (target === w) {
         c.fillStyle = '#ff5a6e';
@@ -1220,7 +1234,7 @@ function runEvent(ev: EventPoi): void {
         for(let i=0;i<st.explored.length;i++){
           if(Math.hypot(i%MW-Math.floor(ev.x/T), Math.floor(i/MW)-Math.floor(ev.y/T))<=15)st.explored[i]=1;
         }
-        st.miniDirty=true; showToast('Nearby terrain revealed');
+        st.miniDirty=true; st.fogDirty='all'; showToast('Nearby terrain revealed');
       };
       const revealPass = () => {
         const st=ex!;
@@ -1228,7 +1242,7 @@ function runEvent(ev: EventPoi): void {
         st.passMarked=true;
         const x=st.pass.mouth;
         for(let y=bank-2;y<=bank+1;y++) for(let dx=-1;dx<=1;dx++) st.explored[tileIdx(x+dx,y)]=1;
-        st.miniDirty=true;
+        st.miniDirty=true; st.fogDirty='all';
         showToast('Green marker to the north' + (x<MW/2?'west':'east'));
       };
       const clue = ex.passMarked ? collect('SCOUT NEARBY (map)',scout) : collect('MARK THE PASS (map)',revealPass);
@@ -1338,6 +1352,7 @@ function takeGain(g: Gain): string[] {
     const spots = g.map === 'near' ? [{ x: st.hx, y: st.hy, r: 15 }] : st.chests.filter(c => !c.opened).map(c => ({ x: c.x, y: c.y, r: 2 }));
     for (const s of spots) for (let i = 0; i < st.explored.length; i++) if (Math.hypot(i % MW - Math.floor(s.x / T), Math.floor(i / MW) - Math.floor(s.y / T)) <= s.r) st.explored[i] = 1;
     st.miniDirty = true;
+    st.fogDirty = 'all';
     got.push(g.map === 'near' ? '🧭 The land around you is on the map' : `🧭 ${spots.length} chest${spots.length === 1 ? '' : 's'} marked on the map`);
   }
   if (g.edge) {
@@ -1646,7 +1661,7 @@ function bindDevTravel(): void {
       menu.prepend(el);
     };
     action('INVINCIBLE & MORE',()=>{void openDev();});
-    action('REVEAL MAP',()=>{st.explored.fill(1);st.miniDirty=true;});
+    action('REVEAL MAP',()=>{st.explored.fill(1);st.miniDirty=true;st.fogDirty='all';});
     if(targets.length) action('TRAVEL',()=>{
       const target=targets[select.selectedIndex]?.point;
       if(!target)return;
@@ -1742,24 +1757,33 @@ function reveal(st: ExploreState): void {
   // Reveal the backdrop as the player crosses the threshold, before aggro.
   if(st.foundry && hy<=26 && Math.abs(hx-st.pass!.mouth)<=3 && !st.explored[20*MW+st.pass!.mouth]){
     for(let y=19;y<=26;y++) st.explored.fill(1,y*MW+Math.min(hx,32)-6,y*MW+Math.max(hx,32)+7);
-    st.miniDirty=true;
+    st.miniDirty=true; st.fogDirty='all';
   }
   if(st.foundry && hy<=21 && Math.abs(hx-st.bossRoom.cx)<=2 && !st.explored[16*MW+22]){
     for(let y=10;y<23;y++) st.explored.fill(1,y*MW+22,y*MW+43);
-    st.miniDirty=true;
+    st.miniDirty=true; st.fogDirty='all';
   }
   if(st.pass && hy<=14 && Math.abs(hx-st.bossRoom.cx)<=8 && !st.explored[st.bossRoom.cx]){
     for(let y=0;y<=14;y++) st.explored.fill(1,y*MW+23,y*MW+42);
-    st.miniDirty=true;
+    st.miniDirty=true; st.fogDirty='all';
   }
-  for (let y = hy - FOG_R; y <= hy + FOG_R; y++) {
-    for (let x = hx - FOG_R; x <= hx + FOG_R; x++) {
+  const wide = Math.hypot(st.hx - st.gate.x, st.hy - st.gate.y) < T * 3; // a first look at the land from the village gate
+  const rx = SIGHT_X, up = wide ? 19 : SIGHT_Y;
+  let box: number[] | null = null;
+  for (let y = hy - up; y <= hy + SIGHT_Y; y++) {
+    for (let x = hx - rx; x <= hx + rx; x++) {
       if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
-      if ((x - hx) ** 2 + (y - hy) ** 2 > FOG_R * FOG_R + 2) continue;
+      if (((x - hx) / (rx + 0.3)) ** 2 + ((y - hy) / ((y < hy ? up : SIGHT_Y) + 0.3)) ** 2 > 1) continue;
       const i = tileIdx(x, y);
-      if (!st.explored[i]) { st.explored[i] = 1; st.miniDirty = true; }
+      if (st.explored[i]) continue;
+      st.explored[i] = 1;
+      box = box ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)] : [x, y, x, y];
     }
   }
+  if (!box) return;
+  st.miniDirty = true;
+  const old = st.fogDirty;
+  if (old !== 'all') st.fogDirty = old ? [Math.min(old[0], box[0]), Math.min(old[1], box[1]), Math.max(old[2], box[2]), Math.max(old[3], box[3])] : box;
 }
 
 function bossModal(m: Monster): void {
@@ -1964,8 +1988,9 @@ const dust: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
 
 /** Labels are drawn once and kept: setting a font for every name on every frame is slow on phones. */
 const labels = new Map<string, HTMLCanvasElement>();
-function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
-  const key = color + text;
+/** `plate` = a dark plate behind the letters, so they read on snow as well as in a cave. */
+function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, plate = false): void {
+  const key = color + text + plate;
   let l = labels.get(key);
   if (!l) {
     const ready = document.fonts?.check('11px "Jersey 15"') ?? true;
@@ -1977,7 +2002,13 @@ function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: numbe
     g.setTransform(2, 0, 0, 2, 0, 0);
     g.font = font;
     g.textAlign = 'center';
-    g.fillStyle = '#3d3347';
+    if (plate) {
+      const w = l.width / 2;
+      g.fillStyle = '#231a33'; g.globalAlpha = 0.86;
+      g.fillRect(1, 1, w - 2, 13); g.fillRect(0, 2, w, 11);
+      g.globalAlpha = 1;
+    }
+    g.fillStyle = plate ? '#120c1e' : '#3d3347';
     g.fillText(text, l.width / 4 + 1, 12);
     g.fillStyle = color;
     g.fillText(text, l.width / 4, 11);
@@ -2055,7 +2086,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     const x = Math.round(st.gate.x - camX);
     const y = Math.round(st.gate.y - camY);
     if (!drawEvent(c, st.zone, 'gate', x, y + 12, tSec)) meadowGate(c, x, y, tSec);
-    drawText(c, 'VILLAGE', x, y - 68, '#fffaf0');
+    drawText(c, 'VILLAGE', x, y - 68, '#ffe08a', true);
   } });
   for (const w of st.warps) {
     q.push({ y: w.y - 30, draw: () => {
@@ -2063,7 +2094,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const y = Math.round(w.y - camY);
       const pulse = 0.5 + 0.5 * Math.sin(tSec * 3 + w.idx);
       drawEvent(c, st.zone, 'warp', x, y + 6, tSec);
-      drawText(c, 'WARP', x, y - 62 - Math.round(pulse * 2), '#b8f0f4');
+      drawText(c, 'WARP', x, y - 62 - Math.round(pulse * 2), '#b8f0f4', true);
     } });
   }
   for (const lm of st.landmarks) {
@@ -2178,7 +2209,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       }
       const level = enemyLevel(st,m);
       const label = (m.boss ? 'BOSS ' : m.elite ? 'ELITE ' : '') + 'LV.' + level;
-      drawText(c,label,x,m.boss?footY+11:top-(m.chasing?10:0),quickEligible(st,m)?'#a7f0a9':m.boss?'#ff7a86':m.elite?'#f6c94a':'#fffaf0');
+      drawText(c,label,x,m.boss?footY+11:top-(m.chasing?10:0),quickEligible(st,m)?'#a7f0a9':m.boss?'#ff7a86':m.elite?'#f6c94a':'#fffaf0',true);
       if (marked === m) {
         c.fillStyle = quickEligible(st,m) ? '#7de29b' : '#ffdc81';
         c.fillRect(x-12,footY+3,24,2);
@@ -2280,24 +2311,67 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
 }
 let hudAt = 0;
 
-/** Fog of war as one small picture (a pixel per tile), redrawn only when a step uncovers something. */
-const fog = document.createElement('canvas');
+/**
+ * Fog of war (PATCH 251): one picture of 8 x 8 pixels a tile. The mist thins out over about three tiles in four dithered steps with a
+ * billowing edge, in the zone's own night colour. A step repaints only the tiles round what it uncovered.
+ */
+const fog = document.createElement('canvas'), F = 8, MIST = 3;
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 let fogOf: ExploreState | null = null;
+/** How deep in the mist a tile lies: 0 = seen, MIST + 1 = far from everything seen. */
+function mistAt(st: ExploreState, x: number, y: number): number {
+  const seen = (u: number, v: number): boolean => u >= 0 && v >= 0 && u < MW && v < MH && !!st.explored[tileIdx(u, v)];
+  if (seen(x, y)) return 0;
+  let best = MIST + 1;
+  for (let v = -MIST; v <= MIST; v++) for (let u = -MIST; u <= MIST; u++) {
+    const d = Math.hypot(u, v);
+    if (d < best && seen(x + u, y + v)) best = d;
+  }
+  return best;
+}
+function paintFog(st: ExploreState, x0: number, y0: number, x1: number, y1: number): void {
+  const w = x1 - x0, h = y1 - y0, W = w + 2, f = fog.getContext('2d', { willReadFrequently: true })!, img = f.createImageData(w * F, h * F), px = img.data;
+  const deep = new Float32Array(W * (h + 2));
+  for (let y = 0; y < h + 2; y++) for (let x = 0; x < W; x++) deep[y * W + x] = mistAt(st, x0 + x - 1, y0 + y - 1);
+  const bg = (BIOMES[st.zone] || BIOMES[1]).bg, col = [1, 3, 5].map((o, i) => Math.round(parseInt(bg.slice(o, o + 2), 16) * 0.42 + [27, 21, 38][i] * 0.5));
+  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+    // most tiles are plain dark or plain clear: no need to look at their pixels one by one
+    let lo = 9, hi = 0;
+    for (let v = 0; v < 3; v++) for (let u = 0; u < 3; u++) { const d = deep[(ty + v) * W + tx + u]; lo = Math.min(lo, d); hi = Math.max(hi, d); }
+    if (hi === 0) continue;
+    for (let q = 0; q < F * F; q++) {
+      const qx = q % F, qy = q >> 3, o = ((ty * F + qy) * w * F + tx * F + qx) * 4;
+      let step = 4;
+      if (lo <= MIST) {
+        // smooth between tile centres, plus slow waves so the edge billows
+        const u = (qx + 0.5) / F + 0.5, v = (qy + 0.5) / F + 0.5, ax = Math.floor(u), ay = Math.floor(v), fx = u - ax, fy = v - ay, i = (ty + ay) * W + tx + ax;
+        const d = (deep[i] * (1 - fx) + deep[i + 1] * fx) * (1 - fy) + (deep[i + W] * (1 - fx) + deep[i + W + 1] * fx) * fy;
+        if (d < 0.05) continue;
+        const X = (x0 + tx) * F + qx, Y = (y0 + ty) * F + qy, wave = Math.sin(X * 0.11 + Math.sin(Y * 0.07) * 2) * Math.cos(Y * 0.13 + Math.sin(X * 0.05) * 1.6);
+        const k = (d + wave * 0.5 - 0.35) / (MIST - 0.4) * 4;
+        step = Math.floor(k) + (k % 1 > BAYER[(Y & 3) * 4 + (X & 3)] ? 1 : 0);
+      }
+      px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2];
+      px[o + 3] = [0, 78, 146, 206, 255][Math.max(0, Math.min(4, step))];
+    }
+  }
+  f.putImageData(img, (x0 + 1) * F, (y0 + 1) * F);
+}
 function drawFog(c: CanvasRenderingContext2D, st: ExploreState, camX: number, camY: number): void {
   if (fogOf !== st || st.fogDirty) {
-    fog.width = MW + 2; fog.height = MH + 2; // one tile of darkness around the map
-    const f = fog.getContext('2d')!, img = f.createImageData(MW + 2, MH + 2);
-    const unseen = (x: number, y: number): boolean => x < 0 || y < 0 || x >= MW || y >= MH || !st.explored[tileIdx(x, y)];
-    for (let y = -1; y <= MH; y++) for (let x = -1; x <= MW; x++) {
-      const o = ((y + 1) * (MW + 2) + x + 1) * 4;
-      const dark = unseen(x, y) ? 255 : unseen(x - 1, y) || unseen(x + 1, y) || unseen(x, y - 1) || unseen(x, y + 1) ? 128 : 0;
-      img.data[o] = 27; img.data[o + 1] = 21; img.data[o + 2] = 38; img.data[o + 3] = dark;
+    if (fogOf !== st || st.fogDirty === 'all') {
+      fog.width = (MW + 2) * F; fog.height = (MH + 2) * F; // one tile of darkness around the map
+      paintFog(st, -1, -1, MW + 1, MH + 1);
+    } else {
+      const [x0, y0, x1, y1] = st.fogDirty as number[], m = MIST + 2;
+      paintFog(st, Math.max(-1, x0 - m), Math.max(-1, y0 - m), Math.min(MW + 1, x1 + m + 1), Math.min(MH + 1, y1 + m + 1));
     }
-    f.putImageData(img, 0, 0);
     fogOf = st;
     st.fogDirty = false;
   }
-  c.drawImage(fog, 0, 0, MW + 2, MH + 2, -T - camX, -T - camY, (MW + 2) * T, (MH + 2) * T);
+  // only the part on screen is copied
+  const k = F / T, sx = (camX + T) * k, sy = (camY + T) * k;
+  c.drawImage(fog, sx, sy, VW * k, VH * k, 0, 0, VW, VH);
 }
 
 let miniAt = 0;
@@ -2323,7 +2397,6 @@ function drawMinimap(st: ExploreState, tSec: number): void {
     }
     st.miniImg = img;
     st.miniDirty = false;
-    st.fogDirty = true;
   }
   if (cv.width !== MW) { cv.width = MW; cv.height = MH; }
   m.putImageData(st.miniImg, 0, 0);

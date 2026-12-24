@@ -166,11 +166,28 @@ export interface LoadingOptions {
   forceShow?: boolean;
   /** set-up work that needs the loaded files (GPU uploads, shaders): the screen stays up until it is done */
   warm?: () => void | Promise<void>;
+  /** work that needs the scene itself: `onDone` opens the scene UNDER this screen, which leaves once this is done and the scene runs smoothly */
+  settle?: () => void | Promise<void>;
 }
 
 /** Fetch music that is only needed later in a scene, one file at a time, without holding the player. */
 export function warmAudio(paths: string[]): void {
   void paths.reduce((p, a) => p.then(() => preloadAudioFile(a)), Promise.resolve());
+}
+
+let gone: Promise<void> = Promise.resolve();
+/** Resolves when no loading screen covers the scene any more. */
+export const curtainUp = (): Promise<void> => gone;
+const nextFrame = (): Promise<number> => new Promise(r => requestAnimationFrame(r));
+/** A new scene stutters while it draws everything for the first time. Wait until three frames in a row are on time (at most 1.5 s). */
+async function steady(): Promise<void> {
+  const from = performance.now();
+  let last = await nextFrame();
+  for (let good = 0; good < 3 && performance.now() - from < 1500;) {
+    const now = await nextFrame();
+    good = now - last < 40 ? good + 1 : 0;
+    last = now;
+  }
 }
 
 export function runLoading(opts: LoadingOptions, onDone: () => void): void {
@@ -264,7 +281,21 @@ export function runLoading(opts: LoadingOptions, onDone: () => void): void {
     window.setTimeout(() => {
       if (barFill) barFill.style.width = '100%';
       if (pctEl) pctEl.textContent = '100%';
-      window.setTimeout(() => {
+      window.setTimeout(async () => {
+        if (opts.settle) {
+          const { settle } = opts;
+          let lift = (): void => { /* set below */ };
+          gone = new Promise(r => { lift = r; }); // set before the scene starts: it may ask at once
+          try {
+            onDone();
+            const work = async (): Promise<void> => { await nextFrame(); await settle(); await steady(); };
+            await Promise.race([work(), new Promise<void>(r => window.setTimeout(r, 5000))]);
+          } catch (e) { console.warn(e); }
+          stopLoadingAnim();
+          screen.classList.remove('show');
+          lift();
+          return;
+        }
         stopLoadingAnim();
         screen.classList.remove('show');
         onDone();

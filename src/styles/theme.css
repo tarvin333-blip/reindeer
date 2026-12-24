@@ -1504,12 +1504,14 @@ body {
   font-weight: 700;
   display: none;
   z-index: 130;
-  white-space: nowrap;
+  width: max-content;
   max-width: 92%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  box-sizing: border-box;
+  text-align: center;
+  line-height: 1.2;
 }
 #toast.show { display: block; }
+#toast.in-wilds { left: 10px; transform: none; max-width: calc(100% - 108px); text-align: left; }
 #toast.in-battle { box-sizing: border-box; width: calc(100% - 18px); max-width: none; min-height: 32px; padding: 3px 8px; font-size: 13px; line-height: 13px; text-align: center; white-space: normal; }
 
 /* ============================================================
@@ -4221,10 +4223,11 @@ canvas.board-preview.held { cursor:grabbing; }
 #campDrawer .eq-sets .px-inset { background: none; box-shadow: none; padding: 0 !important; }
 #campDrawer :is(.eq-sets, .info-panel) [style*="e0a030"], #campDrawer .eq-sets b { color: #8a4b12 !important; }
 #campDrawer .gift-row { margin: 0 -10px; }
-#campDrawer .st-head { color: #ffe9b0; text-shadow: 1px 1px 0 #1d1a1c, 0 0 0 #000; }
-#campDrawer .st-link { color: #ffe9b0; text-shadow: 1px 1px 0 #1d1a1c; }
+#campDrawer .st-head { color: #ffe9b0; background: #2a1720e6; border: 2px solid #c08a3c; padding: 5px 0 4px; margin-bottom: 4px; }
+#campDrawer .st-link { color: #ffe9b0; background: #2a1720d9; align-self: center; padding: 1px 8px; margin: 1px 0; }
 #campDrawer .st-node.locked { opacity: 1; background: #b9a98f; }
-#campDrawer .smith-stage.small { border: 3px solid #1d1a28; box-shadow: 0 0 0 2px #7f8aa0; }
+#campDrawer .smith-stage.small { border: 3px solid #1d1a28; box-shadow: 0 0 0 2px #7f8aa0; background: #20222f url('/assets/ui/forge_stage.png') 50% 100% / 384px auto no-repeat; image-rendering: pixelated; }
+#campDrawer .smith-note { background: #1a1622d9; padding: 3px 7px; right: 4px; top: 4px; }
 
 /* World Map: each zone card is a window onto its own scenery */
 #campDrawer .gate-map-heading { color: #f3e6cd; background: rgba(28, 24, 48, 0.86); padding: 4px 8px; }

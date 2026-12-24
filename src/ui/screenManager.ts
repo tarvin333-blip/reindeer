@@ -33,14 +33,17 @@ export function showToast(msg: string): void {
   const bar = document.getElementById('heldInfoBar'), box = t.offsetParent as HTMLElement | null ?? t.parentElement;
   const fight = !!bar?.offsetHeight && !!box && !!document.getElementById('battleScreen')?.classList.contains('active');
   t.classList.toggle('in-battle', fight);
+  // in the Wilds it lies on the map, beside the mini-map: HOME and HP stay free (PATCH 251)
+  const map = document.getElementById('exViewport'), wilds = !fight && !!box && !!map?.offsetHeight && !!document.getElementById('exploreScreen')?.classList.contains('active');
+  t.classList.toggle('in-wilds', wilds);
   t.style.top = '';
-  if (fight) {
+  if (fight || wilds) {
     const r = box!.getBoundingClientRect(), zoom = r.height / box!.offsetHeight || 1;
-    t.style.top = `${Math.round((bar!.getBoundingClientRect().top - r.top) / zoom)}px`;
+    t.style.top = `${Math.round(((fight ? bar! : map!).getBoundingClientRect().top - r.top) / zoom) + (wilds ? 8 : 0)}px`;
   }
   t.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+  toastTimer = setTimeout(() => t.classList.remove('show'), Math.max(2000, msg.length * 70)); // long ones need time to read
 }
 
 export function updateAdultModeButtons(): void {

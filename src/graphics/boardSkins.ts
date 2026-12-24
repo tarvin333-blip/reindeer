@@ -151,7 +151,9 @@ export const boardArtPaths = () => {
   return t ? t.moves ? [sheetOf(b),movesOf(b.id)] : [sheetOf(b)] : [];
 };
 export function prepareBoard() {
+  const was = active;
   active = equippedBoard();
+  if (was !== active) scene = undefined;
   const themed = !!themes[active.id];
   document.getElementById('iceArena')?.classList.toggle('themed-board', themed);
   for (const path of boardArtPaths()) sharedImage(path);
@@ -182,8 +184,8 @@ const themes: Record<string, Theme> = {
 };
 /** `from` / `to` = where the figure itself starts and ends (its picture has empty room around it). */
 interface Side { art:HTMLCanvasElement; x:number; y:number; w:number; h:number; k:number; from:number; to:number; parts:Part[] }
-/** One moving window of a side, in the pixels of `art`: `f(i)` = frame i ready to copy (shadow and rim included), 0 = the still picture, `now` = the one on show. */
-interface Part { x:number; y:number; w:number; h:number; move:Move; f:(i:number)=>HTMLCanvasElement; now:number }
+/** One moving window of a side, in the pixels of `art`: all its frames stand side by side in `strip` (0 = the still picture), `made` = the ones painted so far, `now` = the one on show. */
+interface Part { x:number; y:number; w:number; h:number; move:Move; strip:HTMLCanvasElement; made:boolean[]; build:(i:number)=>void; now:number }
 interface Lamp { art:HTMLCanvasElement; side:number; x:number; y:number }
 interface Scene { back:HTMLCanvasElement; sides:[Side,Side]; lamps:Lamp[] }
 let scene: Scene | undefined;
@@ -204,10 +206,14 @@ const cuts = new Map<string,{art:HTMLCanvasElement; x0:number; x1:number}>();
 function cut(img:HTMLImageElement,side:number,flip:boolean) {
   const key = img.src+side+flip, old = cuts.get(key);
   if (old) return old;
-  const W = img.naturalWidth/2, H = img.naturalHeight, [art,c] = sheet(W,H);
-  if (flip) { c.translate(W,0); c.scale(-1,1); }
-  c.drawImage(img,side*W,0,W,H,0,0,W,H);
-  const px = c.getImageData(0,0,W,H).data;
+  const W = img.naturalWidth/2, H = img.naturalHeight, [art,c] = sheet(W,H), scan = document.createElement('canvas');
+  scan.width = W; scan.height = H;
+  const look = scan.getContext('2d',{willReadFrequently:true})!; // read on a copy: a canvas that is read back becomes slow to draw
+  for (const g of [c,look]) {
+    if (flip) { g.translate(W,0); g.scale(-1,1); }
+    g.drawImage(img,side*W,0,W,H,0,0,W,H);
+  }
+  const px = look.getImageData(0,0,W,H).data;
   let x0 = W, x1 = 0;
   for (let i=3;i<px.length;i+=4) if (px[i]) { const x = ((i-3)/4)%W; if (x<x0) x0 = x; if (x>x1) x1 = x; }
   const made = { art, x0, x1:x1+1 };
@@ -223,26 +229,95 @@ function shade(src:HTMLCanvasElement,color:string) {
   c.fillRect(0,0,cv.width,cv.height);
   return cv;
 }
-/** Any size stays crisp: whole pixels first (nearest), then one smooth step down. */
-/** `src` drawn w x h large, of which only the piece [x, y, width, height] is kept. */
-function resize(src:HTMLCanvasElement,w:number,h:number,[x,y,pw,ph]:[number,number,number,number]) {
-  const up = Math.max(1,Math.ceil(w/src.width)), [big,b] = sheet(src.width*up,src.height*up), [cv,c] = sheet(pw,ph);
-  b.drawImage(src,0,0,big.width,big.height);
-  c.imageSmoothingEnabled = w !== big.width;
-  c.imageSmoothingQuality = 'high';
-  c.drawImage(big,-x,-y,w,h);
-  return cv;
+/** Work canvases, used again and again: making hundreds of small ones is what made a phone stutter (PATCH 251). */
+const desk = new Map<string,[HTMLCanvasElement,CanvasRenderingContext2D]>();
+function work(name:string,w:number,h:number) {
+  let d = desk.get(name);
+  if (!d) desk.set(name,d = sheet(w,h));
+  if (d[0].width < w || d[0].height < h) { d[0].width = Math.max(w,d[0].width); d[0].height = Math.max(h,d[0].height); }
+  d[1].setTransform(1,0,0,1,0,0);
+  d[1].globalAlpha = 1;
+  d[1].globalCompositeOperation = 'source-over';
+  d[1].clearRect(0,0,d[0].width,d[0].height);
+  return d;
 }
 
-/** The still figure with one window replaced by frame n of its film. */
-function posed(art:HTMLCanvasElement,film:HTMLImageElement,m:Move,n:number,mx:number,flip:boolean) {
-  const [cv,c] = sheet(art.width,art.height);
-  c.drawImage(art,0,0);
-  c.clearRect(mx,m.y,m.w,m.h);
-  c.translate(flip ? mx+m.w : mx,m.y);
-  if (flip) c.scale(-1,1);
-  c.drawImage(film,m.sx+(n-1)*m.w,m.sy,m.w,m.h,0,0,m.w,m.h);
-  return cv;
+/**
+ * A figure at its final size, with shadow and rim, plus the films of its moving parts. Kept by size, so a new board height,
+ * the next fight or a moved figure costs nothing.
+ */
+interface Figure { whole:HTMLCanvasElement; parts:Part[] }
+const figures = new Map<string,Figure>();
+function figure(id:string,art:HTMLCanvasElement,film:HTMLImageElement|undefined,side:number,half:number,flip:boolean,dw:number,dh:number,dpr:number): Figure {
+  const t = themes[id], moves = !film?.naturalWidth || reduced.matches ? [] : (t.moves ?? []).filter(m => m.side === half);
+  const key = [id,side,half,flip,dw,dh,dpr,moves.length].join('/'), old = figures.get(key);
+  if (old) { figures.delete(key); figures.set(key,old); return old; }
+  const pad = Math.round(4*dpr), step = Math.max(1,Math.round(dpr));
+  // any size stays crisp: whole pixels first (nearest), then one smooth step down
+  const up = Math.max(1,Math.ceil(dw/art.width)), [big,b] = sheet(art.width*up,art.height*up);
+  b.drawImage(art,0,0,big.width,big.height);
+  /** The piece [X, Y, w, h] of the finished figure, painted into `out` at ox. */
+  const paint = (out:CanvasRenderingContext2D,ox:number,X:number,Y:number,w:number,h:number) => {
+    const fw = w+pad*2, fh = h+pad*2, set = fw*fh > 9e4 ? 'L' : 'S', [flat,f] = work('flat'+set,fw,fh);
+    f.imageSmoothingEnabled = dw !== big.width;
+    f.imageSmoothingQuality = 'high';
+    f.drawImage(big,pad*2-X,pad*2-Y,dw,dh);
+    const tint = (name:string,color:string) => {
+      const [cv,g] = work(name+set,fw,fh);
+      g.drawImage(flat,0,0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = color;
+      g.fillRect(0,0,cv.width,cv.height);
+      return cv;
+    };
+    const dark = tint('dark','#070512'), rim = tint('rim',t.light);
+    out.save();
+    out.beginPath(); out.rect(ox,0,w,h); out.clip();
+    const lay = (src:HTMLCanvasElement,x:number,y:number,a:number) => { out.globalAlpha = a; out.drawImage(src,0,0,fw,fh,ox+x,y,fw,fh); };
+    lay(dark,-pad+(side ? -pad : pad)*.8,0,.4);
+    for (const [dx,dy] of [[-step,0],[step,0],[0,-step]]) lay(rim,dx-pad,dy-pad,.3);
+    lay(flat,-pad,-pad,1);
+    out.restore();
+  };
+  const [whole,c] = sheet(dw+pad*2,dh+pad);
+  paint(c,0,0,0,whole.width,whole.height);
+  const parts = moves.map((move): Part => {
+    // the window in device pixels. Windows are cut a few art pixels wider than what moves in them, so rim and shadow fit too
+    const mx = flip ? art.width-move.x-move.w : move.x, x = pad+Math.floor(mx/art.width*dw), y = pad+Math.floor(move.y/art.height*dh);
+    const w = pad+Math.ceil((mx+move.w)/art.width*dw)-x, h = Math.min(whole.height,pad+Math.ceil((move.y+move.h)/art.height*dh))-y;
+    const [strip,g] = sheet(w*(move.n+1),h), made: boolean[] = [];
+    const clean = () => b.clearRect(mx*up,move.y*up,move.w*up,move.h*up);
+    const build = (n:number) => {
+      if (made[n]) return;
+      made[n] = true;
+      if (n) {
+        clean();
+        b.save();
+        b.translate((flip ? mx+move.w : mx)*up,move.y*up);
+        if (flip) b.scale(-1,1);
+        b.drawImage(film!,move.sx+(n-1)*move.w,move.sy,move.w,move.h,0,0,move.w*up,move.h*up);
+        b.restore();
+      }
+      paint(g,n*w,x,y,w,h);
+      if (n) { clean(); b.drawImage(art,mx,move.y,move.w,move.h,mx*up,move.y*up,move.w*up,move.h*up); }
+    };
+    return { x, y, w, h, move, strip, made, build, now:0 };
+  });
+  const made = { whole, parts };
+  figures.set(key,made);
+  while (figures.size > 6) figures.delete(figures.keys().next().value!); // the size slider makes many
+  return made;
+}
+/** Paint every film of the board on show, a few frames at a time (behind the loading screen). */
+export async function warmBoard() {
+  const frame = () => new Promise(r => requestAnimationFrame(r));
+  // the board is put together by its first drawn frame
+  for (let i=0;i<30 && themes[active.id] && !scene;i++) await frame();
+  let n = 0;
+  for (const s of scene?.sides ?? []) for (const p of s.parts) for (let i=0;i<=p.move.n;i++) if (!p.made[i]) {
+    p.build(i);
+    if (++n%6 === 0) await frame();
+  }
 }
 /** A side as it looks at time t (seconds). */
 function drawSide(c:CanvasRenderingContext2D,s:Side,t:number) {
@@ -252,8 +327,9 @@ function drawSide(c:CanvasRenderingContext2D,s:Side,t:number) {
     const { move:m, x, y, w, h } = p, film = m.n*m.ms, q = (t*1000+m.at)%(film+m.rest), n = q < film ? 1+Math.floor(q/m.ms) : 0;
     if (n === p.now) continue;
     g ??= s.art.getContext('2d')!;
+    p.build(n);
     g.clearRect(x,y,w,h);
-    g.drawImage(p.f(n),x,y);
+    g.drawImage(p.strip,n*w,0,w,h,x,y,w,h);
     p.now = n;
   }
   c.drawImage(s.art,s.x,s.y,s.w,s.h);
@@ -288,30 +364,13 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
   c.globalAlpha = 1;
   // both figures are whole: the outer side touches the edge of the screen, the inner side covers what it covers
   const k = v.size/100*cell/46, lean = cell*.2;
-  const film = t.moves && sharedImage(movesOf(id));
+  const film = t.moves ? sharedImage(movesOf(id)) : undefined;
   const sides = pair.map(({art,x0,x1},i) => {
     if (!who[i].on) return { parts:[], art:sheet(1,1)[0], x:0, y:0, w:0, h:0, k, from:-1e4, to:-1e4 }; // nobody stands here
     const sw = Math.round(art.width*k*dpr)/dpr, sh = Math.round(art.height*k*dpr)/dpr, real = (x1-x0)*k;
     const gap = Math.max(1,gutter+lean-real);               // small figures step up to the board
     const x = (i ? w-gap-x1*k : gap-x0*k)+(i ? v.rx : v.lx)*cell/100, y = h-sh+(i ? v.ry : v.ly)*cell/100;
-    const dw = Math.round(sw*dpr), dh = Math.round(sh*dpr), pad = Math.round(4*dpr), step = Math.max(1,Math.round(dpr));
-    // the figure with its shadow and rim, or only the piece [x, y, width, height] of it
-    const paint = (src:HTMLCanvasElement,X:number,Y:number,pw:number,ph:number) => {
-      const flat = resize(src,dw,dh,[X-pad*2,Y-pad*2,pw+pad*2,ph+pad*2]), [out,g] = sheet(pw,ph), dark = shade(flat,'#070512'), rim = shade(flat,t.light);
-      g.globalAlpha = .4; g.drawImage(dark,-pad+(i ? -pad : pad)*.8,0);
-      g.globalAlpha = .3; for (const [dx,dy] of [[-step,0],[step,0],[0,-step]]) g.drawImage(rim,dx-pad,dy-pad);
-      g.globalAlpha = 1; g.drawImage(flat,-pad,-pad);
-      return out;
-    };
-    const whole = paint(art,0,0,dw+pad*2,dh+pad), { half, flip } = who[i];
-    const parts = !film?.naturalWidth || reduced.matches ? [] : (t.moves ?? []).filter(m => m.side === half).map(move => {
-      // the window in device pixels. Windows are cut a few art pixels wider than what moves in them, so rim and shadow fit too
-      const mx = flip ? art.width-move.x-move.w : move.x, X = pad+Math.floor(mx/art.width*dw), Y = pad+Math.floor(move.y/art.height*dh);
-      const R = pad+Math.ceil((mx+move.w)/art.width*dw), B = Math.min(whole.height,pad+Math.ceil((move.y+move.h)/art.height*dh));
-      const made: HTMLCanvasElement[] = [];
-      const f = (n:number) => made[n] ??= paint(n ? posed(art,film,move,n,mx,flip) : art,X,Y,R-X,B-Y);
-      return { x:X, y:Y, w:R-X, h:B-Y, move, f, now:0 };
-    });
+    const pad = Math.round(4*dpr), { whole, parts } = figure(id,art,film,i,who[i].half,who[i].flip,Math.round(sw*dpr),Math.round(sh*dpr),dpr);
     return { parts, art:whole, x:Math.round((x-pad/dpr)*dpr)/dpr, y:y-pad/dpr, w:whole.width/dpr, h:whole.height/dpr, k, from:x+x0*k, to:x+x1*k };
   }) as [Side,Side];
   // lamp glows are painted once: three flat rings each
