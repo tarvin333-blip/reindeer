@@ -155,6 +155,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'SETS: At Hero LV.3, see the Smith for A Matching Pair and The Final Piece. Keep the pieces equipped until you claim each reward.',
       'Match head + body + weapon of the same set. 2 pieces = a set passive. All 3 = a SET SKILL that fires when you break 6 or more blocks of the set colour in ONE clear (15 s cooldown).',
       'Sets: Gingerbread Guard and Holly Warden (zone 1), Snow King (zone 2), Marshal Nutcracker (zone 3), Star Festival and Frozen Queen (zone 4), Krampus\' Pact (zone 5, cursed: less HP, more damage).',
+      'Beyond the story: Caldera Smith (zone 6, strikes set the enemy on fire), Sugar Rush (zone 7, green clears give HASTE), Starless Deep (zone 8, CHAINS call falling stars), Clockwork Hour (zone 9, strikes turn the enemy\'s clock back), Aurora Shrine (zone 10, a veil halves a hit every 15 s). From zone 6 on, every zone mostly drops its own set.',
       'Set weapons only work for their class, but they drop for every class. Keep spares to sell later.'
     ]
   },
@@ -183,6 +184,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Drag the joystick or tap the ground to walk. Settings > TOUCH BUTTONS moves and resizes the joystick and ATTACK. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
       'Sparkling foes appear on fresh maps in Zones 1 to 5. Thorn Pine ices the middle then curses a block. Drift Yeti seals one edge then targets high stacks. Hex Penguin curses two blocks then drops armor into gaps.',
       'Rift Owl seals an inner column then ices low stacks. Fork Imp bombs the middle then drops armor on tall stacks. Watch NEXT for their alternating moves.',
+      'Zones 6 to 10 have monsters of their own. Magma Crab brings hot ingots, Forge Mole hides in the earth and pushes a row up, Crumb Cupcake and Gummy Bear bring candy moulds, Star Jelly and Eclipse Cat bring meteors, Cuckoo Clock and Brass Beetle bring gears, Shrine Fox and Lantern Ghost hang up healing lamps. Cats, beetles and foxes crouch, then leap: step aside while they crouch.',
       'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss, Hard and Hell enemies always require battle.',
       'First Strike: one free ATK-based hit and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',

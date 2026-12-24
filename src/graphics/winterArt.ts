@@ -4,7 +4,9 @@ const goods = [
   'buff_aegis','buff_starfury','heal_stew','buff_elixir','buy_gem3',
   'crumb','jelly','shard','fang','cog',
   'tail','crystal','wisp','coal','thread',
-  'bauble','star_frag','enh_stone','heal_glacier','buy_gem'
+  'bauble','star_frag','enh_stone','heal_glacier','buy_gem',
+  'realm_6','realm_6_b','realm_7','realm_7_b','realm_8',
+  'realm_8_b','realm_9','realm_9_b','realm_10','realm_10_b'
 ];
 const gear = [
   'head_summit','outfit_summit','wpn_summit','wpn_frostfang','wpn_aurorastaff',
@@ -32,7 +34,7 @@ export function winterImage(name: string): HTMLImageElement {
 }
 
 // sets.webp: row 0 heads, row 1 outfits. weapons.webp: one row per class. Both have one column per set, in this order.
-const sets = ['ginger', 'holly', 'snowking', 'nutcracker', 'star', 'queen', 'krampus'];
+const sets = ['ginger', 'holly', 'snowking', 'nutcracker', 'star', 'queen', 'krampus', 'caldera', 'sugar', 'astral', 'clockwork', 'aurora'];
 const weapons = ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'];
 // starter.webp: eight columns (starting and shop gear)
 const starter = [
@@ -44,7 +46,7 @@ const starter = [
 function equipmentTile(id: string): [string, number, number] {
   const [, family, slot, job] = id.split('_');
   const set = id.startsWith('set_') ? sets.indexOf(family) : -1;
-  if (set >= 0) return slot === 'wpn' ? ['weapons', 7, weapons.indexOf(job) * 7 + set] : ['sets', 7, set + (slot === 'outfit' ? 7 : 0)];
+  if (set >= 0) return slot === 'wpn' ? ['weapons', sets.length, weapons.indexOf(job) * sets.length + set] : ['sets', sets.length, set + (slot === 'outfit' ? sets.length : 0)];
   if (starter.includes(id)) return ['starter', 8, starter.indexOf(id)];
   return ['gear', 5, gear.indexOf(id)];
 }

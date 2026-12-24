@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-252",
+      "tag": "NEW",
+      "title": "NEW HUNTERS BEYOND THE PEAK",
+      "art": "news",
+      "text": "Zones 6 to 10 have come alive: ten new monsters, each with its own way of walking and its own trick on your board.",
+      "lines": [
+        "Ten monsters and ten new materials",
+        "Five new Legendary sets, one in each zone",
+        "Guardians grow stronger with every zone"
+      ],
+      "from": "2026-12-24",
+      "to": "2027-01-20",
+      "go": "wilds"
+    },
+    {
       "id": "patch-246",
       "tag": "NEW",
       "title": "SKILLS ON YOUR BOARD",

@@ -117,7 +117,7 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
   const normalChance = boss ? 0.35 : elite ? 0.15 : 0.04 + Math.min(0.03, monsterLv * 0.0015);
   const chance = mode === 'hell' ? (boss ? 0.52 : elite ? 0.25 : 0.12) : mode === 'hard' ? (boss ? 0.42 : elite ? 0.19 : 0.09) : normalChance;
   if (!sure && Math.random() >= chance) return null;
-  const z = Math.min(5, Math.max(1, zone));
+  const z = Math.min(5, Math.max(1, zone)), deep = Math.max(1, zone); // odds stop growing at Zone 5, the pool does not
   const w: Record<Rarity, number> = {
     common: Math.max(10, 60 - z * 8),
     rare: 28 + z * 2,
@@ -129,7 +129,7 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
     if (it.summit) continue;
     if (it.hellOnly && (mode !== 'hell' || !(elite || boss))) continue;
     const r = it.rarity || 'common';
-    if (r === 'common' ? !it.cost : (it.dropZone || 99) <= z) pools[r].push(it);
+    if (r === 'common' ? !it.cost : (it.dropZone || 99) <= deep) pools[r].push(it);
   }
   if (mode === 'hard') {
     // Boost rare and epic, but retain Normal's absolute legendary odds per encounter.
@@ -153,7 +153,8 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
   const pool = pools[tier];
   // Set weapons come in one variant per class: each variant counts 1/6 so a set weapon is as
   // likely as any other piece. Drops are never filtered by the player's class (market / selling).
-  const wOf = (x: ItemDef) => (x.classes ? 1 / 6 : 1);
+  // Beyond the story every zone mostly drops its own set.
+  const wOf = (x: ItemDef) => (x.classes ? 1 / 6 : 1) * (deep > 5 && x.dropZone === deep ? 5 : 1);
   let pr = Math.random() * pool.reduce((a, x) => a + wOf(x), 0);
   let it = pool[pool.length - 1];
   for (const x of pool) { pr -= wOf(x); if (pr <= 0) { it = x; break; } }

@@ -14,6 +14,7 @@ import { RUSH } from '../graphics/strikerUlt';
 import { CLOCK } from '../graphics/frostUlt';
 import { RAIN } from '../graphics/archerUlt';
 import { HARVEST } from '../graphics/reaperUlt';
+import { SET_FX } from '../graphics/setFx';
 import { COLOSSUS } from '../graphics/vanguardUlt';
 import { PEAK_AT, playFit, playPeak, type SfxSampleKey } from './sfx';
 
@@ -112,7 +113,20 @@ const cues = (): Table => table ??= {
     { s: 'skill_scythe', hit: HARVEST.hit, v: 0.68 }, { s: 'fx_gale', at: HARVEST.hit, to: HARVEST.fade + 0.12, v: 0.24, r: 0.7, rise: 0.1, out: 0.7 }
   ],
 
-  cookie_wall: [{ s: 'fx_crunch', at: 0.48, v: 0.42, r: 1.1 }]
+  cookie_wall: [{ s: 'fx_crunch', at: 0.48, v: 0.42, r: 1.1 }],
+
+  // ───── gear sets (setFx.ts): the blow itself is the boom in combat.ts, here is what brings it ─────
+  set_star: [{ s: 'fx_orb', at: 0, to: 0.31, v: 0.3, r: 1.5, rise: 0.4, out: 0.2 }, { s: 'fx_shatter', at: 0.31, v: 0.26, r: 1.3 }],
+  set_avalanche: [{ s: 'fx_gale', at: 0, to: 0.62, v: 0.5, r: 0.75, rise: 0.6, out: 0.3 }, { s: 'fx_shatter', at: 0.42, v: 0.3, r: 0.8 }],
+  set_cannonVolley: SET_FX.cannonVolley!.hits.map((t, i): Cue => ({ s: 'atk_vanguard', hit: t / 1250, v: 0.4, r: 1.05 + i * 0.08 })),
+  set_wishingStar: [{ s: 'fx_orb', at: 0, to: 1, v: 0.36, r: 1.35, out: 0.5 }],
+  set_queensPrison: [{ s: 'fx_freeze', at: 0, to: 0.36, from: 0.4, v: 0.4, rise: 0.4, out: 0.1 }, { s: 'atk_frost', hit: 0.36, v: 0.46, r: 0.95 }],
+  set_bloodFeast: [{ s: 'fx_gale', at: 0, to: 0.4, v: 0.4, r: 0.55, rise: 0.7, out: 0.2 }, { s: 'atk_scythe', hit: 0.4, v: 0.5, r: 0.85 }],
+  set_eruption: [{ s: 'fx_gale', at: 0, to: 1, v: 0.5, r: 0.6, rise: 0.35, out: 0.5 }, ...series(3, i => ({ s: 'fx_crunch', at: i * 0.14, v: 0.36 + i * 0.05, r: 0.8 - i * 0.05 }))],
+  set_sugarStorm: [{ s: 'fx_gale', at: 0, to: 1, v: 0.4, r: 1.35, rise: 0.25, out: 0.4 }],
+  set_starfall: SET_FX.starfall!.hits.flatMap((t, i): Cue[] => [{ s: 'fx_orb', at: (t - 280) / 1550, to: t / 1550, v: 0.24, r: 1.5 - i * 0.08, rise: 0.4, out: 0.2 }, { s: 'fx_shatter', at: t / 1550, v: 0.26, r: 1.3 - i * 0.09 }]),
+  set_lastBell: [{ s: 'fx_orb', at: 0.25, to: 0.62, v: 0.55, r: 0.55, out: 0.4 }, { s: 'fx_orb', at: 0.54, to: 1, v: 0.65, r: 0.5, out: 0.5 }, { s: 'fx_craft', at: 0.64, v: 0.3, r: 0.8 }],
+  set_spiritClaws: SET_FX.spiritClaws!.hits.map((t, i): Cue => ({ s: 'atk_scythe', hit: t / 1350, v: 0.42, r: 1.2 + i * 0.1 }))
 };
 
 /** Starts everything an effect sounds like. `ms` = how long it is drawn. */

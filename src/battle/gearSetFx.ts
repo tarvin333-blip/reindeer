@@ -40,10 +40,13 @@ export function canEquipItem(it: ItemDef | undefined, classId: string = save.cla
 }
 
 // ── per-battle state ──
-export const setState = { cd: {} as Record<string, number>, sureCrit: false, regenT: 0, lastChill: 0 };
+export const setState = { cd: {} as Record<string, number>, sureCrit: false, regenT: 0, lastChill: 0,
+  /** seconds the enemy still burns, time to the next tick, seconds until the veil is back */
+  burn: 0, burnT: 0, veil: 0 };
 export function resetSetState(): void {
   setState.cd = {};
   setState.sureCrit = false;
   setState.regenT = 0;
   setState.lastChill = 0;
+  setState.burn = setState.burnT = setState.veil = 0;
 }

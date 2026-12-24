@@ -8,6 +8,40 @@ export type Def = { g: string[]; p: Record<string, string> };
 const O = '#3d3347';
 const mk = (g: string, p: Record<string, string> = {}): Def => ({ g: g.trim().split('\n').map(s => s.trim()), p: { o: O, W: '#fffaf0', ...p } });
 
+const CHERRY = mk(`
+....oo...
+...ogGo..
+..og.go..
+.oo..oo..
+oRRooRRo.
+oRWRoRWRo
+oRRRoRRRo
+.ooo.ooo.`, { R: '#d0384a', G: '#6fbf5a', g: '#3f7f3a' });
+const MOON = mk(`
+..oooo..
+.oYYYoo.
+oYYoo...
+oYYo....
+oYYo....
+oYYoo.oo
+.oYYYYo.
+..oooo..`, { Y: '#f6c94a' });
+const KEY = mk(`
+.ooo.....
+oYYYoooo.
+oYoYYYYYo
+oYYYoYoYo
+.ooo.o.o.`, { Y: '#e0a030' });
+const ORB = mk(`
+..oooo..
+.oPPPPo.
+oPWPGGPo
+oPPGGPPo
+oPGGPPPo
+oPPPPPPo
+.oPPPPo.
+..oooo..`, { P: '#6a58a8', G: '#6ff0b0' });
+
 const BAG = mk(`
 ..ooo..
 .o...o.
@@ -712,5 +746,6 @@ export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🧠': BRAIN, '🔊': SPEAKER, '🎬': CLAPPER, '🪪': IDCARD, '🌪': TORNADO, '🌨': SNOWCLOUD,
   '🍬': CANDY, '🦴': BONE, '🧀': CHEESE, '🧵': SPOOL, '🏰': CASTLE, '📍': PIN, '🧳': SUITCASE,
   '🥶': COLD, '🗿': STATUE, '💧': DROP, '⛲': FOUNTAIN, '🏛': TEMPLE, '🕳': HOLE, '💢': ANGER,
-  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP, '🎲': DICE, '💔': BROKEN, '✉': LETTER, '📬': MAILBOX, '📢': HORN
+  '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP, '🎲': DICE, '💔': BROKEN, '✉': LETTER, '📬': MAILBOX, '📢': HORN,
+  '🍒': CHERRY, '🌙': MOON, '🔑': KEY, '🔮': ORB
 });

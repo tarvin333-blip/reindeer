@@ -1,6 +1,6 @@
 import { CLASS_HIT, CLASS_MS } from '../graphics/classFx';
 import { bodyRect } from '../graphics/bodyAnchor';
-import { setBurst } from '../graphics/setBurst';
+import { FALLING_STAR, SET_FX } from '../graphics/setFx';
 import { anchorOf, burst, gather } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
 import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
@@ -12,12 +12,12 @@ import { LANTERN_HEAL, cleansable } from './obstacleRules';
 import { runSignatureHazard, tickColumnLocks } from './bossHazards';
 import { raidAtkMult, raidBlocks } from './coopRaid';
 import { SFX } from '../audio/sfx';
-import { weightOf } from '../audio/cues';
+import { effectSound, weightOf } from '../audio/cues';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, DAWN_MS, DAWN_HIT, WARM_MS, WARM_HIT, warmMilkSplash, playStage, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
-import { SET_COOLDOWN, SET_MIN_CLEAR, type GearColor, type GearSetDef } from '../data/gearSets';
+import { EMBER_PCT, EMBER_S, REWIND_PCT, SET_COOLDOWN, SET_MIN_CLEAR, VEIL_S, type GearColor, type GearSetDef } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { ARCHER_ULT_MS, RAIN } from '../graphics/archerUlt';
@@ -353,6 +353,10 @@ export async function runPlayerAction(): Promise<void> {
     }
 
     battle.bossHp = nextHp;
+    if (isFinisher) {
+      if (hasSetP2('embers')) setState.burn = Math.max(setState.burn, EMBER_S);
+      if (!battle.liveDuel && !battle.bossActing && battle.bossAtb > 0 && hasSetP2('rewind')) battle.bossAtb = Math.max(0, battle.bossAtb - REWIND_PCT);
+    }
     notifyHudUpdate();
     await sleep(holdMs);
 
@@ -558,7 +562,7 @@ async function bossActionBody(): Promise<void> {
       left -= abs;
       if (abs > 0) ironCounter();
     }
-    left = miracleGuard(left);
+    left = miracleGuard(veilGuard(left));
     battle.playerHp = Math.max(0, battle.playerHp - left);
     if (left > 0) {
       const appW = document.getElementById('app')?.offsetWidth || 380;
@@ -1544,13 +1548,18 @@ function onGearBlocksBroken(color: GearColor, count: number): void {
     setState.sureCrit = true;
     spawnFloat('NEXT: CRIT', false, 'dmg-crit skill-name');
   }
+  if (color === 'emerald' && count >= 4 && hasSetP2('sugarRush')) setHaste(5);
+  if (battle.dropChain >= 2 && hasSetP2('fallingStar')) {
+    playStage(FALLING_STAR.ms, FALLING_STAR.draw);
+    effectSound('boss', 'set_star', FALLING_STAR.ms);
+    setBlow(battle.playerMag * 0.6, FALLING_STAR.hits[0], 'dmg-magic', 0.3);
+  }
   if (count < SET_MIN_CLEAR) return;
   const now = performance.now() / 1000;
   for (const set of fullSets()) {
     if (set.color !== color || (setState.cd[set.id] || 0) > now) continue;
     setState.cd[set.id] = now + SET_COOLDOWN;
     fireSetSkill(set);
-    setBurst(set.p3.kind);
   }
 }
 
@@ -1572,38 +1581,68 @@ function setFreeze(sec: number): void {
   battle.bossChillTimer = Math.max(battle.bossChillTimer, sec + 2);
 }
 
-function setHit(raw: number, vfx: CombatVfxType, delay = 0): void {
+/** One blow of a set: HP, number, shake and recoil on the frame where its picture lands. */
+function setBlow(raw: number, at: number, variant = 'dmg-heavy', weight = 0.6): void {
+  const ctr = battle.skillCtr;
   window.setTimeout(() => {
-    if (!battle.active) return;
+    if (!battle.active || battle.skillCtr !== ctr) return;
     const dmg = applyAutoSkillDamage(raw);
-    spawnCombatVfx('boss', vfx, 700);
-    SFX.boom(weightOf(vfx));
-    triggerAppShake(true);
+    SFX.boom(weight);
+    triggerAppShake(weight >= 0.5);
     const bWrap = document.getElementById('bBossWrap');
-    if (bWrap) {
+    if (bWrap?.className === 'fighter-slot') {
       bWrap.className = 'fighter-slot recoil-heavy';
       window.setTimeout(() => { if (bWrap.classList.contains('recoil-heavy')) bWrap.className = 'fighter-slot'; }, 420);
     }
-    hitFloat(dmg, 'dmg-heavy');
+    hitFloat(dmg, variant);
     notifyHudUpdate();
-  }, delay);
+  }, at);
 }
 
-/** Full-set skill (3 pieces). Uses existing effects until the user's set VFX art arrives. */
-function fireSetSkill(set: GearSetDef): void {
+function setHaste(sec: number): void {
+  if (battle.playerHasteTimer <= 0) spawnFloat('⚡ HASTE', false, 'dmg-crit skill-name');
+  battle.playerHasteTimer = Math.max(battle.playerHasteTimer, sec);
+}
+/** Aurora Shrine, 2 pieces: the veil halves this hit if it is up. */
+function veilGuard(left: number): number {
+  if (left <= 1 || setState.veil > 0 || !hasSetP2('veil')) return left;
+  setState.veil = VEIL_S;
+  const v = shots('hero', [{ n: 'aurora' }]);
+  playStage(v.ms, v.draw);
+  window.setTimeout(() => spawnFloat('VEIL -50%', false, 'dmg-shield'), 160);
+  return Math.round(left / 2);
+}
+
+/** Full-set skill (3 pieces). Pictures and hit times: graphics/setFx.ts. */
+export function fireSetSkill(set: GearSetDef): void {
   heroCast();
   spawnCombatVfx('hero', 'staff_crystal', 740);
   spawnFloat(`★ ${set.p3.name}`, false, 'dmg-magic skill-name');
-  const atk = battle.playerAtk, mag = battle.playerMag, max = battle.playerMaxHp;
+  const atk = battle.playerAtk, mag = battle.playerMag, max = battle.playerMaxHp, ctr = battle.skillCtr;
+  const fx = SET_FX[set.p3.kind], hits = fx?.hits ?? [0];
+  if (fx) {
+    playStage(fx.ms, fx.draw);
+    effectSound('boss', `set_${set.p3.kind}`, fx.ms);
+  }
+  /** Something that happens when the picture gets there. */
+  const then = (at: number, fn: () => void): void => {
+    window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) { fn(); notifyHudUpdate(); } }, at);
+  };
+  const shield = (share: number, at: number): void => {
+    const sh = Math.round(max * share);
+    battle.playerShield += sh;
+    SFX.shield();
+    then(at, () => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'));
+  };
+  const ult = (n: number): void => {
+    battle.skillGauge = Math.min(100, battle.skillGauge + n);
+    then(240, () => spawnFloat(`ULT +${n}%`, false, 'dmg-magic'));
+  };
   switch (set.p3.kind) {
-    case 'cookieWall': {
-      const sh = Math.round(max * 0.2);
-      battle.playerShield += sh;
-      SFX.shield();
+    case 'cookieWall':
       spawnCombatVfx('hero', 'cookie_wall', 1200);
-      window.setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 620); // the biscuits lock
+      shield(0.2, 620); // the biscuits lock
       break;
-    }
     case 'hollyBloom': {
       gearHeal(max * 0.15, true);
       for (let r = 0; r < ROWS; r++) {
@@ -1617,20 +1656,19 @@ function fireSetSkill(set: GearSetDef): void {
       break;
     }
     case 'avalanche':
-      setHit(atk * 1.5, 'skill_ice', 250);
-      window.setTimeout(() => { if (battle.active) { setFreeze(2.5); notifyHudUpdate(); } }, 300);
+      setBlow(atk * 1.5, hits[0], 'dmg-heavy', 0.7);
+      then(hits[0] + 60, () => { setFreeze(2.5); holdFreezeFx(400); }); // the ice closes once the enemy stands still
       break;
     case 'queensPrison':
-      setHit(mag * 2, 'skill_ice', 250);
-      window.setTimeout(() => { if (battle.active) { setFreeze(4); notifyHudUpdate(); } }, 300);
+      setBlow(mag * 2, hits[0], 'dmg-magic', 0.5);
+      then(hits[0] + 60, () => { setFreeze(4); holdFreezeFx(400); });
       break;
     case 'cannonVolley':
-      for (let i = 0; i < 3; i++) setHit(atk * 0.7, 'smash', 200 + i * 260);
+      for (const at of hits) setBlow(atk * 0.7, at, 'dmg-heavy', 0.7);
       break;
     case 'wishingStar':
-      gearHeal(max * 0.1, true);
-      battle.skillGauge = Math.min(100, battle.skillGauge + 20);
-      window.setTimeout(() => spawnFloat('ULT +20%', false, 'dmg-magic'), 240);
+      then(hits[0], () => { gearHeal(max * 0.1, true); });
+      ult(20);
       break;
     case 'bloodFeast': {
       const cost = Math.min(battle.playerHp - 1, Math.round(battle.playerHp * 0.08));
@@ -1638,14 +1676,37 @@ function fireSetSkill(set: GearSetDef): void {
         battle.playerHp -= cost;
         spawnFloat(`-${cost}`, false, 'dmg-boss');
       }
-      setHit(atk * 3, 'smash', 280);
+      setBlow(atk * 3, hits[0], 'dmg-heavy', 1);
       break;
     }
+    case 'eruption':
+      setBlow(atk * 2.6, hits[0], 'dmg-heavy', 0.9);
+      then(hits[0], () => { setState.burn = Math.max(setState.burn, 8); });
+      break;
+    case 'sugarStorm':
+      then(hits[0], () => { gearHeal(max * 0.15, false); SFX.heal(); setHaste(8); });
+      ult(15);
+      break;
+    case 'starfall':
+      for (const at of hits) setBlow(mag * 0.55, at, 'dmg-magic', at === hits[hits.length - 1] ? 0.7 : 0.3);
+      break;
+    case 'lastBell':
+      shield(0.2, 200);
+      then(hits[0], () => {
+        if (!battle.liveDuel) battle.bossAtb = 0;
+        spawnFloat('TURN RESET', true, 'dmg-crit skill-name');
+        triggerAppShake(true);
+      });
+      break;
+    case 'spiritClaws':
+      for (const at of hits) setBlow(Math.max(atk, mag) * 0.85, at, 'dmg-magic', 0.4);
+      then(hits[2], () => { gearHeal(max * 0.1, false); });
+      break;
   }
   notifyHudUpdate();
 }
 
-/** Called every battle frame: Holly regen + Snow King longer chill. */
+/** Called every battle frame: Holly regen, Snow King longer chill, Caldera embers, Aurora veil. */
 export function tickGearSets(dt: number): void {
   if (!battle.active) return;
   if (hasSetP2('greenRegen')) {
@@ -1656,6 +1717,21 @@ export function tickGearSets(dt: number): void {
       if (heal > 0) { battle.playerHp += heal; notifyHudUpdate(); }
     }
   }
+  if (setState.veil > 0) setState.veil -= dt;
+  if (setState.burn > 0) {
+    setState.burn -= dt;
+    setState.burnT += dt;
+    if (setState.burnT >= 1 || (setState.burn <= 0 && setState.burnT > 0.5)) { // the last second counts too
+      setState.burnT = Math.max(0, setState.burnT - 1);
+      const d = applyAutoSkillDamage(battle.playerAtk * EMBER_PCT / 100);
+      if (d.hp > 0 || d.sh > 0) { // silent while Last Stand holds
+        hitFloat(d, 'dmg-heavy', '🔥 ');
+        const f = shots('boss', [{ n: 'fire', dy: 5 }]);
+        playStage(f.ms, f.draw);
+      }
+      notifyHudUpdate();
+    }
+  } else setState.burnT = 0;
   const c = battle.bossChillTimer;
   if (c > setState.lastChill + 0.05 && hasSetP2('chillLonger')) battle.bossChillTimer = c + (c - setState.lastChill) * 0.5;
   setState.lastChill = battle.bossChillTimer;
@@ -1703,7 +1779,7 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
     left -= abs;
     if (abs > 0) ironCounter();
   }
-  left = miracleGuard(left);
+  left = miracleGuard(veilGuard(left));
   battle.playerHp = Math.max(0, battle.playerHp - left);
   if (left > 0) {
     const appW = document.getElementById('app')?.offsetWidth || 380;

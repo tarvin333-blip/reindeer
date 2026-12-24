@@ -8,6 +8,7 @@ import { assemble, pave, fixtures, courtArt, furnish, type Court } from './court
 import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BONBON_HP } from './candy';
 import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
+import { realmFoe, type Gait } from '../data/realmFoes';
 import { applyControl } from '../ui/touchControls';
 import { initJoystick, joy, resetJoystick } from '../ui/joystick';
 import { ZONE_COUNT, REALMS } from '../data/realms';
@@ -74,6 +75,8 @@ const SIGHT_X = 8, SIGHT_Y = 11;
 interface Monster {
   id: number;
   type: MinionType;
+  /** Seconds since it began to chase (drives its gait). */
+  runT?: number;
   x: number;
   y: number;
   hx: number;
@@ -1067,7 +1070,7 @@ function drawHeroes(c: CanvasRenderingContext2D, st: ExploreState, camX: number,
     if (d < 90 && !w.met) { w.met = true; bumpQuest('meet_hero'); }
     if (Math.abs(w.sx - camX - VW / 2) > VW / 2 + 24 || Math.abs(w.sy - camY - VH / 2) > VH / 2 + 40) continue;
     q.push({ y: w.sy, draw: () => {
-      const a = monAnim.get(w) ?? { faceS: w.face, lx: 0, ly: 0, moving: 0, chaseT: -9, wasChasing: false };
+      const a = monAnim.get(w) ?? { faceS: w.face, lx: 0, ly: 0, moving: 0, chaseT: -9, wasChasing: false, out: 1 };
       monAnim.set(w, a);
       a.moving += ((w.walking ? 1 : 0) - a.moving) * Math.min(1, dt * 10);
       a.faceS = easeToward(a.faceS, w.face, dt);
@@ -1869,11 +1872,12 @@ function tick(st: ExploreState, dt: number): void {
       if (m.armed && !st.paused && st.grace <= 0 && dh < 52 && (!st.court || clearSight(st,m))) { m.armed = false; bossModal(m); return; }
       continue;
     }
-    const foe = wildFoe(m.type);
+    const own = realmFoe(m.type), foe = own ?? wildFoe(m.type);
     const aggro = m.elite ? 96 : foe?.reach ?? 66;
     m.chasing = st.grace <= 0 && dh < aggro;
+    m.runT = m.chasing ? (m.runT ?? 0) + dt : 0;
     if (m.chasing) {
-      const sp = (m.elite ? 44 : foe?.pace ?? 36) * dt;
+      const sp = (m.elite ? 44 : foe?.pace ?? 36) * gaitSpeed(own?.gait, m.runT) * dt;
       if (dh > 0) moveEntity(st, m, ((st.hx - m.x) / dh) * sp, ((st.hy - m.y) / dh) * sp);
       m.face = st.hx < m.x ? -1 : 1;
     } else {
@@ -1981,7 +1985,23 @@ function minionSprite(type: MinionType): HTMLCanvasElement {
 }
 
 // ───────── animation helpers (ease, squash & stretch, eased turn-around) ─────────
-interface MonAnim { faceS: number; lx: number; ly: number; moving: number; chaseT: number; wasChasing: boolean }
+/** How a monster of Zones 6-10 runs, as a factor on its pace; every pattern averages about 1. */
+const DASH = 1.5, CROUCH = 0.45, LEAP = 0.4, TICK = 0.8;
+function gaitSpeed(gait: Gait | undefined, runT: number): number {
+  if (gait === 'dash') { const p = runT % DASH; return p < CROUCH ? 0 : p < CROUCH + LEAP ? 2.9 : 0.5; } // crouch, leap, land
+  if (gait === 'tick') return runT % TICK < 0.36 ? 2.2 : 0; // jumps like a second hand
+  if (gait === 'burrow') return runT < 0.4 ? 0 : 1; // climbs out first
+  return 1;
+}
+/** Loose earth round a burrowed monster, low enough to keep its eyes free. */
+function drawMound(c: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  const w = Math.round(13 * k);
+  for (const [dx, dy, ww, h, col] of [[-w, -3, w * 2, 4, '#3a2630'], [-w + 2, -5, w * 2 - 4, 3, '#5a3a3a'], [-w + 4, -6, 6, 2, '#7a5148'], [w - 9, -5, 5, 2, '#7a5148'], [-w - 2, -1, 3, 2, '#5a3a3a'], [w, -2, 3, 2, '#3a2630']] as const) {
+    c.fillStyle = col;
+    if (ww > 0) c.fillRect(x + dx, y + dy, ww, h);
+  }
+}
+interface MonAnim { faceS: number; lx: number; ly: number; moving: number; chaseT: number; wasChasing: boolean; out: number }
 const monAnim = new WeakMap<object, MonAnim>();
 const heroAnim = { faceS: 1, moving: 0, lastStep: 0 };
 const dust: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
@@ -2170,7 +2190,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   const marked = st.attack ? st.attack.target : attackTarget(st);
   for (const m of st.monsters) {
     if (m.dead || Math.abs(m.x-camX-VW/2)>VW/2+40 || Math.abs(m.y-camY-VH/2)>VH/2+40) continue;
-    const a = monAnim.get(m) ?? { faceS: m.face > 0 ? -1 : 1, lx: m.x, ly: m.y, moving: 0, chaseT: -9, wasChasing: false };
+    const a = monAnim.get(m) ?? { faceS: m.face > 0 ? -1 : 1, lx: m.x, ly: m.y, moving: 0, chaseT: -9, wasChasing: false, out: 1 };
     monAnim.set(m, a);
     const moved = Math.hypot(m.x - a.lx, m.y - a.ly) > 0.05;
     a.lx = m.x; a.ly = m.y;
@@ -2194,13 +2214,38 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       }
       const rate = m.chasing ? 3.4 : 2.2;
       const pose = hopPose(tSec * rate + m.id * 0.37, a.moving, m.boss ? 0 : (m.chasing ? 4 : 2.5), tSec, m.id);
+      const gait = m.boss ? undefined : realmFoe(m.type)?.gait, runT = m.runT ?? 0;
+      let out = 1; // how much of it is above the ground
+      if (gait === 'float') { // never touches the floor
+        const wave = Math.sin(tSec * 2.1 + m.id);
+        pose.lift = Math.round(5 + wave * 2.5); pose.sx = 1 - wave * 0.03; pose.sy = 1 + wave * 0.03; pose.air = 0.6;
+      } else if (gait === 'dash' && m.chasing) {
+        const p = runT % DASH;
+        if (p < CROUCH) { const k = Math.sin(Math.min(1, p / CROUCH) * Math.PI / 2); pose.lift = 0; pose.air = 0; pose.sy = 1 - 0.16 * k; pose.sx = 1 / pose.sy; }
+        else if (p < CROUCH + LEAP) { const k = Math.sin((p - CROUCH) / LEAP * Math.PI); pose.lift = Math.round(9 * k); pose.air = k; pose.sx = 1 + 0.12 * k; pose.sy = 1 / pose.sx; }
+      } else if (gait === 'tick' && m.chasing) {
+        const p = runT % TICK, k = p < 0.36 ? Math.sin(p / 0.36 * Math.PI) : 0;
+        pose.lift = Math.round(7 * k); pose.air = k; pose.sx = pose.sy = 1;
+      } else if (gait === 'burrow') {
+        a.out += ((m.chasing ? 1 : 0.6) - a.out) * Math.min(1, dt * (m.chasing ? 9 : 4)); // only helmet and eyes look out
+        out = a.out;
+        if (out < 0.97) pose.lift = 0;
+      }
       const sh = 1 - pose.air * 0.35;
       c.fillStyle = m.elite || m.boss ? 'rgba(224,80,58,0.45)' : 'rgba(54,45,66,0.32)';
       const shw = Math.round(((w * 2) / 3) * sh);
       c.fillRect(x - Math.round(shw / 2), footY - 5, shw, 3);
       const lean = a.moving * (m.chasing ? 0.12 : 0.05) * (m.face > 0 ? 1 : -1);
-      drawSquash(c, sp, x, footY - pose.lift, w, pose.sx, pose.sy, a.faceS, lean);
-      const top = footY - Math.round(w) - 7 - pose.lift;
+      if (out < 0.97) {
+        c.save();
+        c.beginPath();
+        c.rect(x - 40, footY - 80, 80, 79);
+        c.clip();
+        drawSquash(c, sp, x, footY + Math.round(w * 0.86 * (1 - out)), w, pose.sx, pose.sy, a.faceS, 0);
+        c.restore();
+        drawMound(c, x, footY, Math.min(1, (1 - out) * 1.8));
+      } else drawSquash(c, sp, x, footY - pose.lift, w, pose.sx, pose.sy, a.faceS, lean);
+      const top = footY - Math.round(w * (0.2 + 0.8 * out)) - 7 - pose.lift;
       if (m.chasing) {
         // "!" pops in big and settles (exaggeration + ease-out)
         const k = Math.min(1, (tSec - a.chaseT) / 0.35);

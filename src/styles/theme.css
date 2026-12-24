@@ -4537,6 +4537,7 @@ canvas.board-preview.held { cursor:grabbing; }
 #devMoves.show { display: block; }
 #devMoves > div { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 #devMoves > div + div { margin-top: 5px; }
+#devMoves.folded > div + div { display: none !important; }
 #devMoves b { flex: 1; text-align: center; font-size: 15px; }
 #devMoves .px-btn { padding: 5px 7px; font-size: 13px; }
 #devModal .set-row > span { white-space: normal; overflow: visible; color: #f6ecd6; font-weight: 700; }

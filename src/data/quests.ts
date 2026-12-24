@@ -8,7 +8,7 @@
 import { TOUCHES_BOARD } from './classBlocks';
 import { CHAPTER_MAP, looked } from './unlocks';
 import { ITEMS, type EquipSlot } from './itemsAndStages';
-import { countGearSets, SET_MIN_CLEAR, SET_COOLDOWN } from './gearSets';
+import { countGearSets, GEAR_SETS, SET_MIN_CLEAR, SET_COOLDOWN } from './gearSets';
 import type { SaveState } from '../state/saveStore';
 import type { VillageNpcId } from './campEvents';
 import type { FacilityId } from './campFacilities';
@@ -18,7 +18,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -64,11 +64,11 @@ export interface QuestDef {
 }
 
 // Count only currently worn, compatible pieces, even when loading a legacy save.
-function matchingPieces(s: SaveState): number {
+function matchingPieces(s: SaveState, fromZone = 1): number {
   const slots: EquipSlot[] = ['head','outfit','weapon'];
   const items = slots.map(slot => ITEMS[s.equipped?.[slot]])
     .filter((it,i) => it?.slot === slots[i] && (!it.classes || it.classes.includes(s.classId)));
-  return Math.max(0, ...Object.values(countGearSets(items)));
+  return Math.max(0, ...Object.entries(countGearSets(items)).filter(([id]) => GEAR_SETS[id].zone >= fromZone).map(([, n]) => n));
 }
 
 const maxPlus = (s: SaveState) => Math.max(0, ...Object.values(s.gearPlus || {}));
@@ -172,10 +172,10 @@ export const QUESTS: QuestDef[] = [
     teach: '+7 and up need Star Fragments and luck. Show me a <b>+8</b> and I will give you my own apron.',
     goal: 'Own a +8 item', reward: { item: 'outfit_smithapron' }, go: { fac: 'forge', sub: 'enhance' } },
 
-  { id: 'qf_pair', chain: 'gear_sets', npc: 'forge', title: 'A Matching Pair', minLevel: 3, target: 2, state: matchingPieces,
+  { id: 'qf_pair', chain: 'gear_sets', npc: 'forge', title: 'A Matching Pair', minLevel: 3, target: 2, state: s => matchingPieces(s),
     teach: 'Hunt elites in the Wilds. In <b>Cabin → Hero & Gear</b>, wear two pieces with the same set name to activate a passive. Colour alone does not count.',
     goal: 'Wear 2 pieces of one set', reward: { loot: { enh_stone: 5 } }, go: { fac: 'cabin', sub: 'hero' } },
-  { id: 'qf_trio', chain: 'gear_sets', npc: 'forge', title: 'The Final Piece', target: 3, state: matchingPieces,
+  { id: 'qf_trio', chain: 'gear_sets', npc: 'forge', title: 'The Final Piece', target: 3, state: s => matchingPieces(s),
     teach: `Match head, outfit and a weapon for your class. Once equipped, clear ${SET_MIN_CLEAR}+ blocks of the set colour at once to fire its skill (${SET_COOLDOWN}s cooldown).`,
     goal: 'Wear all 3 pieces of one set', reward: { sp: 1, loot: { star_frag: 2 } }, go: { fac: 'cabin', sub: 'hero' } },
 
@@ -278,6 +278,19 @@ export const QUESTS: QuestDef[] = [
   { chain: "wilds", id: "qw_meteor", npc: "elder", title: "Falling Stars", target: 1, state: beat(24), needStar: 21,
     teach: "Nebula Owl aims at tall stacks. Clear underneath the arrow blocks to land them at the bottom, or hit them directly with NOVA.",
     goal: "Beat the Normal Zone 8 guardian", reward: { cores: 2 }, go: "wilds" },
+  { chain: 'wilds', id: 'qw_clock', npc: 'elder', title: 'Out of Time', target: 1, state: beat(27), needStar: 24,
+    teach: 'Gears jam only together. Hit every gear on the board with a blast before Clockwork Stag moves, and they all fall out at once.',
+    goal: 'Beat the Normal Zone 9 guardian', reward: { cores: 2 }, go: 'wilds' },
+  { chain: 'wilds', id: 'qw_aurora', npc: 'elder', title: 'The Light at the End', target: 1, state: beat(30), needStar: 27,
+    teach: 'Aurora Seraph hangs up lanterns that heal it every turn. Break the lamps first, then cut the root of the vine.',
+    goal: 'Beat the Normal Zone 10 guardian', reward: { sp: 2, cores: 3 }, go: 'wilds' },
+  // PATCH 252: Zones 6-10 have monsters, materials and gear sets of their own
+  { chain: 'realms', id: 'qr_natives', npc: 'elder', title: 'Strangers Beyond the Peak', target: 5, key: 'realm_foe', needStar: 15,
+    teach: 'Ten new monsters live in Zones 6 to 10 and each walks its own way. Moles wait under the earth. Cats, beetles and foxes crouch before they leap: step aside, then strike.',
+    goal: 'Defeat 5 monsters in Zones 6 to 10', reward: { sp: 1, loot: { enh_stone: 8 } }, go: 'wilds' },
+  { chain: 'realms', id: 'qr_kit', npc: 'forge', title: 'Made Beyond the Peak', target: 2, needStar: 15, state: s => matchingPieces(s, 6),
+    teach: 'Each zone from 6 to 10 drops its own Legendary set from elites and guardians. Two pieces switch on the set passive.',
+    goal: 'Wear 2 pieces of one Zone 6 to 10 set', reward: { cores: 2, loot: { star_frag: 2 } }, go: { fac: 'cabin', sub: 'hero' } },
   // Post-story quests use permanent state, so existing heroes get credit and repeats cannot inflate progress.
   { chain: 'postgame', id: 'qe_final_guardian', npc: 'elder', title: 'The Last Guardian', target: 1, state: beat(15), needStar: 12,
     teach: 'Defeat Demon Lord Krampus in Normal to restore the Star of Warmth and unlock Hard Mode after the epilogue.',

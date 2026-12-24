@@ -707,14 +707,33 @@ export function fillDropChars(el: HTMLElement, text: string): void {
   });
 }
 
+/** Texts on the stage right now, in px of a 366 x 158 stage: a new one looks for a place where it covers none of them. */
+let floats: { x: number; y: number; w: number; h: number; t: number }[] = [];
+function freeSpot(text: string, onBoss: boolean, size: number): [number, number] {
+  const W = 366, H = 158, now = performance.now(), w = [...text].length * size, h = size + 5;
+  floats = floats.filter(f => now - f.t < 1700);
+  const from = onBoss ? 0.42 : 0.06, to = Math.max(from, Math.min(onBoss ? 0.66 : 0.26, 1 - (w + 6) / W));
+  const covered = (x: number, y: number): number => floats.reduce((n, f) => { // everything drifts up about 14 px a second
+    const fy = f.y - (now - f.t) * 0.014;
+    return n + Math.max(0, Math.min(x + w, f.x + f.w) - Math.max(x, f.x)) * Math.max(0, Math.min(y + h, fy + f.h) - Math.max(y, fy));
+  }, 0);
+  let best: [number, number] = [Math.min(to, onBoss ? 0.5 + Math.random() * 0.14 : 0.1 + Math.random() * 0.14) * W, (0.26 + Math.random() * 0.16) * H], cost = covered(...best);
+  for (let i = 0; i < 28 && cost > 0; i++) {
+    const spot: [number, number] = [(from + (to - from) * (i % 4) / 3) * W, [0.34, 0.26, 0.42, 0.18, 0.5, 0.14, 0.58][i >> 2] * H], c = covered(...spot);
+    if (c < cost) { best = spot; cost = c; }
+  }
+  floats.push({ x: best[0], y: best[1], w, h, t: now });
+  return [best[0] / W * 100, best[1] / H * 100];
+}
 export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'): void {
   const layer = document.getElementById('battleFxLayer');
   if (!layer) return;
   const el = document.createElement('div');
   el.className = `float-dmg ${variant}`;
   fillDropChars(el, text);
-  el.style.left = onBoss ? `${50 + Math.random() * 14}%` : `${10 + Math.random() * 14}%`;
-  el.style.top = `${26 + Math.random() * 16}%`;
+  const [x, y] = freeSpot(text, onBoss, variant.includes('skill-name') ? 12 : 22);
+  el.style.left = `${x}%`;
+  el.style.top = `${y}%`;
   layer.appendChild(el);
   setTimeout(() => el.remove(), variant === 'dmg-crit' ? 2700 : 2350);
 }

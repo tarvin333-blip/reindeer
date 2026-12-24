@@ -18,6 +18,7 @@ import { rectOf } from '../graphics/bodyAnchor';
 import { resetUltBoard } from './ultBoard';
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
+import { realmFoe } from '../data/realmFoes';
 import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
 import { FINAL_STAGE_ID, ITEMS, PERKS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, type StageDef } from '../data/itemsAndStages';
 import { SUMMIT_FLOORS, rollGearDrop, rollStoneDrop } from '../data/gear';
@@ -1013,6 +1014,7 @@ function finishEncounter(won: boolean, home = false): void {
 /** Same economy for puzzle victories and map kills. Caller persists the outcome. */
 function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty) {
   if (wildFoe(sObj.type)) bumpQuest('wild_spark');
+  if (realmFoe(sObj.type)) bumpQuest('realm_foe');
   const gateMults = getGateRewardMults(save.facilities?.gate || 1);
   const rewardCoins = Math.round(sObj.coins * gateMults.coin);
   const rewardXp = Math.round(sObj.xp * gateMults.xp);

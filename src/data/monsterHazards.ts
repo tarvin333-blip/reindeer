@@ -1,5 +1,6 @@
 import { wildFoes, wildKinds } from './wildFoes';
 import { REALMS } from './realms';
+import { realmFoes, realmKinds } from './realmFoes';
 /**
  * Signature board hazards per enemy type (PATCH 121, user: "every monster should mess with the board
  * in its own, readable way; bosses go big"). Pure data: the runtime lives in src/battle/bossHazards.ts.
@@ -58,6 +59,7 @@ export function hazOpText(m: HazOp): string {
 }
 
 for (const kind of wildKinds) MONSTER_HAZARDS[kind] = wildFoes[kind].signature;
+for (const kind of realmKinds) MONSTER_HAZARDS[kind] = realmFoes[kind].hazard;
 
 for (const {zone,type,theme,encore} of REALMS) {
   const regular = (['bomb','ice','bomb','armor','ice'] as const)[theme];

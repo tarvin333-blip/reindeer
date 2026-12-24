@@ -36,6 +36,8 @@ export interface GearSetDef {
   rarity: Rarity;
   zone: number; // first Wilds zone where it drops
   cursed?: boolean;
+  /** Stats of the deeper sets, on top of the rarity (Zones 6-10). Not for CRIT, which has a ceiling. */
+  power?: number;
   head: string; // piece names
   outfit: string;
   weapon: string; // weapon name prefix ("Gingerbread" → "Gingerbread Blade")
@@ -46,8 +48,10 @@ export interface GearSetDef {
   p3: { name: string; text: string; kind: SetP3 };
 }
 
-export type SetP2 = 'startShield' | 'chillLonger' | 'redCrit' | 'greenRegen' | 'orbLuck' | 'frozenVuln' | 'bloodPact';
-export type SetP3 = 'cookieWall' | 'hollyBloom' | 'avalanche' | 'cannonVolley' | 'wishingStar' | 'queensPrison' | 'bloodFeast';
+export type SetP2 = 'startShield' | 'chillLonger' | 'redCrit' | 'greenRegen' | 'orbLuck' | 'frozenVuln' | 'bloodPact'
+  | 'embers' | 'sugarRush' | 'fallingStar' | 'rewind' | 'veil';
+export type SetP3 = 'cookieWall' | 'hollyBloom' | 'avalanche' | 'cannonVolley' | 'wishingStar' | 'queensPrison' | 'bloodFeast'
+  | 'eruption' | 'sugarStorm' | 'starfall' | 'lastBell' | 'spiritClaws';
 
 export function countGearSets(items: ItemDef[]): Record<string, number> {
   const counts: Record<string, number> = {};
@@ -57,6 +61,9 @@ export function countGearSets(items: ItemDef[]): Record<string, number> {
 
 export const SET_MIN_CLEAR = 6;
 export const SET_COOLDOWN = 15; // s
+
+/** Numbers of the Zone 6-10 passives, shared with combat.ts. */
+export const EMBER_PCT = 12, EMBER_S = 4, REWIND_PCT = 12, VEIL_S = 15;
 
 export const GEAR_SETS: Record<string, GearSetDef> = {
   ginger: {
@@ -107,6 +114,42 @@ export const GEAR_SETS: Record<string, GearSetDef> = {
     looks: { head: 'head_frostantler', outfit: 'outfit_reaper' },
     p2: { kind: 'bloodPact', text: 'CURSED: max HP -25%, but ATK and MAG +30%' },
     p3: { kind: 'bloodFeast', name: 'Blood Feast', text: 'Pay 8% of your HP: hit for 300% ATK' }
+  },
+  // PATCH 252: one set per zone beyond the story
+  caldera: {
+    id: 'caldera', name: 'Caldera Smith', color: 'crimson', rarity: 'legendary', zone: 6, power: 1.12,
+    head: 'Caldera Helm', outfit: 'Caldera Plate', weapon: 'Caldera',
+    looks: { head: 'head_helm', outfit: 'outfit_vanguard' },
+    p2: { kind: 'embers', text: `Your strikes set the enemy on fire: ${EMBER_PCT}% ATK every second for ${EMBER_S} s` },
+    p3: { kind: 'eruption', name: 'Eruption', text: 'Hit for 260% ATK and burn the enemy for 8 s' }
+  },
+  sugar: {
+    id: 'sugar', name: 'Sugar Rush', color: 'emerald', rarity: 'legendary', zone: 7, power: 1.2,
+    head: 'Peppermint Bonnet', outfit: 'Confectioner Coat', weapon: 'Peppermint',
+    looks: { head: 'head_elfcap', outfit: 'outfit_cleric' },
+    p2: { kind: 'sugarRush', text: 'Green clears of 4+ give HASTE for 5 s' },
+    p3: { kind: 'sugarStorm', name: 'Sugar Storm', text: 'Heal 15% max HP, HASTE 8 s, ULT gauge +15%' }
+  },
+  astral: {
+    id: 'astral', name: 'Starless Deep', color: 'frost', rarity: 'legendary', zone: 8, power: 1.28,
+    head: 'Nebula Hood', outfit: 'Nebula Cloak', weapon: 'Nebula',
+    looks: { head: 'head_wizard', outfit: 'outfit_reaper' },
+    p2: { kind: 'fallingStar', text: 'Every CHAIN step drops a star on the enemy: 60% MAG' },
+    p3: { kind: 'starfall', name: 'Starfall', text: '5 falling stars of 55% MAG' }
+  },
+  clockwork: {
+    id: 'clockwork', name: 'Clockwork Hour', color: 'gold', rarity: 'legendary', zone: 9, power: 1.36,
+    head: 'Clockmaker Hat', outfit: 'Clockmaker Coat', weapon: 'Clockwork',
+    looks: { head: 'head_crown', outfit: 'outfit_apron' },
+    p2: { kind: 'rewind', text: `Each strike turns the enemy's clock back ${REWIND_PCT}%` },
+    p3: { kind: 'lastBell', name: 'Last Bell', text: "Shield 20% max HP and the enemy's turn starts over" }
+  },
+  aurora: {
+    id: 'aurora', name: 'Aurora Shrine', color: 'emerald', rarity: 'legendary', zone: 10, power: 1.45,
+    head: 'Spirit Fox Tiara', outfit: 'Shrine Robe', weapon: 'Aurora',
+    looks: { head: 'head_frostantler', outfit: 'outfit_yukata' },
+    p2: { kind: 'veil', text: `A veil of light halves one hit every ${VEIL_S} s` },
+    p3: { kind: 'spiritClaws', name: 'Spirit Claws', text: '3 claws of 85% ATK or MAG (the higher one), heal 10% max HP' }
   }
 };
 
@@ -132,10 +175,10 @@ const COLOR_BIAS: Record<GearColor, Partial<Record<'hp' | 'atk' | 'def' | 'mag' 
 const TIER_MULT: Record<Rarity, number> = { common: 1, rare: 1.5, epic: 2.3, legendary: 3.3 };
 
 function statsOf(base: Partial<ItemDef>, set: GearSetDef): Pick<ItemDef, 'hp' | 'atk' | 'def' | 'mag' | 'crit' | 'spd'> {
-  const m = TIER_MULT[set.rarity] * (set.cursed ? 1.1 : 1);
+  const m = TIER_MULT[set.rarity] * (set.cursed ? 1.1 : 1) * (set.power || 1);
   const b = COLOR_BIAS[set.color];
   const f = (k: 'hp' | 'atk' | 'def' | 'mag' | 'crit') => Math.round((base[k] || 0) * m * (b[k] || 1));
-  return { hp: f('hp'), atk: f('atk'), def: f('def'), mag: f('mag'), crit: f('crit'), spd: Math.round((base.spd || 0) * Math.min(2, m * 0.8)) };
+  return { hp: f('hp'), atk: f('atk'), def: f('def'), mag: f('mag'), crit: Math.round(f('crit') / (set.power || 1)), spd: Math.round((base.spd || 0) * Math.min(2, m * 0.8)) };
 }
 
 /** Builds every set piece as an ItemDef (head, outfit and one weapon per class). */

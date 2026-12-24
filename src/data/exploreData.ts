@@ -1,5 +1,6 @@
 import { wildFoe, wildFoes, wildKinds } from './wildFoes';
 import { REALMS } from './realms';
+import { realmFoes, realmKinds, realmLoot, realmPair } from './realmFoes';
 import { STAGES, type StageDef } from './itemsAndStages';
 import type { MinionType } from './itemsAndStages';
 
@@ -31,7 +32,9 @@ export const LOOT: LootDef[] = [
   { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1, use: 'Forge ENHANCE: raise gear +1 to +18' }
 ];
 
-for (const r of REALMS) LOOT.push({id:"realm_"+r.zone, zone:r.zone, name:r.name+" Shard", icon:"⭐", price:50+Math.floor(r.zone/3)});
+// Zones 6-10: one material per monster (PATCH 252; the first keeps the id of the shard it replaces)
+for (const k of realmKinds) LOOT.push({ id: realmLoot(k), zone: realmFoes[k].zone, ...realmFoes[k].loot });
+for (const r of REALMS) if (!realmPair(r.zone).length) LOOT.push({id:"realm_"+r.zone, zone:r.zone, name:r.name+" Shard", icon:"⭐", price:50+Math.floor(r.zone/3)});
 export const LOOT_BY_ID: Record<string, LootDef> = Object.fromEntries(LOOT.map(l => [l.id, l]));
 
 export function lootForZone(zone: number): LootDef[] {
@@ -83,7 +86,8 @@ export const BIOMES: Record<number, Biome> = {
 };
 
 for (const {zone,name,family,palette:p,theme} of REALMS) {
-  ZONE_MONSTERS[zone] = ZONE_MONSTERS[family];
+  const own = realmPair(zone);
+  ZONE_MONSTERS[zone] = own.length ? own : ZONE_MONSTERS[family];
   BIOMES[zone] = {...BIOMES[family],name:name.toUpperCase(),ground:[p[0],p[1]],speck:p[2],treeDark:p[9],treeLight:p[11],snow:p[12],pond:p[5],pondHi:p[8],bg:p[6],weather:(["embers","confetti","sparkle","sparkle","snow"] as const)[theme]};
 }
 
@@ -137,7 +141,7 @@ export function makeEncounterStage(zone: number, elite = false, visibleType?: Mi
 
 /** Independent encounter levels; never derive them from the hero level. */
 export function wildEnemyLevel(zone: number, type: MinionType, elite: boolean, boss: boolean, hard: boolean): number {
-  const base = zone > 5 ? 21 + Math.floor((zone - 6) / 3) : 1 + (zone - 1) * 4;
+  const base = 1 + (Math.min(10, zone) - 1) * 4 + Math.ceil(Math.max(0, zone - 10) / 3);
   const level = base + (boss ? 3 : Math.max(0, (ZONE_MONSTERS[zone] || ZONE_MONSTERS[1]).indexOf(type)) + (elite ? 2 : 0));
   return hard ? Math.max(22, level + 8) : level;
 }

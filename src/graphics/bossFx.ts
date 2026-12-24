@@ -154,6 +154,7 @@ const KINDS: readonly Kind[] = [
   [/snowball/i, [{ n: 'snow' }], [{ n: 'snowBig' }], 'p_snowball'],
   [/coal|ember throw/i, [{ n: 'fire' }], [{ n: 'fireBig' }], 'p_coal'],
   [/flame claw/i, [{ n: 'claw' }, { n: 'fire', at: 60 }], [{ n: 'clawBig' }, { n: 'fireBig', at: 60 }]],
+  [/aurora beam/i, [{ n: 'flower' }], [{ n: 'flower' }, { n: 'aurora', at: 50 }], 'p_ice'],
   [/ice claw/i, [{ n: 'clawIce' }, { n: 'ice', at: 70 }], [{ n: 'clawIce' }, { n: 'iceBig', at: 70 }]],
   [/claw|maul|scratch/i, [{ n: 'claw' }], [{ n: 'clawBig' }, { n: 'smash', at: 90 }]],
   [/twin dagger/i, [{ n: 'slashDV', flip: true }, { n: 'slashDV', at: 70 }, { n: 'dark', at: 120 }], [{ n: 'stabBig' }, { n: 'darkBig', at: 60 }]],
@@ -166,7 +167,7 @@ const KINDS: readonly Kind[] = [
   [/jelly|flop|slime|goo/i, [{ n: 'jelly' }], [{ n: 'jelly' }, { n: 'smashBig', at: 20 }]],
   [/snow|avalanche|yeti/i, [{ n: 'snow' }], [{ n: 'snowBig' }]],
   [/needle|pine|thorn|bramble/i, [{ n: 'needle' }], [{ n: 'needleBig' }, { n: 'smash', at: 40 }], 'p_pine'],
-  [/feather|wing|talon|owl|gust/i, [{ n: 'claw' }], [{ n: 'clawBig' }], 'p_feather'],
+  [/feather|\bwing|talon|\bowl|gust/i, [{ n: 'claw' }], [{ n: 'clawBig' }], 'p_feather'],
   [/hex|curse|rune|astral|nova|spark|void|soul/i, [{ n: 'dark' }], [{ n: 'darkBig' }], 'p_bolt'],
   [/crystal|rock|stone|fist|quake|stomp/i, [{ n: 'rock' }, { n: 'smash' }], [{ n: 'slam', dy: 8 }, { n: 'smashBig' }]],
   [/cookie|crunch|cane|sugar|candy|ginger|sweet/i, [{ n: 'cookie' }, { n: 'smash' }], [{ n: 'cookie' }, { n: 'smashBig' }]]

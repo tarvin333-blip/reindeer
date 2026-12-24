@@ -1,6 +1,7 @@
 import type { MinionType, StageDef } from '../data/itemsAndStages';
 import { minionSheetPath, sharedImage } from './assetLoader';
 import { sheetFrame } from './chibiBoss';
+import { realmKinds } from '../data/realmFoes';
 
 /**
  * Regular monsters (PATCH 181): one animated sheet, `public/assets/enemies/minions-64.png`.
@@ -10,7 +11,8 @@ import { sheetFrame } from './chibiBoss';
 export const MINION_TYPES: MinionType[] = [
   'cookie', 'candyslime', 'snowimp', 'frostwolf', 'toysoldier',
   'ratknight', 'icewisp', 'crystalgolem', 'coalimp', 'shadowelf',
-  'thornpine', 'driftyeti', 'cavehex', 'riftowl', 'forkimp'
+  'thornpine', 'driftyeti', 'cavehex', 'riftowl', 'forkimp',
+  ...realmKinds
 ];
 export const isMinionType = (t: string): t is MinionType => (MINION_TYPES as string[]).includes(t);
 

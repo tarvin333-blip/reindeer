@@ -5,10 +5,11 @@
  * the zone bosses 1-10 (PATCH 225), plays at the press of a button.
  */
 import { SFX } from '../audio/sfx';
-import { fireAutoSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
+import { fireAutoSkill, fireSetSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
 import { startEncounterBattle } from '../battle/battleController';
 import { battle, getActiveStageObj, notifyHudUpdate, phys } from '../battle/physics';
 import { SPECIALS } from '../data/classSpecials';
+import { GEAR_SETS } from '../data/gearSets';
 import { makeEncounterStage } from '../data/exploreData';
 import { ZONE_COUNT } from '../data/realms';
 import { ITEMS, STAGES } from '../data/itemsAndStages';
@@ -193,7 +194,7 @@ function bar(id: ClassId, boss: number): void {
   top.append(name);
   add(top, '>', () => step(1));
   const l = boss >= 0 ? null : add(top, 'SKILL LV.' + lv, () => { lv = lv % 5 + 1; setLevel(); l!.textContent = 'SKILL LV.' + lv; });
-  add(top, 'HIDE', () => { const off = moves.style.display !== 'none'; moves.style.display = off ? 'none' : ''; });
+  add(top, 'HIDE', () => el.classList.toggle('folded'));
   add(top, 'EXIT', leave, 'btn-berry');
   if (boss >= 0) {
     // every move of the boss; HEAVY plays the cut-in of the armour it wears right now
@@ -214,6 +215,16 @@ function bar(id: ClassId, boss: number): void {
     document.getElementById('app')!.append(el);
     return;
   }
+  // the skill of every complete gear set, on a page of its own (PATCH 252)
+  const sets = document.createElement('div');
+  sets.style.display = 'none';
+  for (const s of Object.values(GEAR_SETS)) add(sets, s.p3.name, () => { if (ready()) fireSetSkill(s); }, 'btn-gold');
+  const page = add(top, 'GEAR SETS', () => {
+    const on = sets.style.display === 'none';
+    sets.style.display = on ? '' : 'none';
+    moves.style.display = on ? 'none' : '';
+    page.textContent = on ? 'MOVES' : 'GEAR SETS';
+  });
   add(moves, 'STRIKE', () => strike(false, 1), 'btn-sage');
   add(moves, 'COMBO x3', () => strike(false, 3), 'btn-sage');
   add(moves, 'CRITICAL', () => strike(true, 1), 'btn-sage');
@@ -223,6 +234,6 @@ function bar(id: ClassId, boss: number): void {
   add(moves, 'GET HIT', () => { if (ready()) void runBossAction(); });
   add(moves, 'ARMOR BREAK', () => { if (ready()) void showArmorBreak('player', 1, getActiveStageObj()); });
   add(moves, 'CLEAR STATUS', () => { battle.bossFreezeTimer = battle.bossChillTimer = battle.playerShield = battle.playerHasteTimer = 0; battle.bossFrozen = false; notifyHudUpdate(); });
-  el.append(top, moves);
+  el.append(top, moves, sets);
   document.getElementById('app')!.append(el);
 }

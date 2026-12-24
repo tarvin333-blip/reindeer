@@ -1,4 +1,5 @@
 import { REALMS } from './realms';
+import { realmFoes, realmPair, realmPower } from './realmFoes';
 import { buildSetItems, type GearColor } from './gearSets';
 export type EquipSlot = 'head' | 'outfit' | 'weapon';
 
@@ -49,6 +50,7 @@ export interface BossIntent {
 export type BossType = `realm${number}` | 'ginger' | 'snowman' | 'nutcracker' | 'icequeen' | 'krampus';
 export type MinionType =
   | import('./wildFoes').WildKind
+  | import('./realmFoes').RealmKind
   | 'cookie' | 'candyslime'
   | 'snowimp' | 'frostwolf'
   | 'toysoldier' | 'ratknight'
@@ -385,16 +387,24 @@ for (const r of REALMS) {
   const {zone, boss, type, artId, material, skill} = r;
   ZONE_NAMES[zone] = r.name;
   const depth = zone - 5;
-  const hp = 12180 + 540 * depth;
-  const atk = 216 + Math.round(20 * Math.sqrt(depth));
-  const coins = 450 + 14 * depth, xp = 300 + 12 * depth;
+  const { hp, atk, coins, xp } = realmPower(zone);
   const atbSpeed = 24.4 + Math.min(3, depth / 16);
+  const own = realmPair(zone);
   for (const offset of [2, 1]) {
+    const attack = Math.round(atk * (offset === 2 ? .82 : .9)), foeHp = Math.round(hp * (offset === 2 ? .48 : .56));
+    const common = { zone, id: zone * 3 - offset, hp: foeHp, atk: attack, coins: Math.round(coins * .4), xp: Math.round(xp * .4), atbSpeed: atbSpeed - 2 };
+    const foe = own.length ? realmFoes[own[2 - offset]] : null;
+    if (foe) {
+      const hit: BossIntent = { type: 'attack', label: foe.strike, value: attack }, trick: BossIntent = { type: 'hazard', label: foe.cast, value: 3 };
+      const blow: BossIntent = { type: 'heavy', label: foe.heavy, value: Math.round(attack * 1.42) };
+      const guard: BossIntent = { type: foe.guard.type, label: foe.guard.label, value: Math.round(foeHp * foe.guard.share) };
+      STAGES.push({ ...common, isBoss: false, boss: foe.name, type: own[2 - offset], gems: 2, iceDrops: 3, lines: [...foe.lines],
+        intents: offset === 2 ? [hit, trick, blow, guard] : [trick, hit, guard, blow, hit] });
+      continue;
+    }
     const base = getStage(r.family * 3 - offset);
-    const attack = Math.round(atk * (offset === 2 ? .82 : .9));
-    STAGES.push({...base, zone, id:zone*3-offset, hp:Math.round(hp*(offset === 2 ? .48 : .56)), atk:attack,
-      coins:Math.round(coins*.4), xp:Math.round(xp*.4), atbSpeed:atbSpeed-2,
-      intents:base.intents.map(t=>({...t, value:t.type==='attack' || t.type==='heavy' ? Math.round(attack*t.value/base.atk) : t.value}))});
+    STAGES.push({ ...base, ...common,
+      intents: base.intents.map(t => ({ ...t, value: t.type === 'attack' || t.type === 'heavy' ? Math.round(attack * t.value / base.atk) : t.value })) });
   }
   const ward: BossIntent = zone%2 ? {type:'shield',label:material+' Ward',value:Math.round(hp*.08)}
     : {type:'heal',label:material+' Renewal',value:Math.round(hp*.05)};
