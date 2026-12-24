@@ -181,7 +181,7 @@ fire=lambda r,g,b:(b>r+45)&(b>120)
 BOSS={ # key: (file, turn it round)
 'boss1_hurt_0':('b1/hurt_0.webp',1),'boss1_hurt_c':('b1/bonus_1.webp',1),
 'boss1_atk_a':('b1/atk_0.webp',1),'boss1_atk_b':('b1/atk_1.webp',1),'boss1_atk_c':('b1/atk_2.webp',1),'boss1_hurt_a':('b1/hurt_1.webp',0),'boss1_hurt_b':('b1/hurt_2.webp',1),
-'boss2_atk_a':('boss_2.png',1),'boss2_atk_b':('boss_2_s1_atk.png',1),'boss2_hurt_a':('boss_2_s1.png',0),
+'boss2_atk_a':('boss_2.png',1),'boss2_atk_b':('boss_2_s1_atk.png',1),
 'boss3_atk_a':('boss_3.png',1),'boss3_atk_b':('boss_3_s1_atk.png',1),'boss3_hurt_a':('boss_3_s1.png',1),
 'boss4_atk_a':('boss_4.png',1),'boss4_atk_b':('boss_4_s1_atk.png',1),'boss4_hurt_a':('boss_4_s1.png',1),
 'boss5_atk_a':('boss_5.png',1),'boss5_atk_b':('boss_5_s1_atk.png',1),'boss5_hurt_a':('boss_5_s1.png',0)}
@@ -213,10 +213,6 @@ S.update({
   'scarfT':([[(72,12),(85,0),(105,0),(118,12),(122,25),(140,35),(122,38),(108,28),(104,12),(92,16)]],scarf,14),
   'scarfB':([[(25,34),(30,20),(45,12),(62,14),(78,28),(100,26),(118,36),(125,64),(105,48),(100,35),(78,42),(60,38)]],scarf,10)},
   ['scarfT','scarfB'],[],[]),
-'boss2_hurt_a':(0,250,{
-  'scarfT':([[(260,40),(262,25),(280,8),(295,4),(330,24),(310,32),(290,36),(278,38),(272,42)]],scarf,8),
-  'scarfB':([[(264,112),(285,112),(326,122),(336,160),(312,150),(298,146),(268,122)]],scarf,12)},
-  ['scarfT','scarfB'],[],[[(80,78),(125,72),(148,90),(140,100),(122,108),(118,150),(90,150),(80,118)]]),
 'boss3_atk_a':(0,166,{
   'tailR':([[(206,132),(218,132),(240,150),(290,146),(332,192),(300,180),(250,172),(225,160)]],None,8),
   'tailL':([[(5,147),(40,130),(62,118),(66,128),(45,140),(10,149)]],None,8)},
@@ -363,15 +359,16 @@ def boss(key,rows):
   return A
 def parts(key): # layers the owner drew one by one (docs/rig/parts.py)
   d=ROOT+'docs/rig/boss/'+PARTS[key]+'/';return {n[:-4]:np.array(Image.open(d+n).convert('RGBA')) for n in sorted(os.listdir(d)) if n.endswith('.png')}
-PARTS={'boss2_hurt_0':'2_parts'}
+PARTS={'boss2_hurt_0':'2_parts','boss2_hurt_a':'2_hit1_parts'}
 def flat(key): # the whole figure before the blow
   if key not in PARTS: return boss(key,262)
   L=parts(key);o=Image.new('RGBA',(L['body'].shape[1],L['body'].shape[0]))
-  for n in ('scarf','body','skirt','mace'): o.alpha_composite(Image.fromarray(L[n]))
+  for n in ('scarf','body','skirt','mace','arm','hat'):
+    if n in L: o.alpha_composite(Image.fromarray(L[n]))
   return np.array(o).astype(int)
 def cut(key):
   if key in PARTS:
-    L=parts(key);h,w=L['body'].shape[:2];L.update({n:v.clip(0,255).astype('uint8') for n,v in cracks(key).items()});return (w,h),L
+    L=parts(key);h,w=L['body'].shape[:2];L.update({n:v.clip(0,255).astype('uint8') for n,v in {**cracks(key),**(plates(key,(w,h)) if key in PLATES else {})}.items()});return (w,h),L
   f,rows,layers,back,front,fxp=S[key]
   if f and f[:5]=='boss/': im=Image.open(ROOT+'docs/rig/'+f+'.png').convert('RGBA').crop((0,0,512,rows)) # zones 6-10: drawn at art size, looking right
   elif f: im=Image.open(PUB+f+('.png' if f[0]=='p' else '.webp')).convert('RGBA');im=im.resize((im.width//2,im.height//2),0).crop((0,0,im.width//2,rows))
@@ -467,7 +464,7 @@ def cut(key):
   for n in front: out[n]=paint(M[n],F,M[n],0)
   if fx.sum()>60:
     out['fx']=paint(fx,F,fx,0)
-    if (fine or key=='boss2_hurt_a') and 'cleric_hurt' not in key: # a big arc of light goes on behind the hero
+    if fine and 'cleric_hurt' not in key: # a big arc of light goes on behind the hero
       l2,q=nd.label(fx,np.ones((3,3)));s2=nd.sum(fx,l2,range(q+1));arc=fx&(s2[l2]>1200) if fine else fx&(s2[l2]>350)&(np.indices(fx.shape)[0]>68) # not the hat
       if arc.any():
         p=paint(arc,(body|F|gone)&~fx,arc&(lum>200),18);h=(p[...,3]>0)&~fx;out['fx'][h]=p[h]
@@ -523,11 +520,11 @@ PLATES={
   'goldR':([(200,103),(210,99),(222,102),(231,111),(218,120),(202,118),(196,114)],(182,156)),'chestL':([(136,117),(150,107),(158,108),(164,117),(158,127),(148,124),(136,129)],(130,152)),'chipJ':([(166,206),(174,208),(173,215),(167,214)],(146,130))}),
 # the Snow King's frozen crust: splinters of his own ice
 'boss2_hurt_a':('boss2_hurt_0',(98,102),{
-  'iceA':([(28,38),(42,32),(50,46),(38,56)],(196,112)),'iceB':([(42,32),(58,40),(56,54),(48,50)],(228,118)),'iceC':([(30,50),(42,48),(52,62),(36,64)],(180,140)),
-  'iceD':([(48,50),(60,54),(54,66),(44,60)],(236,146)),'iceE':([(34,36),(44,28),(48,40),(40,50)],(206,160)),'iceF':([(26,44),(38,42),(40,58),(30,58)],(164,122)),
-  'iceG':([(44,40),(58,46),(50,58)],(214,132)),'iceH':([(32,46),(46,44),(44,62)],(190,170)),
-  'chipA':([(36,40),(43,38),(42,47)],(174,150)),'chipB':([(44,44),(51,46),(46,52)],(222,150)),'chipC':([(38,52),(45,50),(43,58)],(200,126)),
-  'chipD':([(48,38),(54,42),(49,47)],(240,130)),'chipE':([(32,42),(39,44),(34,50)],(186,124)),'chipF':([(40,34),(47,36),(42,42)],(210,146))}),
+  'iceA':([(28,38),(42,32),(50,46),(38,56)],(134,140)),'iceB':([(42,32),(58,40),(56,54),(48,50)],(62,128)),'iceC':([(30,50),(42,48),(52,62),(36,64)],(98,150)),
+  'iceD':([(48,50),(60,54),(54,66),(44,60)],(160,168)),'iceE':([(34,36),(44,28),(48,40),(40,50)],(150,152)),'iceF':([(26,44),(38,42),(40,58),(30,58)],(82,118)),
+  'iceG':([(44,40),(58,46),(50,58)],(74,140)),'iceH':([(32,46),(46,44),(44,62)],(122,166)),
+  'chipA':([(36,40),(43,38),(42,47)],(112,152)),'chipB':([(44,44),(51,46),(46,52)],(156,146)),'chipC':([(38,52),(45,50),(43,58)],(80,132)),
+  'chipD':([(48,38),(54,42),(49,47)],(166,152)),'chipE':([(32,42),(39,44),(34,50)],(104,140)),'chipF':([(40,34),(47,36),(42,42)],(66,118))}),
 }
 def rough(p,seed): # an outline that has been broken, not cut
   rng=np.random.default_rng(seed);o=[]

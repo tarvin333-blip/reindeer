@@ -469,16 +469,18 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     breath: { full: 130, none: 180, lift: 3 }, up: [165, 236], neck: { pivot: [165, 92], top: 80, bottom: 100, wide: 60 },
     soft: [[130, 125, 26, 18], [180, 125, 24, 18]], bounce: 0.8, glow: [270, 170, 95, 66], frame: { focus: [205, 122], at: [0.49, 0.5], tall: 212 }
   }),
+  // both drawn in parts by the owner (docs/rig/parts.py)
   boss2_hurt_a: pose('boss2_hurt_a', {
-    fx: { depth: -0.6, burst: [140, 110] },
-    scarfT: { depth: -1.1, hang: { ...stream(262, 45, 75, [8, 9], [0.03, 0, 0], [4, -3]), wave: 2 } },
-    scarfB: { depth: -1.4, hang: { ...stream(262, 112, 80, [8, 9], [0.03, 0, 1.2], [4, 2]), wave: 2 } },
-    body: BODY
+    scarf: { depth: -1.2, hang: { ...stream(72, 96, 72, [8, 9], [0.03, 0, 0], [-4, -2]), wave: 2 } },
+    hat: { depth: 1.2, burst: [112, 50] },
+    body: BODY,
+    skirt: { depth: 0.4, hang: vert(205, 55, [6, 3], [0.03, 0, 0], 1.6, 0) },
+    arm: { depth: 0.6, grip: [173, 107], rock: 1.1 },
+    mace: { depth: 1, grip: [41, 207], rock: 0.7 }
   }, {
-    breath: { full: 150, none: 205, lift: 3.2 }, up: [185, 250], neck: { pivot: [195, 96], top: 84, bottom: 104, wide: 42 },
-    soft: [[180, 138, 25, 18], [232, 138, 24, 18]], bounce: 0.9, frame: { focus: [185, 110], at: [0.47, 0.5], tall: 212 }, before: 'boss2_hurt_0'
+    breath: { full: 128, none: 172, lift: 3 }, up: [165, 225], neck: { pivot: [112, 92], top: 82, bottom: 100, wide: 34 },
+    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], frame: { focus: [138, 112], at: [0.47, 0.5], tall: 212 }, before: 'boss2_hurt_0'
   }),
-  // the owner drew him in parts (docs/rig/parts.py)
   boss2_hurt_0: pose('boss2_hurt_0', {
     scarf: { depth: -1.2, hang: { ...stream(118, 78, 70, [8, 9], [0.03, 0, 0], [-4, -2]), wave: 2 } },
     body: BODY,

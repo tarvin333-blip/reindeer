@@ -1,8 +1,14 @@
 # The owner's boss parts (PATCH 256): every part comes as its own picture, some of them enlarged. Each is matched against the
 # full picture (size, turn, place), then merged into the few layers the rig moves, at art-pixel size, LOOKING RIGHT.
-# python3 docs/rig/parts.py <unpacked zip>   ->  docs/rig/boss/2_parts/{layer}.png   (needs opencv-python-headless)
+# python3 docs/rig/parts.py <pose> <unpacked zip>   ->  docs/rig/boss/{pose}/{layer}.png   (needs opencv-python-headless)
+# A new pose = one entry: fist = outline of the hand that holds the weapon, cut = where the hem starts to swing (part of the
+# height), loose = parts that move by themselves (they must be whole in the zip), numbers = pixels of the full picture.
 import cv2,numpy as np,sys,glob,os
-B=sys.argv[1];OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'boss/2_parts/');K=.3
+POSE={
+'2_parts':dict(fist=[(612,470),(640,462),(700,480),(712,520),(706,575),(690,592),(640,590),(622,560)],cut=.60,loose={}),
+'2_hit1_parts':dict(fist=[(712,652),(800,640),(824,668),(820,715),(792,752),(750,748),(713,712)],cut=.585,loose={'hat':'01','arm':'06'},
+  tails=590,joint={'06':[(0,0),(322,0),(322,318),(334,340),(331,372),(322,392),(322,500),(0,500)]})} # the arm turns in the fold beside the shoulder
+N=sys.argv[1];C=POSE[N];B=sys.argv[2];OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),f'boss/{N}/');K=.3
 rd=lambda p:cv2.imread(p,cv2.IMREAD_UNCHANGED)
 F=rd(glob.glob(B+'/*full.png')[0]);H,W=F.shape[:2]
 def gray(a):
@@ -28,14 +34,22 @@ def comp(*l):
 f=F.astype('float32');f[...,:3]*=f[...,3:]/255
 wide=lambda a,n:cv2.dilate((a>40).astype('uint8'),np.ones((n,n)))>0
 # body: his own pixels wherever nothing that moves lies on top, the hidden parts underneath
-body=comp(P['08b'],P['09'],P['10'],P['05'],P['06'],P['04'],P['02a'],P['07'],P['01'])
-own=(f[...,3]>250)&(body[...,3]>250)&~wide(P['03'][...,3],9)&~wide(P['08a'][...,3],3);body[own]=f[own]
-fist=np.zeros((H,W),'uint8');cv2.fillPoly(fist,[np.int32([(612,470),(640,462),(700,480),(712,520),(706,575),(690,592),(640,590),(622,560)])],1)
+for k,q in C.get('joint',{}).items():
+  m=np.zeros((H,W),'uint8');cv2.fillPoly(m,[np.int32(q)],1);P[k]=P[k]*m[...,None]
+away=C['loose'].values();body=comp(*[P[k] for k in ('08b','09','10','05','06','04','02a','07','01') if k not in away])
+own=(f[...,3]>250)&(body[...,3]>250)&~wide(P['03'][...,3],9)&~wide(P['08a'][...,3],3)
+for k in away: own&=~wide(P[k][...,3],5)
+body[own]=f[own]
+fist=np.zeros((H,W),'uint8');cv2.fillPoly(fist,[np.int32(C['fist'])],1)
 mace=P['03'].copy();on=(fist>0)&(P['07'][...,3]>128);mace[on]=P['07'][on];mace[on]=f[on]
 # belt and upper skirt stay on the body, only the hem swings; under the hem lies its own dark lining, never bare hips
-sk=P['08a'];cut=int(H*.60);top=sk.copy();top[cut:]=0;lining=sk.copy();lining[...,:3]*=.42;body=comp(body,lining,top)
+sk=P['08a'];cut=int(H*C['cut']);top=sk.copy();top[cut:]=0;lining=sk.copy();lining[...,:3]*=.42;body=comp(body,lining,top)
 hem=sk.copy();hem[:cut-24]=0
-L={'scarf':P['02b'],'body':body,'skirt':hem,'mace':mace}
+sc=P['02b'].copy()
+if 'tails' in C: loop=sc.copy();loop[:,C['tails']+14:]=0;sc[:,:C['tails']]=0;body=comp(loop,body) # only the tails fly, the loop stays round his neck
+L={'scarf':sc,'body':body,'skirt':hem,'mace':mace}
+for n,k in C['loose'].items():
+  a=P[k].copy();on=(a[...,3]>250)&(f[...,3]>250)&~wide(P['02a'][...,3],5);a[on]=f[on];L[n]=a
 os.makedirs(OUT,exist_ok=True)
 for n,a in L.items():
   a=cv2.resize(a[:,::-1],(round(W*K),round(H*K)),interpolation=cv2.INTER_AREA);al=a[...,3:]
