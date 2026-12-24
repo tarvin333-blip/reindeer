@@ -165,6 +165,11 @@ export function spawnPixelSplatter(appX: number, appY: number, intensity = 2): v
  * Spawns viscous blood splatter directly onto the Battle Stage, Hero, and/or Boss sprites!
  * Lingers 5-8s and oozes down with thick teardrop physics.
  */
+/** The body the blood stuck to is gone (deathFx.ts). `x` = share of the stage from which drops are wiped. */
+export function wipeStageSplatter(x: number): void {
+  const w = (document.getElementById('stageSplatterCanvas') as HTMLCanvasElement | null)?.width ?? 0;
+  stageDrops = stageDrops.filter(d => d.x < w * x);
+}
 export function spawnStageSplatter(target: 'hero' | 'boss' | 'both', intensity = 2): void {
   if (!isAdultMode()) return;
   const sc = document.getElementById('stageSplatterCanvas') as HTMLCanvasElement | null;

@@ -439,6 +439,13 @@ export interface Fit {
   rise?: number;
   fall?: number;
 }
+/** Runs `play` and returns a way to silence everything it started, even sounds that are still to come. */
+let voices: GainNode[] | null = null;
+export function trackVoices(play: () => void): () => void {
+  const mine: GainNode[] = voices = [];
+  try { play(); } finally { voices = null; }
+  return () => { for (const g of mine) { const now = g.context.currentTime; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now, 0.02); } };
+}
 export function playFit(key: SfxSampleKey, vol = 0.55, rate = 1, fit: Fit = {}, fallback?: () => void): void {
   if (covered || !level('sfx')) return;
   try {
@@ -467,6 +474,7 @@ export function playFit(key: SfxSampleKey, vol = 0.55, rate = 1, fit: Fit = {}, 
     }
     src.connect(gain);
     gain.connect(audioBus(audioCtx, 'sfx'));
+    voices?.push(gain);
     src.start(t0, from);
     if (cut) src.stop(t0 + len + 0.01);
   } catch {

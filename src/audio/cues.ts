@@ -42,6 +42,12 @@ const cues = (): Table => table ??= {
   // every skill begins with the weapon raised: a small bell that lasts as long as the pose
   staff_crystal: [{ s: 'fx_orb', at: 0, to: 1, v: 0.15, out: 0.4 }],
 
+  // an ordinary monster falls apart: frost creeps up, the body cracks, the flakes trickle down (deathFx.ts)
+  foe_crumble: [
+    { s: 'fx_freeze', at: 0, to: 0.24, from: 0.4, v: 0.3, rise: 0.4, out: 0.2 }, { s: 'fx_shatter', at: 0.22, v: 0.5, r: 0.86 },
+    { s: 'fx_shatter', at: 0.4, v: 0.2, r: 1.35 }, { s: 'fx_shatter', at: 0.56, v: 0.12, r: 1.7 }
+  ],
+
   // ───── Striker: steel, wind, fire ─────
   skill_flurry: [{ s: 'fx_crit', hit: 0.22, v: 0.36, r: 1.1 }, { s: 'fx_orb', at: 0.3, to: 1, v: 0.18, r: 1.3, out: 0.5 }],
   skill_wind: [{ s: 'fx_gale', at: 0, to: 1, v: 0.46, r: 1.3, rise: 0.18, out: 0.45 }],

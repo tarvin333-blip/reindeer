@@ -59,6 +59,8 @@ interface ActiveVfx {
   dur: number;
   /** An effect that brings its own picture (hitFx.ts, bossFx.ts). */
   draw?: Draw;
+  /** Belongs to a move of the enemy: gone the moment the enemy is beaten. */
+  foe?: boolean;
 }
 
 const W = 320;
@@ -321,10 +323,13 @@ export function clearStageVfx(): void {
 }
 
 /** Runs a drawn effect on the screen-resolution layers for `ms` milliseconds. */
-export function playStage(ms: number, draw: Draw): void {
-  activeEffects.push({ skillLevel: 1, target: 'boss', type: 'slash', t0: performance.now(), dur: Math.max(60, ms), draw });
+export function playStage(ms: number, draw: Draw, foe = false): void {
+  activeEffects.push({ skillLevel: 1, target: 'boss', type: 'slash', t0: performance.now(), dur: Math.max(60, ms), draw, foe });
   if (!rafId) rafId = requestAnimationFrame(tickVfx);
 }
+
+/** The enemy fell in the middle of its move: what it was throwing disappears. */
+export function dropFoeStage(): void { activeEffects = activeEffects.filter(f => !f.foe); }
 
 export function spawnCombatVfx(
   target: 'hero' | 'boss',

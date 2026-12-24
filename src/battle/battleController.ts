@@ -1241,7 +1241,7 @@ function launchBattleInternal(sObj: StageDef): void {
   phys.lockedCols.fill(0);
   phys.hazMoveIdx = 0;
   resetHazardPlan();
-  { const bc = document.getElementById('bBossCanvas'); if (bc) delete bc.dataset.bossKey; } // new fight: repaint the enemy
+  { const bc = document.getElementById('bBossCanvas'); if (bc) { delete bc.dataset.bossKey; bc.classList.remove('crumbled'); } } // new fight: repaint the enemy
   if (battle.raid) onRaidBattleInit();
   if (battle.liveDuel) {
     // LIVE duel: both players get the PvP avatar HP pool (strikes are tuned for it), always full
@@ -2027,7 +2027,7 @@ export function tickBattle(dt: number): void {
         battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);
         battle.bossFrozen = battle.bossFreezeTimer > 0;
         if (battle.bossFreezeTimer === 0) updateBattleHUD();
-      } else if (!stunned && !battle.bossActing && !battle.liveDuel) {
+      } else if (!stunned && !battle.bossActing && !battle.liveDuel && battle.bossHp > 0) {
         if (battle.bossChillTimer > 0) battle.bossChillTimer = Math.max(0, battle.bossChillTimer - dt);
         // Late-fight enrage: when Boss HP < 35%, Boss ATB speeds up +35%!
         const enrageMult = battle.bossHp / battle.bossMaxHp < 0.35 ? 1.35 : 1.0;

@@ -4,7 +4,8 @@ import { FALLING_STAR, SET_FX } from '../graphics/setFx';
 import { anchorOf, burst, gather } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
 import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
-import { classImpact, enemyCast } from '../graphics/bossFx';
+import { cancelEnemyCast, classImpact, enemyCast } from '../graphics/bossFx';
+import { CRUMBLE, crumble, crumbles } from '../graphics/deathFx';
 import { CUT_GAP, PEAK, arrowShot, cuts, cutsHit, shots } from '../graphics/hitFx';
 import { isChibi } from '../graphics/chibiBoss';
 import { bumpQuest } from '../state/questState';
@@ -238,6 +239,8 @@ export async function runPlayerAction(): Promise<void> {
   let anyCrit = false;
   const sureCrit = baseTotal > 0 && takeSureCrit();
   let triggeredEnrageThisTurn = false;
+  const ctr = battle.skillCtr;
+  let dust = 0; // when an ordinary monster has finished falling apart
   let rem = baseTotal;
   for (let h = 1; h <= hits; h++) {
     const isFinisher = h === hits;
@@ -353,6 +356,14 @@ export async function runPlayerAction(): Promise<void> {
     }
 
     battle.bossHp = nextHp;
+    if (nextHp <= 0) {
+      cancelEnemyCast();
+      if (crumbles(sObj, !!battle.pvpOpponent)) {
+        const FALL = 190; // the blow is seen first, then the body goes
+        dust = performance.now() + FALL + CRUMBLE.done;
+        window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) { crumble(); battle.bossFreezeTimer = 0; battle.bossFrozen = false; } }, FALL);
+      }
+    }
     if (isFinisher) {
       if (hasSetP2('embers')) setState.burn = Math.max(setState.burn, EMBER_S);
       if (!battle.liveDuel && !battle.bossActing && battle.bossAtb > 0 && hasSetP2('rewind')) battle.bossAtb = Math.max(0, battle.bossAtb - REWIND_PCT);
@@ -404,7 +415,9 @@ export async function runPlayerAction(): Promise<void> {
 
   const newBStage = getAbStage(battle.bossHp, battle.bossMaxHp);
   // Secret Stage 4 Overbreak unlocks when finishing the boss with a Critical Hit or Combo >= 3!
-  if (battle.bossHp <= 0 && (anyCrit || comboSnapshot >= 3)) {
+  if (dust) {
+    await sleep(Math.max(0, dust - performance.now()));
+  } else if (battle.bossHp <= 0 && (anyCrit || comboSnapshot >= 3)) {
     battle.bossStage = 3;
     await showArmorBreak('boss', 3, sObj);
   } else if (battle.bossHp > 0 && newBStage > battle.bossStage) {
@@ -417,6 +430,7 @@ export async function runPlayerAction(): Promise<void> {
   stageEl?.classList.remove('spotlight');
   veil?.classList.remove('active');
 
+  if (!battle.active || battle.skillCtr !== ctr) return;
   if (battle.bossHp <= 0) {
     callbacks?.onWin(sObj);
     return;
@@ -431,13 +445,14 @@ export async function runPlayerAction(): Promise<void> {
  */
 export async function runBossAction(): Promise<void> {
   if (battle.liveDuel) return; // a real player attacks via receiveDuelHit instead
-  if (!battle.active || battle.raidDown || battle.bossActing || battle.phase === 'CUTIN') return;
+  if (!battle.active || battle.bossHp <= 0 || battle.raidDown || battle.bossActing || battle.phase === 'CUTIN') return;
   battle.bossActing = true;
   battle.bossAtb = 0;
+  const ctr = battle.skillCtr;
   try {
     await bossActionBody();
   } finally {
-    battle.bossActing = false;
+    if (battle.skillCtr === ctr) battle.bossActing = false; // never the next fight's enemy
   }
 }
 
@@ -449,6 +464,8 @@ async function bossActionBody(): Promise<void> {
   const bWrap = document.getElementById('bBossWrap');
   const sObj = getActiveStageObj();
   const intent = getCurrentBossIntent();
+  // PATCH 260 (user): at 0 HP the fight is over. Its move stops where it is: no blow, no heal, no shield, no junk, no bombs.
+  const ctr = battle.skillCtr, over = (): boolean => !battle.active || battle.bossHp <= 0 || battle.skillCtr !== ctr;
 
   void veil;
   void stageEl;
@@ -456,6 +473,7 @@ async function bossActionBody(): Promise<void> {
   if (bWrap) bWrap.className = 'fighter-slot windup-b';
   SFX.windup();
   await sleep(400); // PATCH 115: slower anticipation
+  if (over()) return;
 
   // FAIR ASYNC PVP (PLAN A): Rival AI simulates bursting one of their actual 5 defense deck units!
   let pvpDmgBoost = 1.0;
@@ -496,6 +514,7 @@ async function bossActionBody(): Promise<void> {
     }
     notifyHudUpdate();
     await sleep(340);
+    if (over()) return;
   }
 
   const chibi = !battle.pvpOpponent && isChibi(sObj);
@@ -504,6 +523,8 @@ async function bossActionBody(): Promise<void> {
   }
   if (intent.type === 'attack' || intent.type === 'heavy') {
     if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
+      while (battle.phase === 'ACTION' && !over()) await sleep(50); // the hero's strike is seen to its end first
+      if (over()) return;
       const pausePuzzle = battle.phase === 'PUZZLE';
       if (pausePuzzle) battle.phase = 'CUTIN';
       await playCutIn({
@@ -516,6 +537,7 @@ async function bossActionBody(): Promise<void> {
         sub: sObj.boss
       });
       if (pausePuzzle && battle.phase === 'CUTIN') battle.phase = 'PUZZLE';
+      if (over()) return;
     }
     // PvP fairness (PATCH 63): the avatar combos like its owner really does (ghost skill = comboPar),
     // and after 60 s both sides enter OVERTIME (+8% avatar damage per 10 s) so stalling never wins.
@@ -535,15 +557,16 @@ async function bossActionBody(): Promise<void> {
     if (snare < 1) window.setTimeout(() => spawnFloat('SNARED', false, 'dmg-shield'), 150);
     // the move is drawn first, its blow lands `cast.hit` ms later: lunge, sound, recoil and damage all wait for that frame
     const cast = enemyCast(sObj, intent.type, intent.label, { chibi, cls: battle.pvpOpponent?.classId });
-    window.setTimeout(() => { if (!battle.active) return; if (intent.type === 'heavy') SFX.hurtHeavy(); else SFX.bossHit(); }, Math.max(0, cast.hit - 130));
+    window.setTimeout(() => { if (over()) return; if (intent.type === 'heavy') SFX.hurtHeavy(); else SFX.bossHit(); }, Math.max(0, cast.hit - 130));
     await sleep(cast.strike);
+    if (over()) return;
     if (bWrap) {
       bWrap.className = 'fighter-slot strike-b';
       if (chibi && intent.type === 'heavy') bWrap.classList.add('finisher-' + sObj.type);
     }
     spawnAfterimages('bBossCanvas', 2, 45);
     await sleep(cast.hit - cast.strike);
-    if (!battle.active || battle.bossHp <= 0) { if (bWrap) bWrap.className = 'fighter-slot'; return; } // beaten in the middle of its own move
+    if (over()) return; // beaten in the middle of its own move
 
     if (pWrap) pWrap.className = 'fighter-slot recoil-p';
     triggerAppShake(true);
@@ -573,14 +596,15 @@ async function bossActionBody(): Promise<void> {
     const thorns = passiveValue('reflect');
     if (thorns > 0 && bdmg > 0) {
       const back = bdmg * thorns / 100;
-      window.setTimeout(() => { if (!battle.active) return; hitFloat(applyAutoSkillDamage(back), 'dmg-heavy', 'Thorns '); notifyHudUpdate(); }, 300);
+      window.setTimeout(() => { if (over()) return; hitFloat(applyAutoSkillDamage(back), 'dmg-heavy', 'Thorns '); notifyHudUpdate(); }, 300);
     }
     notifyHudUpdate();
 
     await sleep(420); // PATCH 115: hold the hit
-    if (bWrap) bWrap.className = 'fighter-slot return-b';
+    if (bWrap && !over()) bWrap.className = 'fighter-slot return-b';
     await sleep(320);
     if (pWrap) pWrap.className = 'fighter-slot';
+    if (over()) return;
 
     const newPStage = getAbStage(battle.playerHp, battle.bossMaxHp > 0 ? battle.playerMaxHp : 1);
     const heroSecretTrigger =
@@ -626,6 +650,7 @@ async function bossActionBody(): Promise<void> {
     if (bWrap) bWrap.className = 'fighter-slot';
   }
 
+  if (over()) return;
   // Always tick Bomb Imps and drop 1 mandatory enemy obstacle on every Boss cycle
   spreadVines();
   const lit = ageObstacles();
@@ -646,6 +671,7 @@ async function bossActionBody(): Promise<void> {
     spawnFloat(`BOMB -${bombDmg}`, false, 'dmg-boss');
     notifyHudUpdate();
     await sleep(280);
+    if (over()) return;
   }
 
   if (intent.type !== 'hazard') {
@@ -912,7 +938,7 @@ interface Dealt { hp: number; sh: number }
 function hitFloat(d: Dealt, variant: string, label = ''): void {
   if (d.sh > 0) spawnFloat(`🛡 -${d.sh}`, true, 'dmg-shield');
   if (d.hp > 0) spawnFloat(`${label}-${d.hp}`, true, variant);
-  else if (!d.sh) spawnFloat('BRACED', true, 'dmg-shield skill-name'); // Last Stand: only a strike breaks the 30% line
+  else if (!d.sh && battle.bossHp > 0) spawnFloat('BRACED', true, 'dmg-shield skill-name'); // Last Stand: only a strike breaks the 30% line
 }
 function applyAutoSkillDamage(raw: number): Dealt {
   raw *= frozenVuln() * raidAtkMult();
