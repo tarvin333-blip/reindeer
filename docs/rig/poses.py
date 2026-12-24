@@ -179,6 +179,7 @@ fur=lambda r,g,b:((b>=g-3)&(r+g+b<430))|((r+g+b>430)&(r-b<75))|((r>110)&(g<70)&(
 scarf=lambda r,g,b:(r>g+22)
 fire=lambda r,g,b:(b>r+45)&(b>120)
 BOSS={ # key: (file, turn it round)
+'boss1_hurt_0':('b1/hurt_0.webp',1),'boss1_hurt_c':('b1/bonus_1.webp',1),
 'boss1_atk_a':('b1/atk_0.webp',1),'boss1_atk_b':('b1/atk_1.webp',1),'boss1_atk_c':('b1/atk_2.webp',1),'boss1_hurt_a':('b1/hurt_1.webp',0),'boss1_hurt_b':('b1/hurt_2.webp',1),
 'boss2_atk_a':('boss_2.png',1),'boss2_atk_b':('boss_2_s1_atk.png',1),'boss2_hurt_a':('boss_2_s1.png',0),
 'boss3_atk_a':('boss_3.png',1),'boss3_atk_b':('boss_3_s1_atk.png',1),'boss3_hurt_a':('boss_3_s1.png',1),
@@ -199,6 +200,11 @@ S.update({
   'capeR':([[(180,165),(196,148),(204,142),(214,144),(228,170),(256,195),(270,205),(285,225),(292,240),(280,262),(272,290),(258,262),(258,248),(242,250),(242,262),(222,275),(222,250),(212,235),(203,222),(200,205),(190,200),(188,188),(182,180)]],fur,14)},
   ['capeL','capeR'],[],[]),
 'boss1_hurt_b':(0,178,{},[],[],[]),
+'boss1_hurt_0':(0,262,{
+  'capeL':([[(6,216),(6,180),(40,162),(80,162),(103,152),(118,141),(124,146),(124,172),(100,182),(60,226),(46,222)]],fur,12),
+  'capeR':([[(198,176),(214,165),(219,158),(230,158),(242,192),(264,228),(282,262),(200,262)]],fur,12)},
+  ['capeL','capeR'],[],[]),
+'boss1_hurt_c':(0,215,{'arm':([[(48,140),(58,140),(66,154),(76,152),(92,160),(92,176),(86,190),(82,201),(62,208),(44,202),(44,176),(54,166)]],None,60)},[],['arm'],[]),
 'boss2_atk_a':(0,232,{
   'scarfT':([[(40,38),(45,18),(62,18),(85,35),(100,42),(125,42),(125,50),(118,62),(100,50),(80,47),(72,30),(62,38)]],scarf,14),
   'scarfB':([[(0,62),(5,50),(15,38),(40,40),(55,52),(80,47),(100,52),(104,75),(100,78),(88,62),(60,66),(34,64),(14,58)]],scarf,10)},
@@ -444,7 +450,7 @@ def cut(key):
   floor=max([layers[n][2] for n in front],default=0) # a front layer's third value: darkest colour to paint with
   yy,xx=np.ogrid[-10:11,-10:11];hole=F&nd.binary_closing(np.pad(body,12),xx*xx+yy*yy<=100)[12:-12,12:-12] if floor else F # only where the body goes on behind
   for n in front: # the body goes on under a wing's root and a hanging scarf
-    if key[:4]=='boss' and (n in ('wingL','scarf') or key=='boss6_atk_a'): hole|=M[n]&nd.binary_dilation(body,iterations=13)&nd.binary_erosion(op,iterations=4)
+    if key[:4]=='boss' and (n in ('wingL','scarf','arm') or key=='boss6_atk_a'): hole|=M[n]&nd.binary_dilation(body,iterations=13)&nd.binary_erosion(op,iterations=4)
   for n,low in (('tabard',299),('panel',442)): # cloth hanging in front of the legs
     if n in M:t=M[n].copy();t[low:,:158 if n=='tabard' else None]=False;hole|=t
   out['body']=paint(body,hole,body&(lum>floor) if floor else body&(lum>210)&~nd.binary_dilation(lum<180),16 if floor else 9)
@@ -455,7 +461,100 @@ def cut(key):
       l2,q=nd.label(fx,np.ones((3,3)));s2=nd.sum(fx,l2,range(q+1));arc=fx&(s2[l2]>1200) if fine else fx&(s2[l2]>350)&(np.indices(fx.shape)[0]>68) # not the hat
       if arc.any():
         p=paint(arc,(body|F|gone)&~fx,arc&(lum>200),18);h=(p[...,3]>0)&~fx;out['fx'][h]=p[h]
+  if key=='boss1_hurt_c': out.pop('fx',None)
+  if key in PLATES: out.update(plates(key,(W,H)))
+  out.update(cracks(key))
   return (W,H),{n:v.clip(0,255).astype('uint8') for n,v in out.items()}
+# ---- the armour of zone boss 1 breaks (PATCH 250): plates cut out of the picture BEFORE the blow fly in the picture after it.
+# {pose after: (pose before, where the blow lands, {plate: (outline or [x, y, radius], its middle in the pose after)})}. Plates are thick
+# gingerbread with icing on top; the cracks of the pose before run along their edges in three steps.
+PLATES={
+'boss1_hurt_a':('boss1_hurt_0',(236,128),{
+  'goldL':([(113,109),(120,97),(125,89),(140,83),(150,84),(150,98),(137,103),(137,113),(120,117)],(108,112)),
+  'goldL2':([(150,84),(158,78),(167,82),(160,90),(153,98),(150,98)],(126,98)),
+  'goldR':([(200,103),(210,99),(222,102),(231,111),(218,120),(202,118),(196,114)],(196,102)),
+  'goldR2':([(202,118),(218,120),(231,111),(236,122),(237,132),(218,131),(201,126)],(206,118)),
+  'cuffR':([(206,132),(218,131),(237,132),(236,146),(229,149),(216,141)],(208,134)),
+  'chestL':([(136,117),(150,107),(158,108),(164,117),(158,127),(148,124),(136,129)],(124,122)),
+  'chestL2':([(136,129),(148,124),(158,127),(160,140),(150,143),(140,139)],(122,140)),
+  'chestR':([(164,117),(181,115),(190,130),(176,131),(158,127)],(156,122)),
+  'chestR2':([(158,127),(176,131),(190,130),(188,139),(176,144),(162,145)],(158,140)),
+  'collar':([(161,101),(170,104),(188,106),(188,113),(170,116),(161,112)],(146,110)),
+  'brace':([(155,144),(180,144),(187,152),(187,164),(180,172),(168,170),(155,162)],(136,156)),
+  'candy':([189,122,8],(170,122)),'flake':([144,107,7],(120,108)),
+  'chipA':([(204,108),(211,106),(212,113),(206,114)],(188,116)),'chipB':([(124,96),(131,92),(132,99),(127,101)],(114,120)),
+  'chipC':([(168,122),(176,120),(177,127),(170,128)],(144,130)),'chipD':([(222,118),(229,118),(228,125),(223,124)],(186,128)),
+  'chipE':([(160,152),(168,150),(168,157),(162,158)],(136,144)),'chipF':([(140,86),(147,86),(146,92),(141,93)],(130,112))}),
+'boss1_hurt_b':('boss1_hurt_a',(138,196),{
+  'buckle':([138,198,10],(170,160)),
+  'beltL':([(116,193),(130,190),(129,204),(117,204)],(148,160)),
+  'beltR':([(148,192),(166,190),(168,203),(149,204)],(188,160)),'beltR2':([(166,190),(186,188),(187,200),(168,203)],(206,156)),
+  'skirtR':([(156,205),(190,199),(202,211),(196,216),(172,217),(161,211)],(200,168)),
+  'skirtR2':([(168,218),(204,216),(216,230),(212,237),(186,243),(177,232)],(192,176)),
+  'goldR':([(185,245),(218,236),(222,246),(197,257),(191,256)],(214,164)),
+  'skirtL':([(86,232),(100,215),(121,207),(118,217),(104,232),(97,236)],(136,168)),
+  'goldL':([(79,241),(84,233),(100,238),(92,249)],(128,160)),
+  'braceR':([(233,133),(256,127),(262,148),(248,154),(237,149)],(110,140)),
+  'braceL':([(48,163),(62,163),(78,178),(74,185),(60,180)],(212,132)),
+  'button':([176,114,7],(186,112)),'button2':([118,124,6],(208,118)),
+  'ragA':([(46,228),(66,212),(82,206),(78,222),(62,236),(48,240)],(140,120)),
+  'ragB':([(226,197),(244,201),(262,214),(257,232),(238,220)],(210,140)),
+  'ragC':([(214,170),(224,168),(236,186),(228,192)],(176,110)),
+  'chipA':([(174,205),(182,203),(183,210),(176,211)],(182,150)),'chipB':([(188,221),(196,220),(196,228),(189,228)],(160,150)),
+  'chipC':([(100,218),(108,214),(108,221),(102,223)],(150,140)),'chipD':([(200,242),(208,240),(208,247),(202,249)],(198,146))}),
+'boss1_hurt_c':('boss1_hurt_0',None,{ # the last crumbs
+  'candy':([189,122,8],(176,140)),'flake':([144,107,7],(126,140)),'buckle':([142,185,10],(150,150)),
+  'chipA':([(204,108),(213,106),(214,114),(206,115)],(192,150)),'chipB':([(122,96),(131,92),(132,100),(126,102)],(108,150)),
+  'chipC':([(168,122),(177,120),(178,128),(170,129)],(166,120)),'chipD':([(221,116),(230,117),(229,126),(222,125)],(200,132)),
+  'chipE':([(160,152),(169,150),(169,158),(162,159)],(134,120)),'chipF':([(138,86),(147,86),(146,94),(140,94)],(120,128)),
+  'chipG':([(172,133),(181,133),(180,141),(174,141)],(178,130)),'chipH':([(228,134),(235,134),(235,142),(229,143)],(116,138)),
+  'chipI':([(140,118),(150,113),(150,121),(142,123)],(186,134)),'chipK':([(206,120),(216,120),(215,129),(207,130)],(98,140)),
+  'chipL':([(224,136),(233,137),(231,145),(225,143)],(206,150)),'chipM':([(212,103),(221,103),(220,111),(213,112)],(112,122)),
+  'goldR':([(200,103),(210,99),(222,102),(231,111),(218,120),(202,118),(196,114)],(182,156)),'chestL':([(136,117),(150,107),(158,108),(164,117),(158,127),(148,124),(136,129)],(130,152)),'chipJ':([(166,206),(174,208),(173,215),(167,214)],(146,130))}),
+}
+def rough(p,seed): # an outline that has been broken, not cut
+  rng=np.random.default_rng(seed);o=[]
+  if len(p)==3 and not isinstance(p[0],tuple):
+    x,y,r=p;return [(x+r*np.cos(a),y+r*np.sin(a)) for a in np.linspace(0,2*np.pi,24,endpoint=False)]
+  for (x0,y0),(x1,y1) in zip(p,p[1:]+p[:1]):
+    n=max(1,round(np.hypot(x1-x0,y1-y0)/4));o.append((x0,y0))
+    for i in range(1,n): j=rng.uniform(-1.5,1.5);L=np.hypot(x1-x0,y1-y0);o.append((x0+(x1-x0)*i/n-(y1-y0)/L*j,y0+(y1-y0)*i/n+(x1-x0)/L*j))
+  return o
+def plates(key,size):
+  src,_,P=PLATES[key];A=boss(src,262);W,H=size[0],size[1]+90;out={}
+  for q,(n,(p,(cx,cy))) in enumerate(P.items()):
+    m=Image.new('L',(A.shape[1],A.shape[0]));ImageDraw.Draw(m).polygon(rough(p,q),fill=1);m=(np.array(m)>0)&(A[...,3]>0)
+    ys,xs=np.nonzero(m);mx,my=round((xs.min()+xs.max())/2),round((ys.min()+ys.max())/2);cloth_=n[:3]=='rag';T=0 if cloth_ else 2 if n[:4]=='chip' else 3
+    o=np.zeros((H,W,4),int)
+    def at(mask,col,dx=0,dy=0):
+      Y_,X_=np.nonzero(mask);y=Y_-my+cy+dy;x=X_-mx+cx+dx;k=(x>=0)&(x<W)&(y>=0)&(y<H);o[y[k],x[k]]=col[Y_[k],X_[k]] if hasattr(col,'shape') else col
+    if T:
+      big=nd.binary_dilation(m)
+      for t in range(T+1): at(big,(58,28,24,255),t//2,t) # dark rim round the whole slab
+      for t in range(T,0,-1): at(m,(122,66,34,255) if t==T else (196,128,66,255) if t==1 else (164,98,48,255),t//2,t)
+    at(m,A)
+    out['p_'+n]=o
+  return out
+def cracks(key): # drawn on the pose BEFORE the blow; they run out from where it lands
+  out={}
+  for src,hit,P in PLATES.values():
+    if src!=key or not hit: continue
+    A=boss(key,262);H,W=A.shape[:2];line=np.zeros((H,W),bool)
+    for q,(n,(p,_)) in enumerate(P.items()):
+      if n[:4]=='chip' or n[:3]=='rag' or not isinstance(p[0],tuple): continue
+      m=Image.new('L',(W,H));o=rough(p,q);ImageDraw.Draw(m).line(o+o[:1],fill=1);line|=np.array(m)>0
+    rng=np.random.default_rng(3);m=Image.new('L',(W,H));d=ImageDraw.Draw(m) # splinters from the blow itself
+    for i in range(9):
+      a=i*.7+rng.uniform(-.2,.2);x,y=hit
+      for s in range(rng.integers(2,5)): a+=rng.uniform(-.5,.5);x2,y2=x+np.cos(a)*7,y+np.sin(a)*7;d.line([(x,y),(x2,y2)],fill=1);x,y=x2,y2
+    line|=np.array(m)>0
+    solid=nd.binary_erosion(A[...,3]>0,iterations=2);r,g,b=(A[...,i] for i in range(3));skin=(r>g+45)&(g>b+18)&(r>150)&(g>95)&(g<190)&(b<130)
+    keep=solid&~nd.binary_opening(skin,iterations=2)
+    line&=keep;yy,xx=np.indices((H,W));D=np.hypot(xx-hit[0],yy-hit[1]);glow=nd.binary_dilation(line)&keep
+    for i,(lo,hi) in enumerate([(0,34),(34,72),(72,400)]):
+      o=np.zeros((H,W,4),int);z=(D>=lo)&(D<hi);o[glow&z]=(214,96,40,255);o[line&z]=(255,240,190,255)
+      if (line&z).sum()>8: out[f'crack{i+1}']=o
+  return out
 def pack(L):
   G=3;it=[]
   for n,v in L.items():
@@ -483,7 +582,7 @@ if __name__=='__main__':
   open(ROOT+'src/graphics/rigBoxes.ts','w').write(t)
   if sys.argv[1:]:
     for key,(W,H),L in prev:
-      q=Image.new('RGBA',(W*3,H*2),(200,60,160,255))
-      for i,v in enumerate(L.values()):q.alpha_composite(Image.fromarray(v),(i%3*W,i//3*H))
+      q=Image.new('RGBA',(W*3,H*(len(L)//3+1)),(200,60,160,255))
+      for i,v in enumerate(L.values()):q.alpha_composite(Image.fromarray(v[:H]),(i%3*W,i//3*H))
       q=q.resize((q.width*2,q.height*2),0) if W<400 or 1 else q
       q.convert('RGB').save(f'{sys.argv[1]}/{key}_L.png')

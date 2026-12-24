@@ -130,7 +130,7 @@ export function hasChargedPuzzleAction(): boolean {
 export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj: StageDef): Promise<void> {
   // LIVE duel: the other player's board keeps running, so never pause ours for an armor-break cut-in
   if (battle.liveDuel) { notifyHudUpdate(); return; }
-  SFX.armorBreak();
+  if (!isAdultMode()) SFX.armorBreak(); // with a cut-in it sounds when the armour bursts (splatterFx.ts)
   const appEl = document.getElementById('app');
   const appW = appEl ? appEl.offsetWidth : 380;
   spawnPixelSplatter(who === 'boss' ? appW * 0.72 : appW * 0.28, 135, stage >= 3 ? 5 : 3);
@@ -140,7 +140,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
   const line =
     stage >= 3
       ? who === 'boss'
-        ? 'Aaagh! My armor is completely gone!! (SECRET STAGE 4!)'
+        ? sObj.artId === 1 ? 'Ha! Who needs armor? Come on!!' : 'Aaagh! My armor is completely gone!! (SECRET STAGE 4!)'
         : 'Beyond my limits!! All armor shattered!! (SECRET STAGE 4!)'
       : lines[Math.min(lines.length - 1, stage)] || lines[0];
 

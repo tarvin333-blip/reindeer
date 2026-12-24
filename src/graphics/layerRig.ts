@@ -20,8 +20,14 @@ interface Layer {
   hang?: Hang;
   /** a stiff thing held at [x, y] that rocks by `rock` (default 1) */
   grip?: V2; rock?: number;
+  /** a hand that waves you closer, twice (radians) */
+  beckon?: number;
   /** loose shards and light that burst out of this point */
   burst?: V2;
+  /** a plate of broken armour (PATCH 250): [speed x, speed y, spin, how much nearer it comes] */
+  shard?: V4;
+  /** cracks in the armour, step 1-3: shown once RigFrame.crack reaches it */
+  crack?: number;
   body?: boolean;
 }
 interface LayerRig {
@@ -48,6 +54,10 @@ interface LayerRig {
   glow?: V4;
   /** cut-in framing: this art point lands at `at` (fractions of the band), `tall` art px fill the band's height */
   frame?: { focus: V2; at: V2; tall: number };
+  /** armour break: this pose is shown first, takes the blow and cracks, then the armour bursts and the new pose stands there */
+  before?: string; beforeFocus?: V2;
+  /** he laughs the last break off: a blaze of gold instead of a body thrown back */
+  proud?: boolean;
 }
 
 const vert = (y0: number, len: number, move: V2, phase: V3, wave: number, hold: number, x = 0, curve = 1.35) =>
@@ -58,7 +68,24 @@ const stream = (x: number, y: number, len: number, move: V2, phase: V3 = [0.016,
 /** a cut-in pose: layer boxes come from docs/rig/poses.py */
 const pose = (key: string, parts: Record<string, Omit<Layer, 'box'>>, rest: Omit<LayerRig, 'size' | 'atlas' | 'layers'>): LayerRig => {
   const { size, atlas, box } = RIG_BOXES[key];
-  return { size, atlas, layers: Object.entries(parts).filter(([n]) => box[n]).map(([n, l]) => ({ ...l, box: box[n] })), ...rest };
+  const layers: Layer[] = Object.entries(parts).filter(([n]) => box[n]).map(([n, l]) => ({ ...l, box: box[n] }));
+  for (const n of ['crack1', 'crack2', 'crack3']) if (box[n]) layers.push({ box: box[n], depth: 0, crack: Number(n[5]) });
+  const plates = Object.keys(box).filter(n => n.startsWith('p_'));
+  if (plates.length) { // every plate flies away from the middle of the chest; those that would cross the face fly behind him
+    const mid = (n: string): V2 => [box[n][2] + box[n][4] / 2, box[n][3] + box[n][5] / 2], [px, py] = rest.neck.pivot, back: Layer[] = [];
+    const cx = plates.reduce((s, n) => s + mid(n)[0], 0) / plates.length, cy = plates.reduce((s, n) => s + mid(n)[1], 0) / plates.length;
+    plates.forEach((n, i) => {
+      const [x, y] = mid(n), chip = n.startsWith('p_chip'), a = Math.atan2(y - cy + 0.1, x - cx) + ((i * 37) % 11 - 5) * 0.05;
+      const v = (chip ? 104 : 74) + (i * 53) % 46;
+      let vx = Math.cos(a) * v * (chip ? 1.35 : 1.15), vy = Math.sin(a) * v * 0.82 - 16;
+      const hidesFace = Math.hypot((x + vx * 0.8 - px) / 50, (y + vy * 0.8 - (py - 28)) / 46) < 1, far = hidesFace || i % 4 === 3;
+      if (hidesFace) [vx, vy] = [(x < px ? -1 : 1) * (100 + (i * 31) % 40), vy * 0.7]; // out to the side, never over or on top of his head
+      const plate: Layer = { box: box[n], depth: far ? -1.2 : 1.6, burst: [x, y], shard: [vx, vy, ((i * 29) % 17 - 8) * (chip ? 0.5 : 0.2) || 0.6, far ? -0.15 : chip ? 0.25 : 0.3 + (i % 3) * 0.14] };
+      if (far) back.push(plate); else layers.push(plate);
+    });
+    layers.splice(layers.findIndex(l => l.body), 0, ...back);
+  }
+  return { size, atlas, layers, ...rest };
 };
 const BODY = { depth: 0, body: true };
 const STILL: LayerRig['neck'] = { pivot: [0, -90], top: -100, bottom: -90 };
@@ -405,11 +432,24 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     body: BODY
   }, {
     breath: { full: 150, none: 205, lift: 3 }, up: [185, 255], neck: { pivot: [150, 98], top: 88, bottom: 106, wide: 46 },
-    soft: [[132, 135, 21, 17], [165, 135, 21, 17]], bounce: 1, frame: { focus: [158, 110], at: [0.46, 0.5], tall: 208 }
+    soft: [[132, 135, 21, 17], [165, 135, 21, 17]], bounce: 1, frame: { focus: [152, 108], at: [0.42, 0.5], tall: 200 }, before: 'boss1_hurt_0'
+  }),
+  boss1_hurt_0: pose('boss1_hurt_0', {
+    capeL: { depth: -1.6, hang: stream(118, 150, 115, [8, 8], [0.024, 0, 0], [-3, -2]) },
+    capeR: { depth: -1.4, hang: vert(160, 100, [7, 3], [0.02, 0, 1], 1.5, 1, 222) },
+    fx: { depth: -0.6, burst: [238, 128] },
+    body: BODY
+  }, {
+    breath: { full: 140, none: 185, lift: 2.4 }, up: [180, 250], neck: { pivot: [188, 102], top: 92, bottom: 110, wide: 40 },
+    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], frame: { focus: [176, 112], at: [0.42, 0.5], tall: 190 }
+  }),
+  boss1_hurt_c: pose('boss1_hurt_c', { body: BODY, arm: { depth: 0.4, grip: [64, 202], beckon: 0.11 } }, {
+    breath: { full: 165, none: 212, lift: 2.6 }, up: [205, 290], neck: { pivot: [152, 122], top: 108, bottom: 130, wide: 40 },
+    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], frame: { focus: [146, 119], at: [0.42, 0.5], tall: 160 }, before: 'boss1_hurt_b', proud: true
   }),
   boss1_hurt_b: pose('boss1_hurt_b', { fx: { depth: -0.6, burst: [222, 125] }, body: BODY }, {
     breath: { full: 140, none: 178, lift: 3 }, up: [172, 260], neck: { pivot: [188, 100], top: 90, bottom: 108, wide: 46 },
-    soft: [[208, 125, 20, 16], [160, 115, 16, 13]], bounce: 0.9, frame: { focus: [158, 94], at: [0.46, 0.5], tall: 160 }
+    soft: [[208, 125, 20, 16], [160, 115, 16, 13]], bounce: 0.9, frame: { focus: [172, 96], at: [0.42, 0.5], tall: 160 }, before: 'boss1_hurt_a', beforeFocus: [152, 126]
   }),
   boss2_atk_a: pose('boss2_atk_a', {
     fx: { depth: -0.6, burst: [318, 110] },
@@ -647,7 +687,7 @@ export const layerRigPath = (id: string) => `${import.meta.env.BASE_URL}assets/r
 const VERT = `precision highp float;
 attribute vec2 p;varying vec2 src;varying vec2 art;
 uniform vec2 atlas;uniform vec4 org;uniform vec2 view;uniform vec3 cam;uniform float t,wind,par;
-uniform float body,held,rock;uniform vec2 up;uniform vec4 pin,hem,burst;uniform float gain,amp;uniform vec2 nudge;uniform float turn;uniform vec2 root;uniform vec4 hang;uniform vec4 move;uniform vec3 phase;uniform vec2 grip;
+uniform float body,held,rock;uniform vec2 up;uniform vec4 pin,hem,burst;uniform float gain,amp;uniform vec2 nudge;uniform float turn;uniform vec2 root;uniform vec4 hang;uniform vec4 move;uniform vec3 phase;uniform vec2 grip,fly;
 uniform vec3 breath;uniform float air,late;uniform vec2 sway;uniform vec4 neck;uniform float tilt,wide;uniform vec4 soft[2];uniform vec2 loose;
 float blob(vec2 q,vec4 e){vec2 d=(q-e.xy)/e.zw;float r=dot(d,d);return exp(-r*r*.9);}
 vec2 torso(vec2 q){
@@ -675,11 +715,11 @@ void main(){
     d=mix(d,torso(root),held>=1.?1.:held*s);
     d+=a*(vec2(move.x*flow(s*hang.z,f),move.y*flow(s*hang.z,f+1.3))+move.zw);
   }
-  if(grip.x>0.){float a=.0087*rock*sin(1.05*t-.3);vec2 r=p-grip;d=torso(grip)+vec2(-r.y,r.x)*a;}
+  if(grip.x>0.){float a=rock;vec2 r=p-grip;d=torso(grip)+vec2(-r.y,r.x)*a;}
   if(body>.5&&hem.y>0.){float s=smoothstep(hem.x,hem.y,p.y)*(1.-smoothstep(hem.z-7.,hem.z+7.,p.x)*(1.-smoothstep(hem.w-7.,hem.w+7.,p.x)));d.x+=3.2*gain*s*flow(s*1.4,p.x*.02+.5);}
   if(burst.x>0.){
     vec2 r=p-burst.xy;float c=cos(burst.w),s=sin(burst.w);
-    d=vec2(c*r.x-s*r.y,s*r.x+c*r.y)*burst.z-r+vec2(sin(1.4*t+p.y*.045),cos(1.2*t+p.x*.04))*1.4;
+    d=vec2(c*r.x-s*r.y,s*r.x+c*r.y)*burst.z-r+vec2(sin(1.4*t+p.y*.045),cos(1.2*t+p.x*.04))*1.4+fly;
   }
   src=p-org.zw+org.xy;art=p;
   vec2 q=(p+d*amp+vec2(par,0.))*cam.z+cam.xy;
@@ -688,7 +728,7 @@ void main(){
   gl_Position=vec4(q/view*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }`;
 const FRAG = `precision highp float;varying vec2 src;varying vec2 art;uniform sampler2D tex;uniform vec2 atlas;uniform vec4 org;
-uniform float sharp,lid,body,t,sweep;uniform vec4 eye[2];uniform vec4 glow;uniform float shine,fade,flat_;
+uniform float sharp,lid,body,t,sweep;uniform vec4 eye[2];uniform vec4 glow;uniform float shine,fade,flat_,burn;
 vec4 px(vec2 v){v-=.5;vec2 i=floor(v),f=clamp((v-i-.5)*sharp+.5,0.,1.);return texture2D(tex,(i+f+.5)/atlas);}
 void main(){
   vec4 c=px(src);
@@ -706,6 +746,7 @@ void main(){
     c.rgb+=c.a*exp(-dot(g,g))*(.1+.1*sin(2.09*t)+.42*band)*vec3(.75,.95,1.);
   }
   float w=(art.x*.9+art.y*.5-sweep)/18.;c.rgb+=c.a*exp(-w*w)*.38*vec3(.8,.95,1.);
+  c.rgb=mix(c.rgb,vec3(1.,.93,.7)*c.a,burn);
   gl_FragColor=vec4(min(c.rgb,c.aaa),c.a)*fade;
 }`;
 
@@ -729,6 +770,8 @@ export interface RigFrame {
   amp?: number;
   /** hard drop shadow, canvas px */
   shadow?: V2;
+  /** cracks shown so far (0-3); seconds since the armour burst; 1 = white hot */
+  crack?: number; since?: number; burn?: number;
 }
 interface Loaded { rig: LayerRig; tex: WebGLTexture | null; vbo: WebGLBuffer | null; ibo: WebGLBuffer | null; parts: { l: Layer; from: number; n: number }[] }
 
@@ -761,7 +804,7 @@ export class LayerRigView {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('layerRig link');
     gl.useProgram(prog);
-    for (const n of ['atlas', 'org', 'view', 'cam', 't', 'wind', 'par', 'body', 'held', 'root', 'hang', 'move', 'phase', 'grip', 'breath', 'air', 'late', 'sway', 'neck', 'tilt', 'soft', 'loose', 'sharp', 'lid', 'sweep', 'eye', 'glow', 'shine', 'fade', 'rock', 'up', 'pin', 'hem', 'burst', 'gain', 'amp', 'nudge', 'flat_', 'wide', 'turn']) this.u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['atlas', 'org', 'view', 'cam', 't', 'wind', 'par', 'body', 'held', 'root', 'hang', 'move', 'phase', 'grip', 'breath', 'air', 'late', 'sway', 'neck', 'tilt', 'soft', 'loose', 'sharp', 'lid', 'sweep', 'eye', 'glow', 'shine', 'fade', 'rock', 'up', 'pin', 'hem', 'burst', 'gain', 'amp', 'nudge', 'flat_', 'wide', 'turn', 'fly', 'burn']) this.u[n] = gl.getUniformLocation(prog, n);
     gl.enableVertexAttribArray(0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -868,18 +911,23 @@ export class LayerRigView {
     gl.uniform1f(u.sweep, f.sweep ?? -999);
     gl.uniform1f(u.amp, f.amp ?? 1);
     gl.uniform1f(u.turn, this.rig.mirror ? 1 : 0);
+    gl.uniform1f(u.burn, f.burn ?? 0);
+    const since = f.since ?? 9, flown = 0.74 * (1 - Math.exp(-9 * since)) + 0.13 * since; // bursts out, hangs in the air, then falls
     for (const flat of f.shadow ? [1, 0] : [0]) {
     gl.uniform1f(u.flat_, flat);
     gl.uniform2fv(u.nudge, flat ? f.shadow! : [0, 0]);
     if (flat) gl.disable(gl.BLEND); else gl.enable(gl.BLEND);
     for (const { l, from, n } of this.now.parts) {
-      const h = l.hang;
+      if (l.crack && l.crack > (f.crack ?? 0)) continue;
+      const h = l.hang, sh = l.shard;
       gl.uniform4f(u.org, l.box[0], l.box[1], l.box[2], l.box[3]);
       gl.uniform1f(u.par, l.depth * (f.depth ?? 0));
       gl.uniform1f(u.body, l.body ? 1 : 0);
       gl.uniform1f(u.shine, l.grip && rig.glow ? 1 : 0);
-      gl.uniform1f(u.rock, l.rock ?? 1);
-      const [size, turn, alpha] = f.burst ?? [1, 0, 1];
+      const nod = (a: number) => ease(a, a + 0.13, since) * (1 - ease(a + 0.17, a + 0.36, since));
+      gl.uniform1f(u.rock, l.beckon ? l.beckon * (nod(0.62) + nod(1.02)) : 0.0087 * (l.rock ?? 1) * Math.sin(1.05 * t - 0.3));
+      const [size, turn, alpha] = sh ? [1 + sh[3] * flown, sh[2] * (flown + 0.5 * since), 1] : f.burst ?? [1, 0, 1];
+      gl.uniform2f(u.fly, sh ? sh[0] * flown : 0, sh ? sh[1] * flown + 24 * since * since : 0);
       gl.uniform4f(u.burst, ...(l.burst ?? [0, 0] as V2), size, turn);
       gl.uniform1f(u.fade, l.burst ? alpha : 1);
       gl.uniform2fv(u.grip, l.grip ?? [0, 0]);
@@ -978,7 +1026,7 @@ export function livePortrait(img: HTMLImageElement | null, id: string, opt: { wa
 }
 
 // ---- cut-ins: one prepared view with every pose of the heroes in this fight, built behind the loading screen ----
-const POSES = ['atk_a', 'atk_b', 'atk_c', 'hurt_a', 'hurt_b'];
+const POSES = ['atk_a', 'atk_b', 'atk_c', 'hurt_0', 'hurt_a', 'hurt_b', 'hurt_c'];
 export const cutInRigKeys = (heroes: string[]) => heroes.flatMap(h => POSES.map(p => `${h}_${p}`)).filter(k => k in LAYER_RIGS);
 let ready: LayerRigView | null = null;
 // one art pixel is about one CSS px in the band: 2x is already sharp, 3x only costs frames
@@ -1008,14 +1056,18 @@ export async function warmCutInRig(heroes: string[]): Promise<void> {
  * Attack: the hero rushes in, stops, the blow bursts open and hair, cloth and body follow through.
  * Hurt: the blow throws the hero back from the enemy's side, shards fly, everything swings after it and settles.
  */
-export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: number, cssH: number): { canvas: HTMLCanvasElement; draw(k: number, sec: number): void } | null {
-  // the pose of this armour stage, or the nearest one that exists (bosses: 1-3 attack, 1-2 hurt poses)
-  const want = hurt ? (stage >= 2 ? ['hurt_b', 'hurt_a'] : ['hurt_a']) : ['atk_c', 'atk_b', 'atk_a'].slice(2 - Math.min(2, stage));
+export interface CutInRig { canvas: HTMLCanvasElement; draw(k: number, sec: number): void; /** seconds until the armour bursts (0 = at once) */ breakAt: number; proud: boolean }
+/** When the cracks run, then the burst (seconds). */
+export const BREAK = { cracks: [0.2, 0.33, 0.44], at: 0.56 };
+export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: number, cssH: number): CutInRig | null {
+  // the pose of this armour stage, or the nearest one that exists (bosses: 1-3 attack, 1-3 hurt poses)
+  const want = hurt ? ['hurt_c', 'hurt_b', 'hurt_a'].slice(3 - Math.max(1, Math.min(3, stage))) : ['atk_c', 'atk_b', 'atk_a'].slice(2 - Math.min(2, stage));
   const key = want.map(p => `${hero}_${p}`).find(k => k in LAYER_RIGS);
   if (!key || !ready || ready.lost || !ready.pick(key)) return null;
-  const v = ready, c = v.canvas, { focus, at, tall } = v.rig.frame!;
+  const v = ready, c = v.canvas, { focus, at, tall } = v.rig.frame!, proud = !!v.rig.proud, look = v.rig.beforeFocus;
+  const before = v.rig.before && v.keys().includes(v.rig.before) ? v.rig.before : '', breakAt = before ? BREAK.at : 0;
   const T0 = 0.95;
-  let dpr = 1, art = 1, last = 0, slow = 0;
+  let dpr = 1, art = 1, last = 0, slow = 0, burst = !before;
   const fit = () => {
     dpr = cutInDpr(); art = (cssH / tall) * dpr;
     [c.width, c.height] = [Math.round(cssW * dpr), Math.round(cssH * dpr)];
@@ -1023,26 +1075,48 @@ export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: n
   fit();
   const from = hurt ? 0.02 : 0.3; // when the body meets the stop
   v.jolt = t => {
-    const s = t - T0 - from;
+    const s = t - T0 - from - breakAt;
     if (s < 0) return [0, 0];
+    if (proud) return [0, 5 * Math.exp(-4 * s) * Math.sin(9 * s)];
     return hurt
       ? [-11 * Math.exp(-3.2 * s) * Math.sin(Math.min(8.5 * s, 40)), 5 * Math.exp(-3.6 * s) * Math.sin(10 * s)]
       : [8 * Math.exp(-3.6 * s) * Math.sin(8.5 * s), 3 * Math.exp(-4 * s) * Math.sin(9 * s)];
   };
+  /** the armour takes the blow, cracks run over it, he shakes harder and harder */
+  const crackle = (sec: number) => {
+    v.pick(before);
+    const b = v.rig.frame!, mid = look ?? b.focus, step = BREAK.cracks.filter(q => sec >= q).length, z = (cssH / b.tall) * dpr * (1.02 + 0.07 * (sec / breakAt));
+    const since = step ? sec - BREAK.cracks[step - 1] : 9, shake = dpr * (step ? 1 + 5 * Math.exp(-since * 16) : 0), e = 1 - (1 - Math.min(1, sec / 0.2)) ** 3;
+    v.draw(T0 + sec, {
+      cam: [c.width * (b.at[0] + 0.12 * (1 - e)) - mid[0] * z + shake * Math.sin(sec * 90), c.height * b.at[1] - mid[1] * z + shake * Math.cos(sec * 77), z],
+      wind: 0.6, depth: -1, crack: step, burst: [0.5 + 0.5 * e, 0, e], burn: 0.35 * Math.exp(-since * 14) * (step ? 1 : 0)
+    });
+  };
   v.reset(T0, hurt ? [-30, 30] : [18, 26]);
   return {
-    canvas: c,
+    canvas: c, breakAt, proud,
     draw(k, sec) {
       const ms = (sec - last) * 1000;
       last = sec;
       slow = ms > 24 && ms < 200 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow >= 6 && dpr > 1) { bandDpr = Math.max(1, dpr - 0.5); slow = 0; fit(); }
+      if (sec < breakAt) { crackle(sec); return; }
+      if (!burst) { burst = true; v.pick(key); v.reset(T0 + sec, proud ? [0, 0] : [-30, 30]); }
+      const now = sec;
+      sec -= breakAt;
       const e = 1 - (1 - Math.min(1, sec / (hurt ? 0.7 : 0.5))) ** 3;
       const open = 1 - (1 - Math.max(0, Math.min(1, (sec - (hurt ? 0 : 0.14)) / (hurt ? 0.55 : 0.5)))) ** 3;
+      const burn = before ? (proud ? 1 - ease(0.12, 0.5, sec) : 0.9 * Math.exp(-sec * 13)) : 0;
+      if (proud) { // no pain any more: the light fades, he stands there and grins
+        const z = art * (1 + 0.08 * ease(0, 1.6, sec) + 0.16 * (1 - e));
+        v.draw(T0 + now, { cam: [c.width * at[0] - focus[0] * z, c.height * at[1] - focus[1] * z, z], wind: 0.4, since: sec, burn });
+        return;
+      }
       const z = art * (hurt ? 1.1 - 0.08 * ease(0, 1, k) + 0.1 * (1 - e) : 1 + 0.05 * ease(0, 1, k) + 0.12 * (1 - e));
       const shake = hurt ? 5 * dpr * Math.exp(-sec * 7) : 0;
-      const x = c.width * (at[0] + (hurt ? -0.02 : 0.02) * (k - 0.5) + (hurt ? 0.3 : -0.5) * (1 - e)) + shake * Math.sin(sec * 70);
-      v.draw(T0 + sec, {
+      const x = c.width * (at[0] + (hurt ? -0.02 : 0.02) * (k - 0.5) + (hurt ? (before ? 0.12 : 0.3) : -0.5) * (1 - e)) + shake * Math.sin(sec * 70);
+      v.draw(T0 + now, {
+        since: sec, burn,
         cam: [x - focus[0] * z, c.height * at[1] - focus[1] * z + shake * Math.cos(sec * 61), z],
         wind: (hurt ? 2 : 1.6) * Math.exp(-sec * 1.9), depth: (1 - e) * (hurt ? -4 : 5) - 1.2 + 1.8 * k,
         burst: hurt ? [0.35 + 0.65 * open + 0.09 * sec, 0, Math.min(1, sec / 0.08)] : [0.5 + 0.5 * open + 0.03 * sec, -0.7 * (1 - open) + 0.035 * sec, Math.min(1, open * 2)],

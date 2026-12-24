@@ -3,7 +3,7 @@ import { drawChibi, isChibi } from './chibiBoss';
 import { SFX } from '../audio/sfx';
 import type { StageDef } from '../data/itemsAndStages';
 import { isAdultMode, save } from '../state/saveStore';
-import { openCutInRig } from './layerRig';
+import { BREAK, openCutInRig, type CutInRig } from './layerRig';
 import { getBossCutInAssetPath, getCutInAssetPath, getLoadedSprite, preloadSprite } from './assetLoader';
 import { drawBoss24 } from './bossAndUnitRenderer';
 import { drawHero24 } from './heroRenderer';
@@ -375,15 +375,17 @@ const RIG_SCENE: Record<string, [string, string, string]> = {
   boss9: ['#1f5058', '#4c9c98', '#ffeaa0'],
   boss10: ['#2c3c84', '#6078c8', '#fff0b8']
 };
-/** Bosses with rigged poses. The General's last armour break keeps the owner's own picture. */
+/** Bosses with rigged poses (cut-ins). */
 export const bossRigId = (s?: { id: number; artId?: number } | null) => (s && s.id !== 900 && s.artId && s.artId <= 10 ? `boss${s.artId}` : null);
 /** armour break: the band turns hot */
 const HURT_SCENE: [string, string, string] = ['#7a2438', '#c8505a', '#ffd9b0'];
+/** the last break, laughed off: warm gold */
+const PROUD_SCENE: [string, string, string] = ['#8a4a24', '#e8a040', '#fff0b8'];
 
 /** Living cut-in: rays and driven streaks behind, the rigged hero in front, everything stays inside the band. */
 async function playRigCutIn(
   ov: HTMLElement, strip: HTMLElement, cv: HTMLCanvasElement, cx: CanvasRenderingContext2D, caption: HTMLElement | null,
-  rig: { canvas: HTMLCanvasElement; draw(k: number, sec: number): void }, enemy: boolean, [dark, mid, light]: [string, string, string], hurt: boolean
+  rig: CutInRig, enemy: boolean, [dark, mid, light]: [string, string, string], hurt: boolean
 ): Promise<void> {
   const W = 195, H = 110, [ow, oh] = [cv.width, cv.height];
   [cv.width, cv.height] = [W, H];
@@ -391,13 +393,23 @@ async function playRigCutIn(
   strip.insertBefore(rig.canvas, cv.nextSibling);
   strip.classList.add('rigged');
   strip.classList.toggle('boss-side', enemy);
+  strip.classList.toggle('breaks', rig.breakAt > 0);
   caption?.classList.toggle('boss-side', enemy);
   strip.style.backgroundColor = hurt ? '#2a1024' : '#1b1838';
   const away = hurt !== enemy; // streaks always run the way the blow travels
-  const glow = cx.createRadialGradient(88, 52, 8, 88, 52, 118);
-  glow.addColorStop(0, mid); glow.addColorStop(0.45, dark); glow.addColorStop(1, hurt ? '#2a1024' : '#1b1838');
-  const scene = (sec: number) => {
-    cx.globalAlpha = 1; cx.fillStyle = glow; cx.fillRect(0, 0, W, H);
+  const sky = (a: string, b: string, c: string) => {
+    const g = cx.createRadialGradient(88, 52, 8, 88, 52, 118);
+    g.addColorStop(0, a); g.addColorStop(0.45, b); g.addColorStop(1, c);
+    return g;
+  };
+  const glow = sky(mid, dark, hurt ? '#2a1024' : '#1b1838'), hush = rig.breakAt ? sky('#4a3a6c', '#2a2148', '#16122c') : glow; // before the armour goes: held breath, dark
+  if (rig.breakAt) { // PATCH 250: crack, crack, crack ... and it bursts
+    BREAK.cracks.forEach((q, i) => setTimeout(() => SFX.crunch(i), q * 1000));
+    setTimeout(() => SFX.armorBreak(), rig.breakAt * 1000);
+  } else if (hurt) SFX.armorBreak();
+  const scene = (all: number) => {
+    const sec = all < rig.breakAt ? all * 0.35 : all - rig.breakAt;
+    cx.globalAlpha = 1; cx.fillStyle = all < rig.breakAt ? hush : glow; cx.fillRect(0, 0, W, H);
     cx.fillStyle = light;
     for (let i = 0; i < 13; i++) { // slow turning rays
       const a = i * 0.4833 + sec * (i % 2 ? 0.1 : -0.07), w = 0.05 + (i % 3) * 0.035;
@@ -413,7 +425,12 @@ async function playRigCutIn(
       const x = away ? W - run - len : run;
       for (let q = 0; q < 4; q++) { cx.globalAlpha = 0.1 + (away ? 3 - q : q) * 0.13; cx.fillRect(Math.round(x + q * len / 4), y, Math.ceil(len / 4), i % 5 ? 1 : 2); }
     }
-    const flash = Math.max(0, 1 - sec / 0.2) * 0.8;
+    const flash = all < rig.breakAt ? 0 : Math.max(0, 1 - sec / 0.2) * (rig.breakAt ? 1 : 0.8);
+    if (rig.breakAt && all >= rig.breakAt && sec < 0.55) { // the blast runs out as a ring of light
+      const r = 20 + 190 * (1 - (1 - sec / 0.55) ** 3);
+      cx.strokeStyle = light; cx.lineWidth = 9 * (1 - sec / 0.55); cx.globalAlpha = 0.8 * (1 - sec / 0.55);
+      cx.beginPath(); cx.arc(enemy ? W * 0.58 : W * 0.42, 55, r, 0, 7); cx.stroke();
+    }
     if (flash) { cx.globalAlpha = flash; cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, W, H); }
     cx.globalAlpha = 1;
   };
@@ -430,7 +447,7 @@ async function playRigCutIn(
   await sleep(2300);
   cancelAnimationFrame(raf);
   ov.classList.remove('active');
-  strip.classList.remove('rigged', 'boss-side');
+  strip.classList.remove('rigged', 'boss-side', 'breaks');
   caption?.classList.remove('boss-side');
   rig.canvas.remove();
   [cv.width, cv.height] = [ow, oh];
@@ -515,7 +532,7 @@ export async function playCutIn({
   const isPvpBoss = who === 'boss' && stageObj?.id === 900 && ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'].includes(theme);
 
   // PATCH 220/221: heroes with rigged poses come alive, both when they strike and when their armour breaks
-  const bossId = who === 'boss' && !isPvpBoss && !(stageObj?.artId === 1 && !isSkill && abStage >= 3) ? bossRigId(stageObj) : null;
+  const bossId = who === 'boss' && !isPvpBoss ? bossRigId(stageObj) : null;
   if (who === 'hero' || isPvpBoss || bossId) {
     const heroId = bossId ?? (isPvpBoss ? theme : heroKey);
     const band = 220, rig = openCutInRig(heroId, isAdultMode() ? abStage : 0, !isSkill, ov.clientWidth || strip.clientWidth || 390, band);
@@ -525,11 +542,12 @@ export async function playCutIn({
         ? bossId === 'boss8' || (bossId === 'boss5' && (!isAdultMode() || abStage < 1))
         : bossId !== 'boss8')); // off heads and raised arms
       portraitImg?.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
-      await playRigCutIn(ov, strip, cv, cx, captionEl, rig, who === 'boss', isSkill ? RIG_SCENE[heroId] || themeCols[heroId] || themeCols.striker : HURT_SCENE, !isSkill);
+      await playRigCutIn(ov, strip, cv, cx, captionEl, rig, who === 'boss', isSkill ? RIG_SCENE[heroId] || themeCols[heroId] || themeCols.striker : rig.proud ? PROUD_SCENE : HURT_SCENE, !isSkill);
       return;
     }
   }
 
+  if (!isSkill) SFX.armorBreak();
   // Ordered fallback chain:
   // If attacking while damaged (isSkill && abStage >= 1): _sN_atk.png -> _sN.png -> base.png
   // If taking armor-break hit (!isSkill && abStage >= 1): _sN.png -> base.png

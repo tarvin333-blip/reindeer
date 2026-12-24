@@ -4557,6 +4557,12 @@ canvas.board-preview.held { cursor:grabbing; }
 .cutin-strip.rigged .cutin-caption { top: 16px; bottom: auto; right: 8px; max-width: 34%; }
 .cutin-strip.rigged .cutin-caption.boss-side { right: auto; left: 8px; }
 .cutin-strip.rigged .cutin-caption.low { top: auto; bottom: 14px; }
+/* the plate waits until the armour has burst (PATCH 250) */
+#cutinOverlay.active .cutin-strip.breaks .cutin-caption { animation-name: cutinCaptionLate; }
+@keyframes cutinCaptionLate {
+  0%, 27%, 91%, 100% { opacity: 0; }
+  34%, 84% { opacity: 1; }
+}
 
 /* ---- One live portrait (PATCH 222): the moving canvas lies exactly over its still picture ---- */
 .cs-car-slide { transition: transform .52s cubic-bezier(.22, 1, .36, 1), opacity .42s ease; }
