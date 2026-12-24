@@ -1,4 +1,4 @@
-import { preloadSfxPack } from '../audio/sfx';
+import { preloadSfxPack, coverSound } from '../audio/sfx';
 import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawLoadingScene } from '../graphics/loadingScene';
 
@@ -188,6 +188,8 @@ let gone: Promise<void> = Promise.resolve();
 /** Resolves when no loading screen covers the scene any more. */
 export const curtainUp = (): Promise<void> => gone;
 const nextFrame = (): Promise<number> => new Promise(r => requestAnimationFrame(r));
+/** Resolves once what was just changed is really on the screen (two frames; a hidden tab gets 250 ms). */
+export const painted = (): Promise<unknown> => Promise.race([nextFrame().then(nextFrame), new Promise(r => setTimeout(r, 250))]);
 /** A new scene stutters while it draws everything for the first time. Wait until three frames in a row are on time (at most 1.5 s). */
 async function steady(): Promise<void> {
   const from = performance.now();
@@ -295,6 +297,7 @@ export function runLoading(opts: LoadingOptions, onDone: () => void): void {
           const { settle } = opts;
           let lift = (): void => { /* set below */ };
           gone = new Promise(r => { lift = r; }); // set before the scene starts: it may ask at once
+          coverSound(true);
           try {
             onDone();
             const work = async (): Promise<void> => { await nextFrame(); await settle(); await steady(); };
@@ -302,6 +305,8 @@ export function runLoading(opts: LoadingOptions, onDone: () => void): void {
           } catch (e) { console.warn(e); }
           stopLoadingAnim();
           screen.classList.remove('show');
+          await painted(); // the picture first, then everything that sounds
+          coverSound(false);
           lift();
           return;
         }

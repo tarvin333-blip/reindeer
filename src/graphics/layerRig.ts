@@ -1070,7 +1070,8 @@ export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: n
   let dpr = 1, art = 1, last = 0, slow = 0, burst = !before;
   const fit = () => {
     dpr = cutInDpr(); art = (cssH / tall) * dpr;
-    [c.width, c.height] = [Math.round(cssW * dpr), Math.round(cssH * dpr)];
+    const w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
+    if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h]; // a new drawing buffer only when the size really changes
   };
   fit();
   const from = hurt ? 0.02 : 0.3; // when the body meets the stop

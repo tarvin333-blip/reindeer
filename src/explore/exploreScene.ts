@@ -850,10 +850,10 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     ex.grace = 2;
     reveal(ex);
     showScreen('exploreScreen');
-    startZoneAudio(ex.zone);
     ex.paused = true;
     await curtainUp();
     if (ex !== trip) return;
+    startZoneAudio(ex.zone); // the zone is heard once it is seen
     ex.paused = false;
     if (ex.candy) showToast('Amber syrup slows you. Heart candies restore 10% HP!');
     if (ex.magma) showToast('Cross at narrow spots. Lava burns every 0.5s!');

@@ -453,7 +453,14 @@ async function playRigCutIn(
   [cv.width, cv.height] = [ow, oh];
 }
 
-export async function playCutIn({
+/** PATCH 255: everything behind a cut-in holds still, so the phone has only the cut-in to draw. */
+export async function playCutIn(options: CutInOptions): Promise<void> {
+  const behind = document.getElementById('battleScreen');
+  behind?.classList.add('behind-cutin');
+  try { await runCutIn(options); } finally { behind?.classList.remove('behind-cutin'); }
+}
+
+async function runCutIn({
   who = 'hero',
   stageObj = null,
   abStage = 0,

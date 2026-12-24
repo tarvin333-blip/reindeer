@@ -1529,7 +1529,6 @@ body {
 #cutinOverlay {
   position: absolute;
   inset: 0;
-  background-color: rgba(54, 45, 66, 0.72);
   display: none;
   align-items: center;
   justify-content: center;
@@ -1538,6 +1537,9 @@ body {
   overflow: hidden;
 }
 #cutinOverlay.active { display: flex; }
+/* PATCH 255: the dimming is its own sheet that only changes opacity (no repaint of the whole screen) */
+#cutinOverlay::before { content: ''; position: absolute; inset: 0; background: rgb(54, 45, 66); opacity: 0.72; }
+#battleScreen.behind-cutin * { animation-play-state: paused !important; }
 
 /* The band is stationary. Only the opening and the two horizontal rails move. */
 .cutin-strip {
@@ -3507,12 +3509,12 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
   0%, 9%, 91%, 100% { opacity: 0; }
   16%, 84% { opacity: 1; }
 }
-#cutinOverlay.active { animation: cutinDim 2.25s ease forwards; }
+#cutinOverlay.active::before { animation: cutinDim 2.25s ease forwards; }
 @keyframes cutinDim {
-  0% { background-color: rgba(54, 45, 66, 0); }
-  8% { background-color: rgba(54, 45, 66, 0.78); }
-  90% { background-color: rgba(54, 45, 66, 0.72); }
-  100% { background-color: rgba(54, 45, 66, 0); }
+  0% { opacity: 0; }
+  8% { opacity: 0.78; }
+  90% { opacity: 0.72; }
+  100% { opacity: 0; }
 }
 
 /* Full pixel-art hero sprites (64x64 frames, heroSprites.ts) */

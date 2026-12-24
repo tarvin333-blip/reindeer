@@ -46,7 +46,7 @@ import { cancelLiveDuel, duelHpPool, duelReportLose, duelReportQuit, onDuelBattl
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
 import { dev, getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
-import { curtainUp, runLoading, warmAudio } from '../ui/loadingScreen';
+import { curtainUp, painted, runLoading, warmAudio } from '../ui/loadingScreen';
 import { showScreen, showToast } from '../ui/screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from '../ui/tutorialSpotlight';
 import {
@@ -1390,6 +1390,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
     main.textContent = 'READY...';
     main.classList.remove('rf-fight');
     ov.classList.add('show');
+    await painted(); // the word is seen, then the drum
     SFX.ready();
   }
 
@@ -1411,6 +1412,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
     main.style.animation = 'none';
     void main.offsetWidth;
     main.style.animation = '';
+    await painted();
     SFX.fight();
   }
 
@@ -1946,7 +1948,6 @@ export function initBattleInputs(): void {
   else window.addEventListener('resize', resizeBoard);
 }
 
-let cutInFrame = 0;
 export function tickBattle(dt: number): void {
   if (!battle.active) return;
   if (tickFreezeFx(freezeShown(battle.bossFreezeTimer))) updateBattleHUD();
@@ -2050,7 +2051,7 @@ export function tickBattle(dt: number): void {
       }
     }
   }
-  // the board stands still behind a cut-in: every 4th frame is enough, the rest belongs to the hero
-  if (battle.phase === 'CUTIN' && ++cutInFrame % 4) return;
+  // PATCH 255: behind a cut-in the board is not repainted (a big canvas to send to the screen); it stands as it was
+  if (document.getElementById('battleScreen')?.classList.contains('behind-cutin')) return;
   renderBattleCanvas(performance.now() / 1000);
 }

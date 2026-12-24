@@ -136,7 +136,20 @@ function fadeAudioVolume(audio: HTMLAudioElement, from: number, to: number, durM
   requestAnimationFrame(step);
 }
 
+/* PATCH 255: a scene that is being set up behind the loading screen makes no sound. One-shots are dropped,
+   and the music it asks for starts when the screen is really on the glass. */
+let covered = false;
+let heldBgm: [BgmTrack, { crossfade?: boolean; rate?: number }] | null = null;
+export function coverSound(on: boolean): void {
+  covered = on;
+  if (on) heldBgm = null;
+  // a tick later: whoever waited for the screen may ask for other music first, and that one wins
+  else setTimeout(() => { const h = heldBgm; heldBgm = null; if (h && !covered) playBgm(...h); }, 0);
+}
+
 export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: number } = {}): void {
+  if (covered) { heldBgm = [track, opts]; return; }
+  heldBgm = null;
   stopCozyFantasyBgm();
   stopVictoryBgm();
   const src = `${import.meta.env.BASE_URL}${BGM_FILES[track]}`;
@@ -190,6 +203,7 @@ export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: num
 }
 
 export function stopBgm(): void {
+  heldBgm = null;
   stopCozyFantasyBgm();
   stopVictoryBgm();
   if (bgmAudio) {
@@ -231,7 +245,7 @@ function noiseBurst(
   filterType: BiquadFilterType = 'bandpass',
   delay = 0
 ): void {
-  if (!level('sfx')) return;
+  if (covered || !level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
@@ -263,7 +277,7 @@ export function tone(
   slideTo: number | null = null,
   delay = 0
 ): void {
-  if (!level('sfx')) return;
+  if (covered || !level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
@@ -426,7 +440,7 @@ export interface Fit {
   fall?: number;
 }
 export function playFit(key: SfxSampleKey, vol = 0.55, rate = 1, fit: Fit = {}, fallback?: () => void): void {
-  if (!level('sfx')) return;
+  if (covered || !level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
