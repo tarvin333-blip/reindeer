@@ -359,7 +359,7 @@ def boss(key,rows):
   return A
 def parts(key): # layers the owner drew one by one (docs/rig/parts.py)
   d=ROOT+'docs/rig/boss/'+PARTS[key]+'/';return {n[:-4]:np.array(Image.open(d+n).convert('RGBA')) for n in sorted(os.listdir(d)) if n.endswith('.png')}
-PARTS={'boss2_hurt_0':'2_parts','boss2_hurt_a':'2_hit1_parts'}
+PARTS={'boss2_hurt_0':'2_parts','boss2_hurt_a':'2_hit1_parts','boss2_hurt_b':'2_hit2_parts'}
 def flat(key): # the whole figure before the blow
   if key not in PARTS: return boss(key,262)
   L=parts(key);o=Image.new('RGBA',(L['body'].shape[1],L['body'].shape[0]))
@@ -525,6 +525,12 @@ PLATES={
   'iceG':([(44,40),(58,46),(50,58)],(74,140)),'iceH':([(32,46),(46,44),(44,62)],(122,166)),
   'chipA':([(36,40),(43,38),(42,47)],(112,152)),'chipB':([(44,44),(51,46),(46,52)],(156,146)),'chipC':([(38,52),(45,50),(43,58)],(80,132)),
   'chipD':([(48,38),(54,42),(49,47)],(166,152)),'chipE':([(32,42),(39,44),(34,50)],(104,140)),'chipF':([(40,34),(47,36),(42,42)],(66,118))}),
+'boss2_hurt_b':('boss2_hurt_a',(112,128),{ # his scarf goes: rags of it, and the ice on his chest
+  'ragA':([(22,104),(40,102),(48,112),(34,122),(24,118)],(66,112)),'ragB':([(26,112),(38,106),(46,116),(32,122)],(58,126)),'ragC':([(56,100),(72,92),(78,104),(62,112)],(98,122)),
+  'iceA':([(76,274),(90,268),(98,282),(86,292)],(60,140)),'iceB':([(90,268),(106,276),(104,290),(96,286)],(84,150)),'iceC':([(78,286),(90,284),(100,298),(84,300)],(152,148)),
+  'iceD':([(96,286),(108,290),(102,302),(92,296)],(134,162)),'iceE':([(82,272),(92,264),(96,276),(88,286)],(74,128)),
+  'chipA':([(84,276),(91,274),(90,283)],(108,150)),'chipB':([(92,280),(99,282),(94,288)],(158,158)),'chipC':([(86,288),(93,286),(91,294)],(70,120)),
+  'chipD':([(96,274),(102,278),(97,283)],(120,146)),'chipE':([(80,278),(87,280),(82,286)],(90,136))}),
 }
 def rough(p,seed): # an outline that has been broken, not cut
   rng=np.random.default_rng(seed);o=[]
@@ -567,7 +573,7 @@ def cracks(key): # drawn on the pose BEFORE the blow; they run out from where it
     line|=np.array(m)>0
     solid=nd.binary_erosion(A[...,3]>0,iterations=2);r,g,b=(A[...,i] for i in range(3));skin=(r>g+45)&(g>b+18)&(r>150)&(g>95)&(g<190)&(b<130)
     keep=solid&~nd.binary_opening(skin,iterations=2)
-    if ice: yy,xx=np.indices((H,W));keep&=~((yy<116)&(xx>112))&(yy>78)&(yy<176)&(parts(key)['mace'][...,3]==0) # not over face, scarf or belt
+    if ice: yy,xx=np.indices((H,W));keep&=(~((yy<116)&(xx>112))&(yy>78)&(yy<176) if key=='boss2_hurt_0' else (yy>112)&(yy<166)&(xx<171))&(parts(key)['mace'][...,3]==0) # not over face, scarf or belt
     line&=keep;yy,xx=np.indices((H,W));D=np.hypot(xx-hit[0],yy-hit[1]);glow=nd.binary_dilation(line)&keep
     for i,(lo,hi) in enumerate([(0,34),(34,72),(72,400)]):
       o=np.zeros((H,W,4),int);z=(D>=lo)&(D<hi);o[glow&z]=(150,226,255,255) if ice else (214,96,40,255);o[line&z]=(24,70,140,255) if ice else (255,240,190,255)

@@ -26,6 +26,8 @@ interface Layer {
   burst?: V2;
   /** a plate of broken armour (PATCH 250): [speed x, speed y, spin, how much nearer it comes] */
   shard?: V4;
+  /** this piece flies off in this pose: not drawn when the pose is only the one before the next break, or borrowed for a later stage */
+  gone?: boolean;
   /** cracks in the armour, step 1-3: shown once RigFrame.crack reaches it */
   crack?: number;
   body?: boolean;
@@ -472,7 +474,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
   // both drawn in parts by the owner (docs/rig/parts.py)
   boss2_hurt_a: pose('boss2_hurt_a', {
     scarf: { depth: -1.2, hang: { ...stream(72, 96, 72, [8, 9], [0.03, 0, 0], [-4, -2]), wave: 2 } },
-    hat: { depth: 1.2, burst: [112, 50] },
+    hat: { depth: 1.2, burst: [112, 50], gone: true },
     body: BODY,
     skirt: { depth: 0.4, hang: vert(205, 55, [6, 3], [0.03, 0, 0], 1.6, 0) },
     arm: { depth: 0.6, grip: [173, 107], rock: 1.1 },
@@ -480,6 +482,16 @@ const LAYER_RIGS: Record<string, LayerRig> = {
   }, {
     breath: { full: 128, none: 172, lift: 3 }, up: [165, 225], neck: { pivot: [112, 92], top: 82, bottom: 100, wide: 34 },
     soft: [[0, 0, 1, 1], [0, 0, 1, 1]], frame: { focus: [138, 112], at: [0.47, 0.5], tall: 212 }, before: 'boss2_hurt_0'
+  }),
+  boss2_hurt_b: pose('boss2_hurt_b', {
+    scarf: { depth: -1.2, burst: [80, 98], shard: [-92, -52, -0.35, 0.12], gone: true },
+    body: BODY,
+    skirt: { depth: 0.4, hang: vert(205, 55, [6, 3], [0.03, 0, 0], 1.6, 0) },
+    arm: { depth: 0.6, grip: [173, 107], rock: 1.4 },
+    mace: { depth: 1, grip: [41, 207], rock: 0.9 }
+  }, {
+    breath: { full: 128, none: 172, lift: 3.6 }, up: [165, 225], neck: { pivot: [112, 92], top: 82, bottom: 100, wide: 34 },
+    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], frame: { focus: [132, 108], at: [0.5, 0.5], tall: 200 }, before: 'boss2_hurt_a'
   }),
   boss2_hurt_0: pose('boss2_hurt_0', {
     scarf: { depth: -1.2, hang: { ...stream(118, 78, 70, [8, 9], [0.03, 0, 0], [-4, -2]), wave: 2 } },
@@ -777,6 +789,8 @@ function blinkAt(t: number): number {
 }
 
 export interface RigFrame {
+  /** pieces marked `gone` flew off earlier */
+  lost?: boolean;
   cam?: V3; wind?: number; depth?: number; sweep?: number; burst?: V3;
   /** 0 = exactly the still picture, 1 = full motion */
   amp?: number;
@@ -930,7 +944,7 @@ export class LayerRigView {
     gl.uniform2fv(u.nudge, flat ? f.shadow! : [0, 0]);
     if (flat) gl.disable(gl.BLEND); else gl.enable(gl.BLEND);
     for (const { l, from, n } of this.now.parts) {
-      if (l.crack && l.crack > (f.crack ?? 0)) continue;
+      if (l.crack && l.crack > (f.crack ?? 0) || l.gone && f.lost) continue;
       const h = l.hang, sh = l.shard;
       gl.uniform4f(u.org, l.box[0], l.box[1], l.box[2], l.box[3]);
       gl.uniform1f(u.par, l.depth * (f.depth ?? 0));
@@ -1103,7 +1117,7 @@ export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: n
     const since = step ? sec - BREAK.cracks[step - 1] : 9, shake = dpr * (step ? 1 + 5 * Math.exp(-since * 16) : 0), e = 1 - (1 - Math.min(1, sec / 0.2)) ** 3;
     v.draw(T0 + sec, {
       cam: [c.width * (b.at[0] + 0.12 * (1 - e)) - mid[0] * z + shake * Math.sin(sec * 90), c.height * b.at[1] - mid[1] * z + shake * Math.cos(sec * 77), z],
-      wind: 0.6, depth: -1, crack: step, burst: [0.5 + 0.5 * e, 0, e], burn: 0.35 * Math.exp(-since * 14) * (step ? 1 : 0)
+      wind: 0.6, depth: -1, crack: step, lost: true, burst: [0.5 + 0.5 * e, 0, e], burn: 0.35 * Math.exp(-since * 14) * (step ? 1 : 0)
     });
   };
   v.reset(T0, hurt ? [-30, 30] : [18, 26]);
@@ -1130,7 +1144,7 @@ export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: n
       const shake = hurt ? 5 * dpr * Math.exp(-sec * 7) : 0;
       const x = c.width * (at[0] + (hurt ? -0.02 : 0.02) * (k - 0.5) + (hurt ? (before ? 0.12 : 0.3) : -0.5) * (1 - e)) + shake * Math.sin(sec * 70);
       v.draw(T0 + now, {
-        since: sec, burn,
+        since: sec, burn, lost: !own,
         cam: [x - focus[0] * z, c.height * at[1] - focus[1] * z + shake * Math.cos(sec * 61), z],
         wind: (hurt ? 2 : 1.6) * Math.exp(-sec * 1.9), depth: (1 - e) * (hurt ? -4 : 5) - 1.2 + 1.8 * k,
         burst: hurt ? [0.35 + 0.65 * open + 0.09 * sec, 0, Math.min(1, sec / 0.08)] : [0.5 + 0.5 * open + 0.03 * sec, -0.7 * (1 - open) + 0.035 * sec, Math.min(1, open * 2)],

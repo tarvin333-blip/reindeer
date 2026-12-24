@@ -7,7 +7,9 @@ import cv2,numpy as np,sys,glob,os
 POSE={
 '2_parts':dict(fist=[(612,470),(640,462),(700,480),(712,520),(706,575),(690,592),(640,590),(622,560)],cut=.60,loose={}),
 '2_hit1_parts':dict(fist=[(712,652),(800,640),(824,668),(820,715),(792,752),(750,748),(713,712)],cut=.585,loose={'hat':'01','arm':'06'},
-  tails=590,joint={'06':[(0,0),(322,0),(322,318),(334,340),(331,372),(322,392),(322,500),(0,500)]})} # the arm turns in the fold beside the shoulder
+  tails=590,joint={'06':[(0,0),(322,0),(322,318),(334,340),(331,372),(322,392),(322,500),(0,500)]})}
+POSE['2_hit2_parts']={**POSE['2_hit1_parts'],'off':(0,0)} # the scarf is torn off and flies by itself in the game (off = moved by x, y); the hat went in the stage before
+# the arm turns in the fold beside the shoulder
 N=sys.argv[1];C=POSE[N];B=sys.argv[2];OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),f'boss/{N}/');K=.3
 rd=lambda p:cv2.imread(p,cv2.IMREAD_UNCHANGED)
 F=rd(glob.glob(B+'/*full.png')[0]);H,W=F.shape[:2]
@@ -36,9 +38,11 @@ wide=lambda a,n:cv2.dilate((a>40).astype('uint8'),np.ones((n,n)))>0
 # body: his own pixels wherever nothing that moves lies on top, the hidden parts underneath
 for k,q in C.get('joint',{}).items():
   m=np.zeros((H,W),'uint8');cv2.fillPoly(m,[np.int32(q)],1);P[k]=P[k]*m[...,None]
-away=C['loose'].values();body=comp(*[P[k] for k in ('08b','09','10','05','06','04','02a','07','01') if k not in away])
+away=C['loose'].values();body=comp(*[P[k] for k in ('08b','09','10','05','06','04','02a','07','01') if k not in away and not ('off' in C and k in ('02a','01'))])
 own=(f[...,3]>250)&(body[...,3]>250)&~wide(P['03'][...,3],9)&~wide(P['08a'][...,3],3)
 for k in away: own&=~wide(P[k][...,3],5)
+if 'off' in C:
+  for k in ('02a','02b','01'): own&=~wide(P[k][...,3],7)
 body[own]=f[own]
 fist=np.zeros((H,W),'uint8');cv2.fillPoly(fist,[np.int32(C['fist'])],1)
 mace=P['03'].copy();on=(fist>0)&(P['07'][...,3]>128);mace[on]=P['07'][on];mace[on]=f[on]
@@ -46,7 +50,8 @@ mace=P['03'].copy();on=(fist>0)&(P['07'][...,3]>128);mace[on]=P['07'][on];mace[o
 sk=P['08a'];cut=int(H*C['cut']);top=sk.copy();top[cut:]=0;lining=sk.copy();lining[...,:3]*=.42;body=comp(body,lining,top)
 hem=sk.copy();hem[:cut-24]=0
 sc=P['02b'].copy()
-if 'tails' in C: loop=sc.copy();loop[:,C['tails']+14:]=0;sc[:,:C['tails']]=0;body=comp(loop,body) # only the tails fly, the loop stays round his neck
+if 'off' in C: sc=cv2.warpAffine(comp(P['02b'],P['02a']),np.float32([[1,0,-C['off'][0]],[0,1,C['off'][1]]]),(W,H));C['loose']={k:v for k,v in C['loose'].items() if k!='hat'}
+elif 'tails' in C: loop=sc.copy();loop[:,C['tails']+14:]=0;sc[:,:C['tails']]=0;body=comp(loop,body) # only the tails fly, the loop stays round his neck
 L={'scarf':sc,'body':body,'skirt':hem,'mace':mace}
 for n,k in C['loose'].items():
   a=P[k].copy();on=(a[...,3]>250)&(f[...,3]>250)&~wide(P['02a'][...,3],5);a[on]=f[on];L[n]=a
