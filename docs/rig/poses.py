@@ -361,7 +361,17 @@ def boss(key,rows):
           for Y in ys: u=(Y*.13+.9*np.sin(Y*.31))%1;V[Y,:int(3+15*abs(2*u-1)*min(1,min(Y-ys[0]+4,ys[-1]-Y+4)/8)),3]=0
   A[A[...,3]==0]=0
   return A
+def parts(key): # layers the owner drew one by one (docs/rig/parts.py)
+  d=ROOT+'docs/rig/boss/'+PARTS[key]+'/';return {n[:-4]:np.array(Image.open(d+n).convert('RGBA')) for n in sorted(os.listdir(d)) if n.endswith('.png')}
+PARTS={'boss2_hurt_0':'2_parts'}
+def flat(key): # the whole figure before the blow
+  if key not in PARTS: return boss(key,262)
+  L=parts(key);o=Image.new('RGBA',(L['body'].shape[1],L['body'].shape[0]))
+  for n in ('scarf','body','skirt','mace'): o.alpha_composite(Image.fromarray(L[n]))
+  return np.array(o).astype(int)
 def cut(key):
+  if key in PARTS:
+    L=parts(key);h,w=L['body'].shape[:2];L.update({n:v.clip(0,255).astype('uint8') for n,v in cracks(key).items()});return (w,h),L
   f,rows,layers,back,front,fxp=S[key]
   if f and f[:5]=='boss/': im=Image.open(ROOT+'docs/rig/'+f+'.png').convert('RGBA').crop((0,0,512,rows)) # zones 6-10: drawn at art size, looking right
   elif f: im=Image.open(PUB+f+('.png' if f[0]=='p' else '.webp')).convert('RGBA');im=im.resize((im.width//2,im.height//2),0).crop((0,0,im.width//2,rows))
@@ -511,6 +521,13 @@ PLATES={
   'chipI':([(140,118),(150,113),(150,121),(142,123)],(186,134)),'chipK':([(206,120),(216,120),(215,129),(207,130)],(98,140)),
   'chipL':([(224,136),(233,137),(231,145),(225,143)],(206,150)),'chipM':([(212,103),(221,103),(220,111),(213,112)],(112,122)),
   'goldR':([(200,103),(210,99),(222,102),(231,111),(218,120),(202,118),(196,114)],(182,156)),'chestL':([(136,117),(150,107),(158,108),(164,117),(158,127),(148,124),(136,129)],(130,152)),'chipJ':([(166,206),(174,208),(173,215),(167,214)],(146,130))}),
+# the Snow King's frozen crust: splinters of his own ice
+'boss2_hurt_a':('boss2_hurt_0',(98,102),{
+  'iceA':([(28,38),(42,32),(50,46),(38,56)],(196,112)),'iceB':([(42,32),(58,40),(56,54),(48,50)],(228,118)),'iceC':([(30,50),(42,48),(52,62),(36,64)],(180,140)),
+  'iceD':([(48,50),(60,54),(54,66),(44,60)],(236,146)),'iceE':([(34,36),(44,28),(48,40),(40,50)],(206,160)),'iceF':([(26,44),(38,42),(40,58),(30,58)],(164,122)),
+  'iceG':([(44,40),(58,46),(50,58)],(214,132)),'iceH':([(32,46),(46,44),(44,62)],(190,170)),
+  'chipA':([(36,40),(43,38),(42,47)],(174,150)),'chipB':([(44,44),(51,46),(46,52)],(222,150)),'chipC':([(38,52),(45,50),(43,58)],(200,126)),
+  'chipD':([(48,38),(54,42),(49,47)],(240,130)),'chipE':([(32,42),(39,44),(34,50)],(186,124)),'chipF':([(40,34),(47,36),(42,42)],(210,146))}),
 }
 def rough(p,seed): # an outline that has been broken, not cut
   rng=np.random.default_rng(seed);o=[]
@@ -521,17 +538,17 @@ def rough(p,seed): # an outline that has been broken, not cut
     for i in range(1,n): j=rng.uniform(-1.5,1.5);L=np.hypot(x1-x0,y1-y0);o.append((x0+(x1-x0)*i/n-(y1-y0)/L*j,y0+(y1-y0)*i/n+(x1-x0)/L*j))
   return o
 def plates(key,size):
-  src,_,P=PLATES[key];A=boss(src,262);W,H=size[0],size[1]+90;out={}
+  src,_,P=PLATES[key];ice=src in PARTS;A=flat(src);W,H=size[0],size[1]+90;out={}
   for q,(n,(p,(cx,cy))) in enumerate(P.items()):
     m=Image.new('L',(A.shape[1],A.shape[0]));ImageDraw.Draw(m).polygon(rough(p,q),fill=1);m=(np.array(m)>0)&(A[...,3]>0)
-    ys,xs=np.nonzero(m);mx,my=round((xs.min()+xs.max())/2),round((ys.min()+ys.max())/2);cloth_=n[:3]=='rag';T=0 if cloth_ else 2 if n[:4]=='chip' else 3
+    ys,xs=np.nonzero(m);mx,my=round((xs.min()+xs.max())/2),round((ys.min()+ys.max())/2);cloth_=n[:3]=='rag';T=0 if cloth_ else 1 if ice else 2 if n[:4]=='chip' else 3
     o=np.zeros((H,W,4),int)
     def at(mask,col,dx=0,dy=0):
       Y_,X_=np.nonzero(mask);y=Y_-my+cy+dy;x=X_-mx+cx+dx;k=(x>=0)&(x<W)&(y>=0)&(y<H);o[y[k],x[k]]=col[Y_[k],X_[k]] if hasattr(col,'shape') else col
     if T:
       big=nd.binary_dilation(m)
-      for t in range(T+1): at(big,(58,28,24,255),t//2,t) # dark rim round the whole slab
-      for t in range(T,0,-1): at(m,(122,66,34,255) if t==T else (196,128,66,255) if t==1 else (164,98,48,255),t//2,t)
+      for t in range(T+1): at(big,(34,74,128,255) if ice else (58,28,24,255),t//2,t) # dark rim round the whole slab
+      for t in range(T,0,-1): at(m,(96,164,220,255) if ice else (122,66,34,255) if t==T else (196,128,66,255) if t==1 else (164,98,48,255),t//2,t)
     at(m,A)
     out['p_'+n]=o
   return out
@@ -539,20 +556,24 @@ def cracks(key): # drawn on the pose BEFORE the blow; they run out from where it
   out={}
   for src,hit,P in PLATES.values():
     if src!=key or not hit: continue
-    A=boss(key,262);H,W=A.shape[:2];line=np.zeros((H,W),bool)
+    ice=key in PARTS;A=flat(key);H,W=A.shape[:2];line=np.zeros((H,W),bool)
     for q,(n,(p,_)) in enumerate(P.items()):
-      if n[:4]=='chip' or n[:3]=='rag' or not isinstance(p[0],tuple): continue
+      if ice or n[:4]=='chip' or n[:3]=='rag' or not isinstance(p[0],tuple): continue
       m=Image.new('L',(W,H));o=rough(p,q);ImageDraw.Draw(m).line(o+o[:1],fill=1);line|=np.array(m)>0
     rng=np.random.default_rng(3);m=Image.new('L',(W,H));d=ImageDraw.Draw(m) # splinters from the blow itself
-    for i in range(9):
-      a=i*.7+rng.uniform(-.2,.2);x,y=hit
-      for s in range(rng.integers(2,5)): a+=rng.uniform(-.5,.5);x2,y2=x+np.cos(a)*7,y+np.sin(a)*7;d.line([(x,y),(x2,y2)],fill=1);x,y=x2,y2
+    for i in range(13 if ice else 9):
+      a=i*(.483 if ice else .7)+rng.uniform(-.2,.2);x,y=hit
+      for s in range(rng.integers(6,20) if ice else rng.integers(2,5)):
+        a+=rng.uniform(-.5,.5);b=a+(.75 if s%2 else -.75)*ice;q=rng.uniform(4,9) if ice else 7 # ice breaks in sharp zigzags
+        x2,y2=x+np.cos(b)*q,y+np.sin(b)*q;d.line([(x,y),(x2,y2)],fill=1);x,y=x2,y2
+        if ice and rng.random()<.3: e=b+rng.choice([-1.1,1.1]);d.line([(x,y),(x+np.cos(e)*8,y+np.sin(e)*8)],fill=1)
     line|=np.array(m)>0
     solid=nd.binary_erosion(A[...,3]>0,iterations=2);r,g,b=(A[...,i] for i in range(3));skin=(r>g+45)&(g>b+18)&(r>150)&(g>95)&(g<190)&(b<130)
     keep=solid&~nd.binary_opening(skin,iterations=2)
+    if ice: yy,xx=np.indices((H,W));keep&=~((yy<116)&(xx>112))&(yy>78)&(yy<176)&(parts(key)['mace'][...,3]==0) # not over face, scarf or belt
     line&=keep;yy,xx=np.indices((H,W));D=np.hypot(xx-hit[0],yy-hit[1]);glow=nd.binary_dilation(line)&keep
     for i,(lo,hi) in enumerate([(0,34),(34,72),(72,400)]):
-      o=np.zeros((H,W,4),int);z=(D>=lo)&(D<hi);o[glow&z]=(214,96,40,255);o[line&z]=(255,240,190,255)
+      o=np.zeros((H,W,4),int);z=(D>=lo)&(D<hi);o[glow&z]=(150,226,255,255) if ice else (214,96,40,255);o[line&z]=(24,70,140,255) if ice else (255,240,190,255)
       if (line&z).sum()>8: out[f'crack{i+1}']=o
   return out
 def pack(L):
@@ -571,7 +592,7 @@ if __name__=='__main__':
   data={};prev=[]
   from concurrent.futures import ProcessPoolExecutor
   only=os.environ.get('ONLY') # try-outs of one picture; run without it afterwards, rigBoxes.ts needs them all
-  keys=[k for k in S if not only or k.startswith(only)]
+  keys=[k for k in [*S,*PARTS] if not only or k.startswith(only)]
   with ProcessPoolExecutor(3) as ex: cuts=list(ex.map(cut,keys))
   for key,(size,L) in zip(keys,cuts):
     at,boxes=pack(L);at.save(PUB+f'rigs/{key}.webp',lossless=True,exact=False)

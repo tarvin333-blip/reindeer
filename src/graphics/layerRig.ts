@@ -476,7 +476,17 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     body: BODY
   }, {
     breath: { full: 150, none: 205, lift: 3.2 }, up: [185, 250], neck: { pivot: [195, 96], top: 84, bottom: 104, wide: 42 },
-    soft: [[180, 138, 25, 18], [232, 138, 24, 18]], bounce: 0.9, frame: { focus: [185, 110], at: [0.47, 0.5], tall: 212 }
+    soft: [[180, 138, 25, 18], [232, 138, 24, 18]], bounce: 0.9, frame: { focus: [185, 110], at: [0.47, 0.5], tall: 212 }, before: 'boss2_hurt_0'
+  }),
+  // the owner drew him in parts (docs/rig/parts.py)
+  boss2_hurt_0: pose('boss2_hurt_0', {
+    scarf: { depth: -1.2, hang: { ...stream(118, 78, 70, [8, 9], [0.03, 0, 0], [-4, -2]), wave: 2 } },
+    body: BODY,
+    skirt: { depth: 0.4, hang: vert(210, 60, [6, 3], [0.03, 0, 0], 1.6, 0) },
+    mace: { depth: 1, grip: [59, 160], rock: 0.8 }
+  }, {
+    breath: { full: 140, none: 178, lift: 2.6 }, up: [172, 235], neck: { pivot: [168, 92], top: 80, bottom: 98, wide: 42 },
+    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], glow: [42, 50, 32, 32], frame: { focus: [150, 104], at: [0.47, 0.5], tall: 186 }
   }),
   boss3_atk_a: pose('boss3_atk_a', {
     fx: { depth: -0.6, burst: [335, 66] },
@@ -1065,7 +1075,8 @@ export function openCutInRig(hero: string, stage: number, hurt: boolean, cssW: n
   const key = want.map(p => `${hero}_${p}`).find(k => k in LAYER_RIGS);
   if (!key || !ready || ready.lost || !ready.pick(key)) return null;
   const v = ready, c = v.canvas, { focus, at, tall } = v.rig.frame!, proud = !!v.rig.proud, look = v.rig.beforeFocus;
-  const before = v.rig.before && v.keys().includes(v.rig.before) ? v.rig.before : '', breakAt = before ? BREAK.at : 0;
+  const own = key.endsWith(want[0]); // a later stage without its own picture must not put the lost armour back on
+  const before = own && v.rig.before && v.keys().includes(v.rig.before) ? v.rig.before : '', breakAt = before ? BREAK.at : 0;
   const T0 = 0.95;
   let dpr = 1, art = 1, last = 0, slow = 0, burst = !before;
   const fit = () => {
