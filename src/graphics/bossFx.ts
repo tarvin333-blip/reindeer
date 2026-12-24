@@ -3,6 +3,7 @@
  * (boss_fx.webp, hits.webp); this file only times, moves and layers it. `enemyCast` starts a move and says when its blow lands,
  * so damage, recoil and sound in combat.ts happen on that frame.
  */
+import { enemySound } from '../audio/cues';
 import { bodyRect } from './bodyAnchor';
 import { arrowSprite, type FxStage } from './classFx';
 import { playStage } from './combatVfx';
@@ -188,12 +189,14 @@ export function enemyCast(stage: StageDef, move: BossIntentType, label: string, 
   if (o.chibi) {
     const book = heavy ? HEAVY : NORMAL, theme = REALMS[stage.zone - 6]?.theme, m = book[stage.type] ?? book[FAMILY[theme ?? 0]] ?? book.ginger;
     playStage(m.ms, m.draw);
+    enemySound({ boss: book[stage.type] ? stage.type : FAMILY[theme ?? 0], heavy }, m.hit);
     return { strike: m.strike ?? Math.max(0, m.hit - 130), hit: m.hit };
   }
   const [, light, big, thrown] = (o.cls && BY_CLASS[o.cls]) || KINDS.find(k => k[0].test(label)) || PLAIN;
   const list = heavy ? big : light, fly = thrown ? 230 : 0, hit = thrown ? 60 + fly : 130 + Math.min(60, (list.length - 1) * 30);
   const lead = hit - 45, burst = shots('hero', list.map(l => ({ ...l, at: (l.at ?? 0) + lead })));
   const arrow = o.cls === 'archer';
+  enemySound({ heavy, art: list[0].n, cls: o.cls }, hit);
   playStage(burst.ms, (s, ms) => {
     if (thrown) shoot(s, thrown, ms, 40, hit - 30, thrown === 'p_coal' || thrown === 'p_snowball' || thrown === 'p_bomb' ? 14 : 5);
     if (arrow && ms < hit) { const [x, y] = mix(handOf(s), heroAt(s), easeIn(ms / hit)); arrowSprite(s, x, y, true); }
@@ -204,6 +207,7 @@ export function enemyCast(stage: StageDef, move: BossIntentType, label: string, 
 
 /** A blow that lands right now (live duels: the other phone already swung). */
 export function classImpact(cls: string, heavy: boolean): void {
+  if (BY_CLASS[cls]) enemySound({ heavy, cls }, 0);
   const k = BY_CLASS[cls] ?? PLAIN, b = shots('hero', heavy ? k[2] : k[1]);
   playStage(b.ms, b.draw);
 }

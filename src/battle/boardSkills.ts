@@ -80,7 +80,7 @@ async function cutBlocks(n: number): Promise<number> {
     splitCells([[p.r, p.c]], flip ? 1 : -1, release + 1500, i * GAP + THROUGH);
     window.setTimeout(() => {
       if (!battle.active) return;
-      SFX.classAttack('striker', (i % 3) + 1);
+      SFX.classAttack('striker', (i % 3) + 1, THROUGH);
       const len = frames('slashB').length;
       addFx(620, (ctx, _k, now, t0) => {
         const f = frameAt(now - t0, len);

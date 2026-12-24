@@ -359,7 +359,7 @@ function handleTutorialEvent(ev: TutorialEvent): void {
     const matchSlot = findFirstBoardUnitSlot();
     phys.curPiece = { kind: 'crash', slotIdx: matchSlot };
     tutorialStep = 1;
-    SFX.orbArrive(1.25);
+    SFX.orbArrive(2);
     renderTutorialCoach();
     updateBattleHUD();
     return;
@@ -368,7 +368,7 @@ function handleTutorialEvent(ev: TutorialEvent): void {
   if (tutorialWaitingAction === 'detonate') {
     if (ev === 'detonate') {
       tutorialStep = 2;
-      SFX.orbArrive(1.45);
+      SFX.orbArrive(4);
       renderTutorialCoach();
     } else if (ev === 'drop' && phys.curPiece.kind !== 'crash') {
       // Missed the block — hand them another matching Crash Orb so they can finish the drill!

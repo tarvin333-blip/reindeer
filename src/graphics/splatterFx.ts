@@ -454,6 +454,7 @@ export async function playCutIn({
 
   const cx = cv.getContext('2d');
   if (!cx) return;
+  if (isSkill) SFX.wind(2250, 0.28, 1.35, 0.06, 0.75); else SFX.wind(2250, 0.24, 0.7, 0.04, 0.8); // the band's own wind: a gust in, then it dies down
   cx.imageSmoothingEnabled = false;
 
   const themeCols: Record<string, [string, string, string]> = {

@@ -12,6 +12,7 @@ import { LANTERN_HEAL, cleansable } from './obstacleRules';
 import { runSignatureHazard, tickColumnLocks } from './bossHazards';
 import { raidAtkMult, raidBlocks } from './coopRaid';
 import { SFX } from '../audio/sfx';
+import { weightOf } from '../audio/cues';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
@@ -275,9 +276,8 @@ export async function runPlayerAction(): Promise<void> {
       const wind = windMs, strike = strikeMs;
       spawnCombatVfx('boss', isCrit ? 'star_bolt_big' : 'star_bolt', Math.round((wind + strike) / STAR_BOLT_HIT));
     }
-    // the attack sample builds up (whoosh) and peaks ~0.25-0.4s in: start it with the wind-up so the peak lands on the hit
-    SFX.classAttack(save.classId, h);
-    for (let k = 1; k < beat.cuts; k++) window.setTimeout(() => { if (battle.active) SFX.classAttack(save.classId, k + 1); }, k * CUT_GAP + 60);
+    // the whoosh swells through the wind-up and is loudest on the blow, one per cut
+    for (let k = 0; k < beat.cuts; k++) SFX.classAttack(save.classId, h + k, windMs + strikeMs + k * CUT_GAP + (blade ? 20 : 0), k ? 0.5 : 0.64);
     await sleep(windMs);
 
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'strike-p-heavy' : 'strike-p');
@@ -382,7 +382,7 @@ export async function runPlayerAction(): Promise<void> {
   const tail = passiveValue('tailwind');
   if (tail > 0 && battle.playerHasteTimer > 0 && baseTotal > 0 && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
     spawnCombatVfx('boss', 'slash', 380);
-    SFX.classAttack('striker', 2);
+    SFX.classAttack('striker', 2, 40);
     spawnFloat('Tailwind!', true, 'dmg-magic');
     window.setTimeout(() => { hitFloat(applyAutoSkillDamage(baseTotal * tail / 100), 'dmg-heavy'); notifyHudUpdate(); }, 200);
     await sleep(420);
@@ -609,9 +609,8 @@ async function bossActionBody(): Promise<void> {
     await sleep(360);
     if (bWrap) bWrap.className = 'fighter-slot';
   } else if (intent.type === 'hazard') {
-    SFX.bossHazard();
     // PATCH 121: the enemy's own signature board move (falls back to the generic drop)
-    if (!runSignatureHazard()) spawnTurnEnemyObstacles(battle.stageId, false);
+    if (!runSignatureHazard()) { SFX.bossHazard(); spawnTurnEnemyObstacles(battle.stageId, false); }
     if (sObj.zone >= 2) {
       battle.playerSlowTimer = Math.max(battle.playerSlowTimer, 4.0);
       spawnFloat('❄', false, 'dmg-shield');
@@ -689,7 +688,6 @@ export async function useClassSkill(): Promise<void> {
     spawnCombatVfx('hero', 'staff_crystal', 740);
     triggerAppShake(true);
   }
-  SFX.classSkill(c);
   {
     const flashEl = document.getElementById('critFlash');
     if (flashEl) {
@@ -742,14 +740,15 @@ export async function useClassSkill(): Promise<void> {
     window.setTimeout(() => {
       if (!live()) return;
       spawnFloat(`+${dealt(rainDmg)} POWER`, false, 'dmg-heavy skill-name');
-      window.setTimeout(() => { if (live()) aimLock(() => { SFX.classAttack('archer', 3); spawnFloat('✦ SURE CRIT', true, 'dmg-crit'); }); }, 750);
+      window.setTimeout(() => { if (live()) aimLock(() => { SFX.classAttack('archer', 3, 0); spawnFloat('✦ SURE CRIT', true, 'dmg-crit'); }); }, 750);
     }, ARCHER_ULT_MS * RAIN.hit + 260);
     // the burst's heart falls into the hero's hand: the piece being aimed turns into the free Star Bomb
     window.setTimeout(() => {
       if (live()) giftStar(phys.hoverCol, () => {
         if (!live()) return;
         phys.curPiece = { kind: 'star_bomb', slotIdx: 0 };
-        SFX.classSkill('archer');
+        SFX.land('star_bomb', 1);
+        SFX.orbArrive(4);
         spawnCanvasText(phys.cw * 0.5, phys.gridY + phys.cellSize * 0.8, '★ STAR BOMB!', '#ffd35c', 14);
         notifyHudUpdate();
       });
@@ -782,8 +781,7 @@ export async function useClassSkill(): Promise<void> {
     // Each effect lands when the player SEES it: the blow, then the junk thrown at the enemy, then the shield.
     window.setTimeout(() => {
       if (!live()) return;
-      battle.turnDmg += blow;
-      SFX.boom();
+      battle.turnDmg += blow; // (the board's jolt booms in the same moment)
       triggerAppShake(true);
       reel();
       spawnFloat(`+${dealt(blow)} POWER`, false, 'dmg-heavy skill-name');
@@ -836,7 +834,6 @@ export async function useClassSkill(): Promise<void> {
     // the words wait until the clock has shattered, so nothing covers them
     window.setTimeout(() => {
       if (!battle.active || battle.skillCtr !== ctr) return;
-      SFX.iceShatter(2);
       spawnFloat(`❄ ${fz}s!`, true, 'dmg-crit');
       window.setTimeout(() => { if (battle.active) spawnFloat(`+${dealt(mDmg)} POWER`, false, 'dmg-magic skill-name'); }, 700);
     }, FROST_ULT_MS * CLOCK.crack + 120);
@@ -1067,11 +1064,11 @@ function skyShot(): void {
   heroForceFrame(2);
   window.setTimeout(() => heroForceFrame(5), 110);
   pWrap.style.animation = 'none';
-  at(RAIN.fly, () => { pWrap.style.transform = 'translateY(4px)'; triggerAppShake(false); SFX.classAttack('archer', 3); });
+  at(RAIN.fly, () => { pWrap.style.transform = 'translateY(4px)'; triggerAppShake(false); SFX.classAttack('archer', 3, 60); });
   window.setTimeout(() => { pWrap.style.transform = ''; }, T(RAIN.fly) + 130);
   window.setTimeout(() => { heroForceFrame(null); pWrap.style.animation = ''; }, T(RAIN.gate + 0.08));
   const [a, b] = RAIN.rain;
-  for (const k of [a + 0.06, (a + b) / 2, b]) at(k, () => { hit(false); SFX.classAttack('archer', 1); });
+  for (const k of [a + 0.06, (a + b) / 2, b]) at(k, () => { hit(false); SFX.hit(5); });
   at(RAIN.hit, () => { hit(true); SFX.boom(); });
   window.setTimeout(() => { if (bWrap.classList.contains('recoil-heavy')) bWrap.className = 'fighter-slot'; }, T(RAIN.hit) + 820);
 }
@@ -1083,7 +1080,7 @@ function callReaper(): void {
   const at = (k: number, fn: () => void): void => { window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) fn(); }, REAPER_ULT_MS * k); };
   heroForceFrame(5);
   pWrap.style.animation = 'none';
-  at(HARVEST.swing, () => { heroForceFrame(ACT); SFX.classSkill('scythe'); });
+  at(HARVEST.swing, () => { heroForceFrame(ACT); });
   at(HARVEST.hit - 0.02, () => { heroForceFrame(ACT + 2); window.setTimeout(() => heroForceFrame(ACT + 3), 50); window.setTimeout(() => heroForceFrame(ACT + 5), 130); pWrap.style.transform = 'translateX(8px)'; });
   at(HARVEST.hit, () => {
     bWrap.className = 'fighter-slot';
@@ -1199,7 +1196,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     if (d.vfx !== 'skill_icelance') spawnCombatVfx('hero', 'staff_crystal', 740); // the lance itself forms at the staff
   }
   const smiteVfx = d.vfx === 'skill_smite';
-  const hitDelay = slam ? Math.round(RAM_MS * RAM.hit) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
+  const hitDelay = d.vfx === 'skill_flurry' ? 240 : slam ? Math.round(RAM_MS * RAM.hit) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
   spawnFloat(d.name, false, 'dmg-magic skill-name');
   const mom = passiveValue('momentum');
   if (mom > 0) {
@@ -1225,7 +1222,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       if (d.vfx) spawnCombatVfx('boss', d.vfx, slam ? RAM_MS : smiteVfx ? SMITE_MS : CLASS_MS[d.vfx] || 1100, lv);
       if (slam) for (let i = 0; i < 4; i++) window.setTimeout(() => { if (battle.active) SFX.crunch(i); }, 70 + i * 62); // boulders clack onto the shield
       window.setTimeout(() => {
-        SFX.boom();
+        SFX.boom(weightOf(d.vfx));
         triggerAppShake(d.effect === 'heavy' || smiteVfx);
         if (bWrap) {
           bWrap.className = 'fighter-slot recoil-heavy';
@@ -1240,7 +1237,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       // a chasm runs to the enemy, two slabs rise and bite shut (goldEarth.ts, hit = JAWS.hit)
       const earth = d.vfx === 'skill_earthsplit';
       const dur = earth ? JAWS_MS : 1100, hit = earth ? Math.round(dur * JAWS.hit) : 0;
-      if (earth) window.setTimeout(() => { if (battle.active) { SFX.crunch(0); triggerAppShake(false); } }, dur * JAWS.crack); // the slabs tear loose
+      if (earth) window.setTimeout(() => { if (battle.active) { SFX.rock(2); triggerAppShake(false); } }, dur * JAWS.crack); // the slabs tear loose
       if (d.vfx) spawnCombatVfx('boss', d.vfx, dur);
       if (!battle.liveDuel) battle.bossAtb = Math.round(battle.bossAtb * 0.5);
       window.setTimeout(() => {
@@ -1265,7 +1262,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
           const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 4 * lv);
           const hp = Math.round(battle.playerMaxHp * 0.03 * (1 + passiveValue('healamp') / 100));
           battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + hp);
-          SFX.boom();
+          SFX.boom(weightOf(d.vfx));
           triggerAppShake(k === 2);
           hitFloat(dmg, k === 2 ? 'dmg-crit' : 'dmg-heavy');
           spawnFloat(`♥ +${hp}`, false, 'dmg-heal');
@@ -1285,7 +1282,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
           if (!battle.active) return;
           const cold = battle.bossChillTimer > 0 || battle.bossFrozen;
           const dmg = applyAutoSkillDamage((battle.playerAtk * (val / 100) + 2 * lv) * (cold ? 2 : 1));
-          SFX.classAttack('archer', (k % 3) + 1);
+          SFX.classAttack('archer', (k % 3) + 1, 20, 0.52);
           triggerAppShake(k === 5);
           hitFloat(dmg, cold ? 'dmg-crit' : 'dmg-heavy');
           notifyHudUpdate();
@@ -1297,7 +1294,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       const low = battle.bossHp < battle.bossMaxHp * 0.5;
       if (d.vfx) spawnCombatVfx('boss', d.vfx, CLASS_MS.skill_execute);
       window.setTimeout(() => {
-        SFX.boom();
+        SFX.boom(weightOf(d.vfx));
         triggerAppShake(true);
         if (bWrap) {
           bWrap.className = 'fighter-slot recoil-heavy';
@@ -1336,7 +1333,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       const hit = cutsHit(5) + PEAK, c = cuts(5, false, true);
       playStage(c.ms, c.draw);
       window.setTimeout(() => { if (battle.active && d.vfx) spawnCombatVfx('boss', d.vfx, 1300); }, hit - 286); // its X peaks on the hit
-      for (let k = 0; k < 5; k++) window.setTimeout(() => { if (battle.active) SFX.classAttack('striker', (k % 3) + 1); }, k * CUT_GAP);
+      for (let k = 0; k < 5; k++) window.setTimeout(() => { if (battle.active) SFX.classAttack('striker', (k % 3) + 1, 40, 0.5); }, k * CUT_GAP);
       window.setTimeout(() => {
         if (!battle.active) return;
         const sum: Dealt = { hp: 0, sh: 0 };
@@ -1345,7 +1342,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
           sum.hp += dmg.hp;
           sum.sh += dmg.sh;
         }
-        SFX.boom();
+        SFX.boom(0.8);
         triggerAppShake(true);
         if (bWrap) {
           bWrap.className = 'fighter-slot recoil-heavy';
@@ -1380,14 +1377,13 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       const wall = d.vfx === 'skill_bulwark';
       if (d.vfx) spawnCombatVfx('hero', d.vfx, wall ? WALL_MS : 1100);
       if (wall) WALL.up.forEach((t, i) => window.setTimeout(() => { if (battle.active) { SFX.crunch(i); triggerAppShake(false); } }, (t + 0.04) * WALL_MS)); // three stone shields
-      SFX.shield();
+      if (!wall) SFX.shield(); // the wall's own shield rings when its gold flows back (cues.ts)
       window.setTimeout(() => spawnFloat(`🛡 +${Math.round(val)}`, false, 'dmg-shield'), wall ? Math.round(WALL.ring * WALL_MS) : d.vfx === 'skill_ward' ? 660 : 320);
       break;
     }
     case 'haste': {
       battle.playerHasteTimer = Math.max(battle.playerHasteTimer, val);
       if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100);
-      SFX.heal();
       break;
     }
     case 'freeze': {
@@ -1395,7 +1391,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, val * lng);
       battle.bossChillTimer = Math.max(battle.bossChillTimer, (val + 1) * lng);
       if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
-      SFX.boom();
+      SFX.boom(weightOf(d.vfx));
       break;
     }
   }
@@ -1503,14 +1499,18 @@ export function fireSpecial(times: number): void {
       if (over > 0) spawnFloat('Shield +' + over, false, 'dmg-shield');
       notifyHudUpdate();
     }, Math.round(DAWN_MS * DAWN_HIT));
-    else if (id === 'vanguard') SFX.shield();
-    else SFX.boom();
-    if (blows.length) {
+    // boom, number and HP wait for the frame on which the arrow or the scythe arrives
+    const lands = polar ? 0 : Math.round(650 * (CLASS_HIT[spec.fx] ?? 0.08));
+    if (id === 'striker') SFX.classAttack('striker', 1, lands);
+    window.setTimeout(() => {
+      if (!battle.active || battle.skillCtr !== counters) return;
+      if (!mend && id !== 'vanguard') SFX.boom(polar ? 0.35 : weightOf(spec.fx));
+      if (!blows.length) return;
       const sum: Dealt = { hp: 0, sh: 0 };
       for (const raw of blows) { const d = applyAutoSkillDamage(raw); sum.hp += d.hp; sum.sh += d.sh; }
       hitFloat(sum, 'dmg-heavy');
       notifyHudUpdate();
-    }
+    }, lands);
     if (shield > 0) spawnFloat('Shield +' + shield, false, 'dmg-shield');
   }, wait);
 }
@@ -1577,7 +1577,7 @@ function setHit(raw: number, vfx: CombatVfxType, delay = 0): void {
     if (!battle.active) return;
     const dmg = applyAutoSkillDamage(raw);
     spawnCombatVfx('boss', vfx, 700);
-    SFX.boom();
+    SFX.boom(weightOf(vfx));
     triggerAppShake(true);
     const bWrap = document.getElementById('bBossWrap');
     if (bWrap) {

@@ -5,7 +5,7 @@ import { paintBoard, paintBoardEdges } from '../graphics/boardSkins';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
 import { bumpQuest, hasPerk } from '../state/questState';
 import { hasSetP2 } from './gearSetFx';
-import { SFX } from '../audio/sfx';
+import { SFX, soundLag } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
 import { CLASSES } from '../data/racesAndClasses';
 import { passiveValue } from '../data/skills';
@@ -865,7 +865,7 @@ function spawnDissolvePixelStream(
         // Trigger elastic BOING on the first spark arriving AND a final snap on the last spark!
         if (arrived === 1) {
           pulseHudEl(targetEl);
-          SFX.orbArrive(pitch);
+          SFX.orbArrive();
         } else if (arrived === count) {
           pulseHudEl(targetEl);
         }
@@ -1574,7 +1574,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
 
   for (let ringIdx = 0; ringIdx < sortedDists.length; ringIdx++) {
     const ringCells = ringMap.get(sortedDists[ringIdx])!;
-    SFX.iceShatter(ringIdx + Math.min(3, chain - 1));
+    if (ringIdx) SFX.ring(ringIdx, chain); else SFX.merge(Math.min(6, cluster.length), chain);
     phys.canvasShake = Math.min(12, 2.8 + ringIdx * 1.1 + cluster.length * 0.9 + chain * 1.4);
 
     for (const [r, c] of ringCells) {
@@ -1591,8 +1591,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
     }
   }
 
-  // Grand finale crystal chime + shockwave when a large fused block finishes shattering
-  SFX.merge(Math.min(6, cluster.length), chain);
+  // Grand finale shockwave when a large fused block finishes shattering
   if (isGiant || chain >= 2) {
     spawnShockwave(avgX, avgY, phys.cellSize * (1.6 + cluster.length * 0.25), '#dfb96e', 6);
   }
@@ -1767,7 +1766,7 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   const piece = phys.curPiece;
   const { cells } = resolvePairPlacement(col, piece);
   if (cells.some(c => phys.lockedCols[c.col] > 0)) {
-    SFX.lose();
+    SFX.deny();
     const pt = cellCenter(1, cells.find(c => phys.lockedCols[c.col] > 0)!.col);
     spawnCanvasText(pt.x, pt.y, 'SEALED!', '#7a5aa0', 13, 1.1);
     return;
@@ -1779,7 +1778,7 @@ export async function dropPieceInColumn(col: number): Promise<void> {
   for (const spec of cells) {
     const baseRow = usedRowsByCol[spec.col] !== undefined ? usedRowsByCol[spec.col] - 1 : getDropRow(spec.col);
     if (baseRow < 0) {
-      SFX.lose();
+      SFX.deny();
       spawnCanvasText(phys.cw / 2, phys.gridY + 20, 'FULL!', '#b53a46');
       return;
     }
@@ -2092,8 +2091,9 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   const area = blocks.reduce((a, b) => a + (b.isPower ? b.w * b.h : 0), 0);
   if (area > heartArea) heartSoundLeft = HEART_SOUND_BEATS;
   heartArea = area;
-  if (beatIdx !== heartLastBeat) {
-    heartLastBeat = beatIdx;
+  const heard = Math.floor((tSec + soundLag()) / HEART_PERIOD); // the speaker lags: start early, so lub-dub meets the swelling block
+  if (heard !== heartLastBeat) {
+    heartLastBeat = heard;
     if (area > 0 && heartSoundLeft > 0 && battle.active && battle.phase === 'PUZZLE') { heartSoundLeft--; SFX.heartbeat(); }
   }
   const px = Math.max(2, Math.round(cs / 16));

@@ -21,11 +21,24 @@ function level(key: Channel): number {
   return save.muted || mix[key].off ? 0 : mix[key].level / 100;
 }
 const buses: Partial<Record<Channel, GainNode>> = {};
+/** Many sounds at once (a ULT) would clip and crackle: everything up to 0.7 passes untouched, louder tops are rounded off. */
+function softTop(ctx: AudioContext): AudioNode {
+  const half = ctx.createGain(), shape = ctx.createWaveShaper(), N = 2049, curve = new Float32Array(N);
+  half.gain.value = 0.5; // the curve covers -2..2
+  for (let i = 0; i < N; i++) {
+    const x = (i / (N - 1) * 2 - 1) * 2, a = Math.abs(x);
+    curve[i] = a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26));
+  }
+  shape.curve = curve;
+  half.connect(shape);
+  shape.connect(ctx.destination);
+  return half;
+}
 export function audioBus(ctx: AudioContext, key: Channel): GainNode {
   let bus = buses[key];
   if (!bus) {
     bus = buses[key] = ctx.createGain();
-    bus.connect(ctx.destination);
+    if (key === 'sfx') bus.connect(softTop(ctx)); else bus.connect(ctx.destination);
   }
   bus.gain.value = level(key);
   return bus;
@@ -333,7 +346,9 @@ export type SfxSampleKey =
   | 'fx_hurt_heavy'
   | 'ui_click'
   | 'fx_win'
-  | 'fx_lose';
+  | 'fx_lose'
+  | 'fx_drop' | 'fx_crunch' | 'fx_fuse' | 'fx_heart' | 'fx_orb' | 'fx_hit' | 'fx_gale' | 'fx_polar'
+  | 'fx_ready' | 'fx_fight' | 'fx_craft' | 'fx_fail' | 'fx_deny' | 'ui_spin';
 
 const ALL_SFX_KEYS: SfxSampleKey[] = [
   'land_unit', 'land_crash', 'land_star', 'land_ice', 'land_bomb', 'land_armor',
@@ -349,7 +364,10 @@ const ALL_SFX_KEYS: SfxSampleKey[] = [
   'atk_archer', 'atk_scythe', 'skill_archer', 'skill_scythe',
   'fx_windup', 'fx_crit', 'boss_hit', 'fx_boom', 'fx_clear', 'fx_shatter', 'fx_armor_break', 'fx_hurt_heavy', 'ui_click',
   // PATCH 24: PixelLab win/lose jingles
-  'fx_win', 'fx_lose'
+  'fx_win', 'fx_lose',
+  // PATCH 248: the owner's picks (tools/sound/build.py cuts them to the length of their animations)
+  'fx_drop', 'fx_crunch', 'fx_fuse', 'fx_heart', 'fx_orb', 'fx_hit', 'fx_gale', 'fx_polar',
+  'fx_ready', 'fx_fight', 'fx_craft', 'fx_fail', 'fx_deny', 'ui_spin'
 ];
 
 /** Seconds skipped at the start of an impact sample so its loudest moment lands on the hit frame. */
@@ -362,6 +380,7 @@ const sfxLoading = new Map<SfxSampleKey, Promise<AudioBuffer | null>>();
 let sfxPackStarted = false;
 let lastLandPlayMs = 0;
 let lastSplatPlayMs = 0;
+let lastCrunchMs = 0, lastOrbMs = 0, orbStep = 0;
 
 async function loadSfxBuffer(key: SfxSampleKey): Promise<AudioBuffer | null> {
   const existing = sfxBuffers.get(key);
@@ -394,36 +413,71 @@ export function preloadSfxPack(): Promise<void> {
   return Promise.all(ALL_SFX_KEYS.map(k => loadSfxBuffer(k))).then(() => undefined);
 }
 
-function playSfxSample(
-  key: SfxSampleKey,
-  vol = 0.55,
-  rate = 1.0,
-  fallback?: () => void
-): void {
+/** Shapes a sample to an animation. All in seconds. */
+export interface Fit {
+  /** Starts after this long. */
+  at?: number;
+  /** Starts this far inside the sample. */
+  from?: number;
+  /** Sounds this long (cut with a soft end, or repeated when `loop`). */
+  dur?: number;
+  loop?: boolean;
+  rise?: number;
+  fall?: number;
+}
+export function playFit(key: SfxSampleKey, vol = 0.55, rate = 1, fit: Fit = {}, fallback?: () => void): void {
   if (!level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
-    if (!sfxPackStarted) {
-      void preloadSfxPack();
-    }
+    if (!sfxPackStarted) void preloadSfxPack();
     const buf = sfxBuffers.get(key);
     if (!buf) {
       void loadSfxBuffer(key);
-      if (fallback) fallback();
+      fallback?.();
       return;
     }
-    const src = audioCtx.createBufferSource();
+    const src = audioCtx.createBufferSource(), gain = audioCtx.createGain(), g = gain.gain;
+    const speed = Math.max(0.5, Math.min(2, rate)), from = fit.loop ? (fit.from ?? 0) % buf.duration : Math.min(buf.duration * 0.8, Math.max(0, fit.from ?? 0));
+    const rest = (buf.duration - from) / speed, len = Math.max(0.03, fit.loop ? fit.dur ?? rest : Math.min(fit.dur ?? rest, rest));
+    const v = Math.max(0.01, Math.min(1, vol)), t0 = audioCtx.currentTime + Math.max(0, fit.at ?? 0);
+    const cut = fit.loop || len < rest - 0.01, fall = Math.min(len * 0.9, fit.fall ?? (cut ? 0.06 : 0)), rise = Math.min(len - fall, fit.rise ?? 0);
     src.buffer = buf;
-    src.playbackRate.value = Math.max(0.5, Math.min(2.0, rate));
-    const gain = audioCtx.createGain();
-    gain.gain.value = Math.max(0.01, Math.min(1.0, vol));
+    src.playbackRate.value = speed;
+    src.loop = !!fit.loop;
+    g.setValueAtTime(rise > 0 ? 0.0001 : v, t0);
+    if (rise > 0) g.linearRampToValueAtTime(v, t0 + rise);
+    if (fall > 0) {
+      g.setValueAtTime(v, t0 + len - fall);
+      g.exponentialRampToValueAtTime(0.001, t0 + len); // eases out
+    }
     src.connect(gain);
     gain.connect(audioBus(audioCtx, 'sfx'));
-    src.start(0, Math.min(buf.duration * 0.5, SAMPLE_LEAD[key] ?? 0));
+    src.start(t0, from);
+    if (cut) src.stop(t0 + len + 0.01);
   } catch {
-    if (fallback) fallback();
+    fallback?.();
   }
+}
+function playSfxSample(key: SfxSampleKey, vol = 0.55, rate = 1, fallback?: () => void): void {
+  playFit(key, vol, rate, { from: SAMPLE_LEAD[key] }, fallback);
+}
+
+/** Where each longer sample is loudest (seconds): the moment that belongs on the hit. */
+export const PEAK_AT: Partial<Record<SfxSampleKey, number>> = {
+  atk_striker: 0.2, atk_vanguard: 0.3, atk_frost: 0.27, atk_cleric: 0.24, atk_archer: 0.22, atk_scythe: 0.3,
+  skill_striker: 0.3, skill_vanguard: 0.07, skill_frost: 0.75, skill_cleric: 0.3, skill_archer: 0.5, skill_scythe: 0.6,
+  fx_shield: 0.2, fx_heal: 0.3, fx_crit: 0.28, fx_boom: 0.32, fx_skill_charge: 0.55, fx_windup: 0.4, fx_gold: 0.24
+};
+/** Plays a sample so that its loudest moment comes `inSec` from now; what would lie in the past is skipped. */
+export function playPeak(key: SfxSampleKey, inSec: number, vol = 0.55, rate = 1, fit: Fit = {}, fallback?: () => void): void {
+  const lead = (PEAK_AT[key] ?? 0) / rate, at = inSec - lead;
+  playFit(key, vol, rate, { rise: at < 0 ? 0.012 : 0, ...fit, at: Math.max(0, at), from: Math.max(0, -at) * rate }, fallback);
+}
+/** Seconds between playing a sound and hearing it: things that beat with the picture start that much earlier. */
+export function soundLag(): number {
+  const c = audioCtx as (AudioContext & { outputLatency?: number }) | null;
+  return Math.max(0, Math.min(0.15, c?.outputLatency || c?.baseLatency || 0));
 }
 
 export type BlockLandKind = 'unit' | 'crash' | 'star_bomb' | 'ice' | 'bomb' | 'armor';
@@ -438,8 +492,7 @@ export const SFX = {
     });
   },
   drop: () => {
-    tone(360, 0.085, 'sine', 0.085, 185);
-    noiseBurst(0.06, 0.04, 1500, 'highpass');
+    playSfxSample('fx_drop', 0.5, 0.96 + Math.random() * 0.08, () => tone(360, 0.085, 'sine', 0.085, 185));
   },
   land: (kind: BlockLandKind = 'unit', intensity = 0.85) => {
     // Soft throttle (32ms) so cascading blocks make a crisp rhythmic clack-clack instead of clipping
@@ -466,33 +519,27 @@ export const SFX = {
       noiseBurst(0.04, 0.08, 1200, 'bandpass');
     });
   },
-  classSkill: (classId: HeroClassKey) => {
-    const map: Record<HeroClassKey, SfxSampleKey> = {
-      striker: 'skill_striker',
-      vanguard: 'skill_vanguard',
-      frost: 'skill_frost',
-      cleric: 'skill_cleric',
-      archer: 'skill_archer',
-      scythe: 'skill_scythe'
-    };
-    playSfxSample(map[classId] || 'skill_striker', 0.72, 1.0, () => {
-      SFX.craft();
-      SFX.boom();
-    });
-  },
-  classAttack: (classId: HeroClassKey, hitIdx = 1) => {
-    const map: Record<HeroClassKey, SfxSampleKey> = {
-      striker: 'atk_striker',
-      vanguard: 'atk_vanguard',
-      frost: 'atk_frost',
-      cleric: 'atk_cleric',
-      archer: 'atk_archer',
-      scythe: 'atk_scythe'
-    };
+  /** The class's own weapon. `inMs` = when the blow lands: the sample's loudest moment is put exactly there. */
+  classAttack: (classId: HeroClassKey, hitIdx = 1, inMs?: number, vol = 0.64) => {
+    const key = `atk_${classId}` as SfxSampleKey;
     const pitch = 0.95 + Math.min(hitIdx - 1, 4) * 0.065 + (Math.random() * 0.04 - 0.02);
-    playSfxSample(map[classId] || 'atk_striker', 0.64, pitch, () => {
-      SFX.hit(hitIdx);
-    });
+    if (inMs === undefined) playSfxSample(key, vol, pitch, () => SFX.hit(hitIdx));
+    else playPeak(key, inMs / 1000, vol, pitch, {}, () => SFX.hit(hitIdx));
+  },
+  /** A strike on the map: the swing leads into the blow; when nothing is there, only the swing is heard. */
+  mapStrike: (classId: HeroClassKey, impactMs: number, lands: boolean) => {
+    const at = impactMs / 1000, key = `atk_${classId}` as SfxSampleKey, lead = PEAK_AT[key] ?? 0.2;
+    playPeak(key, at, lands ? 0.62 : 0.5, 0.97 + Math.random() * 0.06, lands ? {} : { dur: Math.min(at, lead) + 0.05, fall: 0.12 });
+    if (!lands) return;
+    // what the weapon leaves in the enemy: steel, a stone-hard shield, ice, light, an arrowhead, cold steel
+    switch (classId) {
+      case 'vanguard': playFit('fx_hit', 0.62, 0.94, { at }); break;
+      case 'striker': playPeak('fx_crit', at, 0.36, 1.12); playFit('fx_hit', 0.24, 1.15, { at }); break;
+      case 'scythe': playFit('fx_shatter', 0.2, 0.78, { at, dur: 0.4, fall: 0.25 }); playFit('fx_hit', 0.24, 1.05, { at }); break;
+      case 'frost': playFit('fx_shatter', 0.46, 1, { at }); break;
+      case 'cleric': playFit('fx_orb', 0.4, 1.1, { at, from: 0.08, dur: 0.6, fall: 0.35 }); playFit('fx_hit', 0.2, 1.2, { at }); break;
+      case 'archer': playFit('fx_hit', 0.36, 1.4, { at }); break;
+    }
   },
   unitSkill: (effect: UnitSkillKey) => {
     const map: Record<UnitSkillKey, SfxSampleKey> = {
@@ -507,7 +554,7 @@ export const SFX = {
     const key = map[effect];
     const jitter = 0.97 + Math.random() * 0.06;
     playSfxSample(key, 0.52, jitter, () => {
-      SFX.orbArrive(780);
+      SFX.orbArrive();
     });
   },
   heal: () => {
@@ -595,33 +642,17 @@ export const SFX = {
       tone(420, 0.12, 'triangle', 0.08, 220);
     });
   },
-  carouselSpin: (classId: HeroClassKey) => {
-    // Soft airy carousel whoosh + each class's signature musical chime!
-    noiseBurst(0.11, 0.045, 2400, 'bandpass');
-    const chords: Record<HeroClassKey, [number, number]> = {
-      striker:  [587.33, 880.0],   // D5 -> A5 bright heroic slash chime
-      vanguard: [392.0,  587.33],  // G4 -> D5 noble shield bell
-      frost:    [783.99, 1174.66], // G5 -> D6 sparkling ice crystal
-      cleric:   [523.25, 783.99],  // C5 -> G5 warm sanctuary harp
-      archer:   [659.25, 987.77],  // E5 -> B5 clear bowstring twang
-      scythe:   [698.46, 1046.5]   // F5 -> C6 cold crystal chime
-    };
-    const [f1, f2] = chords[classId] || chords.striker;
-    tone(f1, 0.14, 'triangle', 0.08, f1 * 1.03, 0.01);
-    tone(f2, 0.22, 'sine', 0.07, f2 * 1.02, 0.055);
-    const sampleMap: Record<HeroClassKey, SfxSampleKey> = {
-      striker: 'fx_crit_buff',
-      vanguard: 'fx_shield',
-      frost: 'fx_freeze',
-      cleric: 'fx_heal',
-      archer: 'fx_crit_buff',
-      scythe: 'fx_freeze'
-    };
-    playSfxSample(sampleMap[classId], 0.28, 1.08);
+  /** The next hero comes round: one soft swish that thins out as the slide comes to rest. */
+  carouselSpin: () => {
+    playSfxSample('ui_spin', 0.3, 0.97 + Math.random() * 0.06, () => noiseBurst(0.11, 0.045, 2400, 'bandpass'));
   },
-  orbArrive: (pitch = 680) => {
-    tone(pitch, 0.09, 'sine', 0.055, pitch * 1.25);
-    tone(pitch * 2, 0.07, 'triangle', 0.028, pitch * 2.2, 0.015);
+  /** Power reaches the hero's plate; several in a row climb a scale. */
+  orbArrive: (step?: number) => {
+    const now = performance.now(), gap = now - lastOrbMs;
+    if (step === undefined && gap < 45) return;
+    orbStep = step ?? (gap < 900 ? Math.min(8, orbStep + 1) : 0);
+    lastOrbMs = now;
+    playSfxSample('fx_orb', 0.34, 1 + orbStep * 0.06, () => tone(660 + orbStep * 60, 0.09, 'sine', 0.055, 880 + orbStep * 60));
   },
   windup: () => {
     playSfxSample('fx_windup', 0.34, 1.0, () => {
@@ -629,57 +660,57 @@ export const SFX = {
       noiseBurst(0.16, 0.045, 2200, 'bandpass');
     });
   },
-  /** Merged Power Block heartbeat (PATCH 92): soft lub-dub, low sine + a quiet overtone so phone speakers hear it. */
+  /** Merged Power Block heartbeat: lub and dub sit exactly on the block's own beat (HEART_DUB in physics.ts). */
   heartbeat: () => {
-    tone(72, 0.13, 'sine', 0.085, 44);
-    tone(150, 0.08, 'triangle', 0.025, 90);
-    tone(64, 0.11, 'sine', 0.055, 42, 0.24);
-    tone(132, 0.07, 'triangle', 0.016, 84, 0.24);
+    playSfxSample('fx_heart', 0.46, 1, () => { tone(72, 0.13, 'sine', 0.085, 44); tone(64, 0.11, 'sine', 0.055, 42, 0.24); });
   },
-  /** One hard block giving way (skill block-breaks, one per block): heavy clack, pitch climbs with the chain. */
+  /** One hard block giving way (skill block-breaks, one per block): pitch climbs with the chain, quick rolls stay crisp. */
   crunch: (step = 0) => {
-    const k = Math.min(step, 10);
-    playSfxSample('land_armor', 0.5, 0.9 + k * 0.05, () => {
-      tone(200 + k * 20, 0.07, 'square', 0.07, 70);
-      noiseBurst(0.05, 0.1, 1500 + k * 150, 'bandpass');
+    const now = performance.now(), roll = now - lastCrunchMs < 130;
+    lastCrunchMs = now;
+    playFit('fx_crunch', roll ? 0.44 : 0.5, 0.92 + Math.min(step, 10) * 0.05, roll ? { dur: 0.2, fall: 0.09 } : {}, () => {
+      tone(200 + step * 20, 0.07, 'square', 0.07, 70);
+      noiseBurst(0.05, 0.1, 1500 + step * 150, 'bandpass');
     });
-    tone(900 + k * 90, 0.035, 'square', 0.035, 500);
   },
-  /** One gust of the Blizzard: air swells, then the snow slaps down. */
+  /** Big rock tears loose or crumbles: the same stone, deep and slow. */
+  rock: (step = 0, vol = 0.46) => {
+    playFit('fx_crunch', vol, 0.66 + Math.min(step, 6) * 0.05, {}, () => SFX.boomSynth());
+  },
+  /** One gust of the Blizzard: swells for a third of a second until its wall of snow breaks over the enemy, then sinks. */
   gale: (step = 0) => {
-    noiseBurst(0.5, 0.05 + step * 0.012, 520 + step * 90, 'bandpass');
-    noiseBurst(0.42, 0.06 + step * 0.014, 900 + step * 160, 'bandpass', 0.12);
-    noiseBurst(0.2, 0.09 + step * 0.02, 380, 'lowpass', 0.32);
+    playFit('fx_gale', 0.44 + step * 0.08, 1 + step * 0.05, { from: step * 0.55, dur: 0.95, loop: true, rise: 0.33, fall: 0.55 }, () => noiseBurst(0.5, 0.06, 620, 'bandpass'));
   },
-  /** Polar Night: slow glassy notes climb while the aurora opens, a low bell when the light falls. */
+  /** Frost creeping over something: quiet crackle, starts after `at` ms. */
+  frost: (at: number, ms: number) => {
+    playFit('fx_freeze', 0.3, 0.88, { at: at / 1000, dur: ms / 1000, rise: 0.3, fall: 0.35 });
+  },
+  /** Wind that lasts exactly as long as the thing it carries. */
+  wind: (ms: number, vol = 0.3, rate = 1, rise = 0.25, fall = 0.4) => {
+    const d = ms / 1000;
+    playFit('fx_gale', vol, rate, { dur: d, loop: true, rise: rise * d, fall: fall * d });
+  },
+  /** Polar Night (3 s): glass swells until the light falls at 1.2 s, then rings on while the sky clears. */
   polar: () => {
-    [392, 587, 740, 880, 1175].forEach((f, i) => tone(f, 0.75, 'sine', 0.045, f * 1.004, i * 0.16));
-    tone(196, 1.1, 'sine', 0.09, 190, 1.2);
-    tone(1568, 0.8, 'sine', 0.05, 1560, 1.2);
+    playSfxSample('fx_polar', 0.66, 1, () => [392, 587, 740, 880, 1175].forEach((f, i) => tone(f, 0.75, 'sine', 0.045, f * 1.004, i * 0.16)));
   },
-  iceShatter: (step = 0) => {
-    // Crisp crystalline ice crack + shimmering frost shard tinkle!
-    const base = 1850 + Math.min(step, 8) * 240;
-    playSfxSample('fx_shatter', 0.42, 0.9 + Math.min(step, 8) * 0.06, () => {
-      noiseBurst(0.085, 0.11, 4200 + step * 200, 'highpass');
-      noiseBurst(0.06, 0.075, 2400, 'bandpass', 0.015);
-    });
-    tone(base, 0.09, 'sine', 0.065, base * 1.18);
-    tone(base * 1.48, 0.11, 'triangle', 0.045, base * 1.62, 0.018);
-    tone(base * 0.5, 0.07, 'triangle', 0.04, base * 0.35, 0.01);
+  iceShatter: (step = 0, vol = 0.42) => {
+    playSfxSample('fx_shatter', vol, 0.92 + Math.min(step, 8) * 0.06, () => noiseBurst(0.085, 0.11, 4200 + step * 200, 'highpass'));
   },
+  /** A group breaks: the block it starts in. Pitch climbs with the combo. */
   merge: (tier: number, combo: number) => {
-    const idx = Math.min(PENTATONIC.length - 1, Math.max(0, combo - 1 + Math.floor(tier / 2)));
-    const f = PENTATONIC[idx];
-    // Crisp block-shatter sample (pitched up with the combo) + ascending crystal chime!
-    playSfxSample('fx_clear', 0.5, Math.min(1.6, 0.95 + (combo - 1) * 0.08), () => noiseBurst(0.11, 0.09, 3800, 'highpass'));
-    tone(f * 2, 0.14, 'sine', 0.06, f * 2.12);
-    tone(f, 0.2, 'triangle', 0.1, f * 1.03, 0.015);
-    tone(f * 1.5, 0.22, 'sine', 0.065, f * 1.52, 0.04);
-    tone(150 + combo * 16, 0.11, 'sine', 0.08, 68);
+    playSfxSample('fx_clear', Math.min(0.66, 0.5 + tier * 0.025), Math.min(1.6, 0.96 + (combo - 1) * 0.08), () => {
+      noiseBurst(0.11, 0.09, 3800, 'highpass');
+      tone(PENTATONIC[Math.min(PENTATONIC.length - 1, combo)], 0.2, 'triangle', 0.1, null, 0.015);
+    });
   },
-  boom: () => {
-    playSfxSample('fx_boom', 0.6, 0.95 + Math.random() * 0.1, () => SFX.boomSynth());
+  /** ... and every ring the break runs through after it: short, one step higher each time. */
+  ring: (i: number, combo: number) => {
+    playFit('fx_clear', 0.36, Math.min(1.9, 0.96 + (combo - 1) * 0.08 + i * 0.09), { dur: 0.14, fall: 0.08 });
+  },
+  boom: (weight = 1) => {
+    if (weight < 0.05) return;
+    playSfxSample('fx_boom', 0.6 * weight, (weight < 1 ? 1.08 : 0.95) + Math.random() * 0.1, () => SFX.boomSynth());
   },
   boomSynth: () => {
     tone(125, 0.34, 'sine', 0.18, 34); // Heavy 808 sub drop
@@ -688,10 +719,9 @@ export const SFX = {
     noiseBurst(0.18, 0.07, 2400, 'highpass', 0.02);
     tone(587, 0.22, 'triangle', 0.06, 880, 0.04);
   },
+  /** A dull blow against a body. */
   hit: (n: number) => {
-    tone(165 + n * 24, 0.13, 'sine', 0.15, 48); // Punchy body impact
-    tone(320 + n * 45, 0.08, 'sawtooth', 0.055, 110);
-    noiseBurst(0.09, 0.11, 1800 + n * 250, 'bandpass');
+    playSfxSample('fx_hit', 0.55, 0.92 + n * 0.05, () => { tone(165 + n * 24, 0.13, 'sine', 0.15, 48); noiseBurst(0.09, 0.11, 1800 + n * 250, 'bandpass'); });
   },
   crit: () => {
     playSfxSample('fx_crit', 0.62, 1.0);
@@ -721,6 +751,9 @@ export const SFX = {
     tone(523.25, 0.26, 'triangle', 0.08, 261.63, 0.09);
   },
   craft: () => {
+    playSfxSample('fx_craft', 0.6, 1, () => SFX.craftSynth());
+  },
+  craftSynth: () => {
     tone(1046.5, 0.09, 'sine', 0.08, 1174.66);
     tone(659.25, 0.14, 'triangle', 0.085, null, 0.07);
     tone(783.99, 0.16, 'triangle', 0.09, null, 0.14);
@@ -741,39 +774,28 @@ export const SFX = {
       tone(f * 1.5, 0.2, 'sine', 0.045, null, i * 0.105 + 0.02);
     });
   },
+  /** It did not work: the last note is held and lets go slowly. */
   lose: () => {
+    playSfxSample('fx_fail', 0.55, 1, () => SFX.loseSynth());
+  },
+  /** Not possible right now (a full column, a name that is taken): the first note only, it can come many times. */
+  deny: () => {
+    playSfxSample('fx_deny', 0.5, 1, () => tone(311, 0.2, 'triangle', 0.09, 262));
+  },
+  loseSynth: () => {
     [392.0, 349.23, 311.13, 261.63].forEach((f, i) => tone(f, 0.26, 'triangle', 0.09, f * 0.96, i * 0.14));
   },
+  /** Blocks melt into a bigger one: higher for every step it grows. */
   fuse: (mult = 2, isPower = false) => {
-    // Juicy elastic soap-bubble / liquid bloop-bloop-pop ("วื๊ด-บล็อบ-ป๊อป!") when blocks merge!
-    const pitchBoost = Math.min(1.65, 1 + (Math.max(2, mult) - 2) * 0.11);
-    const b1 = 230 * pitchBoost;
-    const b2 = 340 * pitchBoost;
-    const b3 = 520 * pitchBoost;
-    // Bubble 1: elastic downward dip -> quick upward liquid bloop
-    tone(b1 * 0.85, 0.085, 'sine', 0.14, b1 * 2.45, 0);
-    // Bubble 2: bouncy soap-bubble pop slightly higher
-    tone(b2 * 0.9, 0.095, 'sine', 0.12, b2 * 2.55, 0.055);
-    tone(b2 * 1.4, 0.075, 'triangle', 0.045, b2 * 2.9, 0.065);
-    // Bubble 3: sparkling upper pop for x3/x4+ Power Blocks!
-    if (isPower || mult >= 3) {
-      tone(b3, 0.11, 'sine', 0.11, b3 * 2.6, 0.11);
-      tone(b3 * 1.8, 0.09, 'sine', 0.05, b3 * 3.1, 0.13);
-      noiseBurst(0.035, 0.04, 4800, 'bandpass', 0.125); // crisp bubble pop air burst
-    }
+    const up = Math.min(5, Math.max(0, mult - 2));
+    playSfxSample('fx_fuse', isPower ? 0.62 : 0.5, 1 + up * 0.07, () => tone(230 * (1 + up * 0.11), 0.09, 'sine', 0.14, 560));
   },
+  /** One heavy drum, then a roll that comes closer and faster until FIGHT!! falls (1.8 s, battleController.ts). */
   ready: () => {
-    tone(440, 0.14, 'triangle', 0.09, 523.25, 0);
-    tone(587.33, 0.18, 'triangle', 0.09, 659.25, 0.12);
-    tone(880, 0.14, 'sine', 0.05, null, 0.14);
+    playSfxSample('fx_ready', 0.72, 1, () => { tone(440, 0.14, 'triangle', 0.09, 523.25); tone(587.33, 0.18, 'triangle', 0.09, 659.25, 0.12); });
   },
   fight: () => {
-    tone(110, 0.34, 'sine', 0.22, 36); // Big arcade punch!
-    noiseBurst(0.18, 0.13, 2400, 'bandpass');
-    tone(523.25, 0.32, 'sawtooth', 0.075);
-    tone(659.25, 0.32, 'triangle', 0.09, null, 0.02);
-    tone(783.99, 0.34, 'triangle', 0.09, null, 0.04);
-    tone(1046.5, 0.38, 'sine', 0.1, null, 0.06);
+    playSfxSample('fx_fight', 0.8, 1, () => { tone(110, 0.34, 'sine', 0.22, 36); noiseBurst(0.18, 0.13, 2400, 'bandpass'); });
   }
 };
 

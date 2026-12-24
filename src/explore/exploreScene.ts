@@ -969,6 +969,7 @@ function startMapAttack(target?: Monster): void {
   if (Math.abs(aim.x - st.hx) > 0.01) st.face = aim.x < st.hx ? -1 : 1;
   st.attack = { target: m, aim, direction, elapsed: 0, quick: !!m && quickEligible(st,m) };
   st.attackCooldown = wildStrikeTiming(save.classId).cooldown;
+  SFX.mapStrike(save.classId, wildStrikeTiming(save.classId).impact * 1000, !!m); // the weapon's own sound, its blow on the impact frame
   drawBattleHero(attackHero, { swing: false });
 }
 
@@ -1081,10 +1082,7 @@ function tickMapAttack(st: ExploreState, dt: number): boolean {
   const a = st.attack;
   if (!a) return false;
   const timing = wildStrikeTiming(save.classId);
-  const previous = a.elapsed;
   a.elapsed += dt;
-  if (previous < timing.release && a.elapsed >= timing.release) SFX.classAttack(save.classId);
-  if (a.target && previous < timing.impact && a.elapsed >= timing.impact) SFX.hit(1);
   // Keep the world running on misses so repeated swings cannot freeze pursuit.
   if (a.elapsed < timing.end) return !!a.target;
   st.attack = undefined;

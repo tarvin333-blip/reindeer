@@ -216,11 +216,13 @@ export async function frostSnowfall(perCol: number, perCellDmg: number): Promise
   // A big crystal settles on each column; frost creeps from its top block to the ones below, slowly
   const CREEP = 260;
   const wait = snowDrift(col => {
-    SFX.iceShatter(col % 3);
+    SFX.iceShatter(col % 3, 0.28);
     targets.filter(t => t.col === col).forEach((t, k) => {
       if (posOf(t.id)) frozen.set(t.id, performance.now() + k * CREEP);
     });
   });
+  SFX.wind(wait + 500, 0.28, 0.82, 0.3, 0.35); // the cold wind that carries them
+  SFX.frost(wait - 200, 1100);                 // and the frost creeping down the columns
   await sleep(wait + (Math.min(ROWS, Math.max(...Array.from({ length: COLS }, (_, c) => targets.filter(t => t.col === c).length))) - 1) * CREEP + FROST_MS + 320); // one silent beat, everything frozen
   // Shatter from the TOP row downwards
   const rows = new Map<number, [number, number][]>();
@@ -292,7 +294,7 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
   const release = (slashes.length - 1) * GAP + CUT_MS + HOLD;
   phys.ultHold = performance.now() + release + 400;
   bladeCuts(lines, release, n => {
-    SFX.classSkill('striker');
+    SFX.classAttack('striker', n + 2, 40);
     phys.hitStop = Math.max(phys.hitStop, 0.06);
     phys.canvasShake = Math.max(phys.canvasShake, 5);
     splitCells(slashes[n].cells, n === 2 ? 0 : n === 0 ? 1 : -1, release - lines[n].delay - CUT_MS + 2600);
@@ -313,6 +315,7 @@ export async function strikerXSlash(perCellDmg: number, rowSlash = false): Promi
   triggerAppShake(true);
   SFX.boom();
   hasteLines();
+  SFX.wind(700, 0.34, 1.5, 0.15, 0.6);
   await sleep(120);
   applyGravity();
 }
@@ -424,7 +427,7 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
     for (let k = 0; k < rows; k++) window.setTimeout(() => { SFX.crunch(k); phys.canvasShake = Math.max(phys.canvasShake, 3); }, k * 130 + STONE_MS);
     await sleep(spread + STONE_MS + 160); // solid rock, one silent beat
     for (const s of shell) crackCoat(s.id, s.c * 40);
-    SFX.crunch(4);
+    SFX.rock(2);
     phys.canvasShake = Math.max(phys.canvasShake, 6);
     await sleep(COLS * 40 + 240); // gold glows in the cracks
   }
@@ -433,7 +436,7 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
   let done = 0;
   for (let c = 0; c < COLS; c++) {
     raiseSpike(c, rows);
-    SFX.iceShatter(c % 3);
+    SFX.rock(c); // stone, not glass
     phys.canvasShake = Math.max(phys.canvasShake, 6);
     for (let r = 0; r < ROWS - rows; r++) { // the stack above is kicked up by the thrust
       const cell = phys.grid[r][c];
@@ -446,7 +449,7 @@ export async function vanguardGroundPound(perCellDmg: number, rows: number, from
   }
   phys.ultHold = performance.now() + 1500; // ridge, crumble and fall are seen in full
   await sleep(300); // the whole ridge stands for a beat
-  SFX.iceShatter(2);
+  SFX.rock(0, 0.55);
   await sleep(crumbleSpikes());
   if (applyGravity()) { // the stack above comes down as ONE weight
     await sleep(Math.round(Math.sqrt(2 * rows * cs / 2850) * 1000));
@@ -589,7 +592,7 @@ export async function clericSanctify(nCols = 3, from?: { x: number; y: number })
 
   const LAND = 0.42;
   const FLY = from ? 480 : 0;
-  if (from) cols.forEach((col, i) => setTimeout(() => flyHeart(from, col, FLY), i * 140));
+  if (from) cols.forEach((col, i) => { setTimeout(() => flyHeart(from, col, FLY), i * 140); setTimeout(() => SFX.orbArrive(), FLY + i * 140); });
   cols.forEach((col, i) => {
     setTimeout(() => {
       // Warm Milk: a stream of milk pours into the column and SPLASHES on its top block (user request)
@@ -637,7 +640,7 @@ export async function clericSanctify(nCols = 3, from?: { x: number; y: number })
             spawnParticles(px, py, '#ffd0e2', 5);
           }
         }
-        SFX.iceShatter(i);
+        SFX.fuse(2 + i); // a thick drop, not breaking ice
         phys.canvasShake = 5;
       }, 900 * LAND);
     }, FLY + i * 140);
@@ -661,7 +664,7 @@ export async function archerArrowRain(perCellDmg: number, nCols = 2, perCol = 2)
   await sleep(leafWind(cols, perCol, i => {
     const { c, r } = cols[i % cols.length], cell = phys.grid[r]?.[c];
     if (cell) cell.impactT = 0.85;
-    SFX.classAttack('archer', (i % 3) + 1);
+    SFX.classAttack('archer', (i % 3) + 1, 10, 0.5);
   }));
   const cells: [number, number][] = [];
   for (let k = 0; k < perCol; k++) for (const { c, r } of cols) if (r + k < ROWS) cells.push([r + k, c]);
@@ -676,8 +679,10 @@ export async function scytheReap(perCellDmg: number, rows = 1, onHome?: () => vo
   const counts = Array.from({ length: ROWS }, (_, r) => ({ r, n: phys.grid[r].filter(Boolean).length }));
   const picked = counts.filter(o => o.n > 0).sort((a, b) => b.n - a.n || b.r - a.r).slice(0, rows).map(o => o.r);
   if (!picked.length) return;
-  picked.forEach((_, i) => setTimeout(() => SFX.classSkill('scythe'), i * 200));
-  await sleep(soulTide(picked, 700) + 60);
+  const tide = soulTide(picked, 700) + 60;
+  SFX.wind(tide + 500, 0.4, 0.68, 0.5, 0.35);
+  SFX.classAttack('scythe', 1, tide);
+  await sleep(tide);
   const cells: [number, number][] = [];
   for (const r of picked) for (let c = 0; c < COLS; c++) cells.push([r, c]);
   await crunchCells(cells, '#b79bff', perCellDmg, (r, c, i) => freeSoul(r, c, i, i ? undefined : onHome));

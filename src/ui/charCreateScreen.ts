@@ -57,7 +57,7 @@ async function nameOk(inputId: string): Promise<boolean> {
   const err = await checkHeroName(nm);
   nameChecking = false;
   if (err) {
-    SFX.lose();
+    SFX.deny();
     showToast(`✏️ ${err}`);
     if (inp) {
       inp.classList.remove('name-bad');
@@ -276,7 +276,7 @@ export function stepCcClass(delta: number): void {
 }
 
 export function pickCcClass(cid: ClassId): void {
-  SFX.carouselSpin(cid);
+  SFX.carouselSpin();
   ccDraft.classId = cid;
   ccDraft.raceId = CLASSES[cid].raceId;
   renderClassSelect();

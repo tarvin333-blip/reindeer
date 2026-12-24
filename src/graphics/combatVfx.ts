@@ -74,6 +74,7 @@ import { drawIceLance } from './iceLance';
 import { kit, type Draw } from './hitFx';
 import { drawClassFx, type ClassFx, type FxStage } from './classFx';
 import { buff, warmBuffs } from './buffFx';
+import { effectSound } from '../audio/cues';
 export { DAWN_HIT, DAWN_MS, HOLY_HIT, HOLY_MS, JUDGE_GAP, JUDGE_HIT, JUDGE_MS, SMITE_HIT, SMITE_MS, STAR_BOLT_HIT } from './buffFx';
 import { heroCastState } from './heroSprites';
 import { drawStrikerUlt } from './strikerUlt';
@@ -336,7 +337,9 @@ export function spawnCombatVfx(
     if (type === 'pierce' && save.classId === 'archer') type = 'arrow_hit';
     if (type === 'smash' && save.classId === 'vanguard') type = 'bash_hit';
   }
-  const spell = buff(target, type, durationMs, skillLevel); // buffs, heals, shields and the Cleric's light go round the body
+  const spell = buff(target, type, durationMs, skillLevel);
+  effectSound(target, type, spell?.ms ?? durationMs); // its sounds, as long as it is drawn (audio/cues.ts)
+  // buffs, heals, shields and the Cleric's light go round the body
   if (spell) { playStage(spell.ms, spell.draw); return; }
   const art = kit(target, type); // plain hits are illustrated flipbooks at their own pace
   if (art) playStage(art.ms, art.draw);
