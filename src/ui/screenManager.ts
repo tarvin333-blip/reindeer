@@ -3,6 +3,7 @@ import { playBgm, SFX, startPrelude, stopPrelude, syncBgmMute } from '../audio/s
 import { drawPixelIcon, hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { hasChosenAdultMode, isAdultMode, persistSave, save, setAdultMode } from '../state/saveStore';
 import { runLoading } from './loadingScreen';
+import { syncUpdateLine } from '../updateCheck';
 import { clearTutorialSpotlight } from './tutorialSpotlight';
 
 export type ScreenId =
@@ -129,6 +130,7 @@ export function showScreen(id: ScreenId): void {
   if (renderFn) renderFn();
   updateAdultModeButtons();
   hydrateAllIcons();
+  syncUpdateLine();
 }
 
 export function enterLobbyWithPreload(onEntered?: () => void): void {

@@ -3536,13 +3536,29 @@ body.guided-open .tut-highlight { animation: none; outline: none !important; box
 .st-link { text-align:center; font-size:12px; color:#9a8d7c; padding:2px 0; }
 .st-link.on { color:#3f7fae; }
 
-/* New-version banner (src/updateCheck.ts) */
-#updateBanner {
-  position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 100000;
-  max-width: 92vw; padding: 8px 12px; background: #3f8a5a; color: #fff;
-  font-family: 'Jersey 15', monospace; font-size: 18px; line-height: 1.1; text-align: center;
-  border: 3px solid #1f4a30; box-shadow: 0 3px 0 #1f4a30; cursor: pointer;
+/* New version (src/updateCheck.ts): one line runs through the strip under the game, REFRESH is the player's choice */
+#patchLabel .up-run, #patchLabel .up-go { display: none; }
+#patchLabel.update {
+  flex-basis: 26px; line-height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 3px 0 0; pointer-events: auto;
+  background: #1c2036; border-top: 2px solid #c79a4b; letter-spacing: 0.5px; position: relative; z-index: 5;
 }
+#patchLabel.update .pl-no { display: none; } /* the line needs the room; Settings shows the number too */
+#patchLabel .up-run b { font-weight: 400; }
+#patchLabel.update .up-run {
+  display: block; flex: 1; min-width: 0; align-self: stretch; overflow: hidden; text-align: left; white-space: nowrap;
+  font-size: 16px; color: #ffe2a0; padding-left: 6px;
+}
+#patchLabel.update .up-run b { display: inline-block; }
+#patchLabel.update .up-run b.go { animation: upRun 10s linear both; }
+@keyframes upRun { from { transform: translateX(var(--from, 100%)); } to { transform: translateX(var(--to, -100%)); } }
+#patchLabel.update .up-go {
+  display: block; flex: none; position: relative; height: 20px; padding: 0 8px; line-height: 17px; cursor: pointer;
+  font: inherit; font-size: 16px; line-height: 16px; letter-spacing: 0.5px; color: #fff; text-shadow: 1px 1px 0 #1f4a30;
+  background: #3f8a5a; border: 2px solid #1f4a30; box-shadow: inset 0 2px 0 #62b07e;
+}
+/* a thumb needs more room than the button shows */
+#patchLabel.update .up-go::after { content: ''; position: absolute; inset: -8px -6px -14px -10px; }
+#patchLabel.update .up-go:active { transform: translateY(1px); box-shadow: none; }
 
 /* Big-screen scaling (PATCH 61, desktopScale.ts): zoom the phone column to fill tall monitors */
 body.app-zoomed #app {
@@ -3550,8 +3566,7 @@ body.app-zoomed #app {
 
 }
 /* Body-level overlays outside #app: scale the readable parts too (the shade strips/ring use real rects) */
-body.app-zoomed .tut-spotlight-label,
-body.app-zoomed #updateBanner { zoom: var(--app-zoom, 1); }
+body.app-zoomed .tut-spotlight-label { zoom: var(--app-zoom, 1); }
 /* Invalid hero name (PATCH 61): eased shake + red rim */
 .px-input.name-bad { border-color: #c8434f !important; animation: nameShake 0.42s cubic-bezier(.36,.07,.19,.97); }
 @keyframes nameShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(1px); } }
