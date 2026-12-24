@@ -21,7 +21,7 @@ import {
   type QuestStatus
 } from '../state/questState';
 import { showToast } from './screenManager';
-import { setExplorePaused, wildsGoal } from '../explore/exploreScene';
+import { gateTask, setExplorePaused, wildsGoal } from '../explore/exploreScene';
 import { claimTavernQuest, closeFacilityDrawer, openFacilityDrawer, openFacilityTab, renderLobby } from './lobbyScreen';
 
 type Tab = 'active' | 'new' | 'bounty' | 'done';
@@ -229,7 +229,8 @@ export function renderQuestTrackers(): void {
     html = `<span class="qt-ic">📜</span><span class="qt-main">QUESTS</span>`;
   }
   // out in the Wilds nobody can hand out quests: without one to follow, the strip names the goal of this map
-  const wilds = q || b.ready ? html : `<span class="qt-ic">🧭</span><span class="qt-main">${wildsGoal()}</span>`;
+  const task = b.ready ? null : gateTask();
+  const wilds = !task && (q || b.ready) ? html : `<span class="qt-ic">🧭</span><span class="qt-main">${task ?? wildsGoal()}</span>`;
   for (const [id, show] of [['questTracker', html], ['exQuestTracker', wilds]]) {
     const el = document.getElementById(id);
     if (!el) continue;

@@ -10,7 +10,7 @@ import { carveIsland, drawGate, drawIris, drawIsland, GATE_COL, ISLAND, jumpPose
 
 type C = CanvasRenderingContext2D;
 type Point = { x: number; y: number };
-export interface Floor { stars?: Stars; yard?: Yard; mirror?: Mirror; /** tiles that must stay clear of props and events */ keep: Uint8Array; jump?: { to: number; t: number; pair: number }; fling?: { x: number; y: number; t: number }; altar: boolean; steps: number }
+export interface Floor { stars?: Stars; yard?: Yard; mirror?: Mirror; /** tiles that must stay clear of props and events */ keep: Uint8Array; jump?: { to: number; t: number; pair: number; /** a silver ring lands here instead of at a twin */ land?: Point }; fling?: { x: number; y: number; t: number }; altar: boolean; steps: number }
 /** The part of the expedition the floor needs. */
 export interface Land {
   zone: number; seed: number; kind: Uint8Array; dist: Int16Array; gate: Point; warps: Point[]; landmarks: (Point & { kind: string })[];
@@ -162,9 +162,12 @@ export function tickFloor(st: Land, cols: number, dt: number, near: (x: number, 
   if (f.stars) {
     const { gates, arena } = f.stars;
     if (f.jump) {
-      const before = f.jump.t, g = gates[f.jump.to];
+      const before = f.jump.t, { land } = f.jump, g = gates[f.jump.to];
       f.jump.t += dt / 0.95;
-      if (before < SWITCH && f.jump.t >= SWITCH) { st.hx = g.x; st.hy = g.y + 5; g.armed = false; h.look(); }
+      if (before < SWITCH && f.jump.t >= SWITCH) {
+        if (land) { st.hx = land.x; st.hy = land.y; } else { st.hx = g.x; st.hy = g.y + 5; g.armed = false; }
+        h.look();
+      }
       st.grace = Math.max(st.grace, 1.6);
       if (f.jump.t >= JUMP) { f.jump = undefined; bumpQuest('star_gate'); }
       return true;

@@ -60,6 +60,10 @@ export type EnemyType = BossType | MinionType;
 
 export interface StageDef {
   trial?: {seed:number; site:number; color:string; hazards:import('./monsterHazards').MonsterHazard; tell:string};
+  /** PATCH 254: a clock runs in this fight; missing it costs nothing in battle, whoever started the fight reads `left` */
+  hurry?: { left: number; total: number; label: string; out: string };
+  captain?: boolean; // drawn like a guardian, but counts as an ordinary elite
+  hazards?: import('./monsterHazards').MonsterHazard; // board moves of this one enemy
   siteScene?: number; // Ambush location, retained by difficulty scaling
   towerFloor?: number;
   id: number;

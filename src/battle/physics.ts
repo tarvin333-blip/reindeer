@@ -1078,7 +1078,7 @@ export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): vo
 
     const roll = Math.random();
     let enemyType: 'ice' | 'bomb' | 'armor' = 'ice';
-    const sig = sObj.trial?.hazards ?? MONSTER_HAZARDS[sObj.type];
+    const sig = sObj.hazards ?? sObj.trial?.hazards ?? MONSTER_HAZARDS[sObj.type];
     if (sig && !isOpening && Math.random() < 0.7) {
       enemyType = sig.regular; // PATCH 121: each enemy mostly drops its own obstacle kind
     } else if (sObj.zone === 1) {

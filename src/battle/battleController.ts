@@ -1,3 +1,4 @@
+import { REALMS } from '../data/realms';
 import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
 import { boardReady } from './boardSkills';
 import { OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
@@ -782,6 +783,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   const rigged = [...new Set([cls, battle.pvpOpponent?.classId ?? bossRig].filter((c): c is NonNullable<typeof c> => !!c))];
   imgs.push(...cutInRigKeys(rigged).map(layerRigPath));
   if (isMinionType(sObj.type)) imgs.push(minionSheetPath());
+  if (sObj.captain) imgs.push(getBossStandAssetPath(REALMS.find(r => r.type === sObj.type)!));
   // Result screens must not pop in empty on a slow phone: victory and defeat art load with the fight
   if (HERO_POSE_SETS[cls]) imgs.push(heroPosePath(cls, 'cut_win'), heroPosePath(cls, 'cut_down'), heroPosePath(cls, 'cut_fall'));
   const beaten = sObj.artId && !battle.pvpOpponent ? BOSS_POSE_SETS[sObj.artId] : undefined;
@@ -1009,6 +1011,17 @@ function finishEncounter(won: boolean, home = false): void {
   encounter.onReturn = null;
   battle.pvpStageObj = null;
   cb?.(won, home);
+}
+
+/** PATCH 254: the clock of a timed fight, a slim strip between the plates and the stage. */
+function drawHurry(sObj: StageDef | null | undefined): void {
+  const h = battle.pvpOpponent ? undefined : sObj?.hurry, bar = document.getElementById('hurryBar');
+  const cls = `raid-bar hurry-bar${h ? ' on' : ''}${h && h.left < 15 ? ' waking' : ''}`;
+  if (bar && bar.className !== cls) bar.className = cls;
+  if (!h) return;
+  setText(document.getElementById('hurryName'), h.label);
+  setStyle(document.getElementById('hurryFill'), 'width', `${Math.round(h.left / h.total * 100)}%`);
+  setText(document.getElementById('hurryTxt'), h.left > 0 ? `${Math.ceil(h.left)} SECONDS LEFT` : `${h.out}: WIN FOR THE LOOT`);
 }
 
 /** Same economy for puzzle victories and map kills. Caller persists the outcome. */
@@ -1303,6 +1316,7 @@ function launchBattleInternal(sObj: StageDef): void {
 
   playBgm('battle_calm');
   document.getElementById('battleStage')?.classList.toggle('chibi-stage', !battle.pvpOpponent && isChibi(sObj));
+  drawHurry(sObj);
   document.getElementById('battleStage')?.classList.toggle('realm-stage', !battle.pvpOpponent && sObj.zone > 5);
   showScreen('battleScreen');
 
@@ -2020,6 +2034,12 @@ export function tickBattle(dt: number): void {
         battle.bossAtb = Math.min(100, battle.bossAtb + battle.bossSpd * enrageMult * chillMult * dt);
       }
 
+      const race = getActiveStageObj()?.hurry;
+      if (race && race.left > 0 && !battle.pvpOpponent) {
+        race.left = Math.max(0, race.left - dt);
+        if (!race.left) SFX.deny();
+        drawHurry(getActiveStageObj());
+      }
       updateAtbBarsOnly();
 
       if (battle.phase === 'PUZZLE' && battle.playerAtb >= 100 && hasChargedPuzzleAction() && !(battle.duelFrozenT > 0) && performance.now() >= phys.ultHold) {

@@ -21,6 +21,7 @@ export interface SceneMap {
   magma?: { hot: Uint8Array; cliff: Uint8Array };
   candy?: { syrup: Uint8Array };
   floor?: { keep: Uint8Array };
+  door?: Point & { parts: Point[] };
 }
 
 // ───────────────────────── per-zone art direction ─────────────────────────
@@ -189,6 +190,7 @@ export function paintGround(c: C, st: SceneMap, trail: Uint8Array, side: Uint8Ar
   for (const e of st.events) if (e.id >= 106) court(e.x, e.y + 2, 3, 1.8);
   for (const w of st.warps) court(w.x, w.y, 1.7, 1.4);
   court(st.gate.x, st.gate.y, 3.6, 2.4);
+  if (st.door) court(st.door.x, st.door.y + 4, 4, 2.4);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     let s = 0;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -365,7 +367,8 @@ export function plant(st: SceneMap, trail: Uint8Array, side: Uint8Array, cols: n
     else if (v % 4 === 0) add((i % cols) * 16 + 8, ((i / cols) | 0) * 16 + 14, false, LOW[(v >>> 8) % LOW.length], v >>> 12, i);
   }
   const busy = [...st.landmarks.map(l => ({ x: l.tx * 16 + 8, y: l.ty * 16 - 8, r: 74 })), ...st.events.map(e => ({ ...e, r: e.id >= 106 ? 66 : 22 })),
-    ...st.warps.map(w => ({ ...w, r: 24 })), ...st.chests.map(w => ({ ...w, r: 18 })), { ...st.gate, r: 66 }];
+    ...st.warps.map(w => ({ ...w, r: 24 })), ...st.chests.map(w => ({ ...w, r: 18 })), { ...st.gate, r: 66 },
+    ...(st.door ? [{ x: st.door.x, y: st.door.y, r: 74 }, ...st.door.parts.map(p => ({ x: p.x, y: p.y, r: 30 }))] : [])];
   const free = (x: number, y: number) => !busy.some(b => Math.hypot(b.x - x, (b.y - y) * 1.1) < b.r);
   const soft = (i: number) => !!(st.candy?.syrup[i] || st.magma?.hot[i] || st.floor?.keep[i]);
   // Lamps keep a steady beat along the avenue, alternating sides.

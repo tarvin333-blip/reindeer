@@ -28,6 +28,9 @@ import { SHOP_CONSUMABLES } from '../data/campFacilities';
 import { BAG_STACK } from '../data/shop';
 import { rollGearDrop } from '../data/gear';
 import { paintBridges, paintForest } from './forest';
+import { clearCourt, closeDoor, doorAir, doorArtPath, doorDots, doorGoal, doorGround, doorStep, doorTall, makeDoor, openDoor, resumeDoor, tickDoor, type BossDoor, type DoorHands } from './bossDoor';
+import { gateWindow, paintDoorPic, witnessWindow, type DoorUi } from './doorWindows';
+import { doorPay, jailerStage } from '../data/bossDoors';
 import { bakeScene, drawLights, drawPlants, LOOKS, paintGround, plant, sceneArt, sceneArtPath, sceneProp, sidePaths, themedLandmark, themedSite, whenScene, type Scene } from './scenery';
 import { bakeFloor, FLOOR_TIP, floorAir, floorDots, floorGround, floorTall, floorTile, floorVeil, heroJump, heroMirror, iceMove, icy, islandWon, ISLE_CHEST, jumping, makeFloor, resumeFloor, shapeFloor, STAR_CHEST, surfaceSpeed, tickFloor, WAVE_DONE, winWave, type Floor, type Hands } from './realmFloor';
 import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
@@ -94,6 +97,8 @@ interface Monster {
   /** landmark id this monster guards (ruins) */
   siteScene?: number;
   guardOf?: number;
+  /** the Jailer of zone 5: beating him opens the gate */
+  warden?: boolean;
   /** extra reward when beaten (deep pit, ambushes) */
   onWin?: () => void;
 }
@@ -108,6 +113,8 @@ interface ExploreState {
   court?: Court;
   candy?: Candy;
   floor?: Floor;
+  door?: BossDoor;
+  bossDoor: boolean;
   realmFloor: boolean;
   rescueSite: boolean;
   puzzleSites: boolean;
@@ -212,12 +219,12 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites, moreEvents = true, floors = true): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites, moreEvents = true, floors = true, doors = floors): ExploreState {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors);
     if (st) return moreEvents ? spreadEvents(st) : st;
   }
-  const st = tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors)!;
+  const st = tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors)!;
   return moreEvents ? spreadEvents(st) : st;
 }
 
@@ -228,7 +235,7 @@ function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout 
 function spreadEvents(st: ExploreState): ExploreState {
   st.moreEvents = true;
   const rnd = mulberry32(st.seed ^ 0x3e7);
-  const deal = dealEvents(st.seed, 8);
+  const deal = dealEvents(st.seed, st.zone === 4 && st.door ? 9 : 8).filter(k => !(st.zone === 4 && st.door && k === 'cauldron')).slice(0, 8); // zone 4 has a soup pot of its own
   const mine = st.events.filter(e => e.id >= 100 && e.id < 106);
   const others = (): { x: number; y: number }[] => [st.gate, ...st.warps, ...st.chests, ...st.landmarks, ...st.events.filter(e => e.id >= 106 || e.id < 100)];
   const roomy = (tx: number, ty: number, self?: EventPoi): boolean => {
@@ -238,6 +245,8 @@ function spreadEvents(st: ExploreState): ExploreState {
       if (st.kind[i] || st.magma?.hot[i] || st.candy?.syrup[i] || st.floor?.keep[i]) return false;
     }
     const x = tx * T + 8, y = ty * T + 8;
+    if (st.door && Math.abs(st.door.x - x) < 84 && y < st.door.y + 130) return false; // the court in front of the gate stays open
+    if (st.door?.parts.some(o => Math.abs(o.x - x) < 60 && y - o.y > -76 && y - o.y < 112)) return false; // neither hides the other
     return !others().some(o => Math.hypot(o.x - x, o.y - y) < 46) && !mine.some(o => o !== self && Math.hypot(o.x - x, o.y - y) < 90);
   };
   for (const e of mine) {
@@ -259,7 +268,7 @@ function spreadEvents(st: ExploreState): ExploreState {
   return st;
 }
 
-function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean, puzzleSites: boolean, rescueSite: boolean, floors: boolean): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean, puzzleSites: boolean, rescueSite: boolean, floors: boolean, doors: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -392,6 +401,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   const lots = largeSites ? siteLots(kind, trail, MW, seed, lmSites, rescueSite ? 4 : puzzleSites ? 3 : 2) : [];
   if (largeSites && lots.length < (rescueSite ? 4 : puzzleSites ? 3 : 2) && !force) return null;
   const pass = bossPass ? cutPass(kind, trail, MW, zone, seed) : undefined;
+  if (pass && doors) clearCourt(kind, trail, MW, pass.mouth);
   // BFS from the gate
   let dist = new Int16Array(MW * MH);
   let q: number[] = [];
@@ -464,7 +474,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   for (let i = 0; i < kind.length; i++) if (kind[i] === 0 && dist[i] < 0) kind[i] = 1;
   // PATCH 253: the island in the void (zone 8) and the lakes (zone 10) are cut out before anything is placed
   const plan = floors && pass ? shapeFloor(zone, seed, kind, MW, trail, tileIdx(sx, sy), [tileIdx(pass.mouth, bank), ...lots.map(l => tileIdx(l.tx, l.ty)), ...lmSites.map(s => { const p = landmarkPoint(s.kind, s.tx, s.ty); return tileIdx(p.x >> 4, p.y >> 4); })],
-    [...lmSites.map(s => ({ x: s.tx, y: s.ty - 1, rx: 5.5, ry: 4.5 })), ...lots.map(l => ({ x: l.tx, y: l.ty - 2, rx: 4.5, ry: 5 }))]) : [];
+    [...lmSites.map(s => ({ x: s.tx, y: s.ty - 1, rx: 5.5, ry: 4.5 })), ...lots.map(l => ({ x: l.tx, y: l.ty - 2, rx: 4.5, ry: 5 })), ...(doors ? [{ x: pass.mouth, y: 27, rx: 5, ry: 4 }] : [])]) : [];
   if (plan.length) bfs();
 
   let maxD = 0;
@@ -474,6 +484,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     for (let tries = 0; tries < 400; tries++) {
       const idx = q[Math.floor(rnd() * q.length)];
       if (pass && idx < (bank + 2) * MW) continue;
+      if (pass && doors && idx < (bank + 6) * MW && Math.abs(idx % MW - pass.mouth) < 6) continue; // the court in front of the gate
       const d = dist[idx];
       if (d < minD || d > maxDist) continue;
       const px = (idx % MW) * T + 8;
@@ -489,7 +500,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   };
 
   const st: ExploreState = {
-    realmFloor: floors, seed, zone, difficulty, iceLayout, winding, pass, largeSites, wildPack, puzzleSites, rescueSite, life: { steps: [], hares: [] }, kind, dist,
+    realmFloor: floors, bossDoor: doors, seed, zone, difficulty, iceLayout, winding, pass, largeSites, wildPack, puzzleSites, rescueSite, life: { steps: [], hares: [] }, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
     monsters: [], chests: [], events: [], warps: [],
@@ -591,7 +602,19 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   if (room) for (const [id, kind, [dx, dy]] of [[95, 'boss' + zone, room.story], [96, 'hoard', room.hoard]] as const) {
     st.events.push({ id, x: (bx + dx) * T + 8, y: (by + dy + 1) * T + 6, kind, done: false, armed: true, lift: 8 });
   }
+  // PATCH 254: the gate in front of the pass. Its parts are placed with the way open, then everything solid closes.
+  if (pass && doors) {
+    st.door = makeDoor(st, MW, trail);
+    if (st.foundry) st.foundry.pieces = st.foundry.pieces.filter(p => p.type !== 'beam');
+    const g = st.door?.guard;
+    if (g) {
+      const w = newMonster(st, ZONE_MONSTERS[zone][0], g.x, g.y, true);
+      w.warden = true;
+      st.monsters.push(w);
+    }
+  }
   renderBase(st, trail);
+  closeDoor(st);
   return st;
 }
 
@@ -685,7 +708,8 @@ function findPath(st: ExploreState, fx: number, fy: number, wx: number, wy: numb
       if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
       const ni = tileIdx(nx, ny);
       if (prev[ni] !== -2 || st.kind[ni] !== 0) continue;
-      if (ni !== goal && st.floor?.stars?.gates.some(g => g.tile === ni)) continue; // a tap walks round a star ring, never through it by accident
+      if (ni !== goal && st.floor?.stars?.gates.some(g => g.tile === ni)) continue;
+      if (ni !== goal && st.zone === 8 && st.door?.parts.some(p => p.tile === ni)) continue; // a tap walks round a star ring, never through it by accident
       if (st.pass && ny < bank && !st.explored[ni]) continue;
       prev[ni] = cur;
       q.push(ni);
@@ -723,7 +747,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { realmFloor: ex.realmFloor, edge: ex.edge, moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], defeated: ex.defeated, fog: encodeFog(ex.explored) };
+  save.expedition = { bossDoor: ex.bossDoor, realmFloor: ex.realmFloor, edge: ex.edge, moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -790,7 +814,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5, !!exp.moreEvents, !!exp.realmFloor);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5, !!exp.moreEvents, !!exp.realmFloor, !!exp.bossDoor);
     ex.passMarked = exp.passMarked;
     ex.edge = exp.edge;
     ex.defeated = Array.isArray(exp.defeated) ? exp.defeated.filter(id => Number.isInteger(id) && id > 0 && id < ex!.seededUntil) : [];
@@ -804,6 +828,8 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     ex.monsters = ex.monsters.filter(mm => !(mm.guardOf && ex!.landmarks.find(l => l.id === mm.guardOf)?.done));
     for(const p of ex.candy?.treats ?? []) p.eaten=exp.used.includes(p.id);
     resumeFloor(ex, exp.used);
+    resumeDoor(ex, exp.used);
+    if (ex.door?.open) ex.monsters = ex.monsters.filter(mm => !mm.warden);
     if (exp.fog) decodeFog(exp.fog, ex.explored);
     if (exp.used.includes(300)) { ex.bossDead = true; ex.monsters = ex.monsters.filter(mm => !mm.boss); }
     if (exp.warp >= 0) {
@@ -814,7 +840,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     ex = generate(seed ?? Math.floor(Math.random() * 1e9), zone, mode);
     pk.on = false;
-    save.expedition = { edge: ex.edge, moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { bossDoor: ex.bossDoor, edge: ex.edge, moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   // PATCH 195: a zone's art is fetched before the first step (skipped entirely once it is cached)
@@ -857,6 +883,8 @@ function wildsArt(map: NonNullable<typeof ex>): string[] {
   if (map.pass) imgs.push(`${maps}regalia.webp`);
   if (map.magma || map.zone === 6) imgs.push(`${maps}magma.webp`, `${maps}falls.webp`, `${maps}ore.webp`);
   if (map.candy) imgs.push(`${maps}candy.webp`);
+  if (map.door) imgs.push(doorArtPath());
+  if (map.door?.guard) imgs.push(getBossStandAssetPath(REALMS[50]));
   imgs.push(...poiPaths(map.zone), ...courtArt(), ...wildStrikeArt(save.classId));
   return imgs.filter((p): p is string => !!p);
 }
@@ -867,6 +895,8 @@ export function setExplorePaused(p: boolean): void {
   if (document.getElementById('exploreModal')?.classList.contains('open')) return; // its own modal owns the pause
   ex.paused = p;
 }
+/** The locked gate the hero has already seen comes first in the strip, even while a quest is being followed. */
+export const gateTask = (): string | null => ex && !ex.bossDead ? doorGoal(ex) : null;
 /** What to do on this map, for the strip under the HUD while no quest is being followed (PATCH 251). */
 export function wildsGoal(): string {
   if (!ex) return 'QUESTS';
@@ -929,9 +959,11 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
     }
     ex.grace = 2.2;
     ex.paused = false;
-    if (home) { exploreGoHome(); return; }
+    const key = won && m.warden;
+    if (home) { if (key) openDoor(ex, doorHands(ex)); exploreGoHome(); return; }
     showScreen('exploreScreen');
     startZoneAudio(ex.zone);
+    if (key) openDoor(ex, doorHands(ex)); // now its toast lies on the map
   };
 }
 
@@ -942,7 +974,7 @@ function engage(m: Monster, firstStrike = false): void {
   ex.walking = false;
   ex.path = [];
   SFX.click();
-  const stage = makeEncounterStage(ex.zone, m.elite, m.type);
+  const stage = m.warden ? jailerStage(ex.zone) : makeEncounterStage(ex.zone, m.elite, m.type);
   stage.siteScene = m.guardOf != null ? 11 : m.siteScene;
   startEncounterBattle(stage, m.elite, onEncounterReturn(m), ex.difficulty, firstStrike);
 }
@@ -1613,6 +1645,14 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
       }
       return;
     }
+    const gate = ex.door;
+    if (gate && !gate.open && Math.abs(wx - gate.x) < 40 && wy > gate.foot - 88 && wy < gate.y + 6 && ex.explored[gate.front]) {
+      pointerDown = false;
+      gate.armed = true;
+      ex.path = findPath(ex, ex.hx, ex.hy, gate.x, gate.y);
+      ex.walking = ex.path.length > 0;
+      return;
+    }
     const chest = ex.chests.find(ch => ch.opened && Math.hypot(ch.x - wx, ch.y - 4 - wy) < 14 && Math.hypot(ch.x - ex!.hx, ch.y - ex!.hy) <= 40);
     if (chest) {
       chest.raised = !chest.raised;
@@ -1626,7 +1666,7 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
   if (ti === lastTargetTile) return;
   lastTargetTile = ti;
   ex.path = findPath(ex, ex.hx, ex.hy, wx, wy);
-  if (ex.pass && !ex.path.length && wy < bank*T && e.type==='pointerdown') showToast('Explore the northern pass a few steps at a time.');
+  if (ex.pass && !ex.path.length && wy < bank*T && e.type==='pointerdown') showToast(ex.door && !ex.door.open ? 'The way north is locked. Walk up to the gate!' : 'Explore the northern pass a few steps at a time.');
   ex.walking = ex.path.length > 0;
 }
 
@@ -1663,6 +1703,9 @@ function bindDevTravel(): void {
       ...(f?.mirror?.islands ?? []).map(p => ({ label: 'ICE ISLAND', point: { x: p.x, y: p.y + 6 } as { x: number; y: number } })),
       ...st.landmarks.filter(l => !l.done).map(l => ({label: LANDMARK_NAME[l.kind], point:l})),
       ...st.events.filter(e => !e.done).map(e => ({label:siteName(st.zone,e.kind), point:e})),
+      ...(st.door && !st.door.open ? [{ label: `GATE: ${st.door.def.name.toUpperCase()}`, point: { x: st.door.x, y: st.door.y + 34 } as { x: number; y: number } }] : []),
+      ...(st.door && !st.door.open ? st.door.parts.filter(p => !p.done).map(p => ({ label: `GATE • ${p.kind.toUpperCase()} ${p.i + 1}`, point: { x: p.x, y: p.y + 28 } as { x: number; y: number } })) : []),
+      ...st.monsters.filter(m=>m.warden&&!m.dead).map(m=>({label:'THE JAILER',point:{ x: m.x, y: m.y + 60 } as { x: number; y: number }})),
       ...st.monsters.filter(m=>m.boss&&!m.dead).map(m=>({label:'ZONE BOSS',point:m}))
     ];
     showModal('DEV • WILDS', 'Live hero • progress saves normally.<br>Zone '+st.zone+' / '+st.difficulty+' • Seed '+st.seed+
@@ -1685,6 +1728,7 @@ function bindDevTravel(): void {
     };
     action('INVINCIBLE & MORE',()=>{void openDev();});
     action('REVEAL MAP',()=>{st.explored.fill(1);st.miniDirty=true;st.fogDirty='all';});
+    if(st.door && !st.door.open) action('OPEN THE BOSS GATE',()=>{openDoor(st,doorHands(st));});
     if(targets.length) action('TRAVEL',()=>{
       const target=targets[select.selectedIndex]?.point;
       if(!target)return;
@@ -1791,6 +1835,47 @@ function starTrial(st: ExploreState, wave: number): void {
     { label: `FIGHT WAVE ${wave}`, cls: 'btn-berry', fn: fight },
     { label: 'NOT YET' }
   ]);
+}
+
+let gateHands: { st: ExploreState; h: DoorHands } | undefined;
+/** What the locked gate may do to the trip. */
+function doorHands(st: ExploreState): DoorHands {
+  if (gateHands?.st === st) return gateHands.h;
+  const own = handsOf(st);
+  const ui: DoorUi = {
+    mode: st.difficulty, modal: showModal, purse, coins: () => save.coins,
+    pay: n => { save.coins -= n; SFX.craft(); updateHud(); persistSave(); },
+    hurt: own.hurt, heal: part => { const hp = healPct(part); updateHud(); return hp; },
+    fight: (stage, done) => {
+      if (st !== ex || encounter.active) return;
+      st.paused = true; st.path = []; st.keys.clear(); st.walking = false; st.attack = undefined;
+      startEncounterBattle(stage, false, (won, home) => {
+        if (st !== ex) return;
+        st.grace = 2.2; st.paused = false;
+        if (home) { done(won); exploreGoHome(); return; }
+        showScreen('exploreScreen'); startZoneAudio(st.zone);
+        done(won);
+        persistExpedition();
+      }, st.difficulty);
+    }
+  };
+  const h: DoorHands = {
+    say: own.say, look: own.look, changed: own.changed,
+    gate: () => { st.miniDirty = true; gateWindow(st, h, ui, own.say); },
+    witness: i => witnessWindow(st, i, h, ui),
+    mark: id => { const e = save.expedition; if (e && e.seed === st.seed && !e.used.includes(id)) { e.used.push(id); persistSave(); } },
+    opened: () => {
+      const p = doorPay(st.zone);
+      save.coins += p.coins; addLoot('enh_stone', p.stones);
+      bumpQuest('boss_door');
+      SFX.fuse(4, true);
+      showToast(`${st.door!.def.open} +${p.coins}\u00a0G, +${p.stones} Enhance Stone`);
+      st.miniDirty = true;
+      updateHud(); persistSave();
+    }
+  };
+  gateHands = { st, h };
+  return h;
 }
 
 function updateHud(): void {
@@ -1997,6 +2082,7 @@ function tick(st: ExploreState, dt: number): void {
 
   // points of interest
   if (!st.paused) {
+    if (st.door && tickDoor(st, MW, dt, doorHands(st))) return;
     for (const ch of st.chests) if (!ch.opened && Math.hypot(ch.x - st.hx, ch.y - st.hy) < 13) { openChest(ch); return; }
     for (const ev of st.events) {
       const d = Math.hypot(ev.x - st.hx, ev.y - st.hy);
@@ -2051,6 +2137,12 @@ function bossSprite(zone: number): HTMLCanvasElement {
   return c;
 }
 
+let warden: HTMLCanvasElement | undefined;
+function wardenSprite(): HTMLCanvasElement {
+  if (!warden) { warden = document.createElement('canvas'); warden.width = warden.height = 64; }
+  drawChibi(warden, 'realm56', 0, false);
+  return warden;
+}
 /** Layered idle, one step out of phase per type; the canvas repaints only when the frame changes. */
 function minionSprite(type: MinionType): HTMLCanvasElement {
   let c = minionCache.get(type);
@@ -2165,7 +2257,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   if(st.candy) {
     drawCandy(c,st.candy,camX,camY,VW,VH,tSec);
     for(const side of [-1,1]) candyArt(c,3,st.gate.x+side*42-camX,st.gate.y-camY+5,38);
-    if(st.pass) {
+    if(st.pass && !st.door) {
       const y=bank*T-camY;
       if(y>-40 && y<VH+80) candyArt(c,8,st.pass.mouth*T+8-camX,y,74);
     }
@@ -2174,6 +2266,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   if(st.foundry) drawFoundry(c,st.foundry,camX,camY,VW,VH,tSec);
   const view = { x: camX, y: camY, w: VW, h: VH, t: tSec };
   if (st.floor) floorGround(c, st, MW, view);
+  if (st.door) doorGround(c, st, view);
   const q: { y: number; draw: () => void }[] = [];
   placeMe(wildsArea(st.zone), { id: ensurePlayerPvpId(), name: save.name, classId: save.classId, level: save.level || 1, x: st.hx, y: st.hy, walking: st.walking && !st.paused, seed: st.seed, mode: st.difficulty, pk: pk.on, busy: st.paused || resting() });
   heroes = onlineOn() ? walkOthers(dt) : [];
@@ -2182,6 +2275,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   paintForest(c, st, q, camX, camY, VW, VH, MW, tSec, !!planted);
   if (planted) drawPlants(c, st, planted, q, camX, camY, VW, VH, tSec);
   if (st.floor) floorTall(c, st, view, q, (i, x, foot) => sceneProp(c, st.zone, i, x, foot), (s, x, y) => drawTag(c, s, x, y));
+  if (st.door) doorTall(c, st, view, q, (s, x, y) => drawTag(c, s, x, y));
   livingActors(c, st, camX, camY, VW, VH, MW, tSec, dt, q);
   // gate arch
   q.push({ y: st.gate.y - 40, draw: () => {
@@ -2281,9 +2375,9 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     a.wasChasing = m.chasing;
     a.faceS = easeToward(a.faceS, m.face > 0 ? -1 : 1, dt); // sprites face LEFT
     q.push({ y: m.boss && st.court ? m.y+40 : m.y, draw: () => {
-      const sp = m.boss ? bossSprite(st.zone) : minionSprite(m.type);
+      const sp = m.boss ? bossSprite(st.zone) : m.warden ? wardenSprite() : minionSprite(m.type);
       const sc = m.boss ? 2.1 : m.elite ? 1.35 : 1;
-      const w = m.boss ? 24 * sc : 36 * (m.elite ? 1.25 : 1);
+      const w = m.boss ? 24 * sc : m.warden ? 64 : 36 * (m.elite ? 1.25 : 1);
       const x = Math.round(m.x - camX);
       const footY = Math.round(m.y - camY) + 6;
       const foe = !m.boss && wildFoe(m.type);
@@ -2335,7 +2429,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
         drawText(c, '!', x, top - pop, '#e0503a');
       }
       const level = enemyLevel(st,m);
-      const label = (m.boss ? 'BOSS ' : m.elite ? 'ELITE ' : '') + 'LV.' + level;
+      const label = (m.boss ? 'BOSS ' : m.warden ? 'THE JAILER ' : m.elite ? 'ELITE ' : '') + 'LV.' + level;
       drawText(c,label,x,m.boss?footY+11:top-(m.chasing?10:0),quickEligible(st,m)?'#a7f0a9':m.boss?'#ff7a86':m.elite?'#f6c94a':'#fffaf0',true);
       if (marked === m) {
         c.fillStyle = quickEligible(st,m) ? '#7de29b' : '#ffdc81';
@@ -2429,6 +2523,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     drawText(c,m.flash && m.lastHit ? `BURN -${m.lastHit} HP` : 'LAVA!',Math.round(st.hx-camX),Math.round(st.hy-camY)-32,'#ffb53a');
   }
   if (st.floor) floorAir(c, st, MW, view, (s, x, y, col) => drawText(c, s, x, y, col, true));
+  if (st.door) doorAir(c, st, view, (s, x, y, col) => drawText(c, s, x, y, col, true));
   drawFog(c, st, camX, camY);
   drawWeather(c, (BIOMES[st.zone] || BIOMES[1]).weather, dt, tSec, camX, camY, VW, VH);
   if (st.floor) floorVeil(c, st, view);
@@ -2440,6 +2535,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   }
   drawMinimap(st, tSec);
   paintBanner(tSec);
+  paintDoorPic(tSec);
 
   if (tSec - hudAt > 0.1 || tSec < hudAt) { hudAt = tSec; updateHud(); }
 }
@@ -2537,7 +2633,8 @@ function drawMinimap(st: ExploreState, tSec: number): void {
   const seen = (x: number, y: number): boolean => !!st.explored[tileIdx(Math.floor(x / T), Math.floor(y / T))];
   const dot = (x: number, y: number, col: string, r = 1): void => { m.fillStyle = col; m.fillRect(Math.floor(x / T) - r, Math.floor(y / T) - r, r * 2 + 1, r * 2 + 1); };
   dot(st.gate.x, st.gate.y, '#f6c94a', 1);
-  if (st.pass && st.passMarked && !st.bossDead) {
+  for (const g of doorDots(st, p => !!st.passMarked || seen(p.x, p.y))) { if (g.r < 3) dot(g.x, g.y, '#14102a', g.r); dot(g.x, g.y, g.col, g.r < 3 ? 0 : g.r); }
+  if (st.pass && st.passMarked && !st.bossDead && !st.door) {
     dot(st.pass.mouth*T, (bank-1)*T, '#193453', 2);
     dot(st.pass.mouth*T, (bank-1)*T, '#8cff93', 1);
   }
@@ -2548,6 +2645,8 @@ function drawMinimap(st: ExploreState, tSec: number): void {
   for (const ev of st.events) if (!ev.done && seen(ev.x, ev.y)) dot(ev.x, ev.y, ev.id >= 106 ? '#ffb22c' : '#fffaf0', ev.id >= 106 ? 1 : 0);
   for (const lm of st.landmarks) if (seen(lm.x, lm.y)) dot(lm.x, lm.y, lm.done ? '#8a8098' : '#c9a0ff', 1);
   for (const w of heroes) { dot(w.sx, w.sy, '#14102a', 1); dot(w.sx, w.sy, w.pk ? '#ff3a55' : '#63d0ff', 0); } // seen even through the fog, so heroes can find each other
+  const jailer = st.monsters.find(m => m.warden && !m.dead);
+  if (jailer && (st.door?.seen || seen(jailer.x, jailer.y))) { dot(jailer.x, jailer.y, '#14102a', 1); dot(jailer.x, jailer.y, '#ff3a55', 0); }
   const boss=st.monsters.find(m=>m.boss);
   if (boss && !st.bossDead && seen(boss.x,boss.y)) dot(boss.x,boss.y,'#ff3a55',2);
   if (Math.floor(tSec * 3) % 2 === 0) dot(st.hx, st.hy, '#ffffff', 1);

@@ -4850,3 +4850,10 @@ canvas.board-preview.held { cursor:grabbing; }
 /* Wilds top bar (PATCH 253): room for the whole zone name beside a four-digit HP */
 #exploreScreen .lobby-top .res-chip { padding-left: 4px; padding-right: 4px; }
 #exploreScreen .lobby-top #exBag { padding-left: 5px; padding-right: 5px; }
+
+/* Locked gates before the guardians (PATCH 254) */
+.ev-note { font-size: 14px; opacity: 0.85; }
+.door-time { text-align: center; font-size: 30px; line-height: 1; margin: 2px 0 6px; }
+.door-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 7px; }
+.door-keys .px-btn { min-width: 0; min-height: 42px; padding: 4px 2px; font-size: 14.5px; white-space: nowrap; }
+.hurry-bar i { background: linear-gradient(#ffe9a8 0 2px, #ffb03e 2px 6px, #e8702a 6px 10px, #a33a1c 10px); }

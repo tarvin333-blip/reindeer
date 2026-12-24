@@ -18,7 +18,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -241,6 +241,13 @@ export const QUESTS: QuestDef[] = [
   { chain: 'bossroom', id: 'qw_hoard', npc: 'elder', title: 'Tales of Ten Guardians', target: 6, key: 'boss_room',
     teach: 'The first hoard of a day in each zone and mode always holds <b>RARE or better gear</b>. Visit different guardians to fill your bag.',
     goal: 'Finish 6 stories or hoards', reward: { sp: 1, loot: { star_frag: 2 } }, go: 'wilds' },
+  // PATCH 254: the locked gates
+  { chain: 'gates', id: 'qw_gate', npc: 'elder', title: 'Who Locked This?', target: 1, key: 'boss_door',
+    teach: 'A gate stands before every guardian now, and each zone has its own lock. <b>Walk up to it</b> and it tells you what it wants. Pink marks on the mini-map show the way.',
+    goal: 'Open the gate to a guardian on a fresh trip', reward: { coins: 100, loot: { enh_stone: 2 } }, go: 'wilds' },
+  { chain: 'gates', id: 'qw_gates', npc: 'elder', title: 'Master of Locks', target: 6, key: 'boss_door',
+    teach: 'Levers, torches, gems, a hungry yeti, a jailer, hot iron, riddles, star signs, a lost clock and sleeping lanterns: no two locks are alike.',
+    goal: 'Open 6 gates', reward: { sp: 1, loot: { star_frag: 2 } }, go: 'wilds' },
   { chain:'rescue', id:'qw_rescue', npc:'elder', title:'Paws in the Snow', target:1, key:'fox_rescue',
     teach:'Find RESCUE in a fresh Zone 1–5 trip. Guide the fox across snow to the key, then its cabin. You can backtrack freely.',
     goal:'Bring a lost fox home', reward:{gems:1,coins:50}, go:'wilds' },

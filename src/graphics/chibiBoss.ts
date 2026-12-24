@@ -5,7 +5,7 @@ import type { StageDef } from '../data/itemsAndStages';
 type Lord = 'ginger' | 'snowman' | 'nutcracker' | 'icequeen' | 'krampus';
 type Kind = Lord | `realm${number}`;
 export function isChibi(s: StageDef): s is StageDef & { type: Kind } {
-  return s.isBoss && (s.type.startsWith("realm") || SHEET_ROWS.includes(s.type));
+  return (s.isBoss || !!s.captain) && (s.type.startsWith("realm") || SHEET_ROWS.includes(s.type));
 }
 // PATCH 179: zones 1-10 share one animated sheet (public/assets/bosses/chibi-64.png), one row per boss.
 // Columns: 0-3 layered idle, 4 blink, 5-8 wind-up, 9-11 strike, 12-13 hurt. Feet stand on row 59.

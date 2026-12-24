@@ -4,6 +4,8 @@ import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
   'A ? in the Wilds is an encounter. Every button shows what it can pay and what it can cost.',
+  'A locked gate stands before every guardian. Walk up to it and it tells you what it wants.',
+  'The yeti at the Toll Bridge takes coins, but a hot bowl of soup is free.',
   'Look around a guardian room before the fight. The ? there can weaken the boss!',
   'Beat a guardian and its chained hoard opens: RARE or better gear inside.',
   'Kind choices in the Wilds fill your Kindness. At 5 you get gems, stones and a Star Fragment.',

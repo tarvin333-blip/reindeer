@@ -43,7 +43,7 @@ export function resetHazardPlan(): void {
 
 function currentMove(): HazOp | null {
   const stage = getActiveStageObj();
-  const sig = stage.trial?.hazards ?? MONSTER_HAZARDS[stage.type];
+  const sig = stage.hazards ?? stage.trial?.hazards ?? MONSTER_HAZARDS[stage.type];
   if (!sig || !sig.moves.length) return null;
   return sig.moves[phys.hazMoveIdx % sig.moves.length];
 }

@@ -7,7 +7,7 @@ type C = CanvasRenderingContext2D;
 type Point = { x: number; y: number };
 const T = 16;
 
-export interface StarGate extends Point { pair: 0 | 1 | 2; to: number; armed: boolean; tile: number }
+export interface StarGate extends Point { /** 3 = silver, the rings of the Star Gate (bossDoor.ts) */ pair: 0 | 1 | 2 | 3; to: number; armed: boolean; tile: number }
 export interface StarBridge { tiles: number[]; /** chest on the rock */ chest: Point; star: Point; /** seconds since it was lit, -1 = dark */ t: number }
 export interface StarArena { x0: number; y0: number; altar: Point; spot: Point; bridges: StarBridge[]; lit: number }
 export interface Stars { gates: StarGate[]; arena?: StarArena }
@@ -29,7 +29,7 @@ export const ISLAND = [
   '~~~~~~~~#G#~~~~~~~~',
   '~~~~~~~~~~~~~~~~~~~'
 ];
-export const GATE_COL = [['#0e2a4e', '#1f7fc0', '#6fe6ff'], ['#40123e', '#b23a94', '#ffa4e0'], ['#46260c', '#d48a1e', '#ffe27a']] as const;
+export const GATE_COL = [['#0e2a4e', '#1f7fc0', '#6fe6ff'], ['#40123e', '#b23a94', '#ffa4e0'], ['#46260c', '#d48a1e', '#ffe27a'], ['#23285a', '#7c8ad8', '#f0f4ff']] as const;
 
 const lcg = (seed: number): (() => number) => {
   let s = (seed ^ 0x5b7a3) >>> 0;
