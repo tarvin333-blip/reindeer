@@ -18,7 +18,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -291,6 +291,19 @@ export const QUESTS: QuestDef[] = [
   { chain: 'realms', id: 'qr_kit', npc: 'forge', title: 'Made Beyond the Peak', target: 2, needStar: 15, state: s => matchingPieces(s, 6),
     teach: 'Each zone from 6 to 10 drops its own Legendary set from elites and guardians. Two pieces switch on the set passive.',
     goal: 'Wear 2 pieces of one Zone 6 to 10 set', reward: { cores: 2, loot: { star_frag: 2 } }, go: { fac: 'cabin', sub: 'hero' } },
+  // PATCH 253: the floors of Zones 8-10
+  { chain: 'realms', id: 'qr_gates', npc: 'elder', title: 'Two Doors, One Step', target: 3, key: 'star_gate', needStar: 21,
+    teach: 'In Zone 8 the star rings stand in pairs of one colour. Step into one and you step out of the other, far away. Monsters cannot follow.',
+    goal: 'Travel through 3 star rings in Zone 8', reward: { coins: 600, loot: { enh_stone: 6 } }, go: 'wilds' },
+  { chain: 'realms', id: 'qr_trial', npc: 'elder', title: 'Three Sleeping Stars', target: 3, key: 'star_trial', needStar: 21,
+    teach: 'The golden ring leads to an island in the void. Every fight you win there wakes a star, and the star throws a bridge of light to a chest.',
+    goal: 'Win 3 waves of the Trial of Three Stars', reward: { sp: 1, loot: { star_frag: 2 } }, go: 'wilds' },
+  { chain: 'realms', id: 'qr_belts', npc: 'forge', title: 'On the Move', target: 60, key: 'belt_ride', needStar: 24,
+    teach: 'Belts in Zone 9 carry you and your enemies. Red lamps blink before the clock strikes, then every belt turns round.',
+    goal: 'Ride the belts of Zone 9 for 60 steps', reward: { coins: 800, loot: { enh_stone: 8 } }, go: 'wilds' },
+  { chain: 'realms', id: 'qr_ice', npc: 'elder', title: 'Under the Lights', target: 60, key: 'ice_glide', needStar: 27,
+    teach: 'Northern lights freeze every lake in Zone 10. Glide across, monsters stay ashore. When cracks show, get off the ice.',
+    goal: 'Glide 60 steps over the frozen lakes of Zone 10', reward: { sp: 1, loot: { star_frag: 2 } }, go: 'wilds' },
   // Post-story quests use permanent state, so existing heroes get credit and repeats cannot inflate progress.
   { chain: 'postgame', id: 'qe_final_guardian', npc: 'elder', title: 'The Last Guardian', target: 1, state: beat(15), needStar: 12,
     teach: 'Defeat Demon Lord Krampus in Normal to restore the Star of Warmth and unlock Hard Mode after the epilogue.',

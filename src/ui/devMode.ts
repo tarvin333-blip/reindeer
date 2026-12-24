@@ -2,7 +2,8 @@
  * DEV MODE (PATCH 213, user request): only the owner's verified Google account sees it (Settings > DEV MODE, and the
  * DEV button in the Wilds). INVINCIBLE, UNLOCK EVERYTHING in a sandbox that is never saved, and a MOVE VIEWER:
  * a training fight where every strike, skill, special and ULT of any class, and every move, armour break and cut-in of
- * the zone bosses 1-10 (PATCH 225), plays at the press of a button.
+ * the zone bosses 1-10 (PATCH 225), plays at the press of a button. ZONE TEST (PATCH 253) walks into any zone with a hero
+ * of the strength players usually have when they get there (data/typicalHero.ts).
  */
 import { SFX } from '../audio/sfx';
 import { fireAutoSkill, fireSetSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
@@ -15,7 +16,11 @@ import { ZONE_COUNT } from '../data/realms';
 import { ITEMS, STAGES } from '../data/itemsAndStages';
 import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { SKILLS } from '../data/skills';
+import { typicalHero } from '../data/typicalHero';
 import { MAX_UNIT_LV, UNITS } from '../data/units';
+import { BIOMES } from '../data/exploreData';
+import { startExploration } from '../explore/exploreScene';
+import { leaveWorld } from '../online/world';
 import { boards } from '../graphics/boardSkins';
 import { drawChibi } from '../graphics/chibiBoss';
 import { drawMenuHero } from '../graphics/heroSprites';
@@ -62,6 +67,9 @@ function draw(): void {
         <button class="set-sw ${dev.god ? 'on' : ''}" data-a="god" aria-pressed="${dev.god}"><i></i><span>${dev.god ? 'ON' : 'OFF'}</span></button></div>
       <div class="set-row"><span>🔓 Everything unlocked<small>${dev.sandbox ? 'ON. Nothing you do now is saved. Turn it off to get your real hero back.' : 'All classes, zones, units, gear, skills, 999,999 coins. A sandbox: your real save is not touched.'}</small></span>
         <button class="set-sw ${dev.sandbox ? 'on' : ''}" data-a="all" aria-pressed="${dev.sandbox}"><i></i><span>${dev.sandbox ? 'ON' : 'OFF'}</span></button></div>
+      <div class="set-group">ZONE TEST</div>
+      <div class="dev-classes zones">${BOSSES.map((b, i) => `<button class="set-tile" data-z="${i + 1}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${i + 1}. ${BIOMES[i + 1].name}</b></button>`).join('')}</div>
+      <p class="dev-note">Walk into a zone as ${CLASSES[save.classId].en} with the level, gear and skills players usually have there. Nothing is saved.</p>
       <div class="set-group">MOVE VIEWER</div>
       <div class="dev-classes">${IDS.map(id => `<button class="set-tile" data-c="${id}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${CLASSES[id].en}</b></button>`).join('')}</div>
       <div class="set-group">BOSS VIEWER</div>
@@ -76,6 +84,11 @@ function draw(): void {
     const i = Number(b.dataset.b);
     drawChibi(b.querySelector('canvas')!, BOSSES[i].type as Parameters<typeof drawChibi>[1], 0, false);
     b.onclick = () => { SFX.click(); close(); train(save.classId, i); };
+  });
+  m.querySelectorAll<HTMLButtonElement>('[data-z]').forEach(b => {
+    const z = Number(b.dataset.z);
+    drawChibi(b.querySelector('canvas')!, BOSSES[z - 1].type as Parameters<typeof drawChibi>[1], 0, false);
+    b.onclick = () => { SFX.click(); close(); visitZone(z); };
   });
   m.querySelector<HTMLElement>('[data-a="x"]')!.onclick = () => { SFX.click(); close(); };
   m.querySelector<HTMLElement>('[data-a="god"]')!.onclick = () => { SFX.click(); dev.god = !dev.god; draw(); badge(); };
@@ -97,6 +110,7 @@ function draw(): void {
 
 function unlockAll(): void {
   dev.sandbox = true;
+  leaveWorld();
   const zones = Object.fromEntries(Array.from({ length: ZONE_COUNT }, (_, i) => [i + 1, true]));
   Object.assign(save, {
     level: Math.max(60, save.level), coins: 999_999, gems: 999, bossCores: 99, towerBest: Math.max(28, save.towerBest || 0),
@@ -107,6 +121,15 @@ function unlockAll(): void {
     inventory: Object.keys(ITEMS), ownedBoards: [...boards.map(b => b.id)], loot: { ...save.loot, enh_stone: 999, star_frag: 999 },
     ultLv: Object.fromEntries(IDS.map(id => [id, 4])), campQuestStep: 9, seenTutorial: true, seenCampTut: true, seenClassTut: true
   });
+}
+
+/** ZONE TEST: a fresh map of the zone, with a typical hero for it. The real hero stays on the device. */
+export function visitZone(zone: number): void {
+  dev.sandbox = true;
+  leaveWorld();
+  Object.assign(save, typicalHero(zone, save.classId));
+  badge();
+  startExploration(true, zone, 'normal', Math.floor(Math.random() * 1e9));
 }
 
 /** A strip that says which cheats are on, so it is never forgotten. */

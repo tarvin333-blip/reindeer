@@ -20,6 +20,7 @@ export interface SceneMap {
   chests: Point[];
   magma?: { hot: Uint8Array; cliff: Uint8Array };
   candy?: { syrup: Uint8Array };
+  floor?: { keep: Uint8Array };
 }
 
 // ───────────────────────── per-zone art direction ─────────────────────────
@@ -99,6 +100,11 @@ function big(c: C, img: HTMLImageElement, i: number, x: number, foot: number, sw
     c.drawImage(img, sx, sy, 64, 26, X + sway, Y, 64, 26);
     c.drawImage(img, sx, sy + 26, 64, 38, X, Y + 26, 64, 38);
   } else c.drawImage(img, sx, sy, 64, 64, X, Y, 64, 64);
+}
+/** One 64px piece of the zone's atlas, standing at `foot`. */
+export function sceneProp(c: C, z: number, i: number, x: number, foot: number): void {
+  const img = sceneArt(z);
+  if (img) big(c, img, i, Math.round(x), Math.round(foot));
 }
 function low(c: C, img: HTMLImageElement, col: number, v: number, x: number, foot: number): void {
   c.drawImage(img, col * 32, 128 + (v % 4) * 32, 32, 32, x - 16, foot - 31, 32, 32);
@@ -361,7 +367,7 @@ export function plant(st: SceneMap, trail: Uint8Array, side: Uint8Array, cols: n
   const busy = [...st.landmarks.map(l => ({ x: l.tx * 16 + 8, y: l.ty * 16 - 8, r: 74 })), ...st.events.map(e => ({ ...e, r: e.id >= 106 ? 66 : 22 })),
     ...st.warps.map(w => ({ ...w, r: 24 })), ...st.chests.map(w => ({ ...w, r: 18 })), { ...st.gate, r: 66 }];
   const free = (x: number, y: number) => !busy.some(b => Math.hypot(b.x - x, (b.y - y) * 1.1) < b.r);
-  const soft = (i: number) => !!(st.candy?.syrup[i] || st.magma?.hot[i]);
+  const soft = (i: number) => !!(st.candy?.syrup[i] || st.magma?.hot[i] || st.floor?.keep[i]);
   // Lamps keep a steady beat along the avenue, alternating sides.
   let last = -99, flip = 1;
   const avenue = [];

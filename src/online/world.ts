@@ -8,6 +8,7 @@
  * and only while somebody else is there to see it; the others keep them walking in that direction. A heartbeat every BEAT_MS
  * says "still here"; silent for GONE_MS = gone. Leaving, hiding the tab or closing it removes the hero.
  */
+import { dev } from '../state/saveStore';
 import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { cleanName, getFirebaseConfig } from './pvpService';
 
@@ -40,7 +41,8 @@ let sent = { x: 0, y: 0, vx: 0, vy: 0, at: 0, flags: '' }, beatAt = 0, hadAudien
 let last = { x: 0, y: 0, t: 0 }, vel = { x: 0, y: 0 };
 let onChallenge: ((c: Challenge) => void) | null = null;
 
-export function onlineOn(): boolean { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } }
+/** Off in the DEV sandbox: a made-up hero never meets real players. */
+export function onlineOn(): boolean { if (dev.sandbox) return false; try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } }
 export function setOnline(on: boolean): void {
   try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ }
   if (!on) leaveWorld();

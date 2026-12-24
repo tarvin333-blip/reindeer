@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-253",
+      "tag": "NEW",
+      "title": "JUMP, RIDE AND GLIDE",
+      "art": "news",
+      "text": "The maps of zones 8 to 10 now move with you.",
+      "lines": [
+        "Zone 8: star rings and a trial on an island in the void",
+        "Zone 9: belts that turn round when the clock strikes",
+        "Zone 10: lakes that freeze under the northern lights"
+      ],
+      "from": "2026-12-24",
+      "to": "2027-01-31",
+      "go": "wilds"
+    },
+    {
       "id": "patch-252",
       "tag": "NEW",
       "title": "NEW HUNTERS BEYOND THE PEAK",
@@ -89,21 +104,6 @@
       "from": "2026-12-23",
       "to": "2027-01-15",
       "go": "raid"
-    },
-    {
-      "id": "patch-233",
-      "tag": "UPDATE",
-      "title": "THE POST OFFICE",
-      "art": "news",
-      "text": "The owl post now flies to every village.",
-      "lines": [
-        "Send short letters and a daily gift to friends",
-        "News, events and gifts arrive in your MAIL",
-        "Damage numbers now match the HP the enemy really loses"
-      ],
-      "from": "2026-12-23",
-      "to": "2027-01-10",
-      "go": "mail"
     },
     {
       "id": "patch-234",
