@@ -473,25 +473,25 @@ const LAYER_RIGS: Record<string, LayerRig> = {
   }),
   // both drawn in parts by the owner (docs/rig/parts.py)
   boss2_hurt_a: pose('boss2_hurt_a', {
-    scarf: { depth: -1.2, hang: { ...stream(72, 96, 72, [8, 9], [0.03, 0, 0], [-4, -2]), wave: 2 } },
-    hat: { depth: 1.2, burst: [112, 50], gone: true },
+    scarf: { depth: -1.2, hang: { ...stream(84, 110, 72, [8, 9], [0.03, 0, 0], [-4, -2]), wave: 2 } },
+    hat: { depth: 1.2, burst: [104, 70], gone: true },
     body: BODY,
-    skirt: { depth: 0.4, hang: vert(205, 55, [6, 3], [0.03, 0, 0], 1.6, 0) },
-    arm: { depth: 0.6, grip: [173, 107], rock: 1.1 },
-    mace: { depth: 1, grip: [41, 207], rock: 0.7 }
+    skirt: { depth: 0.4, hang: vert(214, 60, [6, 3], [0.03, 0, 0], 1.6, 0) },
+    arm: { depth: 0.6, grip: [50, 154], rock: 1 },
+    mace: { depth: 1, grip: [204, 118], rock: 1.1 }
   }, {
-    breath: { full: 128, none: 172, lift: 3 }, up: [165, 225], neck: { pivot: [112, 92], top: 82, bottom: 100, wide: 34 },
-    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], frame: { focus: [138, 112], at: [0.47, 0.5], tall: 212 }, before: 'boss2_hurt_0'
+    breath: { full: 128, none: 172, lift: 3 }, up: [165, 225], neck: { pivot: [115, 93], top: 82, bottom: 100, wide: 30 },
+    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], glow: [213, 39, 32, 32], frame: { focus: [142, 99], at: [0.5, 0.5], tall: 212 }, before: 'boss2_hurt_0'
   }),
   boss2_hurt_b: pose('boss2_hurt_b', {
-    scarf: { depth: -1.2, burst: [80, 98], shard: [-92, -52, -0.35, 0.12], gone: true },
+    scarf: { depth: -1.2, burst: [96, 96], shard: [-92, -52, -0.35, 0.12], gone: true },
     body: BODY,
-    skirt: { depth: 0.4, hang: vert(205, 55, [6, 3], [0.03, 0, 0], 1.6, 0) },
-    arm: { depth: 0.6, grip: [173, 107], rock: 1.4 },
-    mace: { depth: 1, grip: [41, 207], rock: 0.9 }
+    skirt: { depth: 0.4, hang: vert(214, 60, [6, 3], [0.03, 0, 0], 1.6, 0) },
+    arm: { depth: 0.6, grip: [50, 154], rock: 1.2 },
+    mace: { depth: 1, grip: [204, 118], rock: 1.3 }
   }, {
-    breath: { full: 128, none: 172, lift: 3.6 }, up: [165, 225], neck: { pivot: [112, 92], top: 82, bottom: 100, wide: 34 },
-    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], frame: { focus: [132, 108], at: [0.5, 0.5], tall: 200 }, before: 'boss2_hurt_a'
+    breath: { full: 128, none: 172, lift: 3.6 }, up: [165, 225], neck: { pivot: [115, 93], top: 82, bottom: 100, wide: 30 },
+    soft: [[0, 0, 1, 1], [0, 0, 1, 1]], glow: [213, 39, 32, 32], frame: { focus: [142, 97], at: [0.5, 0.5], tall: 206 }, before: 'boss2_hurt_a'
   }),
   boss2_hurt_0: pose('boss2_hurt_0', {
     scarf: { depth: -1.2, hang: { ...stream(118, 78, 70, [8, 9], [0.03, 0, 0], [-4, -2]), wave: 2 } },
