@@ -9,8 +9,8 @@ import { sharedImage } from '../graphics/assetLoader';
 import { mapHeroFrame } from '../graphics/heroSprites';
 
 export type RingScene =
-  | { kind: 'podium'; top: ClassId[] }
-  | { kind: 'duel'; me: ClassId; foe: ClassId | null; seeking?: boolean }
+  | { kind: 'podium'; top: ClassId[]; gear?: (GearLook | null)[] }
+  | { kind: 'duel'; me: ClassId; foe: ClassId | null; foeGear?: GearLook | null; seeking?: boolean }
   | { kind: 'defense'; me: ClassId; deck: string[] };
 
 const PODIUM = `${import.meta.env.BASE_URL}assets/ui/pvp_podium.png`;
@@ -72,14 +72,14 @@ function draw(): void {
   if (scene.kind === 'podium') {
     const img = sharedImage(PODIUM), ox = mid - 64, oy = h - 66;
     if (img.complete && img.naturalWidth) c.drawImage(img, ox, oy);
-    for (const i of [2, 1, 0]) if (scene.top[i]) hero(scene.top[i], ox + STEPS[i][0], oy + STEPS[i][1], i === 2);
+    for (const i of [2, 1, 0]) if (scene.top[i]) hero(scene.top[i], ox + STEPS[i][0], oy + STEPS[i][1], i === 2, false, scene.gear?.[i] ?? null);
   } else if (scene.kind === 'duel') {
     const y = h - 22, gap = Math.min(66, mid - 22), img = sharedImage(VS);
     // the emblem hangs in the air between them and sways a little
     if (img.complete && img.naturalWidth) c.drawImage(img, mid - 32, Math.max(1, y - 58) + Math.round(Math.sin(t * 1.6) * 1.4));
     shadow(mid - gap, y, 12); hero(scene.me, mid - gap, y, false, false, myGear());
     shadow(mid + gap, y, 12);
-    if (scene.foe) hero(scene.foe, mid + gap, y, true);
+    if (scene.foe) hero(scene.foe, mid + gap, y, true, false, scene.foeGear ?? null);
     else {
       // nobody yet: a shadow that turns into another class every beat while we search
       const all: ClassId[] = ['cleric', 'vanguard', 'frost', 'archer', 'scythe', 'striker'];

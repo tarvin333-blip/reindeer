@@ -217,7 +217,7 @@ export function renderPvpScreen(): void {
         <button class="${hofSort === 'rating' ? 'on' : ''}" onclick="setHofSort('rating')">BY ELO</button><button class="${hofSort === 'power' ? 'on' : ''}" onclick="setHofSort('power')">BY POWER</button></div>
       <div id="pvpList" class="fit-scroll">${rows.map((p, i) => rowHtml(p, ['🥇', '🥈', '🥉'][i] ?? `#${i + 1}`, p.id === foe?.id, p.id === me.id)).join('')}${foe ? '' : none}</div>
       ${foe ? foePanel(foe, me) : ''}`;
-    setRing({ kind: 'podium', top: rows.slice(0, 3).map(p => p.classId) });
+    setRing({ kind: 'podium', top: rows.slice(0, 3).map(p => p.classId), gear: rows.slice(0, 3).map(p => p.id === save.pvpId ? myGear() : p.look ?? null) });
     const sub = (p: PvpHeroProfile) => hofSort === 'power' ? `⚔ ${p.powerScore}` : `🏆 ${p.rating}`;
     tags.innerHTML = [[1, 'calc(50% - 72px)'], [0, '50%'], [2, 'calc(50% + 66px)']].map(([i, x]) => rows[+i] ? tag(String(x), `p${i}`, rows[+i].name, sub(rows[+i])) : '').join('');
   } else if (activeTab === 'match') {
@@ -229,7 +229,7 @@ export function renderPvpScreen(): void {
       <div id="pvpList" class="fit-scroll">${picks.map(p => rowHtml(p, tier(p), p.id === foe?.id, false)).join('') || none}
         <div class="pvp-note">Rivals fight as avatars: their owner's 5 units, combo skill and gear. They also drop junk on your board. 🟢 even · 🟡 close · 🔴 stronger</div></div>
       ${foe ? foePanel(foe, me) : ''}`;
-    setRing({ kind: 'duel', me: me.classId, foe: foe?.classId ?? null });
+    setRing({ kind: 'duel', me: me.classId, foe: foe?.classId ?? null, foeGear: foe?.look ?? null });
     tags.innerHTML = tag('max(62px, calc(50% - 132px))', 'side', me.name, `LV.${me.level}`) + tag('min(calc(100% - 62px), calc(50% + 132px))', 'side foe', foe?.name ?? '???', foe ? `LV.${foe.level}` : 'nobody yet');
   } else if (activeTab === 'live') {
     const typed = (document.getElementById('duelCodeInput') as HTMLInputElement | null)?.value ?? '';
