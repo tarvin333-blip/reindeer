@@ -229,6 +229,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'The heroes walking in your village are real players who are there right now. Tap one to see their card or add them as a friend.',
       'Wilds: heroes on the same map see each other (blue dots on the minimap, seen through the fog). A new trip starts on the map of somebody who is already out there; JOIN on the World Map does the same. Monsters, chests and loot are your own.',
       'PK: the button under the minimap, off by default. Red names have PK on. Two heroes with PK on can ATTACK each other; the fight is a live duel. Winner: coins and XP (first 5 wins a day). Loser: -5% current XP, back to the last warp stone with half HP. Coins, loot and gear are never taken.',
+      'AVATARS: while players are away, the last look of their heroes walks the Wilds (lilac names, lilac dots on the minimap). Stand beside one and press ATTACK, or tap it, to challenge it. With PK on they come for you. A win pays coins and XP and shares the 5 paid wins a day; losing costs the same as PK. Their owners lose nothing.',
       'Meeting others uses very little data. Switch it off in Settings > Meet online heroes.'
     ]
   },

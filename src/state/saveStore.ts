@@ -100,6 +100,7 @@ export interface ExpeditionSave {
   used: number[]; // consumed chest / event ids (300 = zone boss beaten)
   fog?: string; // explored-tile bitmap (hex)
   defeated?: number[]; // defeated seeded Wilds monsters; runtime spawns remain renewable
+  beaten?: string[]; // PATCH 266: avatars already fought on this trip
   passMarked?: boolean;
   edge?: { hp?: number; stun?: number }; // PATCH 235: head start against this trip's guardian
   bossDoor?: boolean; // PATCH 254: a locked gate before the guardian's pass; older trips stay open

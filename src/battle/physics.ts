@@ -1987,6 +1987,21 @@ function getCellVisualTransform(cell: GridCell | null, tSec: number): {
   return { sx: 1, sy: 1, rot: 0, hopY: 0 };
 }
 
+/** Where the piece will land: a faint copy of the block itself inside four gold corners. */
+function drawLanding(ctx: CanvasRenderingContext2D, x: number, y: number, cs: number, spec: { kind: string; slotIdx: number }, tSec: number): void {
+  ctx.globalAlpha = 0.34;
+  if (spec.kind === 'crash') drawCrashOrbTile(ctx, x, y, cs, getDeckUnitId(spec.slotIdx), tSec);
+  else if (spec.kind === 'star_bomb') drawStarBombTile(ctx, x, y, cs, tSec);
+  else drawGridUnitTile(ctx, x, y, cs, getDeckUnitId(spec.slotIdx));
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#ffd98a';
+  const l = Math.round(cs * 0.26), e = cs - 1;
+  for (const [cx, cy, h, v] of [[1, 1, 1, 1], [e, 1, -1, 1], [1, e, 1, -1], [e, e, -1, -1]]) {
+    ctx.fillRect(x + Math.min(cx, cx + h * l), y + Math.min(cy, cy + v * 2), l, 2);
+    ctx.fillRect(x + Math.min(cx, cx + h * 2), y + Math.min(cy, cy + v * l), 2, l);
+  }
+}
+
 export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   const canvas = getGameCanvas();
   if (!canvas) return;
@@ -2011,22 +2026,20 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
   const gx = phys.gridX;
   const gy = phys.gridY;
 
-  const themed = paintBoard(ctx,phys.cw,phys.ch,gx,cs,gx+COLS*cs);
-  // 1) Crisp subtle pixel checkerboard grid background
-  for (let r = 0; r < ROWS; r++) {
+  const board = paintBoard(ctx,phys.cw,phys.ch,gx,cs,gx+COLS*cs,gy,ROWS,tSec), themed = board === 'skin';
+  // 1) The cells. Classic Ice has them in its picture already: only the aimed column is lit.
+  const aim = battle.phase === 'PUZZLE' ? phys.hoverCol : -1;
+  if (board !== 'skin') {
+    if (!board) { ctx.fillStyle = '#12304f'; ctx.fillRect(0, 0, phys.cw, phys.ch); }
+    if (aim >= 0 && aim < COLS) {
+      ctx.fillStyle = 'rgba(150, 214, 255, 0.17)';
+      ctx.fillRect(gx + aim * cs, gy, cs, cs * ROWS);
+    }
+  } else for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-      const isHoverCol = battle.phase === 'PUZZLE' && c === phys.hoverCol;
-      ctx.fillStyle = themed
-        ? isHoverCol ? '#434265c9' : (r+c)%2 ? '#14172bcf' : '#292941cf'
-        : isHoverCol
-        ? (r + c) % 2 === 0
-          ? '#a9bfcf'
-          : '#a1b7c7'
-        : (r + c) % 2 === 0
-          ? '#96abbc'
-          : '#8fa5b6';
+      ctx.fillStyle = c === aim ? '#434265c9' : (r+c)%2 ? '#14172bcf' : '#292941cf';
       // Let the spawn row rise into the sky without a solid top edge.
-      if (themed && r === 0) {
+      if (r === 0) {
         const mist = ctx.createLinearGradient(0,gy,0,gy+cs);
         mist.addColorStop(0,'transparent');
         mist.addColorStop(.86,ctx.fillStyle);
@@ -2036,9 +2049,15 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
     }
   }
 
-  // Danger overflow line at top of row 0
-  ctx.strokeStyle = themed ? '#ff9c97' : 'rgba(207, 114, 120, 0.75)';
-  ctx.lineWidth = 2;
+  // Danger overflow line at the top of row 0: quiet while there is room, beating once the pile stands right under it.
+  const near = phys.grid[1].some(Boolean) ? 2 : phys.grid[2].some(Boolean) ? 1 : 0;
+  const beat = near ? 0.5 + 0.5 * Math.sin(tSec * (near === 2 ? 9 : 5)) : 0;
+  if (near) {
+    ctx.fillStyle = `rgba(255, 70, 84, ${(near === 2 ? 0.3 : 0.14) * beat})`;
+    ctx.fillRect(gx, gy, COLS * cs, cs);
+  }
+  ctx.strokeStyle = near ? '#ff5a62' : 'rgba(255, 140, 140, 0.62)';
+  ctx.lineWidth = near === 2 ? 3 : 2;
   ctx.setLineDash([5, 5]);
   ctx.beginPath();
   ctx.moveTo(gx, gy + cs);
@@ -2058,11 +2077,7 @@ export function renderBattleCanvas(tSec = performance.now() / 1000): void {
       const gRow = usedGhostRows[spec.col] !== undefined ? usedGhostRows[spec.col] - 1 : getDropRow(spec.col);
       if (gRow >= 0) {
         usedGhostRows[spec.col] = gRow;
-        ctx.fillStyle = 'rgba(245, 225, 168, 0.28)';
-        ctx.fillRect(gx + spec.col * cs + 2, gy + gRow * cs + 2, cs - 4, cs - 4);
-        ctx.strokeStyle = 'rgba(242, 207, 114, 0.72)';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(gx + spec.col * cs + 2.5, gy + gRow * cs + 2.5, cs - 5, cs - 5);
+        drawLanding(ctx, gx + spec.col * cs, gy + gRow * cs, cs, spec, tSec);
       }
     }
 

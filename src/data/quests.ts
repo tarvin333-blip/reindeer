@@ -18,7 +18,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -126,8 +126,12 @@ export const QUESTS: QuestDef[] = [
     goal: 'Break Stone or Ice Blocks, or cut or light up blocks', reward: { sp: 1, cores: 1 }, go: 'wilds' },
 
   { id: 'qe_meet', chain: 'online', npc: 'elder', title: 'Footprints in the Snow', target: 1, key: 'meet_hero',
-    teach: 'Other heroes explore the same Wilds as you. The World Map shows who is out there: <b>JOIN</b> puts you on their map. A <b>red name</b> has PK on; nobody can attack you while yours is off.',
-    goal: 'Walk up to another player in the Wilds', reward: { gems: 2, coins: 150 }, go: 'wilds' },
+    teach: 'Other heroes explore the same Wilds as you. The World Map shows who is out there: <b>JOIN</b> puts you on their map. While players are away, their <b>avatars</b> walk the Wilds for them. Go and say hello!',
+    goal: 'Walk up to another hero or an avatar in the Wilds', reward: { gems: 2, coins: 150 }, go: 'wilds' },
+
+  { id: 'qe_rival', chain: 'online', npc: 'elder', title: 'Rivals on the Road', target: 2, key: 'avatar_win', minLevel: 4,
+    teach: 'Stand beside an avatar and press <b>ATTACK</b> to challenge it. With <b>PK on</b> the avatars come for you! Their owners lose nothing, and you keep your coins and gear even if you fall.',
+    goal: 'Beat 2 avatars in the Wilds', reward: { gems: 3, coins: 300 }, go: 'wilds' },
 
   { id: 'qe_raid', chain: 'raid', npc: 'elder', title: 'Two Pairs of Antlers', target: 1, key: 'raid_win', minLevel: 4,
     teach: 'Some guardians are better met by <b>two</b>. At the World Gate choose <b>BOSS RAID</b>, open a room for a friend or look for a random partner. You both play your own board, but the boss is the same!',

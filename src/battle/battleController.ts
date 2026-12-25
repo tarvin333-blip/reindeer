@@ -396,7 +396,7 @@ function updateHeldUnitBar(): void {
     const u = getUnitById(uid);
     badge.textContent = 'DETONATE!';
     badge.className = 'held-badge crash';
-    txt.textContent = `${u.name} • Drop next to a same-color block to blast the whole group!`;
+    txt.textContent = `Touch a ${getUnitColorGroup(u).toUpperCase()} block: its whole group blasts!`;
   } else {
     const uid = getDeckUnitId(p.slotIdx);
     const u = getUnitById(uid);
@@ -406,6 +406,7 @@ function updateHeldUnitBar(): void {
     badge.className = 'held-badge';
     txt.textContent = `${u.name} • DMG ${pwr} • ${u.trait}`;
   }
+  txt.classList.toggle('tight', (txt.textContent?.length ?? 0) > 44); // long names stay whole on a phone
 }
 
 function formatBossIntentBadge(): { text: string; color: string } {
@@ -690,7 +691,7 @@ export function updateBattleHUD(): void {
   if (bSkillName) setText(bSkillName, `⚡ ${cls.activeName}`);
   if (bSkillPct) setText(bSkillPct, `${g}%`);
   if (bSkillFill) setStyle(bSkillFill, 'width', `${g}%`);
-  if (bSkillDesc) setText(bSkillDesc, cls.activeDesc);
+  if (bSkillDesc) setText(bSkillDesc, cls.activeShort);
   if (skBtn) {
     skBtn.disabled = g < 100 || battle.phase !== 'PUZZLE';
     skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;
@@ -912,13 +913,21 @@ function loseRaid(why: string): void {
   document.getElementById('loseModal')!.classList.add('open');
 }
 
+/** The avatar of an absent player, met in the Wilds (PATCH 266): starts and ends on the map like a live PK fight, no ELO. */
+export function startAvatarDuel(opponent: PvpHeroProfile, back: (won: boolean | null) => void): void {
+  wildsDuel.back = back;
+  wildsDuel.won = null;
+  startPvpBattle(opponent);
+}
+const avatarDuel = (): boolean => !!wildsDuel.back && !battle.liveDuel;
+
 export function startPvpBattle(opponent: PvpHeroProfile, live = false): void {
   const sObj = pvpProfileToStageDef(opponent);
   battle.liveDuel = live;
   battle.duelFrozenT = 0;
   encounter.active = false;
   const lb2 = document.getElementById('btnWinLobby');
-  if (lb2) lb2.textContent = 'BACK TO CAMP';
+  if (lb2) lb2.textContent = wildsDuel.back ? 'BACK TO THE MAP' : 'BACK TO CAMP';
   battle.pvpOpponent = opponent;
   battle.pvpStageObj = sObj;
   battle.pvpStartT = performance.now() + 4000; // loading + READY/FIGHT intro
@@ -1260,6 +1269,13 @@ function launchBattleInternal(sObj: StageDef): void {
     const again = document.querySelector('#loseModal .btn-berry');
     if (again) again.textContent = wildsDuel.back ? '🌲 BACK TO THE MAP' : '⚔️ TRY AGAIN';
   }
+  const camp = document.querySelector<HTMLElement>('#loseModal button:not(.btn-berry)');
+  if (camp) camp.style.display = wildsDuel.back ? 'none' : ''; // a fight on the map only leads back to the map
+  if (avatarDuel()) {
+    document.getElementById('exploreModal')?.classList.remove('open');
+    const again = document.querySelector('#loseModal .btn-berry');
+    if (again) again.textContent = '🌲 BACK TO THE MAP';
+  }
   activeContextHint = null;
   tutorialWaitingAction = null;
 
@@ -1343,8 +1359,8 @@ function launchBattleInternal(sObj: StageDef): void {
     updateBattleHUD();
     await curtainUp();
     if (!battle.active) return;
-    if (battle.liveDuel) {
-      void runReadyFightIntro(sObj); // no dialogue: the other player is already playing
+    if (battle.liveDuel || avatarDuel()) {
+      void runReadyFightIntro(sObj); // no dialogue: on the map there is no ceremony, and in a live duel the other player is already playing
     } else if (battle.pvpOpponent) {
       const opp = battle.pvpOpponent;
       playStorySequence(
@@ -1393,7 +1409,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
 
   if (ov && sub && main) {
     sub.textContent = battle.pvpOpponent
-      ? `⚔️ PVP ARENA • VS ${battle.pvpOpponent.name} (ELO ${battle.pvpOpponent.rating})`
+      ? wildsDuel.back ? `⚔️ WILDS DUEL • VS ${battle.pvpOpponent.name}` : `⚔️ PVP ARENA • VS ${battle.pvpOpponent.name} (ELO ${battle.pvpOpponent.rating})`
       : battle.raid ? `BOSS RAID • ${save.name} + ${raid.mate?.name ?? ''}` : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `STAGE ${sObj.id} • VS ${sObj.boss}`;
     main.textContent = 'READY...';
     main.classList.remove('rf-fight');
@@ -1494,18 +1510,20 @@ export function handleWin(sObj: StageDef): void {
   save.questStats.wins++;
   bumpQuest(isPvp ? 'pvp' : 'win');
 
-  const pvpResult = isPvp && opp && !battle.liveDuel ? recordPvpMatchResult(opp, true) : null; // friend duels never touch ELO
+  const pvpResult = isPvp && opp && !battle.liveDuel && !avatarDuel() ? recordPvpMatchResult(opp, true) : null; // friend duels never touch ELO
 
   const gateLv = save.facilities?.gate || 1;
   const gateMults = getGateRewardMults(gateLv);
   const tavernWinBonus = (save.facilities?.tavern || 0) >= 8 ? 25 : 0;
   // LIVE friend duel: half rewards, no gems / loot, only the first DUEL_DAILY wins per day pay (anti-farming)
-  const live = battle.liveDuel;
+  // an avatar met in the Wilds pays in full, from the same five daily wins
+  const ghost = isPvp && avatarDuel(), live = battle.liveDuel || ghost;
+  if (ghost) wildsDuel.won = true;
   let liveMult = 0;
   if (live) {
     const today = new Date().toISOString().slice(0, 10);
     if (!save.duelDay || save.duelDay.d !== today) save.duelDay = { d: today, n: 0 };
-    if (save.duelDay.n < DUEL_DAILY) { save.duelDay.n++; liveMult = 0.5; }
+    if (save.duelDay.n < DUEL_DAILY) { save.duelDay.n++; liveMult = ghost ? 1 : 0.5; }
   }
   const rewardCoins = live
     ? Math.round(sObj.coins * liveMult)
@@ -1545,7 +1563,7 @@ export function handleWin(sObj: StageDef): void {
     }
   ];
   const loot = live
-    ? { label: liveMult > 0 ? `🤝 Friendly duel reward ${save.duelDay!.n}/${DUEL_DAILY} today (half pay)` : `🤝 Friendly duel: today's ${DUEL_DAILY} paid wins are used up`, apply: () => undefined }
+    ? { label: liveMult > 0 ? `${ghost ? '⚔️ Wilds duel reward' : '🤝 Friendly duel reward'} ${save.duelDay!.n}/${DUEL_DAILY} today${ghost ? '' : ' (half pay)'}` : `🤝 Today's ${DUEL_DAILY} paid wins are used up`, apply: () => undefined }
     : lootPool[Math.floor(Math.random() * lootPool.length)];
   loot.apply();
 
@@ -1599,7 +1617,7 @@ export function handleWin(sObj: StageDef): void {
       <div class="win-summary-row"><span>⏱️ TIME: <b>${timeTxt}</b></span><span>💥 COMBOS: <b>${combosDone}</b> • ❤️ <b>${isPvp ? `${Math.ceil(battle.playerHp / Math.max(1, battle.playerMaxHp) * 100)}%` : `${Math.round(battle.playerHp)}/${battle.playerMaxHp}`}</b></span></div>
       ${!isPvp ? `<div style="font-size:12.5px; color:${hpPct < 0.65 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.65 ? '⚠️ Remaining HP carries over! Rest at the village or eat a meal to recover' : '❤️ Remaining HP carries over to the next stage'}</div>` : ''}
       <div class="win-summary-row"><span>💰 COIN REWARD</span><b style="color:var(--gold-d);">+${rewardCoins}\u00a0G ${!isPvp && gateLv > 1 ? `(Gate LV.${gateLv})` : ''}</b></div>
-      <div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${rewardGems} gems</b></div>
+      ${rewardGems ? `<div class="win-summary-row"><span>💎 SNOW GEMS</span><b style="color:var(--frost-d);">+${rewardGems} gems</b></div>` : ''}
       <div class="win-summary-row"><span>✨ EXPERIENCE (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${xpPct}%; background-color:var(--sage);"></div></div>
       <div class="win-loot-pill">${loot.label}</div>
@@ -1617,7 +1635,8 @@ export function handleWin(sObj: StageDef): void {
   }
   if (nextBtn) {
     nextBtn.style.display = 'inline-flex';
-    if (isPvp) {
+    if (isPvp && wildsDuel.back) nextBtn.style.display = 'none'; // the other button leads back to the map
+    else if (isPvp) {
       nextBtn.textContent = '🏆 BACK TO PvP ARENA';
     } else {
       nextBtn.textContent = '▶ NEXT STAGE';
@@ -1771,6 +1790,9 @@ export function handleLose(reason: string): void {
   const loseReason = document.getElementById('loseReason');
   if (battle.liveDuel) {
     if (loseReason) loseReason.textContent = `${reason} • ${loss} • ${wildsDuel.back ? 'PK in the Wilds: your coins and loot are safe.' : 'Friendly duel: no ELO change.'}`;
+  } else if (avatarDuel()) {
+    wildsDuel.won = false;
+    if (loseReason) loseReason.textContent = `${reason} • ${loss} • Your coins, loot and gear are safe.`;
   } else if (battle.pvpOpponent) {
     const res = recordPvpMatchResult(battle.pvpOpponent, false);
     if (loseReason) {
@@ -1851,7 +1873,11 @@ export function loseRestart(): void {
     leavePvp();
     return;
   }
-  if (battle.pvpOpponent) {
+  if (avatarDuel()) {
+    battle.pvpOpponent = null;
+    battle.pvpStageObj = null;
+    leavePvp();
+  } else if (battle.pvpOpponent) {
     startPvpBattle(battle.pvpOpponent);
   } else {
     startBattle(battle.stageId);
@@ -1871,6 +1897,7 @@ export function retreatToLobby(): void {
       wildsDuel.won = false; // running away counts as a loss on the map
       cancelLiveDuel();
     }
+    if (avatarDuel()) wildsDuel.won = false;
     if (battle.pvpOpponent) {
       battle.pvpOpponent = null;
       battle.pvpStageObj = null;

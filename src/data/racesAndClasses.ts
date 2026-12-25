@@ -30,6 +30,8 @@ export interface ClassDef {
   baseSpd: number;
   activeName: string;
   activeDesc: string;
+  /** The same in one line that fits under the ULT gauge. */
+  activeShort: string;
   passiveDesc: string;
   starter: { head: string; outfit: string; weapon: string };
   comboBonus: number;
@@ -93,6 +95,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     baseSpd: 14,
     activeName: 'Dash Rush',
     activeDesc: 'Two sword slashes cut an X across the board: every block on it splits in half + strike charge +35% faster + CRIT +25%',
+    activeShort: 'Cuts an X through your blocks',
     passiveDesc: 'Combo multiplier +15% and stronger crits (1.75x) on every chained fusion',
     starter: { head: 'head_beanie', outfit: 'outfit_striker', weapon: 'wpn_sword' },
     comboBonus: 0.15,
@@ -115,6 +118,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     baseSpd: 10,
     activeName: 'Gift Smash',
     activeDesc: 'A giant golden shield falls: throws every obstacle at the enemy (+30 each), crushes the bottom 2 rows, shield +30',
+    activeShort: 'Throws junk, crushes 2 rows',
     passiveDesc: 'Reduces damage taken from bosses by 20% for the whole fight',
     starter: { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_shield' },
     comboBonus: 0.05,
@@ -137,6 +141,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     baseSpd: 12,
     activeName: 'Frozen Time',
     activeDesc: 'Freezes the boss 5.5s + falling snow freezes the top 2 blocks of every column and shatters them + a powerful ice spell',
+    activeShort: 'Stops time, shatters blocks',
     passiveDesc: 'ULT gauge charges 25% faster on every fusion (crit 1.7x)',
     starter: { head: 'head_wizard', outfit: 'outfit_frost', weapon: 'wpn_icestaff' },
     comboBonus: 0.08,
@@ -159,6 +164,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     baseSpd: 11,
     activeName: 'Warm Milk',
     activeDesc: 'Restores 35% HP + repairs armor + light turns the 3 fullest columns into one colour, next piece is its Crash Orb',
+    activeShort: 'Heals 35%, lights 3 columns',
     passiveDesc: 'Every DOMINO x3+ automatically restores 8% HP',
     starter: { head: 'head_hood', outfit: 'outfit_cleric', weapon: 'wpn_bellwand' },
     comboBonus: 0.05,
@@ -181,6 +187,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     baseSpd: 15,
     activeName: 'Rain of Arrows',
     activeDesc: 'Rains arrows on the boss for 3x ATK + a guaranteed critical on your next strike + a star falls into your hand: a free Star Bomb',
+    activeShort: 'Arrow storm + free Star Bomb',
     passiveDesc: 'Highest crit chance of any class (24%) and 1.85x crit damage',
     starter: { head: 'head_elfcap', outfit: 'outfit_archer', weapon: 'wpn_bow' },
     comboBonus: 0.06,
@@ -203,6 +210,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     baseSpd: 13,
     activeName: 'Winter Harvest',
     activeDesc: 'A giant ice-scythe sweep: 2x ATK + 2x MAG damage, freezes the boss for 3.5s and reaps 10% of your max HP back as healing',
+    activeShort: 'Reaps a row, freezes, heals',
     passiveDesc: 'Chilled or frozen enemies are easier to crit (+15% CRIT chance against them)',
     starter: { head: 'head_frostantler', outfit: 'outfit_reaper', weapon: 'wpn_scythe' },
     comboBonus: 0.07,

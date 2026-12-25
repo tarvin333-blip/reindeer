@@ -1,4 +1,5 @@
 import { cleanGear } from '../graphics/gearLook';
+import { CLASSES } from '../data/racesAndClasses';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { dev, persistSave, save } from '../state/saveStore';
 import { buildLocalPlayerProfile, calcEloDelta, computePowerScore, type PvpHeroProfile } from './pvpTypes';
@@ -229,6 +230,26 @@ export async function fetchProfile(id: string): Promise<PvpHeroProfile | null> {
     if (p) pvpState.profiles = [...pvpState.profiles.filter(x => x.id !== id), p];
     return p || old;
   } catch { return old; }
+}
+
+/**
+ * Hero cards for the avatars that walk the Wilds (PATCH 266): the newest 60 heroes, read once every ten minutes. Offline, or with
+ * nobody new, whoever this device already knows.
+ */
+let roamers: { t: number; list: PvpHeroProfile[] } | null = null;
+export async function fetchRoamers(): Promise<PvpHeroProfile[]> {
+  if (roamers && Date.now() - roamers.t < 600_000) return roamers.list;
+  const fb = getFirebaseConfig(), known = pvpState.profiles.length > 1 ? pvpState.profiles : loadLocalProfiles();
+  let all: PvpHeroProfile[] | null = Date.now() - pvpState.lastSyncedAt < 600_000 && pvpState.profiles.length > 1 ? pvpState.profiles : null;
+  try {
+    const res = !all && fb ? await fetch(`${fb.dbUrl}/pvp_profiles.json?orderBy=${encodeURIComponent('"$key"')}&limitToLast=60`) : null;
+    const data = res?.ok ? await res.json() as Record<string, PvpHeroProfile> | null : null;
+    if (data) all = Object.entries(data).map(([k, v]) => cleanProfile(v, k)).filter((p): p is PvpHeroProfile => !!p);
+  } catch { /* no network: the known ones walk */ }
+  const friends = new Set(save.friends || []);
+  const list = (all ?? known).filter(p => p.id && p.classId in CLASSES && p.stats?.maxHp > 0 && !p.id.startsWith('BOT-') && (friends.has(p.id) || !isStaleProfile(p)));
+  if (all) roamers = { t: Date.now(), list };
+  return list;
 }
 
 function loadLocalProfiles(): PvpHeroProfile[] {

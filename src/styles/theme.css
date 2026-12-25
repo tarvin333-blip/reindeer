@@ -4863,3 +4863,9 @@ canvas.board-preview.held { cursor:grabbing; }
 .door-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 7px; }
 .door-keys .px-btn { min-width: 0; min-height: 42px; padding: 4px 2px; font-size: 14.5px; white-space: nowrap; }
 .hurry-bar i { background: linear-gradient(#ffe9a8 0 2px, #ffb03e 2px 6px, #e8702a 6px 10px, #a33a1c 10px); }
+
+/* Battle screen polish (PATCH 266) */
+#battleScreen .held-badge { font-family: 'Jersey 15', sans-serif; font-size: 14px; line-height: 1; padding: 1px 6px 2px; text-shadow: none; }
+#battleScreen .tight { font-size: 13px; letter-spacing: -.1px; }
+/* no pair in hand: the button rests as dark glass instead of a washed-out gold coin */
+#iceArena .swap-fab:not(.ready) { background: #14142ad9; color: #cfc3a0; border-color: #6d5a3a; box-shadow: none; }

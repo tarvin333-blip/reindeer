@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-266",
+      "tag": "NEW",
+      "title": "NOT ALONE ANY MORE",
+      "art": "news",
+      "text": "While players are away, the avatars of their heroes walk the Wilds. Say hello, or draw your weapon!",
+      "lines": [
+        "Lilac names are avatars: press ATTACK to challenge",
+        "PK ON: they come for you too",
+        "The puzzle board is now a wall of deep ice"
+      ],
+      "from": "2026-12-25",
+      "to": "2027-01-31",
+      "go": "wilds"
+    },
+    {
       "id": "patch-261",
       "tag": "NEW",
       "title": "WEAR IT, SHOW IT",
@@ -104,21 +119,6 @@
       "from": "2026-12-23",
       "to": "2027-01-20",
       "go": "quests"
-    },
-    {
-      "id": "patch-235",
-      "tag": "NEW",
-      "title": "SECRETS OF THE GUARDIANS",
-      "art": "news",
-      "text": "Every guardian room now has a story and a treasure.",
-      "lines": [
-        "Look for the ? inside: your choice can weaken the boss",
-        "Beat the guardian to open its hoard",
-        "RARE or better gear, once a day in every zone"
-      ],
-      "from": "2026-12-23",
-      "to": "2027-01-15",
-      "go": "wilds"
     }
   ],
   "mail": [

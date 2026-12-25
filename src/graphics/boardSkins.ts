@@ -5,7 +5,7 @@ import { CAT_LAMPS, CAT_MOVES } from './boardMoves';
 
 const root = import.meta.env.BASE_URL + 'assets/boards/';
 export const boards = [
-  { id:'classic', name:'Classic Ice', price:0, note:'Original board' },
+  { id:'classic', name:'Classic Ice', price:0, note:'A calm wall of deep ice' },
   { id:'cats', name:'Kitten Christmas', price:0, note:'Beta gift in your MAIL • Moving kittens' },
   { id:'cocoa', name:'Cocoa Pals', price:0, note:'Claim A Cozy Board' },
   { id:'wyrm', name:'Ember Wyrm', price:1200, note:'+1 ATK in PvE' },
@@ -31,10 +31,10 @@ export function equippedBoard() {
 }
 const sheetOf = (b: Board) => `${root}${b.id}.webp`;
 const movesOf = (id: string) => `${root}${id}_moves.webp`;
-const CLASSIC = 'repeating-conic-gradient(#96abbc 0 25%,#8fa5b6 0 50%) 0 0 / 18px 18px';
+const ICE = `${root}ice.webp`;
 export function swatch(b: Board) {
   const t = themes[b.id];
-  return t ? `url(${sheetOf(b)}) 0% ${t.tile}% / 220% auto no-repeat, linear-gradient(${t.sky}, ${t.glow})` : CLASSIC;
+  return t ? `url(${sheetOf(b)}) 0% ${t.tile}% / 220% auto no-repeat, linear-gradient(${t.sky}, ${t.glow})` : `url(${ICE}) 0% 100% / 230% auto no-repeat, #0f2c49`;
 }
 /** What the preview shows, so a finger can take hold of a figure. */
 let shown: { sides:[Side,Side]; w:number; h:number; cell:number } | undefined;
@@ -70,7 +70,8 @@ let running = 0;
 // The shop must never change the equipped skin or overwrite the battle cache.
 export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
   if (!themes[board.id]) {
-    canvas.style.background = CLASSIC;
+    canvas.style.background = `url(${ICE}) 50% 100% / cover no-repeat, #0f2c49`;
+    canvas.style.imageRendering = 'pixelated';
     return;
   }
   canvas.style.background = '';
@@ -145,10 +146,10 @@ function margin() {
 }
 
 let active = boards[0];
-/** Art of the equipped skin (null = Classic), for the loading screen. */
+/** Art of the equipped skin, for the loading screen. */
 export const boardArtPaths = () => {
   const b = equippedBoard(), t = themes[b.id];
-  return t ? t.moves ? [sheetOf(b),movesOf(b.id)] : [sheetOf(b)] : [];
+  return t ? t.moves ? [sheetOf(b),movesOf(b.id)] : [sheetOf(b)] : [ICE];
 };
 export function prepareBoard() {
   const was = active;
@@ -390,8 +391,58 @@ function compose(img:HTMLImageElement,w:number,h:number,gutter:number,cell:numbe
   return { back, sides, lamps };
 }
 
-export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter:number,cell:number,right:number) {
-  if (!themes[active.id]) return false;
+/**
+ * Classic Ice (PATCH 266): a wall of deep ice, calm in the middle so the blocks shine, with crystals and a buried lantern
+ * at the edges. Picture and cells are painted once per board size; a frame copies them and lets the lantern breathe.
+ */
+let ice: { key:string; art:HTMLCanvasElement; glow:HTMLCanvasElement; x:number; y:number } | undefined;
+const LANTERN = [175,272,26];
+function paintIce(ctx:CanvasRenderingContext2D,w:number,h:number,gutter:number,cell:number,top:number,rows:number,cols:number,t:number) {
+  const img = sharedImage(ICE);
+  if (!img.naturalWidth) return false;
+  const cv = ctx.canvas, key = [cv.width,cv.height,gutter,top,cell].join('/');
+  if (ice?.key !== key) {
+    const k = cv.width/w, [art,c] = sheet(cv.width,cv.height), s = Math.max(cv.width/img.naturalWidth,cv.height/img.naturalHeight);
+    // whole pixels first, then one smooth step down: every size stays crisp
+    const up = Math.ceil(s), [big,b] = sheet(img.naturalWidth*up,img.naturalHeight*up), dw = img.naturalWidth*s, dh = img.naturalHeight*s, dx = (cv.width-dw)/2, dy = cv.height-dh;
+    b.drawImage(img,0,0,big.width,big.height);
+    c.imageSmoothingEnabled = up !== s;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(big,dx,dy,dw,dh);
+    c.scale(k,k);
+    // cut into the ice: a darker panel, every second cell a breath lighter, a thin edge of light on the upper left
+    for (let r=0;r<rows;r++) for (let q=0;q<cols;q++) {
+      const x = gutter+q*cell, y = top+r*cell;
+      c.fillStyle = (r+q)%2 ? '#081a34a0' : '#12304f94';
+      c.fillRect(x,y,cell,cell);
+      c.fillStyle = '#a8e4ff12';
+      c.fillRect(x,y,cell,1); c.fillRect(x,y+1,1,cell-1);
+    }
+    c.fillStyle = '#9fdcff40';
+    for (const x of [gutter-2,gutter+cols*cell]) c.fillRect(x,top,2,rows*cell);
+    c.fillRect(gutter-2,top+rows*cell,cols*cell+4,2);
+    const R = Math.round(LANTERN[2]*s/k), [glow,g] = sheet(R*2,R*2);
+    g.fillStyle = '#ffb648';
+    g.globalAlpha = .05;
+    for (let n=1;n<=3;n++) for (let yy=-Math.round(R*n/3);yy<R*n/3;yy+=2) {
+      const half = Math.round(Math.sqrt(Math.max(0,(R*n/3)**2-yy*yy))/2)*2;
+      g.fillRect(R-half,R+yy,half*2,2);
+    }
+    ice = { key, art, glow, x:(dx+LANTERN[0]*s)/k-R, y:(dy+LANTERN[1]*s)/k-R };
+  }
+  ctx.drawImage(ice.art,0,0,w,h);
+  if (!reduced.matches) {
+    ctx.globalCompositeOperation = 'lighter'; // light adds to the ice, it never clouds it
+    ctx.globalAlpha = .6+Math.round(Math.sin(t*1.7)*4)/4*.35;
+    ctx.drawImage(ice.glow,Math.round(ice.x),Math.round(ice.y));
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  return true;
+}
+/** 'skin' = a themed board, 'ice' = Classic (its cells are already painted), false = the art is not here yet. */
+export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter:number,cell:number,right:number,top:number,rows:number,t:number): 'skin' | 'ice' | false {
+  if (!themes[active.id]) return paintIce(ctx,w,h,gutter,cell,top,rows,Math.round((right-gutter)/cell),t) && 'ice';
   const img = sharedImage(sheetOf(active));
   if (!img.naturalWidth) return false;
   const key = [active.id,w,h,gutter,cell,right,JSON.stringify({ ...boardView(), alpha:0, glass:false })].join('/');
@@ -410,7 +461,7 @@ export function paintBoard(ctx:CanvasRenderingContext2D,w:number,h:number,gutter
     sceneKey = key;
   }
   ctx.drawImage(scene.back,0,0,w,h);
-  return true;
+  return 'skin';
 }
 
 let clear: [number,number] = [1,1];
