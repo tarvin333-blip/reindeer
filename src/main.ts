@@ -1,4 +1,5 @@
 import { marketAct } from './ui/marketTab';
+import { deepAct, initDeepFishing, openTackle } from './ui/deepFishing';
 import { closeFarm, farmAct, initFarmInputs, openFarm, renderFarmScreen } from './ui/farmScreen';
 import { gearLookSheets } from './graphics/gearLook';
 import { drawArena } from './graphics/arenaArt';
@@ -167,7 +168,7 @@ if (import.meta.env.DEV) Object.assign(window, {
 });
 
 Object.assign(window, {
-  marketAct, openFarm, closeFarm, farmAct, cookFarmDish,
+  marketAct, openFarm, closeFarm, farmAct, deepAct, openTackle, cookFarmDish,
   openQuestLog,
   openQuestLogWilds,
   closeQuestLog,
@@ -313,6 +314,7 @@ registerScreenRenderer('pvpScreen', renderPvpScreen);
 registerScreenRenderer('raidScreen', renderRaidScreen);
 registerScreenRenderer('farmScreen', renderFarmScreen);
 initFarmInputs();
+initDeepFishing();
 registerScreenRenderer('exploreScreen', renderExploreScreen);
 
 let lastT = 0;

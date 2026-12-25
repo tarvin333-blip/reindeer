@@ -1,6 +1,7 @@
 import { wildFoe, wildFoes, wildKinds } from './wildFoes';
 import { REALMS } from './realms';
 import { realmFoes, realmKinds, realmLoot, realmPair } from './realmFoes';
+import { BOOT, CATCHES } from './deepFish';
 import { STAGES, type StageDef } from './itemsAndStages';
 import type { MinionType } from './itemsAndStages';
 
@@ -51,6 +52,9 @@ export const LOOT: LootDef[] = [
   { id: 'fish_carp', name: 'Candy Carp', icon: '🌿', price: 48, zone: 0, use: 'Farm > UNITS: a treat for lots of bond' },
   { id: 'fish_koi', name: 'Star Koi', icon: '🌿', price: 110, zone: 0, use: 'Farm > UNITS: the best treat for bond' }
 ];
+
+// catches of the deep pools (PATCH 285); lootUse() writes what each is good for
+LOOT.push(...[...CATCHES, BOOT].map((c): LootDef => ({ id: c.id, name: c.name, icon: '🌿', price: c.price, zone: 0 })));
 
 // Zones 6-10: one material per monster (PATCH 252; the first keeps the id of the shard it replaces)
 for (const k of realmKinds) LOOT.push({ id: realmLoot(k), zone: realmFoes[k].zone, ...realmFoes[k].loot });

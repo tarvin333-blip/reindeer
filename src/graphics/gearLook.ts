@@ -49,6 +49,7 @@ const RAMPS: Record<string, string[]> = {
   wpn_summit: ['#6a50a0', '#e8b030', '#ffe890', '#ffffff'], wpn_frostfang: ['#3050a0', '#60a8f0', '#b8e8ff', '#ffffff'],
   wpn_aurorastaff: ['#186a78', '#30c8b8', '#90f8d8', '#f0e0ff'], wpn_nutblade: ['#8a2020', '#d84838', '#ffc048', '#fff4c0'],
   wpn_starscepter: ['#3050a0', '#e8a828', '#ffe070', '#ffffff'], wpn_krampusmaw: ['#3a1020', '#901830', '#e03848', '#ffa090'],
+  wpn_narwhal: ['#4a5a9a', '#98b8e8', '#e8f2ff', '#ffffff'], wpn_galaxy: ['#2a2080', '#5868e8', '#a8c0ff', '#ffffff'],
   wpn_eternalfrost: ['#2858b0', '#58b8f8', '#c8f4ff', '#ffffff'], wpn_hellbrand: ['#4a1a80', '#9a38e0', '#e880ff', '#fff0ff'],
   wpn_elderlantern: ['#9a5a10', '#f0a828', '#ffe080', '#ffffff']
 };
@@ -94,6 +95,7 @@ const JOBS: Record<string, Arm> = {
 const ARMS: Record<string, Arm> = {
   wpn_sword: JOBS.striker, wpn_icestaff: STAFF, wpn_bellwand: { grip: [12, 29], axis: 45, scale: 0.54 }, wpn_bow: JOBS.archer, wpn_shield: { ...JOBS.vanguard, scale: 0.55 },
   wpn_scythe: { grip: [14, 26], axis: 58, scale: 0.6 }, wpn_hammer: { grip: [10, 31], axis: 45, scale: 0.56, lean: 26 }, wpn_candygs: { grip: [7, 33], axis: 45, scale: 0.6 },
+  wpn_narwhal: { grip: [9, 31], axis: 45, scale: 0.68, lean: 22 }, wpn_galaxy: { grip: [10, 30], axis: 45, scale: 0.68, lean: 22 },
   wpn_krampaxe: { grip: [10, 30], axis: 45, scale: 0.6, lean: 26 }, wpn_krampusmaw: { grip: [11, 30], axis: 45, scale: 0.6, lean: 26 }, wpn_hellbrand: { grip: [11, 30], axis: 45, scale: 0.62, lean: 26 },
   wpn_summit: { grip: [20, 29], axis: 90, scale: 0.6, lean: 14 }, wpn_starscepter: { grip: [20, 29], axis: 90, scale: 0.58, lean: 14 }, wpn_aurorastaff: { grip: [15, 27], axis: 50, scale: 0.6, lean: 14 },
   wpn_frostfang: { grip: [8, 32], axis: 45, scale: 0.58 }, wpn_nutblade: { grip: [28, 14], axis: 225, scale: 0.58 }, wpn_eternalfrost: { grip: [18, 27], axis: 58, scale: 0.6, turn: true, lean: 14 },

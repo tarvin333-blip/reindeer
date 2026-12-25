@@ -16,7 +16,7 @@ import { getBondLevel } from './tavernData';
 
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
-  | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'fish'
+  | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'deep_fish' | 'deep_new' | 'deep_rare' | 'tackle' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'fish'
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
@@ -244,6 +244,15 @@ export const QUESTS: QuestDef[] = [
   { id: 'qs_decor', chain: 'farm', npc: 'shop', title: 'A Place to Stay', target: 5, key: 'decor',
     teach: 'FARM > <b>DECOR</b>: lamps, trees, statues and stone paths. Place them where you like; you get half the price back when you take one away.',
     goal: 'Place 5 decorations on the farm', reward: { coins: 120 }, go: 'farm' },
+  { id: 'qw_pool', chain: 'wilds', npc: 'elder', title: 'What Lives Below', target: 1, key: 'deep_fish', minLevel: 4,
+    teach: 'Three magic pools lie in every fresh map of the Wilds. Tap one to fish. <b>Hold</b> to reel, <b>let go</b> when it runs, hold when it dives, and tap the runes. Keep the line in the gold.',
+    goal: 'Land a catch from a magic pool', reward: { coins: 150 }, go: 'wilds' },
+  { id: 'qw_tackle', chain: 'wilds', npc: 'elder', title: 'A Better Rod', target: 1, key: 'tackle', minLevel: 4,
+    teach: 'Deeper zones hold stronger creatures. The TACKLE BOX (at any pool, or FARM > FISH) sells rods and hooks for good: POWER tires them, LINE bears more, GRIP widens the gold.',
+    goal: 'Buy a rod or a hook', reward: { coins: 200, loot: { enh_stone: 3 } }, go: 'farm' },
+  { id: 'qw_deep', chain: 'wilds', npc: 'elder', title: 'Tales from the Deep', target: 8, key: 'deep_new', minLevel: 4,
+    teach: 'Every zone hides a common fish, a rare one and a relic. Feasts from the Tavern and gear from the Forge are made of them.',
+    goal: 'Land 8 different catches', reward: { coins: 500, gems: 3, loot: { star_frag: 1 } }, go: 'wilds' },
   { id: 'qs_season', chain: 'farm', npc: 'shop', title: 'Spring in a Glass Dome', target: 1, key: 'season',
     teach: 'The world is frozen, your farm need not be! FARM > BUILD > <b>Season Engine</b>: LV.1 opens SPRING, LV.2 AUTUMN. Every season wakes strange crops. Monsters carry the wild seeds.',
     goal: 'Build the Season Engine and change the season', reward: { coins: 150, loot: { seed_spring: 2 } }, go: 'farm' },

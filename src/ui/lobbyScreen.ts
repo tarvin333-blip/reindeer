@@ -40,7 +40,7 @@ import { GEAR_COLOR_HEX, GEAR_COLOR_NAME, GEAR_SETS, SET_COOLDOWN, SET_MIN_CLEAR
 import { canEquipItem, setCounts } from '../battle/gearSetFx';
 import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { BIOMES, LOOT_BY_ID } from '../data/exploreData';
-import { canPay, cook, cookDish, dishOf, DISHES, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost } from '../data/craft';
+import { canPay, cook, cookDish, craftFishGear, FEAST_MEALS, dishOf, DISHES, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost } from '../data/craft';
 import { BAG_STACK, endgameShopOpen, shopCatalog, shopItemIcon, shopPrice, purchaseBlock, purchaseShopItem } from '../data/shop';
 import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
@@ -62,6 +62,7 @@ import {
   getUnitColorGroup,
   type UnitDef
 } from '../data/units';
+import { FISH_GEAR, fishGear } from '../data/deepFish';
 import { floorName, SUMMIT, towerLoot, towerStage } from '../data/tower';
 import { startTower, startPvpBattle } from '../battle/battleController';
 import { campState, getCampVisitorById, registerCampCallbacks, walkToFacility } from '../camp/campScene';
@@ -1532,10 +1533,10 @@ export function eatCooked(id: string): void {
   renderLobby();
 }
 export function craftSet(id: string): void {
-  if (!craftSetPiece(save, id)) return;
+  if (!(FISH_GEAR[id] ? craftFishGear(save, id) : craftSetPiece(save, id))) return;
   SFX.craft();
   bumpQuest('craft');
-  bumpQuest('set_craft');
+  if (!FISH_GEAR[id]) bumpQuest('set_craft');
   persistSave();
   renderLobby();
   showToast(`Crafted ${ITEMS[id].name}! Wear it in the Cabin.`);
@@ -1559,7 +1560,8 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
 
   if (isGear) {
     const basics = Object.values(ITEMS).filter(it => it.cost), sets = setPieces(save.classId).map(id => ITEMS[id]);
-    const it = pickSel('gear', [...basics, ...sets]);
+    const it = pickSel('gear', [...basics, ...sets, ...fishGear]);
+    const fishEntries: GridEntry[] = fishGear.map(x => ({ id: x.id, label: x.name, rar: itemRarity(x.id), badge: save.inventory.includes(x.id) ? '✓' : undefined, draw: el => drawItemIcon16(el, x.id) }));
     const setEntries: GridEntry[] = sets.map(x => {
       const known = setPieceKnown(save, x.id), own = save.inventory.includes(x.id);
       return { id: x.id, label: x.name, locked: !known && !own, rar: known || own ? itemRarity(x.id) : undefined, badge: own ? '✓' : undefined, draw: el => drawItemIcon16(el, x.id) };
@@ -1572,10 +1574,10 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const owned = save.inventory.includes(it.id);
     const reqLv = craftLevel(it.id);
     let info: string;
-    if (it.set) {
-      const c = setPieceCost(it.id), known = setPieceKnown(save, it.id);
+    if (it.set || FISH_GEAR[it.id]) {
+      const c = FISH_GEAR[it.id] || setPieceCost(it.id), known = !it.set || setPieceKnown(save, it.id);
       info = !known && !owned
-        ? `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>${GEAR_SETS[it.set].name}</b><span class="info-tag">${shortSlot[it.slot]}</span></div>
+        ? `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>${GEAR_SETS[it.set!].name}</b><span class="info-tag">${shortSlot[it.slot]}</span></div>
         <div class="info-text">Beat the guardian of Zone ${it.dropZone} to learn this set. Its pieces also drop there.</div>
         <div class="info-actions"><button class="px-btn" disabled>🔒 GUARDIAN ${it.dropZone}</button></div>`
         : `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${it.name}</b><span class="info-tag" style="color:${RARITY_COLOR[itemRarity(it.id)]};">${itemRarity(it.id).toUpperCase()} • ${shortSlot[it.slot]}</span></div>
@@ -1593,8 +1595,8 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
         <div class="info-actions">${price(cost.coins, 0, cost.gems)}
           ${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `<button class="px-btn btn-gold" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}</div>`;
     }
-    container.innerHTML = subTabs + `<div class="fit-scroll">${iconGridHtml('gear', entries, it.id)}<div class="fit-tabs-note" style="margin:7px 0 3px">SET GEAR • FROM MONSTER MATERIALS</div>${iconGridHtml('gear', setEntries, it.id)}</div><div class="px-inset info-panel">${info}</div>`;
-    drawGrid('gear', [...entries, ...setEntries]);
+    container.innerHTML = subTabs + `<div class="fit-scroll">${iconGridHtml('gear', entries, it.id)}<div class="fit-tabs-note" style="margin:7px 0 3px">SET GEAR • FROM MONSTER MATERIALS</div>${iconGridHtml('gear', setEntries, it.id)}<div class="fit-tabs-note" style="margin:7px 0 3px">FROM THE DEEP • FISHED IN THE WILDS</div>${iconGridHtml('gear', fishEntries, it.id)}</div><div class="px-inset info-panel">${info}</div>`;
+    drawGrid('gear', [...entries, ...setEntries, ...fishEntries]);
     revealSelectedGear(container);
     drawItemIcon16(document.getElementById('infoIco') as HTMLCanvasElement | null, it.id);
   } else {
@@ -1850,7 +1852,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   const dishes: GridEntry[] = save.farm ? DISHES.map(d => ({ id: d.id, label: d.id, dataIcon: d.id, badge: save.bag?.[d.id] ? `x${save.bag[d.id]}` : undefined })) : [];
   if (dish && save.farm) {
     const food = SHOP_CONSUMABLES.find(c => c.id === dish.id)!, have = save.bag?.[dish.id] || 0, cost = { coins: 0, mats: dish.mats };
-    const list: GridEntry[] = MEALS.map(x => ({ id: x.id, label: x.name, dataIcon: x.id, locked: !mealKnown(save, x), badge: save.bag?.[x.id] ? `x${save.bag[x.id]}` : undefined }));
+    const list: GridEntry[] = [...MEALS, ...FEAST_MEALS].map(x => ({ id: x.id, label: x.name, dataIcon: x.id, locked: !mealKnown(save, x), badge: save.bag?.[x.id] ? `x${save.bag[x.id]}` : undefined }));
     container.innerHTML = head + `<div class="fit-scroll">${iconGridHtml('meal', [...dishes, ...list], dish.id)}</div><div class="px-inset info-panel">
       <div class="info-head"><canvas class="px ic-12-2x" data-icon="${dish.id}" width="12" height="12"></canvas><b>${food.name}</b><span class="info-tag">FROM THE FARM</span></div>
       <div class="info-text">${food.desc}</div>${matsHtml(cost)}
@@ -1858,8 +1860,8 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     return;
   }
   if (tab === 'cook') {
-    const m = pickSel('meal', MEALS), known = mealKnown(save, m), have = save.bag?.[m.id] || 0, cost = mealCost(m);
-    const entries: GridEntry[] = MEALS.map(x => ({ id: x.id, label: x.name, dataIcon: x.id, locked: !mealKnown(save, x), badge: save.bag?.[x.id] ? `x${save.bag[x.id]}` : undefined }));
+    const m = pickSel('meal', [...MEALS, ...FEAST_MEALS]), known = mealKnown(save, m), have = save.bag?.[m.id] || 0, cost = mealCost(m);
+    const entries: GridEntry[] = [...MEALS, ...FEAST_MEALS].map(x => ({ id: x.id, label: x.name, dataIcon: x.id, locked: !mealKnown(save, x), badge: save.bag?.[x.id] ? `x${save.bag[x.id]}` : undefined }));
     const eaten = mealOf(save.meal?.id), fresh = save.meal?.id === m.id && save.meal.left >= MEAL_FIGHTS;
     const worn = Object.values(GEAR_SETS).find(s => s.p2.kind === m.kind && (setCounts()[s.id] || 0) >= 2);
     const info = !known

@@ -9,6 +9,7 @@ import { ITEMS, STAGES, type Rarity } from './itemsAndStages';
 import { LOOT_BY_ID, lootForZone } from './exploreData';
 import { SHOP_CONSUMABLES, type ShopConsumableDef } from './campFacilities';
 import { BAG_STACK } from './shop';
+import { catchOf, deepUse, FEASTS, FISH_GEAR } from './deepFish';
 
 export const MEAL_FIGHTS = 5, MEAL_MATS = 3;
 export interface MealDef extends ShopConsumableDef { type: 'meal'; zone: number; kind: SetP2 }
@@ -26,9 +27,11 @@ export const MEALS: MealDef[] = [
   meal(9, 'Cuckoo Roll', 'rewind', `Each strike turns the enemy's clock back ${REWIND_PCT}%`),
   meal(10, 'Aurora Mochi', 'veil', `A veil halves one hit every ${VEIL_S} s`)
 ];
-export const mealOf = (id?: string): MealDef | undefined => MEALS.find(m => m.id === id);
+/** Feasts from the deep pools (PATCH 285): a passive AND a stat boost. */
+export const FEAST_MEALS: MealDef[] = FEASTS.map(f => ({ id: f.id, zone: 0, name: f.name, kind: f.kind, desc: f.what, type: 'meal', costCoins: 0, minShopLv: 0 }));
+export const mealOf = (id?: string): MealDef | undefined => MEALS.find(m => m.id === id) || FEAST_MEALS.find(m => m.id === id);
 /** Everything the bag can hold. */
-export const BAG_ITEMS: ShopConsumableDef[] = [...SHOP_CONSUMABLES, ...MEALS];
+export const BAG_ITEMS: ShopConsumableDef[] = [...SHOP_CONSUMABLES, ...MEALS, ...FEAST_MEALS];
 
 /** Food for the bag from the farm's own field (PATCH 280). */
 export const DISHES: { id: string; mats: Record<string, number> }[] = [
@@ -55,8 +58,8 @@ const pair = (zone: number, n: number): Record<string, number> => Object.fromEnt
 export const zoneBeaten = (s: Pick<Purse, 'stars'>, zone: number): boolean =>
   (s.stars[STAGES.find(x => x.isBoss && x.zone === zone)?.id ?? -1] || 0) > 0;
 
-export const mealCost = (m: MealDef): Cost => ({ coins: 0, mats: pair(m.zone, MEAL_MATS) });
-export const mealKnown = (s: Pick<Purse, 'stars'>, m: MealDef): boolean => m.zone === 1 || zoneBeaten(s, m.zone - 1);
+export const mealCost = (m: MealDef): Cost => ({ coins: 0, mats: FEASTS.find(f => f.id === m.id)?.mats || pair(m.zone, MEAL_MATS) });
+export const mealKnown = (s: Pick<Purse, 'stars'>, m: MealDef): boolean => m.zone < 2 || zoneBeaten(s, m.zone - 1);
 export function cook(s: Purse, id: string): boolean {
   const m = mealOf(id);
   if (!m || !mealKnown(s, m) || (s.bag?.[id] || 0) >= BAG_STACK || !canPay(s, mealCost(m))) return false;
@@ -86,8 +89,16 @@ export function craftSetPiece(s: Purse, id: string): boolean {
   return true;
 }
 
+export function craftFishGear(s: Purse, id: string): boolean {
+  const c = FISH_GEAR[id];
+  if (!c || s.inventory.includes(id) || !canPay(s, c)) return false;
+  pay(s, c);
+  s.inventory.push(id);
+  return true;
+}
 /** One line for the shop and the bag: what a material is good for besides selling. '' = nothing. */
 export function lootUse(id: string): string {
+  if (catchOf(id)) return deepUse(id);
   const d = LOOT_BY_ID[id], out: string[] = [];
   if (d?.use) out.push(d.use);
   if (id === 'bauble' || id === 'star_frag') out.push(`Forge > CRAFT: ${id === 'bauble' ? 'Epic and ' : ''}Legendary set gear`);

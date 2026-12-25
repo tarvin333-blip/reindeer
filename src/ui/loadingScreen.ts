@@ -3,6 +3,7 @@ import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
+  'A magic pool in the Wilds? Hold to reel, let go when the creature runs, and tap the runes.',
   'Monsters carry wild seeds. The Season Engine on your farm makes them grow.',
   'Farm > BUILD turns monster materials into buildings. Every level helps a little in fights.',
   'Farm crops grow when blocks of their colour break in your fights.',

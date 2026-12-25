@@ -1,4 +1,5 @@
 import { fixStall, type Listing, type StallSave } from '../data/market';
+import { fixTackle, type Tackle } from '../data/deepFish';
 import { farmHelp, fixFarm, type FarmSave } from '../data/farm';
 import { CATALOG_SIZE, ZONE_COUNT } from '../data/realms';
 import { equippedRunes, type Rune } from '../data/runes';
@@ -39,6 +40,7 @@ export interface SaveState {
   facilities: Record<FacilityId, number>; // 0 = locked, 1..10 = upgraded level
   activeBuffs: string[]; // Shop consumables queued for next battle
   farm?: FarmSave; // PATCH 280
+  tackle?: Tackle; // PATCH 285: rods and hooks for the deep pools
   stall?: StallSave; // PATCH 281: my stall on the market
   buying?: Listing; // a purchase that waits for the server's answer
   unitBonds: Record<string, number>; // unitId -> bond XP (Phase D)
@@ -112,6 +114,7 @@ export interface ExpeditionSave {
   edge?: { hp?: number; stun?: number }; // PATCH 235: head start against this trip's guardian
   bossDoor?: boolean; // PATCH 254: a locked gate before the guardian's pass; older trips stay open
   realmFloor?: boolean; // PATCH 253: star rings, belts or freezing lakes in zones 8-10
+  deepPools?: boolean; // PATCH 285: three magic pools to fish in
   moreEvents?: boolean; // PATCH 234: eight different encounters on clear ground
   rescueSite?: boolean; // Fourth courtyard only on fresh PATCH 160 trips
   puzzleSites?: boolean; // Missing on maps with the original two courtyards
@@ -315,6 +318,7 @@ export function loadSave(): void {
   if (!Array.isArray(save.activeBuffs)) save.activeBuffs = [];
   if (!save.unitBonds || typeof save.unitBonds !== 'object') save.unitBonds = {};
   if (save.farm) save.farm = fixFarm(save.farm);
+  if (save.tackle) save.tackle = fixTackle(save.tackle);
   if (save.stall) save.stall = fixStall(save.stall);
   if (!Array.isArray(save.claimedQuests)) save.claimedQuests = [];
   if (!save.questStats || typeof save.questStats !== 'object') save.questStats = { wins: 0, combos: 0 };

@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-285",
+      "tag": "NEW",
+      "title": "WHAT LIVES BELOW",
+      "art": "news",
+      "text": "Magic pools have opened in the Wilds. Something down there is hungry.",
+      "lines": [
+        "30 creatures and relics: moonhorn narwhals, galaxy whales, phoenix fish",
+        "5 rods and 4 hooks, a duel for every catch",
+        "Feasts and weapons made from the deep"
+      ],
+      "from": "2026-12-25",
+      "to": "2027-02-28",
+      "go": "wilds"
+    },
+    {
       "id": "patch-284",
       "tag": "NEW",
       "title": "SPRING ON YOUR FARM",
@@ -59,21 +74,6 @@
       "from": "2026-12-25",
       "to": "2027-01-31",
       "go": "raid"
-    },
-    {
-      "id": "patch-268",
-      "tag": "NEW",
-      "title": "COOK AND CRAFT",
-      "art": "news",
-      "text": "What the monsters drop is good for more than selling.",
-      "lines": [
-        "Tavern > COOK: ten meals, each helps you for 5 fights",
-        "Forge > CRAFT: make the set gear you want",
-        "Shop, mail and arena are easier to read"
-      ],
-      "from": "2026-12-25",
-      "to": "2027-01-31",
-      "go": "quests"
     }
   ],
   "mail": [

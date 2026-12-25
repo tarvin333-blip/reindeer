@@ -1,3 +1,5 @@
+import { drawPool, placePools, poolArt, poolsUsed, resumePools, type Pool } from './pools';
+import { openPool } from '../ui/deepFishing';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { gearLookSheets, myGear, warmGear } from '../graphics/gearLook';
 import { openDev } from '../ui/devMode';
@@ -126,7 +128,9 @@ interface ExploreState {
   moreEvents?: boolean;
   wildPack: boolean;
   largeSites: boolean;
+  pools: Pool[];
   visit?: number;
+  poolVisit?: Pool;
   pass?: BossPass;
   passMarked?: boolean;
   winding: boolean;
@@ -224,15 +228,39 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites, moreEvents = true, floors = true, doors = floors): ExploreState {
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites, moreEvents = true, floors = true, doors = floors, deep = moreEvents): ExploreState {
+  const finish = (st: ExploreState): ExploreState => { if (moreEvents) spreadEvents(st); if (deep) digPools(st); return st; };
   for (let attempt = 0; attempt < 12; attempt++) {
     const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors);
-    if (st) return moreEvents ? spreadEvents(st) : st;
+    if (st) return finish(st);
   }
   const st = tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors)!;
-  return moreEvents ? spreadEvents(st) : st;
+  return finish(st);
 }
 
+/** Three magic pools (PATCH 285), after everything else has its place. Their stones block the way, a free ring stays round them. */
+function digPools(st: ExploreState): void {
+  const things = [st.gate, ...st.warps, ...st.chests, ...st.landmarks, ...st.events];
+  const roomy = (tx: number, ty: number, tight: boolean): boolean => {
+    const w = tight ? 2 : 3;
+    if (tx < 4 || tx > MW - 5 || ty < (st.pass ? bank + 6 : 6) || ty > MH - 6 || st.dist[tileIdx(tx, ty)] < 8) return false;
+    for (let dy = -w; dy <= w - 1; dy++) for (let dx = -w; dx <= w; dx++) { const i = tileIdx(tx + dx, ty + dy); if (st.kind[i] || st.magma?.hot[i] || st.candy?.syrup[i] || st.floor?.keep[i]) return false; }
+    const x = tx * T + 8, y = ty * T + 8;
+    if (st.door && (Math.abs(st.door.x - x) < 90 && y < st.door.y + 140 || st.door.parts.some(o => Math.abs(o.x - x) < 64 && Math.abs(o.y - y) < 90))) return false;
+    return !things.some(o => Math.abs(o.x - x) < (tight ? 52 : 72) && Math.abs(o.y - y) < (tight ? 64 : 80)) && !st.monsters.some(m => Math.hypot(m.x - x, m.y - y) < 40);
+  };
+  const wet = (tx: number, ty: number): boolean => { for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (tx + dx >= 0 && tx + dx < MW && ty + dy >= 0 && ty + dy < MH && st.kind[tileIdx(tx + dx, ty + dy)] === 2) return true; return false; };
+  st.pools = placePools(mulberry32(st.seed ^ 0xf15), st.reachable, MW, roomy, wet);
+  for (const p of st.pools) for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 1; dx++) st.kind[tileIdx(p.tx + dx, p.ty + dy)] = 3;
+  st.reachable = st.reachable.filter(i => !st.kind[i]);
+}
+function visitPool(p: Pool): void {
+  const trip = ex;
+  if (!trip) return;
+  trip.poolVisit = undefined; trip.path = []; trip.walking = false; trip.keys.clear();
+  trip.paused = true;
+  openPool({ zone: Math.min(10, trip.zone), left: p.left, spend: () => { p.left--; persistExpedition(); }, close: () => { if (ex === trip) trip.paused = false; } });
+}
 /**
  * PATCH 234: a fresh trip deals eight different encounters from the whole list and gives each one a clear spot
  * (its picture is about four tiles wide). Runs after everything seeded, so trips from before keep their maps.
@@ -507,6 +535,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   };
 
   const st: ExploreState = {
+    pools: [],
     realmFloor: floors, bossDoor: doors, seed, zone, difficulty, iceLayout, winding, pass, largeSites, wildPack, puzzleSites, rescueSite, life: { steps: [], hares: [] }, kind, dist,
     base: document.createElement('canvas'),
     hx: sx * T + 8, hy: sy * T + 8, path: [], face: 1, walking: false,
@@ -751,10 +780,11 @@ function persistExpedition(warp?: number): void {
   ex.chests.forEach(ch => { if (ch.opened) used.push(ch.id); });
   ex.events.forEach(ev => { if (ev.done) used.push(ev.id); });
   ex.landmarks.forEach(lm => { if (lm.done) used.push(lm.id); });
+  used.push(...poolsUsed(ex.pools));
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { bossDoor: ex.bossDoor, realmFloor: ex.realmFloor, edge: ex.edge, moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], beaten: save.expedition?.beaten, defeated: ex.defeated, fog: encodeFog(ex.explored) };
+  save.expedition = { bossDoor: ex.bossDoor, realmFloor: ex.realmFloor, edge: ex.edge, moreEvents: ex.moreEvents, deepPools: ex.pools.length > 0, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], beaten: save.expedition?.beaten, defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -821,7 +851,8 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5, !!exp.moreEvents, !!exp.realmFloor, !!exp.bossDoor);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5, !!exp.moreEvents, !!exp.realmFloor, !!exp.bossDoor, !!exp.deepPools);
+    resumePools(ex.pools, exp.used);
     ex.passMarked = exp.passMarked;
     ex.edge = exp.edge;
     ex.defeated = Array.isArray(exp.defeated) ? exp.defeated.filter(id => Number.isInteger(id) && id > 0 && id < ex!.seededUntil) : [];
@@ -847,7 +878,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     ex = generate(seed ?? Math.floor(Math.random() * 1e9), zone, mode);
     pk.on = false;
-    save.expedition = { bossDoor: ex.bossDoor, edge: ex.edge, moreEvents: ex.moreEvents, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { bossDoor: ex.bossDoor, edge: ex.edge, moreEvents: ex.moreEvents, deepPools: ex.pools.length > 0, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   // PATCH 195: a zone's art is fetched before the first step (skipped entirely once it is cached)
@@ -890,6 +921,7 @@ function wildsArt(map: NonNullable<typeof ex>): string[] {
   if (map.candy) imgs.push(`${maps}candy.webp`);
   if (map.door) imgs.push(doorArtPath());
   if (map.door?.guard) imgs.push(getBossStandAssetPath(REALMS[50]));
+  if (map.pools.length) imgs.push(poolArt(), `${import.meta.env.BASE_URL}assets/winter/deep.webp`);
   imgs.push(...poiPaths(map.zone), ...courtArt(), ...wildStrikeArt(save.classId));
   return imgs.filter((p): p is string => !!p);
 }
@@ -1671,7 +1703,7 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
   const { cx, cy } = camPos(ex);
   const wx = cx + ((e.clientX - r.left) / Math.max(1, r.width)) * VW;
   const wy = cy + ((e.clientY - r.top) / Math.max(1, r.height)) * VH;
-  ex.visit = undefined;
+  ex.visit = undefined; ex.poolVisit = undefined;
   if (e.type === 'pointerdown') {
     const site = ex.events.find(ev => ev.id >= 106 && !ev.done && Math.abs(wx-ev.x)<=16 && wy>=ev.y-(ev.id>=108 ? 44 : 33) && wy<=ev.y+22 && ex!.explored[tileIdx(ev.x>>4,ev.y>>4)]);
     if (site) {
@@ -1684,6 +1716,14 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
         ex.path = findPath(ex,ex.hx,ex.hy,site.x,site.y);
         if (ex.path.length) ex.visit = site.id;
       }
+      return;
+    }
+    const pool = ex.pools.find(p => p.left && Math.abs(wx - p.x) < 30 && wy < p.y + 4 && wy > p.y - 48 && ex!.explored[tileIdx(p.tx, p.ty)]);
+    if (pool) {
+      pointerDown = false;
+      if (Math.hypot(pool.x - ex.hx, pool.y + 6 - ex.hy) < 40) { visitPool(pool); return; }
+      ex.path = findPath(ex, ex.hx, ex.hy, pool.x, pool.y + 8);
+      if (ex.path.length) ex.poolVisit = pool;
       return;
     }
     const met = heroes.find(w => isAvatar(w) && Math.abs(w.sx - wx) < 14 && wy < w.sy + 12 && wy > w.sy - 26 && Math.hypot(w.sx - ex!.hx, w.sy - ex!.hy) < 60);
@@ -1811,7 +1851,8 @@ export function initExploreInputs(): void {
     if (k === ' ' && !e.repeat) { e.preventDefault(); startMapAttack(); return; }
     if (k === 'e' && !e.repeat && !ex.paused) {
       const site = ex.events.find(ev=>ev.id>=106 && !ev.done && Math.hypot(ev.x-ex!.hx,ev.y-ex!.hy)<22);
-      if (site) { ex.visit=undefined; ex.path=[]; site.armed=false; runEvent(site); }
+      const pool = ex.pools.find(p => p.left && Math.hypot(p.x - ex!.hx, p.y + 6 - ex!.hy) < 40);
+      if (site) { ex.visit=undefined; ex.path=[]; site.armed=false; runEvent(site); } else if (pool) visitPool(pool);
     }
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { ex.keys.add(k); ex.path = []; ex.visit=undefined; }
   });
@@ -2138,6 +2179,11 @@ function tick(st: ExploreState, dt: number): void {
   if (!st.paused) {
     if (st.door && tickDoor(st, MW, dt, doorHands(st))) return;
     for (const ch of st.chests) if (!ch.opened && Math.hypot(ch.x - st.hx, ch.y - st.hy) < 13) { openChest(ch); return; }
+    for (const p of st.pools) {
+      const d = p.left ? Math.hypot(p.x - st.hx, p.y + 8 - st.hy) : 999;
+      if (d < 60 && !save.seenHints?.includes('deep_pool')) { (save.seenHints ??= []).push('deep_pool'); showToast('A magic pool! Tap it to fish.'); }
+      if (st.poolVisit === p && d < 14) { visitPool(p); return; }
+    }
     for (const ev of st.events) {
       const d = Math.hypot(ev.x - st.hx, ev.y - st.hy);
       if (d > 30) ev.armed = true;
@@ -2386,6 +2432,11 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     if (Math.abs(ch.x - camX - VW / 2) > VW / 2 + 20 || Math.abs(ch.y - camY - VH / 2) > VH / 2 + 28) continue;
     q.push({ y: ch.y, draw: () => { drawChest(c, st.zone, ch.x - camX, ch.y - camY + 7, ch.lid); } });
   }
+  for (const p of st.pools) {
+    const x = p.x - camX, y = p.y - camY;
+    if (x < -36 || x > VW + 36 || y < -4 || y > VH + 66) continue;
+    q.push({ y: p.y - 18, draw: () => { drawPool(c, st.zone, p, x, y, tSec); } });
+  }
   for (const ev of st.events) {
     if (ev.id>=106 && st.largeSites) {
       const x=ev.x-camX, y=ev.y-camY;
@@ -2566,6 +2617,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     drawText(c,`+${r.coins}\u00a0G  +${r.xp}XP`,x,y-Math.round(p*18),'#fff0a1');
   }
 
+  for (const p of st.pools) if (p.left && st.explored[tileIdx(p.tx, p.ty)] && Math.hypot(st.hx - p.x, st.hy - p.y) < 110) drawTag(c, 'FISH', p.x - camX, p.y - camY - 66);
   if (st.largeSites) for (const ev of st.events) {
     if (ev.id < 106 || ev.done || !st.explored[tileIdx(ev.x>>4,ev.y>>4)]) continue;
     const x=ev.x-camX, y=ev.y-camY;
@@ -2703,6 +2755,7 @@ function drawMinimap(st: ExploreState, tSec: number): void {
   for (const g of floorDots(st)) if (seen(g.x, g.y)) { dot(g.x, g.y, '#14102a', 1); dot(g.x, g.y, g.col, 0); }
   for (const ch of st.chests) if (!ch.opened && seen(ch.x, ch.y)) dot(ch.x, ch.y, '#e0a93a', 0);
   for (const ev of st.events) if (!ev.done && seen(ev.x, ev.y)) dot(ev.x, ev.y, ev.id >= 106 ? '#ffb22c' : '#fffaf0', ev.id >= 106 ? 1 : 0);
+  for (const p of st.pools) if (p.left && seen(p.x, p.y - 8)) dot(p.x, p.y - 8, '#5ab8ff', 1);
   for (const lm of st.landmarks) if (seen(lm.x, lm.y)) dot(lm.x, lm.y, lm.done ? '#8a8098' : '#c9a0ff', 1);
   for (const w of heroes) { dot(w.sx, w.sy, '#14102a', 1); dot(w.sx, w.sy, w.pk ? '#ff3a55' : isAvatar(w) ? '#dccbff' : '#63d0ff', 0); } // seen even through the fog, so heroes can find each other
   const jailer = st.monsters.find(m => m.warden && !m.dead);

@@ -26,6 +26,7 @@ import { setCounts } from './gearSetFx';
 import { realmFoe } from '../data/realmFoes';
 import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
 import { FINAL_STAGE_ID, ITEMS, PERKS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, type StageDef } from '../data/itemsAndStages';
+import { feastOf } from '../data/deepFish';
 import { SUMMIT_FLOORS, rollGearDrop, rollStoneDrop } from '../data/gear';
 import { CLASSES, COLOR_GROUP_LABEL } from '../data/racesAndClasses';
 import { SKILLS, skillLevel } from '../data/skills';
@@ -1220,6 +1221,8 @@ function launchBattleInternal(sObj: StageDef): void {
     encounter.meal = `${meal.name.toUpperCase()}${left ? '' : ': LAST FIGHT'}`;
     if (!left) delete save.meal;
     if (meal.kind === 'bloodPact' && (setCounts().krampus || 0) < 2) { st.maxHp = Math.round(st.maxHp * 0.75); st.atk = Math.round(st.atk * 1.3); st.mag = Math.round(st.mag * 1.3); }
+    const boost = feastOf(meal.id)?.boost;
+    if (boost) { const up = (v: number, p = 0): number => Math.round(v * (1 + p / 100)); st.maxHp = up(st.maxHp, boost.hp); st.atk = up(st.atk, boost.atk); st.mag = up(st.mag, boost.atk); st.def = up(st.def, boost.def); }
     persistSave();
   }
   const hasMealBuff = !isPvp && !!save.mealBuff;

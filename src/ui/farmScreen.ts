@@ -2,6 +2,7 @@
  * MY FARM (PATCH 280, own land since 282): a snowy clearing of 476 x 462 art px at 2 CSS px that is dragged around, with beds,
  * buildings and the deck walking about, and one fixed panel under it (FIELD / BUILD / DECOR / UNITS / FISH). All rules are in src/data/farm.ts.
  */
+import { seasonAir } from '../graphics/seasonAir';
 import { SFX } from '../audio/sfx';
 import {
   asleep, clearWild, moveDecor, seasonOf, SEASONS, seasonsOpen, setSeason, wildCrop, wildKind, wildNow, type Season,
@@ -160,16 +161,6 @@ const dress = (path: string, s: Season): HTMLImageElement => img(s === 'winter' 
 let wipe: { from: Season; x: number; y: number; r: number } | undefined;
 const RIM: Record<Season, string> = { winter: '#b9c6e0', spring: '#6f9a4e', autumn: '#8f7326' };
 const seasonAt = (x: number, y: number): Season => wipe && Math.hypot(x - wipe.x, (y - wipe.y) * 1.2) > wipe.r ? wipe.from : seasonOf(save.farm);
-/** Petals, leaves or snow on the wind: they swing and turn, never a straight line. */
-function breeze(c: CanvasRenderingContext2D, t: number): void {
-  const s = seasonOf(save.farm);
-  for (let i = 0; i < (s === 'winter' ? 16 : 11); i++) {
-    const v = 9 + (i * 7) % 8, k = t * v + i * 61, y = k % (H + 24) - 12, x = ((i * 53 + t * (5 + i % 4) + Math.sin(t * 1.1 + i * 2) * 11) % (W + 24) + W + 24) % (W + 24) - 12, turn = Math.sin(t * 2.3 + i * 1.7);
-    const X = Math.round(camX) + Math.round(x), Y = Math.round(camY) + Math.round(y), w = Math.abs(turn) > 0.45 ? 3 : 2;
-    if (s === 'winter') { c.fillStyle = '#fff'; c.fillRect(X, Y, 2, 2); if (i % 3 === 0) { c.fillRect(X - 1, Y, 4, 1); c.fillRect(X, Y - 1, 1, 4); } }
-    else { c.fillStyle = s === 'spring' ? ['#ffd3e4', '#f7a8c8', '#fff'][i % 3] : ['#d8502c', '#f0a63a', '#b8361f'][i % 3]; c.fillRect(X, Y, w, 2); c.fillStyle = s === 'spring' ? '#e07fa8' : '#7c2a18'; c.fillRect(X + (turn > 0 ? w : -1), Y + 1, 1, 1); }
-  }
-}
 function paint(t: number, dt: number): void {
   const cv = $('farmCanvas') as HTMLCanvasElement | null, c = cv?.getContext('2d'), f = save.farm;
   if (!cv || !c || !f) return;
@@ -292,7 +283,7 @@ function paint(t: number, dt: number): void {
     else if (f.pet.includes(w.id)) heart(c, Math.round(w.x) - 4, Math.round(w.y) - 41 + Math.round(Math.sin(t * 2.4 + w.phase)));
   }]);
   list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
-  breeze(c, t);
+  seasonAir(c, seasonOf(f), t, Math.round(camX), Math.round(camY), W, H);
   if (reel?.at === 'pull') { c.setTransform(1, 0, 0, 1, Math.round((W - 185) / 2), 0); paintPull(c, t); c.setTransform(1, 0, 0, 1, -Math.round(camX), -Math.round(camY)); }
   for (const p of pops) {
     const k = p.t / 1.1, y = p.y - Math.round(18 * (1 - (1 - k) * (1 - k)));
@@ -662,7 +653,7 @@ function fishPanel(): string {
     : at === 'bite' ? '<b>A BITE! Pull now!</b>' : at === 'wait' ? 'Quiet now. Wait until the float dips...' : `Every fight you win brings bait (up to ${baitMax(f)}). Fish are treats for your units, or sell them in the Item Shop.`;
   return `<div class="farm-seeds">${FISH.map(x => { const open = !x.zone || zoneBeaten(save, x.zone); return `<span class="icon-tile ${open ? '' : 'locked'}" title="${open ? x.name : `Beat the Zone ${x.zone} guardian`}"><canvas class="px ic-12-2x ${open ? '' : 'mystery-silhouette'}" data-icon="${x.id}" width="12" height="12"></canvas>${open ? `<span class="slot-badge">x${have(x.id)}</span>` : `<span class="slot-badge">Z${x.zone}</span>`}</span>`; }).join('')}</div>
     <div class="info-text">${text}</div>
-    <div class="info-actions"><span class="info-price">${pic('bait')} <b class="${f.bait ? '' : 'short'}">${f.bait}/${baitMax(f)}</b></span><button class="px-btn ${at === 'bite' ? 'btn-berry' : 'btn-gold'} farm-rod" ${!at && !f.bait ? 'disabled' : ''} ${at === 'pull' ? 'data-hold' : `onclick="farmAct('rod')"`}>${at === 'pull' ? 'HOLD' : at === 'bite' ? 'PULL!' : at === 'wait' ? 'STOP' : 'CAST THE LINE'}</button></div>`;
+    <div class="info-actions">${at ? '' : '<button class="px-btn" onclick="openTackle()">TACKLE BOX</button>'}<span class="info-price">${pic('bait')} <b class="${f.bait ? '' : 'short'}">${f.bait}/${baitMax(f)}</b></span><button class="px-btn ${at === 'bite' ? 'btn-berry' : 'btn-gold'} farm-rod" ${!at && !f.bait ? 'disabled' : ''} ${at === 'pull' ? 'data-hold' : `onclick="farmAct('rod')"`}>${at === 'pull' ? 'HOLD' : at === 'bite' ? 'PULL!' : at === 'wait' ? 'STOP' : 'CAST THE LINE'}</button></div>`;
 }
 let stripX = 0;
 function render(): void {

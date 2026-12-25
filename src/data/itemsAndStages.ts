@@ -149,6 +149,11 @@ export const ITEMS: Record<string, ItemDef> = {
   outfit_aurora:    { id: 'outfit_aurora',    slot: 'outfit', name: 'Aurora Festival Robe', hp: 110, atk: 24, def: 16, mag: 20, crit: 16, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 4 },
   head_hellcrown: { id: 'head_hellcrown', slot: 'head', name: 'Nightfire Crown', hp: 96, atk: 24, def: 15, mag: 22, crit: 20, spd: 5, rarity: 'legendary', look: 'head_antler', dropZone: 1, hellOnly: true },
   outfit_hellmantle: { id: 'outfit_hellmantle', slot: 'outfit', name: 'Abyssal Mantle', hp: 136, atk: 28, def: 22, mag: 25, crit: 18, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 2, hellOnly: true },
+  // made from the catches of the deep pools (PATCH 285), never dropped
+  wpn_narwhal: { id: 'wpn_narwhal', slot: 'weapon', name: 'Moonhorn Lance', hp: 20, atk: 24, def: 6, mag: 24, crit: 14, spd: 4, rarity: 'epic', color: 'frost', look: 'wpn_icestaff', quest: true },
+  outfit_scales: { id: 'outfit_scales', slot: 'outfit', name: 'Oracle Scale Coat', hp: 104, atk: 10, def: 18, mag: 12, crit: 8, spd: 4, rarity: 'epic', color: 'frost', look: 'outfit_vanguard', quest: true },
+  wpn_galaxy: { id: 'wpn_galaxy', slot: 'weapon', name: 'Galaxy Trident', hp: 36, atk: 38, def: 8, mag: 38, crit: 20, spd: 5, rarity: 'legendary', color: 'gold', look: 'wpn_krampaxe', quest: true },
+  outfit_serpent: { id: 'outfit_serpent', slot: 'outfit', name: 'Aurora Serpent Robe', hp: 128, atk: 20, def: 18, mag: 28, crit: 14, spd: 8, rarity: 'legendary', color: 'emerald', look: 'outfit_yukata', quest: true },
   wpn_hellbrand: { id: 'wpn_hellbrand', slot: 'weapon', name: "Winter’s End", hp: 45, atk: 50, def: 10, mag: 40, crit: 24, spd: 4, rarity: 'legendary', look: 'wpn_krampaxe', dropZone: 3, hellOnly: true },
   // ── Quest rewards only (PATCH 122): never drop, never in the shop/forge ──
   head_elderwreath: { id: 'head_elderwreath', slot: 'head',   name: "Elder's Holly Wreath",  hp: 42, atk: 8,  def: 7,  mag: 10, crit: 8,  spd: 3, rarity: 'rare', look: 'head_hood', color: 'emerald', quest: true },

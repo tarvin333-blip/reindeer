@@ -147,6 +147,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Four ripe crops of one kind in a 2x2 square merge into a GIANT crop: 7 instead of 4. Sweep snow off a bed with a tap, or it stops growing.',
       'UNITS: radish teaches POWER, mint TALENT, cabbage SPIRIT: +3% each time, up to 5 times. Each heart of bond makes room for 2 lessons. ↺ gives all crops back. Lessons do not count in PvP.',
       'Pat the units with a heart over their head: your deck wants one after every fight you win. Pumpkins and fish raise the bond too.',
+      'MAGIC POOLS: three in every fresh map of the Wilds, two casts each. Hold to reel, let go when it RUNS, hold when it DIVES, tap the RUNES. Better rods and hooks are in the TACKLE BOX (at a pool or FARM > FISH). Feasts at the Tavern and special gear at the Forge are made of the catch.',
       'FISHING: each won fight brings 1 bait (up to 5). Pull when the float dips, then hold and let go to keep the fish in the net. Beat guardians for rarer fish.',
       'Tavern > COOK also makes soup and stew from your crops. SELL ALL never takes crops or fish.'
     ]

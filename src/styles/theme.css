@@ -4947,6 +4947,18 @@ canvas.board-preview.held { cursor:grabbing; }
 .farm-tabs .inv-filter-btn.active { color: #fff6dc; border-image: url('/assets/ui/tab_on.png') 10 13 10 13 fill / 9px 12px 9px 12px stretch; }
 #farmScreen[data-tab='units'] .farm-panel { flex-basis: 246px; }
 #farmScreen[data-tab='engine'] .farm-panel { flex-basis: 218px; }
+#deepFish { display: none; position: absolute; inset: 0; z-index: 48; flex-direction: column; gap: 5px; padding: 5px; background: #2a1a24 url('/assets/ui/tab_off.png') center / 200px 60px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#deepFish.open { display: flex; }
+.df-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; color: #ffeec8; } .df-top .px-btn { padding: 4px 8px; font-size: 14px; min-height: 34px; } .df-top b { font-size: 12px; }
+#dfScene { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 2px solid #c99b4a; background: #14102a; } #dfCanvas { display: block; image-rendering: pixelated; touch-action: none; }
+#dfSign { position: absolute; left: 0; right: 0; top: 8px; text-align: center; font-size: 25px; line-height: 1; text-shadow: 2px 2px 0 #14102a, -2px 0 0 #14102a, 0 -2px 0 #14102a, 2px 0 0 #14102a, 0 2px 0 #14102a; pointer-events: none; } #dfSign.warn { animation: dfBlink .22s steps(2) infinite; } @keyframes dfBlink { 50% { opacity: .35; } }
+#dfPanel { flex: 0 0 216px; } #deepFish .res-chip { color: #3c2015; } .df-strip { display: flex; gap: 6px; } #dfPanel .df-strip .icon-tile { width: 44px; height: 44px; flex: none; } #dfPanel .df-strip .icon-tile > canvas { width: 32px; height: 32px; }
+#dfPanel[data-at='box'] { justify-content: flex-start; } #dfPanel[data-at='box'] .info-actions { margin-top: auto; }
+.df-note { color: #7a5a3c; } .df-stats { display: flex; gap: 12px; margin-top: 2px; } .df-pips { display: inline-flex; gap: 2px; vertical-align: 1px; } .df-pips i { width: 6px; height: 9px; background: #c9b48c; } .df-pips i.on { background: #c0392b; }
+.df-row { display: flex; align-items: center; gap: 8px; font-size: 15px; } .df-row > span { flex: 0 0 38px; } .df-bar { position: relative; flex: 1; height: 16px; background: #3a2430; border: 2px solid #7a4a28; } #dfStam { position: absolute; inset: 0 auto 0 0; background: #e0546a; }
+.df-ten { background: linear-gradient(90deg, #3a5a8c 0 25%, #4a6a5a 25% 85%, #b03a2a 85%); } .df-ten b { position: absolute; top: 0; bottom: 0; background: #ffd24a; } #dfTen { position: absolute; top: -4px; bottom: -4px; width: 6px; margin-left: -3px; background: #fff; outline: 2px solid #2a1a24; } #dfTen.hot { background: #ff5a4a; }
+.df-hold, .df-wide { width: 100%; min-height: 46px; font-size: 18px; } #dfPanel[data-at='duel'] .info-text { text-align: center; }
+.df-got { display: flex; gap: 10px; align-items: center; } #dfPanel .df-big { width: 80px; height: 80px; flex: none; } .df-new { color: #c0392b; }
 .farm-seasons { display: flex; gap: 6px; } .farm-seasons .px-btn { flex: 1; min-height: 32px; padding: 2px 4px; font-size: 14px; }
 .farm-panel { flex: 0 0 184px; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 9px 20px 10px; color: #3c2015; border: 0 solid; border-image: url('/assets/ui/scroll.png') 9 22 10 22 fill / 9px 18px 10px 18px stretch; }
 .farm-panel .info-text { line-height: 1.25; }

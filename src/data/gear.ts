@@ -8,7 +8,7 @@ import { save } from '../state/saveStore';
 /** Rare Forge materials: never sold by SELL ALL. */
 export const FORGE_MATS = ['enh_stone', 'star_frag', 'bauble'];
 /** SELL ALL never takes these: forge materials and what the farm gave. */
-export const keepLoot = (id: string): boolean => FORGE_MATS.includes(id) || /^(crop_|fish_|seed_|compost)/.test(id);
+export const keepLoot = (id: string): boolean => FORGE_MATS.includes(id) || /^(crop_|fish_|deep_|seed_|compost)/.test(id);
 
 export const gearPlus = (id: string): number => save.gearPlus?.[id] || 0;
 

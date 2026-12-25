@@ -197,6 +197,13 @@ export function rollSeed(f: FarmSave | undefined, elite: boolean, boss: boolean,
   const lv = lvOf(f, 'season'), kinds = lv ? [...new Set(WILD_CROPS.filter(c => c.lv <= lv).map(c => SEASONS.find(x => x.id === c.season)!.seed))] : ['seed_spring'];
   return rnd() < (boss ? 0.8 : elite ? 0.4 : 0.14) * (lv ? 1 : 0.4) ? kinds[Math.floor(rnd() * kinds.length)] : undefined;
 }
+/** Now and then a wild seed hangs in the weed round the catch. */
+export function weedSeed(f: FarmSave | undefined, rnd: () => number = Math.random): string | undefined {
+  if (!f || rnd() > 0.25) return undefined;
+  const lv = Math.max(1, lvOf(f, 'season')), c = WILD_CROPS.filter(x => x.lv <= lv);
+  return SEASONS.find(x => x.id === c[Math.floor(rnd() * c.length)].season)!.seed;
+}
+
 export const bedMax = (f: FarmSave): number => 4 + 4 * Math.max(1, lvOf(f, 'house'));
 export const beds = (f: FarmSave): number => f.plots.filter(p => p !== null).length;
 export const baitMax = (f: FarmSave): number => [5, 5, 7, 7, 7, 10][lvOf(f, 'pond')];
