@@ -275,7 +275,7 @@ export const STAGES: StageDef[] = [
     intents: [
       { type: 'attack', label: 'Quick Rapier Slash', value: 112 },
       { type: 'heal', label: 'Cheese Nibble Heal', value: 500 },
-      { type: 'hazard', label: 'Summon Mouse Minions', value: 2 },
+      { type: 'hazard', label: 'Mouse Minions', value: 2 },
       { type: 'heavy', label: 'Royal Piercing Thrust!', value: 160 }
     ]
   },
@@ -328,7 +328,7 @@ export const STAGES: StageDef[] = [
     coins: 290, gems: 3, xp: 200,
     lines: ['Bow before the cold!', 'My ice crown is cracking!', 'How dare you!'],
     intents: [
-      { type: 'hazard', label: 'Ice Spear Rain + Curse', value: 3 },
+      { type: 'hazard', label: 'Cursed Spear Rain', value: 3 },
       { type: 'heavy', label: 'Deadly Crystal Spear!', value: 228 },
       { type: 'shield', label: 'Snow Glass Veil', value: 1040 },
       { type: 'heal', label: 'Frost Drain', value: 960 }

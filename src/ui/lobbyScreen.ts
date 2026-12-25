@@ -80,6 +80,7 @@ import { CLASS_QUOTES, segBar } from './charCreateScreen';
 import { getCutInAssetPath, HERO_POSE_SETS, heroPosePath } from '../graphics/assetLoader';
 import { isAdultMode } from '../state/saveStore';
 import { playStorySequence, startGuidedTutorial } from './guidedTutorial';
+import { bountyOrder } from './questLog';
 import { refuse, showToast } from './screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from './tutorialSpotlight';
 
@@ -1848,7 +1849,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
 
   if (tab === 'quests') {
     container.innerHTML = head + `<div class="fit-scroll"><div style="display:flex; flex-direction:column; gap:5px;">
-        ${TAVERN_QUESTS.map(q => {
+        ${bountyOrder().map(q => {
           const prog = Math.min(q.target, q.getProgress(save));
           const claimed = save.claimedQuests.includes(q.id);
           const ready = !claimed && prog >= q.target;

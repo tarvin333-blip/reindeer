@@ -99,18 +99,59 @@ function infoHtml(q: QuestDef | undefined): string {
     <div class="info-actions">${btns}</div>`;
 }
 
+/** Finished ones first, paid ones last (PATCH 278). */
+export function bountyOrder(): typeof TAVERN_QUESTS {
+  const rank = (q: (typeof TAVERN_QUESTS)[number]): number => save.claimedQuests.includes(q.id) ? 2 : q.getProgress(save) >= q.target ? 0 : 1;
+  return [...TAVERN_QUESTS].sort((a, b) => rank(a) - rank(b));
+}
+const bountyReady = (): typeof TAVERN_QUESTS => TAVERN_QUESTS.filter(q => !save.claimedQuests.includes(q.id) && q.getProgress(save) >= q.target);
+
+/** One button for a whole page of them; not worth a row for a single one. */
+function allBtn(n: number, take: boolean): string {
+  return n < 2 ? '' : `<button class="px-btn ${take ? 'btn-gold' : 'btn-sage'} q-all" onclick="questAllClick()">${take ? `🎁 CLAIM ALL ${n}` : `✅ ACCEPT ALL ${n}`}</button>`;
+}
+export function questAllClick(): void {
+  if (tab === 'new') {
+    const track = trackedQuest()?.id, list = listFor('new').filter(q => questStatus(q) === 'available');
+    list.forEach(q => acceptQuest(q.id));
+    save.questTrack = track || list[0]?.id;
+    persistSave();
+    SFX.note();
+    showToast(`📜 ${list.length} quests accepted`);
+    tab = 'active';
+    sel = trackedQuest()?.id || '';
+  } else {
+    const had = [save.coins, save.gems];
+    let n = 0, more = false;
+    if (tab === 'active') for (const q of listFor('active')) {
+      const lines = claimQuest(q.id);
+      if (lines) { n++; more ||= !!(q.reward.item || q.reward.loot || q.reward.sp || q.reward.cores || q.reward.perk); }
+    }
+    else if (tab === 'bounty') for (const q of bountyReady()) { save.claimedQuests.push(q.id); save.coins += q.rewardCoins; save.gems += q.rewardGems; n++; }
+    else dailyList(save).forEach((_, i) => { const got = claimDaily(save, i); if (got) { n++; more ||= got.bonus; } });
+    if (!n) return;
+    persistSave();
+    SFX.win();
+    SFX.coins(true);
+    const coins = save.coins - had[0], gems = save.gems - had[1];
+    showToast(`🎁 ${n} rewards: ${[coins ? `+${coins}\u00a0G` : '', gems ? `+${gems} gems` : '', more ? 'and more' : ''].filter(Boolean).join(', ')}`);
+    if (!inWilds) renderLobby();
+  }
+  render();
+}
+
 function bountyHtml(): string {
-  const rows = TAVERN_QUESTS.map(q => {
+  const rows = bountyOrder().map(q => {
     const p = Math.min(q.target, q.getProgress(save));
     const claimed = save.claimedQuests.includes(q.id);
     const ready = !claimed && p >= q.target;
     return `<div class="q-bounty ${claimed ? 'claimed' : ''}">
       <div class="q-bt"><b>${esc(q.title)}</b><span>${claimed ? '✅' : `${p}/${q.target}`}</span></div>
-      <div class="q-bd">${esc(q.desc)} • 💰 ${q.rewardCoins}\u00a0G 💎 ${q.rewardGems}</div>
+      <div class="q-bd">${esc(q.desc)} <span class="q-pay">💰 ${q.rewardCoins}\u00a0G 💎 ${q.rewardGems}</span></div>
       ${ready ? `<button class="px-btn btn-gold" style="font-size:12px;padding:2px 8px" onclick="claimBountyClick('${q.id}')">🎁 CLAIM</button>` : bar(p, q.target)}
     </div>`;
   }).join('');
-  return `<div class="fit-scroll q-list">${rows}</div>`;
+  return `${allBtn(bountyReady().length, true)}<div class="fit-scroll q-list">${rows}</div>`;
 }
 
 function dailyHtml(): string {
@@ -121,7 +162,7 @@ function dailyHtml(): string {
       <div class="q-bd">💰 ${dailyCoins(save.level)}\u00a0G</div>
       ${!t.got && t.have >= t.n ? `<button class="px-btn btn-gold" style="font-size:14px;padding:6px 8px" onclick="claimDailyClick(${i})">🎁 CLAIM</button>` : bar(t.have, t.n)}
     </div>`).join('');
-  return `<div class="fit-scroll q-list">${rows}</div>
+  return `${allBtn(dailyReady(save), true)}<div class="fit-scroll q-list">${rows}</div>
     <div class="px-inset info-panel"><div class="info-head"><span>🎁 ALL THREE</span><span class="info-tag">${paid}/3</span></div>
     <div class="info-text">${paid === 3 ? '<b>All done for today.</b> Well played!' : `Claim all three for <b>${DAILY_BONUS.gems} Snow Gems</b> and <b>${DAILY_BONUS.stones} Enhance Stones</b>.`}</div>
     <div class="info-text q-teach">They count by themselves. New tasks in ${h}h. Missing a day costs nothing.</div></div>`;
@@ -140,10 +181,9 @@ function render(): void {
   const body = document.getElementById('questModalBody');
   if (!body) return;
   const b = questBadge();
-  const bountyReady = TAVERN_QUESTS.filter(q => !save.claimedQuests.includes(q.id) && q.getProgress(save) >= q.target).length;
   const tabBtn = (t: Tab, label: string, badge = 0) =>
     `<button class="inv-filter-btn ${tab === t ? 'active' : ''}" onclick="setQuestTab('${t}')">${label}${badge ? ` (${badge})` : ''}</button>`;
-  const tabs = `<div class="fit-tabs q-tabs">${tabBtn('active', 'ACTIVE', b.ready)}${tabBtn('new', 'NEW', b.offers)}${tabBtn('daily', 'DAILY', dailyReady(save))}${tabBtn('bounty', 'BOUNTY', bountyReady)}${tabBtn('done', 'DONE')}</div>`;
+  const tabs = `<div class="fit-tabs q-tabs">${tabBtn('active', 'ACTIVE', b.ready)}${tabBtn('new', 'NEW', b.offers)}${tabBtn('daily', 'DAILY', dailyReady(save))}${tabBtn('bounty', 'BOUNTY', bountyReady().length)}${tabBtn('done', 'DONE')}</div>`;
   if (tab === 'daily') {
     body.innerHTML = tabs + dailyHtml();
     return;
@@ -155,7 +195,7 @@ function render(): void {
   const list = listFor(tab);
   if (!list.find(q => q.id === sel)) sel = list[0]?.id || '';
   const empty = tab === 'active' ? 'No active quests. Check the NEW tab or talk to villagers with a <b>?</b>.' : tab === 'new' ? 'No new quests right now. Level up or finish your active ones!' : 'Nothing finished yet.';
-  body.innerHTML = `${tabs}<div class="fit-scroll q-list">${list.length ? list.map(rowHtml).join('') : `<div class="info-text" style="padding:8px;opacity:.75">${empty}</div>`}</div>
+  body.innerHTML = `${tabs}${tab === 'new' ? allBtn(list.filter(q => questStatus(q) === 'available').length, false) : tab === 'active' ? allBtn(b.ready, true) : ''}<div class="fit-scroll q-list">${list.length ? list.map(rowHtml).join('') : `<div class="info-text" style="padding:8px;opacity:.75">${empty}</div>`}</div>
     <div class="px-inset info-panel q-info">${infoHtml(QUEST_MAP[sel])}</div>`;
 }
 
@@ -199,8 +239,8 @@ export function acceptQuestClick(id: string): void {
   acceptQuest(id);
   SFX.note();
   showToast(`📜 Quest accepted: ${QUEST_MAP[id]?.title}`);
-  tab = 'active';
-  sel = id;
+  // more to choose from: stay on this page and offer the next one
+  if (!listFor('new').some(q => questStatus(q) === 'available')) { tab = 'active'; sel = id; }
   render();
 }
 

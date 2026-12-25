@@ -777,7 +777,7 @@ export async function useClassSkill(): Promise<void> {
       window.setTimeout(() => { if (live()) spawnFloat(`+${dealt(reapDmg)} POWER`, false, 'dmg-heavy skill-name'); }, 700);
       spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.3, 'bTurnDmgWrap', '#83a8c2', '#567a94', `❄ +${dealt(reapDmg)}`, 800, 0);
     }, cut + 520);
-    showToast(`❄️ Winter Harvest! +${dealt(reapDmg)} damage • boss frozen ${fz}s • reaped ${heal} HP!`);
+    showToast(`❄️ Enemy frozen ${fz}s, +${heal} HP`);
   } else if (c === 'archer') {
     const aLv = ultLevel('archer');
     const rainDmg = Math.round(battle.playerAtk * 3 * (aLv >= 3 ? 1.5 : 1)); // ULT LV.3: +50%
@@ -806,7 +806,7 @@ export async function useClassSkill(): Promise<void> {
         notifyHudUpdate();
       });
     }, ARCHER_ULT_MS * RAIN.hit + 60);
-    showToast(`🏹 Rain of Arrows! +${dealt(rainDmg)} damage • next strike is a guaranteed crit • free Star Bomb!`);
+    showToast('🏹 Next strike crits, free Star Bomb');
   } else if (c === 'striker') {
     battle.dashRush = true;
     const sLv = ultLevel('striker');
@@ -819,7 +819,7 @@ export async function useClassSkill(): Promise<void> {
     }, STRIKER_ULT_MS * RUSH.ram); // LV.2: third slash, LV.3: +50%
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
     setTimeout(() => spawnFloat('✦ CRIT +25%', false, 'dmg-heavy'), STRIKER_ULT_MS * RUSH.burst + 260);
-    showToast('⚡ Dash Rush! Blocks on the X explode • strike charge +35% • CRIT +25%!');
+    showToast('⚡ Faster strikes, CRIT +25%');
   } else if (c === 'vanguard') {
     const vLv = ultLevel('vanguard'), ctr = battle.skillCtr, IMPACT = Math.round(VANGUARD_ULT_MS * COLOSSUS.impact), rows = vLv >= 2 ? 3 : 2; // LV.2: 3 rows
     const live = (): boolean => battle.active && battle.skillCtr === ctr;
@@ -861,7 +861,7 @@ export async function useClassSkill(): Promise<void> {
       });
       notifyHudUpdate();
     }, IMPACT);
-    showToast(`🛡️ Gift Smash! Junk is thrown at the enemy • bottom ${rows} rows crushed • Shield +${ultShield}!`);
+    showToast(`🛡️ Junk thrown, shield +${ultShield}`);
   } else if (c === 'frost') {
     const mDmg = battle.playerMag * 4;
     // ULT LV.2: longer freeze (bigger crystal clusters); every Ice Block on the board adds a little more
@@ -890,7 +890,7 @@ export async function useClassSkill(): Promise<void> {
       spawnFloat(`❄ ${fz}s!`, true, 'dmg-crit');
       window.setTimeout(() => { if (battle.active) spawnFloat(`+${dealt(mDmg)} POWER`, false, 'dmg-magic skill-name'); }, 700);
     }, FROST_ULT_MS * CLOCK.crack + 120);
-    showToast(`❄️ Frozen Time! Boss frozen ${fz}s • ice shatters the top ${perCol} blocks of every column!`);
+    showToast(`❄️ Enemy frozen ${fz}s`);
   } else if (c === 'cleric') {
     const cLv = ultLevel('cleric');
     const heal = Math.round(battle.playerMaxHp * (cLv >= 3 ? 0.5 : 0.35)); // ULT LV.3: bigger heal + shield
@@ -934,7 +934,7 @@ export async function useClassSkill(): Promise<void> {
         if (slot !== null) phys.curPiece = { kind: 'crash', slotIdx: slot };
       });
     }, Math.round(WARM_MS * 0.62));
-    showToast(`✨ Warm Milk! Heal +${heal} HP • light turns ${cLv >= 2 ? 4 : 3} columns one colour • next piece is its Crash Orb!`);
+    showToast(`✨ +${heal} HP, a Crash Orb comes next`);
   }
   notifyHudUpdate();
 }
@@ -1038,7 +1038,7 @@ function zealSmite(healed: number): void {
     if (!battle.active) return;
     const dmg = applyAutoSkillDamage(healed * pct / 100);
     spawnCombatVfx('boss', 'skill_holy', 900);
-    hitFloat(dmg, 'dmg-magic', 'ZEAL ');
+    hitFloat(dmg, 'dmg-magic dmg-small', 'ZEAL ');
     notifyHudUpdate();
   }, 420);
 }

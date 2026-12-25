@@ -707,10 +707,10 @@ export function fillDropChars(el: HTMLElement, text: string, whole = 0): void {
   });
 }
 
-/** Texts on the stage right now, in px of a 366 x 158 stage: a new one looks for a place where it covers none of them. */
+/** Texts on the stage right now, in px of the stage: a new one looks for a place where it covers none of them. */
 let floats: { x: number; y: number; w: number; h: number; t: number }[] = [];
-function freeSpot(text: string, onBoss: boolean, size: number): [number, number] {
-  const W = 366, H = 158, now = performance.now(), w = [...text].length * size, h = size + 5;
+function freeSpot(layer: HTMLElement, text: string, onBoss: boolean, size: number): [number, number] {
+  const W = layer.clientWidth || 366, H = layer.clientHeight || 158, now = performance.now(), w = [...text].length * size, h = size + 5;
   floats = floats.filter(f => now - f.t < 1700);
   const from = onBoss ? 0.42 : 0.06, to = Math.max(from, Math.min(onBoss ? 0.66 : 0.26, 1 - (w + 6) / W));
   const covered = (x: number, y: number): number => floats.reduce((n, f) => { // everything drifts up about 14 px a second
@@ -728,10 +728,22 @@ function freeSpot(text: string, onBoss: boolean, size: number): [number, number]
 export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'): void {
   const layer = document.getElementById('battleFxLayer');
   if (!layer) return;
+  // the same name twice in a row (two skills from one clear) is one name with a count
+  if (variant.includes('skill-name')) {
+    const same = [...layer.querySelectorAll<HTMLElement>('.skill-name')].find(e => e.dataset.say === text + onBoss && performance.now() - Number(e.dataset.t) < 1200);
+    if (same) {
+      const n = Number(same.dataset.n || 1) + 1, tag = same.querySelector('.say-n') || same.appendChild(Object.assign(document.createElement('b'), { className: 'say-n' }));
+      same.dataset.n = String(n);
+      tag.textContent = `\u00a0x${n}`;
+      return;
+    }
+  }
   const el = document.createElement('div');
+  el.dataset.say = text + onBoss;
+  el.dataset.t = String(performance.now());
   el.className = `float-dmg ${variant}`;
   fillDropChars(el, text, variant.includes('skill-name') ? 170 : 0); // a move's name is read before the move comes out
-  const [x, y] = freeSpot(text, onBoss, variant.includes('skill-name') ? 12 : 22);
+  const [x, y] = freeSpot(layer, text, onBoss, /skill-name|dmg-small/.test(variant) ? 14 : 22);
   el.style.left = `${x}%`;
   el.style.top = `${y}%`;
   layer.appendChild(el);
@@ -753,6 +765,7 @@ export function canvasToAppPt(cx: number, cy: number): { x: number; y: number } 
 function pulseHudEl(el: HTMLElement | null): void {
   if (!el || el.classList.contains('fighter-slot')) return; // never scale a fighter's pixel art
   el.classList.remove('hud-pulse', 'hud-boing');
+  el.classList.toggle('wide', el.offsetWidth > 90); // a long gauge only nods: at full swing it covered its neighbours
   void el.offsetWidth;
   el.classList.add('hud-boing');
   setTimeout(() => el.classList.remove('hud-boing'), 540);

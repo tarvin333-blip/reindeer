@@ -147,22 +147,22 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   class_stone: {
     pointer: 'Your own rock!',
     title: 'Stone Block',
-    body: 'Your skill turned blocks to <b>stone</b>. Match its colour as always: each one gives <b>shield</b>, and its rock <b>falls and crushes the block below</b>. When it <b>merges</b>, the rock closes round the whole block; the <b>gems</b> on it count your Stone Blocks. Your ULT throws every one at the enemy. Skills make new ones <b>after each ULT</b>.'
+    body: 'Match its colour as always. Breaking it gives <b>shield</b>, and its rock <b>crushes the block below</b>. Your <b>ULT</b> throws every one, then skills can make new ones.'
   },
   class_cut: {
     pointer: 'A clean cut!',
     title: 'Cut Blocks',
-    body: 'Flurry Slash also cuts <b>lone blocks and junk</b> in two and adds them to your next strike. It never harms a group you are building. A skill touches the board <b>once</b>, then again after you use your <b>ULT</b>.'
+    body: 'Flurry Slash also cuts <b>lone blocks and junk</b> into your next strike. It never harms your groups. It works <b>once</b>, then again after your <b>ULT</b>.'
   },
   class_light: {
     pointer: 'Light on your blocks!',
     title: 'Blocks of Light',
-    body: 'Smite also gives <b>lone blocks</b> the colour of the group beside them, so your groups grow. A skill touches the board <b>once</b>, then again after you use your <b>ULT</b>.'
+    body: 'Smite gives <b>lone blocks</b> the colour of the group beside them. It works <b>once</b>, then again after your <b>ULT</b>.'
   },
   class_ice: {
     pointer: 'Your own ice!',
     title: 'Ice Block',
-    body: 'Your skill turned blocks to <b>ice</b>. Junk <b>beside</b> an Ice Block is frozen: bombs stop counting, snowballs stop growing. When it <b>merges</b>, ice closes round the whole block; the <b>gems</b> on it count your Ice Blocks. Break it: <b>shards</b> hit and chill the enemy. Your ULT shatters them all and freezes the enemy longer. Skills make new ones <b>after each ULT</b>.'
+    body: 'Junk <b>beside</b> it is frozen and stops counting. Break it: <b>shards</b> hit and chill the enemy. Your <b>ULT</b> shatters them all, then skills can make new ones.'
   },
   obstacle_mould: {
     pointer: 'Match its colour!',
@@ -177,7 +177,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   obstacle_gear: {
     pointer: 'Loosen every gear!',
     title: 'Linked Gears',
-    body: 'Gears hold each other in place. A blast next to one makes it <b>loose</b>. Loosen <b>all gears before the enemy acts</b> and they burst together: big damage and a slower enemy. Too late and they tighten again.'
+    body: 'A blast next to a gear makes it <b>loose</b>. Loosen <b>all of them before the enemy acts</b> and they burst together for big damage.'
   },
   obstacle_ingot: {
     pointer: 'Strike while it is hot!',
@@ -202,27 +202,27 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   obstacle_bomb: {
     pointer: '⚠️ New board hazard!',
     title: '💣 WATCH OUT! Countdown Bomb',
-    body: 'Watch NEXT for bombs. If the number reaches 0 it explodes on you for heavy damage! <b>Quickly detonate the blocks next to this bomb</b> to defuse it and <b>reflect the damage onto the enemy</b> instead!'
+    body: 'At 0 it explodes on you! <b>Blast the blocks next to it</b> and the damage hits the enemy instead.'
   },
   obstacle_armor: {
     pointer: '⚠️ New board hazard!',
     title: '🛡️ Armor Slime (takes 2 hits to break)',
-    body: 'Armor Slimes block board space. <b>Blast the blocks next to them 2 times</b> (or use a <b>★ NOVA Bomb</b> to shatter instantly). Clearing one gives <b>+18\u00a0G and +18% ULT gauge!</b>'
+    body: 'Blast next to it <b>2 times</b>, or use a <b>★ NOVA Bomb</b>. It pays <b>18\u00a0G and 18% ULT gauge</b>.'
   },
   obstacle_curse: {
     pointer: '⚠️ New board hazard!',
     title: '💀 Cursed Skull (slows your strike charge)',
-    body: 'Cursed Skulls slow how fast your STRIKE counter charges! <b>Blast the blocks next to them</b> to lift the curse and gain a skill-gauge bonus right away!'
+    body: 'It slows your STRIKE. <b>Blast the blocks next to it</b> to lift the curse and gain ULT gauge.'
   },
   hazard_row: {
     pointer: '⚠️ Boss board move!',
     title: '⚠️ Junk Row',
-    body: 'Watch <b>NEXT</b>. Red arrows warn of a rising row, faded tiles of a falling one. Keep stacks low and use the gap. After a row, the General aims for the middle and the Snowman King targets low columns.'
+    body: 'Red arrows: a row <b>rises from below</b>. Faded tiles: one <b>falls from above</b>. Keep your stacks low and use the gap.'
   },
   hazard_seal: {
     pointer: '⚠️ Boss board move!',
     title: '🔒 Sealed Column',
-    body: 'Some bosses <b>seal a column</b> with iron bars: you cannot drop into it until the number runs out (it counts down each enemy turn). Plan your piles in the other columns.'
+    body: 'You cannot drop into a barred column until its number runs out, one per enemy turn. Build in the others.'
   }
 };
 
@@ -414,26 +414,35 @@ function updateHeldUnitBar(): void {
   txt.classList.toggle('tight', (txt.textContent?.length ?? 0) > 44); // long names stay whole on a phone
 }
 
-function formatBossIntentBadge(): { text: string; color: string } {
-  if (encounter.stun > 0) return { text: `STUNNED ${encounter.stun.toFixed(1)}s`, color: 'var(--gold-d)' };
+/** `alt` = shorter ways to say it, for a name that does not fit the plate (never "..."): the NEXT card has the number too. */
+function formatBossIntentBadge(): { text: string; alt: string[]; color: string } {
+  if (encounter.stun > 0) return { text: `STUNNED ${encounter.stun.toFixed(1)}s`, alt: [], color: 'var(--gold-d)' };
   if (battle.bossFreezeTimer > 0) {
-    return { text: `❄️ FROZEN ${battle.bossFreezeTimer.toFixed(1)}s`, color: 'var(--frost-d)' };
+    return { text: `❄️ FROZEN ${battle.bossFreezeTimer.toFixed(1)}s`, alt: [], color: 'var(--frost-d)' };
   }
   const intent = getCurrentBossIntent();
-  const enraged = battle.bossHp / battle.bossMaxHp < 0.35;
-  const tag = enraged ? '🔥' : '';
-  switch (intent.type) {
-    case 'attack':
-      return { text: `${tag}⚔️ ${intent.label} ${intent.value}`, color: 'var(--berry-d)' };
-    case 'heavy':
-      return { text: `${tag}💥 ${intent.label} ${intent.value}!`, color: '#a32836' };
-    case 'heal':
-      return { text: `${tag}💚 ${intent.label} +${intent.value}`, color: 'var(--sage-d)' };
-    case 'shield':
-      return { text: `${tag}🛡️ ${intent.label} +${intent.value}`, color: 'var(--frost-d)' };
-    case 'hazard':
-      return { text: `${tag}❄️ ${intent.label}`, color: 'var(--lav-d)' };
-  }
+  const tag = battle.bossHp / battle.bossMaxHp < 0.35 ? '🔥' : '';
+  const [icon, num, color] = {
+    attack: ['⚔️', ` ${intent.value}`, 'var(--berry-d)'],
+    heavy: ['💥', ` ${intent.value}!`, '#a32836'],
+    heal: ['💚', ` +${intent.value}`, 'var(--sage-d)'],
+    shield: ['🛡️', ` +${intent.value}`, 'var(--frost-d)'],
+    hazard: ['❄️', '', 'var(--lav-d)']
+  }[intent.type];
+  const name = `${icon} ${intent.label}`;
+  return { text: tag + name + num, alt: [name + num, tag + name, name], color };
+}
+let intentSig = '';
+function showIntent(el: HTMLElement): void {
+  const b = formatBossIntentBadge();
+  const sig = b.text + el.clientWidth;
+  setStyle(el, 'color', b.color);
+  if (sig === intentSig) return;
+  intentSig = sig;
+  const fits = (t: string): boolean => { el.textContent = t; return el.scrollWidth <= el.clientWidth; };
+  el.classList.remove('tight');
+  if (!b.alt.length || [b.text, ...b.alt].some(fits)) { if (!b.alt.length) el.textContent = b.text; return; }
+  el.classList.add('tight');
 }
 
 const CHIP_COL: Record<string, string> = { crimson: '#e0546a', frost: '#6d9fd0', emerald: '#58b868', gold: '#e0a93a' };
@@ -638,9 +647,7 @@ export function updateBattleHUD(): void {
   if (bBossHpSegs) setHtml(bBossHpSegs, Array.from({ length: 10 }, (_, i) => hpSeg(battle.bossHp / battle.bossMaxHp, i, 'on-b')).join(''));
   if (bBossAbPips) setHtml(bBossAbPips, [0, 1, 2].map(i => `<div class="ab-pip ${i < battle.bossStage ? 'broken' : ''}"></div>`).join(''));
   if (bBossIntent) {
-    const badge = formatBossIntentBadge();
-    setText(bBossIntent, badge.text);
-    setStyle(bBossIntent, 'color', badge.color);
+    showIntent(bBossIntent);
   }
 
   drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing });
@@ -1150,7 +1157,8 @@ function handleEncounterWin(sObj: StageDef): void {
   const nextBtn = document.getElementById('btnWinNext');
   if (winStars) winStars.innerHTML = '';
   if (winTitle) {
-    winTitle.textContent = save.level > prevLv ? `★ LEVEL UP! LV.${prevLv} → LV.${save.level}` : `VICTORY: ${sObj.boss}!`;
+    winTitle.classList.toggle('two', save.level <= prevLv);
+    winTitle.textContent = save.level > prevLv ? `★ LEVEL UP! LV.${prevLv} → LV.${save.level}` : `VICTORY!\n${sObj.boss}`;
   }
   if (winRewards) {
     winRewards.innerHTML = `
