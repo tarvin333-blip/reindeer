@@ -194,7 +194,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Rift Owl seals an inner column then ices low stacks. Fork Imp bombs the middle then drops armor on tall stacks. Watch NEXT for their alternating moves.',
       'Zones 6 to 10 have monsters of their own. Magma Crab brings hot ingots, Forge Mole hides in the earth and pushes a row up, Crumb Cupcake and Gummy Bear bring candy moulds, Star Jelly and Eclipse Cat bring meteors, Cuckoo Clock and Brass Beetle bring gears, Shrine Fox and Lantern Ghost hang up healing lamps. Cats, beetles and foxes crouch, then leap: step aside while they crouch.',
       'Quick Kill: Normal monsters at least 3 levels below you die instantly with the usual coins, XP and loot. Elite, Boss, Hard and Hell enemies always require battle.',
-      'First Strike: one free ATK-based hit and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
+      'First Strike: one free ATK-based hit, +20% ULT gauge and 3 seconds of enemy stun once the board is ready. Attacks cannot pass through walls.',
       'Follow the winding path north. Walk up to a sparkling chest for loot once. Tap a used chest nearby to open or close its lid. Melted tracks freeze over safely.',
       'New trips lead through Whiteout Pass, Glacier Cavern and Frost Rift to the Ice Citadel. Look for crossings in the rift. Blizzards do not damage you.',
       'RESCUE appears in a fourth courtyard on new trips in Zones 1–5. Move one tile at a time, collect the key and reach home for 30–70\u00a0G once per trip. Leaving resets only the route.',

@@ -61,7 +61,7 @@ import {
   tickGearSets,
   gearSetBattleStart
 } from './combat';
-import {
+import { spawnFloat,
   battle,
   COLS,
   dropPieceInColumn,
@@ -930,12 +930,15 @@ export const encounter = {
   active: false,
   elite: false,
   firstStrike: false,
+  /** ULT gauge a First Strike brought into this fight. */
+  gauge: 0,
   stun: 0,
   edge: undefined as { hp?: number; stun?: number } | undefined,
   difficulty: 'normal' as Difficulty,
   onReturn: null as null | ((won: boolean, home?: boolean) => void)
 };
 
+const FIRST_STRIKE_ULT = 20;
 export function startEncounterBattle(stage: StageDef, elite: boolean, onReturn: (won: boolean, home?: boolean) => void, mode: Difficulty = 'normal', firstStrike = false, edge?: { hp?: number; stun?: number }): void {
   battle.pvpOpponent = null;
   const actual = stageForDifficulty(stage, mode);
@@ -1224,7 +1227,9 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.bossFrozen = false;
   battle.bossFreezeTimer = 0;
   encounter.stun = 0;
-  if (encounter.active && encounter.firstStrike && !isPvp) {
+  const struck = encounter.active && encounter.firstStrike && !isPvp;
+  encounter.gauge = struck ? FIRST_STRIKE_ULT : 0;
+  if (struck) {
     const def = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
     const hit = Math.max(8, Math.round(st.atk * (1 - def)));
     battle.bossHp = Math.max(1, sObj.hp - hit);
@@ -1259,7 +1264,7 @@ function launchBattleInternal(sObj: StageDef): void {
   tutorialWaitingAction = null;
 
   // PvE keeps what the last fight left (0 on leaving the village); the Cabin's head start is the least it can be. Arena fights start as before.
-  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart));
+  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart) + encounter.gauge);
   battle.swing = false;
   battle.dropsUsed = 0;
   battle.turnDmg = 0;
@@ -1422,6 +1427,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   await sleep(1100);
   ov?.classList.remove('show');
   if (!battle.active) return;
+  if (encounter.active && encounter.gauge) { spawnFloat(`+${encounter.gauge}% ULT`, false, 'dmg-magic'); encounter.gauge = 0; }
 
   if (!save.seenTutorial && !battle.liveDuel && !battle.raid) {
     handleTutorialEvent('start');

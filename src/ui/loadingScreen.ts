@@ -27,7 +27,7 @@ const LOADING_TIPS: string[] = [
   'Clear Tower floors 1, 8 and 20 for rune slots. Equip free PvE bonuses in Cabin > RUNES.',
   'Smite gains extra beams at skill levels 3 and 5. Watch the halo for the incoming strike. Judgement lands three separate hits.',
   'ATTACK can miss. Look for a highlighted target. Mages and archers can strike from farther away. Normal monsters 3+ levels below you fall for full rewards.',
-  'First Strike on strong enemies, Elites, bosses or Hard/Hell enemies: one free hit and 3 seconds of stun when the board is ready.',
+  'First Strike on strong enemies, Elites, bosses or Hard/Hell enemies: one free hit, +20% ULT and 3 seconds of stun.',
   'Defeat Krampus in Normal and finish or skip the epilogue to unlock Hard at the Village Gate.',
   'Hell opens per zone after its Hard guardian and the previous Hell clear. Hell elites and bosses can drop exclusive Legendary gear.',
   'Hell rewards double Normal battle coins and EXP. Quick Kill is disabled in Hard and Hell; First Strike still works.',

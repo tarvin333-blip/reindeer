@@ -221,7 +221,7 @@ export const QUESTS: QuestDef[] = [
 
   // ── Elder's second chain: the Wilds, bosses, PvP (shown on the Elder after his first chain) ──
   { chain: 'wild_attack', id: 'qw_attack', npc: 'elder', title: 'Strike First', target: 2, key: 'wild_attack', minLevel: 2,
-    teach: 'Use ATTACK near a monster. Misses do not count. Weak Normal monsters (3+ levels below you) fall at once; other enemies are stunned for 3 seconds when battle begins.',
+    teach: 'Use ATTACK near a monster. Misses do not count. Weak Normal monsters (3+ levels below you) fall at once; other enemies are stunned for 3 seconds when battle begins, and you start with +20% ULT.',
     goal: 'Attack 2 enemies in the Wilds', reward: { coins: 80, sp: 1 }, go: 'wilds' },
   { chain: 'wild_attack', id: 'qw_spark', npc: 'elder', title: 'Follow the Sparks', target: 3, key: 'wild_spark',
     teach: 'Look for sparks around roaming enemies on fresh maps in Zones 1 to 5. Their two tricks alternate. Check NEXT before you drop. Quick Kills count too!',
