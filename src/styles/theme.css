@@ -4930,3 +4930,4 @@ canvas.board-preview.held { cursor:grabbing; }
 .hud-boing.wide { animation-name: hudNod !important; }
 @keyframes hudNod { 0%, 100% { transform: none; filter: none; } 25% { transform: translateY(-3px); filter: brightness(1.25); } 55% { transform: translateY(1px); } }
 #winModal #winTitle.two { white-space: pre; }
+.attack-fab canvas[data-arm] { width: calc(var(--swap-size) * .56); margin: calc(var(--swap-size) * -.05) 0; }

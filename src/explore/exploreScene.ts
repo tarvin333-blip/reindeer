@@ -1,3 +1,4 @@
+import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { gearLookSheets, myGear, warmGear } from '../graphics/gearLook';
 import { openDev } from '../ui/devMode';
 import { challenge, elsewhere, isLive, onlineOn, peekZone, placeMe, registerChallenge, walkOthers, wildsArea, type Walker } from '../online/world';
@@ -1925,6 +1926,9 @@ function updateHud(): void {
   const target = ex && !ex.paused && !ex.attack && !encounter.active ? attackTarget(ex) : undefined;
   const button = document.getElementById('exAttack') as HTMLButtonElement | null;
   if (button) {
+    // the button shows the weapon in your hand
+    const pic = button.querySelector('canvas'), arm = save.equipped.weapon;
+    if (pic && arm && pic.dataset.arm !== arm) { pic.dataset.arm = arm; pic.removeAttribute('data-icon'); drawItemIcon16(pic, arm); }
     button.disabled = !ex || ex.paused || encounter.active || !!ex.attack || ex.attackCooldown > 0;
     button.classList.toggle('in-range', !!target);
     button.classList.toggle('quick-ready', !!target && !!ex && quickEligible(ex,target));
@@ -1941,7 +1945,7 @@ function updateHud(): void {
   set('exPkTxt', pk.on ? 'PK ON' : 'PK OFF');
   const away = elsewhere();
   const avatars = heroes.filter(isAvatar).length;
-  set('exHeroes', !onlineOn() ? '' : !isLive() ? (avatars ? `${avatars} avatars` : '...') : `${heroes.length - avatars + 1} here${avatars ? ` • ${avatars} avatars` : ''}${away > 0 ? ` • ${away} on other maps` : ''}`);
+  set('exHeroes', !onlineOn() ? '' : !isLive() ? (avatars ? `${avatars} avatars` : '') : `${heroes.length - avatars + 1} here${avatars ? ` • ${avatars} avatars` : ''}${away > 0 ? ` • ${away} on other maps` : ''}`);
   set('exHp', `${hp}/${mx}`);
   set('exCoins', String(save.coins));
   // the bag button counts what can be USED; hurt with food in the bag, it turns into a red HEAL button

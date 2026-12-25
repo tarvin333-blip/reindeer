@@ -76,9 +76,9 @@ function writeTab(): string {
   const ids = [...new Set([...(to ? [to] : []), ...(save.friends || []), ...letters().map(l => l.f)])].slice(0, 30);
   if (!ids.length) return `<div class="fit-scroll mail-list"><div class="mail-empty">🤝<b>Nobody to write to yet</b>Tap a hero in the village, then ADD FRIEND or SEND A LETTER.</div></div>`;
   if (!to) to = ids[0];
-  const name = people.get(to)?.name ?? '...', sent = giftSentTo(to);
+  const name = people.get(to)?.name ?? 'Friend', sent = giftSentTo(to);
   return `<div class="mail-lead">Who gets your letter?</div>
-    <div class="fit-scroll mail-list"><div class="mail-people">${ids.map(id => `<button class="mail-hero ${id === to ? 'sel' : ''}" data-to="${id}"><canvas class="px" data-face="${id}" width="24" height="24"></canvas><small>${people.get(id)?.name ?? '...'}</small></button>`).join('')}</div></div>
+    <div class="fit-scroll mail-list"><div class="mail-people">${ids.map(id => `<button class="mail-hero ${id === to ? 'sel' : ''}" data-to="${id}"><canvas class="px" data-face="${id}" width="24" height="24"></canvas><small>${people.get(id)?.name ?? 'Friend'}</small></button>`).join('')}</div></div>
     <div class="px-inset info-panel mail-paper">
       <div class="mail-head"><span><b>To ${name}</b><small>${lettersLeft()} letters left today</small></span></div>
       <textarea id="mailText" class="px-input" maxlength="${TEXT_MAX}" rows="3" placeholder="Write a few kind words..." aria-label="Your letter"></textarea>
