@@ -3,6 +3,8 @@ import { drawChibi, isChibi } from './chibiBoss';
 import { SFX } from '../audio/sfx';
 import type { StageDef } from '../data/itemsAndStages';
 import { isAdultMode, save } from '../state/saveStore';
+import { shoutFor } from '../data/shouts';
+import { makeShout } from './shoutArt';
 import { BREAK, openCutInRig, type CutInRig } from './layerRig';
 import { getBossCutInAssetPath, getCutInAssetPath, getLoadedSprite, preloadSprite } from './assetLoader';
 import { drawBoss24 } from './bossAndUnitRenderer';
@@ -389,7 +391,7 @@ const PROUD_SCENE: [string, string, string] = ['#8a4a24', '#e8a040', '#fff0b8'];
 
 /** Living cut-in: rays and driven streaks behind, the rigged hero in front, everything stays inside the band. */
 async function playRigCutIn(
-  ov: HTMLElement, strip: HTMLElement, cv: HTMLCanvasElement, cx: CanvasRenderingContext2D, caption: HTMLElement | null,
+  ov: HTMLElement, strip: HTMLElement, cv: HTMLCanvasElement, cx: CanvasRenderingContext2D,
   rig: CutInRig, enemy: boolean, [dark, mid, light]: [string, string, string], hurt: boolean
 ): Promise<void> {
   const W = 195, H = 110, [ow, oh] = [cv.width, cv.height];
@@ -399,7 +401,6 @@ async function playRigCutIn(
   strip.classList.add('rigged');
   strip.classList.toggle('boss-side', enemy);
   strip.classList.toggle('breaks', rig.breakAt > 0);
-  caption?.classList.toggle('boss-side', enemy);
   strip.style.backgroundColor = hurt ? '#2a1024' : '#1b1838';
   const away = hurt !== enemy; // streaks always run the way the blow travels
   const sky = (a: string, b: string, c: string) => {
@@ -453,7 +454,6 @@ async function playRigCutIn(
   cancelAnimationFrame(raf);
   ov.classList.remove('active');
   strip.classList.remove('rigged', 'boss-side', 'breaks');
-  caption?.classList.remove('boss-side');
   rig.canvas.remove();
   [cv.width, cv.height] = [ow, oh];
 }
@@ -496,8 +496,7 @@ async function runCutIn({
   };
   const [bgD, bgM, acc] = themeCols[theme] || themeCols.striker;
   strip.style.backgroundColor = bgD;
-  titleEl.textContent = title;
-  subEl.textContent = sub;
+  titleEl.textContent = title.split(' • ')[0];
 
   // Speedlines and portrait travel toward the opponent on attack, away on hurt:
   // Hero Attack / Boss Hurt  -> +1 (Left to Right)
@@ -539,26 +538,38 @@ async function runCutIn({
   drawSpeedlines(0);
 
   const portraitImg = document.getElementById('cutinPortraitImg') as HTMLImageElement | null;
-  const captionEl = strip.querySelector('.cutin-caption') as HTMLElement | null;
   const heroKey = ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'].includes(theme) ? theme : save.classId;
   const isPvpBoss = who === 'boss' && stageObj?.id === 900 && ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'].includes(theme);
 
   // PATCH 220/221: heroes with rigged poses come alive, both when they strike and when their armour breaks
   const bossId = who === 'boss' && !isPvpBoss ? bossRigId(stageObj) : null;
+  /** PATCH 271: the speaker screams in 3D pixel letters on the lower edge of the band; the name of the move stands on a ribbon under them. */
+  const shoutIn = (late: number) => {
+    const speaker = bossId ?? (who === 'hero' || isPvpBoss ? (isPvpBoss ? theme : heroKey) : ''), v = shoutFor(speaker, isSkill, abStage) ?? { cry: title.split(' • ')[0], chant: '' };
+    subEl.textContent = isSkill ? v.chant : title.split(' • ')[1] || sub;
+    ov.style.setProperty('--say', (late ? late + 0.15 : 0.35) + 's');
+    const s = makeShout(v.cry, speaker, ov.clientWidth || 390, { delay: late ? late + 0.08 : 0.24, mood: !isSkill ? 'hurt' : speaker === 'frost' || speaker === 'cleric' || speaker === 'scythe' ? 'cast' : 'cry', enemy: who === 'boss' });
+    ov.appendChild(s.canvas);
+    const t0 = performance.now();
+    requestAnimationFrame(function step(now: number) {
+      const sec = Math.max(0, (now - t0) / 1000);
+      if (sec > 2.3) { s.canvas.remove(); return; }
+      s.draw(sec);
+      requestAnimationFrame(step);
+    });
+  };
   if (who === 'hero' || isPvpBoss || bossId) {
     const heroId = bossId ?? (isPvpBoss ? theme : heroKey);
     const band = 220, rig = openCutInRig(heroId, isAdultMode() ? abStage : 0, !isSkill, ov.clientWidth || strip.clientWidth || 390, band);
     if (rig) {
-      titleEl.textContent = title.split(' • ')[0]; // a short plate keeps the hero in view
-      captionEl?.classList.toggle('low', !!bossId && (isSkill
-        ? bossId === 'boss8' || (bossId === 'boss5' && (!isAdultMode() || abStage < 1))
-        : bossId !== 'boss8')); // off heads and raised arms
       portraitImg?.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
-      await playRigCutIn(ov, strip, cv, cx, captionEl, rig, who === 'boss', isSkill ? RIG_SCENE[heroId] || themeCols[heroId] || themeCols.striker : rig.proud ? PROUD_SCENE : HURT_SCENE, !isSkill);
+      shoutIn(rig.breakAt);
+      await playRigCutIn(ov, strip, cv, cx, rig, who === 'boss', isSkill ? RIG_SCENE[heroId] || themeCols[heroId] || themeCols.striker : rig.proud ? PROUD_SCENE : HURT_SCENE, !isSkill);
       return;
     }
   }
 
+  shoutIn(0);
   if (!isSkill) SFX.armorBreak();
   // Ordered fallback chain:
   // If attacking while damaged (isSkill && abStage >= 1): _sN_atk.png -> _sN.png -> base.png
@@ -594,13 +605,11 @@ async function runCutIn({
       portraitImg.classList.toggle('boss-side', who === 'boss');
       // A PvP opponent stands on the opposite side. Cancel the two flips if both apply.
       portraitImg.classList.toggle('cutin-mirror', MIRRORED_CUTIN_PATHS.has(chosenPath) !== isPvpBoss);
-      captionEl?.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.toggle('axe-pose', chosenPath.endsWith('/bosses/b1/atk_0.webp'));
       portraitImg.classList.add('show');
     } else {
       strip.classList.toggle('boss-side', who === 'boss');
       portraitImg.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
-      captionEl?.classList.toggle('boss-side', who === 'boss');
     }
   }
 
@@ -649,5 +658,4 @@ async function runCutIn({
   ov.classList.remove('active');
   strip.classList.remove('boss-side');
   portraitImg?.classList.remove('show', 'boss-side', 'cutin-mirror', 'axe-pose');
-  captionEl?.classList.remove('boss-side');
 }

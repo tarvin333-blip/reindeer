@@ -30,7 +30,36 @@
       "to": "2027-01-31",
       "go": "mail"
     },
-    {"id": "patch-268", "tag": "NEW", "title": "COOK AND CRAFT", "art": "news", "text": "What the monsters drop is good for more than selling.", "lines": ["Tavern > COOK: ten meals, each helps you for 5 fights", "Forge > CRAFT: make the set gear you want", "Shop, mail and arena are easier to read"], "from": "2026-12-25", "to": "2027-01-31", "go": "quests"},
+    {
+      "id": "patch-271",
+      "tag": "NEW",
+      "title": "THE SKINS ARE ALIVE",
+      "art": "news",
+      "text": "Every board skin moves now, and heroes scream like in a manga.",
+      "lines": [
+        "A dragon that breathes fire, a raven, a neon stag, falling petals.",
+        "Midnight Garage and Northern Raid were drawn anew.",
+        "Look at them for free in Shop > SKINS."
+      ],
+      "from": "2026-12-25",
+      "to": "2027-01-31",
+      "go": "shop"
+    },
+    {
+      "id": "patch-268",
+      "tag": "NEW",
+      "title": "COOK AND CRAFT",
+      "art": "news",
+      "text": "What the monsters drop is good for more than selling.",
+      "lines": [
+        "Tavern > COOK: ten meals, each helps you for 5 fights",
+        "Forge > CRAFT: make the set gear you want",
+        "Shop, mail and arena are easier to read"
+      ],
+      "from": "2026-12-25",
+      "to": "2027-01-31",
+      "go": "quests"
+    },
     {
       "id": "patch-266",
       "tag": "NEW",
@@ -71,21 +100,6 @@
         "Pull levers, dig for gems, answer a gingerbread door",
         "Feed a yeti, beat the Jailer, set a clock right",
         "Walk up to a gate and it tells you what it wants"
-      ],
-      "from": "2026-12-24",
-      "to": "2027-01-31",
-      "go": "wilds"
-    },
-    {
-      "id": "patch-253",
-      "tag": "NEW",
-      "title": "JUMP, RIDE AND GLIDE",
-      "art": "news",
-      "text": "The maps of zones 8 to 10 now move with you.",
-      "lines": [
-        "Zone 8: star rings and a trial on an island in the void",
-        "Zone 9: belts that turn round when the clock strikes",
-        "Zone 10: lakes that freeze under the northern lights"
       ],
       "from": "2026-12-24",
       "to": "2027-01-31",

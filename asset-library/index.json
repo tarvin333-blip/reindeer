@@ -11941,7 +11941,7 @@
    "about": "Board skin Cocoa Pals: left half = figure that hugs the left edge, right half = right edge, both stand on the bottom row",
    "size": [
     238,
-    301
+    309
    ]
   },
   {
@@ -11949,8 +11949,8 @@
    "source": "public/assets/boards/wyrm.webp",
    "about": "Board skin Ember Wyrm: left half = figure that hugs the left edge, right half = right edge, both stand on the bottom row",
    "size": [
-    236,
-    292
+    320,
+    298
    ]
   },
   {
@@ -11985,8 +11985,8 @@
    "source": "public/assets/boards/garage.webp",
    "about": "Board skin Midnight Garage: left half = figure that hugs the left edge, right half = right edge, both stand on the bottom row",
    "size": [
-    288,
-    284
+    264,
+    386
    ]
   },
   {
@@ -11994,8 +11994,8 @@
    "source": "public/assets/boards/viking.webp",
    "about": "Board skin Northern Raid: left half = figure that hugs the left edge, right half = right edge, both stand on the bottom row",
    "size": [
-    246,
-    318
+    286,
+    377
    ]
   },
   {
@@ -12004,7 +12004,7 @@
    "about": "Board skin Oni Gate: left half = figure that hugs the left edge, right half = right edge, both stand on the bottom row",
    "size": [
     256,
-    292
+    296
    ]
   },
   {

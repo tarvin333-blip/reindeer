@@ -1,20 +1,22 @@
 import { isAdultMode, save } from '../state/saveStore';
 import { sharedImage } from './assetLoader';
 import { UNIT_SHEET, setTileScale, unitBlock } from './blockArt';
+import { drawAir } from './boardAir';
 import { CAT_LAMPS, CAT_MOVES } from './boardMoves';
+import { SHOP_MOVES } from './shopMoves';
 
 const root = import.meta.env.BASE_URL + 'assets/boards/';
 export const boards = [
   { id:'classic', name:'Classic Ice', price:0, note:'A calm wall of deep ice' },
   { id:'cats', name:'Kitten Christmas', price:0, note:'Beta gift in your MAIL • Moving kittens' },
   { id:'cocoa', name:'Cocoa Pals', price:0, note:'Claim A Cozy Board' },
-  { id:'wyrm', name:'Ember Wyrm', price:1200, note:'+1 ATK in PvE' },
+  { id:'wyrm', name:'Ember Wyrm', price:1200, note:'+1 ATK in PvE • Breathes fire' },
   { id:'astral', name:'Starward', price:0, note:'Unlock Hard Mode • +1 DEF in PvE' },
-  { id:'velvet', name:'Velvet Eve', price:900, note:'18+ • Cosmetic' },
-  { id:'mecha', name:'Iron Colossus', price:1500, note:'Cosmetic' },
-  { id:'garage', name:'Midnight Garage', price:1500, note:'Cosmetic' },
-  { id:'viking', name:'Northern Raid', price:1800, note:'Cosmetic' },
-  { id:'ronin', name:'Oni Gate', price:1800, note:'Cosmetic' }
+  { id:'velvet', name:'Velvet Eve', price:900, note:'18+ • Falling rose petals' },
+  { id:'mecha', name:'Iron Colossus', price:1500, note:'Lightning and a spinning gun' },
+  { id:'garage', name:'Midnight Garage', price:1500, note:'Neon, engines, fairy lights' },
+  { id:'viking', name:'Northern Raid', price:1800, note:'Raven, runes, frost breath' },
+  { id:'ronin', name:'Oni Gate', price:1800, note:'Burning blade, maple leaves' }
 ];
 type Board = typeof boards[number];
 export function visibleBoards() {
@@ -101,10 +103,11 @@ export function previewBoard(canvas:HTMLCanvasElement, board:Board) {
       show.drawImage(still,0,0);
       show.save();
       show.scale(2,2);
+      if (!reduced.matches) drawAir(show,board.id,w/2,h,gutter,w/2-gutter,cell,performance.now()/1000);
       show.globalAlpha = boardView().alpha/100;
       for (const s of made.sides) drawSide(show,s,performance.now()/1000);
       show.restore();
-      if (made.sides.some(s => s.parts.length)) setTimeout(look,90);
+      if (!reduced.matches) setTimeout(look,60);
     };
     look();
   };
@@ -166,22 +169,22 @@ export function prepareBoard() {
  * the sides of the playfield. They have no frame: the top opens into the sky, and what crosses the edge of the board
  * stands IN FRONT of the blocks. One art pixel = one CSS pixel at size 100 on a 46px cell.
  */
-interface Theme { sky:string; glow:string; light:string; drift:'rise'|'fall'|'ember'; tile:number; lamps:[side:0|1,x:number,y:number,r:number,color:string][]; moves?:readonly Move[] }
+interface Theme { sky:string; glow:string; light:string; tile:number; lamps:[side:0|1,x:number,y:number,r:number,color:string][]; moves?:readonly Move[] }
 /**
  * A living part of a figure (PATCH 240): a window of the half sheet at x / y, redrawn from a strip of frames in `{id}_moves.webp`.
  * The loop starts and ends on the still picture, then rests `rest` ms, so every part has its own rhythm.
  */
 export interface Move { side:0|1; x:number; y:number; w:number; h:number; sx:number; sy:number; n:number; ms:number; rest:number; at:number }
 const themes: Record<string, Theme> = {
-  cats: { sky:'#141a3c', glow:'#7a4a70', light:'#fff4e0', drift:'fall', tile:100, lamps:CAT_LAMPS, moves:CAT_MOVES },
-  cocoa: { sky:'#1c1636', glow:'#8a3c56', light:'#fff0dc', drift:'fall', tile:92, lamps:[[1,57,100,14,'#ffb040'],[1,41,160,14,'#ffb040'],[1,35,272,16,'#ffb040']] },
-  wyrm: { sky:'#150c1e', glow:'#8c2a26', light:'#ffa23c', drift:'ember', tile:25, lamps:[[1,66,160,20,'#ff8a2c'],[1,67,215,20,'#ff5a1c'],[1,93,114,14,'#ffb040'],[0,60,235,20,'#ff4a1c']] },
-  astral: { sky:'#080c2c', glow:'#3a3fa8', light:'#a8ecff', drift:'rise', tile:30, lamps:[[1,30,262,24,'#4ce8ff'],[0,43,268,18,'#b07cff']] },
-  velvet: { sky:'#16060f', glow:'#6c1a34', light:'#ffd48c', drift:'rise', tile:90, lamps:[[0,58,18,26,'#ffb84c'],[1,58,120,22,'#ffd88c']] },
-  mecha: { sky:'#0a1424', glow:'#2c5878', light:'#ffb04c', drift:'ember', tile:48, lamps:[[0,66,24,10,'#ff6a4c'],[1,53,180,26,'#3cc8ff'],[1,60,235,20,'#3cc8ff']] },
-  garage: { sky:'#0c0a1c', glow:'#54205c', light:'#ff7a4c', drift:'rise', tile:75, lamps:[[0,71,42,28,'#ff6a2c'],[1,94,22,16,'#ffa02c']] },
-  viking: { sky:'#0c1a2c', glow:'#3c7490', light:'#e4f6ff', drift:'fall', tile:40, lamps:[[1,75,177,26,'#4cc8ff']] },
-  ronin: { sky:'#140812', glow:'#8c2430', light:'#ff5c44', drift:'fall', tile:40, lamps:[[1,39,178,16,'#ff9c3c'],[1,96,98,14,'#ff9c3c'],[0,106,60,16,'#ff3c2c'],[0,106,25,14,'#ff3c2c']] }
+  cats: { sky:'#141a3c', glow:'#7a4a70', light:'#fff4e0', tile:100, lamps:CAT_LAMPS, moves:CAT_MOVES },
+  cocoa: { sky:'#1c1636', glow:'#8a3c56', light:'#fff0dc', tile:92, lamps:[[1,57,108,14,'#ffb040'],[1,41,168,14,'#ffb040'],[1,35,280,16,'#ffb040']], moves:SHOP_MOVES.cocoa },
+  wyrm: { sky:'#150c1e', glow:'#8c2a26', light:'#ffa23c', tile:25, lamps:[[1,66,166,20,'#ff8a2c'],[1,67,221,20,'#ff5a1c'],[1,93,120,14,'#ffb040'],[0,60,241,20,'#ff4a1c']], moves:SHOP_MOVES.wyrm },
+  astral: { sky:'#080c2c', glow:'#3a3fa8', light:'#a8ecff', tile:30, lamps:[[1,30,262,24,'#4ce8ff'],[0,43,268,18,'#b07cff']], moves:SHOP_MOVES.astral },
+  velvet: { sky:'#16060f', glow:'#6c1a34', light:'#ffd48c', tile:90, lamps:[[0,58,18,26,'#ffb84c'],[1,58,120,22,'#ffd88c']], moves:SHOP_MOVES.velvet },
+  mecha: { sky:'#0a1424', glow:'#2c5878', light:'#ffb04c', tile:48, lamps:[[0,66,24,10,'#ff6a4c'],[1,53,180,26,'#3cc8ff'],[1,60,235,20,'#3cc8ff']], moves:SHOP_MOVES.mecha },
+  garage: { sky:'#0c0a1c', glow:'#54205c', light:'#ff7a4c', tile:16, lamps:[[0,62,60,34,'#ff4c9c'],[0,97,134,14,'#ffb84c'],[1,66,139,26,'#3cb0ff'],[1,66,177,13,'#fff0c0'],[1,22,336,12,'#ffd880'],[1,65,341,12,'#ffd880']], moves:SHOP_MOVES.garage },
+  viking: { sky:'#0c1a2c', glow:'#3c7490', light:'#e4f6ff', tile:20, lamps:[[0,48,28,22,'#4cc8ff'],[1,95,236,26,'#4cc8ff']], moves:SHOP_MOVES.viking },
+  ronin: { sky:'#140812', glow:'#8c2430', light:'#ff5c44', tile:40, lamps:[[1,39,182,16,'#ff9c3c'],[1,96,102,14,'#ff9c3c'],[0,106,64,16,'#ff3c2c'],[0,106,29,14,'#ff3c2c']], moves:SHOP_MOVES.ronin }
 };
 /** `from` / `to` = where the figure itself starts and ends (its picture has empty room around it). */
 interface Side { art:HTMLCanvasElement; x:number; y:number; w:number; h:number; k:number; from:number; to:number; parts:Part[] }
@@ -473,24 +476,13 @@ export function paintBoardEdges(c:CanvasRenderingContext2D,w:number,h:number,t:n
   const left = gutter+hover*cell, aimed = sides.map(s => boardView().glass && hover>=0 && hover<cols && s.from<left+cell*.85 && s.to>left+cell*.15);
   clear = clear.map((v,i) => v+((aimed[i] ? Math.min(.3,solid) : solid)-v)*.2) as [number,number];
   c.save();
+  if (!reduced.matches) drawAir(c,active.id,w,h,gutter,right,cell,t); // behind the figures: nothing drifts across a face
   sides.forEach((s,i) => { c.globalAlpha = clear[i]; drawSide(c,s,t); });
-  const theme = themes[active.id];
   // lamps, eyes and lava breathe in a few hard steps
   lamps.forEach(({ art:g, side, x, y },i) => {
     const s = sides[side];
     c.globalAlpha = clear[side]*(reduced.matches ? .7 : .65+Math.round(Math.sin(t*(2.1+i*.6)+i*2)*2)/2*.35);
     c.drawImage(g,Math.round(s.x+4+x*s.k-g.width/2),Math.round(s.y+4+y*s.k-g.height/2));
   });
-  if (!reduced.matches) {
-    c.fillStyle = theme.light;
-    for (const dir of [1,-1]) for (let i=0;i<14;i++) {
-      const line = dir===1 ? gutter : right, margin = dir===1 ? gutter : w-right;
-      const f = (i*.618+t*(theme.drift==='ember' ? .12 : .05)*(1+i%3*.26))%1;
-      const x = Math.round(line-dir*margin*(.5+.42*Math.sin(i*7+t*.8)));
-      const y = Math.round(theme.drift==='fall' ? h*f : h*(.96-f*.9));
-      c.globalAlpha = Math.sin(f*Math.PI)*.9;
-      c.fillRect(x,y,2,theme.drift==='ember' ? 4 : 2);
-    }
-  }
   c.restore();
 }
