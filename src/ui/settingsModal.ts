@@ -13,7 +13,7 @@ import { openAccount, settingsAccountRow } from './accountUi';
 import { openHeroSelect } from './heroSelect';
 import { checkOwner, isOwner, openDev } from './devMode';
 import { editBoardView } from './boardView';
-import { editControl } from './touchControls';
+import { editControl, setWalkMode, walkMode, type WalkMode } from './touchControls';
 import { isAdultMode, persistSave, save } from '../state/saveStore';
 import { PATCH } from '../version';
 import { startGuidedTutorial } from './guidedTutorial';
@@ -140,6 +140,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Opens at hero LV.4: the FARM button on the village map. Nothing there runs on a clock, everything grows by playing.',
       'FIELD: a crop grows when blocks of its colour break in your fights (not in PvP). Crops of another colour next to it help: +25% each, up to +50%.',
       'The land is yours: with the HOE you till beds wherever you like, and drag the land to look around. COMPOST on a growing crop: +50% growth and a bigger harvest.',
+      'DECOR: buy lamps, trees, statues and paths, place as many as you like and take them back for half the price. Guardians open more of them.',
       'BUILD: Farmhouse, Scarecrow, Pond, Stable and Windmill have 5 levels each, made from Wilds materials (level 2 needs Zone 2, and so on). MOVE them any time. Each level opens something and helps a little in fights (not in PvP). The farm is a bonus: you never need it to go on.',
       'Four ripe crops of one kind in a 2x2 square merge into a GIANT crop: 7 instead of 4. Sweep snow off a bed with a tap, or it stops growing.',
       'UNITS: radish teaches POWER, mint TALENT, cabbage SPIRIT: +3% each time, up to 5 times. Each heart of bond makes room for 2 lessons. ↺ gives all crops back. Lessons do not count in PvP.',
@@ -211,7 +212,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🌲 The Wilds',
     lines: [
       'Gold-star sites: choose a regular reward or preview GUARDIAN TRIAL. BACK costs nothing. Win the fight for Elite loot and one Star Fragment. The site closes after a win.',
-      'Drag the joystick or tap the ground to walk. Settings > TOUCH BUTTONS moves and resizes the joystick and ATTACK. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
+      'Drag the joystick or tap the ground to walk. Settings > WALK WITH picks one of them or both. Settings > TOUCH BUTTONS moves and resizes the joystick and ATTACK. Touching an enemy starts a normal fight. Press ATTACK (Space on keyboard) to swing even without a target. A miss gives no rewards. A highlighted button means a target is in reach. Attack effects aim in 8 directions. Striker/Vanguard 2 tiles, Scythe 2.5, Cleric 4.5, Frost 5, Archer 5.5; large bosses extend reach.',
       'Sparkling foes appear on fresh maps in Zones 1 to 5. Thorn Pine ices the middle then curses a block. Drift Yeti seals one edge then targets high stacks. Hex Penguin curses two blocks then drops armor into gaps.',
       'Rift Owl seals an inner column then ices low stacks. Fork Imp bombs the middle then drops armor on tall stacks. Watch NEXT for their alternating moves.',
       'Zones 6 to 10 have monsters of their own. Magma Crab brings hot ingots, Forge Mole hides in the earth and pushes a row up, Crumb Cupcake and Gummy Bear bring candy moulds, Star Jelly and Eclipse Cat bring meteors, Cuckoo Clock and Brass Beetle bring gears, Shrine Fox and Lantern Ghost hang up healing lamps. Cats, beetles and foxes crouch, then leap: step aside while they crouch.',
@@ -306,6 +307,7 @@ function settingsHtml(): string {
     <div class="set-row"><span>🔞 18+ mode</span>${sw(isAdultMode(), 'adult', '18+ mode')}</div>
     <div class="set-row"><span>🎩 Show my hat</span>${sw(!save.hideHat, 'hat', 'Show my hat')}</div>
     <div class="set-row"><span>👥 Meet online heroes</span>${sw(onlineOn(), 'online', 'Meet online heroes')}</div>
+    <div class="set-row set-walk"><span>🕹 Walk with</span><span class="set-seg">${([['tap', 'TAP'], ['stick', 'STICK'], ['both', 'BOTH']] as const).map(([k, n]) => `<button class="${walkMode() === k ? 'on' : ''}" aria-pressed="${walkMode() === k}" onclick="settingsAct('walk-${k}')">${n}</button>`).join('')}</span></div>
     <div class="set-tiles">
       ${tile('🕹', 'TOUCH BUTTONS', 'controls')}
       ${tile('🖼', 'BOARD SKIN', 'board')}
@@ -376,6 +378,7 @@ export function setSettingsTab(t: Tab): void {
   render();
 }
 export function settingsAct(what: string): void {
+  if (what.startsWith('walk-')) { SFX.click(); setWalkMode(what.slice(5) as WalkMode); render(); return; }
   if (what === 'mute') toggleMute();
   else if (what === 'bgm' || what === 'sfx') {
     adjustAudio(what);

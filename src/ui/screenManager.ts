@@ -158,7 +158,7 @@ export function enterLobbyWithPreload(onEntered?: () => void): void {
         `${base}assets/portraits/${save.classId || 'striker'}.png`,
         // rooms and gear sheets the drawers show at once (PATCH 197)
         ...['room_cabin', 'room_shop', 'room_forge', 'room_tavern', 'room_gate', 'room_bag', 'room_quest', 'village_edge'].map(n => `${base}assets/ui/${n}.webp`),
-        ...(save.farm ? ['land', 'farm', 'build'].map(n => `${base}assets/farm/${n}.webp`) : []),
+        ...(save.farm ? ['land', 'farm', 'build', 'decor'].map(n => `${base}assets/farm/${n}.webp`) : []),
         ...['gear', 'sets', 'weapons', 'starter', 'goods'].map(n => `${base}assets/winter/${n}.webp`)
       ],
       audio: ['audio/bgm_town.mp3'],

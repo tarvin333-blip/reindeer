@@ -1,10 +1,10 @@
-import { baitMax, bedMax, beds, buildAt, buildCost, BUILDS, canPlace, careMult, COLS, compost, CROPS, farmHelp, farmWin, fixFarm, FISH, giants, grow, growthOf, guarded, harvest, newFarm, newPull, petBond, plant, raiseBuilding, rollFish, roomFor, ROWS, stepPull, teach, till, unteach, type Plot, type Store } from '../src/data/farm';
+import { baitMax, bedMax, beds, buildAt, buyDecor, DECOR, DECOR_MAX, sellDecor, buildCost, BUILDS, canPlace, careMult, COLS, compost, CROPS, farmHelp, farmWin, fixFarm, FISH, giants, grow, growthOf, guarded, harvest, newFarm, newPull, petBond, plant, raiseBuilding, rollFish, roomFor, ROWS, stepPull, teach, till, unteach, type Plot, type Store } from '../src/data/farm';
 import { cookDish, DISHES } from '../src/data/craft';
 import { LOOT_BY_ID } from '../src/data/exploreData';
 const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
 const s: Store = { coins: 200, loot: {}, farm: newFarm() };
-const f = s.farm!, A = 3 * COLS + 3, at = (i: number) => f.plots[i] as Plot;
-ok(COLS * ROWS === 72 && beds(f) === 4 && bedMax(f) === 8, 'a new farm: four beds, room for eight');
+const f = s.farm!, A = 5 * COLS + 5, N = COLS * ROWS, at = (i: number) => f.plots[i] as Plot;
+ok(N === 182 && beds(f) === 4 && bedMax(f) === 8, 'a new farm: four beds, room for eight');
 ok(!plant(s, 2, 'crop_red') && plant(s, A, 'crop_red') && !plant(s, A, 'crop_red') && s.coins === 195, 'only tilled, empty beds');
 grow(f, 'frost', 99); ok(at(A).g === 0, 'only its own colour');
 grow(f, 'crimson', 10); ok(at(A).g === 10, 'one block, one step');
@@ -17,13 +17,13 @@ four.forEach(i => { f.plots[i] = { c: 'crop_green', g: 24 }; });
 ok(giants(f).join() === String(A), 'a ripe 2x2 merges'); at(A + COLS + 1).g = 3; ok(!giants(f).length, 'all four must be ripe'); at(A + COLS + 1).g = 24;
 ok(harvest(s, A + COLS + 1)!.n === 7 && four.every(i => f.plots[i] === 0) && s.loot!.crop_green === 7, 'the giant leaves four free beds');
 // the hoe: anywhere, up to what the farmhouse allows
-ok(till(f, 71) === 'dug' && till(f, 70) === 'dug' && till(f, 69) === 'dug' && till(f, 68) === 'dug' && till(f, 67) === 'full' && till(f, 71) === 'filled' && f.plots[71] === null, 'eight beds, and they can be filled in again');
+ok([1, 2, 3, 4].every(k => till(f, N - k) === 'dug') && till(f, N - 5) === 'full' && till(f, N - 1) === 'filled' && f.plots[N - 1] === null, 'eight beds, and they can be filled in again');
 ok(till(f, f.build.house!.at) === 'no' && buildAt(f, f.build.house!.at + COLS + 1) === 'house', 'not under a house');
-for (const i of [68, 69, 70]) till(f, i);
+for (const i of [2, 3, 4]) till(f, N - i);
 // a giant never wraps round the right edge
 { const g = newFarm(); g.build.house!.lv = 5; for (const i of [COLS * 5 - 1, COLS * 5, COLS * 6 - 1, COLS * 6]) g.plots[i] = { c: 'crop_red', g: 24 }; ok(!giants(g).length, 'edges are edges'); }
 // buildings
-ok(!canPlace(f, 'barn', COLS - 1) && !canPlace(f, 'barn', A) && !canPlace(f, 'barn', 71) && canPlace(f, 'barn', 5 * COLS), 'a building needs free ground');
+ok(!canPlace(f, 'barn', COLS - 1) && !canPlace(f, 'barn', A) && !canPlace(f, 'barn', N - 1) && canPlace(f, 'barn', 9 * COLS), 'a building needs free ground');
 ok(!raiseBuilding(s, 'scare', A + 2), 'nothing is free'); s.coins = 9999;
 for (let l = 1; l <= 5; l++) for (const b of BUILDS) for (const [k, n] of Object.entries(buildCost(b.id, l)!.mats)) { ok(LOOT_BY_ID[k].zone === l, 'level = zone'); s.loot![k] = (s.loot![k] || 0) + n; }
 ok(BUILDS.every(b => b.does.length === 5 && [1, 2, 3, 4, 5].every(l => Object.keys(buildCost(b.id, l)!.mats).length === 2)) && !buildCost('mill', 6), 'five levels, two materials each');
@@ -35,7 +35,7 @@ plant(s, A, 'crop_red'); ok(Math.abs(growthOf(f, A) - 1.1) < 1e-9, '+10% under i
 ok(!compost(s, A), 'no compost, no use'); s.loot!.compost = 1; ok(compost(s, A) && !s.loot!.compost && Math.abs(growthOf(f, A) - 1.6) < 1e-9, 'compost +50%');
 s.loot!.compost = 1; ok(!compost(s, A) && !compost(s, A + 1), 'once per crop, never on an empty bed'); delete s.loot!.compost;
 at(A).g = 24; ok(harvest(s, A)!.n === 2, 'compost gives one more');
-ok(raiseBuilding(s, 'mill', 5 * COLS) && raiseBuilding(s, 'mill') && raiseBuilding(s, 'barn', 5 * COLS + 4), 'a windmill and a stable');
+ok(raiseBuilding(s, 'mill', 9 * COLS) && raiseBuilding(s, 'mill') && raiseBuilding(s, 'barn', 9 * COLS + 4), 'a windmill and a stable');
 farmWin(s, ['a', 'a', 'b'], () => 0); ok(s.loot!.compost === 1 && f.pet.join() === 'a,b' && f.bait === 4, 'a win feeds the farm');
 ok(roomFor(1, f) === 3 && petBond(f) === 4, 'the stable makes room');
 { const h = farmHelp(f); ok(h.hp === 1 && h.shield === 4.5 && h.ult === 2 && h.dmg === 1 && h.heal === 2, 'small help'); const top = newFarm(); for (const b of BUILDS) top.build[b.id] = { lv: 5, at: 0 }; const m = farmHelp(top); ok(m.hp <= 5 && m.shield <= 8 && m.ult <= 10 && m.dmg <= 5 && m.heal <= 5, 'the farm stays a bonus'); ok(Object.values(farmHelp(undefined)).every(v => v === 0), 'no farm, no harm'); }
@@ -51,10 +51,22 @@ ok(rollFish(() => false, () => 0.9999).id === 'fish_trout' && rollFish(() => tru
 ok([...CROPS, ...FISH].every(x => LOOT_BY_ID[x.id]?.price > 0) && DISHES.every(d => Object.keys(d.mats).every(m => LOOT_BY_ID[m])), 'everything is known to the shop');
 const purse = { coins: 0, stars: {}, loot: { crop_green: 2, crop_gold: 1 } as Record<string, number>, inventory: [], classId: 'frost', bag: {} as Record<string, number> };
 ok(cookDish(purse, 'heal_soup') && purse.bag.heal_soup === 1 && !Object.keys(purse.loot).length && !cookDish(purse, 'heal_soup'), 'soup from the field');
-ok(beds(fixFarm(undefined)) === 4 && beds(fixFarm({ size: 99, plots: [{ c: 'x', g: 1 }], bait: 'a' })) === 4 && beds(fixFarm({ v: 2, plots: Array(200).fill(0), build: { house: { lv: 99, at: -4 } }, lamps: [900, 'x', 3] })) <= 24, 'broken saves are mended');
+ok(beds(fixFarm(undefined)) === 4 && beds(fixFarm({ size: 99, plots: [{ c: 'x', g: 1 }], bait: 'a' })) === 4 && [2, 3].every(v => beds(fixFarm({ v, plots: Array(300).fill(0), build: { house: { lv: 99, at: -4 } }, lamps: [900, 'x', 3], decor: [['nope', 3], ['lamp', 900], 7] })) <= 24), 'broken saves are mended');
 { const old = fixFarm({ size: 12, plots: Array.from({ length: 12 }, (_, k) => k < 5 ? { c: 'crop_red', g: k + 3 } : null), bait: 4, care: { u: { power: 2 } } }); // a farm of PATCH 280
   ok(beds(old) === 12 && bedMax(old) === 12 && (old.plots[A] as Plot).g === 3 && (old.plots[A + COLS] as Plot).g === 7 && old.bait === 4 && old.care.u.power === 2 && beds(fixFarm(JSON.parse(JSON.stringify(old)))) === 12, 'old farms keep every bed and crop');
   ok(BUILDS.every(b => !old.build[b.id] || canPlace(old, b.id, old.build[b.id]!.at)), 'and nothing overlaps'); }
+{ // a farm of PATCH 282 moves to the middle of the bigger land
+  const p: unknown[] = Array(72).fill(null); p[3 * 9 + 3] = { c: 'crop_red', g: 9 }; p[71] = 0;
+  const g = fixFarm({ v: 2, plots: p, build: { house: { lv: 3, at: 10 }, pond: { lv: 2, at: 34 }, scare: { lv: 1, at: 47 } }, lamps: [0, 8], bait: 2, care: {} });
+  ok((g.plots[A] as Plot).g === 9 && beds(g) === 2 && g.build.house!.at === 3 * COLS + 3 && g.build.house!.lv === 3 && g.build.pond!.lv === 2 && !!g.build.scare && g.decor.length === 2 && g.decor[0][1] === 2 * COLS + 2, 'everything moves along');
+}
+{ // decorations
+  const q: Store = { coins: 100, loot: {}, farm: newFarm() }, g = q.farm!;
+  ok(buyDecor(q, 'lamp', 0) && q.coins === 60 && !buyDecor(q, 'lamp', 0) && !buyDecor(q, 'lamp', A) && !buyDecor(q, 'fountain', 1) && till(g, 0) === 'no' && !canPlace(g, 'barn', 0), 'one thing per cell');
+  ok(sellDecor(q, 0) === 20 && q.coins === 80 && !g.decor.length && sellDecor(q, 0) === 0, 'half comes back');
+  q.coins = 1e6; let n = 0; for (let i = 0; i < N; i++) if (buyDecor(q, 'hedge', i)) n++; ok(n === DECOR_MAX && buyDecor(q, 'path', N - 1) && fixFarm(JSON.parse(JSON.stringify(g))).decor.length === n + 1, 'sixty things, paths on top');
+  ok(new Set(DECOR.map(d => d.id)).size === DECOR.length && DECOR.at(-1)!.id === 'path', 'one tile each');
+}
 // a simple player (hold while the fish is above the net) lands nearly every small fish and a good part of the koi; doing nothing never does
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const rate = (speed: number, play: boolean): number => { let won = 0; for (let n = 0; n < 200; n++) { const p = newPull(); let held = false, lag = 0; for (let i = 0; i < 60 * 60 && !p.done; i++) { if ((lag -= 1 / 60) <= 0) { held = play && p.fish > p.hook + p.v * 0.18; lag = 0.26; } stepPull(p, 1 / 60, held, speed, rnd); } if (p.done === 1) won++; } return won / 200; };

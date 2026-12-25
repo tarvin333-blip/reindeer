@@ -31,14 +31,14 @@
       "go": "mail"
     },
     {
-      "id": "patch-282",
+      "id": "patch-283",
       "tag": "NEW",
       "title": "THE LAND IS YOURS",
       "art": "news",
-      "text": "Your farm is now a wide clearing. Till beds, dig ponds and put up buildings wherever you like.",
+      "text": "Your farm is now a wide clearing. Till beds, dig a pond and put up buildings wherever you like.",
       "lines": [
         "Monster materials become a scarecrow, a stable, a windmill",
-        "Every level opens something and helps a little in fights",
+        "35 decorations and stone paths to make it yours",
         "New to farming? It opens at hero LV.4"
       ],
       "from": "2026-12-25",

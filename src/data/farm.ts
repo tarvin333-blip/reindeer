@@ -3,7 +3,7 @@
  * Nothing here runs on a clock: a crop grows when blocks of ITS colour break in a fight, bait and petting come from won fights.
  * - Field: four crops, one per block colour. A neighbour of another colour helps a crop (+25% growth each side, up to +50%),
  *   four of the same crop in a 2x2 square merge when they are ripe, like a Power Block: bigger harvest. Mix for speed, or match for size.
- * - Land (PATCH 282): 9 x 8 cells, the player decides what lies where: tilled beds, compost, buildings, lamps. Every building has
+ * - Land (PATCH 282): 14 x 13 cells, the player decides what lies where: tilled beds, compost, buildings, decorations. Every building has
  *   five levels, is built from Wilds materials, opens something on the farm and lends a LITTLE help in PvE fights (`farmHelp`).
  *   Rule from the owner: farm and fights support each other, but nobody is ever stuck without one of them. Keep the help small.
  * - Units eat what the field gives: red = POWER, green = TALENT, blue = SPIRIT, gold = HEART (bond). Bond hearts limit how much
@@ -39,7 +39,7 @@ export const FISH: FishDef[] = [
   { id: 'fish_koi', name: 'Star Koi', price: 110, bond: 90, weight: 5, speed: 3, zone: 3, gems: 1 }
 ];
 export const fishOf = (id?: string): FishDef | undefined => FISH.find(f => f.id === id);
-export const FARM_LEVEL = 4, COLS = 9, ROWS = 8, NEIGHBOUR = 0.25, STAT_MAX = 5, STAT_PCT = 3, PET_BOND = 4, GIANT_YIELD = 7, LAMP_COST = 40, LAMP_MAX = 12;
+export const FARM_LEVEL = 4, COLS = 14, ROWS = 13, NEIGHBOUR = 0.25, STAT_MAX = 5, STAT_PCT = 3, PET_BOND = 4, GIANT_YIELD = 7, DECOR_MAX = 60;
 
 export type BuildId = 'house' | 'scare' | 'pond' | 'barn' | 'mill';
 export interface BuildDef { id: BuildId; name: string; w: number; h: number; does: string[]; fight: (lv: number) => string }
@@ -56,23 +56,58 @@ export const BUILD_MAX = 5;
 /** Coins and pieces of BOTH monster materials of zone 1, 2, 3...: level N needs things from Zone N. */
 export const BUILD_COST = [{ coins: 80, n: 4 }, { coins: 250, n: 6 }, { coins: 500, n: 8 }, { coins: 900, n: 10 }, { coins: 1500, n: 12 }];
 
+export interface DecorDef { id: string; name: string; cost: number; /** The guardian of this zone must be beaten. */ zone: number }
+/** Just for looks. The order = the tiles of decor.webp; 'path' is drawn in code. */
+export const DECOR: DecorDef[] = ([
+  ['lamp', 'Holly Lamp', 40, 0], ['snowman', 'Snowman', 60, 0], ['candy', 'Candy Pole', 50, 0], ['street', 'Street Lamp', 70, 0], ['xmas', 'Christmas Tree', 120, 0], ['pine', 'Snowy Pine', 40, 0], ['berry', 'Holly Bush', 35, 0], ['hedge', 'Hedge', 25, 0], ['sign', 'Signpost', 45, 0], ['shroom', 'Red Mushrooms', 45, 0],
+  ['stump', 'Lantern Stump', 60, 1], ['gifts', 'Gift Sleigh', 150, 1], ['pillar', 'Garland Pillar', 110, 1], ['fence', 'Rope Fence', 20, 0], ['barrel', 'Frosty Barrel', 45, 2], ['sled', 'Old Sled', 70, 2], ['icelamp', 'Ice Lantern', 90, 2],
+  ['crystal', 'Teal Crystals', 160, 3], ['glowtree', 'Glowcap Tree', 200, 3], ['teallamp', 'Crystal Lamp', 140, 3], ['arch', 'Ice Arch', 260, 3], ['eye', 'Watching Flower', 180, 4], ['violet', 'Violet Lamp', 160, 4], ['owl', 'Owl Statue', 260, 4],
+  ['roses', 'Ice Roses', 180, 5], ['topiary', 'Topiary', 160, 5], ['banner', 'Royal Banner', 220, 5], ['goldlamp', 'Golden Lamp', 260, 5], ['fire', 'Blue Fire Bowl', 320, 5], ['knight', 'Ice Knight', 450, 5], ['fountain', 'Frozen Fountain', 600, 5],
+  ['scope', 'Telescope', 500, 8], ['planet', 'Little Planet', 650, 8], ['moon', 'Moon Altar', 700, 8], ['startree', 'Star Tree', 900, 8], ['path', 'Stone Path', 5, 0]
+] as [string, string, number, number][]).map(([id, name, cost, zone]) => ({ id, name, cost, zone }));
+export const decorOf = (id: unknown): DecorDef | undefined => DECOR.find(d => d.id === id);
+export const decorAt = (f: FarmSave, i: number): string | undefined => f.decor.find(d => d[1] === i)?.[0];
+/** Paths are cheap and do not count towards the limit of 60 things. */
+export const decorCount = (f: FarmSave): number => f.decor.filter(d => d[0] !== 'path').length;
+export function buyDecor(s: Store, id: string, i: number): boolean {
+  const d = decorOf(id), f = s.farm!;
+  if (!d || s.coins < d.cost || !isFree(f, i) || (id !== 'path' && decorCount(f) >= DECOR_MAX)) return false;
+  s.coins -= d.cost;
+  f.decor.push([id, i]);
+  return true;
+}
+/** Take it away: half the price comes back. */
+export function sellDecor(s: Store, i: number): number {
+  const f = s.farm!, d = decorOf(decorAt(f, i));
+  if (!d) return 0;
+  f.decor = f.decor.filter(q => q[1] !== i);
+  const back = Math.floor(d.cost / 2);
+  s.coins += back;
+  return back;
+}
 export interface Plot { c: CropId; g: number; snow?: boolean; fert?: boolean }
 /** null = snowy ground, 0 = a tilled empty bed. */
 export type Cell = Plot | 0 | null;
 export interface Built { lv: number; at: number }
-export interface FarmSave { v: 2; plots: Cell[]; build: Partial<Record<BuildId, Built>>; lamps: number[]; care: Record<string, Partial<Record<Stat, number>>>; bait: number; pet: string[]; wins?: number }
+export interface FarmSave { v: 3; plots: Cell[]; build: Partial<Record<BuildId, Built>>; decor: [string, number][]; care: Record<string, Partial<Record<Stat, number>>>; bait: number; pet: string[]; wins?: number }
 const cell = (x: number, y: number): number => y * COLS + x;
 export const newFarm = (): FarmSave => {
   const plots: Cell[] = Array(COLS * ROWS).fill(null);
-  for (const [x, y] of [[3, 3], [4, 3], [3, 4], [4, 4]]) plots[cell(x, y)] = 0;
-  return { v: 2, plots, build: { house: { lv: 1, at: cell(1, 1) }, pond: { lv: 1, at: cell(6, 3) } }, lamps: [], care: {}, bait: 3, pet: [] };
+  for (const [x, y] of [[5, 5], [6, 5], [5, 6], [6, 6]]) plots[cell(x, y)] = 0;
+  return { v: 3, plots, build: { house: { lv: 1, at: cell(3, 3) }, pond: { lv: 1, at: cell(8, 5) } }, decor: [], care: {}, bait: 3, pet: [] };
 };
 const plotFrom = (p: unknown): Plot | undefined => { const q = p as Plot | null; return q && cropOf(q.c) ? { c: q.c, g: Math.max(0, Number(q.g) || 0), ...(q.snow ? { snow: true } : {}), ...(q.fert ? { fert: true } : {}) } : undefined; };
 /** Old (PATCH 280: 4 x 3 beds, opened in steps) or damaged saves never break the farm. */
 export function fixFarm(f: unknown): FarmSave {
-  const n = newFarm(), o = f as (Partial<FarmSave> & { size?: number }) | undefined;
+  const n = newFarm(); let o = f as (Omit<Partial<FarmSave>, 'v'> & { v?: number; size?: number; lamps?: number[] }) | undefined;
   if (!o || typeof o !== 'object') return n;
-  if (o.v === 2) {
+  if (o.v === 2) { // PATCH 282 had 9 x 8 cells: the same farm in the middle of the bigger land
+    const move = (i: unknown): number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < 72 ? cell(((i as number) % 9) + 2, Math.floor((i as number) / 9) + 2) : -1;
+    const plots: Cell[] = Array(COLS * ROWS).fill(null);
+    if (Array.isArray(o.plots)) o.plots.slice(0, 72).forEach((p, i) => { plots[move(i)] = p; });
+    o = { ...o, v: 3, plots, build: Object.fromEntries(Object.entries(o.build || {}).map(([k, b]) => [k, { lv: b?.lv, at: move(b?.at) }])) as FarmSave['build'], decor: (Array.isArray(o.lamps) ? o.lamps : []).map(i => ['lamp', move(i)]) };
+  }
+  if (o.v === 3) {
     n.build = {};
     n.plots.fill(null);
     for (const b of BUILDS) {
@@ -80,13 +115,13 @@ export function fixFarm(f: unknown): FarmSave {
       if (q && Number.isInteger(q.at) && canPlace(n, b.id, q.at)) n.build[b.id] = { lv, at: q.at };
     }
     if (!n.build.house || !n.build.pond) for (const id of ['house', 'pond'] as BuildId[]) if (!n.build[id]) { const at = n.plots.findIndex((_, i) => canPlace(n, id, i)); n.build[id] = { lv: 1, at }; }
-    if (Array.isArray(o.lamps)) for (const i of o.lamps.slice(0, LAMP_MAX)) if (Number.isInteger(i) && isFree(n, i)) n.lamps.push(i);
     if (Array.isArray(o.plots)) o.plots.slice(0, COLS * ROWS).forEach((p, i) => { if (p !== null && isFree(n, i) && beds(n) < bedMax(n)) n.plots[i] = plotFrom(p) || 0; });
+    if (Array.isArray(o.decor)) for (const q of o.decor.slice(0, COLS * ROWS)) if (Array.isArray(q) && decorOf(q[0]) && Number.isInteger(q[1]) && isFree(n, q[1]) && (q[0] === 'path' || decorCount(n) < DECOR_MAX)) n.decor.push([q[0], q[1]]);
   } else if (Array.isArray(o.plots)) {
     const size = [4, 6, 8, 12].includes(o.size!) ? o.size! : 4;
     if (size > 8) n.build.house!.lv = 2; // the beds that were paid for stay
-    n.build.pond!.at = cell(7, 3);
-    [0, 1, 4, 5, 2, 6, 3, 7, 8, 9, 10, 11].slice(0, size).forEach(k => { n.plots[cell(3 + (k % 4), 3 + Math.floor(k / 4))] = plotFrom(o.plots![k]) || 0; });
+    n.build.pond!.at = cell(9, 5);
+    [0, 1, 4, 5, 2, 6, 3, 7, 8, 9, 10, 11].slice(0, size).forEach(k => { n.plots[cell(5 + (k % 4), 5 + Math.floor(k / 4))] = plotFrom(o.plots![k]) || 0; });
   }
   if (o.care && typeof o.care === 'object') n.care = o.care;
   n.bait = Math.max(0, Math.min(baitMax(n), Math.floor(Number(o.bait ?? 3)) || 0));
@@ -102,11 +137,11 @@ export const beds = (f: FarmSave): number => f.plots.filter(p => p !== null).len
 export const baitMax = (f: FarmSave): number => [5, 5, 7, 7, 7, 10][lvOf(f, 'pond')];
 export const cellsOf = (id: BuildId, at: number): number[] => { const b = buildOf(id); return Array.from({ length: b.w * b.h }, (_, k) => at + (k % b.w) + Math.floor(k / b.w) * COLS); };
 export function buildAt(f: FarmSave, i: number): BuildId | undefined { return BUILDS.find(b => f.build[b.id] && cellsOf(b.id, f.build[b.id]!.at).includes(i))?.id; }
-export const isFree = (f: FarmSave, i: number): boolean => i >= 0 && i < COLS * ROWS && f.plots[i] === null && !buildAt(f, i) && !f.lamps.includes(i);
+export const isFree = (f: FarmSave, i: number): boolean => i >= 0 && i < COLS * ROWS && f.plots[i] === null && !buildAt(f, i) && !decorAt(f, i);
 /** `at` = the upper left cell. A building may stand on its own old place. */
 export function canPlace(f: FarmSave, id: BuildId, at: number): boolean {
   const b = buildOf(id);
-  return at >= 0 && (at % COLS) + b.w <= COLS && Math.floor(at / COLS) + b.h <= ROWS && cellsOf(id, at).every(i => f.plots[i] === null && !f.lamps.includes(i) && [undefined, id].includes(buildAt(f, i)));
+  return at >= 0 && (at % COLS) + b.w <= COLS && Math.floor(at / COLS) + b.h <= ROWS && cellsOf(id, at).every(i => f.plots[i] === null && !decorAt(f, i) && [undefined, id].includes(buildAt(f, i)));
 }
 /** Hoe: snowy ground becomes a bed, an empty bed becomes ground again. */
 export function till(f: FarmSave, i: number): 'dug' | 'filled' | 'full' | 'no' {

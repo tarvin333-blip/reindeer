@@ -1,11 +1,11 @@
 /**
- * MY FARM (PATCH 280, own land since 282): a snowy clearing of 336 x 336 art px at 2 CSS px that is dragged around, with beds,
- * buildings and the deck walking about, and one fixed panel under it (FIELD / BUILD / UNITS / FISHING). All rules are in src/data/farm.ts.
+ * MY FARM (PATCH 280, own land since 282): a snowy clearing of 476 x 462 art px at 2 CSS px that is dragged around, with beds,
+ * buildings and the deck walking about, and one fixed panel under it (FIELD / BUILD / DECOR / UNITS / FISH). All rules are in src/data/farm.ts.
  */
 import { SFX } from '../audio/sfx';
 import {
-  baitMax, BUILD_MAX, buildAt, buildCost, buildOf, BUILDS, bedMax, beds, canPlace, careOf, cellsOf, COLS, compost, cropFor, cropOf, CROPS, FARM_LEVEL, FISH, giantAt, giants, growthOf, guarded, harvest,
-  HEART_FOOD, HOOK, isFree, LAMP_COST, LAMP_MAX, learned, lessonCost, lvOf, newFarm, newPull, petBond, plant, raiseBuilding, ripe, rollFish, roomFor, ROWS, stageOf, STAT_MAX, STAT_PCT, STAT_TEXT,
+  baitMax, BUILD_MAX, buildAt, buyDecor, DECOR, decorAt, decorCount, decorOf, DECOR_MAX, sellDecor, buildCost, buildOf, BUILDS, bedMax, beds, canPlace, careOf, cellsOf, COLS, compost, cropFor, cropOf, CROPS, FARM_LEVEL, FISH, giantAt, giants, growthOf, guarded, harvest,
+  HEART_FOOD, HOOK, isFree, learned, lessonCost, lvOf, newFarm, newPull, petBond, plant, raiseBuilding, ripe, rollFish, roomFor, ROWS, stageOf, STAT_MAX, STAT_PCT, STAT_TEXT,
   stepPull, teach, till, unteach, type BuildId, type CropId, type FishDef, type Plot, type Pull, type Stat
 } from '../data/farm';
 import { zoneBeaten } from '../data/craft';
@@ -22,13 +22,13 @@ import { persistSave, save } from '../state/saveStore';
 import { isCampQuestLocked } from './lobbyScreen';
 import { refuse, showScreen, showToast } from './screenManager';
 
-const SCENE = 'assets/farm/land.webp', SHEET = 'assets/farm/farm.webp', HOMES = 'assets/farm/build.webp';
-const LAND = 336, FX = 42, FY = 84, PW = 28, PH = 25; // land size, upper left cell and cell size in art px
-let W = 185, H = 208, camX = 75, camY = 66; // what the window shows
+const SCENE = 'assets/farm/land.webp', SHEET = 'assets/farm/farm.webp', HOMES = 'assets/farm/build.webp', TRIM = 'assets/farm/decor.webp';
+const LAND = 476, LANDH = 462, FX = 42, FY = 84, PW = 28, PH = 25; // land size, upper left cell and cell size in art px
+let W = 185, H = 208, camX = 130, camY = 120; // what the window shows
 /** Column of build.webp for a building and its level: it looks grander at level 3 and 5. */
-const LOOK: Record<BuildId, number[]> = { house: [0, 0, 1, 1, 2], scare: [3, 3, 4, 4, 5], pond: [6, 6, 7, 7, 8], barn: [9, 9, 11, 11, 11], mill: [12, 12, 13, 13, 14] }, LAMP = 15;
+const LOOK: Record<BuildId, number[]> = { house: [0, 0, 1, 1, 2], scare: [3, 3, 4, 4, 5], pond: [6, 6, 7, 7, 8], barn: [9, 9, 11, 11, 11], mill: [12, 12, 13, 13, 14] };
 const cellX = (i: number): number => FX + (i % COLS) * PW, cellY = (i: number): number => FY + Math.floor(i / COLS) * PH;
-const pan = (x: number, y: number): void => { camX = Math.max(0, Math.min(LAND - W, x)); camY = Math.max(0, Math.min(LAND - H, y)); };
+const pan = (x: number, y: number): void => { camX = Math.max(0, Math.min(LAND - W, x)); camY = Math.max(0, Math.min(LANDH - H, y)); };
 const focus = (x: number, y: number): void => pan(x - W / 2, y - H / 2);
 /** The spot of the ice hole in the pond picture. */
 const hole = (): { x: number; y: number } => { const at = save.farm?.build.pond?.at ?? 0; return { x: cellX(at) + 34, y: cellY(at) + 28 }; };
@@ -42,8 +42,8 @@ const have = (id: string): number => save.loot?.[id] || 0;
 const COLOR_WORD: Record<string, string> = { crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' };
 
 type Tool = CropId | 'hoe' | 'compost';
-let tab: 'field' | 'build' | 'units' | 'fish' = 'field';
-let tool: Tool = 'crop_red', site: BuildId | 'lamp' = 'house', placing = false, unit = '', look = -1, raf = 0, last = 0, drawn = 0;
+let tab: 'field' | 'build' | 'decor' | 'units' | 'fish' = 'field';
+let tool: Tool = 'crop_red', site: BuildId = 'house', trim = 'lamp', held = -1, placing = false, unit = '', look = -1, raf = 0, last = 0, drawn = 0;
 
 // ───────── village button ─────────
 export function farmFab(): void {
@@ -61,7 +61,7 @@ export function openFarm(): void {
   look = -1;
   if (!save.unlockedUnits.includes(unit)) unit = save.deck[0];
   walkers = [];
-  placing = false;
+  placing = false; held = -1;
   const at = save.farm.plots.findIndex(p => p !== null);
   requestAnimationFrame(() => { fit(); focus(cellX(Math.max(0, at)) + PW, cellY(Math.max(0, at)) + PH); });
   showScreen('farmScreen');
@@ -82,13 +82,13 @@ const pop = (x: number, y: number, o: Partial<Pop>): void => { pops.push({ x: Ma
 /** Somewhere a unit may stand: not inside a building, a bed or a lamp. */
 function spot(): { x: number; y: number } {
   const f = save.farm!, free = f.plots.map((_, i) => i).filter(i => isFree(f, i)), i = free[Math.floor(Math.random() * free.length)];
-  return i === undefined ? { x: 60 + Math.random() * 210, y: 300 } : { x: cellX(i) + 6 + Math.random() * (PW - 12), y: cellY(i) + 14 + Math.random() * 10 };
+  return i === undefined ? { x: 80 + Math.random() * 300, y: 400 } : { x: cellX(i) + 6 + Math.random() * (PW - 12), y: cellY(i) + 14 + Math.random() * 10 };
 }
 /** The canvas always shows exactly what fits into its window, 2 CSS px for one art px. */
 function fit(): void {
   const box = $('farmScene'), cv = $('farmCanvas') as HTMLCanvasElement | null;
   if (!box || !cv || !box.clientWidth) return;
-  const w = Math.min(LAND, Math.ceil(box.clientWidth / 2)), h = Math.min(LAND, Math.ceil(box.clientHeight / 2));
+  const w = Math.min(LAND, Math.ceil(box.clientWidth / 2)), h = Math.min(LANDH, Math.ceil(box.clientHeight / 2));
   if (w === cv.width && h === cv.height) return;
   W = cv.width = w; H = cv.height = h;
   cv.style.width = `${w * 2}px`; cv.style.height = `${h * 2}px`;
@@ -152,8 +152,10 @@ function paint(t: number, dt: number): void {
   c.imageSmoothingEnabled = false;
   c.setTransform(1, 0, 0, 1, -Math.round(camX), -Math.round(camY));
   const bg = img(SCENE), sheet = img(SHEET), homes = img(HOMES);
-  if (bg.complete && bg.naturalWidth) c.drawImage(bg, 0, 0); else { c.fillStyle = '#e2e8f4'; c.fillRect(0, 0, LAND, LAND); }
+  if (bg.complete && bg.naturalWidth) c.drawImage(bg, 0, 0); else { c.fillStyle = '#e2e8f4'; c.fillRect(0, 0, LAND, LANDH); }
   const seen = (y: number): boolean => y > camY - 6 && y < camY + H + 70;
+  const path = new Set(f.decor.filter(d => d[0] === 'path').map(d => d[1]));
+  for (const i of path) if (seen(cellY(i))) paving(c, i, path);
   // beds: neighbours grow together into one field
   f.plots.forEach((p, i) => {
     if (p === null) return;
@@ -168,7 +170,7 @@ function paint(t: number, dt: number): void {
   });
   if (tab === 'build' && !placing && site === 'scare' && f.build.scare) f.plots.forEach((_, i) => { if (guarded(f, i)) corners(c, cellX(i), cellY(i), PW, PH, '#7ddc8c'); });
   if (tab === 'field' && tool === 'hoe' || placing) f.plots.forEach((_, i) => {
-    const ok = placing ? (site === 'lamp' ? isFree(f, i) : canPlace(f, site, i)) : isFree(f, i);
+    const ok = placing ? (tab === 'decor' ? isFree(f, i) : canPlace(f, site, i)) : isFree(f, i);
     if (ok) { c.fillStyle = placing ? 'rgba(60,150,90,.5)' : 'rgba(90,120,170,.45)'; const x = cellX(i), y = cellY(i); for (let k = 2; k < PW; k += 4) { c.fillRect(x + k, y + 1, 2, 1); c.fillRect(x + k, y + PH, 2, 1); } for (let k = 2; k < PH; k += 4) { c.fillRect(x, y + k, 1, 2); c.fillRect(x + PW - 1, y + k, 1, 2); } }
   });
   // everything that stands up, from back to front
@@ -203,7 +205,17 @@ function paint(t: number, dt: number): void {
         if (b.id === 'house' && Math.floor(t * 2) % 2 === 0) { c.fillStyle = '#fff'; c.fillRect(x + 46, y + 2 - (Math.floor(t * 3) % 6), 2, 2); }
       }]);
     }
-    for (const i of f.lamps) list.push([cellY(i) + PH, () => { const x = cellX(i) + PW / 2, y = cellY(i) + PH; c.fillStyle = Math.sin(t * 3 + i) > 0 ? 'rgba(255,214,130,.26)' : 'rgba(255,214,130,.2)'; c.fillRect(x - 13, y - 5, 26, 6); c.fillRect(x - 9, y - 7, 18, 10); c.drawImage(homes, LAMP * 64, 0, 64, 64, x - 33, y - 63, 64, 64); }]);
+  }
+  const trims = img(TRIM);
+  if (trims.complete) {
+    for (const [id, i] of f.decor) {
+      if (id === 'path' || !seen(cellY(i))) continue;
+      const k = DECOR.findIndex(d => d.id === id), x = cellX(i) + PW / 2, y = cellY(i) + PH;
+      list.push([y - 1, () => {
+        if (GLOW[id]) { c.fillStyle = `rgba(${GLOW[id]},${Math.sin(t * 3 + i) > 0 ? .28 : .21})`; c.fillRect(x - 13, y - 5, 26, 6); c.fillRect(x - 9, y - 7, 18, 10); }
+        c.drawImage(trims, (k % 10) * 64, Math.floor(k / 10) * 64, 64, 64, x - 32, y - 62 - (i === held && tab === 'decor' ? Math.round(Math.abs(Math.sin(t * 2.2)) * 2) : 0), 64, 64);
+      }]);
+    }
   }
   herd();
   walkers.forEach(w => stroll(w, dt));
@@ -223,6 +235,17 @@ function paint(t: number, dt: number): void {
     if (p.text) { c.font = '16px "Jersey 15"'; c.textAlign = 'center'; c.fillStyle = '#2a1d33'; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.fillText(p.text, p.x + a, y + b); c.fillStyle = p.color || '#ffe9a8'; c.fillText(p.text, p.x, y); }
   }
   pops = pops.filter(p => (p.t += dt) < 1.1);
+}
+const GLOW: Record<string, string> = { lamp: '255,214,130', street: '255,214,130', stump: '255,214,130', goldlamp: '255,214,130', xmas: '255,214,130', icelamp: '120,220,240', teallamp: '110,230,220', violet: '196,130,255', fire: '110,190,255', moon: '150,220,255', crystal: '110,230,220', glowtree: '130,210,255', startree: '160,200,255' };
+/** Stepping stones that grow together with their neighbours. */
+function paving(c: CanvasRenderingContext2D, i: number, all: Set<number>): void {
+  const x = cellX(i), y = cellY(i) + 1, L = all.has(i - 1) && i % COLS > 0, R = all.has(i + 1) && i % COLS < COLS - 1, U = all.has(i - COLS), D = all.has(i + COLS);
+  c.fillStyle = '#c3cde4'; c.fillRect(x + (L ? 0 : 2), y + (U ? 0 : 2), PW - (L ? 0 : 2) - (R ? 0 : 2), PH - (U ? 0 : 2) - (D ? 0 : 2));
+  for (const [a, b, w, h, k] of [[3, 3, 10, 8, 0], [15, 4, 10, 6, 1], [3, 13, 7, 8, 1], [12, 12, 13, 9, 0]]) {
+    c.fillStyle = '#8290b2'; c.fillRect(x + a, y + b + 1, w, h);
+    c.fillStyle = (i + k) % 2 ? '#a9b5d0' : '#b6c0d8'; c.fillRect(x + a, y + b, w, h - 1);
+    c.fillStyle = '#dfe7f5'; c.fillRect(x + a + 1, y + b, w - 3, 1);
+  }
 }
 function corners(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void {
   c.fillStyle = color;
@@ -353,17 +376,17 @@ function harvestAll(): void {
 /** A tap on the land while something is being placed. */
 function putDown(i: number): void {
   const f = save.farm!;
-  if (site === 'lamp') {
+  if (tab === 'decor') {
+    const d = decorOf(trim)!;
     if (!isFree(f, i)) { refuse('Not here. Pick a marked place.'); return; }
-    if (save.coins < LAMP_COST) { placing = false; refuse(`A lamp costs ${LAMP_COST}\u00a0G`); render(); return; }
-    save.coins -= LAMP_COST;
-    f.lamps.push(i);
-    if (f.lamps.length >= LAMP_MAX || save.coins < LAMP_COST) placing = false;
+    if (!buyDecor(save, trim, i)) { placing = false; refuse(save.coins < d.cost ? `Not enough coins (need ${d.cost}\u00a0G)` : `The farm holds ${DECOR_MAX} decorations.`); render(); return; }
+    bumpQuest('decor');
     SFX.pay();
+    if (save.coins < d.cost) placing = false;
   } else {
     const b = buildOf(site), old = f.build[site];
     // the tap may land on any part of the new place
-    const at = [i, i - 1, i - COLS, i - COLS - 1].find(k => canPlace(f, site as BuildId, k) && cellsOf(site as BuildId, k).includes(i));
+    const at = [i, i - 1, i - COLS, i - COLS - 1].find(k => canPlace(f, site, k) && cellsOf(site, k).includes(i));
     if (at === undefined) { refuse('Not here. Pick a marked place.'); return; }
     if (old) old.at = at;
     else if (!raiseBuilding(save, site, at)) { placing = false; render(); return; }
@@ -377,15 +400,22 @@ function putDown(i: number): void {
   render();
 }
 function buildPanel(): string {
-  const f = save.farm!, tile = (id: BuildId | 'lamp', name: string, badge: string): string => `<button class="icon-tile ${id === site ? 'sel' : ''} ${badge === '-' ? 'locked' : ''}" title="${name}" onclick="farmAct('site','${id}')"><canvas class="px" data-home="${id}" width="64" height="64"></canvas>${badge === '-' ? '' : `<span class="slot-badge">${badge}</span>`}</button>`;
-  const tiles = `<div class="farm-seeds">${BUILDS.map(b => tile(b.id, b.name, f.build[b.id] ? `LV${f.build[b.id]!.lv}` : '-')).join('')}${tile('lamp', 'Lamp', `x${f.lamps.length}`)}</div>`;
-  if (placing) return `${tiles}<div class="info-text"><b>Tap a marked place on your land.</b><br>Drag the land to look around.</div><div class="info-actions"><button class="px-btn" onclick="farmAct('stop')">${site === 'lamp' ? 'DONE' : 'CANCEL'}</button></div>`;
-  if (site === 'lamp') return `${tiles}<div class="info-text"><b>Holly Lamp</b> warm light for your paths, just for looks. Tap a lamp on the land to take it away (you get half back).</div><div class="info-actions"><span class="info-price ${save.coins < LAMP_COST ? 'short' : ''}">🪙 ${LAMP_COST}\u00a0G</span><button class="px-btn btn-gold" ${save.coins < LAMP_COST || f.lamps.length >= LAMP_MAX ? 'disabled' : ''} onclick="farmAct('place')">PLACE</button></div>`;
+  const f = save.farm!, tile = (id: BuildId, name: string, badge: string): string => `<button class="icon-tile ${id === site ? 'sel' : ''} ${badge === '-' ? 'locked' : ''}" title="${name}" onclick="farmAct('site','${id}')"><canvas class="px" data-home="${id}" width="64" height="64"></canvas>${badge === '-' ? '' : `<span class="slot-badge">${badge}</span>`}</button>`;
+  const tiles = `<div class="farm-seeds">${BUILDS.map(b => tile(b.id, b.name, f.build[b.id] ? `LV${f.build[b.id]!.lv}` : '-')).join('')}</div>`;
+  if (placing) return `${tiles}<div class="info-text"><b>Tap a marked place on your land.</b><br>Drag the land to look around.</div><div class="info-actions"><button class="px-btn" onclick="farmAct('stop')">CANCEL</button></div>`;
   const b = buildOf(site), lv = lvOf(f, site), cost = buildCost(site, lv + 1);
   const mats = cost ? Object.entries(cost.mats).map(([k, n]) => `<span class="farm-mat">${matIcon(k)}<b class="${have(k) < n ? 'short' : ''}">${have(k)}/${n}</b></span>`).join('') : '';
   const ok = cost && save.coins >= cost.coins && Object.entries(cost.mats).every(([k, n]) => have(k) >= n);
   return `${tiles}<div class="info-text"><b>${b.name}${lv ? ` LV.${lv}` : ''}</b>${lv ? `: ${b.does[lv - 1]}` : ''}${cost ? `<br><span class="farm-good">${lv ? 'NEXT' : 'LV.1'}: ${b.does[lv]}</span>` : ''}<br><small>⚔ ${lv ? `In fights: ${b.fight(lv)}${cost ? `, next ${b.fight(lv + 1)}` : ''}` : `In fights: ${b.fight(1)}`}</small></div>
     <div class="info-actions farm-cost">${cost ? `<span class="farm-mats">${mats}<span class="farm-mat"><b class="${save.coins < cost.coins ? 'short' : ''}">${cost.coins}\u00a0G</b></span></span>` : '<b>HIGHEST LEVEL</b>'}${lv ? '<button class="px-btn" onclick="farmAct(\'place\')">MOVE</button>' : ''}${cost ? `<button class="px-btn ${ok ? 'btn-gold' : 'dim'}" onclick="farmAct('${lv ? 'raise' : 'place'}')">${lv ? 'UPGRADE' : 'BUILD'}</button>` : ''}</div>`;
+}
+function decorPanel(): string {
+  const f = save.farm!, d = decorOf(held >= 0 ? decorAt(f, held) : trim) || DECOR[0], open = !d.zone || zoneBeaten(save, d.zone);
+  const strip = `<div class="farm-strip">${DECOR.slice(-1).concat(DECOR.slice(0, -1)).map(x => `<button class="icon-tile ${x === d ? 'sel' : ''} ${!x.zone || zoneBeaten(save, x.zone) ? '' : 'locked'}" title="${x.name}" onclick="farmAct('trim','${x.id}')"><canvas class="px" data-trim="${x.id}" width="64" height="64"></canvas></button>`).join('')}</div>`;
+  if (held >= 0) return `${strip}<div class="info-text"><b>${d.name}</b> stands here. Take it back for ${Math.floor(d.cost / 2)}\u00a0G, or place more.</div><div class="info-actions"><button class="px-btn" onclick="farmAct('sell')">TAKE BACK</button><button class="px-btn btn-gold" onclick="farmAct('trim','${d.id}')">MORE</button></div>`;
+  if (placing) return `${strip}<div class="info-text"><b>${d.name}:</b> tap marked places, as many as you like. Drag the land to look around.</div><div class="info-actions"><span class="info-price">${d.cost}\u00a0G</span><button class="px-btn" onclick="farmAct('stop')">DONE</button></div>`;
+  return `${strip}<div class="info-text"><b>${d.name}${open ? ':' : ''}</b> ${open ? 'just for looks. Tap one on your land to take it back.' : `is sold once the guardian of Zone ${d.zone} is beaten.`}<br><small>${decorCount(f)}/${DECOR_MAX} decorations. Paths do not count.</small></div>
+    <div class="info-actions"><span class="info-price ${save.coins < d.cost ? 'short' : ''}">${d.cost}\u00a0G</span><button class="px-btn btn-gold" ${open ? '' : 'disabled'} onclick="farmAct('place')">${open ? 'PLACE' : `🔒 ZONE ${d.zone}`}</button></div>`;
 }
 const matIcon = (id: string): string => hasGoodsArt(id) ? pic(id) : LOOT_BY_ID[id].icon;
 
@@ -412,19 +442,26 @@ function touchUnit(w: Walker): void {
 // ───────── panel ─────────
 export function farmAct(a: string, v = ''): void {
   const f = save.farm!;
-  if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); }
+  if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; held = -1; stripX = 0; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); }
   else if (a === 'tool') { SFX.click(); tool = v as Tool; look = -1; }
-  else if (a === 'site') { SFX.click(); site = v as typeof site; placing = false; const q = site !== 'lamp' && f.build[site]; if (q) focus(cellX(q.at) + PW, cellY(q.at) + PH); }
+  else if (a === 'site') { SFX.click(); site = v as BuildId; placing = false; const q = f.build[site]; if (q) focus(cellX(q.at) + PW, cellY(q.at) + PH); }
+  else if (a === 'trim') { SFX.click(); trim = v; held = -1; if (placing) placing = !decorOf(v)!.zone || zoneBeaten(save, decorOf(v)!.zone); }
+  else if (a === 'sell') { if (sellDecor(save, held)) { SFX.coins(false); persistSave(); } held = -1; }
   else if (a === 'stop') { SFX.close(); placing = false; }
   else if (a === 'all') harvestAll();
-  else if (a === 'place' || a === 'raise') {
-    if (site !== 'lamp' && (a === 'raise' || !f.build[site])) {
+  else if (a === 'place' && tab === 'decor') {
+    const d = decorOf(trim)!;
+    if (save.coins < d.cost) { refuse(`Not enough coins (need ${d.cost}\u00a0G)`); return; }
+    if (trim !== 'path' && decorCount(f) >= DECOR_MAX) { refuse(`The farm holds ${DECOR_MAX} decorations.`); return; }
+    SFX.open(); placing = true;
+  } else if (a === 'place' || a === 'raise') {
+    if (a === 'raise' || !f.build[site]) {
       const c = buildCost(site, lvOf(f, site) + 1)!, lack = Object.entries(c.mats).find(([k, n]) => have(k) < n);
       if (lack) { refuse(`Needs ${lack[1]} ${LOOT_BY_ID[lack[0]].name} from Wilds Zone ${LOOT_BY_ID[lack[0]].zone}`); return; }
       if (save.coins < c.coins) { refuse(`Not enough coins (need ${c.coins}\u00a0G)`); return; }
     }
     if (a === 'place') { SFX.open(); placing = true; }
-    else if (site !== 'lamp' && raiseBuilding(save, site)) {
+    else if (raiseBuilding(save, site)) {
       const at = f.build[site]!.at;
       SFX.pay(); SFX.learn(); bumpQuest('farm_build'); persistSave();
       pop(cellX(at) + (buildOf(site).w * PW) / 2, cellY(at) + 4, { text: `LV.${lvOf(f, site)}!` });
@@ -491,14 +528,21 @@ function render(): void {
   $('farmScreen')!.dataset.tab = tab;
   if (!body || !tabs || !save.farm) return;
   stripX = body.querySelector('.farm-strip')?.scrollLeft ?? stripX;
-  tabs.innerHTML = ([['field', 'FIELD'], ['build', 'BUILD'], ['units', 'UNITS'], ['fish', 'FISH']] as const).map(([k, n]) => `<button class="inv-filter-btn ${tab === k ? 'active' : ''}" onclick="farmAct('tab','${k}')">${n}</button>`).join('');
+  tabs.innerHTML = ([['field', 'FIELD'], ['build', 'BUILD'], ['decor', 'DECOR'], ['units', 'UNITS'], ['fish', 'FISH']] as const).map(([k, n]) => `<button class="inv-filter-btn ${tab === k ? 'active' : ''}" onclick="farmAct('tab','${k}')">${n}</button>`).join('');
   body.dataset.tab = tab;
-  body.innerHTML = tab === 'field' ? fieldPanel() : tab === 'build' ? buildPanel() : tab === 'units' ? unitPanel() : fishPanel();
+  body.innerHTML = tab === 'field' ? fieldPanel() : tab === 'build' ? buildPanel() : tab === 'decor' ? decorPanel() : tab === 'units' ? unitPanel() : fishPanel();
   const strip = body.querySelector('.farm-strip');
   if (strip) strip.scrollLeft = stripX;
   body.querySelectorAll<HTMLCanvasElement>('[data-unit]').forEach(el => drawUnitIcon(el, el.dataset.unit!));
   const homes = img(HOMES);
-  if (homes.complete) body.querySelectorAll<HTMLCanvasElement>('[data-home]').forEach(el => { const id = el.dataset.home as BuildId | 'lamp', c = el.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(homes, (id === 'lamp' ? LAMP : LOOK[id][Math.max(1, lvOf(save.farm, id)) - 1]) * 64, 0, 64, 64, 0, 0, 64, 64); });
+  if (homes.complete) body.querySelectorAll<HTMLCanvasElement>('[data-home]').forEach(el => { const id = el.dataset.home as BuildId, c = el.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(homes, LOOK[id][Math.max(1, lvOf(save.farm, id)) - 1] * 64, 0, 64, 64, 0, 0, 64, 64); });
+  const trims = img(TRIM);
+  if (trims.complete) body.querySelectorAll<HTMLCanvasElement>('[data-trim]').forEach(el => {
+    const k = DECOR.findIndex(d => d.id === el.dataset.trim), c = el.getContext('2d')!;
+    c.imageSmoothingEnabled = false;
+    if (el.dataset.trim === 'path') { c.setTransform(2, 0, 0, 2, 4 - cellX(0) * 2, 6 - cellY(0) * 2); paving(c, 0, new Set()); }
+    else c.drawImage(trims, (k % 10) * 64, Math.floor(k / 10) * 64, 64, 64, 0, 0, 64, 64);
+  });
   const coins = $('farmCoins');
   if (coins) coins.textContent = String(save.coins);
   hydrateAllIcons();
@@ -560,7 +604,7 @@ export function initFarmInputs(): void {
     const w = inUnit(x, y);
     if (w) { touchUnit(w); return; }
     if (i < 0) return;
-    if (tab === 'build' && site === 'lamp' && f.lamps.includes(i)) { f.lamps = f.lamps.filter(k => k !== i); save.coins += LAMP_COST / 2; SFX.coins(false); persistSave(); render(); return; }
+    if (decorAt(f, i)) { SFX.click(); tab = 'decor'; held = i; trim = decorAt(f, i)!; render(); return; }
     const b = buildAt(f, i);
     if (!b) return;
     SFX.click();

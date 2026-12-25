@@ -12,7 +12,7 @@ import { type Candy, makeCandy, paintSyrup, drawCandy, candyArt, SYRUP_SPEED, BO
 import { type Magma, makeMagma, heatTick, inLava, riverBed, drawRivers, forgeArt } from './magma';
 import { wildFoe } from '../data/wildFoes';
 import { realmFoe, type Gait } from '../data/realmFoes';
-import { applyControl } from '../ui/touchControls';
+import { applyControl, walkMode } from '../ui/touchControls';
 import { initJoystick, joy, resetJoystick } from '../ui/joystick';
 import { ZONE_COUNT, REALMS } from '../data/realms';
 import { drawWildStrikeFx, wildStrikeArt, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
@@ -1706,6 +1706,13 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
     }
   }
   const ti = tileIdx(Math.max(0, Math.min(MW - 1, Math.floor(wx / T))), Math.max(0, Math.min(MH - 1, Math.floor(wy / T))));
+  const mode = walkMode();
+  if (mode === 'stick') return;
+  if (mode === 'both') { // a thumb that misses the joystick a little must not send the hero away
+    if (joy.x || joy.y) return;
+    const b = e.type === 'pointerdown' && document.getElementById('exJoy')?.getBoundingClientRect();
+    if (b && b.width && Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) < b.width / 2 + 34) { pointerDown = false; return; }
+  }
   if (ti === lastTargetTile) return;
   lastTargetTile = ti;
   ex.path = findPath(ex, ex.hx, ex.hy, wx, wy);

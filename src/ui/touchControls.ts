@@ -35,6 +35,19 @@ function place(el: HTMLElement, p: Layout) {
   el.style.setProperty('--swap-op', String(p.op / 100));
 }
 
+/** How the hero walks in the Wilds: tap the ground, the joystick, or both. The joystick's own ON/OFF is the same setting. */
+export type WalkMode = 'tap' | 'stick' | 'both';
+const walkKey = 'xmas_walk_v1';
+export function walkMode(): WalkMode {
+  if (!read('joy').on) return 'tap';
+  try { return localStorage.getItem(walkKey) === 'stick' ? 'stick' : 'both'; } catch { return 'both'; }
+}
+export function setWalkMode(m: WalkMode): void {
+  const p = { ...read('joy'), on: m !== 'tap' };
+  try { localStorage.setItem(keys.joy, JSON.stringify(p)); localStorage.setItem(walkKey, m === 'stick' ? 'stick' : 'both'); } catch { /* session only */ }
+  applyControl('joy', p);
+}
+
 export function applyControl(action: Action, p = read(action)) {
   const button = document.getElementById(ids[action]);
   if (!button) return;
