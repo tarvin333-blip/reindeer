@@ -186,7 +186,7 @@ MUS={'bgm_intro':'title','bgm_story':'story','bgm_town':'village','bgm_victory':
 for f,n in MUS.items():copy(f'public/audio/{f}.mp3',f'12-music/{n}.mp3','Music: '+n.replace('-',' '))
 for z in range(1,6):
     copy(f'public/audio/explore_zone{z}.mp3',f'12-music/explore-zone-{z}-{ZONE[z-1]}.mp3',f'Exploration music, zone {z}',loop_seconds=LOOP[z]);copy(f'public/audio/amb_zone{z}.mp3',f'12-music/ambience-zone-{z}-{ZONE[z-1]}.mp3',f'Ambience, zone {z} (loops whole)')
-GROUP={'atk':'attacks','skill':'skills','boss':'enemies','cry':'unit-cries','fx':'effects','land':'block-landings','splat':'effects','ui':'interface'}
+GROUP={'farm':'farm','atk':'attacks','skill':'skills','boss':'enemies','cry':'unit-cries','fx':'effects','land':'block-landings','splat':'effects','ui':'interface'}
 for f in sorted(os.listdir('public/audio/sfx')):
     p=f[:-4].split('_',1)
     with wave.open('public/audio/sfx/'+f) as w:sec=round(w.getnframes()/w.getframerate(),2)
