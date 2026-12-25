@@ -89,7 +89,7 @@ function spawnAfterimages(canvasId: string, count: number, everyMs: number): voi
       const reach = src.nextElementSibling as HTMLCanvasElement | null; // the swung weapon around the hero canvas
       if (reach?.classList.contains('hero-reach') && reach.style.display === 'block') {
         const t = g.cloneNode() as HTMLCanvasElement, q = reach.getBoundingClientRect();
-        t.width = t.height = 64;
+        t.width = t.height = reach.width;
         t.getContext('2d')?.drawImage(reach, 0, 0);
         t.style.left = `${q.left - rr.left}px`;
         t.style.top = `${q.top - rr.top}px`;

@@ -43,7 +43,7 @@ const starter = [
   'wpn_sword','wpn_hammer','wpn_icestaff','wpn_bellwand','wpn_bow','wpn_scythe','wpn_candygs','wpn_krampaxe','wpn_shield'
 ];
 /** Sheet, column count and tile index of an item's own picture. */
-function equipmentTile(id: string): [string, number, number] {
+export function equipmentTile(id: string): [string, number, number] {
   const [, family, slot, job] = id.split('_');
   const set = id.startsWith('set_') ? sets.indexOf(family) : -1;
   if (set >= 0) return slot === 'wpn' ? ['weapons', sets.length, weapons.indexOf(job) * sets.length + set] : ['sets', sets.length, set + (slot === 'outfit' ? sets.length : 0)];

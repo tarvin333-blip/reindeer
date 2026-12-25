@@ -4733,7 +4733,7 @@ canvas.board-preview.held { cursor:grabbing; }
 .mate-slot.recoil-light { animation: recoilP 0.72s steps(2, end); }
 /* a fallen hero lies in the snow: a quarter turn keeps every pixel square */
 .mate-slot.down #bMateCanvas, .me-down #bPlayerCanvas { transform: translateY(27px) rotate(-90deg); filter: saturate(0.55) brightness(0.8); }
-.me-down .hero-reach, .mate-slot.down .hero-reach { transform: translateY(27px) rotate(-90deg); transform-origin: 50% 68.75%; filter: saturate(0.55) brightness(0.8); } /* the hat and weapon lie down with the body */
+.me-down .hero-reach, .mate-slot.down .hero-reach { transform: translateY(27px) rotate(-90deg); transform-origin: 50% 62.5%; filter: saturate(0.55) brightness(0.8); } /* the hat and weapon lie down with the body */
 .mate-slot.gone { opacity: 0.35; }
 #bMateCanvas.gift { animation: mateGift 0.5s steps(2, end); }
 @keyframes mateGift { 0%, 30% { filter: brightness(1.9); transform: translateY(-3px); } 60% { transform: translateY(-6px); } 100% { filter: none; transform: none; } }

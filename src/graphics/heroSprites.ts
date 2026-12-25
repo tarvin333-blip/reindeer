@@ -4,7 +4,7 @@ import { sharedImage } from './assetLoader';
 // Classes without a set keep the procedural 24px hero from heroRenderer.ts.
 import { drawHero24, type HeroRenderOptions } from './heroRenderer';
 import { save, isAdultMode } from '../state/saveStore';
-import { dressedFrame, gearKey, gearLookSheets, glowTick, MAP_SIZE, myGear, paintGlow, type GearLook } from './gearLook';
+import { dressedFrame, gearKey, gearLookSheets, glowTick, MAP_SIZE, myGear, paintGlow, WORN, type GearLook } from './gearLook';
 
 interface HeroSpriteSet {
   file: string;
@@ -192,21 +192,22 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   canvasEl.dataset.heroKey = key;
   canvasEl.dataset.glowKey = glow;
   c.imageSmoothingEnabled = false;
-  const wide = big || !!worn, whole = F === 64 && set.frame === 32;
-  const buf = compose(worn ? worn.cv : src, worn ? 0 : n, worn ? 64 : B, !!opts.flipX, !!opts.frozen);
+  const wide = big || !!worn, off = worn ? 16 : 0, whole = F === 64 && set.frame === 32;
+  const buf = compose(worn ? worn.cv : src, worn ? 0 : n, worn ? WORN : B, !!opts.flipX, !!opts.frozen);
   // the hero canvas never holds the glow: effects find the body by its pixels
   if (!same || whole) {
     c.clearRect(0, 0, F, F);
-    if (whole) c.drawImage(buf, wide ? 0 : 16, wide ? 0 : 28);
-    else c.drawImage(buf, wide ? -16 : 0, wide ? -28 : 0);
+    if (whole) c.drawImage(buf, wide ? -off : 16, wide ? -off : 28);
+    else c.drawImage(buf, wide ? -16 - off : 0, wide ? -28 - off : 0);
   }
   const shine = worn && plus ? (x: CanvasRenderingContext2D): void => {
     x.save();
-    if (opts.flipX) { x.translate(64, 0); x.scale(-1, 1); }
+    if (whole) x.translate(-16, -16);
+    if (opts.flipX) { x.translate(WORN, 0); x.scale(-1, 1); }
     paintGlow(x, worn, plus);
     x.restore();
   } : null;
-  if (whole) shine?.(c); else drawReach(canvasEl, wide ? buf : null, shine, !same);
+  if (whole) shine?.(c); else drawReach(canvasEl, wide ? buf : null, shine, !same, 16 - off);
 }
 
 /** One finished frame (flip, ice silhouette) on a scratch canvas. */
@@ -234,28 +235,28 @@ function scratch(B: number): HTMLCanvasElement {
   return cv;
 }
 
-/** The part of a 64px action frame outside the hero canvas: the swung weapon. */
-function drawReach(hero: HTMLCanvasElement, buf: HTMLCanvasElement | null, glow: ((c: CanvasRenderingContext2D) => void) | null = null, place = true): void {
+/** The part of a frame outside the hero canvas: the swung weapon. 96px; a plain 64px action frame lies `at` 16, 16. */
+function drawReach(hero: HTMLCanvasElement, buf: HTMLCanvasElement | null, glow: ((c: CanvasRenderingContext2D) => void) | null = null, place = true, at = 16): void {
   let cv = hero.nextElementSibling as HTMLCanvasElement | null;
   if (!cv?.classList.contains('hero-reach')) {
     if (!buf) return;
     cv = document.createElement('canvas');
     cv.className = 'px hero-reach';
-    cv.width = cv.height = 64;
+    cv.width = cv.height = WORN;
     hero.after(cv);
   }
   if (place) cv.style.display = buf ? 'block' : 'none';
   if (!buf) return;
   if (place) {
     const w = hero.offsetWidth;
-    cv.style.width = cv.style.height = `${w * 2}px`;
-    cv.style.left = `${hero.offsetLeft - w / 2}px`;
-    cv.style.top = `${hero.offsetTop - w * 0.875}px`;
+    cv.style.width = cv.style.height = `${w * 3}px`;
+    cv.style.left = `${hero.offsetLeft - w}px`;
+    cv.style.top = `${hero.offsetTop - w * 1.375}px`;
   }
   const c = cv.getContext('2d')!;
-  c.clearRect(0, 0, 64, 64);
-  c.drawImage(buf, 0, 0);
-  c.clearRect(16, 28, 32, 32);
+  c.clearRect(0, 0, WORN, WORN);
+  c.drawImage(buf, at, at);
+  c.clearRect(32, 44, 32, 32);
   glow?.(c);
 }
 
@@ -372,7 +373,7 @@ export function drawMenuHero(el: HTMLCanvasElement | null, opts: HeroRenderOptio
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, n, n);
   if (opts.flipX) c.setTransform(-1, 0, 0, 1, n, 0);
-  // frames with gear have 4 px more on each side and 8 above; a hat moves the bust down a little
+  // frames with gear have more room on each side and twice that above; a hat moves the bust down a little
   const pad = (frame.width - 32) / 2;
   c.drawImage(frame, (bust ? -4 : 2) - pad, bust ? (pad ? -6 : 0) : 4 - pad * 2);
 }

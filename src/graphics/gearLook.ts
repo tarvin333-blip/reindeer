@@ -9,13 +9,16 @@ import { ITEMS } from '../data/itemsAndStages';
 import { dev, save } from '../state/saveStore';
 import { sharedImage } from './assetLoader';
 import { HEADS } from './headAtlas';
+import { HOLD } from './holdAtlas';
+import { equipmentTile } from './winterArt';
 
 export interface GearLook { head?: string; weapon?: string; plus?: number }
 type Kind = 'chibi' | 'map' | 'act';
 type Rgb = [number, number, number];
 
-const MASK = `${import.meta.env.BASE_URL}assets/sprites/gear_mask.png`, HATS = `${import.meta.env.BASE_URL}assets/sprites/hats.png`;
-export const gearLookSheets = (): string[] => [MASK, HATS];
+const SPRITES = `${import.meta.env.BASE_URL}assets/sprites/`, MASK = `${SPRITES}gear_mask.png`, HATS = `${SPRITES}hats.png`, BARE = `${SPRITES}bare.png`;
+const icons = (sheet: string): string => `${import.meta.env.BASE_URL}assets/winter/${sheet}.webp`;
+export const gearLookSheets = (): string[] => [MASK, HATS, BARE, icons('weapons'), icons('starter'), icons('gear')];
 
 /** hats.png, 32x28 tiles, one row per class (tools/gear/pack.py cuts every hat to the width of each head); row 16 of a tile lies on the brow. */
 const HAT_TILES = ['beanie', 'helm', 'wizard', 'hood', 'crown', 'elfcap', 'summit', 'wolfhood', 'toycrown', 'hellcrown', 'elderwreath', 'ginger', 'holly', 'snowking', 'nutcracker', 'star', 'queen', 'krampus', 'caldera', 'sugar', 'astral', 'clockwork', 'aurora'];
@@ -76,6 +79,86 @@ export function cleanGear(head: unknown, weapon: unknown, plus: unknown): GearLo
 }
 export const gearKey = (g: GearLook | null): string => g ? `${g.head || ''}/${g.weapon || ''}` : '';
 
+// ───────────────────────── real weapons in the hand (PATCH 263) ─────────────────────────
+// Every other weapon than the class's first one is the item's own picture: turned to the angle of the hand in that
+// frame (holdAtlas.ts), re-inked at chibi size and laid on the hero without a painted weapon (bare.png).
+
+/** grip = the held point in the 40px icon, axis = where the icon points (90 = up), turn = mirrored along its axis so the edge looks forward, lean = held further from the face (wide heads). */
+interface Arm { grip: [number, number]; axis: number; scale: number; turn?: boolean; lean?: number; kind?: 'shield' | 'bow' | 'hang' }
+const STAFF: Arm = { grip: [14, 27], axis: 45, scale: 0.54 };
+const JOBS: Record<string, Arm> = {
+  striker: { grip: [7, 33], axis: 45, scale: 0.54 }, frost: STAFF, cleric: { grip: [11, 30], axis: 45, scale: 0.56, lean: 12 },
+  vanguard: { grip: [20, 20], axis: 90, scale: 0.42, kind: 'shield' }, archer: { grip: [18, 19], axis: 135, scale: 0.52, kind: 'bow' },
+  scythe: { grip: [18, 27], axis: 58, scale: 0.6, turn: true, lean: 14 }
+};
+const ARMS: Record<string, Arm> = {
+  wpn_sword: JOBS.striker, wpn_icestaff: STAFF, wpn_bellwand: { grip: [12, 29], axis: 45, scale: 0.54 }, wpn_bow: JOBS.archer, wpn_shield: { ...JOBS.vanguard, scale: 0.55 },
+  wpn_scythe: { grip: [14, 26], axis: 58, scale: 0.6 }, wpn_hammer: { grip: [10, 31], axis: 45, scale: 0.56, lean: 26 }, wpn_candygs: { grip: [7, 33], axis: 45, scale: 0.6 },
+  wpn_krampaxe: { grip: [10, 30], axis: 45, scale: 0.6, lean: 26 }, wpn_krampusmaw: { grip: [11, 30], axis: 45, scale: 0.6, lean: 26 }, wpn_hellbrand: { grip: [11, 30], axis: 45, scale: 0.62, lean: 26 },
+  wpn_summit: { grip: [20, 29], axis: 90, scale: 0.6, lean: 14 }, wpn_starscepter: { grip: [20, 29], axis: 90, scale: 0.58, lean: 14 }, wpn_aurorastaff: { grip: [15, 27], axis: 50, scale: 0.6, lean: 14 },
+  wpn_frostfang: { grip: [8, 32], axis: 45, scale: 0.58 }, wpn_nutblade: { grip: [28, 14], axis: 225, scale: 0.58 }, wpn_eternalfrost: { grip: [18, 27], axis: 58, scale: 0.6, turn: true, lean: 14 },
+  wpn_elderlantern: { grip: [20, 6], axis: 270, scale: 0.42, kind: 'hang' }
+};
+export const armOf = (id: string): Arm | undefined => id.startsWith('set_') ? JOBS[id.split('_')[3]] : ARMS[id];
+
+const TILE = 48, MID = 24, held = new Map<string, Uint8ClampedArray | null>();
+/** The item's picture turned by `deg` (clockwise), its grip in the middle of a 48px tile. Alpha 255 = weapon, 254 = its dark rim. */
+function turned(id: string, arm: Arm, deg: number): Uint8ClampedArray | null {
+  const key = `${id}|${deg}`, hit = held.get(key);
+  if (hit) return hit;
+  const [sheet, cols, n] = equipmentTile(id), src = n >= 0 ? read(icons(sheet)) : null;
+  if (!src) return null;
+  const out = new Uint8ClampedArray(TILE * TILE * 4), K = 5, t = deg * Math.PI / 180, cos = Math.cos(t), sin = Math.sin(t), ax = Math.cos(arm.axis * Math.PI / 180), ay = -Math.sin(arm.axis * Math.PI / 180);
+  const tx = n % cols * 40, ty = Math.floor(n / cols) * 40, light = (i: number): number => lum(out[i], out[i + 1], out[i + 2]);
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+    // 25 samples a pixel; the colour that covers most of it wins, so nothing is blended
+    const lit = new Map<number, number[]>(), ink = [0, 0, 0, 0];
+    let litN = 0;
+    for (let k = 0; k < K * K; k++) {
+      const X = (x + (k % K + 0.5) / K - MID - 0.5) / arm.scale, Y = (y + (((k / K) | 0) + 0.5) / K - MID - 0.5) / arm.scale;
+      let u = X * cos + Y * sin, v = -X * sin + Y * cos;
+      if (arm.turn) { const d = 2 * (u * ax + v * ay); u = d * ax - u; v = d * ay - v; }
+      const sx = Math.floor(u + arm.grip[0] + 0.5), sy = Math.floor(v + arm.grip[1] + 0.5);
+      if (sx < 0 || sy < 0 || sx > 39 || sy > 39) continue;
+      const s = ((ty + sy) * src.width + tx + sx) * 4, r = src.data[s], g = src.data[s + 1], b = src.data[s + 2];
+      if (src.data[s + 3] < 129) continue;
+      if (lum(r, g, b) > 0.225) {
+        const q = (r >> 5) << 10 | (g >> 5) << 5 | b >> 5, c = lit.get(q) ?? [0, 0, 0, 0];
+        c[0] += r; c[1] += g; c[2] += b; c[3]++; litN++;
+        lit.set(q, c);
+      } else { ink[0] += r; ink[1] += g; ink[2] += b; ink[3]++; }
+    }
+    if (litN + ink[3] < 11) continue;
+    let best = ink;
+    if (litN >= 8) { best = [0, 0, 0, 0]; for (const c of lit.values()) if (c[3] > best[3]) best = c; }
+    const i = (y * TILE + x) * 4;
+    out[i] = best[0] / best[3]; out[i + 1] = best[1] / best[3]; out[i + 2] = best[2] / best[3]; out[i + 3] = 255;
+  }
+  // loose sparks round the picture stay behind: only the biggest piece is held
+  const part = new Uint8Array(TILE * TILE);
+  let size = 0, big = 0;
+  for (let s = 0, id = 1; s < part.length; s++) {
+    if (part[s] || !out[s * 4 + 3]) continue;
+    const list = [s];
+    part[s] = id;
+    for (let k = 0; k < list.length; k++) for (const j of [-1, 1, -TILE, TILE, -TILE - 1, -TILE + 1, TILE - 1, TILE + 1]) { const q = list[k] + j; if (out[q * 4 + 3] && !part[q]) { part[q] = id; list.push(q); } }
+    if (list.length > size) { size = list.length; big = id; }
+    id++;
+  }
+  for (let s = 0; s < part.length; s++) if (part[s] !== big) out[s * 4 + 3] = 0;
+  const rim: number[] = [];
+  for (let y = 1; y < TILE - 1; y++) for (let x = 1; x < TILE - 1; x++) {
+    const i = (y * TILE + x) * 4;
+    if (!out[i + 3] && [i - 4, i + 4, i - TILE * 4, i + TILE * 4].some(j => out[j + 3] === 255 && light(j) > 0.2)) rim.push(i);
+  }
+  for (const i of rim) { out[i] = 36; out[i + 1] = 28; out[i + 2] = 48; out[i + 3] = 254; }
+  if (held.size > 400) held.clear();
+  held.set(key, out);
+  return out;
+}
+/** Is this weapon laid into the hand as a real thing (true), or is it the one painted on the hero? */
+const real = (cls: string, id = ''): Arm | undefined => id && id !== OWN[cls] && HOLD[cls] ? armOf(id) : undefined;
+
 // ───────────────────────── dressing a frame ─────────────────────────
 
 interface Frame { cv: HTMLCanvasElement; W: number; solid: Uint8Array; weapon: number[]; rim: number[][]; cx: number; cy: number; ry: number }
@@ -95,11 +178,11 @@ function read(path: string): ImageData | null {
 }
 
 const ROWS = Object.keys(HEADS), outfits = new Map<string, Frame[]>();
-/** Room around the 32px body: battle frames share the 64px layout of the action sheets, map frames get 4 px each side and 8 above. */
+/** Room around the 32px body for hats and long weapons: battle frames are 96px (a 64px action frame lies at 16, 16), map frames get 9 px each side and 18 above. */
+export const WORN = 96, MAP_SIZE = 50;
 const LAYOUT: Record<Kind, { size: number; x: number; y: number; B: number; mx: number; my: number }> = {
-  chibi: { size: 64, x: 16, y: 28, B: 32, mx: 0, my: 0 }, map: { size: 40, x: 4, y: 8, B: 32, mx: 416, my: 0 }, act: { size: 64, x: 0, y: 0, B: 64, mx: 0, my: 32 }
+  chibi: { size: WORN, x: 32, y: 44, B: 32, mx: 0, my: 0 }, map: { size: MAP_SIZE, x: 9, y: 18, B: 32, mx: 416, my: 0 }, act: { size: WORN, x: 16, y: 16, B: 64, mx: 0, my: 32 }
 };
-export const MAP_SIZE = 40;
 
 /** One frame of the hero wearing `g`, or null while a sheet is still loading. */
 export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook): Frame | null {
@@ -110,6 +193,7 @@ export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook): F
   if (list?.[n]) { if (outfits.size > 20) { outfits.delete(key); outfits.set(key, list); } return list[n]; }
   const src = read(`${import.meta.env.BASE_URL}assets/sprites/${cls}_${kind}.png`), mask = read(MASK), hats = read(HATS);
   if (!src || !mask || !hats) return null;
+  if (real(cls, g.weapon) && (!read(BARE) || !read(icons(equipmentTile(g.weapon!)[0])))) return null;
   if (!list) {
     outfits.set(key, list = []);
     if (outfits.size > 36) outfits.delete(outfits.keys().next().value!); // the outfit nobody has worn for longest
@@ -119,19 +203,48 @@ export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook): F
 
 function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, mask: ImageData, hats: ImageData): Frame {
   const L = LAYOUT[kind], W = L.size, h = HEADS[cls], out = new ImageData(W, W), o = out.data;
-  const [dx, dy] = h[kind][n] ?? [0, 0], ox = (kind === 'act' ? 16 : L.x) + dx, oy = (kind === 'act' ? 28 : L.y) + dy; // the head's frame-0 origin on this canvas
-  const mark = new Uint8Array(W * W); // 1 weapon, 2 antler, 3 own cap, 4 sheath
+  const [dx, dy] = h[kind][n] ?? [0, 0], ox = L.x + (kind === 'act' ? 16 : 0) + dx, oy = L.y + (kind === 'act' ? 28 : 0) + dy; // the head's frame-0 origin on this canvas
+  const mark = new Uint8Array(W * W), arm = real(cls, g.weapon), bare = arm && read(BARE); // 1 weapon, 2 antler, 3 own cap, 4 sheath, 5 dark rim of a real weapon
   const set = (i: number, c: Rgb): void => { o[i * 4] = c[0]; o[i * 4 + 1] = c[1]; o[i * 4 + 2] = c[2]; o[i * 4 + 3] = 255; };
   const row = ROWS.indexOf(cls) * 96;
   for (let y = 0; y < L.B; y++) for (let x = 0; x < L.B; x++) {
     const s = (y * src.width + n * L.B + x) * 4, m = ((row + L.my + y) * mask.width + L.mx + n * L.B + x) * 4, i = (y + L.y) * W + x + L.x;
-    if (src.data[s + 3]) { o[i * 4] = src.data[s]; o[i * 4 + 1] = src.data[s + 1]; o[i * 4 + 2] = src.data[s + 2]; o[i * 4 + 3] = src.data[s + 3]; }
-    if (mask.data[m + 3]) mark[i] = mask.data[m] ? (mask.data[m + 1] ? 4 : 1) : mask.data[m + 1] ? 2 : 3;
+    if (bare) { for (let k = 0; k < 4; k++) o[i * 4 + k] = bare.data[m + k]; }
+    else if (src.data[s + 3]) { o[i * 4] = src.data[s]; o[i * 4 + 1] = src.data[s + 1]; o[i * 4 + 2] = src.data[s + 2]; o[i * 4 + 3] = src.data[s + 3]; }
+    if (mask.data[m + 3] && !(bare && mask.data[m])) mark[i] = mask.data[m] ? (mask.data[m + 1] ? 4 : 1) : mask.data[m + 1] ? 2 : 3;
   }
+  // a real weapon: in front of the body before the hat goes on, behind it when everything else is there
+  const hand = arm && HOLD[cls][kind][n];
+  const wield = (): void => {
+    if (!arm || !hand) return;
+    const [x, y, dir, back, aim, sx, sy] = hand, own = arm.kind === 'shield' && sx !== undefined;
+    const d = arm.kind === 'shield' ? 90 : arm.kind === 'bow' ? aim : arm.kind === 'hang' ? 270 + Math.round((dir - 66) / 5) : !back && dir > 45 && dir < 100 ? dir - (arm.lean ?? 0) : dir;
+    const art = turned(g.weapon!, arm, Math.round((arm.axis - d) / 2) * 2), under = back && !own && arm.kind !== 'bow';
+    if (!art) return;
+    let X0 = L.x + (own ? sx : x) - MID, Y0 = L.y + (own ? sy : y) - MID, x0 = TILE, x1 = 0;
+    for (let k = 0; k < TILE * TILE; k++) if (art[k * 4 + 3]) { x0 = Math.min(x0, k % TILE); x1 = Math.max(x1, k % TILE); }
+    if (arm.kind === 'hang') Y0 -= 4;
+    // too long for this canvas: the hand moves up the shaft
+    const over = Math.max(X0 + x1 - W + 1, -X0 - x0, 0), cos = Math.cos(d * Math.PI / 180);
+    if (over && !arm.kind && Math.abs(cos) > 0.4) { const q = Math.min(over / Math.abs(cos), 9); X0 -= Math.round(q * cos); Y0 += Math.round(q * Math.sin(d * Math.PI / 180)); }
+    for (let k = 0; k < TILE * TILE; k++) {
+      const a = art[k * 4 + 3], X = X0 + k % TILE, Y = Y0 + ((k / TILE) | 0), i = Y * W + X;
+      if (!a || X < 0 || Y < 0 || X >= W || Y >= W || (under && o[i * 4 + 3])) continue;
+      set(i, [art[k * 4], art[k * 4 + 1], art[k * 4 + 2]]); mark[i] = a === 255 ? 1 : 5;
+    }
+    if (under || arm.kind === 'shield') return;
+    const [lit, dark] = HOLD[cls].skin.map(hex); // the fist closes over the grip
+    for (const [a, b] of [[-1, 0], [-1, 1], [2, 0], [2, 1], [0, -1], [1, -1], [0, 2], [1, 2], [0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const X = L.x + x + a, Y = L.y + y + b - (arm.kind === 'hang' ? 4 : 0);
+      if (X >= 0 && Y >= 0 && X < W && Y < W) { set(Y * W + X, a < 0 || a > 1 || b < 0 || b > 1 ? [36, 28, 48] : b ? dark : lit); mark[Y * W + X] = 5; }
+    }
+  };
+  const last = !!hand?.[3] && arm!.kind !== 'bow' && !(arm!.kind === 'shield' && cls === 'vanguard');
+  if (!last) wield();
   const at = (i: number): number => lum(o[i * 4], o[i * 4 + 1], o[i * 4 + 2]);
 
   // the weapon in its own colours
-  const ramp = g.weapon && g.weapon !== OWN[cls] ? weaponRamp(g.weapon) : undefined, tint = ramp && rgb(ramp);
+  const ramp = !arm && g.weapon && g.weapon !== OWN[cls] ? weaponRamp(g.weapon) : undefined, tint = ramp && rgb(ramp);
   for (let i = 0; i < mark.length; i++) if (mark[i] === 1 && tint) set(i, shade(tint, at(i)));
   for (let i = 0; i < mark.length; i++) if (mark[i] === 4) { // sheath: core, then a dark edge where nothing is drawn
     set(i, tint ? tint[1] : hex('#6a2438'));
@@ -161,7 +274,7 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
     // ears and ponytails go under a hood
     if (hood) for (const [x0, x1, y0, y1] of TUCK[cls] ?? []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = (oy + y) * W + ox + x;
-      if (oy + y >= 0 && oy + y < W && ox + x >= 0 && ox + x < W && mark[i] !== 1) { o[i * 4 + 3] = 0; mark[i] = 0; }
+      if (oy + y >= 0 && oy + y < W && ox + x >= 0 && ox + x < W && mark[i] !== 1 && mark[i] !== 5) { o[i * 4 + 3] = 0; mark[i] = 0; }
     }
     for (let x = 0; x < 32; x++) {
       const X = hx + x;
@@ -172,7 +285,7 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
       for (let y = 0; y < top; y++) { const i = (hy + y) * W + X; if (hy + y >= 0 && !mark[i]) o[i * 4 + 3] = 0; }
       for (let y = 0; y < 28; y++) {
         const Y = hy + y, s = px(x, y), i = Y * W + X;
-        if (Y < 0 || Y >= W || !hats.data[s + 3] || mark[i] === 1 || mark[i] === 2) continue;
+        if (Y < 0 || Y >= W || !hats.data[s + 3] || mark[i] === 1 || mark[i] === 2 || mark[i] === 5) continue;
         if (open(s)) { if (!o[i * 4 + 3]) set(i, [30, 26, 44]); } else { set(i, [hats.data[s], hats.data[s + 1], hats.data[s + 2]]); mark[i] = 0; }
       }
     }
@@ -189,7 +302,7 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
       seen[i] = 1;
       for (let k = 0; k < part.length; k++) {
         const p = part[k], px0 = p % W, py0 = (p / W) | 0;
-        if (mark[p] === 1 || py0 >= low) keep = true;
+        if (mark[p] === 1 || mark[p] === 5 || py0 >= low) keep = true;
         for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) {
           const X = px0 + a, Y = py0 + b, j = Y * W + X;
           if (X >= 0 && Y >= 0 && X < W && Y < W && !seen[j] && o[j * 4 + 3]) { seen[j] = 1; part.push(j); }
@@ -198,6 +311,8 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
       if (!keep && part.length <= 8) for (const p of part) o[p * 4 + 3] = 0;
     }
   }
+
+  if (last) wield();
 
   const cv = document.createElement('canvas');
   cv.width = cv.height = W;
