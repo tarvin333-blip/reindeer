@@ -2,6 +2,7 @@ import { myGear, nextGlow } from '../graphics/gearLook';
 import { imbueText } from '../data/classBlocks';
 import { mailTick, openMail } from './mailModal';
 import { showUnlocks } from './unlockTour';
+import { useBagItem } from './bagModal';
 import { hasGoodsArt, materialIcon, winterImage } from '../graphics/winterArt';
 import { sceneCard } from '../graphics/arenaArt';
 import { bindBoardSliders, boardGlass, boardPairs, boardSliders } from './boardView';
@@ -33,7 +34,8 @@ import { GEAR_COLOR_HEX, GEAR_COLOR_NAME, GEAR_SETS, SET_COOLDOWN, SET_MIN_CLEAR
 import { canEquipItem, setCounts } from '../battle/gearSetFx';
 import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { BIOMES, LOOT_BY_ID } from '../data/exploreData';
-import { endgameShopOpen, shopCatalog, shopItemIcon, shopPrice, purchaseBlock, purchaseShopItem } from '../data/shop';
+import { canPay, cook, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost } from '../data/craft';
+import { BAG_STACK, endgameShopOpen, shopCatalog, shopItemIcon, shopPrice, purchaseBlock, purchaseShopItem } from '../data/shop';
 import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
 import {
@@ -291,7 +293,7 @@ export function openFacilityTab(id: FacilityId, sub: string): void {
     uiFlags.craftSubTab = sub as 'gear' | 'enhance' | 'units';
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
   } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills' | 'runes';
-  else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'quests' | 'bond';
+  else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'cook' | 'quests' | 'bond';
   else if (id === 'shop' && (sub === 'buy' || sub === 'sell' || sub === 'skins')) setShopTabSilent(sub);
   openFacilityDrawer(id);
 }
@@ -518,7 +520,7 @@ export function sellLoot(id: string, one = false): void {
   if (FORGE_MATS.includes(id) && (sellConfirm.id !== id || performance.now() - sellConfirm.t > 3000)) {
     sellConfirm = { id, t: performance.now() };
     SFX.click();
-    showToast(`Needed for ENHANCE! Tap again to sell.`);
+    showToast('The Forge needs this! Tap again to sell.');
     return;
   }
   sellConfirm = { id: '', t: 0 };
@@ -533,6 +535,13 @@ export function sellLoot(id: string, one = false): void {
 }
 
 export function sellAllLoot(): void {
+  if (sellConfirm.id !== '*' || performance.now() - sellConfirm.t > 4000) {
+    sellConfirm = { id: '*', t: performance.now() };
+    SFX.click();
+    showToast('They also cook meals and make set gear. Tap again to sell all.');
+    return;
+  }
+  sellConfirm = { id: '', t: 0 };
   let total = 0;
   for (const id of Object.keys(save.loot || {})) if (!FORGE_MATS.includes(id)) total += sellLootInternal(id);
   if (!total) return;
@@ -1005,19 +1014,19 @@ export function renderLobby(): void {
       name: 'Winter Blacksmith',
       role: 'Village Weaponsmith',
       img: `${import.meta.env.BASE_URL}assets/npcs/forge.png`,
-      line: lv >= 2 ? 'The furnace is upgraded! Come forge rare weapons or level up your units to the max!' : 'Welcome to the Forge! Upgrade the shop to unlock high-level secret blueprints!'
+      line: lv >= 2 ? 'The furnace is hot! What shall we make today?' : 'Welcome! A better furnace means better blueprints.'
     },
     shop: {
       name: 'Reindeer Shopkeeper',
       role: 'Cocoa & Potion Seller',
       img: `${import.meta.env.BASE_URL}assets/npcs/shop.png`,
-      line: lv >= 2 ? 'Lots of new rare goods! Grab warm cocoa or a strike haste potion for the boss fight~' : 'Some warm cocoa? Upgrade the shop to unlock secret items and shop-wide discounts!'
+      line: lv >= 2 ? 'New goods today! Cocoa before the boss fight?' : 'Some warm cocoa? A bigger shop has better goods!'
     },
     tavern: {
       name: 'Reindeer Bartender',
       role: 'Tavern Owner',
       img: `${import.meta.env.BASE_URL}assets/npcs/tavern.png`,
-      line: 'Drop by for free coin quests, upgrade the tavern to reveal secret units, or give gifts to build bonds ♥'
+      line: 'Hungry? Bring me what the monsters drop and I will cook.'
     }
   };
   const npc = npcInfo[fid];
@@ -1252,7 +1261,7 @@ function renderCabinContent(container: HTMLElement): void {
           </div>
         </div>
         <div class="hs-stats">
-          <div class="hs-name">${save.name} <span>LV.${save.level} ${cls.th}</span></div>
+          <div class="hs-name">${save.name} <span>LV.${save.level}</span></div>
           <div class="hs-xp"><i style="width:${Math.min(100, Math.round(save.xp / xpToNext(save.level) * 100))}%"></i></div>
           <div class="hs-grid">
             <span>❤ ${curHp}/${pSt.maxHp}</span><span>⚔ ${st.atk}</span>
@@ -1441,6 +1450,34 @@ export function salvageGear(id: string): void {
   renderLobby();
 }
 
+/** What a recipe costs, each with what the player owns (red = not enough). */
+function matsHtml(c: Cost): string {
+  const one = (icon: string, have: number, need: number, name: string) => `<span class="mat ${have < need ? 'short' : ''}" title="${name}">${icon}<b>${Math.min(have, 999)}</b>/${need}</span>`;
+  return `<div class="mat-row">${Object.entries(c.mats).map(([id, n]) => one(materialIcon(id, LOOT_BY_ID[id].icon), save.loot?.[id] || 0, n, LOOT_BY_ID[id].name)).join('')}</div>`;
+}
+
+export function cookMeal(id: string): void {
+  if (!cook(save, id)) return;
+  SFX.craft();
+  bumpQuest('cook');
+  persistSave();
+  renderLobby();
+  showToast(`${mealOf(id)!.name} is in your bag 🎒`);
+}
+export function eatCooked(id: string): void {
+  useBagItem(id);
+  renderLobby();
+}
+export function craftSet(id: string): void {
+  if (!craftSetPiece(save, id)) return;
+  SFX.craft();
+  bumpQuest('craft');
+  bumpQuest('set_craft');
+  persistSave();
+  renderLobby();
+  showToast(`Crafted ${ITEMS[id].name}! Wear it in the Cabin.`);
+}
+
 function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   const isGear = uiFlags.craftSubTab === 'gear';
   const shortSlot: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
@@ -1458,30 +1495,43 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   }
 
   if (isGear) {
-    const craftables = Object.values(ITEMS).filter(it => it.cost);
-    const it = pickSel('gear', craftables);
-    const entries: GridEntry[] = craftables.map(x => ({
+    const basics = Object.values(ITEMS).filter(it => it.cost), sets = setPieces(save.classId).map(id => ITEMS[id]);
+    const it = pickSel('gear', [...basics, ...sets]);
+    const setEntries: GridEntry[] = sets.map(x => {
+      const known = setPieceKnown(save, x.id), own = save.inventory.includes(x.id);
+      return { id: x.id, label: x.name, locked: !known && !own, rar: known || own ? itemRarity(x.id) : undefined, badge: own ? '✓' : undefined, draw: el => drawItemIcon16(el, x.id) };
+    });
+    const entries: GridEntry[] = basics.map(x => ({
       id: x.id, label: x.name, locked: !blueprintReady(x.id), rar: blueprintReady(x.id) ? itemRarity(x.id) : undefined,
       badge: save.inventory.includes(x.id) ? '✓' : undefined,
       draw: el => drawItemIcon16(el, x.id)
     }));
     const owned = save.inventory.includes(it.id);
     const reqLv = craftLevel(it.id);
-    const cost = it.cost!;
     let info: string;
-    if (!blueprintReady(it.id)) {
+    if (it.set) {
+      const c = setPieceCost(it.id), known = setPieceKnown(save, it.id);
+      info = !known && !owned
+        ? `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>${GEAR_SETS[it.set].name}</b><span class="info-tag">${shortSlot[it.slot]}</span></div>
+        <div class="info-text">Beat the guardian of Zone ${it.dropZone} to learn this set. Its pieces also drop there.</div>
+        <div class="info-actions"><button class="px-btn" disabled>🔒 GUARDIAN ${it.dropZone}</button></div>`
+        : `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${it.name}</b><span class="info-tag" style="color:${RARITY_COLOR[itemRarity(it.id)]};">${itemRarity(it.id).toUpperCase()} • ${shortSlot[it.slot]}</span></div>
+        <div class="info-text">${statLine(it.id, 0)}${gearExtraHtml(it.id)}</div>${owned ? '' : matsHtml(c)}
+        <div class="info-actions">${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `<span class="info-price">🪙 ${c.coins}\u00a0G</span><button class="px-btn btn-gold" ${canPay(save, c) ? '' : 'disabled'} onclick="craftSet('${it.id}')">CRAFT</button>`}</div>`;
+    } else if (!blueprintReady(it.id)) {
       info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>??? Secret blueprint</b><span class="info-tag">${shortSlot[it.slot]}</span></div>
         <div class="info-text">${it.summit ? 'Summit blueprint · Clear Frost Tower Floor 20 and upgrade the Forge.' : 'Rare gear is revealed when you upgrade the furnace!'}</div>
         <div class="info-actions"><button class="px-btn" disabled>🔒 ${it.summit && forgeLv >= reqLv ? 'TOWER F20' : 'FORGE LV.' + reqLv}</button></div>`;
     } else {
+      const cost = it.cost!;
       const canAfford = save.coins >= cost.coins && save.gems >= cost.gems;
       info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${it.name}</b><span class="info-tag" style="color:${RARITY_COLOR[itemRarity(it.id)]};">${itemRarity(it.id).toUpperCase()} • ${shortSlot[it.slot]}</span></div>
         <div class="info-text">${statLine(it.id, 0)}${gearExtraHtml(it.id)}</div>
         <div class="info-actions"><span class="info-price">🪙 ${cost.coins} 💎 ${cost.gems}</span>
           ${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `<button class="px-btn btn-gold" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}</div>`;
     }
-    container.innerHTML = subTabs + `<div class="fit-scroll">${iconGridHtml('gear', entries, it.id)}</div><div class="px-inset info-panel">${info}</div>`;
-    drawGrid('gear', entries);
+    container.innerHTML = subTabs + `<div class="fit-scroll">${iconGridHtml('gear', entries, it.id)}<div class="fit-tabs-note" style="margin:7px 0 3px">SET GEAR • FROM MONSTER MATERIALS</div>${iconGridHtml('gear', setEntries, it.id)}</div><div class="px-inset info-panel">${info}</div>`;
+    drawGrid('gear', [...entries, ...setEntries]);
     revealSelectedGear(container);
     drawItemIcon16(document.getElementById('infoIco') as HTMLCanvasElement | null, it.id);
   } else {
@@ -1623,7 +1673,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
     const d = LOOT_BY_ID[selId], n = save.loot?.[selId] || 0, each = Math.round(d.price * lootMult);
     const forge = FORGE_MATS.includes(selId);
     info = `<div class="info-head">${materialIcon(selId, d.icon)}<b>${d.name}</b><span class="info-tag">x${n}</span></div>
-      <div class="info-text">${d.use ? `<b style="color:var(--berry-d);">🔨 ${d.use}.</b> Keep it unless you have plenty.` : 'Monster material. No other use yet: sell it for coins (crafting is planned).'}</div>
+      <div class="info-text">${lootUse(selId) ? `${lootUse(selId)}.` : 'Only good for selling.'}</div>
       <div class="info-actions"><span class="info-price">🪙 ${each}\u00a0G each</span>
         <button class="px-btn" onclick="sellLoot('${selId}', true)">SELL 1</button>
         <button class="px-btn ${forge ? '' : 'btn-gold'}" onclick="sellLoot('${selId}')">SELL x${n} = ${each * n}\u00a0G</button></div>
@@ -1632,7 +1682,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   container.innerHTML = `${tabs}<div class="fit-scroll">${grid}</div><div class="px-inset info-panel">${info}</div>`;
 }
 
-export function setTavernSubTab(sub: 'recruit' | 'quests' | 'bond'): void {
+export function setTavernSubTab(sub: 'recruit' | 'cook' | 'quests' | 'bond'): void {
   SFX.click();
   uiFlags.tavernSubTab = sub;
   renderLobby();
@@ -1715,6 +1765,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
   const head = `
     <div class="fit-tabs">
       <button class="inv-filter-btn ${tab === 'recruit' ? 'active' : ''}" onclick="setTavernSubTab('recruit')">RECRUIT</button>
+      <button class="inv-filter-btn ${tab === 'cook' ? 'active' : ''}" onclick="setTavernSubTab('cook')">COOK</button>
       <button class="inv-filter-btn ${tab === 'quests' ? 'active' : ''}" onclick="setTavernSubTab('quests')">QUESTS${claimableCount > 0 ? ` (${claimableCount}!)` : ''}</button>
       <button class="inv-filter-btn ${tab === 'bond' ? 'active' : ''}" onclick="setTavernSubTab('bond')">BOND ♥</button>
     </div>
@@ -1723,6 +1774,25 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
       <button class="px-btn btn-gold" ${canBuyMeal ? '' : 'disabled'} onclick="eatTavernMeal()">${mealReady ? '✓ FULL' : '🍲 25\u00a0G'}</button>
     </div>
   `;
+
+  if (tab === 'cook') {
+    const m = pickSel('meal', MEALS), known = mealKnown(save, m), have = save.bag?.[m.id] || 0, cost = mealCost(m);
+    const entries: GridEntry[] = MEALS.map(x => ({ id: x.id, label: x.name, dataIcon: x.id, locked: !mealKnown(save, x), badge: save.bag?.[x.id] ? `x${save.bag[x.id]}` : undefined }));
+    const eaten = mealOf(save.meal?.id), fresh = save.meal?.id === m.id && save.meal.left >= MEAL_FIGHTS;
+    const worn = Object.values(GEAR_SETS).find(s => s.p2.kind === m.kind && (setCounts()[s.id] || 0) >= 2);
+    const info = !known
+      ? `<div class="info-head"><canvas class="px ic-12-2x mystery-silhouette" data-icon="${m.id}" width="12" height="12"></canvas><b>??? Secret recipe</b><span class="info-tag">ZONE ${m.zone}</span></div>
+        <div class="info-text">Open Zone ${m.zone} of the Wilds: its monsters carry what this meal needs.</div>
+        <div class="info-actions"><button class="px-btn" disabled>🔒 ZONE ${m.zone}</button></div>`
+      : `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${m.id}" width="12" height="12"></canvas><b>${m.name}</b><span class="info-tag">${MEAL_FIGHTS} fights</span></div>
+        <div class="info-text">${m.desc}.${worn ? ` <b style="color:var(--berry-d);">Your ${worn.name} set already does this.</b>` : ''}</div>
+        ${matsHtml(cost)}
+        <div class="info-actions"><span class="info-price meal-now">${eaten ? `Eaten: ${eaten.name}, ${save.meal!.left} left` : 'One meal works at a time'}</span>
+          ${have ? `<button class="px-btn" ${fresh ? 'disabled' : ''} onclick="eatCooked('${m.id}')">${fresh ? 'EATEN' : 'EAT'}</button>` : ''}
+          <button class="px-btn btn-gold" ${canPay(save, cost) && have < BAG_STACK ? '' : 'disabled'} onclick="cookMeal('${m.id}')">${have >= BAG_STACK ? 'BAG FULL' : 'COOK'}</button></div>`;
+    container.innerHTML = head + `<div class="fit-scroll">${iconGridHtml('meal', entries, m.id)}</div><div class="px-inset info-panel">${info}</div>`;
+    return;
+  }
 
   if (tab === 'quests') {
     container.innerHTML = head + `<div class="fit-scroll"><div style="display:flex; flex-direction:column; gap:5px;">
@@ -1758,10 +1828,10 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     const bonusTxt = tavernLv > 1 ? `Bond XP +${Math.round((getTavernBondXpMult(tavernLv) - 1) * 100)}%` : '+6% power per heart';
     const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b>
         <span class="info-tag">${'♥'.repeat(blv)}<span style="opacity:0.25;">${'♥'.repeat(5 - blv)}</span></span></div>
-      <div class="info-text">Bond LV.${blv}${blv > 1 ? ` • power +${(blv - 1) * 6}%` : ''}${blv >= 5 ? ' • ★ MAX' : ''}</div>
+      <div class="info-text">Bond LV.${blv}${blv > 1 ? ` • power +${(blv - 1) * 6}%` : ''}${blv >= 5 ? ' • ★ MAX' : ''} • ${bonusTxt}</div>
       <div class="bond-bar-track"><div class="bond-bar-fill" style="width:${pct}%;"></div></div>
-      ${blv >= 5 ? '' : `<div class="gift-row">${BOND_GIFTS.map(g => `<button class="px-btn" ${save.coins >= g.costCoins ? '' : 'disabled'} title="${g.desc}" onclick="giveBondGift('${u.id}','${g.id}')">${g.name}<br/><b>🪙${g.costCoins}</b> +${g.bondXp}♥</button>`).join('')}</div>`}`;
-    container.innerHTML = head.replace('</div>\n    <div class="meal-strip">', `<span class="fit-tabs-note">${bonusTxt}</span></div>\n    <div class="meal-strip">`) +
+      ${blv >= 5 ? '' : `<div class="gift-row">${BOND_GIFTS.map(g => `<button class="px-btn" ${save.coins >= g.costCoins ? '' : 'disabled'} title="${g.desc}" onclick="giveBondGift('${u.id}','${g.id}')"><span>${g.name}</span><b>🪙${g.costCoins}</b><i>+${g.bondXp} ♥</i></button>`).join('')}</div>`}`;
+    container.innerHTML = head +
       `<div class="fit-scroll">${iconGridHtml('bond', entries, u.id)}</div><div class="px-inset info-panel">${info}</div>`;
     drawGrid('bond', entries);
     paintInfoUnit(u);

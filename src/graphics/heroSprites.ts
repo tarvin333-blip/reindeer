@@ -374,7 +374,7 @@ export function drawMenuHero(el: HTMLCanvasElement | null, opts: HeroRenderOptio
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, n, n);
   if (opts.flipX) c.setTransform(-1, 0, 0, 1, n, 0);
-  // frames with gear have more room on each side and twice that above; a hat moves the bust down a little
+  // frames with gear have more room on each side and twice that above; in a bust one pixel of that is kept for the hat
   const pad = (frame.width - 32) / 2;
-  c.drawImage(frame, (bust ? -4 : 2) - pad, bust ? (pad ? -6 : 0) : 4 - pad * 2);
+  c.drawImage(frame, (bust ? -4 : 2) - pad, bust ? (pad ? 1 - pad * 2 : 0) : 4 - pad * 2);
 }

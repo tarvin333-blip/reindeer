@@ -6,7 +6,9 @@ const goods = [
   'tail','crystal','wisp','coal','thread',
   'bauble','star_frag','enh_stone','heal_glacier','buy_gem',
   'realm_6','realm_6_b','realm_7','realm_7_b','realm_8',
-  'realm_8_b','realm_9','realm_9_b','realm_10','realm_10_b'
+  'realm_8_b','realm_9','realm_9_b','realm_10','realm_10_b',
+  'meal_1','meal_2','meal_3','meal_4','meal_5',
+  'meal_6','meal_7','meal_8','meal_9','meal_10'
 ];
 const gear = [
   'head_summit','outfit_summit','wpn_summit','wpn_frostfang','wpn_aurorastaff',

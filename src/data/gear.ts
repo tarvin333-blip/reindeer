@@ -5,8 +5,8 @@ import { facilityLimit } from './campFacilities';
 import { ITEMS, BASE_PLUS, MAX_PLUS, RARITY_ORDER, itemRarity, plusMult, type ItemDef, type Rarity } from './itemsAndStages';
 import { save } from '../state/saveStore';
 
-/** Materials the Forge uses: never sold by SELL ALL. */
-export const FORGE_MATS = ['enh_stone', 'star_frag'];
+/** Rare Forge materials: never sold by SELL ALL. */
+export const FORGE_MATS = ['enh_stone', 'star_frag', 'bauble'];
 
 export const gearPlus = (id: string): number => save.gearPlus?.[id] || 0;
 

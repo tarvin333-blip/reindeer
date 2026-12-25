@@ -18,7 +18,7 @@ import { getBondLevel } from './tavernData';
 export type QKey =
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -210,6 +210,15 @@ export const QUESTS: QuestDef[] = [
   { id: 'qt_skill', npc: 'tavern', title: 'Hero Training', target: 2, key: 'skill',
     teach: 'Every hero level gives a <b>skill point</b>. Spend them in <b>Cabin → SKILLS</b>: auto skills fire when you break enough blocks of their colour.',
     goal: 'Spend 2 skill points', reward: { sp: 1 }, go: { fac: 'cabin', sub: 'skills' } },
+  { id: 'qt_cook', chain: 'kitchen', npc: 'tavern', title: 'Something Warm', target: 1, key: 'cook', minLevel: 3,
+    teach: 'Monster materials make good meals. <b>Tavern → COOK</b> turns 3 + 3 of a zone\'s materials into a meal. Eat it, and it helps you in your next <b>5 fights</b>.',
+    goal: 'Cook 1 meal', reward: { coins: 80, loot: { crumb: 3, jelly: 3 } }, go: { fac: 'tavern', sub: 'cook' } },
+  { id: 'qt_cook5', chain: 'kitchen', npc: 'tavern', title: 'Five Pots Later', target: 5, key: 'cook',
+    teach: 'Every zone has its own recipe, and the next one opens with the next zone. One meal works at a time, so pick the one that fits your deck.',
+    goal: 'Cook 5 meals', reward: { sp: 1 }, go: { fac: 'tavern', sub: 'cook' } },
+  { id: 'qf_setcraft', chain: 'set_craft', npc: 'forge', title: 'Made, Not Found', needStar: 3, target: 1, key: 'set_craft',
+    teach: 'Beat a zone\'s guardian and I can make its <b>set gear</b> from that zone\'s materials: <b>Forge → CRAFT</b>, further down. You choose the piece, no luck needed.',
+    goal: 'Craft 1 piece of set gear', reward: { loot: { enh_stone: 5 } }, go: { fac: 'forge', sub: 'gear' } },
   { id: 'qt_gift', npc: 'tavern', title: 'Bonds of Winter', target: 3, key: 'gift',
     teach: 'Give gifts in <b>Tavern → BOND</b>. Hearts make units stronger in battle.',
     goal: 'Give 3 gifts', reward: { coins: 90, gems: 1 }, go: { fac: 'tavern', sub: 'bond' } },

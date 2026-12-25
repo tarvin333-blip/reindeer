@@ -20,7 +20,7 @@ import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, DAWN_MS, DAWN_HIT, WARM_MS, WARM_HIT, warmMilkSplash, playStage, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
-import { EMBER_PCT, EMBER_S, REWIND_PCT, SET_COOLDOWN, SET_MIN_CLEAR, VEIL_S, type GearColor, type GearSetDef } from '../data/gearSets';
+import { EMBER_PCT, EMBER_S, REWIND_PCT, SET_COOLDOWN, SET_MIN_CLEAR, VEIL_S, type GearColor, type GearSetDef, type SetP2 } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
 import { ARCHER_ULT_MS, RAIN } from '../graphics/archerUlt';
@@ -1802,8 +1802,9 @@ export function tickGearSets(dt: number): void {
 }
 
 /** Battle start: reset set cooldowns, Gingerbread Guard opening shield. */
-export function gearSetBattleStart(): void {
+export function gearSetBattleStart(meal: SetP2 | '' = ''): void {
   resetSetState();
+  setState.meal = meal;
   if (hasSetP2('startShield')) battle.playerShield += Math.round(battle.playerMaxHp * 0.1);
 }
 

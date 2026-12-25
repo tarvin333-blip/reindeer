@@ -20,6 +20,8 @@ import { rectOf } from '../graphics/bodyAnchor';
 import { resetUltBoard } from './ultBoard';
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
 import { getGateRewardMults } from '../data/campFacilities';
+import { mealOf } from '../data/craft';
+import { setCounts } from './gearSetFx';
 import { realmFoe } from '../data/realmFoes';
 import { LOOT_BY_ID, rollLoot } from '../data/exploreData';
 import { FINAL_STAGE_ID, ITEMS, PERKS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, type StageDef } from '../data/itemsAndStages';
@@ -941,6 +943,8 @@ export const encounter = {
   firstStrike: false,
   /** ULT gauge a First Strike brought into this fight. */
   gauge: 0,
+  /** name of the meal that helps in this fight, shown once after FIGHT */
+  meal: '',
   stun: 0,
   edge: undefined as { hp?: number; stun?: number } | undefined,
   difficulty: 'normal' as Difficulty,
@@ -1181,6 +1185,16 @@ function launchBattleInternal(sObj: StageDef): void {
   SFX.click();
   const isPvp = !!battle.pvpOpponent;
   const st = getPlayerStats(isPvp);
+  // a cooked meal lends its passive for a few fights (PATCH 268)
+  const meal = !isPvp && (save.meal?.left || 0) > 0 ? mealOf(save.meal!.id) : undefined;
+  encounter.meal = '';
+  if (meal) {
+    const left = --save.meal!.left;
+    encounter.meal = `${meal.name.toUpperCase()}${left ? '' : ': LAST FIGHT'}`;
+    if (!left) delete save.meal;
+    if (meal.kind === 'bloodPact' && (setCounts().krampus || 0) < 2) { st.maxHp = Math.round(st.maxHp * 0.75); st.atk = Math.round(st.atk * 1.3); st.mag = Math.round(st.mag * 1.3); }
+    persistSave();
+  }
   const hasMealBuff = !isPvp && !!save.mealBuff;
   const boostedMaxHp = hasMealBuff ? Math.round(st.maxHp * 1.12) : st.maxHp;
   const startHp = sObj.towerFloor || battle.raid ? boostedMaxHp : isPvp
@@ -1219,7 +1233,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
   battle.playerShield = 0;
-  gearSetBattleStart();
+  gearSetBattleStart(meal?.kind);
   const hpRatioStart = battle.playerHp / Math.max(1, battle.playerMaxHp);
   battle.playerStage = hpRatioStart <= 0.25 ? 3 : hpRatioStart <= 0.55 ? 2 : hpRatioStart <= 0.8 ? 1 : 0;
 
@@ -1443,6 +1457,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   await sleep(1100);
   ov?.classList.remove('show');
   if (!battle.active) return;
+  if (encounter.meal) { showToast(`🍲 ${encounter.meal}`); encounter.meal = ''; }
   if (encounter.active && encounter.gauge) { spawnFloat(`+${encounter.gauge}% ULT`, false, 'dmg-magic'); encounter.gauge = 0; }
 
   if (!save.seenTutorial && !battle.liveDuel && !battle.raid) {

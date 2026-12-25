@@ -50,7 +50,7 @@ function mailTab(): string {
   const open = list.filter(r => r.gift && !r.got).length;
   return `<div class="fit-scroll mail-list">${list.map(r => `
       <button class="mail-row ${r === cur ? 'sel' : ''} ${r.read ? '' : 'new'}" data-row="${r.id}">
-        <i>${r.gift && !r.got ? '🎁' : '✉️'}</i><span><b>${r.title}</b><small>${r.from}</small></span><small>${r.when}</small></button>`).join('')}</div>
+        <i>${r.gift && !r.got ? '🎁' : '✉️'}</i><span><b>${r.title}</b><small>${r.from} · ${r.when}</small></span></button>`).join('')}</div>
     <div class="px-inset info-panel mail-paper">
       <div class="mail-head">${cur.sender ? '<canvas id="mailFace" class="px" width="24" height="24"></canvas>' : ''}<span><b>${cur.sender ? cur.from : cur.title}</b><small>${cur.sender ? cur.when : 'From: ' + cur.from}</small></span></div>
       <div class="mail-text">${cur.text}</div>

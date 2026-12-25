@@ -25,7 +25,8 @@ export const DAILY_POOL: DailyTask[][] = [
     { key: 'sell', n: 5, icon: '💰', need: 'shop', text: 'Sell 5 materials in the Item Shop' },
     { key: 'buy', n: 2, icon: '💰', need: 'shop', text: 'Buy 2 things in the Item Shop' },
     { key: 'bag', n: 1, icon: '🎒', text: 'Use 1 item from your bag' },
-    { key: 'gift', n: 1, icon: '❤️', need: 'tavern', text: 'Give a unit a gift in the Tavern (BOND)' }
+    { key: 'gift', n: 1, icon: '❤️', need: 'tavern', text: 'Give a unit a gift in the Tavern (BOND)' },
+    { key: 'cook', n: 1, icon: '🍲', need: 'tavern', text: 'Cook a meal in the Tavern (COOK)' }
   ]
 ];
 export const DAILY_LEVEL = 3;

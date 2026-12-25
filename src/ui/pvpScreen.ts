@@ -219,7 +219,7 @@ export function renderPvpScreen(): void {
       ${foe ? foePanel(foe, me) : ''}`;
     setRing({ kind: 'podium', top: rows.slice(0, 3).map(p => p.classId), gear: rows.slice(0, 3).map(p => p.id === save.pvpId ? myGear() : p.look ?? null) });
     const sub = (p: PvpHeroProfile) => hofSort === 'power' ? `⚔ ${p.powerScore}` : `🏆 ${p.rating}`;
-    tags.innerHTML = [[1, 'calc(50% - 72px)'], [0, '50%'], [2, 'calc(50% + 66px)']].map(([i, x]) => rows[+i] ? tag(String(x), `p${i}`, rows[+i].name, sub(rows[+i])) : '').join('');
+    tags.innerHTML = [[1, 'calc(50% - 76px)'], [0, '50%'], [2, 'calc(50% + 72px)']].map(([i, x]) => rows[+i] ? tag(String(x), `p${i}`, rows[+i].name, sub(rows[+i])) : '').join('');
   } else if (activeTab === 'match') {
     const picks = pickMatchmakingOpponents(list, me.id, me.rating);
     const foe = foeOf(selected, picks, me.id);

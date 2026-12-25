@@ -28,7 +28,7 @@ export interface ShopConsumableDef {
   desc: string;
   costCoins: number;
   minShopLv: number;
-  type: 'buff' | 'gem' | 'gem3' | 'heal' | 'pack';
+  type: 'buff' | 'gem' | 'gem3' | 'heal' | 'pack' | 'meal';
   postKrampus?: boolean;
   icon?: string;
   contents?: { bag?: Record<string, number>; loot?: Record<string, number> };
@@ -77,13 +77,13 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     upgradeCosts: [100, 190, 320, 490, 720, 1020, 1450, 3000, 5500],
     levelPerks: [
       'Store gear + 5-slot Deck',
-      'Cozy Rest: Max HP +25',
-      'Warm Fireplace: Max HP +55 • DEF +2',
-      'Private Training Room: Max HP +90 • DEF +4 • Every fight starts with ULT gauge at least 10%',
-      'Two-Story Cabin: Max HP +130 • DEF +7 • Every fight starts with ULT gauge at least 15%',
-      'Grand Pine Lodge: Max HP +175 • DEF +10 • SPD +1.0 • Starting skill +20%',
-      'Reindeer Warrior Hall: Max HP +225 • DEF +14 • SPD +1.8 • Starting skill +28%',
-      '★ Reindeer King Manor: Max HP +290 • DEF +18 • SPD +2.5 • Starting skill +35%',
+      'Max HP +25',
+      'Max HP +55 • DEF +2',
+      'Max HP +90 • DEF +4 • ULT starts at 10%',
+      'Max HP +130 • DEF +7 • ULT starts at 15%',
+      'Max HP +175 • DEF +10 • SPD +1.0 • ULT starts at 20%',
+      'Max HP +225 • DEF +14 • SPD +1.8 • ULT starts at 28%',
+      '★ Max HP +290 • DEF +18 • SPD +2.5 • ULT starts at 35%',
       'HP +365 • DEF +23 • SPD +3',
       'HP +450 • DEF +29 • SPD +3.5'
     ]
@@ -126,14 +126,14 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
     levelPerks: [
       'Sells Warm Cocoa & Strike Haste Potion',
       'Adds Crit Tonic & Gem Exchange (x1)',
-      'Unlocks Golden Reindeer Blessing',
-      'Shop prices -10% • Unlocks Snow Crystal Shield (+65 DEF)',
-      'Shop prices -15% • Unlocks North Star Frenzy Potion (+30% ATK/MAG)',
-      'Shop prices -20% • Unlocks Value Gem Chest (x3 gems)',
-      'Shop prices -25% • Unlocks Divine Reindeer Elixir (Skill 100%!)',
-      '★ Royal Winter Market: Shop prices -35% • Every buff adds a free +30 DEF shield!',
-      'Shop prices -38% • Loot sales +45%',
-      'Shop prices -40% • Loot sales +50%'
+      'New: Golden Reindeer Blessing',
+      'Prices -10% • New: Snow Crystal Shield',
+      'Prices -15% • New: North Star Frenzy Potion',
+      'Prices -20% • New: Snow Gem Chest',
+      'Prices -25% • New: Divine Reindeer Elixir',
+      '★ Prices -35% • Every buff adds +30 shield',
+      'Prices -38% • Loot sales +45%',
+      'Prices -40% • Loot sales +50%'
     ]
   },
   tavern: {

@@ -13,7 +13,9 @@ export function setCounts(items: ItemDef[] = equippedItems()): Record<string, nu
   return countGearSets(items);
 }
 
+/** A set passive is on: from two worn pieces, or lent by the meal of this fight. */
 export function hasSetP2(kind: SetP2): boolean {
+  if (setState.meal === kind) return true;
   const c = setCounts();
   return Object.values(GEAR_SETS).some(s => s.p2.kind === kind && (c[s.id] || 0) >= 2);
 }
@@ -42,9 +44,12 @@ export function canEquipItem(it: ItemDef | undefined, classId: string = save.cla
 // ── per-battle state ──
 export const setState = { cd: {} as Record<string, number>, sureCrit: false, regenT: 0, lastChill: 0,
   /** seconds the enemy still burns, time to the next tick, seconds until the veil is back */
-  burn: 0, burnT: 0, veil: 0 };
+  burn: 0, burnT: 0, veil: 0,
+  /** passive lent by a cooked meal (PATCH 268) */
+  meal: '' as SetP2 | '' };
 export function resetSetState(): void {
   setState.cd = {};
+  setState.meal = '';
   setState.sureCrit = false;
   setState.regenT = 0;
   setState.lastChill = 0;

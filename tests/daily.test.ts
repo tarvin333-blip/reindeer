@@ -1,4 +1,4 @@
-import { claimDaily, DAILY_BONUS, dailyCoins, dailyList, dailyReady, tasksOf } from '../src/data/daily';
+import { claimDaily, DAILY_BONUS, DAILY_POOL, dailyCoins, dailyList, dailyReady, tasksOf } from '../src/data/daily';
 const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
 const day = (n: number) => new Date(Date.UTC(2026, 11, 25) + n * 864e5).toISOString().slice(0, 10);
 const seen = new Set<string>();
@@ -6,7 +6,7 @@ for (let n = 0; n < 60; n++) {
   const t = tasksOf(day(n)); ok(t.length === 3, 'three a day'); t.forEach(x => seen.add(x.key));
   ok(t.every((x, i) => x.key !== tasksOf(day(n + 1))[i].key), 'no task two days running: ' + day(n));
 }
-ok(seen.size === 14, 'every task comes round: ' + seen.size);
+ok(seen.size === DAILY_POOL.flat().length, 'every task comes round: ' + seen.size);
 const s = { level: 10, coins: 0, gems: 0, qc: {} as Record<string, number>, facilities: { shop: 1, tavern: 1 }, loot: {} as Record<string, number> } as Parameters<typeof dailyList>[0];
 tasksOf(day(0)).forEach(t => { s.qc![t.key] = 100; });
 ok(dailyReady(s, day(0)) === 0, 'old deeds do not count');

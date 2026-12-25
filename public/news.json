@@ -30,6 +30,7 @@
       "to": "2027-01-31",
       "go": "mail"
     },
+    {"id": "patch-268", "tag": "NEW", "title": "COOK AND CRAFT", "art": "news", "text": "What the monsters drop is good for more than selling.", "lines": ["Tavern > COOK: ten meals, each helps you for 5 fights", "Forge > CRAFT: make the set gear you want", "Shop, mail and arena are easier to read"], "from": "2026-12-25", "to": "2027-01-31", "go": "quests"},
     {
       "id": "patch-266",
       "tag": "NEW",
@@ -104,21 +105,6 @@
       "from": "2026-12-24",
       "to": "2027-01-20",
       "go": "wilds"
-    },
-    {
-      "id": "patch-246",
-      "tag": "NEW",
-      "title": "SKILLS ON YOUR BOARD",
-      "art": "news",
-      "text": "Four classes now reach your blocks with their skills. It works once, then again after every ULT.",
-      "lines": [
-        "Vanguard and Ice Mage: Stone and Ice Blocks",
-        "Striker: cuts lone blocks and junk in two",
-        "Cleric: gives lone blocks the colour beside them"
-      ],
-      "from": "2026-12-23",
-      "to": "2027-01-20",
-      "go": "quests"
     }
   ],
   "mail": [

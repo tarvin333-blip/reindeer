@@ -4210,9 +4210,9 @@ canvas.board-preview.held { cursor:grabbing; }
 #campDrawer .fit-scroll > * { flex-shrink: 0; }
 #campDrawer .fit-scroll:not(.board-shop) > .icon-grid {
   grid-template-columns: repeat(auto-fill, 52px); grid-auto-rows: 52px; gap: 26px 7px; justify-content: center; align-content: start;
-  min-height: 234px; /* three shelves; below them the room itself shows */
   padding: 5px 4px 21px; background: var(--shelf) center 0 / 112px 78px repeat;
 }
+#campDrawer .fit-scroll:not(.board-shop) > .icon-grid:only-child { min-height: 234px; } /* three shelves; below them the room itself shows */
 #campDrawer .icon-grid .icon-tile { aspect-ratio: auto; }
 
 /* scroll of parchment */
@@ -4596,7 +4596,7 @@ canvas.board-preview.held { cursor:grabbing; }
 .pvp-tag small { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: #ffd98a; }
 .pvp-tag.p1 { box-shadow: 0 0 0 1px #14102a, 0 0 0 2px #c3d2e6; } .pvp-tag.p2 { box-shadow: 0 0 0 1px #14102a, 0 0 0 2px #c9824a; }
 .pvp-tag.p0, .pvp-tag.p1, .pvp-tag.p2 { max-width: 62px; padding-inline: 3px; }
-.pvp-tag.p0 b, .pvp-tag.p1 b, .pvp-tag.p2 b { font-size: 12.5px; }
+.pvp-tag.p0 b, .pvp-tag.p1 b, .pvp-tag.p2 b { font-size: 12px; } .pvp-tag.p0 { max-width: 80px; }
 .pvp-tag.foe { box-shadow: 0 0 0 1px #14102a, 0 0 0 2px #e0546a; }
 
 .pvp-plate { flex: none; color: #fff3d6; text-shadow: 1px 1px 0 #14102a; padding: 6px 10px 7px; border-image: url('/assets/ui/hud_plate.png') 8 fill / 8px stretch; border-style: solid; border-width: 0; }
@@ -4880,3 +4880,14 @@ canvas.board-preview.held { cursor:grabbing; }
 /* the plank text wraps to a second line rather than ending in "..." */
 #heldUnitText { flex: 1; min-width: 0; max-height: 22px; overflow: hidden; white-space: nowrap; }
 #battleScreen #heldUnitText.tight { white-space: normal; line-height: 11px; }
+
+/* ── Recipes (PATCH 268): what a meal or a set piece costs, with what the player owns ── */
+.mat-row { display: flex; flex-wrap: wrap; gap: 3px 5px; margin: 3px 0; }
+.mat-row .mat { display: inline-flex; align-items: center; gap: 2px; padding: 0 5px 0 1px; font-size: 13.5px; background: rgba(42,35,54,0.1); }
+.mat-row .mat canvas { width: 22px !important; height: 22px !important; margin: 0; border: 0; background: none; box-shadow: none; }
+.mat-row .mat b { margin-left: 1px; color: #2f6b45; font-size: 15px; }
+.mat-row .mat.short b { color: #b3303f; }
+.info-price.meal-now { font-size: 12px; line-height: 1.2; color: var(--ink-muted); }
+.shop-rpg-upgrade-bar .up-next { -webkit-line-clamp: 3; }
+#campDrawer .gift-row .px-btn { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1px; line-height: 1.1; }
+#campDrawer .gift-row .px-btn :is(b, i) { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-size: 12.5px; }

@@ -11,7 +11,7 @@ export interface LootDef {
   price: number;
   zone: number; // 0 = any zone
   rare?: boolean;
-  /** What it is used for besides selling (shown in the shop + bag). None = sell-only for now. */
+  /** What it is used for besides selling (shown in the shop + bag by `lootUse` in craft.ts, which adds meals and set gear). */
   use?: string;
 }
 

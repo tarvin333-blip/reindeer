@@ -72,6 +72,7 @@ export interface SaveState {
   seenHints?: string[]; // contextual obstacle & upgrade hints
   friends?: string[]; // friended player/rival IDs met in Camp Village
   currentHp?: number | null; // persistent HP carried across World Map stages (null = full HP)
+  meal?: { id: string; left: number }; // cooked meal in effect and the fights it still lasts (data/craft.ts)
   mealBuff?: boolean; // warm Tavern stew buff (+12% Max HP & ATK for next stage)
   campQuestStep?: number; // mandatory Camp tutorial: 0=Deck, 1=Recruit, 2=Upgrade, 3=Done
   claimedNpcEvents?: string[]; // completed Village NPC special ! events
@@ -222,7 +223,7 @@ export const uiFlags = {
   selectedDeckSlot: 0,
   cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills' | 'runes',
   craftSubTab: 'gear' as 'gear' | 'enhance' | 'units',
-  tavernSubTab: 'recruit' as 'recruit' | 'quests' | 'bond',
+  tavernSubTab: 'recruit' as 'recruit' | 'cook' | 'quests' | 'bond',
   activeDrawer: null as FacilityId | null,
   nextStagePerk: null as string | null
 };

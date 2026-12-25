@@ -3,6 +3,8 @@ import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
+  'Tavern > COOK turns monster materials into meals. One meal helps you for 5 fights.',
+  'Beat a guardian and the Forge can make that zone\'s set gear from its materials.',
   'Your ULT gauge stays between fights until you return to the village. Charge up before the guardian!',
   'Weapons for your own class drop most often. Axes and the hammer fit every hero.',
   'Enhance your weapon and it glows: green at +3, then yellow, orange, red... and fire at +15.',

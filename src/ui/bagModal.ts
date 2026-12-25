@@ -3,6 +3,7 @@ import { bumpQuest } from '../state/questState';
 import { save, persistSave, getPlayerStats } from '../state/saveStore';
 import { BAG_STACK, shopItemIcon } from '../data/shop';
 import { SHOP_CONSUMABLES } from '../data/campFacilities';
+import { BAG_ITEMS, lootUse, MEAL_FIGHTS, mealOf } from '../data/craft';
 import { LOOT_BY_ID } from '../data/exploreData';
 import { SFX } from '../audio/sfx';
 import { showToast } from './screenManager';
@@ -35,16 +36,18 @@ function render(): void {
   if (!body) return;
   const bag = save.bag || {};
   const { hp, max } = hpNow();
+  const eaten = mealOf(save.meal?.id);
   const active = save.activeBuffs.map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name).filter(Boolean);
+  if (eaten) active.push(`${eaten.name} (${save.meal!.left} left)`);
   type Cell = { id: string; kind: 'item' | 'mat'; n: number };
   const cells: Cell[] = [];
-  if (bagTab !== 'mats') for (const it of SHOP_CONSUMABLES) if ((bag[it.id] || 0) > 0) cells.push({ id: it.id, kind: 'item', n: bag[it.id] });
+  if (bagTab !== 'mats') for (const it of BAG_ITEMS) if ((bag[it.id] || 0) > 0) cells.push({ id: it.id, kind: 'item', n: bag[it.id] });
   if (bagTab !== 'items') for (const [id, n] of Object.entries(save.loot || {})) if (n > 0 && LOOT_BY_ID[id]) cells.push({ id, kind: 'mat', n });
   const sel = cells.find(c => c.id === bagSel) || cells[0];
   const tab = (t: typeof bagTab, label: string) => `<button class="inv-filter-btn ${bagTab === t ? 'active' : ''}" onclick="setBagTab('${t}')">${label}</button>`;
   const grid = cells.length
     ? `<div class="icon-grid">${cells.map(c => {
-        const it = c.kind === 'item' ? SHOP_CONSUMABLES.find(s => s.id === c.id) : null;
+        const it = c.kind === 'item' ? BAG_ITEMS.find(s => s.id === c.id) : null;
         const armed = !!it && save.activeBuffs.includes(c.id);
         return `<button class="icon-tile ${sel && c.id === sel.id ? 'sel' : ''}" onclick="selectBagItem('${c.id}')" title="${it ? it.name : LOOT_BY_ID[c.id].name}">
           ${it ? `<canvas class="px ic-12-2x" data-icon="${shopItemIcon(it)}" width="12" height="12"></canvas>` : materialIcon(c.id, LOOT_BY_ID[c.id].icon)}
@@ -55,18 +58,19 @@ function render(): void {
   let info = '<div class="info-text" style="color:var(--ink-muted);">Tap an item to see what it does.</div>';
   if (sel) {
     if (sel.kind === 'item') {
-      const it = SHOP_CONSUMABLES.find(s => s.id === sel.id)!;
+      const it = BAG_ITEMS.find(s => s.id === sel.id)!;
+      const isMeal = it.type === 'meal', other = isMeal && save.meal && save.meal.id !== it.id;
       const isHeal = it.type === 'heal';
-      const armed = !isHeal && save.activeBuffs.includes(it.id);
+      const armed = isMeal ? save.meal?.id === it.id && save.meal.left >= MEAL_FIGHTS : !isHeal && save.activeBuffs.includes(it.id);
       const full = isHeal && hp >= max;
       info = `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${shopItemIcon(it)}" width="12" height="12"></canvas><b>${it.name}</b><span class="info-tag">x${sel.n}</span></div>
         <div class="info-text">${it.desc}</div>
-        <div class="info-actions"><span class="info-price" style="color:var(--ink-muted); font-size:12px;">${isHeal ? 'Heals now' : 'Fires at the start of your next fight'}</span>
-          <button class="px-btn btn-gold" ${armed || full ? 'disabled' : ''} onclick="useBagItem('${it.id}')">${armed ? 'ARMED' : full ? 'HP FULL' : 'USE'}</button></div>`;
+        <div class="info-actions"><span class="info-price" style="color:var(--ink-muted); font-size:12px;">${isHeal ? 'Heals now' : other ? `Replaces ${eaten!.name}` : isMeal ? `Lasts ${MEAL_FIGHTS} fights (not in PvP)` : 'Fires at the start of your next fight'}</span>
+          <button class="px-btn btn-gold" ${armed || full ? 'disabled' : ''} onclick="useBagItem('${it.id}')">${armed ? isMeal ? 'EATEN' : 'ARMED' : full ? 'HP FULL' : isMeal ? 'EAT' : 'USE'}</button></div>`;
     } else {
       const d = LOOT_BY_ID[sel.id];
       info = `<div class="info-head">${materialIcon(sel.id, d.icon)}<b>${d.name}</b><span class="info-tag">x${sel.n}</span></div>
-        <div class="info-text">${d.use ? `<b style="color:var(--berry-d);">🔨 ${d.use}.</b>` : 'Monster material. No other use yet: sell it at the Item Shop (crafting is planned).'}</div>
+        <div class="info-text">${lootUse(sel.id) ? `${lootUse(sel.id)}.` : 'Sell it at the Item Shop.'}</div>
         <div class="info-actions"><span class="info-price">🪙 ${d.price}\u00a0G each</span></div>`;
     }
   }
@@ -97,9 +101,9 @@ export function closeBag(): void {
 }
 
 export function useBagItem(id: string): void {
-  const it = SHOP_CONSUMABLES.find(s => s.id === id);
+  const it = BAG_ITEMS.find(s => s.id === id);
   const bag = save.bag || (save.bag = {});
-  if (!it || (it.type !== 'buff' && it.type !== 'heal') || !(bag[id] > 0)) return;
+  if (!it || (it.type !== 'buff' && it.type !== 'heal' && it.type !== 'meal') || !(bag[id] > 0)) return;
   if (it.type === 'heal') {
     const { hp, max } = hpNow();
     if (hp >= max) { showToast('HP is already full'); return; }
@@ -107,6 +111,11 @@ export function useBagItem(id: string): void {
     save.currentHp = after;
     SFX.heal?.();
     showToast(`${it.name}: +${after - hp} HP`);
+  } else if (it.type === 'meal') {
+    if (save.meal?.id === id && save.meal.left >= MEAL_FIGHTS) return;
+    save.meal = { id, left: MEAL_FIGHTS };
+    SFX.heal?.();
+    showToast(`${it.name}: helps you in the next ${MEAL_FIGHTS} fights`);
   } else {
     if (save.activeBuffs.includes(id)) { showToast('That buff is already armed for the next fight'); return; }
     save.activeBuffs.push(id);
