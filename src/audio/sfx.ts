@@ -801,6 +801,8 @@ export const SFX = {
       tone(f * 1.5, 0.2, 'sine', 0.045, null, i * 0.105 + 0.02);
     });
   },
+  /** One line of the victory reward lands: a soft bell that climbs. */
+  payTick: (step = 0) => { playFit('fx_orb', 0.13, 1 + Math.min(step, 8) * 0.07, { dur: 0.4 }); },
   /** It did not work: the last note is held and lets go slowly. */
   lose: () => {
     playSfxSample('fx_fail', 0.55, 1, () => SFX.loseSynth());

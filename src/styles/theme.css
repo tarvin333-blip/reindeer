@@ -4882,3 +4882,27 @@ canvas.board-preview.held { cursor:grabbing; }
 #cutinOverlay.active .cutin-caption { animation: cutinSay .2s steps(4) var(--say, .35s) forwards, cutinHush .16s steps(3) 2.05s forwards; }
 @keyframes cutinSay { from { opacity: 0; clip-path: polygon(50% 0, 50% 0, 50% 100%, 50% 100%); } to { opacity: 1; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); } }
 @keyframes cutinHush { to { opacity: 0; } }
+
+/* Victory pays line by line, village bar marks (PATCH 274) */
+.pay-wait { opacity: 0; }
+.pay-in { animation: payIn 240ms steps(4, end) both; }
+@keyframes payIn { 0% { opacity: 0; transform: translateY(8px); } 60% { opacity: 1; transform: translateY(-2px); } 100% { opacity: 1; transform: none; } }
+.pay-pop { animation: payPop 420ms steps(6, end); }
+@keyframes payPop { 0%, 100% { transform: none; } 30% { transform: translateY(-6px); } 60% { transform: translateY(2px); } }
+.xp-pay { height: 10px; box-shadow: 0 0 0 1px var(--ink-muted); }
+.xp-pay .bond-bar-fill { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45); }
+.xp-pay.xp-full { animation: xpFull 500ms steps(4, end); }
+@keyframes xpFull { 0% { background-color: #fff6c8; box-shadow: 0 0 0 3px #ffcf5e; } 100% { box-shadow: 0 0 0 1px var(--ink-muted); } }
+.camp-qw-btn { position: relative; }
+.camp-qw-btn.note::after { content: ''; position: absolute; top: 3px; right: 5px; width: 10px; height: 10px; background: linear-gradient(#ff9a8c 0 2px, #e2483d 2px 8px, #a3262c 8px); box-shadow: 0 -2px 0 -0px #fff3d6, 0 2px 0 #fff3d6, 2px 0 0 #fff3d6, -2px 0 0 #fff3d6; animation: noteHop 2.4s steps(1, end) infinite; }
+@keyframes noteHop { 0%, 84%, 100% { transform: none; } 88% { transform: translateY(-3px); } 94% { transform: translateY(1px); } }
+@media (prefers-reduced-motion: reduce) { .camp-qw-btn.note::after { animation: none; } }
+
+.loot-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin-top: 7px; }
+.loot-tile { flex: 0 0 72px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12.5px; line-height: 1; text-align: center; }
+.loot-tile i { position: relative; display: grid; place-items: center; width: 48px; height: 48px; font-style: normal; background: #39405e; border: 0 solid; border-image: url('/assets/ui/slot_oak.png') 12 13 / 9px stretch; }
+.loot-tile i canvas { width: 32px; height: 32px; }
+.loot-tile em { position: absolute; right: 0; bottom: -2px; padding: 0 3px; font-style: normal; font-size: 14px; color: #fff3d6; background: #241d45; box-shadow: 0 0 0 1px #d6a04a; }
+.win-loot-pill.gear-drop { display: flex; align-items: center; gap: 9px; text-align: left; font-size: 15px; }
+.win-loot-pill.gear-drop small { display: block; font-size: 13px; color: var(--ink-muted); }
+@media (max-height: 700px) { .loot-tile i { width: 40px; height: 40px; } .loot-tile i canvas { width: 28px; height: 28px; } }

@@ -143,7 +143,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Forge > CRAFT, further down: once a zone\'s guardian is beaten, its set gear can be made from that zone\'s materials. You choose the piece.',
       'Beat Normal Krampus to reveal Winter Market goods at Shop LV.6–10. Packs deliver supplies to the Bag or materials immediately; all bag slots must have room. Star Fragments remain earned rewards.',
       'Forge: craft and ENHANCE gear (+1 to +18), upgrade units. Tavern: recruit units, bonds, crit.',
-      'Village Gate: World Map, explore the Wilds, boss challenges.'
+      'Village Gate: World Map, explore the Wilds, boss challenges.',
+      'A red mark on a building button means something is ready there: skill points to spend, a sure ENHANCE for gear you wear, or a meal you can cook.'
     ]
   },
   {

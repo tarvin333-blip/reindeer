@@ -1,5 +1,6 @@
 import { myGear, nextGlow } from '../graphics/gearLook';
 import { imbueText } from '../data/classBlocks';
+import { hasNote, lookedIn } from './villageNotes';
 import { inviteToRaid } from './raidScreen';
 import { isHere } from '../online/world';
 import { mailTick, openMail } from './mailModal';
@@ -983,6 +984,8 @@ export function renderLobby(): void {
     if (btn) {
       btn.classList.toggle('locked', lv === 0);
       btn.classList.toggle('active', uiFlags.activeDrawer === fid);
+      if (uiFlags.activeDrawer === fid) lookedIn(fid);
+      btn.classList.toggle('note', hasNote(fid));
     }
   });
 

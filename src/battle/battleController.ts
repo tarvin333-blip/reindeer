@@ -43,6 +43,8 @@ import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
 import { preloadSpriteFx, spriteFxPaths } from '../graphics/spriteFx';
 import { bossRigId, clearStageSplatter, GORE_SPRITE_PATHS } from '../graphics/splatterFx';
 import { recordPvpMatchResult } from '../online/pvpService';
+import { materialIcon } from '../graphics/winterArt';
+import { markXp, openWinModal } from '../ui/rewardShow';
 import { cancelRaid, onRaidBattleInit, raid, raidFall, raidOver, raidQuit, registerRaidHooks, tickRaid } from './coopRaid';
 import { raidPay, raidStage, RAID_DAILY } from '../data/raid';
 import { cancelLiveDuel, duelHpPool, duelReportLose, duelReportQuit, onDuelBattleInit, registerDuelHooks, returnToWilds, tickDuel, wildsDuel } from './liveDuel';
@@ -868,7 +870,7 @@ function winRaid(sObj: StageDef): void {
     save.bossCores = (save.bossCores || 0) + 1;
     save.loot!.enh_stone = (save.loot!.enh_stone || 0) + 3;
     coins = r.rewardCoins; xp = r.rewardXp;
-    rows = `<div class="win-loot-pill">🎒 LOOT: ${r.drops.join(' • ')}</div><div class="win-loot-pill">🤝 RAID BONUS: 🪨 x3 • 💎 x1 • 💠 Boss Core x1</div>${r.gearHtml}`;
+    rows = `${lootTiles()}<div class="win-loot-pill">🤝 RAID BONUS: 🪨 x3 • 💎 x1 • 💠 Boss Core x1</div>${r.gearHtml}`;
   } else {
     coins = Math.round(stage.coins * 0.25); xp = Math.round(stage.xp * 0.25);
     save.coins += coins; save.xp += xp;
@@ -899,7 +901,7 @@ function winRaid(sObj: StageDef): void {
   btn.style.display = 'inline-flex';
   btn.textContent = '🤝 RAID AGAIN';
   document.getElementById('btnWinLobby')!.textContent = 'BACK TO CAMP';
-  document.getElementById('winModal')!.classList.add('open');
+  openWinModal();
   hydrateAllIcons();
 }
 
@@ -1017,7 +1019,7 @@ function winTower(stage: StageDef, floor: number): void {
   btn.style.display = 'inline-flex';
   btn.textContent = floorName(floor + 1);
   document.getElementById('btnWinLobby')!.textContent = 'CAMP';
-  document.getElementById('winModal')!.classList.add('open');
+  openWinModal();
 }
 
 function finishEncounter(won: boolean, home = false): void {
@@ -1041,6 +1043,13 @@ function drawHurry(sObj: StageDef | null | undefined): void {
   setText(document.getElementById('hurryName'), h.label);
   setStyle(document.getElementById('hurryFill'), 'width', `${Math.round(h.left / h.total * 100)}%`);
   setText(document.getElementById('hurryTxt'), h.left > 0 ? `${Math.ceil(h.left)} SECONDS LEFT` : `${h.out}: WIN FOR THE LOOT`);
+}
+
+/** What this victory put into the bag, as tiles: picture, count, name (PATCH 274). */
+let lootBefore: Record<string, number> = {};
+function lootTiles(): string {
+  const got = Object.entries(save.loot || {}).map(([id, n]) => ({ id, n: n - (lootBefore[id] || 0) })).filter(x => x.n > 0 && LOOT_BY_ID[x.id]);
+  return got.length ? `<div class="loot-tiles">${got.map(x => `<span class="loot-tile"><i>${materialIcon(x.id, LOOT_BY_ID[x.id].icon)}<em>x${x.n}</em></i>${LOOT_BY_ID[x.id].name}</span>`).join('')}</div>` : '';
 }
 
 /** Same economy for puzzle victories and map kills. Caller persists the outcome. */
@@ -1068,7 +1077,7 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
   if (gear) {
     const it = ITEMS[gear.id];
     const r = itemRarity(gear.id);
-    gearHtml = `<div class="win-loot-pill gear-drop" style="border-color:${RARITY_COLOR[r]};"><canvas class="px gear-preview" style="--rim:${RARITY_COLOR[r]}" data-reward="${gear.id}"></canvas> <b style="color:${RARITY_COLOR[r]};">${r.toUpperCase()}</b> ${it.name}${gear.dup ? ` (owned → 🪨 x${gear.stones})` : ' — equip it in Cabin!'}</div>`;
+    gearHtml = `<div class="win-loot-pill gear-drop" style="border-color:${RARITY_COLOR[r]};"><canvas class="px gear-preview" style="--rim:${RARITY_COLOR[r]}" data-reward="${gear.id}"></canvas><span><b style="color:${RARITY_COLOR[r]};">${r.toUpperCase()}</b> ${it.name}<small>${gear.dup ? `You own it already: 🪨 x${gear.stones}` : 'NEW GEAR! Put it on in the Cabin'}</small></span></div>`;
     if (!gear.dup && RARITY_ORDER[r] >= 2) setTimeout(() => SFX.win(), 700);
   }
   save.coins += rewardCoins;
@@ -1148,9 +1157,9 @@ function handleEncounterWin(sObj: StageDef): void {
       <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire / warp point or head home to rest' : 'Remaining HP carries over while you explore'}</div>
       <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}\u00a0G</b></div>
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
-      <div class="win-loot-pill">🎒 LOOT: ${drops.join(' • ')}</div>
+      ${lootTiles()}
       ${gearHtml}
-      ${coresWon ? `<div class="win-loot-pill">💠 BOSS CORE +${coresWon} (upgrade your ULT in Cabin > SKILLS)</div>` : ''}
+      ${coresWon ? `<div class="win-loot-pill">💠 BOSS CORE +${coresWon} : makes your ULT stronger</div>` : ''}
       ${save.level > prevLv ? `<div class="win-loot-pill" style="background:#f4e7c9;">🌟 +${save.level - prevLv} SKILL POINT${save.level - prevLv > 1 ? 'S' : ''}! Spend it in Cabin → SKILLS</div>` : ''}`;
     const icon = winRewards.querySelector<HTMLCanvasElement>('[data-reward]');
     if (icon) drawItemIcon16(icon, icon.dataset.reward!);
@@ -1165,9 +1174,8 @@ function handleEncounterWin(sObj: StageDef): void {
   }
   const lobbyBtn = document.getElementById('btnWinLobby');
   if (lobbyBtn) lobbyBtn.textContent = '🏠 GO HOME';
-  document.getElementById('winModal')?.classList.add('open');
+  openWinModal();
   hydrateAllIcons();
-  void LOOT_BY_ID;
 }
 
 export function startBattle(stageId: number): void {
@@ -1495,6 +1503,8 @@ function keepGauge(): void {
 }
 
 export function handleWin(sObj: StageDef): void {
+  markXp();
+  lootBefore = { ...save.loot };
   keepGauge();
   if (battle.raid && !battle.active) return; // my strike and the partner's message can both report the win
   if (sObj.trial && (!encounter.active || sObj !== battle.pvpStageObj ||
@@ -1662,17 +1672,17 @@ export function handleWin(sObj: StageDef): void {
     save.clearedCampaign = true;
     persistSave();
     if (nextBtn && !save.endingSeen) nextBtn.textContent = 'CONTINUE STORY';
-    document.getElementById('winModal')?.classList.add('open');
+    openWinModal();
     hydrateAllIcons();
   } else {
     const postStory = !isPvp ? getPostBattleStory(sObj.id, save.name, save.classId) : null;
     if (postStory) {
       playStorySequence(postStory.id, postStory.steps, () => {
-        document.getElementById('winModal')?.classList.add('open');
+        openWinModal();
         hydrateAllIcons();
       });
     } else {
-      document.getElementById('winModal')?.classList.add('open');
+      openWinModal();
       hydrateAllIcons();
     }
   }
