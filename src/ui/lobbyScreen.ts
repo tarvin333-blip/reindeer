@@ -575,7 +575,7 @@ export function sellLoot(id: string, one = false): void {
   const gold = sellLootInternal(id, one);
   if (!gold) return;
   bumpQuest('sell', had - (save.loot?.[id] || 0));
-  SFX.coins();
+  if (id.startsWith('crop_')) SFX.farm('sell'); else SFX.coins();
   persistSave();
   showToast(`Sold for +${gold}\u00a0G`);
   renderLobby();
@@ -589,10 +589,10 @@ export function sellAllLoot(): void {
     return;
   }
   sellConfirm = { id: '', t: 0 };
-  let total = 0;
-  for (const id of Object.keys(save.loot || {})) if (!keepLoot(id)) total += sellLootInternal(id);
+  let total = 0, crops = false;
+  for (const id of Object.keys(save.loot || {})) if (!keepLoot(id)) { const got = sellLootInternal(id); total += got; if (got && id.startsWith('crop_')) crops = true; }
   if (!total) return;
-  SFX.coins(true);
+  if (crops) SFX.farm('sell'); else SFX.coins(true);
   persistSave();
   showToast(`Sold all loot for +${total}\u00a0G!`);
   renderLobby();

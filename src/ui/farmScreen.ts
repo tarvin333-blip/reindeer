@@ -399,7 +399,7 @@ function tickReel(dt: number): void {
     if (won) {
       (save.loot ||= {})[r.fish.id] = have(r.fish.id) + 1;
       if (r.fish.gems) save.gems += r.fish.gems;
-      SFX.win();
+      SFX.farm('catch');
       bumpQuest('fish');
       pop(camX + W / 2, camY + 80, { icon: r.fish.id, text: `${r.fish.name}!` });
       showToast(`Caught a ${r.fish.name}!${r.fish.gems ? ` +${r.fish.gems} gem` : ''}`);
@@ -412,7 +412,7 @@ function rod(): void {
   const f = save.farm!;
   if (!reel) {
     if (!f.bait) { refuse('No bait left. Every fight you win brings some.'); return; }
-    SFX.click();
+    SFX.farm('cast');
     reel = { at: 'wait', t: 1.2 + Math.random() * 2.2, fish: rollFish(z => zoneBeaten(save, z), Math.random, lvOf(f, 'pond')), pull: newPull() };
     focus(hole().x, hole().y);
   } else if (reel.at === 'bite') {
@@ -482,10 +482,10 @@ function chop(i: number): void {
 }
 function touchPlot(i: number, dragging: boolean): void {
   const f = save.farm!, p = f.plots[i], x = cellX(i) + PW / 2, y = cellY(i) + 6;
-  if (p && p.snow) { delete p.snow; SFX.crunch(2); pop(x, y, { text: 'SWEPT' }); }
+  if (p && p.snow) { delete p.snow; SFX.farm('sweep'); pop(x, y, { text: 'SWEPT' }); }
   else if (p && ripe(p)) {
     const g = giantAt(f, i), got = harvest(save, i)!;
-    SFX.coins(got.giant);
+    SFX.farm(got.giant ? 'giant' : 'pluck');
     if (wildCrop(got.id)) bumpQuest('wild_crop', got.n); else bumpQuest('harvest', got.n);
     if (got.giant) { bumpQuest('giant_crop'); pop(cellX(g) + PW, cellY(g) + PH + 8, { icon: got.id, text: `GIANT! +${got.n}` }); }
     else pop(x, y, { icon: got.id, text: `+${got.n}` });
@@ -504,7 +504,7 @@ function touchPlot(i: number, dragging: boolean): void {
     if (tool === 'axe') return;
     const seed = SEASONS.find(x => x.id === wildCrop(tool)?.season)?.seed;
     if (!plant(save, i, tool)) { if (!dragging) refuse(seed ? `You need a ${LOOT_BY_ID[seed].name}. Wilds monsters carry them.` : `Seeds cost ${cropOf(tool)!.seed}\u00a0G`); return; }
-    SFX.note();
+    SFX.farm('seed');
     pop(x, y, seed ? { icon: seed, text: '-1', color: '#ffb0a8' } : { text: `-${cropOf(tool)!.seed} G`, color: '#ffb0a8' });
   } else if (dragging) return;
   else SFX.click();
@@ -514,19 +514,19 @@ function touchPlot(i: number, dragging: boolean): void {
 }
 function harvestAll(): void {
   const f = save.farm!;
-  let n = 0;
+  let n = 0, big = false;
   for (let i = 0; i < f.plots.length; i++) {
     const g = giantAt(f, i), got = harvest(save, i);
     if (!got) continue;
     n += got.n;
-    if (got.giant) bumpQuest('giant_crop');
+    if (got.giant) { bumpQuest('giant_crop'); big = true; }
     if (wildCrop(got.id)) bumpQuest('wild_crop', got.n);
     const at = got.giant ? g : i;
     pop(cellX(at) + PW * (got.giant ? 1 : 0.5), cellY(at) + (got.giant ? PH : 0) + 6, { icon: got.id, text: got.giant ? `GIANT! +${got.n}` : `+${got.n}` });
   }
   if (!n) return;
   bumpQuest('harvest', n);
-  SFX.coins(true);
+  SFX.farm(big ? 'giant' : 'pluck');
   persistSave();
 }
 
@@ -584,18 +584,18 @@ function decorPanel(): string {
 const matIcon = (id: string): string => hasGoodsArt(id) ? pic(id) : LOOT_BY_ID[id].icon;
 
 // ───────── units ─────────
-function bond(id: string, xp: number): boolean {
+function bond(id: string, xp: number, sound: () => void = SFX.heal): boolean {
   const was = getBondLevel(save.unitBonds[id] || 0);
   save.unitBonds[id] = (save.unitBonds[id] || 0) + xp;
   const up = getBondLevel(save.unitBonds[id]) > was, w = walkers.find(q => q.id === id);
   if (w) { w.joy = 1.05; pop(w.x, w.y - 30, { text: up ? 'BOND UP!' : `+${xp} BOND`, color: '#ffb3c4' }); }
-  if (up) { SFX.win(); showToast(`♥ ${getUnitById(id).name} is at BOND LV.${getBondLevel(save.unitBonds[id])}: room for more lessons!`); } else SFX.heal();
+  if (up) { SFX.win(); showToast(`♥ ${getUnitById(id).name} is at BOND LV.${getBondLevel(save.unitBonds[id])}: room for more lessons!`); } else sound();
   return up;
 }
 function touchUnit(w: Walker): void {
   const f = save.farm!;
   unit = w.id;
-  if (f.pet.includes(w.id)) { f.pet = f.pet.filter(x => x !== w.id); if (getBondLevel(save.unitBonds[w.id] || 0) < 5) bond(w.id, petBond(f)); else { w.joy = 1.05; SFX.heal(); } persistSave(); }
+  if (f.pet.includes(w.id)) { f.pet = f.pet.filter(x => x !== w.id); if (getBondLevel(save.unitBonds[w.id] || 0) < 5) bond(w.id, petBond(f), () => SFX.farm('pat')); else { w.joy = 1.05; SFX.farm('pat'); } persistSave(); }
   else SFX.click();
   w.rest = 2; w.tx = w.x; w.ty = w.y;
   if (tab !== 'units' && !reel) tab = 'units';

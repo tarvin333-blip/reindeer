@@ -200,7 +200,7 @@ function cast(): void {
   const v = visit;
   if (!v || v.left <= 0) return;
   prey = rollCatch(v.zone, hookOf(own())); at = 'wait'; timer = 1.6 + Math.random() * 2; duel = undefined; hold = false;
-  SFX.note(); render();
+  SFX.farm('cast'); render();
 }
 function finish(done: number): void {
   hold = false;
@@ -215,7 +215,7 @@ function finish(done: number): void {
     if (seedGot) save.loot[seedGot] = (save.loot[seedGot] || 0) + 1;
     bumpQuest('deep_fish'); if (fresh) bumpQuest('deep_new');
     if (prey!.kind === 'rare') bumpQuest('deep_rare');
-    at = 'won'; landed = clock; SFX.win();
+    at = 'won'; landed = clock; SFX.farm('catch');
   } else { at = 'lost'; seedGot = done === -1 ? 'snap' : 'gone'; SFX.lose(); }
   persistSave(); render();
 }

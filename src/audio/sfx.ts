@@ -323,6 +323,7 @@ export type SfxSampleKey =
   | 'fx_shield'
   | 'fx_freeze'
   | 'fx_gold'
+  | 'farm_seed' | 'farm_sweep' | 'farm_pluck' | 'farm_giant' | 'farm_sell' | 'farm_pat' | 'farm_cast' | 'farm_catch'
   | 'fx_crit_buff'
   | 'fx_skill_charge'
   | 'fx_burst'
@@ -381,7 +382,8 @@ const ALL_SFX_KEYS: SfxSampleKey[] = [
   'fx_win', 'fx_lose',
   // PATCH 248: the owner's picks (tools/sound/build.py cuts them to the length of their animations)
   'fx_drop', 'fx_crunch', 'fx_fuse', 'fx_heart', 'fx_orb', 'fx_hit', 'fx_gale', 'fx_polar',
-  'fx_ready', 'fx_fight', 'fx_craft', 'fx_fail', 'fx_deny', 'ui_spin'
+  'fx_ready', 'fx_fight', 'fx_craft', 'fx_fail', 'fx_deny', 'ui_spin',
+  'farm_seed', 'farm_sweep', 'farm_pluck', 'farm_giant', 'farm_sell', 'farm_pat', 'farm_cast', 'farm_catch'
 ];
 
 /** Seconds skipped at the start of an impact sample so its loudest moment lands on the hit frame. */
@@ -506,6 +508,8 @@ export type BlockLandKind = 'unit' | 'crash' | 'star_bomb' | 'ice' | 'bomb' | 'a
 export type HeroClassKey = 'striker' | 'vanguard' | 'frost' | 'cleric' | 'archer' | 'scythe';
 export type UnitSkillKey = 'gold' | 'heal' | 'crit' | 'freeze' | 'shield' | 'skill' | 'burst';
 
+export type FarmSound = 'seed' | 'sweep' | 'pluck' | 'giant' | 'sell' | 'pat' | 'cast' | 'catch';
+let farmRun = 0, farmLast = { kind: '' as FarmSound | '', at: 0 };
 export const SFX = {
   click: () => {
     playSfxSample('ui_click', 0.38, 0.96 + Math.random() * 0.08, () => {
@@ -529,6 +533,13 @@ export const SFX = {
   },
   /** A skill, a rune or the ULT grows. */
   learn: () => { playSfxSample('fx_skill_charge', 0.46, 1.06, () => SFX.craftSynth()); },
+  /** PATCH 288: the farm's own voices. The same one again within 0.9 s climbs a little higher. */
+  farm: (kind: FarmSound) => {
+    const t = performance.now();
+    farmRun = kind === farmLast.kind && t - farmLast.at < 900 ? Math.min(farmRun + 1, 6) : 0;
+    farmLast = { kind, at: t };
+    playFit(`farm_${kind}`, kind === 'giant' || kind === 'catch' ? 0.6 : 0.5, 1 + farmRun * 0.06);
+  },
   /** A quest goes into the log: one firm tap. */
   note: () => { playFit('fx_drop', 0.4, 0.8); },
   drop: () => {

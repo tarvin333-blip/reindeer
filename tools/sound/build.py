@@ -42,6 +42,11 @@ def loopable(a,x):
     """seamless loop: the last x seconds melt into the first"""
     n=s(x);b=a[:-n].copy();t=np.linspace(0,np.pi/2,n);b[:n]=a[:n]*np.sin(t)+a[-n:]*np.cos(t);return b
 
+# farm actions (cartoon set): silence trimmed off both ends, same loudness
+for n in ('seed','sweep','pluck','giant','sell','pat','cast','catch'):
+    a=rd('farm_'+n);on=np.where(np.abs(a)>np.abs(a).max()*.012)[0]
+    save('farm_'+n,norm(fade(a[max(0,on[0]-s(.005)):on[-1]+s(.02)],.002,.06),.17))
+
 # short ones: only trimmed
 def cut(k,name,a,b,o=.05,top=.2,i=.002): save(name,norm(fade(rd(k)[s(a):s(b)],i,o),top))
 cut('drop_A','fx_drop',.075,.43,.06,.16)
