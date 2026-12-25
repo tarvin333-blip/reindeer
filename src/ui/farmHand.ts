@@ -66,10 +66,15 @@ export function tickHand(f: FarmSave, dt: number, work: (j: Job) => void): void 
   if (!route!.length) { route = undefined; stroll = false; }
 }
 
+/** The figure as it stands right now, for its shadow: the picture, where its feet are in it, how high it hops. */
+export function handShape(t: number): { cv: HTMLCanvasElement; x: number; y: number; face: number; lift: number } {
+  let sp = mapHeroFrame(hand.go > 0.3, hand.phase, t);
+  if (!sp) { drawMapHero(spare, false); sp = spare; }
+  return { cv: sp, x: sp.width / 2, y: sp.height, face: hand.face < 0 ? -1 : 1, lift: hopPose(hand.phase, hand.go, 3, t, 0.3).lift };
+}
 export function paintHand(c: CanvasRenderingContext2D, t: number): void {
   const x = Math.round(hand.x), y = Math.round(hand.y), swing = act && jobs[0]?.swing, k = act ? act.t / 0.27 : 0;
-  const p = hopPose(hand.phase, hand.go, 3, t, 0.3), sw = 18 - p.lift;
-  c.fillStyle = 'rgba(50,66,110,.38)'; c.fillRect(Math.round(x - sw / 2), y - 1, sw, 3);
+  const p = hopPose(hand.phase, hand.go, 3, t, 0.3);
   const chore = swing ? choreFrame(k > 0.42) : null;
   if (chore) {
     // lean back, then the whole body goes into the blow: whole pixels, no squash

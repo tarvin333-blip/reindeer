@@ -19,7 +19,8 @@ import { evolving, paintEvolve, skipEvolve, startEvolve } from './evolveScene';
 import { drawUnitIcon, EMBLEM_SHEET, UNIT_SHEET } from '../graphics/blockArt';
 import { sharedImage } from '../graphics/assetLoader';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
-import { addJob, bringHand, clearHand, hand, handAt, jobAt, jobs, paintHand, tickHand, walkTo, warmHand } from './farmHand';
+import { bakeShade, groundShade, shadeOver, shadeWalker, SUN_X, SUN_Y, type Thing } from '../graphics/farmShade';
+import { addJob, bringHand, clearHand, hand, handAt, handShape, jobAt, jobs, paintHand, tickHand, walkTo, warmHand } from './farmHand';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { goodsTile, hasGoodsArt, winterImage } from '../graphics/winterArt';
 import { bumpQuest } from '../state/questState';
@@ -201,20 +202,34 @@ function gather(draw: (s: CanvasRenderingContext2D) => void, c: CanvasRenderingC
   s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = `rgb(${rgb})`; s.fillRect(0, 0, W, H);
   c.globalAlpha = a; c.drawImage(pool, Math.round(camX), Math.round(camY)); c.globalAlpha = 1;
 }
-function castShadows(c: CanvasRenderingContext2D, f: FarmSave, t: number, now: Season, woods: HTMLImageElement): void {
-  const X = Math.round(camX), Y = Math.round(camY), shade = img(SHADE);
+const darkness = (now: Season): number => now === 'winter' ? 0.36 : 0.5;
+/** Everything that stands on the land, for the shadows; what is still falling out of the sky has none yet. */
+function bodies(f: FarmSave, now: Season, up: Set<string>): Thing[] {
+  const all: Thing[] = [], homes = dress(HOMES, now), trims = dress(TRIM, now), woods = img(WOODS), sheet = img(SHEET), row = SHEET_ROWS.indexOf(now) * 64;
+  for (const i of f.wild) all.push({ key: 'w' + i, img: woods, sx: wildKind(i) * 64, sy: row, size: 64, x: cellX(i) + PW / 2 + ((i * 13) % 5) - 2, foot: cellY(i) + PH - ((i * 7) % 4), up: 62, body: 'round' });
+  for (const b of BUILDS) { const q = f.build[b.id]; if (q && !up.has(b.id)) { const col = LOOK[b.id][q.lv - 1]; all.push({ key: b.id, img: homes, sx: col * 64, sy: 0, size: 64, x: cellX(q.at) + (b.w * PW) / 2, foot: cellY(q.at) + b.h * PH - (b.id === 'pond' ? 4 : 0), up: 62, body: b.id === 'pond' ? 'flat' : b.id === 'house' || b.id === 'barn' ? 'house' : b.id === 'season' || col === 12 ? 'box' : 'round' }); } }
+  for (const [id, i] of f.decor) { if (id === 'path' || up.has('at' + i)) continue; const k = DECOR.findIndex(d => d.id === id); all.push({ key: 'at' + i, img: trims, sx: (k % 10) * 64, sy: Math.floor(k / 10) * 64, size: 64, x: cellX(i) + PW / 2, foot: cellY(i) + PH, up: 62, body: 'round' }); }
+  const big = giants(f), under = new Set(big.flatMap(g => [g, g + 1, g + COLS, g + COLS + 1]));
+  for (const g of big) { const k = cropOf((f.plots[g] as Plot).c)!.col; all.push({ key: 'g' + g, img: sheet, sx: 128 + (k % 2) * 64, sy: (k >> 1) * 64, size: 64, x: cellX(g) + PW, foot: cellY(g) + PH * 2, up: 62, body: 'round' }); }
+  f.plots.forEach((p, i) => { if (p && !p.snow && !under.has(i) && stageOf(p) && !(stageOf(p) === 3 && wildCrop(p.c))) all.push({ key: 'c' + i, img: sheet, sx: stageOf(p) * 32, sy: cropOf(p.c)!.col * 32, size: 32, x: cellX(i) + PW / 2, foot: cellY(i) + PH, up: 32, body: 'round' }); });
+  return all.filter(q => q.img.complete && q.img.naturalWidth);
+}
+function castShadows(c: CanvasRenderingContext2D, f: FarmSave, t: number, now: Season): void {
+  const X = Math.round(camX), Y = Math.round(camY), shade = img(SHADE), up = new Set(landings.filter(q => q.t < FALL).map(q => q.key));
+  const ready = [dress(HOMES, now), dress(TRIM, now), img(WOODS), img(SHEET)].filter(i => i.complete && i.naturalWidth).length;
+  const sign = [now, ready, f.wild.join(), BUILDS.map(b => { const q = f.build[b.id]; return q ? q.at + '.' + q.lv : ''; }).join(), f.decor.join(), [...up].join(), f.plots.map(p => p ? p.c[5] + stageOf(p) + (p.snow ? 's' : '') : '').join()].join('|');
+  bakeShade(sign, LAND, LANDH, NIGHT[now], () => bodies(f, now, up));
   gather(s => {
-    /** The picture mirrored at its feet, flattened and leaning to the right. */
-    const lay = (i: HTMLImageElement, sx: number, sy: number, x: number, foot: number, long = 0.46): void => {
-      if (!i.complete || foot < Y - 40 || foot > Y + H + 8 || x < X - 70 || x > X + W + 40) return;
-      s.setTransform(1, 0, -0.38, -long, x - X, foot - Y); s.drawImage(i, sx, sy, 64, 62, -32, -62, 64, 62);
+    if (shade.complete && shade.naturalWidth) s.drawImage(shade, 476, 0, 476, 462, Math.round(Math.sin(t * 0.7) * 1.6) - X, Math.round(Math.sin(t * 0.45 + 1)) - Y, 476, 462);
+    s.drawImage(groundShade, -X, -Y);
+    // whoever walks: the figure laid down on the ground, away from the sun
+    const lie = (x: number, y: number, lift: number, face: number, cv: CanvasImageSource, w: number, h: number, ox: number, oy: number): void => {
+      s.setTransform(face, 0, -SUN_X, -SUN_Y * 1.5, Math.round(x + lift * SUN_X) - X, Math.round(y + lift * SUN_Y) - Y); s.drawImage(cv, -ox, -oy, w, h);
     };
-    if (shade.complete && shade.naturalWidth) { s.setTransform(1, 0, 0, 1, Math.round(Math.sin(t * 0.7) * 1.6) - X, Math.round(Math.sin(t * 0.45 + 1)) - Y); s.drawImage(shade, 476, 0, 476, 462, 0, 0, 476, 462); }
-    for (const i of f.wild) lay(woods, wildKind(i) * 64, SHEET_ROWS.indexOf(now) * 64, cellX(i) + PW / 2 + ((i * 13) % 5) - 2, cellY(i) + PH - 2 - ((i * 7) % 4), wildKind(i) > 1 ? 0.3 : 0.46);
-    const homes = dress(HOMES, now), trims = dress(TRIM, now), up = (key: string): boolean => landings.some(q => q.key === key && q.t < FALL);
-    for (const b of BUILDS) { const q = f.build[b.id]; if (q && b.id !== 'pond' && !up(b.id)) lay(homes, LOOK[b.id][q.lv - 1] * 64, 0, cellX(q.at) + (b.w * PW) / 2, cellY(q.at) + b.h * PH - 2); }
-    for (const [id, i] of f.decor) { if (id === 'path' || up('at' + i)) continue; const k = DECOR.findIndex(d => d.id === id); lay(trims, (k % 10) * 64, Math.floor(k / 10) * 64, cellX(i) + PW / 2, cellY(i) + PH - 2); }
-  }, c, NIGHT[now], now === 'winter' ? 0.3 : 0.4);
+    for (const w of walkers) if (w.out) lie(w.x, w.y, w.joy > 0 ? Math.abs(Math.sin(w.joy * 9)) * 7 : 0, w.face < 0 ? -1 : 1, w.cv, 32, 32, 16, 32);
+    const m = handShape(t);
+    lie(hand.x, hand.y, m.lift, m.face, m.cv, m.cv.width, m.cv.height, m.x, m.y);
+  }, c, NIGHT[now], darkness(now));
 }
 function cloudShade(c: CanvasRenderingContext2D, t: number, now: Season): void {
   const shade = img(SHADE);
@@ -272,7 +287,8 @@ function paint(t: number, dt: number): void {
     if (ok) { c.fillStyle = placing ? 'rgba(60,150,90,.5)' : 'rgba(90,120,170,.45)'; const x = cellX(i), y = cellY(i); for (let k = 2; k < PW; k += 4) { c.fillRect(x + k, y + 1, 2, 1); c.fillRect(x + k, y + PH, 2, 1); } for (let k = 2; k < PH; k += 4) { c.fillRect(x, y + k, 1, 2); c.fillRect(x + PW - 1, y + k, 1, 2); } }
   });
   for (const j of jobs) corners(c, cellX(j.i), cellY(j.i), PW, PH, '#ffe9a8');
-  castShadows(c, f, t, now, woods);
+  castShadows(c, f, t, now);
+  const night = darkness(now), rgb = NIGHT[now];
   // everything that stands up, from back to front
   const list: [number, () => void][] = [], big = giants(f), under = new Set(big.flatMap(g => [g, g + 1, g + COLS, g + COLS + 1]));
   if (sheet.complete) f.plots.forEach((p, i) => {
@@ -286,6 +302,7 @@ function paint(t: number, dt: number): void {
       if (asleep(f, p)) c.globalAlpha = 0.55;
       c.drawImage(sheet, sx, sy, 32, 18, X + sway, Y, 32, 18);
       c.drawImage(sheet, sx, sy + 18, 32, 14, X, Y + 18, 32, 14);
+      if (!p.snow) { shadeOver(c, 'c' + i, night, X + sway, Y, 32, 18, 32, 0, 18); shadeOver(c, 'c' + i, night, X, Y + 18, 32, 14, 32, 18, 14); }
       c.globalAlpha = 1;
       if (asleep(f, p)) { const z = Math.floor(t * 1.2 + i) % 3; c.fillStyle = '#fff'; c.fillRect(X + 20 + z * 3, Y + 4 - z * 4, 4, 1); c.fillRect(X + 22 + z * 3, Y + 5 - z * 4, 1, 1); c.fillRect(X + 20 + z * 3, Y + 6 - z * 4, 4, 1); }
       if (s === 3 && (t * 1.4 + i * 0.37) % 2 < 0.3) star(c, X + 24, Y + 6);
@@ -295,6 +312,7 @@ function paint(t: number, dt: number): void {
   if (sheet.complete) for (const g of big) list.push([cellY(g) + PH * 2, () => {
     const k = cropOf((f.plots[g] as Plot).c)!.col, beat = Math.sin(t * 4.6) > 0.92 ? 1 : 0;
     c.drawImage(sheet, 128 + (k % 2) * 64, (k >> 1) * 64, 64, 64, cellX(g) + PW - 32 - beat, cellY(g) + PH * 2 - 62 - beat * 2, 64 + beat * 2, 64 + beat * 2);
+    shadeOver(c, 'g' + g, night, cellX(g) + PW - 32 - beat, cellY(g) + PH * 2 - 62 - beat * 2, 64 + beat * 2, 64 + beat * 2);
   }]);
   {
     for (const b of BUILDS) {
@@ -304,6 +322,7 @@ function paint(t: number, dt: number): void {
       list.push([b.id === 'pond' ? cellY(q.at) + 8 : y + 62, () => {
         if (placing && mine) c.globalAlpha = 0.45;
         stand(c, dress(HOMES, seasonAt(x + 32, y + 50)), LOOK[b.id][q.lv - 1] * 64, 0, x + 32, y + 62, b.id === 'pond' ? 4 : up, b.id);
+        if (!landings.some(q => q.key === b.id)) shadeOver(c, b.id, night, x, y - (b.id === 'pond' ? 4 : up), 64, 64);
         c.globalAlpha = 1;
         if (b.id === 'pond') float(c, t);
         if (b.id === 'house' && Math.floor(t * 2) % 2 === 0) { c.fillStyle = '#fff'; c.fillRect(x + 46, y + 2 - (Math.floor(t * 3) % 6), 2, 2); }
@@ -316,7 +335,9 @@ function paint(t: number, dt: number): void {
       const k = DECOR.findIndex(d => d.id === id), x = cellX(i) + PW / 2, y = cellY(i) + PH;
       list.push([y - 1, () => {
         if (GLOW[id]) { c.fillStyle = `rgba(${GLOW[id]},${Math.sin(t * 3 + i) > 0 ? .28 : .21})`; c.fillRect(x - 13, y - 5, 26, 6); c.fillRect(x - 9, y - 7, 18, 10); }
-        stand(c, dress(TRIM, seasonAt(x, y)), (k % 10) * 64, Math.floor(k / 10) * 64, x, y, (i === held || i === moving) && tab === 'decor' ? Math.round(Math.abs(Math.sin(t * 2.2)) * 2) : 0, 'at' + i);
+        const hop = (i === held || i === moving) && tab === 'decor' ? Math.round(Math.abs(Math.sin(t * 2.2)) * 2) : 0;
+        stand(c, dress(TRIM, seasonAt(x, y)), (k % 10) * 64, Math.floor(k / 10) * 64, x, y, hop, 'at' + i);
+        if (!landings.some(q => q.key === 'at' + i)) shadeOver(c, 'at' + i, night, x - 32, y - 62 - hop, 64, 64);
       }]);
     }
   }
@@ -335,16 +356,16 @@ function paint(t: number, dt: number): void {
     const gone = falls.find(q => q.i === i);
     const k = wildKind(i), x = cellX(i) + PW / 2 - 32 + ((i * 13) % 5) - 2, y = cellY(i) + PH - 62 - ((i * 7) % 4), drop = gone ? Math.min(60, Math.round((gone.t / 0.2) ** 2 * 60)) : 0; // it sinks into the ground, faster and faster
     c.drawImage(woods, k * 64, SHEET_ROWS.indexOf(seasonAt(x + 32, y + 60)) * 64, 64, 64 - drop, x + (drop ? (drop % 4 ? 1 : -1) : 0), y + drop, 64, 64 - drop);
+    if (!drop) shadeOver(c, 'w' + i, night * 0.6, x, y, 64, 64);
   }]);
   herd(); callOut();
   walkers.forEach(w => stroll(w, dt));
   if (follow) { if (!jobs.length) follow = false; else pan(camX + (hand.x - W / 2 - camX) * Math.min(1, dt * 3), camY + (hand.y - H / 2 - camY) * Math.min(1, dt * 3)); }
-  list.push([hand.y, () => paintHand(c, t)]);
+  list.push([hand.y, () => shadeWalker(c, hand.x, hand.y, rgb, night, q => paintHand(q, t))]);
   if (tab !== 'units' && f.pet.length && walkers.some(w => f.pet.includes(w.id))) { const d = door(); list.push([d.y + 90, () => heart(c, Math.round(d.x), Math.round(d.y) - 62 + Math.round(Math.sin(t * 2.4)))]); }
   for (const w of walkers) if (w.out) list.push([w.y, () => {
     const h = hopPose(w.phase, w.go, 4, t, w.phase % 1), jump = w.joy > 0 ? Math.abs(Math.sin(w.joy * 9)) * 7 : 0;
-    c.fillStyle = 'rgba(70,92,140,.35)'; const sw = 18 - Math.round((h.lift + jump) * 0.8); c.fillRect(Math.round(w.x - sw / 2), Math.round(w.y) - 2, sw, 3);
-    drawSquash(c, w.cv, Math.round(w.x), Math.round(w.y - h.lift - jump) + 4, 32, h.sx, h.sy, w.face, 0);
+    shadeWalker(c, w.x, w.y, rgb, night, q => drawSquash(q, w.cv, Math.round(w.x), Math.round(w.y - h.lift - jump) + 4, 32, h.sx, h.sy, w.face, 0));
     if (w.id === unit && tab === 'units') { c.fillStyle = '#ffd24a'; const y = Math.round(w.y) - 40 + Math.round(Math.sin(t * 3)); c.fillRect(Math.round(w.x) - 4, y, 9, 2); c.fillRect(Math.round(w.x) - 2, y + 2, 5, 2); c.fillRect(Math.round(w.x), y + 4, 1, 1); }
     else if (f.pet.includes(w.id)) heart(c, Math.round(w.x) - 4, Math.round(w.y) - 41 + Math.round(Math.sin(t * 2.4 + w.phase)));
   }]);
