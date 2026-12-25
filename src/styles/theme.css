@@ -1743,7 +1743,7 @@ body {
   position: absolute;
   left: 50%;
   top: -26px;
-  transform: translateX(-50%);
+  translate: -50% 0; /* not transform: the bounce animates that */
   background: linear-gradient(180deg, #ff4757 0%, #c82333 100%);
   color: #fff9e6;
   font-family: 'Jersey 15', 'VT323', monospace;
@@ -3218,8 +3218,8 @@ body.overlay-modal-open .tutorial-coach { z-index: 1 !important; }
 body.guided-open .tutorial-coach { display: none !important; }
 body.guided-open .tut-highlight { animation: none; outline: none !important; box-shadow: none !important; }
 .tutorial-coach.bottom-pos { top: auto; bottom: 86px; }
-.tut-spotlight-label.align-right { left: auto; right: -2px; transform: none; }
-.tut-spotlight-label.align-left { left: -2px; right: auto; transform: none; }
+.tut-spotlight-label.align-right { left: auto; right: -2px; translate: none; }
+.tut-spotlight-label.align-left { left: -2px; right: auto; translate: none; }
 #lobbyScreen:has(#campQuestBanner.show) .camp-drawer { padding-top: 96px; }
 
 /* ===== LOADING SCREEN (PATCH 206): the party walks towards the ice castle (graphics/loadingScene.ts) ===== */

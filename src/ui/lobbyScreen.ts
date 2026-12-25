@@ -1,3 +1,4 @@
+import { dev } from '../state/saveStore';
 import { myGear, nextGlow } from '../graphics/gearLook';
 import { imbueText } from '../data/classBlocks';
 import { hasNote, lookedIn } from './villageNotes';
@@ -128,9 +129,9 @@ function advanceCampQuest(fromStep: number): void {
     if (save.coins < need) {
       const grant = need - save.coins + 20;
       save.coins += grant;
-      showToast(`✅ Deck set! The Elder grants a training fund +${grant}\u00a0G — go to the "Tavern" and recruit a new unit! (2/3)`);
+      showToast(`✅ Deck set! The Elder gives you +${grant}\u00a0G.`);
     } else {
-      showToast('✅ Deck set! Next (2/3): go to the "Tavern" and recruit 1 new unit!');
+      showToast('✅ Deck set!');
     }
   } else if (fromStep === 1) {
     // Step 2 requires Forge (120G if locked) + 1 unit upgrade (~60G) -> ensure zero soft-lock!
@@ -138,13 +139,13 @@ function advanceCampQuest(fromStep: number): void {
     if (save.coins < need) {
       const grant = need - save.coins + 20;
       save.coins += grant;
-      showToast(`✅ Unit recruited! The Elder grants a forge fund +${grant}\u00a0G — go to the "Forge" and upgrade a unit! (3/3)`);
+      showToast(`✅ Unit recruited! The Elder gives you +${grant}\u00a0G.`);
     } else {
-      showToast('✅ Unit recruited! Final step (3/3): go to the "Forge" and upgrade a unit once!');
+      showToast('✅ Unit recruited!');
     }
   } else if (fromStep === 2) {
     SFX.win();
-    showToast('🎉 All 3 required training steps complete! The village and the Wilds are fully unlocked!');
+    showToast('🎉 Training done! The gate to the Wilds is open.');
   }
   uiFlags.activeDrawer = null;
   persistSave();
@@ -157,7 +158,11 @@ export function syncCampQuestSpotlight(): void {
 
   const step = getCampQuestStep();
   if (step >= 3) {
-    clearTutorialSpotlight();
+    // training done: the next thing a new player sees is the way out, not a menu (PATCH 276)
+    const first = step === 3 && save.level <= 3 && !dev.sandbox && !save.seenHints?.includes('explore_tut');
+    if (first && !uiFlags.activeDrawer) setTutorialSpotlight('qw_gate', { label: '👆 TO THE WILDS!' });
+    else if (first && uiFlags.activeDrawer === 'gate') setTutorialSpotlight(document.querySelector<HTMLElement>('#campDrawerBody button[onclick*="startExploration("]'), { label: '👆 GO!' });
+    else clearTutorialSpotlight();
     return;
   }
 

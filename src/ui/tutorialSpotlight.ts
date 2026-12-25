@@ -87,9 +87,9 @@ function positionRing(): void {
     if (label) {
       const placeBelow = r.top < 64;
       label.classList.toggle('below', placeBelow);
-      const centerX = r.left + r.width / 2;
-      label.classList.toggle('align-right', centerX > window.innerWidth - 76);
-      label.classList.toggle('align-left', centerX < 76);
+      const centerX = r.left + r.width / 2, half = label.getBoundingClientRect().width / 2 + 6;
+      label.classList.toggle('align-right', centerX > window.innerWidth - half);
+      label.classList.toggle('align-left', centerX < half);
     }
   }
   if (!ringEl.classList.contains('show')) {
