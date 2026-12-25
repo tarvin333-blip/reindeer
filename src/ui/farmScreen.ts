@@ -1,9 +1,9 @@
 /**
- * MY FARM (PATCH 280, own land since 282): a snowy clearing of 476 x 462 art px at 2 CSS px that is dragged around, with beds,
- * buildings and the deck walking about, and one fixed panel under it (FIELD / BUILD / DECOR / UNITS / FISH). All rules are in src/data/farm.ts.
+ * MY FARM (PATCH 280, own land since 282): a clearing of 476 x 462 art px that is dragged around, with beds and buildings, the hero who
+ * walks to every job and does it (farmHand.ts, PATCH 289), the units who live in their lodge, and one fixed panel under it (FIELD / BUILD / DECOR / UNITS / FISH). All rules are in src/data/farm.ts.
  */
 import { seasonAir } from '../graphics/seasonAir';
-import { SFX } from '../audio/sfx';
+import { coverSound, SFX } from '../audio/sfx';
 import {
   asleep, clearWild, moveDecor, seasonOf, SEASONS, seasonsOpen, setSeason, wildCrop, wildKind, wildNow, type Season, type FarmSave,
   baitMax, BUILD_MAX, buildAt, buyDecor, DECOR, decorAt, decorCount, decorOf, DECOR_MAX, sellDecor, buildCost, buildOf, BUILDS, bedMax, beds, canPlace, careOf, cellsOf, COLS, compost, cropFor, cropOf, CROPS, FARM_LEVEL, FISH, giantAt, giants, growthOf, guarded, harvest,
@@ -19,6 +19,7 @@ import { evolving, paintEvolve, skipEvolve, startEvolve } from './evolveScene';
 import { drawUnitIcon, EMBLEM_SHEET, UNIT_SHEET } from '../graphics/blockArt';
 import { sharedImage } from '../graphics/assetLoader';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
+import { addJob, bringHand, clearHand, hand, handAt, jobAt, jobs, paintHand, tickHand, walkTo, warmHand } from './farmHand';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { goodsTile, hasGoodsArt, winterImage } from '../graphics/winterArt';
 import { bumpQuest } from '../state/questState';
@@ -29,8 +30,13 @@ import { refuse, showScreen, showToast } from './screenManager';
 const TUFTS = 'assets/farm/tufts.webp', WOODS = 'assets/farm/wild.webp', SCENE = 'assets/farm/land.webp', SHEET = 'assets/farm/farm.webp', HOMES = 'assets/farm/build.webp', TRIM = 'assets/farm/decor.webp';
 const LAND = 476, LANDH = 462, FX = 42, FY = 84, PW = 28, PH = 25; // land size, upper left cell and cell size in art px
 let W = 185, H = 208, camX = 130, camY = 120; // what the window shows
+/** CSS px of one art px: near 1.4, in whole pixels of this screen, so the squares stay square. */
+function zoom(): number {
+  const real = (window.devicePixelRatio || 1) * (Number(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1);
+  return Math.max(1, Math.round(real * 1.4)) / real < 1.2 ? 2 / real : Math.round(real * 1.4) / real;
+}
 /** Column of build.webp for a building and its level: it looks grander at level 3 and 5. */
-const LOOK: Record<BuildId, number[]> = { house: [0, 0, 1, 1, 2], scare: [3, 3, 4, 4, 5], pond: [6, 6, 7, 7, 8], barn: [9, 9, 11, 11, 11], mill: [12, 12, 13, 13, 14], season: [15, 16, 16, 17, 17] };
+const LOOK: Record<BuildId, number[]> = { house: [0, 0, 1, 1, 2], scare: [3, 3, 4, 4, 5], pond: [6, 6, 7, 7, 8], barn: [9, 9, 10, 10, 11], mill: [12, 12, 13, 13, 14], season: [15, 16, 16, 17, 17] };
 const cellX = (i: number): number => FX + (i % COLS) * PW, cellY = (i: number): number => FY + Math.floor(i / COLS) * PH;
 const pan = (x: number, y: number): void => { camX = Math.max(0, Math.min(LAND - W, x)); camY = Math.max(0, Math.min(LANDH - H, y)); };
 const focus = (x: number, y: number): void => pan(x - W / 2, y - H / 2);
@@ -46,6 +52,7 @@ const have = (id: string): number => save.loot?.[id] || 0;
 const COLOR_WORD: Record<string, string> = { crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' };
 
 type Tool = CropId | 'axe' | 'hoe' | 'compost';
+const handTool = (): Tool => tool;
 let tab: 'field' | 'build' | 'decor' | 'units' | 'fish' = 'field';
 let tool: Tool = 'crop_red', site: BuildId = 'house', trim = 'lamp', held = -1, placing = false, moving = -1, unit = '', look = -1, raf = 0, last = 0, drawn = 0;
 
@@ -64,7 +71,8 @@ export function openFarm(): void {
   SFX.open();
   look = -1;
   if (!save.unlockedUnits.includes(unit)) unit = save.deck[0];
-  walkers = []; landings = []; falls = [];
+  walkers = []; landings = []; falls = []; follow = false;
+  clearHand(); const d = yard(1)[0]; bringHand(d.x, d.y); warmHand();
   placing = false; held = -1;
   const at = save.farm.plots.findIndex(p => p !== null);
   requestAnimationFrame(() => { fit(); focus(cellX(Math.max(0, at)) + PW, cellY(Math.max(0, at)) + PH); });
@@ -74,6 +82,10 @@ export function openFarm(): void {
   img(WOODS); img(TUFTS); img(SHADE); sharedImage(EMBLEM_SHEET);
 }
 export function closeFarm(): void {
+  coverSound(true);
+  for (const j of jobs.splice(0)) perform(j, true); // what was asked for is done, without its noise, even if the player leaves
+  coverSound(false);
+  clearHand();
   SFX.close();
   reel = undefined;
   persistSave();
@@ -81,57 +93,67 @@ export function closeFarm(): void {
 }
 
 // ───────── the meadow ─────────
-interface Walker { id: string; x: number; y: number; tx: number; ty: number; face: number; go: number; phase: number; rest: number; joy: number; cv: HTMLCanvasElement }
+interface Walker { id: string; x: number; y: number; tx: number; ty: number; face: number; go: number; phase: number; joy: number; out: boolean; cv: HTMLCanvasElement }
 let walkers: Walker[] = [];
+/** The units are no cattle: they live in the Unit Lodge, or with the hero in the Farmhouse until it is built (PATCH 289). */
+const homeId = (): BuildId => save.farm?.build.barn ? 'barn' : 'house';
+function door(): { x: number; y: number } { const at = save.farm?.build[homeId()]?.at ?? 0; return { x: cellX(at) + PW - 14, y: cellY(at) + PH * 2 - 4 }; }
 interface Pop { x: number; y: number; t: number; text?: string; icon?: string; color?: string }
 let pops: Pop[] = [];
 const pop = (x: number, y: number, o: Partial<Pop>): void => { pops.push({ x: Math.max(camX + (o.text && o.text.length > 5 ? 38 : 16), Math.min(camX + W - 40, x)), y: Math.max(camY + 48, y), t: 0, ...o }); };
-/** Somewhere a unit may stand: not inside a building, a bed or a lamp. */
-/** A place units can walk to without vanishing into the forest. */
-function roam(w: Walker): { x: number; y: number } {
-  const open = (x: number, y: number): boolean => !save.farm!.wild.includes(cellOf(x, y));
-  for (let n = 0; n < 10; n++) { const q = spot(); if ([0.2, 0.4, 0.6, 0.8].every(k => open(w.x + (q.x - w.x) * k, w.y + (q.y - w.y) * k))) return q; }
-  return { x: w.x, y: w.y };
+/** Free ground around the door, nearest first: that is where they line up when they are called out. */
+function yard(n: number): { x: number; y: number }[] {
+  const f = save.farm!, d = door(), at = f.build[homeId()]!.at;
+  /** Trees one and two rows further down would hide whoever stands here. */
+  const away = (q: { i: number; x: number; y: number }): number => Math.hypot(q.x - d.x, (q.y - d.y - 22) * 1.3) + [1, 2].filter(k => f.wild.includes(q.i + COLS * k)).length * 130 + [-1, 1].filter(k => f.wild.includes(q.i + k)).length * 45;
+  const near: { x: number; y: number }[] = f.plots.map((_, i) => i).filter(i => isFree(f, i) && (Math.floor(i / COLS) > Math.floor(at / COLS) || Math.abs(i % COLS - at % COLS) > 1)).map(i => ({ i, x: cellX(i) + PW / 2, y: cellY(i) + PH - 5 })).sort((a, b) => away(a) - away(b)).slice(0, n);
+  while (near.length < n) near.push({ x: d.x + (near.length % 3 - 1) * 24, y: d.y + 16 + near.length * 3 });
+  return near;
 }
-function spot(): { x: number; y: number } {
-  const f = save.farm!, free = f.plots.map((_, i) => i).filter(i => isFree(f, i)), i = free[Math.floor(Math.random() * free.length)];
-  return i === undefined ? { x: 80 + Math.random() * 300, y: 400 } : { x: cellX(i) + 6 + Math.random() * (PW - 12), y: cellY(i) + 14 + Math.random() * 10 };
-}
-/** The canvas always shows exactly what fits into its window, 2 CSS px for one art px. */
+let zoomed = 0;
+window.addEventListener('resize', () => { zoomed = 0; });
+/** The canvas always shows exactly what fits into its window. */
 function fit(): void {
   const box = $('farmScene'), cv = $('farmCanvas') as HTMLCanvasElement | null;
   if (!box || !cv || !box.clientWidth) return;
-  const w = Math.min(LAND, Math.ceil(box.clientWidth / 2)), h = Math.min(LANDH, Math.ceil(box.clientHeight / 2));
+  const z = zoomed ||= zoom(), w = Math.min(LAND, Math.ceil(box.clientWidth / z)), h = Math.min(LANDH, Math.ceil(box.clientHeight / z));
   if (w === cv.width && h === cv.height) return;
   W = cv.width = w; H = cv.height = h;
-  cv.style.width = `${w * 2}px`; cv.style.height = `${h * 2}px`;
+  cv.style.width = `${w * z}px`; cv.style.height = `${h * z}px`;
   pan(camX, camY);
 }
 function herd(): void {
   const ids = [...new Set(save.deck)];
   const sheet = sharedImage(UNIT_SHEET);
   if (!sheet.complete || !sheet.naturalWidth || walkers.map(w => w.id).join() === ids.join()) return;
+  const d = door();
   walkers = ids.map((id, i) => {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 32;
     drawUnitIcon(cv, id);
-    const { x, y } = spot();
-    return { id, x, y, tx: x, ty: y, face: 1, go: 0, phase: i, rest: 1 + i * 0.7, joy: 0, cv };
+    return { id, x: d.x, y: d.y, tx: d.x, ty: d.y, face: 1, go: 0, phase: i * 0.37, joy: 0, out: false, cv };
   });
 }
+/** UNITS calls them out: they come through the door one after the other and stand still. On every other page they are at home. */
 function stroll(w: Walker, dt: number): void {
   const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
-  if (d < 1.5) {
-    w.go = easeToward(w.go, 0, dt);
-    if ((w.rest -= dt) <= 0) { w.rest = 1.5 + Math.random() * 3.5; const to = roam(w); w.tx = to.x; w.ty = to.y; }
-  } else {
+  if (d < 1.5) { w.go = easeToward(w.go, 0, dt); if (tab !== 'units') w.out = false; }
+  else {
     w.go = easeToward(w.go, 1, dt);
-    const s = Math.min(d, 15 * w.go * dt);
+    const s = Math.min(d, (tab === 'units' ? 62 : 90) * Math.max(0.25, w.go) * dt);
     w.x += (dx / d) * s; w.y += (dy / d) * s;
     if (Math.abs(dx) > 2) w.face = easeToward(w.face, Math.sign(dx), dt);
-    w.phase += dt * 1.9;
+    w.phase += dt * 2.6;
   }
   w.joy = Math.max(0, w.joy - dt);
+}
+let called = '';
+function callOut(): void {
+  const d = door(), out = tab === 'units', key = `${out}|${Math.round(d.x)}|${Math.round(d.y)}|${save.farm!.plots.filter(p => p !== null).length}|${walkers.length}`;
+  if (key === called) return;
+  called = key;
+  const at = yard(walkers.length);
+  walkers.forEach((w, i) => { if (out) { if (!w.out) { w.x = d.x; w.y = d.y; w.out = true; } w.tx = at[i].x; w.ty = at[i].y; } else { w.tx = d.x; w.ty = d.y; } });
 }
 
 // ───────── painting ─────────
@@ -249,6 +271,7 @@ function paint(t: number, dt: number): void {
     const ok = placing ? (tab === 'decor' ? isFree(f, i) : canPlace(f, site, i)) : isFree(f, i);
     if (ok) { c.fillStyle = placing ? 'rgba(60,150,90,.5)' : 'rgba(90,120,170,.45)'; const x = cellX(i), y = cellY(i); for (let k = 2; k < PW; k += 4) { c.fillRect(x + k, y + 1, 2, 1); c.fillRect(x + k, y + PH, 2, 1); } for (let k = 2; k < PH; k += 4) { c.fillRect(x, y + k, 1, 2); c.fillRect(x + PW - 1, y + k, 1, 2); } }
   });
+  for (const j of jobs) corners(c, cellX(j.i), cellY(j.i), PW, PH, '#ffe9a8');
   castShadows(c, f, t, now, woods);
   // everything that stands up, from back to front
   const list: [number, () => void][] = [], big = giants(f), under = new Set(big.flatMap(g => [g, g + 1, g + COLS, g + COLS + 1]));
@@ -313,9 +336,12 @@ function paint(t: number, dt: number): void {
     const k = wildKind(i), x = cellX(i) + PW / 2 - 32 + ((i * 13) % 5) - 2, y = cellY(i) + PH - 62 - ((i * 7) % 4), drop = gone ? Math.min(60, Math.round((gone.t / 0.2) ** 2 * 60)) : 0; // it sinks into the ground, faster and faster
     c.drawImage(woods, k * 64, SHEET_ROWS.indexOf(seasonAt(x + 32, y + 60)) * 64, 64, 64 - drop, x + (drop ? (drop % 4 ? 1 : -1) : 0), y + drop, 64, 64 - drop);
   }]);
-  herd();
+  herd(); callOut();
   walkers.forEach(w => stroll(w, dt));
-  for (const w of walkers) list.push([w.y, () => {
+  if (follow) { if (!jobs.length) follow = false; else pan(camX + (hand.x - W / 2 - camX) * Math.min(1, dt * 3), camY + (hand.y - H / 2 - camY) * Math.min(1, dt * 3)); }
+  list.push([hand.y, () => paintHand(c, t)]);
+  if (tab !== 'units' && f.pet.length && walkers.some(w => f.pet.includes(w.id))) { const d = door(); list.push([d.y + 90, () => heart(c, Math.round(d.x), Math.round(d.y) - 62 + Math.round(Math.sin(t * 2.4)))]); }
+  for (const w of walkers) if (w.out) list.push([w.y, () => {
     const h = hopPose(w.phase, w.go, 4, t, w.phase % 1), jump = w.joy > 0 ? Math.abs(Math.sin(w.joy * 9)) * 7 : 0;
     c.fillStyle = 'rgba(70,92,140,.35)'; const sw = 18 - Math.round((h.lift + jump) * 0.8); c.fillRect(Math.round(w.x - sw / 2), Math.round(w.y) - 2, sw, 3);
     drawSquash(c, w.cv, Math.round(w.x), Math.round(w.y - h.lift - jump) + 4, 32, h.sx, h.sy, w.face, 0);
@@ -323,6 +349,8 @@ function paint(t: number, dt: number): void {
     else if (f.pet.includes(w.id)) heart(c, Math.round(w.x) - 4, Math.round(w.y) - 41 + Math.round(Math.sin(t * 2.4 + w.phase)));
   }]);
   list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
+  const here = handAt();
+  if ([0, 1, 2].some(r => [-1, 0, 1].some(k => f.wild.includes(here + r * COLS + k)))) { c.globalAlpha = 0.4; paintHand(c, t); c.globalAlpha = 1; } // still seen behind a tree
   cloudShade(c, t, now);
   seasonAir(c, seasonOf(f), t, Math.round(camX), Math.round(camY), W, H);
   if (reel?.at === 'pull') { c.setTransform(1, 0, 0, 1, Math.round((W - 185) / 2), 0); paintPull(c, t); c.setTransform(1, 0, 0, 1, -Math.round(camX), -Math.round(camY)); }
@@ -369,7 +397,7 @@ function heart(c: CanvasRenderingContext2D, x: number, y: number): void {
 interface Reel { at: 'wait' | 'bite' | 'pull'; t: number; fish: FishDef; pull: Pull }
 let reel: Reel | undefined, hold = false;
 function paintPull(c: CanvasRenderingContext2D, t: number): void {
-  const r = reel!, x = 56, y = 14, w = 74, h = Math.min(104, H - 28), in_ = Math.abs(r.pull.fish - r.pull.hook) < HOOK / 2 + 0.02;
+  const r = reel!, x = 56, y = 14, w = 74, h = Math.min(140, H - 28), in_ = Math.abs(r.pull.fish - r.pull.hook) < HOOK / 2 + 0.02;
   c.fillStyle = '#2a1d33'; c.fillRect(x - 3, y - 3, w + 6, h + 6);
   c.fillStyle = '#dfb96e'; c.fillRect(x - 2, y - 2, w + 4, h + 4);
   ['#2f7fb4', '#256a9f', '#1d578a', '#174676'].forEach((q, i) => { c.fillStyle = q; c.fillRect(x, y + (i * h) / 4, w, h / 4); });
@@ -480,7 +508,29 @@ function chop(i: number): void {
   const coins = $('farmCoins');
   if (coins) coins.textContent = String(save.coins);
 }
-function touchPlot(i: number, dragging: boolean): void {
+/** The camera walks along with a long list of jobs until the player moves the land. */
+let follow = false;
+/** Would this tool change this cell? Otherwise the tap only tells the player why not, at once. */
+function worth(i: number, by: Tool): boolean {
+  const f = save.farm!, p = f.plots[i];
+  if (p && (p.snow || ripe(p))) return true;
+  if (by === 'hoe') return p === 0 || p === null && beds(f) + jobs.filter(j => j.by === 'hoe' && f.plots[j.i] === null && !f.wild.includes(j.i)).length < bedMax(f) && isFree(f, i);
+  if (by === 'compost') return !!p && !p.fert && have('compost') > 0;
+  if (p !== 0 || by === 'axe') return false;
+  const seed = SEASONS.find(x => x.id === wildCrop(by)?.season)?.seed;
+  return seed ? have(seed) > 0 : save.coins >= cropOf(by)!.seed;
+}
+/** Send the hero there. Digging and felling is a swing of the weapon, everything else is done with the hands. */
+function order(i: number, dragging: boolean): void {
+  if (jobAt(i)) return;
+  const f = save.farm!, wild = f.wild.includes(i), p = f.plots[i];
+  if (!wild && !worth(i, tool)) { touchPlot(i, dragging); return; }
+  addJob({ i, by: tool, swing: wild || tool === 'hoe' && !(p && (p.snow || ripe(p))) });
+}
+function perform(j: { i: number; by: string }, quiet: boolean): void {
+  if (save.farm!.wild.includes(j.i)) chop(j.i); else if (worth(j.i, j.by as Tool)) touchPlot(j.i, true, j.by as Tool, quiet);
+}
+function touchPlot(i: number, dragging: boolean, tool: Tool = handTool(), quiet = false): void {
   const f = save.farm!, p = f.plots[i], x = cellX(i) + PW / 2, y = cellY(i) + 6;
   if (p && p.snow) { delete p.snow; SFX.farm('sweep'); pop(x, y, { text: 'SWEPT' }); }
   else if (p && ripe(p)) {
@@ -508,26 +558,16 @@ function touchPlot(i: number, dragging: boolean): void {
     pop(x, y, seed ? { icon: seed, text: '-1', color: '#ffb0a8' } : { text: `-${cropOf(tool)!.seed} G`, color: '#ffb0a8' });
   } else if (dragging) return;
   else SFX.click();
+  if (quiet) return;
   look = i;
   persistSave();
   render();
 }
 function harvestAll(): void {
-  const f = save.farm!;
-  let n = 0, big = false;
-  for (let i = 0; i < f.plots.length; i++) {
-    const g = giantAt(f, i), got = harvest(save, i);
-    if (!got) continue;
-    n += got.n;
-    if (got.giant) { bumpQuest('giant_crop'); big = true; }
-    if (wildCrop(got.id)) bumpQuest('wild_crop', got.n);
-    const at = got.giant ? g : i;
-    pop(cellX(at) + PW * (got.giant ? 1 : 0.5), cellY(at) + (got.giant ? PH : 0) + 6, { icon: got.id, text: got.giant ? `GIANT! +${got.n}` : `+${got.n}` });
-  }
-  if (!n) return;
-  bumpQuest('harvest', n);
-  SFX.farm(big ? 'giant' : 'pluck');
-  persistSave();
+  const f = save.farm!, all = f.plots.map((_, i) => i).filter(i => { const p = f.plots[i]; return p && ripe(p) && !p.snow && !jobAt(i); }), big = giants(f);
+  // row by row, there and back again; a giant is pulled out once
+  all.filter(i => { const g = giantAt(f, i); return g < 0 || g === i || !big.includes(g); }).sort((a, b) => { const r = Math.floor(a / COLS) - Math.floor(b / COLS); return r || (Math.floor(a / COLS) % 2 ? b - a : a - b); }).forEach(i => addJob({ i, by: 'axe', swing: false }));
+  follow = jobs.length > 1;
 }
 
 // ───────── buildings ─────────
@@ -556,7 +596,7 @@ function putDown(i: number): void {
     else { bumpQuest('farm_build'); SFX.pay(); }
     placing = false;
     letFall(site, cellX(at) + (b.w * PW) / 2, cellY(at) + b.h * PH, b.w * 14, old ? 'MOVED' : 'BUILT!');
-    walkers.forEach(w => { if (buildAt(f, Math.floor((w.y - FY) / PH) * COLS + Math.floor((w.x - FX) / PW))) Object.assign(w, spot()); });
+    if (cellsOf(site, at).includes(handAt())) bringHand(cellX(at) + PW, cellY(at) + b.h * PH + 10);
   }
   persistSave();
   render();
@@ -597,7 +637,6 @@ function touchUnit(w: Walker): void {
   unit = w.id;
   if (f.pet.includes(w.id)) { f.pet = f.pet.filter(x => x !== w.id); if (getBondLevel(save.unitBonds[w.id] || 0) < 5) bond(w.id, petBond(f), () => SFX.farm('pat')); else { w.joy = 1.05; SFX.farm('pat'); } persistSave(); }
   else SFX.click();
-  w.rest = 2; w.tx = w.x; w.ty = w.y;
   if (tab !== 'units' && !reel) tab = 'units';
   placing = false;
   render();
@@ -607,7 +646,7 @@ function touchUnit(w: Walker): void {
 export function farmAct(a: string, v = ''): void {
   const f = save.farm!;
   if (evolving()) return;
-  if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; held = -1; moving = -1; stripX = 0; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); }
+  if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; held = -1; moving = -1; stripX = 0; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); if (tab === 'units') { const d = door(); focus(d.x, d.y + 20); } }
   else if (a === 'tool') { SFX.click(); tool = v as Tool; look = -1; }
   else if (a === 'site') { SFX.click(); site = v as BuildId; placing = false; const q = f.build[site]; if (q) focus(cellX(q.at) + PW, cellY(q.at) + PH); }
   else if (a === 'trim') { SFX.click(); trim = v; held = -1; moving = -1; if (placing) placing = !decorOf(v)!.zone || zoneBeaten(save, decorOf(v)!.zone); }
@@ -674,7 +713,7 @@ function fieldPanel(): string {
   const f = save.farm!, p = look >= 0 ? f.plots[look] || null : null, n = f.plots.filter(q => q && ripe(q) && !q.snow).length;
   const nowWild = wildNow(f), c = cropOf(p?.c || (cropOf(tool) ? tool : 'crop_red'))!, w = wildCrop(c.id), seedId = w && SEASONS.find(x => x.id === w.season)!.seed, more = p ? Math.round((growthOf(f, look) - 1) * 100) : 0;
   const info = p && asleep(f, p) ? `<b>${c.name}</b> ${Math.floor(p.g)}/${c.need} sleeps. It grows again when it is ${SEASONS.find(x => x.id === w!.season)!.name}.` : p ? `<b>${c.name}</b> ${Math.floor(p.g)}/${c.need} ${tag(c.color)} ${more ? `<span class="farm-good">+${more}% growth</span>` : 'no help from its neighbours'}`
-    : tool === 'hoe' ? `<b>Hoe:</b> ${beds(f)}/${bedMax(f)} beds. Tap or stroke over open ground to till it wherever you like, tap an empty bed to fill it in.`
+    : tool === 'hoe' ? `<b>Hoe:</b> ${beds(f)}/${bedMax(f)} beds. Tap or stroke over open ground: your hero tills it. Tap an empty bed to fill it in.`
     : tool === 'compost' ? '<b>Compost</b> on a growing crop: +50% growth and a bigger harvest.'
     : w ? `<b>${c.name}</b> grows when ${tag(c.color)} blocks break, only in ${SEASONS.find(x => x.id === w.season)!.name}. Sells for ${LOOT_BY_ID[c.id].price}\u00a0G. ${LOOT_BY_ID[seedId!].name}: <b class="${have(seedId!) ? '' : 'short'}">${have(seedId!)}</b>`
     : `<b>${c.name}</b> grows when ${tag(c.color)} blocks break in your fights. Teaches <b>${STAT_TEXT[c.teaches].name}</b>.`;
@@ -709,7 +748,7 @@ function fishPanel(): string {
     <div class="info-text">${text}</div>
     <div class="info-actions">${at ? '' : '<button class="px-btn" onclick="openTackle()">TACKLE BOX</button>'}<span class="info-price">${pic('bait')} <b class="${f.bait ? '' : 'short'}">${f.bait}/${baitMax(f)}</b></span><button class="px-btn ${at === 'bite' ? 'btn-berry' : 'btn-gold'} farm-rod" ${!at && !f.bait ? 'disabled' : ''} ${at === 'pull' ? 'data-hold' : `onclick="farmAct('rod')"`}>${at === 'pull' ? 'HOLD' : at === 'bite' ? 'PULL!' : at === 'wait' ? 'STOP' : 'CAST THE LINE'}</button></div>`;
 }
-let stripX = 0;
+let stripX = 0, drags = false;
 function render(): void {
   const body = $('farmPanel'), tabs = $('farmTabs');
   $('farmScreen')!.dataset.tab = tab === 'build' && site === 'season' && lvOf(save.farm, 'season') ? 'engine' : tab;
@@ -748,11 +787,12 @@ function frame(now: number): void {
   raf = requestAnimationFrame(frame);
   if (!last) last = now;
   // 30 pictures a second while a fish pulls, 15 otherwise
-  if (now - drawn < (reel?.at === 'pull' || evolving() ? 30 : 62)) return;
+  if (now - drawn < (reel?.at === 'pull' || evolving() || jobs.length || hand.go > 0.02 || walkers.some(w => w.go > 0.02) || drags ? 30 : 62)) return;
   drawn = now;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   tickReel(dt);
+  if (save.farm) tickHand(save.farm, dt, j => perform(j, false)); // before painting: a picture never shows half a harvest
   paint(now / 1000, dt);
 }
 
@@ -761,7 +801,7 @@ export function initFarmInputs(): void {
   if (!scene || !cv || !screen) return;
   let down = -1, cutting = false, drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | undefined;
   const at = (e: PointerEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [camX + ((e.clientX - r.left) / r.width) * W, camY + ((e.clientY - r.top) / r.height) * H]; };
-  const inUnit = (x: number, y: number): Walker | undefined => [...walkers].sort((a, b) => b.y - a.y).find(q => Math.abs(q.x - x) < 14 && y < q.y + 4 && y > q.y - 32);
+  const inUnit = (x: number, y: number): Walker | undefined => [...walkers].sort((a, b) => b.y - a.y).find(q => tab === 'units' && q.out && Math.abs(q.x - x) < 14 && y < q.y + 4 && y > q.y - 32);
   scene.addEventListener('pointerdown', e => {
     if (!save.farm) return;
     if (evolving()) { if (skipEvolve()) evolved(); return; }
@@ -769,24 +809,25 @@ export function initFarmInputs(): void {
     const [x, y] = at(e), i = cellOf(x, y);
     // a stroke over beds works them; a stroke that starts anywhere else moves the land
     const tree = placing || inUnit(x, y) ? -1 : wildAt(x, y);
-    if (tree >= 0 && tab === 'field' && tool === 'hoe') { down = tree; cutting = true; chop(tree); return; } // the hoe strokes through the forest
-    if (tree < 0 && !placing && i >= 0 && !inUnit(x, y) && (save.farm.plots[i] !== null || (tab === 'field' && tool === 'hoe' && isFree(save.farm, i)))) { down = i; cutting = false; tab = 'field'; touchPlot(i, false); return; }
+    if (tree >= 0 && tab === 'field' && tool === 'hoe') { down = tree; cutting = true; order(tree, false); return; } // the hoe strokes through the forest
+    if (tree < 0 && !placing && i >= 0 && !inUnit(x, y) && (save.farm.plots[i] !== null || (tab === 'field' && tool === 'hoe' && isFree(save.farm, i)))) { down = i; cutting = false; tab = 'field'; order(i, false); return; }
+    drags = true;
     drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false };
   });
   scene.addEventListener('pointermove', e => {
     if (!save.farm) return;
     if (drag) {
       const k = cv.getBoundingClientRect().width / W, dx = (e.clientX - drag.x) / k, dy = (e.clientY - drag.y) / k;
-      if (drag.moved || Math.hypot(dx, dy) > 4) { drag.moved = true; pan(drag.cx - dx, drag.cy - dy); }
+      if (drag.moved || Math.hypot(dx, dy) > 4) { drag.moved = true; follow = false; pan(drag.cx - dx, drag.cy - dy); }
       return;
     }
     if (down < 0) return;
     const f = save.farm, i = cutting ? wildAt(...at(e)) : cellOf(...at(e));
     if (i < 0 || i === down) return;
     down = i;
-    if (cutting) { chop(i); return; }
+    if (cutting) { order(i, true); return; }
     if (f.wild.includes(i)) return;
-    if (f.plots[i] !== null ? !(tool === 'hoe' && f.plots[i] === 0) : tool === 'hoe') touchPlot(i, true);
+    if (f.plots[i] !== null ? !(tool === 'hoe' && f.plots[i] === 0) : tool === 'hoe') order(i, true);
   });
   scene.addEventListener('pointerup', e => {
     const d = drag;
@@ -797,17 +838,18 @@ export function initFarmInputs(): void {
     const w = inUnit(x, y);
     if (w) { touchUnit(w); return; }
     const tree = wildAt(x, y);
-    if (tree >= 0) { chop(tree); return; }
+    if (tree >= 0) { order(tree, false); return; }
     if (i < 0) return;
     if (decorAt(f, i)) { SFX.click(); tab = 'decor'; held = i; trim = decorAt(f, i)!; render(); return; }
     const b = buildAt(f, i);
-    if (!b) return;
+    if (!b) { if (tab !== 'units') walkTo(f, x, y); return; }
     SFX.click();
+    if (b === homeId() && tab !== 'build') { farmAct('tab', 'units'); return; }
     if (b === 'pond' && tab !== 'build') tab = 'fish'; else { tab = 'build'; site = b; }
     render();
   });
   screen.addEventListener('pointerdown', e => { if (reel?.at === 'pull' && !(e.target as HTMLElement).closest('.lobby-top')) { hold = true; e.preventDefault(); } });
-  const up = (): void => { hold = false; down = -1; };
+  const up = (): void => { hold = false; down = -1; drags = false; };
   window.addEventListener('pointercancel', () => { drag = undefined; });
   window.addEventListener('pointerup', e => { if (!(e.target as HTMLElement)?.closest?.('#farmScene')) drag = undefined; });
   window.addEventListener('pointerup', up);
@@ -816,4 +858,4 @@ export function initFarmInputs(): void {
   window.addEventListener('keydown', e => { if (e.code === 'Space' && shown() && reel) { e.preventDefault(); if (reel.at === 'bite' && !e.repeat) rod(); else if (reel.at === 'pull') hold = true; } });
   window.addEventListener('keyup', e => { if (e.code === 'Space') hold = false; });
 }
-export const farmDebug = (): { reel?: Reel; cam: { x: number; y: number }; hold: (v: boolean) => void; pan: typeof pan } => ({ pan, reel, cam: { x: Math.round(camX), y: Math.round(camY) }, hold: v => { hold = v; } });
+export const farmDebug = (): { reel?: Reel; cam: { x: number; y: number; w: number }; hold: (v: boolean) => void; pan: typeof pan; units: Walker[] } => ({ pan, units: walkers, reel, cam: { x: Math.round(camX), y: Math.round(camY), w: W }, hold: v => { hold = v; } });

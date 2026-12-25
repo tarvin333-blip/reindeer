@@ -139,11 +139,12 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Opens at hero LV.4: the FARM button on the village map. Nothing there runs on a clock, everything grows by playing.',
       'FIELD: a crop grows when blocks of its colour break in your fights (not in PvP). Crops of another colour next to it help: +25% each, up to +50%.',
+      'Your hero does the work: tap as many places as you like, the jobs are done one after the other. A tap on open ground is just a walk. Your units live in the Farmhouse, or in the Unit Lodge once it is built: tap it or UNITS to call them out. A heart over the roof means that somebody wants a pat.',
       'The land starts as a wild forest: tap a tree or rock to clear it, or stroke over many with the hoe, then shape the farm your way. Buildings and decorations can be moved for free.',
       'The land is yours: with the HOE you till beds wherever you like, and drag the land to look around. COMPOST on a growing crop: +50% growth and a bigger harvest.',
       'SEASON ENGINE: the world stays frozen, but the engine (BUILD) turns your farm to SPRING (LV.1), AUTUMN (LV.2) or SUMMER (LV.3). Each season makes two colours grow 25% faster and wakes strange crops. They need a wild seed from Wilds monsters, sell well, and sleep while another season is on.',
       'DECOR: buy lamps, trees, statues and paths, place as many as you like and take them back for half the price. Guardians open more of them.',
-      'BUILD: Farmhouse, Scarecrow, Pond, Stable and Windmill have 5 levels each, made from Wilds materials (level 2 needs Zone 2, and so on). MOVE them any time. Each level opens something and helps a little in fights (not in PvP). The farm is a bonus: you never need it to go on.',
+      'BUILD: Farmhouse, Scarecrow, Pond, Unit Lodge and Windmill have 5 levels each, made from Wilds materials (level 2 needs Zone 2, and so on). MOVE them any time. Each level opens something and helps a little in fights (not in PvP). The farm is a bonus: you never need it to go on.',
       'Four ripe crops of one kind in a 2x2 square merge into a GIANT crop: 7 instead of 4. Sweep snow off a bed with a tap, or it stops growing.',
       'UNITS: radish teaches POWER, mint TALENT, cabbage SPIRIT: +3% each time, up to 5 times. Each heart of bond makes room for 2 lessons. ↺ gives all crops back. Lessons do not count in PvP.',
       'EVOLVE: a unit with bond ♥5 and 8 lessons can take its evolved form for 2 strange crops of its colour and a Dream Egg (about every third guardian has one, elites rarely). New look everywhere, its own burst when its blocks break, +8% damage and effect against monsters. In PvP only the look counts.',

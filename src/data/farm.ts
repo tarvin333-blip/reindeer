@@ -67,7 +67,7 @@ export const BUILDS: BuildDef[] = [
   { id: 'house', name: 'Farmhouse', w: 2, h: 2, does: ['8 garden beds', '12 garden beds', '16 garden beds', '20 garden beds', '24 garden beds'], fight: l => `+${l}% max HP` },
   { id: 'scare', name: 'Scarecrow', w: 1, h: 1, does: ['No snow on beds next to it', 'Those beds grow 10% faster', 'Guards 2 beds around it', 'Those beds grow 20% faster', 'Guards 3 beds around it'], fight: l => `${l * 1.5}% shield at the start` },
   { id: 'pond', name: 'Fishing Pond', w: 2, h: 2, does: ['Holds 5 bait', 'Holds 7 bait', '2 bait for every win', 'Rare fish bite twice as often', 'Holds 10 bait'], fight: l => `ULT starts ${l * 2}% higher` },
-  { id: 'barn', name: 'Unit Stable', w: 2, h: 2, does: ['1 more lesson for every unit', 'Patting gives twice the bond', '2 more lessons', 'Patting gives three times the bond', '3 more lessons'], fight: l => `+${l}% block damage` },
+  { id: 'barn', name: 'Unit Lodge', w: 2, h: 2, does: ['1 more lesson for every unit', 'Patting gives twice the bond', '2 more lessons', 'Patting gives three times the bond', '3 more lessons'], fight: l => `+${l}% block damage` },
   { id: 'mill', name: 'Windmill', w: 2, h: 2, does: ['1 compost every 2nd win', '1 compost every win', 'Composted beds give 2 more', '2 compost every win', 'Composted beds give 3 more'], fight: l => `+${l}% HP after a win` },
   { id: 'season', name: 'Season Engine', w: 2, h: 2, does: ['Opens SPRING and two strange crops', 'Opens AUTUMN and two strange crops', 'Opens SUMMER, wakes strange WINTER crops', 'Strange crops grow 25% faster', 'Strange crops give 1 more'], fight: l => `+${l * 2}% XP from wins` }
 ];

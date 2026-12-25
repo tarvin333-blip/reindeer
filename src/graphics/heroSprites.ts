@@ -378,3 +378,13 @@ export function drawMenuHero(el: HTMLCanvasElement | null, opts: HeroRenderOptio
   const pad = (frame.width - 32) / 2;
   c.drawImage(frame, (bust ? -4 : 2) - pad, bust ? (pad ? 1 - pad * 2 : 0) : 4 - pad * 2);
 }
+
+/** Frames of the attack sheet without a drawn arc or sparks in them: the blow of a plain day's work (farm, PATCH 289). */
+const CHORE: Record<string, number> = { archer: 5, cleric: 3, frost: 3, scythe: 5, striker: 6, vanguard: 2 };
+/** The hero lifting (`down` = false) or landing the weapon as a tool: picture and the pixel in it that stands on the ground. */
+export function choreFrame(down: boolean): { cv: CanvasImageSource; size: number; x: number; y: number; sx: number } | null {
+  const cls = save.classId, n = down ? CHORE[cls] ?? 3 : 0, worn = dressedFrame(cls, 'act', n, myGear());
+  if (worn) return { cv: worn.cv, size: WORN, x: 48, y: 76, sx: 0 };
+  const act = sheetImg(actPath(cls));
+  return act && { cv: act, size: 64, x: 32, y: 60, sx: n * 64 };
+}

@@ -239,7 +239,7 @@ export const QUESTS: QuestDef[] = [
     teach: 'Your land is still a forest. On the FARM, tap trees and rocks to clear them, or pick the HOE and stroke over many. Shape the farm the way you want. The forest sometimes hides compost and wild seeds.',
     goal: 'Clear 20 trees and rocks', reward: { coins: 100, loot: { compost: 2 } }, go: 'farm' },
   { id: 'qs_build', chain: 'farm', npc: 'shop', title: 'From the Wilds, for the Farm', target: 2, key: 'farm_build',
-    teach: 'FARM > <b>BUILD</b>: monster materials become a scarecrow, a stable or a windmill. Put them where you like. Every level opens something on the farm and lends you a little help in fights.',
+    teach: 'FARM > <b>BUILD</b>: monster materials become a scarecrow, a lodge for your units or a windmill. Put them where you like. Every level opens something on the farm and lends you a little help in fights.',
     goal: 'Build or upgrade 2 times on the farm', reward: { coins: 150, loot: { compost: 3 } }, go: 'farm' },
   { id: 'qs_decor', chain: 'farm', npc: 'shop', title: 'A Place to Stay', target: 5, key: 'decor',
     teach: 'FARM > <b>DECOR</b>: lamps, trees, statues and stone paths. Place them where you like; you get half the price back when you take one away.',
