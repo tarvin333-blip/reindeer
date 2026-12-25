@@ -229,7 +229,7 @@ function renderCampQuestBanner(): void {
             ? uiFlags.cabinSubTab === 'deck'
               ? 'Tap a slot <b>T1–T5</b> or place a unit into your team to pass this step!'
               : 'Tap the <b>"5-slot Deck"</b> tab below!'
-            : 'Tap the <b>"CABIN"</b> button below to set your 5-slot unit deck (you can\'t leave for the map until all steps are done!)'
+            : 'Tap the <b>"CABIN"</b> button below and choose the team of five units you fight with.'
         }
       : step === 1
         ? {

@@ -1041,6 +1041,7 @@ export function getDropRow(col: number): number {
 export function spawnTurnEnemyObstacles(_stageId: number, isOpening = false): void {
   const sObj = getActiveStageObj();
   const impacts: BoardImpact[] = [];
+  if (sObj.opening) return; // the first fight of a new player: clean board
   const count = isOpening ? 2 : Math.max(1, sObj.iceDrops);
 
   for (let i = 0; i < count; i++) {

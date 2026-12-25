@@ -1,3 +1,5 @@
+import { startEncounterBattle } from '../battle/battleController';
+import { OPENING_STAGE } from '../data/itemsAndStages';
 import { livePortrait } from '../graphics/layerRig';
 import { SFX } from '../audio/sfx';
 import { CLASSES, describeNormalAttack, type ClassId } from '../data/racesAndClasses';
@@ -310,7 +312,12 @@ export async function confirmClassAndEnterLobby(): Promise<void> {
   uiFlags.selectedInvId = cls.starter.weapon;
   uiFlags.lobbyAbPreview = 0;
   persistSave();
-  enterLobbyWithPreload(() => {
-    showToast(`Welcome, ${save.name} (${cls.th})!`);
-  });
+  const village = (): void => {
+    save.currentHp = null; // rested after the first fight
+    persistSave();
+    enterLobbyWithPreload(() => showToast(`Welcome, ${save.name} (${cls.th})!`));
+  };
+  // first hero on this device: the first fight comes before the village, its rules and its chores
+  if (save.seenTutorial) village();
+  else startEncounterBattle(OPENING_STAGE, false, village);
 }

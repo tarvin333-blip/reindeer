@@ -4906,3 +4906,7 @@ canvas.board-preview.held { cursor:grabbing; }
 .win-loot-pill.gear-drop { display: flex; align-items: center; gap: 9px; text-align: left; font-size: 15px; }
 .win-loot-pill.gear-drop small { display: block; font-size: 13px; color: var(--ink-muted); }
 @media (max-height: 700px) { .loot-tile i { width: 40px; height: 40px; } .loot-tile i canvas { width: 28px; height: 28px; } }
+
+/* PATCH 275: the first minutes in the village show one thing at a time */
+#lobbyScreen:has(#campQuestBanner.show) :is(#questTracker, .mail-fab) { display: none; }
+#lobbyScreen:has(#campQuestBanner.show) .camp-qw-btn.note::after { display: none; }

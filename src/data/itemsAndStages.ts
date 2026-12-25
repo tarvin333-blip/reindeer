@@ -66,6 +66,7 @@ export interface StageDef {
   hazards?: import('./monsterHazards').MonsterHazard; // board moves of this one enemy
   siteScene?: number; // Ambush location, retained by difficulty scaling
   towerFloor?: number;
+  opening?: boolean; // PATCH 275: the very first fight of a new player, before the village
   id: number;
   zone: number; // region (drives hazard tier, music & story)
   isBoss: boolean;
@@ -156,6 +157,17 @@ export const ITEMS: Record<string, ItemDef> = {
   head_hunterhorns: { id: 'head_hunterhorns', slot: 'head',   name: "Hunter's Silver Antlers",hp: 70, atk: 18, def: 10, mag: 14, crit: 16, spd: 4, rarity: 'epic', look: 'head_antler', color: 'frost', quest: true },
   // ── Gear sets (PATCH 109): head + outfit + one weapon per class, built from GEAR_SETS ──
   ...buildSetItems()
+};
+
+/** PATCH 275: a new player fights first and reads later. One weak cookie; its XP is the first level and a bit. */
+export const OPENING_ID = 9999;
+export const OPENING_STAGE: StageDef = {
+  id: OPENING_ID, zone: 1, isBoss: false, opening: true,
+  boss: 'Lost Cookie Soldier', type: 'cookie',
+  hp: 420, atk: 14, atbSpeed: 8, iceDrops: 0,
+  coins: 60, gems: 1, xp: 95,
+  lines: ['Crunch! Halt!', 'My buttons!', 'I want to go home!'],
+  intents: [{ type: 'attack', label: 'Candy Cane Swipe', value: 14 }, { type: 'attack', label: 'Crunchy Charge', value: 18 }]
 };
 
 export const STAGES: StageDef[] = [

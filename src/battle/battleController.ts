@@ -105,34 +105,35 @@ interface TutorialStepDef {
   actionHint?: string;
 }
 
+// Two short lines a step (PATCH 275): a new player does it first, details live in hints, loading tips and the MANUAL.
 const TUTORIAL_STEPS: TutorialStepDef[] = [
   {
-    pointer: '👆 HANDS-ON (1/4) • Time is paused',
+    pointer: '👆 TRY IT (1/4) • Time is paused',
     targetId: 'iceArena',
-    title: 'Drag to pick a column, then release to drop the block!',
-    body: '<b>Press and slide left–right</b> over the board, then <b>release</b> to drop. <b>Blocks never break just by matching!</b> Stack the SAME COLOR together: they join into one big group (2×2 fuses into a POWER block). You break them in the next step.',
+    title: 'Slide to aim, let go to drop',
+    body: 'Put blocks of the <b>SAME COLOR</b> side by side. They join into one group.',
     requireAction: 'drop',
-    actionHint: '⬇️ Try dropping a block on the board!'
+    actionHint: '⬇️ Drop a block!'
   },
   {
-    pointer: '💥 HANDS-ON (2/4) • Crash Orb (!) ready',
+    pointer: '💥 TRY IT (2/4) • Crash Orb ready',
     targetId: 'iceArena',
-    title: 'The ROUND orb is what breaks blocks!',
-    body: 'This <b>round Crash Orb</b> matches a block\'s color. When it touches that color, the <b>whole connected group of that color shatters</b> — any size, no minimum. <b>Bigger group = multiplied damage</b>, so let a pile grow, then drop its orb on it! Orbs come every few drops, usually in the color of your biggest pile, and a color left waiting gets its orb within a few orbs.',
+    title: 'Only the ROUND ORB breaks blocks',
+    body: 'Let it <b>touch its own color</b> and the whole group shatters. <b>Bigger group = much more damage!</b>',
     requireAction: 'detonate',
-    actionHint: '💥 Drop the Orb (!) next to a same-color block!'
+    actionHint: '💥 Drop the orb on its color!'
   },
   {
-    pointer: '⬆️ STRIKE counter & Last-Stand shield at 30%',
+    pointer: '⬆️ STRIKE counter',
     targetId: 'battleHud',
-    title: 'TUTORIAL (3/4): Blast blocks + beware of Rage mode!',
-    body: '<b>Your hero strikes when you break enough blocks of your CLASS COLOR</b> — watch the <b>STRIKE counter</b> under your HP bar (other colors count 1/3). Break blocks to build damage, then the strike releases it! When an enemy drops to <b>30%</b> HP it raises a <b>🔥 Last-Stand shield + extra defense</b> — save a big combo or your ultimate to finish it!'
+    title: 'Break blocks to strike (3/4)',
+    body: 'When the <b>STRIKE</b> counter under your HP is full, your hero attacks. Blocks of <b>your color</b> fill it fastest.'
   },
   {
-    pointer: '🏘️ ULT button & camp upgrades',
+    pointer: '⚡ Your ULTIMATE',
     targetId: 'btnClassSkill',
-    title: 'TUTORIAL (4/4): Ultimates & preparing for hard stages',
-    body: 'When the purple gauge hits <b>100%</b>, press <b>ULT</b> to unleash your ultimate cut-in! Later enemies are tough and hit hard, so return to camp to <b>unlock the Forge and upgrade units / buy shop buffs / build a same-color deck</b>! At LV.3, ask the Smith about matching gear sets. Choose a board in Shop > SKINS. Adjust ATTACK and SWAP in Settings. In the Wilds, ATTACK highlighted monsters for a First Strike or a Quick Kill (mages and archers have longer range). Sparkling foes alternate two board moves. Tap courtyard stars for fox rescues, puzzles, clues or optional Guardian Trials. Move around barricades to face the boss. Beat Krampus to reveal Winter Market goods (Shop LV.6–10) and open Zones 6-10. Cross lava at narrow bends. Follow the rails across the yard to the bridge. Amber syrup slows you in Zone 7. Heart candies heal you. Drop Meteors to the bottom in Zone 8. Every boss has its own trick block; the first one you meet explains itself. Finish the story to unlock Hard Mode; Hard Zone 1 opens Hell and village LV.9. Climb the Frost Tower for runes, a Floor 10 special and Floor 20 blueprints. Defeat costs part of your current XP.'
+    title: 'Purple gauge full? Press ULT! (4/4)',
+    body: 'Keep the pile <b>below the dashed line</b>, or you lose. Now win this fight!'
   }
 ];
 
@@ -817,7 +818,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   clearStageVfx();
   runLoading(
     {
-      label: battle.raid ? `BOSS RAID: ${sObj.boss}...` : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `PREPARING STAGE ${sObj.id}: ${sObj.boss}...`,
+      label: battle.raid ? `BOSS RAID: ${sObj.boss}...` : sObj.opening ? 'FOOTSTEPS IN THE SNOW...' : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `PREPARING STAGE ${sObj.id}: ${sObj.boss}...`,
       images: imgs,
       audio: aud,
       sfxPack: true,
@@ -1154,7 +1155,7 @@ function handleEncounterWin(sObj: StageDef): void {
   if (winRewards) {
     winRewards.innerHTML = `
       <div class="win-summary-row"><span>❤️ HP LEFT</span><b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></div>
-      <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire / warp point or head home to rest' : 'Remaining HP carries over while you explore'}</div>
+      <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire / warp point or head home to rest' : sObj.opening ? 'The village has seen you fight!' : 'Remaining HP carries over while you explore'}</div>
       <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}\u00a0G</b></div>
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       ${lootTiles()}
@@ -1173,7 +1174,8 @@ function handleEncounterWin(sObj: StageDef): void {
     nextBtn.textContent = mode === 'normal' && sObj.id === FINAL_STAGE_ID && !save.endingSeen ? 'CONTINUE STORY' : '🧭 KEEP EXPLORING';
   }
   const lobbyBtn = document.getElementById('btnWinLobby');
-  if (lobbyBtn) lobbyBtn.textContent = '🏠 GO HOME';
+  if (lobbyBtn) { lobbyBtn.textContent = '🏠 GO HOME'; lobbyBtn.style.display = sObj.opening ? 'none' : ''; }
+  if (sObj.opening && nextBtn) nextBtn.textContent = '🏠 TO THE VILLAGE';
   openWinModal();
   hydrateAllIcons();
 }
@@ -1190,6 +1192,7 @@ export function startBattle(stageId: number): void {
 }
 
 function launchBattleInternal(sObj: StageDef): void {
+  document.getElementById('btnWinLobby')!.style.display = '';
   ensureAudio();
   SFX.click();
   const isPvp = !!battle.pvpOpponent;
@@ -1433,7 +1436,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   if (ov && sub && main) {
     sub.textContent = battle.pvpOpponent
       ? wildsDuel.back ? `⚔️ WILDS DUEL • VS ${battle.pvpOpponent.name}` : `⚔️ PVP ARENA • VS ${battle.pvpOpponent.name} (ELO ${battle.pvpOpponent.rating})`
-      : battle.raid ? `BOSS RAID • ${save.name} + ${raid.mate?.name ?? ''}` : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `STAGE ${sObj.id} • VS ${sObj.boss}`;
+      : battle.raid ? `BOSS RAID • ${save.name} + ${raid.mate?.name ?? ''}` : sObj.opening ? `YOUR FIRST FIGHT • ${sObj.boss}` : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `STAGE ${sObj.id} • VS ${sObj.boss}`;
     main.textContent = 'READY...';
     main.classList.remove('rf-fight');
     ov.classList.add('show');
@@ -1791,6 +1794,14 @@ export function handleLose(reason: string): void {
   if (dev.god && !battle.pvpOpponent) { // DEV: invincible. An overflowing board loses its top half instead.
     battle.playerHp = battle.playerMaxHp;
     if (phys.grid[0].some(Boolean)) for (let r = 0; r < 5; r++) phys.grid[r].fill(null);
+    updateBattleHUD();
+    return;
+  }
+  if (battle.pvpStageObj?.opening) { // nobody loses the first fight: the Elder helps the hero up
+    battle.playerHp = Math.round(battle.playerMaxHp * 0.6);
+    for (let r = 0; r < 6; r++) phys.grid[r].fill(null);
+    showToast('The Elder helps you up. Try again!');
+    SFX.heal();
     updateBattleHUD();
     return;
   }

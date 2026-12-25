@@ -1,3 +1,4 @@
+import { OPENING_ID } from './itemsAndStages';
 import type { ClassId } from '../data/racesAndClasses';
 import type { GuidedStep } from '../ui/guidedTutorial';
 
@@ -52,6 +53,21 @@ export function getPreBattleStory(
 ): { id: string; replayable?: boolean; steps: GuidedStep[] } | null {
   const heroArt = heroStandArt(classId);
   switch (stageId) {
+    case OPENING_ID:
+      return {
+        id: 'opening',
+        replayable: true,
+        steps: [{
+          speaker: '🦌 Reindeer Elder',
+          pointer: '❄️ At the edge of the village',
+          title: `Watch out, ${heroName}!`,
+          body: '<i>"A gingerbread soldier has followed you through the snow! Stand your ground. I will show you how to fight."</i>',
+          leftArt: heroArt,
+          rightArt: './assets/npcs/cabin.png',
+          activeSide: 'right',
+          finishLabel: "LET'S FIGHT! ⚔️"
+        }]
+      };
     case 1:
       return {
         id: 'zone_1',

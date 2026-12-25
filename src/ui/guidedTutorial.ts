@@ -28,31 +28,14 @@ function portraitFlip(art: string, side: 'left' | 'right'): boolean {
   return !!match && portraitFacing[match[1]] === side;
 }
 
+// Few words before the first fight (PATCH 275): the screen explains itself, everything else is in the MANUAL.
 const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
   {
     speaker: '🦌 Reindeer Elder',
-    pointer: '⬆️ Character stage & hero name',
+    pointer: '❄️ A stranger in the snow',
     targetId: 'csShowcaseStage',
-    title: 'Choose your Reindeer Tribe hero (1/3)',
-    body: 'Welcome to <b>Xmas Merge RPG!</b> Above is your hero\'s look. You can type any hero name you like in the box at the bottom.',
-    rightArt: './assets/npcs/cabin.png',
-    activeSide: 'right'
-  },
-  {
-    speaker: '🦌 Reindeer Elder',
-    pointer: '⬇️ Pick 1 of 4 tribe classes',
-    targetId: 'classGrid',
-    title: 'Strengths of each class (2/3)',
-    body: '<b>Striker</b> hits fast with strong combos • <b>Vanguard</b> is the toughest shield-bearer • <b>Frost Mage</b> freezes bosses • <b>Cleric</b> heals and raises shields (every class has different skills and ultimates!)',
-    rightArt: './assets/npcs/cabin.png',
-    activeSide: 'right'
-  },
-  {
-    speaker: '🦌 Reindeer Elder',
-    pointer: '⬇️ Stats & class skills',
-    targetId: 'csDetailPanel',
-    title: 'Learn the stats (3/3)',
-    body: '<b>HP</b> = health • <b>ATK</b> = attack damage • <b>DEF</b> = reduces boss damage • <b>MAG</b> = magic and healing power. Tap <b>ATTACK</b>, <b>ULTIMATE</b> and <b>PASSIVE</b> to read each skill. When ready, press <b>ENTER CAMP</b>!',
+    title: 'Who are you, traveller?',
+    body: '<b>Striker</b> is fast • <b>Vanguard</b> is tough • <b>Frost Mage</b> freezes • <b>Cleric</b> heals.<br>Pick the hero you like best and give them a name. You can have four heroes later.',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   }
@@ -60,38 +43,20 @@ const CLASS_TUTORIAL_STEPS: GuidedStep[] = [
 
 const CAMP_STORY_STEPS: GuidedStep[] = [
   {
-    speaker: '📜 PROLOGUE — The Reindeer Elder of the Winter Village',
+    speaker: '🦌 Reindeer Elder',
     pointer: '❄️ Story begins',
     targetId: 'campViewport',
-    title: 'The Reindeer Village is under attack! (1/4)',
-    body: '<i>"The peaceful winter night has been shattered... Krampus\' demon army has seized all 5 snowlands! As a warrior of the Reindeer Tribe, rebuild the village and set out to defeat them!"</i>',
+    title: 'You can fight! We need you. (1/2)',
+    body: '<i>"Krampus and his demons have taken the snowlands around us. This village is all that is left. Help us rebuild it, and we will help you beat them!"</i>',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   },
   {
     speaker: '🦌 Reindeer Elder',
-    pointer: '⬆️ 2D snow camp & NPCs',
-    targetId: 'campViewport',
-    title: 'Explore the village freely (2/4)',
-    body: 'Tap the snow to stroll around the campfire (or use WASD). <b>Villagers and merchants</b> return to their posts as you unlock buildings!',
-    rightArt: './assets/npcs/cabin.png',
-    activeSide: 'right'
-  },
-  {
-    speaker: '🦌 Reindeer Elder',
-    pointer: '⬇️ Village building bar',
+    pointer: '⬇️ Village buildings',
     targetId: 'campQuickBar',
-    title: 'Farm coins to unlock & upgrade camp (3/4)',
-    body: '<b>Cabin</b> (equip gear / build a 5-unit team) • <b>Shop</b> (buy buffs) • <b>Forge</b> (craft / level up units) • <b>Tavern</b> (recruit / quests / bonds ♥)',
-    rightArt: './assets/npcs/cabin.png',
-    activeSide: 'right'
-  },
-  {
-    speaker: '🦌 Reindeer Elder',
-    pointer: '⬇️ Gate to the outside (the Wilds)',
-    targetId: 'qw_gate',
-    title: 'Ready to hunt demons! (4/4)',
-    body: 'When your team is ready, walk to the <b>gate</b> at the top and tap <b>EXPLORE</b> to roam the <b>snowy Wilds</b>, fight monsters and face your first boss!',
+    title: 'Three small steps, then the Wilds (2/2)',
+    body: '<b>Cabin</b>: your team and gear • <b>Tavern</b>: new units • <b>Forge</b>: make them stronger.<br>Follow the red arrow. After that the <b>gate</b> to the Wilds is open!',
     rightArt: './assets/npcs/cabin.png',
     activeSide: 'right'
   }
