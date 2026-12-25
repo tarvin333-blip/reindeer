@@ -63,8 +63,8 @@ function furthest(): number {
   return z;
 }
 export function openRaid(): void {
-  SFX.click();
-  if (isCampQuestLocked()) { showToast('🔒 Finish the village training quests first!'); return; }
+  if (isCampQuestLocked()) { SFX.deny(); showToast('🔒 Finish the village training quests first!'); return; }
+  SFX.open();
   if (!zone || !raidOpen(save, zone, diff)) { zone = furthest(); diff = 'normal'; }
   void preloadSprite(bossSheetPath());
   void preloadSprite(mapHeroPath(save.classId) ?? '');
@@ -72,7 +72,7 @@ export function openRaid(): void {
   showScreen('raidScreen');
 }
 export function closeRaid(): void {
-  SFX.click();
+  SFX.close();
   cancelRaid();
   showScreen('lobbyScreen');
 }

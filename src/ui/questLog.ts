@@ -167,7 +167,7 @@ export function openQuestLogWilds(): void {
 }
 
 export function openQuestLog(t?: Tab): void {
-  SFX.click();
+  SFX.open();
   const b = questBadge();
   tab = t || (!b.ready && dailyReady(save) ? 'daily' : b.ready || trackedQuest() ? 'active' : b.offers ? 'new' : 'active');
   sel = tab === 'active' ? trackedQuest()?.id || '' : '';
@@ -176,7 +176,7 @@ export function openQuestLog(t?: Tab): void {
 }
 
 export function closeQuestLog(): void {
-  SFX.click();
+  SFX.close();
   document.getElementById('questModal')?.classList.remove('open');
   if (inWilds) setExplorePaused(false);
   inWilds = false;
@@ -197,7 +197,7 @@ export function selectQuest(id: string): void {
 
 export function acceptQuestClick(id: string): void {
   acceptQuest(id);
-  SFX.craft();
+  SFX.note();
   showToast(`📜 Quest accepted: ${QUEST_MAP[id]?.title}`);
   tab = 'active';
   sel = id;

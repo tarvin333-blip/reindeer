@@ -113,7 +113,7 @@ function render(): void {
   on('[data-wear]', el => {
     const b = boards.find(x => x.id === el.dataset.wear);
     if (!b || !ownsBoard(b)) return;
-    save.boardSkin = b.id; persistSave(); SFX.craft();
+    save.boardSkin = b.id; persistSave(); SFX.wear('outfit');
     showToast(`${b.name} is on your board!`);
     render();
   });
@@ -171,7 +171,7 @@ async function send(): Promise<void> {
 }
 
 export function openMail(t: Tab = 'mail', hero?: { id: string; name: string; classId: ClassId }): void {
-  SFX.click();
+  SFX.open();
   if (dev.training) return;
   tab = t; sel = '';
   if (hero) { to = hero.id; people.set(hero.id, { name: hero.name, cls: hero.classId }); $('visitorModal')?.classList.remove('open'); }
@@ -181,7 +181,7 @@ export function openMail(t: Tab = 'mail', hero?: { id: string; name: string; cla
   void loadNews().then(render);
 }
 export function closeMail(): void {
-  SFX.click();
+  SFX.close();
   $('mailModal')?.classList.remove('open');
   paintBadge();
 }

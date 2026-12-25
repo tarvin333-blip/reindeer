@@ -86,7 +86,7 @@ function render(): void {
 }
 
 export function openBag(): void {
-  SFX.click();
+  SFX.open();
   setExplorePaused(true);
   const { hp, max } = hpNow();
   if (hp < max / 2 && hasFood()) { bagTab = 'items'; bagSel = FOOD.find(id => (save.bag?.[id] || 0) > 0)!; } // hurt: the food is already picked
@@ -95,7 +95,7 @@ export function openBag(): void {
 }
 
 export function closeBag(): void {
-  SFX.click();
+  SFX.close();
   document.getElementById('bagModal')?.classList.remove('open');
   setExplorePaused(false);
 }
@@ -117,9 +117,9 @@ export function useBagItem(id: string): void {
     SFX.heal?.();
     showToast(`${it.name}: helps you in the next ${MEAL_FIGHTS} fights`);
   } else {
-    if (save.activeBuffs.includes(id)) { showToast('That buff is already armed for the next fight'); return; }
+    if (save.activeBuffs.includes(id)) { SFX.deny(); showToast('That buff is already armed for the next fight'); return; }
     save.activeBuffs.push(id);
-    SFX.craft();
+    SFX.unitSkill('crit');
     showToast(`${it.name} armed — it fires at the start of your next fight!`);
   }
   bag[id] -= 1;

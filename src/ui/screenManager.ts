@@ -47,6 +47,9 @@ export function showToast(msg: string): void {
   toastTimer = setTimeout(() => t.classList.remove('show'), Math.max(2000, msg.length * 70)); // long ones need time to read
 }
 
+/** "Not now": the same line, with the sound of a refused tap. */
+export function refuse(msg: string): void { SFX.deny(); showToast(msg); }
+
 export function updateAdultModeButtons(): void {
   const on = isAdultMode();
   const tBtn = document.getElementById('titleAdultBtn');

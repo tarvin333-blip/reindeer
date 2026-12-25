@@ -345,14 +345,14 @@ function render(): void {
 }
 
 export function openSettings(which: Tab = 'settings'): void {
-  SFX.click();
+  SFX.open();
   tab = which;
   if (!isOwner()) void checkOwner().then(ok => { if (ok && tab === 'settings') render(); });
   render();
   document.getElementById('settingsModal')?.classList.add('open');
 }
 export function closeSettings(): void {
-  SFX.click();
+  SFX.close();
   document.getElementById('settingsModal')?.classList.remove('open');
 }
 export function setSettingsTab(t: Tab): void {

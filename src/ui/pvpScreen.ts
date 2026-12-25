@@ -34,11 +34,11 @@ let selected = '';
 
 export function openPvpArena(): void {
   if (isCampQuestLocked()) {
-    SFX.click();
+    SFX.deny();
     showToast('🔒 Finish the village training quests (set deck → buy a unit → upgrade a unit) before entering the PvP arena!');
     return;
   }
-  SFX.click();
+  SFX.open();
   PVP_ART.forEach(a => void preloadSprite(a));
   showScreen('pvpScreen');
   void syncHallOfFame(false).then(() => renderPvpScreen());

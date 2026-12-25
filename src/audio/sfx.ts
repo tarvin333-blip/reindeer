@@ -513,6 +513,24 @@ export const SFX = {
       tone(1320, 0.03, 'triangle', 0.035, 1560);
     });
   },
+  /* PATCH 277: menus say what happened. All of these are samples the game already had, cut short. */
+  /** A window or a building opens ... */
+  open: () => { SFX.click(); playFit('ui_spin', 0.24, 1.2, { from: 0.1, dur: 0.24, fall: 0.16 }); },
+  /** ... and closes: the same move, lower and shorter. */
+  close: () => { SFX.click(); playFit('ui_spin', 0.18, 0.85, { from: 0.12, dur: 0.18, fall: 0.13 }); },
+  /** Money leaves the purse (one short clink) ... */
+  pay: () => { playFit('fx_gold', 0.3, 0.88, { dur: 0.24, fall: 0.14 }, () => tone(880, 0.12, 'triangle', 0.06, 660)); },
+  /** ... or comes in: brighter, and longer for a big sale. */
+  coins: (many = false) => { playFit('fx_gold', many ? 0.46 : 0.36, many ? 1 : 1.12, many ? {} : { dur: 0.42, fall: 0.2 }, () => tone(880, 0.14, 'triangle', 0.07, 1320)); },
+  /** Something is put on: steel rings, a coat falls heavily, a hat hardly makes a sound. */
+  wear: (slot: 'head' | 'outfit' | 'weapon') => {
+    if (slot === 'weapon') { playFit('land_armor', 0.3, 1.25); playFit('fx_crit_buff', 0.26, 1.45, { at: 0.05, dur: 0.4, fall: 0.25 }); }
+    else playFit(slot === 'outfit' ? 'land_armor' : 'land_unit', slot === 'outfit' ? 0.44 : 0.34, slot === 'outfit' ? 0.9 : 0.8);
+  },
+  /** A skill, a rune or the ULT grows. */
+  learn: () => { playSfxSample('fx_skill_charge', 0.46, 1.06, () => SFX.craftSynth()); },
+  /** A quest goes into the log: one firm tap. */
+  note: () => { playFit('fx_drop', 0.4, 0.8); },
   drop: () => {
     playSfxSample('fx_drop', 0.5, 0.96 + Math.random() * 0.08, () => tone(360, 0.085, 'sine', 0.085, 185));
   },

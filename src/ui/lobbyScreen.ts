@@ -80,7 +80,7 @@ import { CLASS_QUOTES, segBar } from './charCreateScreen';
 import { getCutInAssetPath, HERO_POSE_SETS, heroPosePath } from '../graphics/assetLoader';
 import { isAdultMode } from '../state/saveStore';
 import { playStorySequence, startGuidedTutorial } from './guidedTutorial';
-import { showToast } from './screenManager';
+import { refuse, showToast } from './screenManager';
 import { clearTutorialSpotlight, setTutorialSpotlight } from './tutorialSpotlight';
 
 interface DragState {
@@ -270,18 +270,18 @@ export function openFacilityDrawer(id: FacilityId): void {
   const step = getCampQuestStep();
   const req = getCampQuestRequiredFacility(step);
   if (req && id !== req) {
-    SFX.click();
+    SFX.deny();
     showToast(getCampQuestBlockMsg(step));
     document.getElementById('qw_' + req)?.classList.add('tut-highlight');
     return;
   }
-  SFX.click();
+  SFX.open();
   uiFlags.activeDrawer = id;
   renderLobby();
 }
 
 export function closeFacilityDrawer(): void {
-  SFX.click();
+  SFX.close();
   uiFlags.activeDrawer = null;
   renderLobby();
 }
@@ -294,7 +294,40 @@ export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills' | 'runes'): void 
 
 /** Jump from an item card to another facility tab (e.g. Cabin item → Forge ENHANCE with that item selected). */
 /** what the player owns: every screen that takes money shows it */
-const PURSE = () => `<span class="shop-currency-row">🪙 ${save.coins}\u00a0G &nbsp;💎 ${save.gems}</span>`;
+const PURSE = () => `<span class="shop-currency-row">🪙 <b class="purse-n">${save.coins}</b>\u00a0G &nbsp;💎 ${save.gems}</span>`;
+/** PATCH 277: money that was just paid or earned rolls in the purse and leaves its amount beside it. */
+let purseHad = -1, purseRoll = 0, purseWas = 0, purseT = -9999;
+function rollPurse(): void {
+  const had = purseHad, now = save.coins;
+  purseHad = uiFlags.activeDrawer ? now : -1;
+  if (had < 0) return;
+  if (had !== now) { purseWas = had; purseT = performance.now(); }
+  // a second render right after the payment must not swallow the amount
+  const age = performance.now() - purseT, from = purseWas;
+  const row = document.querySelector<HTMLElement>('#campDrawer .shop-currency-row');
+  if (!row || age > 1300 || from === now || !uiFlags.activeDrawer) return;
+  const roll = ++purseRoll, t0 = purseT;
+  const tag = document.createElement('i');
+  tag.className = `purse-d ${now > from ? 'in' : 'out'}`;
+  tag.textContent = `${now > from ? '+' : '-'}${Math.abs(now - from)}`;
+  tag.style.animationDelay = `${-Math.round(age)}ms`;
+  row.querySelector('.purse-d')?.remove();
+  row.appendChild(tag);
+  const edge = document.getElementById('campDrawer')?.getBoundingClientRect().right ?? innerWidth;
+  if (tag.getBoundingClientRect().right > edge - 6) tag.classList.add('under');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const step = (): void => {
+    const n = document.querySelector<HTMLElement>('#campDrawer .purse-n');
+    if (!n || roll !== purseRoll) return;
+    const k = Math.min(1, (performance.now() - t0) / 420);
+    n.textContent = String(Math.round(from + (now - from) * (1 - (1 - k) ** 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  step();
+}
+/** A price: red when the purse is too small for it. */
+const price = (coins: number, was = 0, gems = 0): string =>
+  `<span class="info-price">🪙 <b class="${save.coins < coins ? 'short' : ''}">${coins}</b>\u00a0G${was ? ` <s>${was}</s>` : ''}${gems ? ` 💎 <b class="${save.gems < gems ? 'short' : ''}">${gems}</b>` : ''}</span>`;
 
 export function openFacilityTab(id: FacilityId, sub: string): void {
   if (id === 'forge') {
@@ -318,17 +351,18 @@ export function unlockOrUpgradeFacility(id: FacilityId): void {
   const curLv = save.facilities[id] || 0;
   if (curLv >= MAX_FACILITY_LV) return;
   if (curLv >= facilityLimit(save)) {
-    showToast(curLv === 8 ? 'Clear Hard Zone 1 first.' : 'Clear Hell Zone 1 first.');
+    refuse(curLv === 8 ? 'Clear Hard Zone 1 first.' : 'Clear Hell Zone 1 first.');
     return;
   }
   const cost = curLv === 0 ? f.unlockCost : f.upgradeCosts[curLv - 1];
   if (save.coins < cost) {
-    showToast(`Not enough coins (need ${cost}\u00a0G)`);
+    refuse(`Not enough coins (need ${cost}\u00a0G)`);
     return;
   }
   save.coins -= cost;
   save.facilities[id] = curLv + 1;
   bumpQuest('facility');
+  SFX.pay();
   SFX.craft();
   persistSave();
   showToast(curLv === 0 ? `${f.name} unlocked!` : `${f.name} upgraded to LV.${curLv + 1}/${MAX_FACILITY_LV}!`);
@@ -440,7 +474,7 @@ function ultInfoHtml(): string {
 export function upgradeUltClick(): void {
   if (!upgradeUlt()) return;
   bumpQuest('ult_up');
-  SFX.click();
+  SFX.learn();
   persistSave();
   showToast(`⚡ Ultimate upgraded to LV.${ultLevel()}!`);
   renderLobby();
@@ -498,7 +532,7 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
 export function upgradeSkillClick(id: string): void {
   if (!upgradeSkill(id)) return;
   bumpQuest('skill');
-  SFX.click();
+  SFX.learn();
   persistSave();
   renderLobby();
 }
@@ -536,7 +570,7 @@ export function sellLoot(id: string, one = false): void {
   const gold = sellLootInternal(id, one);
   if (!gold) return;
   bumpQuest('sell', had - (save.loot?.[id] || 0));
-  SFX.click();
+  SFX.coins();
   persistSave();
   showToast(`Sold for +${gold}\u00a0G`);
   renderLobby();
@@ -553,7 +587,7 @@ export function sellAllLoot(): void {
   let total = 0;
   for (const id of Object.keys(save.loot || {})) if (!FORGE_MATS.includes(id)) total += sellLootInternal(id);
   if (!total) return;
-  SFX.click();
+  SFX.coins(true);
   persistSave();
   showToast(`Sold all loot for +${total}\u00a0G!`);
   renderLobby();
@@ -563,14 +597,14 @@ export function buyShopItem(itemId: string): void {
   const item = SHOP_CONSUMABLES.find(s => s.id === itemId);
   if (!item) return;
   const error = purchaseShopItem(save, item);
-  if (error) { showToast(error); return; }
+  if (error) { refuse(error); return; }
   if (item.type === 'gem') showToast('Exchanged for a Snow Gem: +1 gem!');
   else if (item.type === 'gem3') showToast('Opened the Snow Gem Chest: +3 gems!');
   else if (item.type === 'pack') showToast(`${item.name} delivered to ${item.contents?.loot ? 'materials' : 'your Bag'}!`);
-  else showToast(`${item.name} added to your bag 🎒 (open the bag to use it)`);
+  else showToast(`${item.name} is in your bag 🎒`);
   if (item.postKrampus) bumpQuest('endgame_buy');
   bumpQuest('buy');
-  SFX.craft();
+  SFX.pay();
   persistSave();
   renderLobby();
 }
@@ -586,7 +620,7 @@ export function selectDeckSlot(slotIdx: number): void {
 
 export function assignUnitToDeck(unitId: string): void {
   if (!save.unlockedUnits.includes(unitId)) return;
-  SFX.click();
+  SFX.wear('head');
   const targetSlot = uiFlags.selectedDeckSlot;
   const existingIdx = save.deck.indexOf(unitId);
   if (existingIdx !== -1 && existingIdx !== targetSlot) {
@@ -622,19 +656,20 @@ export function unlockUnit(unitId: string): void {
   const tavLv = save.facilities.tavern || 0;
   const reqLv = getUnitRequiredTavernLv(u);
   if (tavLv < reqLv) {
-    showToast(`🔒 Upgrade the Reindeer Tavern to LV.${reqLv} first!`);
+    refuse(`🔒 Upgrade the Reindeer Tavern to LV.${reqLv} first!`);
     return;
   }
   const cost = getRecruitCost(u.unlockCost);
   if (save.coins < cost) {
-    showToast(`Not enough coins (need ${cost}\u00a0G)`);
+    refuse(`Not enough coins (need ${cost}\u00a0G)`);
     return;
   }
   save.coins -= cost;
   save.unlockedUnits.push(unitId);
   save.unitLevels[unitId] = 1;
   bumpQuest('recruit');
-  SFX.craft();
+  SFX.pay();
+  SFX.unitCry(unitId);
   persistSave();
   showToast(`✨ ${u.name} revealed and recruited to your team!`);
   if (getCampQuestStep() === 1) {
@@ -647,12 +682,12 @@ export function restAtCabin(): void {
   const st = getPlayerStats();
   const curHp = Math.max(1, Math.min(st.maxHp, save.currentHp ?? st.maxHp));
   if (curHp >= st.maxHp) {
-    showToast('❤️ HP is already 100% — ready for adventure!');
+    refuse('❤️ HP is already 100% — ready for adventure!');
     return;
   }
   save.currentHp = st.maxHp;
   bumpQuest('rest');
-  SFX.craft();
+  SFX.heal();
   persistSave();
   showToast(`🛏️ Slept soundly in the cabin! HP fully restored ${st.maxHp}/${st.maxHp}`);
   renderLobby();
@@ -667,14 +702,15 @@ export function eatTavernMeal(): void {
     return;
   }
   if (save.coins < cost) {
-    showToast(`Not enough coins (need ${cost}\u00a0G)`);
+    refuse(`Not enough coins (need ${cost}\u00a0G)`);
     return;
   }
   save.coins -= cost;
   save.currentHp = st.maxHp;
   save.mealBuff = true;
   bumpQuest('rest');
-  SFX.win();
+  SFX.pay();
+  SFX.heal();
   persistSave();
   showToast(`🍲 Delicious winter stew! HP full + +12% Max HP & ATK buff for the next stage!`);
   renderLobby();
@@ -687,7 +723,7 @@ export function upgradeUnit(unitId: string): void {
   const u = getUnitById(unitId);
   const curLv = Math.min(MAX_UNIT_LV, save.unitLevels[unitId] || 1);
   if (curLv >= maxLv) {
-    showToast(
+    refuse(
       maxLv >= MAX_UNIT_LV
         ? `${u.name} has reached the max LV.${MAX_UNIT_LV}!`
         : `Upgrade the Forge to LV.${forgeLv + 1} to unlock LV.${maxLv + 1}!`
@@ -697,13 +733,14 @@ export function upgradeUnit(unitId: string): void {
   const rawCost = getUnitUpgradeCost(u, curLv);
   const cost = Math.round(rawCost * getForgeDiscountMult(forgeLv));
   if (save.coins < cost) {
-    showToast(`Not enough coins (need ${cost}\u00a0G)`);
+    refuse(`Not enough coins (need ${cost}\u00a0G)`);
     return;
   }
   save.coins -= cost;
   save.unitLevels[unitId] = curLv + 1;
   bumpQuest('unit_up');
-  SFX.craft();
+  SFX.pay();
+  SFX.fuse(3, true);
   persistSave();
   const rk = getUnitRankInfo(curLv + 1);
   showToast(`Upgraded ${u.name} → LV.${curLv + 1} ${rk.badge}!`);
@@ -819,7 +856,7 @@ function renderVisitorModal(p: PvpHeroProfile): void {
 }
 
 export function openVisitorModal(profileId: string): void {
-  SFX.click();
+  SFX.open();
   void fetchProfile(profileId).then(p => {
     if (!p) { showToast('Could not read this hero right now.'); return; }
     if (!document.getElementById('lobbyScreen')?.classList.contains('active')) return;
@@ -829,7 +866,7 @@ export function openVisitorModal(profileId: string): void {
 }
 
 export function closeVisitorModal(): void {
-  SFX.click();
+  SFX.close();
   activeVisitor = null;
   document.getElementById('visitorModal')?.classList.remove('open');
 }
@@ -854,7 +891,7 @@ export function toggleVisitorFriend(profileId: string): void {
 
 export function challengeVisitorPvp(profileId: string): void {
   if (isCampQuestLocked()) {
-    SFX.click();
+    SFX.deny();
     showToast(getCampQuestBlockMsg(getCampQuestStep()));
     return;
   }
@@ -1136,6 +1173,7 @@ export function renderLobby(): void {
 
   hydrateAllIcons();
   requestAnimationFrame(() => syncCampQuestSpotlight());
+  rollPurse();
 }
 
 function renderRunes(container: HTMLElement, tabs: string, selected: Rune = RUNES[0]): void {
@@ -1195,7 +1233,7 @@ function renderRunes(container: HTMLElement, tabs: string, selected: Rune = RUNE
     if (locked || full) return;
     save.runes = (wearing ? active.filter(r => r !== selected) : [...active, selected]).map(r => r.id);
     persistSave();
-    SFX.click();
+    wearing ? SFX.click() : SFX.learn();
     renderLobby();
     if (container.isConnected) renderRunes(container, tabs, selected);
   };
@@ -1404,7 +1442,7 @@ function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number)
     const pity = cur >= 15 ? 0 : save.gearPity?.[id] || 0;
     const busy = smithBusy();
     const equipped = Object.values(save.equipped).includes(id);
-    const salvage = equipped ? '' : `<button class="px-btn" ${busy ? 'disabled' : ''} onclick="salvageGear('${id}')">♻ 🪨x${salvageValue(id)}</button>`;
+    const salvage = equipped ? '' : `<button class="px-btn" ${busy ? 'disabled' : ''} onclick="salvageGear('${id}')">SALVAGE +${salvageValue(id)} 🪨</button>`;
     let body = '', actions = '';
     if (cur >= MAX_PLUS) { body = `<b style="color:var(--gold-d);">👑 MAX +${MAX_PLUS}!</b>`; actions = salvage; }
     else if (cur >= 15 && cur >= cap && forgeLv >= 10) {
@@ -1416,7 +1454,7 @@ function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number)
       const ok = save.coins >= cost.coins && have.st >= cost.stones && have.sf >= cost.stars;
       body = `+${cur} → <b>+${cur + 1}</b>: ${statLine(id, cur + 1)}<br/>Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}${it.slot === 'weapon' && nextGlow(cur) ? `<br/>✨ +${nextGlow(cur)!.at}: ${nextGlow(cur)!.name}` : ''}`;
       actions = `<span class="info-price">🪙 <b style="color:${save.coins >= cost.coins ? 'inherit' : 'var(--berry-d)'};">${cost.coins}</b> 🪨 <b style="color:${have.st >= cost.stones ? 'inherit' : 'var(--berry-d)'};">${have.st}/${cost.stones}</b>${cost.stars ? ` ⭐ <b style="color:${have.sf >= cost.stars ? 'inherit' : 'var(--berry-d)'};">${have.sf}/${cost.stars}</b>` : ''}</span>
-        ${salvage}<button class="px-btn btn-gold" ${ok && !busy ? '' : 'disabled'} onclick="enhanceGear('${id}')">🔨 ENHANCE</button>`;
+        ${salvage}<button class="px-btn btn-gold" ${ok && !busy ? '' : 'disabled'} onclick="enhanceGear('${id}')">ENHANCE</button>`;
     }
     info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${gearName(id)}</b><span class="info-tag" style="color:${RARITY_COLOR[r]};">${r.toUpperCase()} • ${SLOT_SHORT[it.slot]}</span></div>
       <div class="info-text"><span style="color:var(--ink-muted);">Now: ${statLine(id, cur)}</span><br/>${body}</div>
@@ -1447,16 +1485,16 @@ export function enhanceGear(id: string): void {
     renderLobby(); // Reflect the cost and disable ENHANCE until the last strike.
   } else if (res === 'cap') {
     const floor = SUMMIT_FLOORS[gearPlus(id) - 15];
-    showToast(forgeLv >= 10 && floor ? 'Clear ' + floorName(floor) + ' first!' : 'Upgrade the Forge to go higher!');
+    refuse(forgeLv >= 10 && floor ? 'Clear ' + floorName(floor) + ' first!' : 'Upgrade the Forge to go higher!');
   }
-  else if (res === 'poor') showToast('Not enough coins or materials!');
+  else if (res === 'poor') refuse('Not enough coins or materials!');
 }
 
 export function salvageGear(id: string): void {
-  if (Object.values(save.equipped).includes(id)) { showToast('Take it off first!'); return; }
+  if (Object.values(save.equipped).includes(id)) { refuse('Take it off first!'); return; }
   const name = gearName(id);
   const n = salvageItem(id);
-  if (!n) { showToast('Keep at least 3 items!'); return; }
+  if (!n) { refuse('Keep at least 3 items!'); return; }
   SFX.crunch(2);
   persistSave();
   showToast(`${name} salvaged → 🪨 Enhance Stone x${n}`);
@@ -1471,7 +1509,7 @@ function matsHtml(c: Cost): string {
 
 export function cookMeal(id: string): void {
   if (!cook(save, id)) return;
-  SFX.craft();
+  SFX.fuse(4, true);
   bumpQuest('cook');
   persistSave();
   renderLobby();
@@ -1530,7 +1568,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
         <div class="info-actions"><button class="px-btn" disabled>🔒 GUARDIAN ${it.dropZone}</button></div>`
         : `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${it.name}</b><span class="info-tag" style="color:${RARITY_COLOR[itemRarity(it.id)]};">${itemRarity(it.id).toUpperCase()} • ${shortSlot[it.slot]}</span></div>
         <div class="info-text">${statLine(it.id, 0)}${gearExtraHtml(it.id)}</div>${owned ? '' : matsHtml(c)}
-        <div class="info-actions">${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `<span class="info-price">🪙 ${c.coins}\u00a0G</span><button class="px-btn btn-gold" ${canPay(save, c) ? '' : 'disabled'} onclick="craftSet('${it.id}')">CRAFT</button>`}</div>`;
+        <div class="info-actions">${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `${price(c.coins)}<button class="px-btn btn-gold" ${canPay(save, c) ? '' : 'disabled'} onclick="craftSet('${it.id}')">CRAFT</button>`}</div>`;
     } else if (!blueprintReady(it.id)) {
       info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>??? Secret blueprint</b><span class="info-tag">${shortSlot[it.slot]}</span></div>
         <div class="info-text">${it.summit ? 'Summit blueprint · Clear Frost Tower Floor 20 and upgrade the Forge.' : 'Rare gear is revealed when you upgrade the furnace!'}</div>
@@ -1540,7 +1578,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
       const canAfford = save.coins >= cost.coins && save.gems >= cost.gems;
       info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${it.name}</b><span class="info-tag" style="color:${RARITY_COLOR[itemRarity(it.id)]};">${itemRarity(it.id).toUpperCase()} • ${shortSlot[it.slot]}</span></div>
         <div class="info-text">${statLine(it.id, 0)}${gearExtraHtml(it.id)}</div>
-        <div class="info-actions"><span class="info-price">🪙 ${cost.coins} 💎 ${cost.gems}</span>
+        <div class="info-actions">${price(cost.coins, 0, cost.gems)}
           ${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `<button class="px-btn btn-gold" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}</div>`;
     }
     container.innerHTML = subTabs + `<div class="fit-scroll">${iconGridHtml('gear', entries, it.id)}<div class="fit-tabs-note" style="margin:7px 0 3px">SET GEAR • FROM MONSTER MATERIALS</div>${iconGridHtml('gear', setEntries, it.id)}</div><div class="px-inset info-panel">${info}</div>`;
@@ -1568,7 +1606,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
       <div class="info-text">DMG <b>${pwr}</b>${lv < MAX_UNIT_LV ? ` → <b style="color:var(--sage-d);">${nextPwr}</b>` : ' (MAX)'} • ${u.trait}${rk.effectBonusPct > 0 ? ` (+${rk.effectBonusPct}%)` : ''}${milestone}</div>
       <div class="info-actions">${lv >= maxLv
         ? `<button class="px-btn" disabled>${lv >= MAX_UNIT_LV ? '👑 MAX' : `🔒 FORGE LV.${forgeLv + 1}`}</button>`
-        : `<span class="info-price">🪙 ${cost}</span><button class="px-btn btn-gold" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">⬆ LV UP</button>`}</div>`;
+        : `${price(cost)}<button class="px-btn btn-gold" ${canAfford ? '' : 'disabled'} onclick="upgradeUnit('${u.id}')">⬆ LV UP</button>`}</div>`;
     container.innerHTML = subTabs.replace('</div>\n  ', `<span class="fit-tabs-note">MAX LV.${maxLv}${discPct > 0 ? ` • -${discPct}%` : ''}</span></div>\n  `) +
       `<div class="fit-scroll">${iconGridHtml('upunit', entries, u.id)}</div><div class="px-inset info-panel">${info}</div>`;
     drawGrid('upunit', entries);
@@ -1629,9 +1667,9 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       ${list.map(b=>`<button class="icon-tile ${b===item?'sel':''}" data-board="${b.id}" aria-label="${b.name}" style="background:${swatch(b)}">${ownsBoard(b)?'':'<span class="slot-lock">🔒</span>'}</button>`).join('')}
       </div><canvas class="board-preview" width="560" height="660" aria-hidden="true"></canvas></div>
       <div class="px-inset info-panel board-info"><div class="info-head"><b>${item.name}</b>
-      <span class="info-actions">${!owned && item.price ? item.price+'\u00a0G' : ''}
+      <span class="info-actions">${!owned && item.price ? price(item.price) : ''}
       <button class="px-btn btn-gold" data-equip ${worn || (!owned && (!item.price || save.coins<item.price))?'disabled':''}>${label}</button></span></div>
-      <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}${item.id === 'classic' ? '' : ' • Drag a figure to move it'}</div>
+      <div class="info-text">${owned ? item.note.split(' • ').pop()?.replace('Claim A Cozy Board','Cosmetic') : item.note}${item.id === 'classic' ? '' : ' • Drag to move'}</div>
       ${item.id === 'classic' ? '' : boardPairs(true)}
       ${item.id === 'classic' ? '' : `<div class="board-sliders">${boardSliders()}</div>${boardGlass}`}</div>`;
     const paint = () => { const cv = container.querySelector<HTMLCanvasElement>('.board-preview'); if (cv) previewBoard(cv,item); }; // the drawer may have moved on by the next frame
@@ -1647,10 +1685,11 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       if (!ownsBoard(item)) {
         if (!item.price || save.coins < item.price) return;
         save.coins -= item.price;
+        SFX.pay();
         save.ownedBoards = [...(Array.isArray(save.ownedBoards)?save.ownedBoards:[]),item.id];
       }
       save.boardSkin=item.id;
-      persistSave(); SFX.click(); renderLobby();
+      persistSave(); SFX.wear('outfit'); renderLobby();
     };
     return;
   }
@@ -1674,7 +1713,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
          <div class="info-actions"><button class="px-btn" disabled>🔒 SHOP LV.${item.minShopLv}</button></div>`
       : `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${shopItemIcon(item)}" width="12" height="12"></canvas><b>${item.name}</b>${owned ? `<span class="info-tag">in bag x${owned}</span>` : ''}</div>
          <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">${item.type === 'pack' ? (item.contents?.loot ? 'Delivered to Forge materials.' : 'All contents delivered immediately; no pack to open.') : item.type === 'gem' || item.type === 'gem3' ? 'Gems delivered immediately.' : `Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}`}</span>${blocked ? `<br/>${blocked}` : ''}</div>
-         <div class="info-actions"><span class="info-price">🪙 ${cost}\u00a0G${discPct > 0 ? ` <s>${item.costCoins}</s>` : ''}</span>
+         <div class="info-actions">${price(cost, discPct > 0 ? item.costCoins : 0)}
            <button class="px-btn btn-gold" ${blocked ? 'disabled' : ''} onclick="buyShopItem('${item.id}')">BUY</button></div>`;
   } else if (!lootEntries.length) {
     grid = `<div class="info-text" style="padding:10px; text-align:center;">Nothing to sell yet. Explore the Wilds to collect materials!</div>`;
@@ -1690,7 +1729,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       <div class="info-actions"><span class="info-price">🪙 ${each}\u00a0G each</span>
         <button class="px-btn" onclick="sellLoot('${selId}', true)">SELL 1</button>
         <button class="px-btn ${forge ? '' : 'btn-gold'}" onclick="sellLoot('${selId}')">SELL x${n} = ${each * n}\u00a0G</button></div>
-      ${lootTotal > 0 ? `<button class="px-btn btn-gold" style="width:100%; margin-top:4px; font-size:12.5px;" onclick="sellAllLoot()">SELL ALL MONSTER MATERIALS +${lootTotal}\u00a0G <span style="font-size:11px;">(keeps Forge materials)</span></button>` : ''}`;
+      ${lootTotal > 0 ? `<button class="px-btn btn-gold" style="width:100%; margin-top:4px; font-size:12.5px;" onclick="sellAllLoot()">SELL ALL MATERIALS = ${lootTotal}\u00a0G</button>` : ''}`;
   }
   container.innerHTML = `${tabs}<div class="fit-scroll">${grid}</div><div class="px-inset info-panel">${info}</div>`;
 }
@@ -1715,7 +1754,7 @@ export function claimTavernQuest(questId: string): void {
 }
 
 export function closeBondModal(): void {
-  SFX.click();
+  SFX.close();
   document.getElementById('bondEventModal')?.classList.remove('open');
 }
 
@@ -1724,13 +1763,13 @@ export function giveBondGift(unitId: string, giftId: string): void {
   const u = getUnitById(unitId);
   if (!gift || !u) return;
   if (save.coins < gift.costCoins) {
-    showToast(`Not enough coins (need ${gift.costCoins}\u00a0G)`);
+    refuse(`Not enough coins (need ${gift.costCoins}\u00a0G)`);
     return;
   }
   const prevXp = save.unitBonds[unitId] || 0;
   const prevLv = getBondLevel(prevXp);
   if (prevLv >= 5) {
-    showToast(`${u.name} has reached max bond (LV.5)!`);
+    refuse(`${u.name} has reached max bond (LV.5)!`);
     return;
   }
   const tavernLv = save.facilities.tavern || 1;
@@ -1740,7 +1779,7 @@ export function giveBondGift(unitId: string, giftId: string): void {
   save.unitBonds[unitId] = prevXp + gain;
   bumpQuest('gift');
   const newLv = getBondLevel(save.unitBonds[unitId]);
-  SFX.craft();
+  SFX.heal();
   persistSave();
   renderLobby();
 
@@ -1779,7 +1818,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     <div class="fit-tabs">
       <button class="inv-filter-btn ${tab === 'recruit' ? 'active' : ''}" onclick="setTavernSubTab('recruit')">RECRUIT</button>
       <button class="inv-filter-btn ${tab === 'cook' ? 'active' : ''}" onclick="setTavernSubTab('cook')">COOK</button>
-      <button class="inv-filter-btn ${tab === 'quests' ? 'active' : ''}" onclick="setTavernSubTab('quests')">QUESTS${claimableCount > 0 ? ` (${claimableCount}!)` : ''}</button>
+      <button class="inv-filter-btn ${tab === 'quests' ? 'active' : ''}" onclick="setTavernSubTab('quests')">QUESTS${claimableCount > 0 ? ` ${claimableCount}!` : ''}</button>
       <button class="inv-filter-btn ${tab === 'bond' ? 'active' : ''}" onclick="setTavernSubTab('bond')">BOND ♥</button>
     </div>
     <div class="meal-strip">
@@ -1876,7 +1915,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
        <div class="info-actions"><button class="px-btn" disabled>🔒 TAVERN LV.${reqLv}</button></div>`
     : `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b> ${unitColorTag(u)}<span class="info-tag" style="color:${rarityCol};">${u.rarity.toUpperCase()}</span></div>
        <div class="info-text">DMG ${u.baseDmg} • ${u.trait} <span style="color:var(--ink-muted);">(${u.gender})</span></div>
-       <div class="info-actions"><span class="info-price">🪙 ${cost}\u00a0G${discPct > 0 ? ` <s>${u.unlockCost}</s>` : ''}</span>
+       <div class="info-actions">${price(cost, discPct > 0 ? u.unlockCost : 0)}
          <button class="px-btn btn-gold" ${save.coins >= cost ? '' : 'disabled'} onclick="unlockUnit('${u.id}')">RECRUIT</button></div>`;
   container.innerHTML = head.replace('</div>\n    <div class="meal-strip">', `${note}</div>\n    <div class="meal-strip">`) +
     `<div class="fit-scroll">${iconGridHtml('recruit', entries, u.id)}</div><div class="px-inset info-panel">${info}</div>`;
@@ -2123,13 +2162,13 @@ export function equipItem(id: string): void {
   const it = ITEMS[id];
   if (!it) return;
   if (!canEquipItem(it)) {
-    showToast(`Only ${(it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join(' / ')} can use this. Sell it or keep it for the market!`);
+    refuse(`Only ${(it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join(' / ')} can use this. Sell it or keep it for the market!`);
     return;
   }
   uiFlags.selectedInvId = id;
   save.equipped[it.slot] = id;
   bumpQuest('equip');
-  SFX.craft();
+  SFX.wear(it.slot);
   persistSave();
   renderLobby();
   showToast(`Equipped ${it.name}!`);

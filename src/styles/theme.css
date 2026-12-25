@@ -4910,3 +4910,11 @@ canvas.board-preview.held { cursor:grabbing; }
 /* PATCH 275: the first minutes in the village show one thing at a time */
 #lobbyScreen:has(#campQuestBanner.show) :is(#questTracker, .mail-fab) { display: none; }
 #lobbyScreen:has(#campQuestBanner.show) .camp-qw-btn.note::after { display: none; }
+
+/* PATCH 277: money moves where you can see it */
+.shop-currency-row { position: relative; }
+.purse-d { position: absolute; left: calc(100% + 6px); top: 50%; margin-top: -10px; padding: 2px 5px; font-style: normal; font-size: 14px; line-height: 16px; white-space: nowrap; color: #ffe08a; background: #241d45; pointer-events: none; animation: purseD 1.3s steps(16, end) both; }
+.purse-d.out { color: #ffb0a4; }
+@keyframes purseD { 0% { opacity: 0; transform: translateY(6px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+.info-price b.short { color: var(--berry-d); }
+.purse-d.under { left: auto; right: 0; top: 100%; margin-top: 4px; z-index: 3; }
