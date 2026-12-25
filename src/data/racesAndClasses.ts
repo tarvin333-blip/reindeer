@@ -116,7 +116,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     activeName: 'Gift Smash',
     activeDesc: 'A giant golden shield falls: throws every obstacle at the enemy (+30 each), crushes the bottom 2 rows, shield +30',
     passiveDesc: 'Reduces damage taken from bosses by 20% for the whole fight',
-    starter: { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_hammer' },
+    starter: { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_shield' },
     comboBonus: 0.05,
     dmgReduce: 0.2,
     chargeMult: 1.0,

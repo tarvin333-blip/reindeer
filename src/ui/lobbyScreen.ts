@@ -2139,6 +2139,10 @@ function gearExtraHtml(id: string): string {
   const chip = `<span style="display:inline-block; padding:0 4px; margin-right:4px; color:#fff; background:${GEAR_COLOR_HEX[c]}; font-size:11px;">${GEAR_COLOR_NAME[c]}</span>`;
   const bonus = colorBonusText(it);
   let html = `<div style="font-size:12px; line-height:1.35; margin-top:2px;">${chip}${bonus ? bonus : '<span style="color:var(--ink-muted);">Rare+ gear gets a colour bonus</span>'}</div>`;
+  if (it.slot === 'weapon') {
+    const who = (it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join(' / ');
+    html += `<div style="font-size:12px; line-height:1.35; margin-top:2px;">${!who ? 'Any hero can use this weapon' : canEquipItem(it) ? `${who} weapon` : `<b style="color:var(--berry-d);">${who} weapon.</b>${save.equipped.weapon === id ? ' You may keep it in hand, but once you swap it you cannot take it back.' : ''}`}</div>`;
+  }
   const set = it.set ? GEAR_SETS[it.set] : null;
   if (set) {
     const n = setCounts()[set.id] || 0;

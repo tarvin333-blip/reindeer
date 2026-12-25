@@ -34,7 +34,7 @@ export function gearColorBonus(color: GearColor): number {
   return v;
 }
 
-/** Can the current class equip this item? (only set weapons are class-locked) */
+/** Can the current class equip this item? (weapons of a class's own kind are locked to it) */
 export function canEquipItem(it: ItemDef | undefined, classId: string = save.classId): boolean {
   return !!it && (!it.classes || it.classes.includes(classId));
 }

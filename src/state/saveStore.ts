@@ -85,6 +85,8 @@ export interface SaveState {
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
   gearPlus?: Record<string, number>; // item id -> enhance level (+0..+18, Forge > ENHANCE)
   hideHat?: boolean; // Settings: do not draw the equipped headgear on the hero
+  wpnWait?: number; // gear drops since the last weapon for this hero's class
+  shieldGift?: boolean; // the Vanguard's hammer became a shield (PATCH 262)
   gearPity?: Record<string, number>; // item id -> failed enhance tries since the last success
   bag?: Record<string, number>; // owned consumables (shop potions / food), used from the bag
   archivedExpedition?: ExpeditionSave;
@@ -271,6 +273,16 @@ export function loadSave(): void {
   (['head', 'outfit', 'weapon'] as const).forEach(sl => {
     if (!save.inventory.includes(save.equipped[sl])) save.inventory.push(save.equipped[sl]);
   });
+
+  // PATCH 262: a Vanguard fights with a shield. Older heroes get one, with the hammer's + and its place in the hand.
+  if (save.classId === 'vanguard' && !save.shieldGift) {
+    save.shieldGift = true;
+    if (!save.inventory.includes('wpn_shield')) {
+      save.inventory.push('wpn_shield');
+      if (save.gearPlus?.wpn_hammer) { save.gearPlus.wpn_shield = save.gearPlus.wpn_hammer; delete save.gearPlus.wpn_hammer; }
+      if (save.equipped.weapon === 'wpn_hammer') save.equipped.weapon = 'wpn_shield';
+    }
+  }
 
   // Sanitize 20-unit roster, unlocked list, levels, and 5-unit active deck
   if (!Array.isArray(save.unlockedUnits) || save.unlockedUnits.length < 5) {

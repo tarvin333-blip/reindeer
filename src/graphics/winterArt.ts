@@ -40,7 +40,7 @@ const weapons = ['striker', 'vanguard', 'frost', 'cleric', 'archer', 'scythe'];
 const starter = [
   'head_beanie','head_helm','head_wizard','head_hood','head_elfcap','head_frostantler','head_crown','head_antler',
   'outfit_striker','outfit_vanguard','outfit_frost','outfit_cleric','outfit_archer','outfit_reaper','outfit_apron','outfit_yukata',
-  'wpn_sword','wpn_hammer','wpn_icestaff','wpn_bellwand','wpn_bow','wpn_scythe','wpn_candygs','wpn_krampaxe'
+  'wpn_sword','wpn_hammer','wpn_icestaff','wpn_bellwand','wpn_bow','wpn_scythe','wpn_candygs','wpn_krampaxe','wpn_shield'
 ];
 /** Sheet, column count and tile index of an item's own picture. */
 function equipmentTile(id: string): [string, number, number] {

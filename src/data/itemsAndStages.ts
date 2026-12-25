@@ -21,7 +21,7 @@ export interface ItemDef {
   dropZone?: number; // first Wilds zone where it can drop (drop-only gear)
   color?: GearColor; // block colour (set pieces); others derive it from their stats (colorOfItem)
   set?: string; // GEAR_SETS id
-  classes?: string[]; // set weapons: only these classes can equip it (drops are never filtered)
+  classes?: string[]; // only these classes can equip it; weapons without it (axes, hammer, greatsword, lantern, Solstice Staff) fit everyone
   quest?: boolean; // quest reward only: never dropped, crafted or sold (PATCH 122)
 }
 
@@ -117,13 +117,14 @@ export const ITEMS: Record<string, ItemDef> = {
   outfit_apron:    { id: 'outfit_apron',    slot: 'outfit', name: 'Chef Apron Outfit',   hp: 68, atk: 14, def: 8, mag: 8, crit: 8, spd: 3, cost: { coins: 220, gems: 4 }, rarity: 'rare' },
   outfit_yukata:   { id: 'outfit_yukata',   slot: 'outfit', name: 'New Year Yukata',   hp: 84, atk: 18, def: 10, mag: 12, crit: 11, spd: 4, cost: { coins: 310, gems: 5 }, rarity: 'rare' },
 
-  // Weapons
-  wpn_sword:     { id: 'wpn_sword',     slot: 'weapon', name: 'Gilded Silver Sword',    hp: 4,  atk: 12, def: 1, mag: 1, crit: 8, spd: 2 },
-  wpn_hammer:    { id: 'wpn_hammer',    slot: 'weapon', name: 'Pastel War Hammer',      hp: 18, atk: 10, def: 5, mag: 0, crit: 5, spd: 0 },
-  wpn_icestaff:  { id: 'wpn_icestaff',  slot: 'weapon', name: 'Ice Crystal Staff',     hp: 4,  atk: 6,  def: 1, mag: 14, crit: 8, spd: 1 },
-  wpn_bellwand:  { id: 'wpn_bellwand',  slot: 'weapon', name: 'Golden Star Bell Wand',   hp: 14, atk: 5,  def: 2, mag: 12, crit: 5, spd: 2 },
-  wpn_bow:       { id: 'wpn_bow',       slot: 'weapon', name: 'Holly Longbow',          hp: 4,  atk: 11, def: 1, mag: 0, crit: 10, spd: 3 },
-  wpn_scythe:    { id: 'wpn_scythe',    slot: 'weapon', name: 'Rime Reaper Scythe',     hp: 4,  atk: 12, def: 1, mag: 8, crit: 9, spd: 2 },
+  // Weapons: a class's own kind is locked to it, the odd ones are open to every hero (PATCH 262)
+  wpn_sword:     { id: 'wpn_sword',     slot: 'weapon', name: 'Gilded Silver Sword',    hp: 4,  atk: 12, def: 1, mag: 1, crit: 8, spd: 2, classes: ['striker'] },
+  wpn_hammer:    { id: 'wpn_hammer',    slot: 'weapon', name: 'Pastel War Hammer',      hp: 18, atk: 10, def: 5, mag: 0, crit: 5, spd: 0, cost: { coins: 120, gems: 0 } },
+  wpn_shield:    { id: 'wpn_shield',    slot: 'weapon', name: 'Snowflake Shield',       hp: 18, atk: 10, def: 5, mag: 0, crit: 5, spd: 0, look: 'wpn_hammer', classes: ['vanguard'] },
+  wpn_icestaff:  { id: 'wpn_icestaff',  slot: 'weapon', name: 'Ice Crystal Staff',     hp: 4,  atk: 6,  def: 1, mag: 14, crit: 8, spd: 1, classes: ['frost'] },
+  wpn_bellwand:  { id: 'wpn_bellwand',  slot: 'weapon', name: 'Golden Star Bell Wand',   hp: 14, atk: 5,  def: 2, mag: 12, crit: 5, spd: 2, classes: ['cleric'] },
+  wpn_bow:       { id: 'wpn_bow',       slot: 'weapon', name: 'Holly Longbow',          hp: 4,  atk: 11, def: 1, mag: 0, crit: 10, spd: 3, classes: ['archer'] },
+  wpn_scythe:    { id: 'wpn_scythe',    slot: 'weapon', name: 'Rime Reaper Scythe',     hp: 4,  atk: 12, def: 1, mag: 8, crit: 9, spd: 2, classes: ['scythe'] },
   wpn_candygs:   { id: 'wpn_candygs',   slot: 'weapon', name: 'Candy Greatsword',     hp: 18, atk: 20, def: 3, mag: 6, crit: 14, spd: 2, cost: { coins: 240, gems: 4 }, rarity: 'rare' },
   wpn_krampaxe:  { id: 'wpn_krampaxe',  slot: 'weapon', name: 'Pastel Krampus Axe',  hp: 26, atk: 28, def: 5, mag: 8, crit: 18, spd: 3, cost: { coins: 340, gems: 6 }, rarity: 'epic' },
 
@@ -133,16 +134,16 @@ export const ITEMS: Record<string, ItemDef> = {
   wpn_summit: { id: 'wpn_summit', slot: 'weapon', name: 'Solstice Staff', hp: 18, atk: 8, def: 3, mag: 43, crit: 10, spd: 2, color: 'frost', look: 'wpn_icestaff', rarity: 'epic', summit: true, cost: { coins: 6000, gems: 12 } },
 
   // ── Drop-only gear (monsters in the Wilds; rarer = harder to find) ──
-  wpn_frostfang:    { id: 'wpn_frostfang',    slot: 'weapon', name: 'Frostfang Blade',      hp: 6,  atk: 18, def: 2,  mag: 4,  crit: 10, spd: 2, rarity: 'rare', look: 'wpn_sword', dropZone: 1 },
-  wpn_aurorastaff:  { id: 'wpn_aurorastaff',  slot: 'weapon', name: 'Aurora Staff',         hp: 8,  atk: 8,  def: 2,  mag: 20, crit: 9,  spd: 2, rarity: 'rare', look: 'wpn_icestaff', dropZone: 1 },
+  wpn_frostfang:    { id: 'wpn_frostfang',    slot: 'weapon', name: 'Frostfang Blade',      hp: 6,  atk: 18, def: 2,  mag: 4,  crit: 10, spd: 2, rarity: 'rare', look: 'wpn_sword', dropZone: 1, classes: ['striker'] },
+  wpn_aurorastaff:  { id: 'wpn_aurorastaff',  slot: 'weapon', name: 'Aurora Staff',         hp: 8,  atk: 8,  def: 2,  mag: 20, crit: 9,  spd: 2, rarity: 'rare', look: 'wpn_icestaff', dropZone: 1, classes: ['frost'] },
   head_wolfhood:    { id: 'head_wolfhood',    slot: 'head',   name: 'Wolfpelt Hood',        hp: 30, atk: 6,  def: 6,  mag: 4,  crit: 6,  spd: 2, rarity: 'rare', look: 'head_hood', dropZone: 2 },
   outfit_snowmail:  { id: 'outfit_snowmail',  slot: 'outfit', name: 'Snowdrift Mail',       hp: 64, atk: 6,  def: 14, mag: 2,  crit: 3,  spd: 1, rarity: 'rare', look: 'outfit_vanguard', dropZone: 2 },
-  wpn_nutblade:     { id: 'wpn_nutblade',     slot: 'weapon', name: 'Nutcracker Blade',     hp: 20, atk: 30, def: 4,  mag: 8,  crit: 16, spd: 3, rarity: 'epic', look: 'wpn_candygs', dropZone: 2 },
-  wpn_starscepter:  { id: 'wpn_starscepter',  slot: 'weapon', name: 'Starfall Scepter',     hp: 20, atk: 10, def: 4,  mag: 30, crit: 12, spd: 3, rarity: 'epic', look: 'wpn_bellwand', dropZone: 3 },
+  wpn_nutblade:     { id: 'wpn_nutblade',     slot: 'weapon', name: 'Nutcracker Blade',     hp: 20, atk: 30, def: 4,  mag: 8,  crit: 16, spd: 3, rarity: 'epic', look: 'wpn_candygs', dropZone: 2, classes: ['striker'] },
+  wpn_starscepter:  { id: 'wpn_starscepter',  slot: 'weapon', name: 'Starfall Scepter',     hp: 20, atk: 10, def: 4,  mag: 30, crit: 12, spd: 3, rarity: 'epic', look: 'wpn_bellwand', dropZone: 3, classes: ['cleric'] },
   head_toycrown:    { id: 'head_toycrown',    slot: 'head',   name: 'Toy King Crown',       hp: 60, atk: 14, def: 9,  mag: 12, crit: 12, spd: 3, rarity: 'epic', look: 'head_crown', dropZone: 3 },
   outfit_queenrobe: { id: 'outfit_queenrobe', slot: 'outfit', name: 'Ice Queen Robe',       hp: 70, atk: 8,  def: 10, mag: 22, crit: 8,  spd: 3, rarity: 'epic', look: 'outfit_frost', dropZone: 3 },
   wpn_krampusmaw:   { id: 'wpn_krampusmaw',   slot: 'weapon', name: 'Krampus Maw',          hp: 36, atk: 42, def: 8,  mag: 12, crit: 24, spd: 4, rarity: 'legendary', look: 'wpn_krampaxe', dropZone: 3 },
-  wpn_eternalfrost: { id: 'wpn_eternalfrost', slot: 'weapon', name: 'Eternal Frost Reaper', hp: 30, atk: 26, def: 6,  mag: 36, crit: 22, spd: 4, rarity: 'legendary', look: 'wpn_scythe', dropZone: 4 },
+  wpn_eternalfrost: { id: 'wpn_eternalfrost', slot: 'weapon', name: 'Eternal Frost Reaper', hp: 30, atk: 26, def: 6,  mag: 36, crit: 22, spd: 4, rarity: 'legendary', look: 'wpn_scythe', dropZone: 4, classes: ['scythe'] },
   head_northstar:   { id: 'head_northstar',   slot: 'head',   name: 'North Star Antlers',   hp: 80, atk: 20, def: 12, mag: 18, crit: 18, spd: 5, rarity: 'legendary', look: 'head_antler', dropZone: 4 },
   outfit_aurora:    { id: 'outfit_aurora',    slot: 'outfit', name: 'Aurora Festival Robe', hp: 110, atk: 24, def: 16, mag: 20, crit: 16, spd: 5, rarity: 'legendary', look: 'outfit_yukata', dropZone: 4 },
   head_hellcrown: { id: 'head_hellcrown', slot: 'head', name: 'Nightfire Crown', hp: 96, atk: 24, def: 15, mag: 22, crit: 20, spd: 5, rarity: 'legendary', look: 'head_antler', dropZone: 1, hellOnly: true },

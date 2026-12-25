@@ -106,6 +106,9 @@ export function salvageItem(id: string): number {
   return n;
 }
 
+/** Pieces of gear without a weapon of the hero's own class before the next one must be it. */
+export const WEAPON_WAIT = 5;
+
 export interface GearDrop { id: string; dup: boolean; stones: number }
 
 /**
@@ -150,14 +153,20 @@ export function rollGearDrop(zone: number, elite: boolean, boss: boolean, monste
   let roll = Math.random() * tiers.reduce((a, r) => a + w[r], 0);
   let tier = tiers[0];
   for (const r of tiers) { roll -= w[r]; if (roll <= 0) { tier = r; break; } }
-  const pool = pools[tier];
-  // Set weapons come in one variant per class: each variant counts 1/6 so a set weapon is as
-  // likely as any other piece. Drops are never filtered by the player's class (market / selling).
+  const mine = (x: ItemDef): boolean => !!x.classes?.includes(save.classId);
+  let pool = pools[tier];
+  // Class weapons (PATCH 262): the hero's own kind counts in full, the other classes' stay rare finds
+  // for selling / the market. After five pieces without one, the next piece is a weapon for this hero.
   // Beyond the story every zone mostly drops its own set.
-  const wOf = (x: ItemDef) => (x.classes ? 1 / 6 : 1) * (deep > 5 && x.dropZone === deep ? 5 : 1);
+  const wOf = (x: ItemDef) => (!x.classes || mine(x) ? 1 : x.set ? 0.1 : 0.3) * (deep > 5 && x.dropZone === deep ? 5 : 1);
+  // Heroes from before this rule who never found one get theirs first.
+  const wait = save.wpnWait ?? (save.inventory.some(i => ITEMS[i]?.dropZone && mine(ITEMS[i])) ? 0 : WEAPON_WAIT);
+  const owed = wait >= WEAPON_WAIT ? pool.filter(x => mine(x) && !save.inventory.includes(x.id)) : [];
+  if (owed.length) pool = owed;
   let pr = Math.random() * pool.reduce((a, x) => a + wOf(x), 0);
   let it = pool[pool.length - 1];
   for (const x of pool) { pr -= wOf(x); if (pr <= 0) { it = x; break; } }
+  save.wpnWait = mine(it) ? 0 : wait + 1;
   if (save.inventory.includes(it.id)) {
     // Already owned: it is broken down into Enhance Stones for that item instead.
     const stones = [2, 5, 12, 30][RARITY_ORDER[tier]];

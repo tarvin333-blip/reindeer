@@ -17,8 +17,13 @@ type Rgb = [number, number, number];
 const MASK = `${import.meta.env.BASE_URL}assets/sprites/gear_mask.png`, HATS = `${import.meta.env.BASE_URL}assets/sprites/hats.png`;
 export const gearLookSheets = (): string[] => [MASK, HATS];
 
-/** hats.png, 28px tiles; row 17 of a tile lies on the hero's brow. */
+/** hats.png, 32x28 tiles, one row per class (tools/gear/pack.py cuts every hat to the width of each head); row 16 of a tile lies on the brow. */
 const HAT_TILES = ['beanie', 'helm', 'wizard', 'hood', 'crown', 'elfcap', 'summit', 'wolfhood', 'toycrown', 'hellcrown', 'elderwreath', 'ginger', 'holly', 'snowking', 'nutcracker', 'star', 'queen', 'krampus', 'caldera', 'sugar', 'astral', 'clockwork', 'aurora'];
+/** They close round the face: antlers come through, ears and ponytails are tucked in (boxes in frame-0 pixels). */
+const HOODS = new Set(['helm', 'hood', 'summit', 'wolfhood', 'ginger', 'holly', 'krampus', 'caldera', 'astral']);
+const TUCK: Record<string, number[][]> = { striker: [[5, 7, 10, 16], [24, 26, 10, 16]], frost: [[-4, 6, 0, 20]], archer: [[5, 6, 12, 16], [9, 12, 3, 8]], scythe: [[8, 11, 8, 10]] };
+/** Horns, ears or a crest of their own: no antlers through these. */
+const OWN_HORNS = new Set(['wolfhood', 'krampus', 'caldera']);
 /** These are antlers: the hero's own antlers take their colour, a jewel sits on the brow. */
 const ANTLERS: Record<string, { ramp: string[]; gem: string }> = {
   head_frostantler: { ramp: ['#2c5fae', '#5fb0f0', '#c4ecff', '#ffffff'], gem: '#8fe0ff' },
@@ -34,7 +39,7 @@ const RAMPS: Record<string, string[]> = {
   krampus: ['#2a2030', '#7a2430', '#d03040', '#ff9a7a'], caldera: ['#4a2420', '#c03a10', '#ff8a20', '#ffe080'],
   sugar: ['#d04a78', '#ff8ab0', '#ffd0e0', '#ffffff'], astral: ['#3a2a8a', '#6a4ae0', '#50c8f0', '#f0e8ff'],
   clockwork: ['#6a4820', '#b8843a', '#e8c878', '#c8fff0'], aurora: ['#1e8a80', '#40d8b0', '#a8f8d0', '#f4e4ff'],
-  wpn_sword: ['#5a6a88', '#a0b0cc', '#dce6f4', '#ffffff'], wpn_hammer: ['#6a5a9a', '#a890d8', '#e0c8f8', '#fff0c0'],
+  wpn_sword: ['#5a6a88', '#a0b0cc', '#dce6f4', '#ffffff'], wpn_hammer: ['#7a4a80', '#d888c0', '#ffd0e8', '#fff0c0'],
   wpn_icestaff: ['#2860b8', '#40a0f0', '#90e0ff', '#ffffff'], wpn_bellwand: ['#a06a18', '#e8b030', '#ffe070', '#fffbe0'],
   wpn_bow: ['#6a1a20', '#a83038', '#d85848', '#ffc890'], wpn_scythe: ['#38607a', '#70b8d8', '#b8ecff', '#ffffff'],
   wpn_candygs: ['#b02030', '#f04858', '#ffd8d8', '#ffffff'], wpn_krampaxe: ['#4a3070', '#8a60c0', '#c8a0f0', '#f4e0ff'],
@@ -45,7 +50,7 @@ const RAMPS: Record<string, string[]> = {
   wpn_elderlantern: ['#9a5a10', '#f0a828', '#ffe080', '#ffffff']
 };
 /** The weapon a class is drawn with: it keeps its own colours. */
-const OWN: Record<string, string> = { striker: 'wpn_sword', vanguard: 'wpn_hammer', frost: 'wpn_icestaff', cleric: 'wpn_bellwand', archer: 'wpn_bow', scythe: 'wpn_scythe' };
+const OWN: Record<string, string> = { striker: 'wpn_sword', vanguard: 'wpn_shield', frost: 'wpn_icestaff', cleric: 'wpn_bellwand', archer: 'wpn_bow', scythe: 'wpn_scythe' };
 
 const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const rgb = (list: string[]): Rgb[] => list.map(hex);
@@ -143,32 +148,55 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
     set(gy * W + gx, [255, 255, 255]);
   }
 
-  // the hat: nothing of the hair shows above it, the weapon stays in front of it
+  // the hat, tailored to this head (a row of hats.png per class). A hat hides the antlers, a hood lets them through.
   const tile = hatTile(g.head);
   if (tile >= 0 && !(cls === 'archer' && g.head === 'head_elfcap')) {
-    const hx = ox + (h.cx2 >> 1) - 14, hy = oy + h.brow - 17, top = new Int8Array(28).fill(-1);
-    for (let x = 0; x < 28; x++) for (let y = 0; y < 28 && top[x] < 0; y++) if (hats.data[(y * hats.width + tile * 28 + x) * 4 + 3]) top[x] = y;
-    for (let i = 0; i < mark.length; i++) if (mark[i] === 3) set(i, at(i) < 0.3 ? [168, 108, 36] : [240, 196, 72]); // the Archer's cap makes room: blond hair
-    for (let x = 0; x < 28; x++) {
+    const hx = ox + (h.cx2 >> 1) - 16, hy = oy + h.brow - 16, hood = HOODS.has(HAT_TILES[tile]), ty = ROWS.indexOf(cls) * 28;
+    const px = (x: number, y: number): number => ((ty + y) * hats.width + tile * 32 + x) * 4;
+    const open = (s: number): boolean => hats.data[s] === 255 && !hats.data[s + 1] && hats.data[s + 2] === 255;
+    for (let i = 0; i < mark.length; i++) {
+      if (mark[i] === 3) { set(i, at(i) < 0.3 ? [168, 108, 36] : [240, 196, 72]); mark[i] = 0; } // the Archer's cap makes room: blond hair
+      if (mark[i] === 2 && !(hood && !OWN_HORNS.has(HAT_TILES[tile]))) { o[i * 4 + 3] = 0; mark[i] = 0; }
+    }
+    // ears and ponytails go under a hood
+    if (hood) for (const [x0, x1, y0, y1] of TUCK[cls] ?? []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = (oy + y) * W + ox + x;
+      if (oy + y >= 0 && oy + y < W && ox + x >= 0 && ox + x < W && mark[i] !== 1) { o[i * 4 + 3] = 0; mark[i] = 0; }
+    }
+    for (let x = 0; x < 32; x++) {
       const X = hx + x;
       if (X < 0 || X >= W) continue;
-      const near = top[x] >= 0 ? top[x] : X >= ox + h.x0 - 1 && X <= ox + h.x1 ? Math.max(top[Math.max(0, x - 1)], top[Math.min(27, x + 1)], 14) : -1;
-      for (let y = 0; y < Math.min(near, 16); y++) { const i = (hy + y) * W + X; if (hy + y >= 0 && mark[i] !== 1 && mark[i] !== 2) o[i * 4 + 3] = 0; }
+      let top = 0;
+      while (top < 28 && !hats.data[px(x, top) + 3]) top++;
+      if (top === 28) top = X >= ox + h.x0 - 2 && X <= ox + h.x1 + 1 ? 12 : 0; // beside the hat: only what stood on the head
+      for (let y = 0; y < top; y++) { const i = (hy + y) * W + X; if (hy + y >= 0 && !mark[i]) o[i * 4 + 3] = 0; }
       for (let y = 0; y < 28; y++) {
-        const Y = hy + y, s = (y * hats.width + tile * 28 + x) * 4;
-        if (Y < 0 || Y >= W || !hats.data[s + 3]) continue;
-        const i = Y * W + X;
-        if (mark[i] !== 1) { set(i, [hats.data[s], hats.data[s + 1], hats.data[s + 2]]); mark[i] = 0; }
+        const Y = hy + y, s = px(x, y), i = Y * W + X;
+        if (Y < 0 || Y >= W || !hats.data[s + 3] || mark[i] === 1 || mark[i] === 2) continue;
+        if (open(s)) { if (!o[i * 4 + 3]) set(i, [30, 26, 44]); } else { set(i, [hats.data[s], hats.data[s + 1], hats.data[s + 2]]); mark[i] = 0; }
       }
     }
   }
 
-  // antlers never float: their roots reach down to whatever is on the head
-  if (tile >= 0) for (let i = W * W - 1; i >= 0; i--) if (mark[i] === 2) for (let j = i + W, k = 0; k < 4 && j < W * W && !o[j * 4 + 3]; j += W, k++) {
-    let hit = false;
-    for (let m = j; m < W * W && m <= j + W * 4; m += W) if (o[m * 4 + 3]) hit = true;
-    if (!hit) break;
-    set(j, [70, 48, 46]);
+  // crumbs of antlers and hair left hanging in the air beside the hat
+  if (tile >= 0) {
+    const seen = new Uint8Array(W * W), low = oy + h.brow + 2;
+    for (let y = Math.max(0, oy - 8); y < low; y++) for (let x = Math.max(0, ox - 4); x < Math.min(W, ox + 30); x++) {
+      const i = y * W + x;
+      if (seen[i] || !o[i * 4 + 3]) continue;
+      const part = [i];
+      let keep = false;
+      seen[i] = 1;
+      for (let k = 0; k < part.length; k++) {
+        const p = part[k], px0 = p % W, py0 = (p / W) | 0;
+        if (mark[p] === 1 || py0 >= low) keep = true;
+        for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) {
+          const X = px0 + a, Y = py0 + b, j = Y * W + X;
+          if (X >= 0 && Y >= 0 && X < W && Y < W && !seen[j] && o[j * 4 + 3]) { seen[j] = 1; part.push(j); }
+        }
+      }
+      if (!keep && part.length <= 8) for (const p of part) o[p * 4 + 3] = 0;
+    }
   }
 
   const cv = document.createElement('canvas');

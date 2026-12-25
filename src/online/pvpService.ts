@@ -54,7 +54,7 @@ const SEED_RIVALS: PvpHeroProfile[] = [
     { maxHp: 235, atk: 32, def: 16, mag: 48, crit: 28, spd: 16 }, 210, 1065, 11, 5, 16,
     ['snow_princess', 'penguin_mage', 'winter_owl', 'ice_fox', 'snowman_king'], 3),
   makeBot('BOT-04', 'Bruno Goldshield', 'vanguard', 'reindeer_m', HAIR_COLORS[0], 2, TRIM_COLORS[3], 6,
-    { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_hammer' },
+    { head: 'head_helm', outfit: 'outfit_vanguard', weapon: 'wpn_shield' },
     { maxHp: 350, atk: 38, def: 34, mag: 15, crit: 16, spd: 13 }, 235, 1135, 15, 7, 21,
     ['polar_guardian', 'yeti_cub', 'pine_spirit', 'crystal_golem', 'nutcracker'], 4),
   makeBot('BOT-05', 'Cinnamon', 'striker', 'reindeer_m', HAIR_COLORS[2], 1, TRIM_COLORS[0], 8,

@@ -4,6 +4,7 @@ import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
   'Your ULT gauge stays between fights until you return to the village. Charge up before the guardian!',
+  'Weapons for your own class drop most often. Axes and the hammer fit every hero.',
   'Enhance your weapon and it glows: green at +3, then yellow, orange, red... and fire at +15.',
   'A ? in the Wilds is an encounter. Every button shows what it can pay and what it can cost.',
   'A locked gate stands before every guardian. Walk up to it and it tells you what it wants.',

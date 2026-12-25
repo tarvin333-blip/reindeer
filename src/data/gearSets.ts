@@ -5,8 +5,8 @@
  * - Rare+ pieces add a small behavioural COLOUR BONUS when blocks of that colour break.
  * - A set = head + outfit + weapon. 2 pieces = set passive, 3 pieces = set SKILL that fires when
  *   6+ blocks of the set colour break in ONE clear (15 s cooldown).
- * - Set weapons come in one variant per class and can only be equipped by that class; drops are
- *   never filtered by class (spare ones are for selling / the future market).
+ * - Set weapons come in one variant per class and can only be equipped by that class; drops
+ *   lean towards the hero's own class (gear.ts), the others are for selling / the future market.
  *
  * Pure data: no runtime imports, so itemsAndStages.ts can build the items from it.
  */

@@ -29,7 +29,7 @@ export function spendPoints(cls: ClassId, points: number): Record<string, number
 
 export function typicalHero(zone: number, cls: ClassId): Partial<SaveState> {
   const level = 2 + (zone - 1) * 4, fac = Math.min(8, 1 + Math.round((zone - 1) * 1.6)), set = GEAR_SETS[WORN[zone]];
-  const equipped = set ? { head: `set_${set.id}_head`, outfit: `set_${set.id}_outfit`, weapon: `set_${set.id}_wpn_${cls}` } : { head: 'head_beanie', outfit: cls === 'scythe' ? 'outfit_reaper' : `outfit_${cls}`, weapon: 'wpn_sword' };
+  const equipped = set ? { head: `set_${set.id}_head`, outfit: `set_${set.id}_outfit`, weapon: `set_${set.id}_wpn_${cls}` } : { head: 'head_beanie', outfit: cls === 'scythe' ? 'outfit_reaper' : `outfit_${cls}`, weapon: { striker: 'wpn_sword', vanguard: 'wpn_shield', frost: 'wpn_icestaff', cleric: 'wpn_bellwand', archer: 'wpn_bow', scythe: 'wpn_scythe' }[cls] };
   const worn = Object.values(equipped).filter(id => ITEMS[id]);
   const plus = zone < 2 ? 0 : Math.min(7, zone);
   return {

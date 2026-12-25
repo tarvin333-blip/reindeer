@@ -162,7 +162,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Match head + body + weapon of the same set. 2 pieces = a set passive. All 3 = a SET SKILL that fires when you break 6 or more blocks of the set colour in ONE clear (15 s cooldown).',
       'Sets: Gingerbread Guard and Holly Warden (zone 1), Snow King (zone 2), Marshal Nutcracker (zone 3), Star Festival and Frozen Queen (zone 4), Krampus\' Pact (zone 5, cursed: less HP, more damage).',
       'Beyond the story: Caldera Smith (zone 6, strikes set the enemy on fire), Sugar Rush (zone 7, green clears give HASTE), Starless Deep (zone 8, CHAINS call falling stars), Clockwork Hour (zone 9, strikes turn the enemy\'s clock back), Aurora Shrine (zone 10, a veil halves a hit every 15 s). From zone 6 on, every zone mostly drops its own set.',
-      'Set weapons only work for their class, but they drop for every class. Keep spares to sell later.'
+      'Weapons belong to a class: swords to the Striker, shields to the Vanguard, staffs, bells, bows and scythes to theirs. Axes, the hammer, the Candy Greatsword, the lantern and the Solstice Staff fit every hero.',
+      'Weapons for your own class drop most often. After 5 pieces of gear without one, the next RARE or better piece is a weapon for you, as long as one you do not own can drop there.'
     ]
   },
   {
