@@ -1,9 +1,11 @@
-import { baitMax, bedMax, beds, buildAt, buyDecor, DECOR, DECOR_MAX, sellDecor, buildCost, BUILDS, canPlace, careMult, COLS, compost, CROPS, farmHelp, farmWin, fixFarm, FISH, giants, grow, growthOf, guarded, harvest, newFarm, newPull, petBond, plant, raiseBuilding, rollFish, roomFor, ROWS, stepPull, teach, till, unteach, type Plot, type Store } from '../src/data/farm';
+import { asleep, clearWild, moveDecor, rollSeed, SEASONS, setSeason, WILD_CROPS, wildNow, isFree, baitMax, bedMax, beds, buildAt, buyDecor, DECOR, DECOR_MAX, sellDecor, buildCost, BUILDS, canPlace, careMult, COLS, compost, CROPS, farmHelp, farmWin, fixFarm, FISH, giants, grow, growthOf, guarded, harvest, newFarm, newPull, petBond, plant, raiseBuilding, rollFish, roomFor, ROWS, stepPull, teach, till, unteach, type Plot, type Store } from '../src/data/farm';
 import { cookDish, DISHES } from '../src/data/craft';
 import { LOOT_BY_ID } from '../src/data/exploreData';
 const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
 const s: Store = { coins: 200, loot: {}, farm: newFarm() };
 const f = s.farm!, A = 5 * COLS + 5, N = COLS * ROWS, at = (i: number) => f.plots[i] as Plot;
+ok(f.wild.length > 90 && !isFree(f, f.wild[0]) && till(f, f.wild[0]) === 'no' && f.plots.filter((_, i) => isFree(f, i)).length > 15, 'a new land is a forest with a clearing');
+f.wild = [];
 ok(N === 182 && beds(f) === 4 && bedMax(f) === 8, 'a new farm: four beds, room for eight');
 ok(!plant(s, 2, 'crop_red') && plant(s, A, 'crop_red') && !plant(s, A, 'crop_red') && s.coins === 195, 'only tilled, empty beds');
 grow(f, 'frost', 99); ok(at(A).g === 0, 'only its own colour');
@@ -61,7 +63,7 @@ ok(beds(fixFarm(undefined)) === 4 && beds(fixFarm({ size: 99, plots: [{ c: 'x', 
   ok((g.plots[A] as Plot).g === 9 && beds(g) === 2 && g.build.house!.at === 3 * COLS + 3 && g.build.house!.lv === 3 && g.build.pond!.lv === 2 && !!g.build.scare && g.decor.length === 2 && g.decor[0][1] === 2 * COLS + 2, 'everything moves along');
 }
 { // decorations
-  const q: Store = { coins: 100, loot: {}, farm: newFarm() }, g = q.farm!;
+  const q: Store = { coins: 100, loot: {}, farm: newFarm() }, g = q.farm!; g.wild = [];
   ok(buyDecor(q, 'lamp', 0) && q.coins === 60 && !buyDecor(q, 'lamp', 0) && !buyDecor(q, 'lamp', A) && !buyDecor(q, 'fountain', 1) && till(g, 0) === 'no' && !canPlace(g, 'barn', 0), 'one thing per cell');
   ok(sellDecor(q, 0) === 20 && q.coins === 80 && !g.decor.length && sellDecor(q, 0) === 0, 'half comes back');
   q.coins = 1e6; let n = 0; for (let i = 0; i < N; i++) if (buyDecor(q, 'hedge', i)) n++; ok(n === DECOR_MAX && buyDecor(q, 'path', N - 1) && fixFarm(JSON.parse(JSON.stringify(g))).decor.length === n + 1, 'sixty things, paths on top');
@@ -73,3 +75,24 @@ const rate = (speed: number, play: boolean): number => { let won = 0; for (let n
 const r = FISH.map(x => rate(x.speed, true)); console.log('catch rate', r.join(' '), 'idle', rate(0.7, false));
 ok(r[0] > 0.85 && r[3] > 0.25 && r[3] < r[0] - 0.05 && rate(0.7, false) < 0.15, 'fishing is a skill');
 console.log('ok farm');
+
+// the forest, moving things, the Season Engine
+{
+  const q: Store = { coins: 9999, loot: {}, farm: newFarm() }, g = q.farm!, w = g.wild[0];
+  ok(clearWild(q, w, () => 0.9)!.coins === 3 && !clearWild(q, w) && isFree(g, w), 'cleared once, then free ground');
+  ok(clearWild(q, g.wild[0], () => 0.05)!.id === 'compost' && q.loot!.compost === 1, 'the forest gives something back');
+  const old = fixFarm({ ...JSON.parse(JSON.stringify(g)), v: 3, wild: undefined }); ok(old.wild.length > 90 && old.build.house!.at === g.build.house!.at, 'older farms get a forest round their own things');
+  const again = fixFarm(JSON.parse(JSON.stringify(g))); ok(again.wild.join() === g.wild.join(), 'cleared land stays cleared');
+  g.wild = [];
+  ok(buyDecor(q, DECOR[0].id, 0) && moveDecor(g, 0, 1) && !moveDecor(g, 1, g.build.house!.at) && g.decor[0][1] === 1, 'moving is free, never into a house');
+  ok(!setSeason(g, 'spring') && !wildNow(g).length && !WILD_CROPS.some(c => plant(q, A, c.id)), 'nothing without the engine');
+  g.build.season = { lv: 1, at: 0 }; q.loot!.seed_spring = 1;
+  ok(setSeason(g, 'spring') && !setSeason(g, 'autumn') && wildNow(g).length === 2, 'level 1 = spring');
+  ok(plant(q, A, 'crop_bell') && !q.loot!.seed_spring && !plant(q, A + 1, 'crop_bell'), 'one seed, one plant');
+  grow(g, 'gold', 8); const p = g.plots[A] as Plot; ok(p.g === 10, 'spring helps gold');
+  setSeason(g, 'winter'); grow(g, 'gold', 8); ok(asleep(g, p) && p.g === 10, 'it sleeps, it never dies');
+  setSeason(g, 'spring'); grow(g, 'gold', 99); ok(harvest(q, A)!.id === 'crop_bell' && q.loot!.crop_bell === 1, 'and grows again');
+  ok(SEASONS.every(x => LOOT_BY_ID[x.seed]) && WILD_CROPS.every(c => LOOT_BY_ID[c.id].price > 40), 'all can be sold');
+  ok(!rollSeed(undefined, false, true, () => 0) && rollSeed(g, false, false, () => 0) === 'seed_spring' && !rollSeed(g, false, false, () => 0.5), 'seeds need a farm');
+  ok(fixFarm(JSON.parse(JSON.stringify({ ...g, season: 'autumn' }))).season === undefined, 'no season the engine cannot make');
+}

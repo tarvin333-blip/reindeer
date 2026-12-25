@@ -4946,6 +4946,8 @@ canvas.board-preview.held { cursor:grabbing; }
 .farm-tabs .inv-filter-btn { flex: 1; min-width: 0; background: none; border: none; color: #d9cdbb; text-shadow: 1px 1px 0 #1d1a1c; min-height: 32px; padding: 5px 4px; border-image: url('/assets/ui/tab_off.png') 8 9 8 9 fill / 8px 9px 8px 9px stretch; border-style: solid; border-width: 0; }
 .farm-tabs .inv-filter-btn.active { color: #fff6dc; border-image: url('/assets/ui/tab_on.png') 10 13 10 13 fill / 9px 12px 9px 12px stretch; }
 #farmScreen[data-tab='units'] .farm-panel { flex-basis: 246px; }
+#farmScreen[data-tab='engine'] .farm-panel { flex-basis: 218px; }
+.farm-seasons { display: flex; gap: 6px; } .farm-seasons .px-btn { flex: 1; min-height: 32px; padding: 2px 4px; font-size: 14px; }
 .farm-panel { flex: 0 0 184px; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 9px 20px 10px; color: #3c2015; border: 0 solid; border-image: url('/assets/ui/scroll.png') 9 22 10 22 fill / 9px 18px 10px 18px stretch; }
 .farm-panel .info-text { line-height: 1.25; }
 .farm-panel small { font-size: 13px; }

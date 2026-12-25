@@ -20,7 +20,17 @@ const gear = [
   'head_hellcrown','outfit_hellmantle','wpn_hellbrand','head_elderwreath','outfit_smithapron',
   'wpn_elderlantern','head_hunterhorns','shield','bow','snowflake'
 ];
-export const hasGoodsArt = (id: string) => goods.includes(id);
+// deep.webp: nine columns; catches of the deep pools, rods, hooks, wild seeds and strange crops (PATCH 284)
+const deep = [
+  ...Array.from({ length: 10 }, (_, z) => [`deep_${z + 1}a`, `deep_${z + 1}b`, `deep_${z + 1}r`]).flat(), 'feast_1', 'feast_2', 'feast_3', 'feast_4', 'feast_5', 'deep_boot',
+  'rod_1','rod_2','rod_3','rod_4','rod_5','hook_1','hook_2','hook_3','hook_4',
+  'wpn_narwhal','wpn_galaxy','outfit_scales','outfit_serpent','seed_dream','seed_autumn','seed_winter','seed_spring','crop_snap',
+  'crop_chili','crop_star','crop_eye','crop_bell','crop_carrot','crop_ghost','deep_chest','deep_pearl','deep_letter',
+  'deep_anchor','glowworm','lure','deep_bones','deep_scale','deep_ink','deep_coral','deep_egg','deep_compass'
+];
+export const hasGoodsArt = (id: string) => goods.includes(id) || deep.includes(id);
+/** Sheet, column count and tile index of a thing that is not gear. */
+export const goodsTile = (id: string): [string, number, number] => deep.includes(id) ? ['deep', 9, deep.indexOf(id)] : ['goods', 5, goods.indexOf(id)];
 export function materialIcon(id: string, fallback: string): string {
   return hasGoodsArt(id)
     ? `<canvas class="px ic-12-2x" data-icon="${id}" width="12" height="12"></canvas>`
@@ -52,6 +62,7 @@ export function equipmentTile(id: string): [string, number, number] {
   const [, family, slot, job] = id.split('_');
   const set = id.startsWith('set_') ? sets.indexOf(family) : -1;
   if (set >= 0) return slot === 'wpn' ? ['weapons', sets.length, weapons.indexOf(job) * sets.length + set] : ['sets', sets.length, set + (slot === 'outfit' ? sets.length : 0)];
+  if (deep.includes(id)) return ['deep', 9, deep.indexOf(id)];
   if (starter.includes(id)) return ['starter', 8, starter.indexOf(id)];
   return ['gear', 5, gear.indexOf(id)];
 }
@@ -60,7 +71,7 @@ const pending = new WeakMap<HTMLCanvasElement, string>();
 export function winterTile(canvas: HTMLCanvasElement, id: string, equipment = false): boolean {
   const size = equipment ? 16 : 12;
   pending.set(canvas,id);
-  const [sheet, cols, tile] = equipment ? equipmentTile(id) : ['goods', 5, goods.indexOf(id)] as [string, number, number];
+  const [sheet, cols, tile] = equipment ? equipmentTile(id) : goodsTile(id);
   if (canvas.width !== size) canvas.width = canvas.height = size;
   if (!(tile >= 0)) return false;
   const image = winterImage(sheet);

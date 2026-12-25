@@ -1,4 +1,4 @@
-import { farmRun, farmHelp, farmWin } from '../data/farm';
+import { farmRun, farmHelp, rollSeed, farmWin } from '../data/farm';
 import { myGear, warmGear } from '../graphics/gearLook';
 import { REALMS } from '../data/realms';
 import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
@@ -1067,7 +1067,7 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
   if (realmFoe(sObj.type)) bumpQuest('realm_foe');
   const gateMults = getGateRewardMults(save.facilities?.gate || 1);
   const rewardCoins = Math.round(sObj.coins * gateMults.coin);
-  const rewardXp = Math.round(sObj.xp * gateMults.xp);
+  const rewardXp = Math.round(sObj.xp * gateMults.xp * (1 + farmHelp(save.farm).xp / 100));
   const drops: string[] = [];
   const nDrops = elite ? 3 : 1 + (Math.random() < 0.4 ? 1 : 0);
   if (!save.loot) save.loot = {};
@@ -1076,6 +1076,8 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
     save.loot[d.id] = (save.loot[d.id] || 0) + 1;
     drops.push(`${d.icon} ${d.name}`);
   }
+  const wild = rollSeed(save.farm, elite, sObj.isBoss);
+  if (wild) { save.loot[wild] = (save.loot[wild] || 0) + 1; drops.push(`🌿 ${LOOT_BY_ID[wild].name}`); }
   const stones = rollStoneDrop(elite, sObj.isBoss);
   if (stones) {
     save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;

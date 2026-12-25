@@ -4,6 +4,7 @@
  */
 import { SFX } from '../audio/sfx';
 import {
+  asleep, clearWild, moveDecor, seasonOf, SEASONS, seasonsOpen, setSeason, wildCrop, wildKind, wildNow, type Season,
   baitMax, BUILD_MAX, buildAt, buyDecor, DECOR, decorAt, decorCount, decorOf, DECOR_MAX, sellDecor, buildCost, buildOf, BUILDS, bedMax, beds, canPlace, careOf, cellsOf, COLS, compost, cropFor, cropOf, CROPS, FARM_LEVEL, FISH, giantAt, giants, growthOf, guarded, harvest,
   HEART_FOOD, HOOK, isFree, learned, lessonCost, lvOf, newFarm, newPull, petBond, plant, raiseBuilding, ripe, rollFish, roomFor, ROWS, stageOf, STAT_MAX, STAT_PCT, STAT_TEXT,
   stepPull, teach, till, unteach, type BuildId, type CropId, type FishDef, type Plot, type Pull, type Stat
@@ -16,17 +17,17 @@ import { drawUnitIcon, UNIT_SHEET } from '../graphics/blockArt';
 import { sharedImage } from '../graphics/assetLoader';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
-import { hasGoodsArt, winterImage } from '../graphics/winterArt';
+import { goodsTile, hasGoodsArt, winterImage } from '../graphics/winterArt';
 import { bumpQuest } from '../state/questState';
 import { persistSave, save } from '../state/saveStore';
 import { isCampQuestLocked } from './lobbyScreen';
 import { refuse, showScreen, showToast } from './screenManager';
 
-const SCENE = 'assets/farm/land.webp', SHEET = 'assets/farm/farm.webp', HOMES = 'assets/farm/build.webp', TRIM = 'assets/farm/decor.webp';
+const TUFTS = 'assets/farm/tufts.webp', WOODS = 'assets/farm/wild.webp', SCENE = 'assets/farm/land.webp', SHEET = 'assets/farm/farm.webp', HOMES = 'assets/farm/build.webp', TRIM = 'assets/farm/decor.webp';
 const LAND = 476, LANDH = 462, FX = 42, FY = 84, PW = 28, PH = 25; // land size, upper left cell and cell size in art px
 let W = 185, H = 208, camX = 130, camY = 120; // what the window shows
 /** Column of build.webp for a building and its level: it looks grander at level 3 and 5. */
-const LOOK: Record<BuildId, number[]> = { house: [0, 0, 1, 1, 2], scare: [3, 3, 4, 4, 5], pond: [6, 6, 7, 7, 8], barn: [9, 9, 11, 11, 11], mill: [12, 12, 13, 13, 14] };
+const LOOK: Record<BuildId, number[]> = { house: [0, 0, 1, 1, 2], scare: [3, 3, 4, 4, 5], pond: [6, 6, 7, 7, 8], barn: [9, 9, 11, 11, 11], mill: [12, 12, 13, 13, 14], season: [15, 16, 16, 17, 17] };
 const cellX = (i: number): number => FX + (i % COLS) * PW, cellY = (i: number): number => FY + Math.floor(i / COLS) * PH;
 const pan = (x: number, y: number): void => { camX = Math.max(0, Math.min(LAND - W, x)); camY = Math.max(0, Math.min(LANDH - H, y)); };
 const focus = (x: number, y: number): void => pan(x - W / 2, y - H / 2);
@@ -41,9 +42,9 @@ const pic = (id: string): string => `<canvas class="px ic-12-2x" data-icon="${id
 const have = (id: string): number => save.loot?.[id] || 0;
 const COLOR_WORD: Record<string, string> = { crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' };
 
-type Tool = CropId | 'hoe' | 'compost';
+type Tool = CropId | 'axe' | 'hoe' | 'compost';
 let tab: 'field' | 'build' | 'decor' | 'units' | 'fish' = 'field';
-let tool: Tool = 'crop_red', site: BuildId = 'house', trim = 'lamp', held = -1, placing = false, unit = '', look = -1, raf = 0, last = 0, drawn = 0;
+let tool: Tool = 'crop_red', site: BuildId = 'house', trim = 'lamp', held = -1, placing = false, moving = -1, unit = '', look = -1, raf = 0, last = 0, drawn = 0;
 
 // ───────── village button ─────────
 export function farmFab(): void {
@@ -60,11 +61,14 @@ export function openFarm(): void {
   SFX.open();
   look = -1;
   if (!save.unlockedUnits.includes(unit)) unit = save.deck[0];
-  walkers = [];
+  walkers = []; landings = []; falls = [];
   placing = false; held = -1;
   const at = save.farm.plots.findIndex(p => p !== null);
   requestAnimationFrame(() => { fit(); focus(cellX(Math.max(0, at)) + PW, cellY(Math.max(0, at)) + PH); });
   showScreen('farmScreen');
+  const dressed = save.farm;
+  for (const x of seasonsOpen(dressed)) for (const path of [SCENE, HOMES, TRIM]) dress(path, x.id); // ready before the engine turns
+  img(WOODS); img(TUFTS);
 }
 export function closeFarm(): void {
   SFX.close();
@@ -80,6 +84,12 @@ interface Pop { x: number; y: number; t: number; text?: string; icon?: string; c
 let pops: Pop[] = [];
 const pop = (x: number, y: number, o: Partial<Pop>): void => { pops.push({ x: Math.max(camX + (o.text && o.text.length > 5 ? 38 : 16), Math.min(camX + W - 40, x)), y: Math.max(camY + 48, y), t: 0, ...o }); };
 /** Somewhere a unit may stand: not inside a building, a bed or a lamp. */
+/** A place units can walk to without vanishing into the forest. */
+function roam(w: Walker): { x: number; y: number } {
+  const open = (x: number, y: number): boolean => !save.farm!.wild.includes(cellOf(x, y));
+  for (let n = 0; n < 10; n++) { const q = spot(); if ([0.2, 0.4, 0.6, 0.8].every(k => open(w.x + (q.x - w.x) * k, w.y + (q.y - w.y) * k))) return q; }
+  return { x: w.x, y: w.y };
+}
 function spot(): { x: number; y: number } {
   const f = save.farm!, free = f.plots.map((_, i) => i).filter(i => isFree(f, i)), i = free[Math.floor(Math.random() * free.length)];
   return i === undefined ? { x: 80 + Math.random() * 300, y: 400 } : { x: cellX(i) + 6 + Math.random() * (PW - 12), y: cellY(i) + 14 + Math.random() * 10 };
@@ -110,7 +120,7 @@ function stroll(w: Walker, dt: number): void {
   const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
   if (d < 1.5) {
     w.go = easeToward(w.go, 0, dt);
-    if ((w.rest -= dt) <= 0) { w.rest = 1.5 + Math.random() * 3.5; const to = spot(); w.tx = to.x; w.ty = to.y; }
+    if ((w.rest -= dt) <= 0) { w.rest = 1.5 + Math.random() * 3.5; const to = roam(w); w.tx = to.x; w.ty = to.y; }
   } else {
     w.go = easeToward(w.go, 1, dt);
     const s = Math.min(d, 15 * w.go * dt);
@@ -125,16 +135,15 @@ function stroll(w: Walker, dt: number): void {
 const dark = document.createElement('canvas');
 dark.width = dark.height = 40;
 function goods(c: CanvasRenderingContext2D, id: string, x: number, y: number, shade = false): void {
-  const i = winterImage('goods'), n = GOODS.indexOf(id);
+  const [file, cols, n] = goodsTile(id), i = winterImage(file);
   if (!i.complete || n < 0) return;
-  const sx = ((45 + n) % 5) * 40, sy = Math.floor((45 + n) / 5) * 40;
+  const sx = (n % cols) * 40, sy = Math.floor(n / cols) * 40;
   if (!shade) { c.drawImage(i, sx, sy, 40, 40, x, y, 40, 40); return; }
   const d = dark.getContext('2d')!;
   d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, 40, 40); d.drawImage(i, sx, sy, 40, 40, 0, 0, 40, 40);
   d.globalCompositeOperation = 'source-in'; d.fillStyle = '#123258'; d.fillRect(0, 0, 40, 40);
   c.drawImage(dark, x, y);
 }
-const GOODS = ['crop_red', 'crop_blue', 'crop_green', 'crop_gold', 'fish_minnow', 'fish_trout', 'fish_carp', 'fish_koi', 'bait', 'watercan'];
 /** A lump of snow over a plot: two rounded steps and a blue foot. */
 function snowLump(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
   const cut = [7, 4, 2, 1, 1]; // round shoulders
@@ -145,24 +154,61 @@ function snowLump(c: CanvasRenderingContext2D, x: number, y: number, w: number, 
   }
   c.fillStyle = '#c3d3ec'; c.fillRect(x + w - 11, y + Math.round(h * 0.55), 5, 1); c.fillRect(x + 6, y + Math.round(h * 0.6), 7, 1);
 }
+/** A sheet in the clothes of a season: land.webp, land-spring.webp, land-autumn.webp. */
+const dress = (path: string, s: Season): HTMLImageElement => img(s === 'winter' ? path : path.replace('.webp', `-${s}.webp`));
+/** The change of season spreads as a circle from the engine. */
+let wipe: { from: Season; x: number; y: number; r: number } | undefined;
+const RIM: Record<Season, string> = { winter: '#b9c6e0', spring: '#6f9a4e', autumn: '#8f7326' };
+const seasonAt = (x: number, y: number): Season => wipe && Math.hypot(x - wipe.x, (y - wipe.y) * 1.2) > wipe.r ? wipe.from : seasonOf(save.farm);
+/** Petals, leaves or snow on the wind: they swing and turn, never a straight line. */
+function breeze(c: CanvasRenderingContext2D, t: number): void {
+  const s = seasonOf(save.farm);
+  for (let i = 0; i < (s === 'winter' ? 16 : 11); i++) {
+    const v = 9 + (i * 7) % 8, k = t * v + i * 61, y = k % (H + 24) - 12, x = ((i * 53 + t * (5 + i % 4) + Math.sin(t * 1.1 + i * 2) * 11) % (W + 24) + W + 24) % (W + 24) - 12, turn = Math.sin(t * 2.3 + i * 1.7);
+    const X = Math.round(camX) + Math.round(x), Y = Math.round(camY) + Math.round(y), w = Math.abs(turn) > 0.45 ? 3 : 2;
+    if (s === 'winter') { c.fillStyle = '#fff'; c.fillRect(X, Y, 2, 2); if (i % 3 === 0) { c.fillRect(X - 1, Y, 4, 1); c.fillRect(X, Y - 1, 1, 4); } }
+    else { c.fillStyle = s === 'spring' ? ['#ffd3e4', '#f7a8c8', '#fff'][i % 3] : ['#d8502c', '#f0a63a', '#b8361f'][i % 3]; c.fillRect(X, Y, w, 2); c.fillStyle = s === 'spring' ? '#e07fa8' : '#7c2a18'; c.fillRect(X + (turn > 0 ? w : -1), Y + 1, 1, 1); }
+  }
+}
 function paint(t: number, dt: number): void {
   const cv = $('farmCanvas') as HTMLCanvasElement | null, c = cv?.getContext('2d'), f = save.farm;
   if (!cv || !c || !f) return;
   fit();
   c.imageSmoothingEnabled = false;
   c.setTransform(1, 0, 0, 1, -Math.round(camX), -Math.round(camY));
-  const bg = img(SCENE), sheet = img(SHEET), homes = img(HOMES);
-  if (bg.complete && bg.naturalWidth) c.drawImage(bg, 0, 0); else { c.fillStyle = '#e2e8f4'; c.fillRect(0, 0, LAND, LANDH); }
+  if (wipe && (wipe.r += dt * (90 + wipe.r * 1.6)) > 620) wipe = undefined;
+  const now = seasonOf(f), bg = dress(SCENE, now), sheet = img(SHEET), woods = img(WOODS);
+  if (bg.complete && bg.naturalWidth) {
+    if (wipe) {
+      c.drawImage(dress(SCENE, wipe.from), 0, 0);
+      // stepped rows instead of a clip: a crisp pixel edge
+      const R = wipe.r, ox = Math.round(wipe.x), top = Math.max(0, Math.floor(wipe.y - R / 1.2)), end = Math.min(LANDH, Math.ceil(wipe.y + R / 1.2));
+      for (let y = top; y < end; y += 3) { const half = Math.sqrt(Math.max(0, R * R - ((y - wipe.y) * 1.2) ** 2)) | 0, x0 = Math.max(0, ox - half), w = Math.min(LAND, ox + half) - x0; if (w > 0) { c.drawImage(bg, x0, y, w, 3, x0, y, w, 3); c.fillStyle = '#fff6cf'; c.fillRect(x0, y, 2, 3); c.fillRect(x0 + w - 2, y, 2, 3); } }
+    } else c.drawImage(bg, 0, 0);
+  } else { c.fillStyle = '#e2e8f4'; c.fillRect(0, 0, LAND, LANDH); }
   const seen = (y: number): boolean => y > camY - 6 && y < camY + H + 70;
   const path = new Set(f.decor.filter(d => d[0] === 'path').map(d => d[1]));
   for (const i of path) if (seen(cellY(i))) paving(c, i, path);
+  // soft ground: tufts, flowers, leaves and snow on the open cells, the grass sways in the wind
+  const soft = img(TUFTS);
+  if (soft.complete && soft.naturalWidth) f.plots.forEach((_, i) => {
+    const h = (i * 73 + Math.floor(i / COLS) * 31) % 17;
+    if (!seen(cellY(i)) || h > 7 || !isFree(f, i)) return;
+    for (let k = 0; k < (h < 2 ? 2 : 1); k++) {
+      const x = cellX(i) + ((i * 11 + k * 17) % 13) - 8, y = cellY(i) + ((i * 5 + k * 13) % 14) - 13, s = seasonAt(x + 16, y + 24), row = ['spring', 'autumn', 'winter'].indexOf(s);
+      if (s === 'winter' && h > 4) return;
+      const kind = (i * 7 + k * 3 + h) % (s === 'winter' ? 4 : 6), still = row === 1 && (kind === 3 || kind === 5) || row === 2 && kind === 2, lean = still ? 0 : Math.round(Math.sin(t * 1.5 - x * 0.035 + y * 0.01));
+      c.drawImage(soft, kind * 32, row * 32 + 24, 32, 8, x, y + 24, 32, 8);
+      c.drawImage(soft, kind * 32, row * 32, 32, 24, x + lean, y, 32, 24);
+    }
+  });
   // beds: neighbours grow together into one field
   f.plots.forEach((p, i) => {
     if (p === null) return;
     const x = cellX(i), y = cellY(i), col = i % COLS, bed = (n: number, ok: boolean): boolean => ok && f.plots[n] !== null;
     if (!seen(y)) return;
     const l = bed(i - 1, col > 0) ? 0 : 1, r = bed(i + 1, col < COLS - 1) ? 0 : 1, u = bed(i - COLS, i >= COLS) ? 0 : 1, d = bed(i + COLS, i < COLS * (ROWS - 1)) ? 0 : 1;
-    c.fillStyle = '#b9c6e0'; c.fillRect(x - l, y + 1 - u, PW + l + r, PH + u + d);
+    c.fillStyle = RIM[seasonAt(x, y)]; c.fillRect(x - l, y + 1 - u, PW + l + r, PH + u + d);
     c.fillStyle = '#5a3426'; c.fillRect(x + l, y + 1 + u, PW - l - r, PH - u - d);
     c.fillStyle = p && p.fert ? '#4e3018' : '#6d4130'; for (let k = 0; k < 4; k++) c.fillRect(x + 2, y + 4 + k * 6, PW - 4, 3);
     c.fillStyle = p && p.fert ? '#7c9a48' : '#8a5840'; for (let k = 0; k < 4; k++) c.fillRect(x + 3 + ((k * 7 + i * 5) % 12), y + 4 + k * 6, p && p.fert ? 4 : 9, 1);
@@ -182,8 +228,12 @@ function paint(t: number, dt: number): void {
     if (!under.has(i)) list.push([y + PH, () => {
       const s = stageOf(p), sway = s && Math.sin(t * 1.3 + i * 1.7) > 0.72 ? 1 : 0; // the leaves lean, the root stays
       const sx = s * 32, sy = cropOf(p.c)!.col * 32, X = x - 2, Y = y - 7;
+      if (s === 3 && wildCrop(p.c)) { goods(c, p.c, x + PW / 2 - 20 + sway, y + PH - 39 - (Math.sin(t * 2.2 + i) > 0.6 ? 1 : 0)); if ((t * 1.4 + i * 0.37) % 2 < 0.3) star(c, X + 24, Y); return; }
+      if (asleep(f, p)) c.globalAlpha = 0.55;
       c.drawImage(sheet, sx, sy, 32, 18, X + sway, Y, 32, 18);
       c.drawImage(sheet, sx, sy + 18, 32, 14, X, Y + 18, 32, 14);
+      c.globalAlpha = 1;
+      if (asleep(f, p)) { const z = Math.floor(t * 1.2 + i) % 3; c.fillStyle = '#fff'; c.fillRect(X + 20 + z * 3, Y + 4 - z * 4, 4, 1); c.fillRect(X + 22 + z * 3, Y + 5 - z * 4, 1, 1); c.fillRect(X + 20 + z * 3, Y + 6 - z * 4, 4, 1); }
       if (s === 3 && (t * 1.4 + i * 0.37) % 2 < 0.3) star(c, X + 24, Y + 6);
       if (p.snow) snowLump(c, x + 1, y + 3, PW - 2, PH - 3);
     }]);
@@ -192,31 +242,46 @@ function paint(t: number, dt: number): void {
     const k = cropOf((f.plots[g] as Plot).c)!.col, beat = Math.sin(t * 4.6) > 0.92 ? 1 : 0;
     c.drawImage(sheet, 128 + (k % 2) * 64, (k >> 1) * 64, 64, 64, cellX(g) + PW - 32 - beat, cellY(g) + PH * 2 - 62 - beat * 2, 64 + beat * 2, 64 + beat * 2);
   }]);
-  if (homes.complete) {
+  {
     for (const b of BUILDS) {
       const q = f.build[b.id];
       if (!q) continue;
       const x = cellX(q.at) + (b.w * PW) / 2 - 32, y = cellY(q.at) + b.h * PH - 62, mine = tab === 'build' && site === b.id, up = mine && !placing ? Math.round(Math.abs(Math.sin(t * 2.2)) * 2) : 0;
       list.push([b.id === 'pond' ? cellY(q.at) + 8 : y + 62, () => {
         if (placing && mine) c.globalAlpha = 0.45;
-        c.drawImage(homes, LOOK[b.id][q.lv - 1] * 64, 0, 64, 64, x, y - (b.id === 'pond' ? 4 : up), 64, 64);
+        stand(c, dress(HOMES, seasonAt(x + 32, y + 50)), LOOK[b.id][q.lv - 1] * 64, 0, x + 32, y + 62, b.id === 'pond' ? 4 : up, b.id);
         c.globalAlpha = 1;
         if (b.id === 'pond') float(c, t);
         if (b.id === 'house' && Math.floor(t * 2) % 2 === 0) { c.fillStyle = '#fff'; c.fillRect(x + 46, y + 2 - (Math.floor(t * 3) % 6), 2, 2); }
       }]);
     }
   }
-  const trims = img(TRIM);
-  if (trims.complete) {
+  {
     for (const [id, i] of f.decor) {
       if (id === 'path' || !seen(cellY(i))) continue;
       const k = DECOR.findIndex(d => d.id === id), x = cellX(i) + PW / 2, y = cellY(i) + PH;
       list.push([y - 1, () => {
         if (GLOW[id]) { c.fillStyle = `rgba(${GLOW[id]},${Math.sin(t * 3 + i) > 0 ? .28 : .21})`; c.fillRect(x - 13, y - 5, 26, 6); c.fillRect(x - 9, y - 7, 18, 10); }
-        c.drawImage(trims, (k % 10) * 64, Math.floor(k / 10) * 64, 64, 64, x - 32, y - 62 - (i === held && tab === 'decor' ? Math.round(Math.abs(Math.sin(t * 2.2)) * 2) : 0), 64, 64);
+        stand(c, dress(TRIM, seasonAt(x, y)), (k % 10) * 64, Math.floor(k / 10) * 64, x, y, (i === held || i === moving) && tab === 'decor' ? Math.round(Math.abs(Math.sin(t * 2.2)) * 2) : 0, 'at' + i);
       }]);
     }
   }
+  for (const q of landings) {
+    q.t += dt;
+    list.push([q.y + 1, () => dust(c, q)]);
+    if (q.hit || q.t < FALL) continue;
+    q.hit = true;
+    SFX.crunch(q.w > 20 ? 0 : 2);
+    if (q.text) pop(q.x, q.y - 34, { text: q.text });
+    walkers.forEach(w => { if (Math.hypot(w.x - q.x, w.y - q.y) < 70) w.joy = Math.max(w.joy, 0.5); }); // the neighbours jump
+  }
+  landings = landings.filter(q => q.t < FALL + WOBBLE);
+  falls = falls.filter(q => (q.t += dt) < 0.2);
+  if (woods.complete) for (const i of [...f.wild, ...falls.map(q => q.i)]) if (seen(cellY(i))) list.push([cellY(i) + PH + (wildKind(i) > 1 ? -4 : 0), () => {
+    const gone = falls.find(q => q.i === i);
+    const k = wildKind(i), x = cellX(i) + PW / 2 - 32 + ((i * 13) % 5) - 2, y = cellY(i) + PH - 62 - ((i * 7) % 4), drop = gone ? Math.min(60, Math.round((gone.t / 0.2) ** 2 * 60)) : 0; // it sinks into the ground, faster and faster
+    c.drawImage(woods, k * 64, ['spring', 'autumn', 'winter'].indexOf(seasonAt(x + 32, y + 60)) * 64, 64, 64 - drop, x + (drop ? (drop % 4 ? 1 : -1) : 0), y + drop, 64, 64 - drop);
+  }]);
   herd();
   walkers.forEach(w => stroll(w, dt));
   for (const w of walkers) list.push([w.y, () => {
@@ -227,11 +292,12 @@ function paint(t: number, dt: number): void {
     else if (f.pet.includes(w.id)) heart(c, Math.round(w.x) - 4, Math.round(w.y) - 41 + Math.round(Math.sin(t * 2.4 + w.phase)));
   }]);
   list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
+  breeze(c, t);
   if (reel?.at === 'pull') { c.setTransform(1, 0, 0, 1, Math.round((W - 185) / 2), 0); paintPull(c, t); c.setTransform(1, 0, 0, 1, -Math.round(camX), -Math.round(camY)); }
   for (const p of pops) {
     const k = p.t / 1.1, y = p.y - Math.round(18 * (1 - (1 - k) * (1 - k)));
     if (k > 0.85 && Math.floor(t * 20) % 2) continue;
-    if (p.icon) { const i = GOODS.indexOf(p.icon); if (i >= 0) goods(c, p.icon, p.x - 20, y - 48); }
+    if (p.icon) goods(c, p.icon, p.x - 20, y - 48);
     if (p.text) { c.font = '16px "Jersey 15"'; c.textAlign = 'center'; c.fillStyle = '#2a1d33'; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.fillText(p.text, p.x + a, y + b); c.fillStyle = p.color || '#ffe9a8'; c.fillText(p.text, p.x, y); }
   }
   pops = pops.filter(p => (p.t += dt) < 1.1);
@@ -325,13 +391,68 @@ function rod(): void {
 }
 
 // ───────── field ─────────
+const cellOf = (x: number, y: number): number => { const a = Math.floor((x - FX) / PW), b = Math.floor((y - FY) / PH); return a >= 0 && a < COLS && b >= 0 && b < ROWS ? b * COLS + a : -1; };
+/** The tree or rock whose picture lies under the finger, the one in front first; a bed under a crown stays reachable. */
+function wildAt(x: number, y: number): number {
+  const f = save.farm!, here = cellOf(x, y);
+  if (here >= 0 && (f.plots[here] !== null || decorAt(f, here) || buildAt(f, here))) return -1;
+  let best = -1;
+  for (const i of f.wild) {
+    const k = wildKind(i), foot = cellY(i) + PH - 1, dx = Math.abs(x - cellX(i) - PW / 2);
+    if (i > best && dx < (k > 1 ? 23 : 19) && y <= foot && y > foot - (k > 1 ? 34 : 52)) best = i;
+  }
+  return best >= 0 ? best : here >= 0 && f.wild.includes(here) ? here : -1;
+}
+/** Things just put down fall from a little height, hit the ground with a puff of dust and wobble as hard as they are heavy (PATCH 284). */
+interface Landing { key: string; t: number; x: number; y: number; w: number; hit?: boolean; text?: string }
+let landings: Landing[] = [];
+const FALL = 0.24, WOBBLE = 0.75;
+function letFall(key: string, x: number, y: number, w: number, text?: string): void { landings = landings.filter(q => q.key !== key); landings.push({ key, t: 0, x, y, w, text }); }
+/** Draw a 64px tile with its feet on `foot` (row 62), falling or wobbling when it has just been put down. */
+function stand(c: CanvasRenderingContext2D, i: CanvasImageSource, sx: number, sy: number, x: number, foot: number, up: number, key: string): void {
+  const q = landings.find(k => k.key === key);
+  if (!q) { c.drawImage(i, sx, sy, 64, 64, x - 32, foot - 62 - up, 64, 64); return; }
+  if (q.t < FALL) {
+    const k = q.t / FALL, high = Math.round(44 * (1 - k * k)), w = Math.round(q.w * (0.35 + 0.3 * k)); // gravity: slow at the top, fastest at the ground
+    c.fillStyle = 'rgba(30,24,50,.28)'; c.fillRect(x - w, foot - 4, w * 2, 5); c.fillRect(x - w + 4, foot - 6, w * 2 - 8, 9);
+    c.drawImage(i, sx, sy, 64, 64, x - 31, foot - 64 - high, 62, 66);
+    return;
+  }
+  // flat on the blow, then up and down again, each time weaker
+  const k = q.t - FALL, d = Math.cos(k * 21) * Math.exp(-k * 6.5) * (q.w > 20 ? 0.17 : 0.22), h = Math.round(64 * (1 - d)), w = Math.round(32 * (1 + d * 0.7)) * 2;
+  c.drawImage(i, sx, sy, 64, 64, x - w / 2, foot + 2 - h, w, h);
+}
+/** Round puffs roll outwards along the ground, swell and tear apart; snow, earth or grass dust, whatever lies there. */
+function dust(c: CanvasRenderingContext2D, q: Landing): void {
+  const k = (q.t - FALL) / 0.55;
+  if (k < 0 || k > 1) return;
+  const [lit, mid, low] = { winter: ['#ffffff', '#e3ecfa', '#b4c4e2'], spring: ['#efe6c4', '#d3c394', '#a4925f'], autumn: ['#f2dfb4', '#d5b57a', '#9c7a42'] }[seasonAt(q.x, q.y)], go = 1 - (1 - k) ** 3, n = q.w > 20 ? 5 : 3;
+  for (const side of [-1, 1]) for (let j = 0; j < n; j++) {
+    const far = q.w * 0.55 + go * (8 + j * (q.w > 20 ? 7 : 5)), X = Math.round(q.x + side * far), Y = Math.round(q.y - 2 - go * (n - j) * 2.4 + (j % 2)), R = Math.round((k < 0.25 ? 2 + k * 14 : 5.5 * (1 - (k - 0.25) * 1.25)) - j * 0.5);
+    if (R < 1) continue;
+    for (let y = -R; y <= R; y++) { const half = Math.round(Math.sqrt(R * R - y * y)); c.fillStyle = y > R * 0.4 ? low : y < -R * 0.2 ? lit : mid; if (k > 0.65 && (y + j) % 2) continue; c.fillRect(X - half, Y + y, half * 2 + 1, 1); }
+  }
+}
+let falls: { i: number; t: number }[] = [];
+/** A tap or a stroke over the forest clears it, whatever tool is in the hand. */
+function chop(i: number): void {
+  const got = clearWild(save, i);
+  if (!got) return;
+  SFX.crunch(wildKind(i) === 2 ? 3 : wildKind(i));
+  if (got.id) { SFX.note(); pop(cellX(i) + PW / 2, cellY(i) + 4, { icon: got.id, text: '+1' }); } else pop(cellX(i) + PW / 2, cellY(i) + 6, { text: `+${got.coins} G` });
+  falls.push({ i, t: 0 });
+  bumpQuest('clear_land');
+  persistSave();
+  const coins = $('farmCoins');
+  if (coins) coins.textContent = String(save.coins);
+}
 function touchPlot(i: number, dragging: boolean): void {
   const f = save.farm!, p = f.plots[i], x = cellX(i) + PW / 2, y = cellY(i) + 6;
   if (p && p.snow) { delete p.snow; SFX.crunch(2); pop(x, y, { text: 'SWEPT' }); }
   else if (p && ripe(p)) {
     const g = giantAt(f, i), got = harvest(save, i)!;
     SFX.coins(got.giant);
-    bumpQuest('harvest', got.n);
+    if (wildCrop(got.id)) bumpQuest('wild_crop', got.n); else bumpQuest('harvest', got.n);
     if (got.giant) { bumpQuest('giant_crop'); pop(cellX(g) + PW, cellY(g) + PH + 8, { icon: got.id, text: `GIANT! +${got.n}` }); }
     else pop(x, y, { icon: got.id, text: `+${got.n}` });
   } else if (tool === 'hoe') {
@@ -346,9 +467,11 @@ function touchPlot(i: number, dragging: boolean): void {
     SFX.note(); bumpQuest('compost');
     pop(x, y, { text: 'RICH SOIL', color: '#b8f0a0' });
   } else if (p === 0) {
-    if (!plant(save, i, tool)) { if (!dragging) refuse(`Seeds cost ${cropOf(tool)!.seed}\u00a0G`); return; }
+    if (tool === 'axe') return;
+    const seed = SEASONS.find(x => x.id === wildCrop(tool)?.season)?.seed;
+    if (!plant(save, i, tool)) { if (!dragging) refuse(seed ? `You need a ${LOOT_BY_ID[seed].name}. Wilds monsters carry them.` : `Seeds cost ${cropOf(tool)!.seed}\u00a0G`); return; }
     SFX.note();
-    pop(x, y, { text: `-${cropOf(tool)!.seed} G`, color: '#ffb0a8' });
+    pop(x, y, seed ? { icon: seed, text: '-1', color: '#ffb0a8' } : { text: `-${cropOf(tool)!.seed} G`, color: '#ffb0a8' });
   } else if (dragging) return;
   else SFX.click();
   look = i;
@@ -363,6 +486,7 @@ function harvestAll(): void {
     if (!got) continue;
     n += got.n;
     if (got.giant) bumpQuest('giant_crop');
+    if (wildCrop(got.id)) bumpQuest('wild_crop', got.n);
     const at = got.giant ? g : i;
     pop(cellX(at) + PW * (got.giant ? 1 : 0.5), cellY(at) + (got.giant ? PH : 0) + 6, { icon: got.id, text: got.giant ? `GIANT! +${got.n}` : `+${got.n}` });
   }
@@ -376,12 +500,17 @@ function harvestAll(): void {
 /** A tap on the land while something is being placed. */
 function putDown(i: number): void {
   const f = save.farm!;
-  if (tab === 'decor') {
+  if (tab === 'decor' && moving >= 0) {
+    if (!moveDecor(f, moving, i)) { refuse('Not here. Pick a marked place.'); return; }
+    placing = false; moving = -1; held = i;
+    letFall('at' + i, cellX(i) + PW / 2, cellY(i) + PH, 14);
+  } else if (tab === 'decor') {
     const d = decorOf(trim)!;
     if (!isFree(f, i)) { refuse('Not here. Pick a marked place.'); return; }
     if (!buyDecor(save, trim, i)) { placing = false; refuse(save.coins < d.cost ? `Not enough coins (need ${d.cost}\u00a0G)` : `The farm holds ${DECOR_MAX} decorations.`); render(); return; }
     bumpQuest('decor');
     SFX.pay();
+    if (trim === 'path') SFX.crunch(1); else letFall('at' + i, cellX(i) + PW / 2, cellY(i) + PH, 14);
     if (save.coins < d.cost) placing = false;
   } else {
     const b = buildOf(site), old = f.build[site];
@@ -392,10 +521,9 @@ function putDown(i: number): void {
     else if (!raiseBuilding(save, site, at)) { placing = false; render(); return; }
     else { bumpQuest('farm_build'); SFX.pay(); }
     placing = false;
-    pop(cellX(at) + (b.w * PW) / 2, cellY(at) + 10, { text: old ? 'MOVED' : 'BUILT!' });
+    letFall(site, cellX(at) + (b.w * PW) / 2, cellY(at) + b.h * PH, b.w * 14, old ? 'MOVED' : 'BUILT!');
     walkers.forEach(w => { if (buildAt(f, Math.floor((w.y - FY) / PH) * COLS + Math.floor((w.x - FX) / PW))) Object.assign(w, spot()); });
   }
-  SFX.crunch(1);
   persistSave();
   render();
 }
@@ -406,15 +534,17 @@ function buildPanel(): string {
   const b = buildOf(site), lv = lvOf(f, site), cost = buildCost(site, lv + 1);
   const mats = cost ? Object.entries(cost.mats).map(([k, n]) => `<span class="farm-mat">${matIcon(k)}<b class="${have(k) < n ? 'short' : ''}">${have(k)}/${n}</b></span>`).join('') : '';
   const ok = cost && save.coins >= cost.coins && Object.entries(cost.mats).every(([k, n]) => have(k) >= n);
-  return `${tiles}<div class="info-text"><b>${b.name}${lv ? ` LV.${lv}` : ''}</b>${lv ? `: ${b.does[lv - 1]}` : ''}${cost ? `<br><span class="farm-good">${lv ? 'NEXT' : 'LV.1'}: ${b.does[lv]}</span>` : ''}<br><small>⚔ ${lv ? `In fights: ${b.fight(lv)}${cost ? `, next ${b.fight(lv + 1)}` : ''}` : `In fights: ${b.fight(1)}`}</small></div>
+  const open = seasonsOpen(f), seasons = site === 'season' && lv ? `<div class="farm-seasons">${SEASONS.map(x => `<button class="px-btn ${x.id === seasonOf(f) ? 'btn-gold' : ''}" ${open.includes(x) ? '' : 'disabled'} onclick="farmAct('season','${x.id}')">${open.includes(x) ? x.name : `${x.name} LV.${x.lv}`}</button>`).join('')}</div>` : '';
+  return `${tiles}${seasons}<div class="info-text"><b>${b.name}${lv ? ` LV.${lv}` : ''}</b>${lv ? `: ${b.does[lv - 1]}` : ''}${cost ? `<br><span class="farm-good">${lv ? 'NEXT' : 'LV.1'}: ${b.does[lv]}</span>` : ''}<br><small>⚔ ${lv ? `In fights: ${b.fight(lv)}${cost ? `, next ${b.fight(lv + 1)}` : ''}` : `In fights: ${b.fight(1)}`}</small></div>
     <div class="info-actions farm-cost">${cost ? `<span class="farm-mats">${mats}<span class="farm-mat"><b class="${save.coins < cost.coins ? 'short' : ''}">${cost.coins}\u00a0G</b></span></span>` : '<b>HIGHEST LEVEL</b>'}${lv ? '<button class="px-btn" onclick="farmAct(\'place\')">MOVE</button>' : ''}${cost ? `<button class="px-btn ${ok ? 'btn-gold' : 'dim'}" onclick="farmAct('${lv ? 'raise' : 'place'}')">${lv ? 'UPGRADE' : 'BUILD'}</button>` : ''}</div>`;
 }
 function decorPanel(): string {
   const f = save.farm!, d = decorOf(held >= 0 ? decorAt(f, held) : trim) || DECOR[0], open = !d.zone || zoneBeaten(save, d.zone);
   const strip = `<div class="farm-strip">${DECOR.slice(-1).concat(DECOR.slice(0, -1)).map(x => `<button class="icon-tile ${x === d ? 'sel' : ''} ${!x.zone || zoneBeaten(save, x.zone) ? '' : 'locked'}" title="${x.name}" onclick="farmAct('trim','${x.id}')"><canvas class="px" data-trim="${x.id}" width="64" height="64"></canvas></button>`).join('')}</div>`;
-  if (held >= 0) return `${strip}<div class="info-text"><b>${d.name}</b> stands here. Take it back for ${Math.floor(d.cost / 2)}\u00a0G, or place more.</div><div class="info-actions"><button class="px-btn" onclick="farmAct('sell')">TAKE BACK</button><button class="px-btn btn-gold" onclick="farmAct('trim','${d.id}')">MORE</button></div>`;
+  if (held >= 0) return `${strip}<div class="info-text"><b>${d.name}</b> stands here. Moving is free, taking it back returns ${Math.floor(d.cost / 2)}\u00a0G.</div><div class="info-actions"><button class="px-btn" onclick="farmAct('sell')">TAKE BACK</button><button class="px-btn" onclick="farmAct('shift')">MOVE</button><button class="px-btn btn-gold" onclick="farmAct('trim','${d.id}')">MORE</button></div>`;
+  if (moving >= 0) return `${strip}<div class="info-text"><b>${d.name}:</b> tap its new place.</div><div class="info-actions"><button class="px-btn" onclick="farmAct('stop')">CANCEL</button></div>`;
   if (placing) return `${strip}<div class="info-text"><b>${d.name}:</b> tap marked places, as many as you like. Drag the land to look around.</div><div class="info-actions"><span class="info-price">${d.cost}\u00a0G</span><button class="px-btn" onclick="farmAct('stop')">DONE</button></div>`;
-  return `${strip}<div class="info-text"><b>${d.name}${open ? ':' : ''}</b> ${open ? 'just for looks. Tap one on your land to take it back.' : `is sold once the guardian of Zone ${d.zone} is beaten.`}<br><small>${decorCount(f)}/${DECOR_MAX} decorations. Paths do not count.</small></div>
+  return `${strip}<div class="info-text"><b>${d.name}${open ? ':' : ''}</b> ${open ? 'just for looks. Tap one on your land to move it or take it back.' : `is sold once the guardian of Zone ${d.zone} is beaten.`}<br><small>${decorCount(f)}/${DECOR_MAX} decorations. Paths do not count.</small></div>
     <div class="info-actions"><span class="info-price ${save.coins < d.cost ? 'short' : ''}">${d.cost}\u00a0G</span><button class="px-btn btn-gold" ${open ? '' : 'disabled'} onclick="farmAct('place')">${open ? 'PLACE' : `🔒 ZONE ${d.zone}`}</button></div>`;
 }
 const matIcon = (id: string): string => hasGoodsArt(id) ? pic(id) : LOOT_BY_ID[id].icon;
@@ -442,12 +572,20 @@ function touchUnit(w: Walker): void {
 // ───────── panel ─────────
 export function farmAct(a: string, v = ''): void {
   const f = save.farm!;
-  if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; held = -1; stripX = 0; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); }
+  if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; held = -1; moving = -1; stripX = 0; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); }
   else if (a === 'tool') { SFX.click(); tool = v as Tool; look = -1; }
   else if (a === 'site') { SFX.click(); site = v as BuildId; placing = false; const q = f.build[site]; if (q) focus(cellX(q.at) + PW, cellY(q.at) + PH); }
-  else if (a === 'trim') { SFX.click(); trim = v; held = -1; if (placing) placing = !decorOf(v)!.zone || zoneBeaten(save, decorOf(v)!.zone); }
+  else if (a === 'trim') { SFX.click(); trim = v; held = -1; moving = -1; if (placing) placing = !decorOf(v)!.zone || zoneBeaten(save, decorOf(v)!.zone); }
+  else if (a === 'shift') { SFX.open(); moving = held; held = -1; placing = true; }
+  else if (a === 'season') {
+    const from = seasonOf(f), q = f.build.season!;
+    if (!setSeason(f, v as Season)) return;
+    if (dress(SCENE, v as Season).complete) wipe = { from, x: cellX(q.at) + PW, y: cellY(q.at) + PH, r: 8 };
+    focus(cellX(q.at) + PW, cellY(q.at) + PH);
+    SFX.learn(); SFX.wind(1500); bumpQuest('season'); persistSave(); look = -1; tool = wildCrop(tool) ? 'hoe' : tool;
+  }
   else if (a === 'sell') { if (sellDecor(save, held)) { SFX.coins(false); persistSave(); } held = -1; }
-  else if (a === 'stop') { SFX.close(); placing = false; }
+  else if (a === 'stop') { SFX.close(); placing = false; moving = -1; }
   else if (a === 'all') harvestAll();
   else if (a === 'place' && tab === 'decor') {
     const d = decorOf(trim)!;
@@ -460,7 +598,10 @@ export function farmAct(a: string, v = ''): void {
       if (lack) { refuse(`Needs ${lack[1]} ${LOOT_BY_ID[lack[0]].name} from Wilds Zone ${LOOT_BY_ID[lack[0]].zone}`); return; }
       if (save.coins < c.coins) { refuse(`Not enough coins (need ${c.coins}\u00a0G)`); return; }
     }
-    if (a === 'place') { SFX.open(); placing = true; }
+    if (a === 'place') {
+      if (!f.plots.some((_, i) => canPlace(f, site, i))) { refuse('No room yet. Clear some trees first.'); return; }
+      SFX.open(); placing = true;
+    }
     else if (raiseBuilding(save, site)) {
       const at = f.build[site]!.at;
       SFX.pay(); SFX.learn(); bumpQuest('farm_build'); persistSave();
@@ -489,14 +630,15 @@ const tag = (g: string): string => { const s = COLOR_GROUP_STYLE[g as keyof type
 
 function fieldPanel(): string {
   const f = save.farm!, p = look >= 0 ? f.plots[look] || null : null, n = f.plots.filter(q => q && ripe(q) && !q.snow).length;
-  const c = cropOf(p?.c || (cropOf(tool) ? tool : 'crop_red'))!, more = p ? Math.round((growthOf(f, look) - 1) * 100) : 0;
-  const info = p ? `<b>${c.name}</b> ${Math.floor(p.g)}/${c.need} ${tag(c.color)} ${more ? `<span class="farm-good">+${more}% growth</span>` : 'no help from its neighbours'}`
-    : tool === 'hoe' ? `<b>Hoe:</b> ${beds(f)}/${bedMax(f)} beds. Tap or stroke over the snow to till it wherever you like, tap an empty bed to fill it in.`
+  const nowWild = wildNow(f), c = cropOf(p?.c || (cropOf(tool) ? tool : 'crop_red'))!, w = wildCrop(c.id), seedId = w && SEASONS.find(x => x.id === w.season)!.seed, more = p ? Math.round((growthOf(f, look) - 1) * 100) : 0;
+  const info = p && asleep(f, p) ? `<b>${c.name}</b> ${Math.floor(p.g)}/${c.need} sleeps. It grows again when it is ${SEASONS.find(x => x.id === w!.season)!.name}.` : p ? `<b>${c.name}</b> ${Math.floor(p.g)}/${c.need} ${tag(c.color)} ${more ? `<span class="farm-good">+${more}% growth</span>` : 'no help from its neighbours'}`
+    : tool === 'hoe' ? `<b>Hoe:</b> ${beds(f)}/${bedMax(f)} beds. Tap or stroke over open ground to till it wherever you like, tap an empty bed to fill it in.`
     : tool === 'compost' ? '<b>Compost</b> on a growing crop: +50% growth and a bigger harvest.'
+    : w ? `<b>${c.name}</b> grows when ${tag(c.color)} blocks break, only in ${SEASONS.find(x => x.id === w.season)!.name}. Sells for ${LOOT_BY_ID[c.id].price}\u00a0G. ${LOOT_BY_ID[seedId!].name}: <b class="${have(seedId!) ? '' : 'short'}">${have(seedId!)}</b>`
     : `<b>${c.name}</b> grows when ${tag(c.color)} blocks break in your fights. Teaches <b>${STAT_TEXT[c.teaches].name}</b>.`;
-  const tip = tool === 'hoe' || tool === 'compost' ? 'Drag the land to look around.' : `Tap a bed: plant for ${c.seed}\u00a0G, harvest, sweep snow. Mixed colours grow faster, a ripe 2x2 of one crop turns GIANT.`;
+  const tip = tool === 'hoe' || tool === 'compost' || w ? (f.wild.length ? 'Tap a tree or rock to clear it; the hoe clears many in one stroke. Drag open ground to look around.' : 'Drag the land to look around.') : f.wild.length > 100 ? 'Tap a tree or rock to clear it; the hoe clears many in one stroke. Drag open ground to look around.' : `Tap a bed: plant for ${c.seed}\u00a0G, harvest, sweep snow. Mixed colours grow faster, a ripe 2x2 of one crop turns GIANT.`;
   const tile = (id: Tool, name: string, badge: string): string => `<button class="icon-tile ${id === tool ? 'sel' : ''}" title="${name}" onclick="farmAct('tool','${id}')">${pic(id)}${badge ? `<span class="slot-badge">${badge}</span>` : ''}</button>`;
-  return `<div class="farm-seeds">${CROPS.map(x => tile(x.id, x.name, `x${have(x.id)}`)).join('')}${tile('hoe', 'Hoe', '')}${tile('compost', 'Compost', `x${have('compost')}`)}</div>
+  return `<div class="farm-strip">${tile('hoe', 'Hoe', '')}${CROPS.map(x => tile(x.id, x.name, `x${have(x.id)}`)).join('')}${nowWild.map(x => tile(x.id, x.name, `x${have(x.id)}`)).join('')}${tile('compost', 'Compost', `x${have('compost')}`)}</div>
     <div class="info-text">${info}<br><small>${tip}</small></div>
     <div class="info-actions"><button class="px-btn btn-gold" ${n ? '' : 'disabled'} onclick="farmAct('all')">HARVEST${n ? ` ${n}` : ''}</button></div>`;
 }
@@ -525,7 +667,7 @@ function fishPanel(): string {
 let stripX = 0;
 function render(): void {
   const body = $('farmPanel'), tabs = $('farmTabs');
-  $('farmScreen')!.dataset.tab = tab;
+  $('farmScreen')!.dataset.tab = tab === 'build' && site === 'season' && lvOf(save.farm, 'season') ? 'engine' : tab;
   if (!body || !tabs || !save.farm) return;
   stripX = body.querySelector('.farm-strip')?.scrollLeft ?? stripX;
   tabs.innerHTML = ([['field', 'FIELD'], ['build', 'BUILD'], ['decor', 'DECOR'], ['units', 'UNITS'], ['fish', 'FISH']] as const).map(([k, n]) => `<button class="inv-filter-btn ${tab === k ? 'active' : ''}" onclick="farmAct('tab','${k}')">${n}</button>`).join('');
@@ -534,9 +676,11 @@ function render(): void {
   const strip = body.querySelector('.farm-strip');
   if (strip) strip.scrollLeft = stripX;
   body.querySelectorAll<HTMLCanvasElement>('[data-unit]').forEach(el => drawUnitIcon(el, el.dataset.unit!));
-  const homes = img(HOMES);
+  const homes = dress(HOMES, seasonOf(save.farm));
+  if (tab === 'build' && !homes.complete) homes.addEventListener('load', render, { once: true });
   if (homes.complete) body.querySelectorAll<HTMLCanvasElement>('[data-home]').forEach(el => { const id = el.dataset.home as BuildId, c = el.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(homes, LOOK[id][Math.max(1, lvOf(save.farm, id)) - 1] * 64, 0, 64, 64, 0, 0, 64, 64); });
-  const trims = img(TRIM);
+  const trims = dress(TRIM, seasonOf(save.farm));
+  if (tab === 'decor' && !trims.complete) trims.addEventListener('load', render, { once: true });
   if (trims.complete) body.querySelectorAll<HTMLCanvasElement>('[data-trim]').forEach(el => {
     const k = DECOR.findIndex(d => d.id === el.dataset.trim), c = el.getContext('2d')!;
     c.imageSmoothingEnabled = false;
@@ -570,16 +714,17 @@ function frame(now: number): void {
 export function initFarmInputs(): void {
   const scene = $('farmScene'), cv = $('farmCanvas'), screen = $('farmScreen');
   if (!scene || !cv || !screen) return;
-  let down = -1, drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | undefined;
+  let down = -1, cutting = false, drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | undefined;
   const at = (e: PointerEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [camX + ((e.clientX - r.left) / r.width) * W, camY + ((e.clientY - r.top) / r.height) * H]; };
-  const cellOf = (x: number, y: number): number => { const a = Math.floor((x - FX) / PW), b = Math.floor((y - FY) / PH); return a >= 0 && a < COLS && b >= 0 && b < ROWS ? b * COLS + a : -1; };
   const inUnit = (x: number, y: number): Walker | undefined => [...walkers].sort((a, b) => b.y - a.y).find(q => Math.abs(q.x - x) < 14 && y < q.y + 4 && y > q.y - 32);
   scene.addEventListener('pointerdown', e => {
     if (!save.farm) return;
     if (reel) { if (reel.at === 'bite') rod(); return; }
     const [x, y] = at(e), i = cellOf(x, y);
     // a stroke over beds works them; a stroke that starts anywhere else moves the land
-    if (!placing && i >= 0 && !inUnit(x, y) && (save.farm.plots[i] !== null || (tab === 'field' && tool === 'hoe' && isFree(save.farm, i)))) { down = i; tab = 'field'; touchPlot(i, false); return; }
+    const tree = placing || inUnit(x, y) ? -1 : wildAt(x, y);
+    if (tree >= 0 && tab === 'field' && tool === 'hoe') { down = tree; cutting = true; chop(tree); return; } // the hoe strokes through the forest
+    if (tree < 0 && !placing && i >= 0 && !inUnit(x, y) && (save.farm.plots[i] !== null || (tab === 'field' && tool === 'hoe' && isFree(save.farm, i)))) { down = i; cutting = false; tab = 'field'; touchPlot(i, false); return; }
     drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false };
   });
   scene.addEventListener('pointermove', e => {
@@ -590,9 +735,11 @@ export function initFarmInputs(): void {
       return;
     }
     if (down < 0) return;
-    const i = cellOf(...at(e)), f = save.farm;
+    const f = save.farm, i = cutting ? wildAt(...at(e)) : cellOf(...at(e));
     if (i < 0 || i === down) return;
     down = i;
+    if (cutting) { chop(i); return; }
+    if (f.wild.includes(i)) return;
     if (f.plots[i] !== null ? !(tool === 'hoe' && f.plots[i] === 0) : tool === 'hoe') touchPlot(i, true);
   });
   scene.addEventListener('pointerup', e => {
@@ -603,6 +750,8 @@ export function initFarmInputs(): void {
     if (placing) { if (i >= 0) putDown(i); return; }
     const w = inUnit(x, y);
     if (w) { touchUnit(w); return; }
+    const tree = wildAt(x, y);
+    if (tree >= 0) { chop(tree); return; }
     if (i < 0) return;
     if (decorAt(f, i)) { SFX.click(); tab = 'decor'; held = i; trim = decorAt(f, i)!; render(); return; }
     const b = buildAt(f, i);
@@ -621,4 +770,4 @@ export function initFarmInputs(): void {
   window.addEventListener('keydown', e => { if (e.code === 'Space' && shown() && reel) { e.preventDefault(); if (reel.at === 'bite' && !e.repeat) rod(); else if (reel.at === 'pull') hold = true; } });
   window.addEventListener('keyup', e => { if (e.code === 'Space') hold = false; });
 }
-export const farmDebug = (): { reel?: Reel; cam: { x: number; y: number }; hold: (v: boolean) => void } => ({ reel, cam: { x: Math.round(camX), y: Math.round(camY) }, hold: v => { hold = v; } });
+export const farmDebug = (): { reel?: Reel; cam: { x: number; y: number }; hold: (v: boolean) => void; pan: typeof pan } => ({ pan, reel, cam: { x: Math.round(camX), y: Math.round(camY) }, hold: v => { hold = v; } });

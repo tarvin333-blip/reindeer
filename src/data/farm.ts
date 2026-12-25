@@ -12,7 +12,7 @@
 import { LOOT } from './exploreData';
 import type { UnitColorGroup } from './units';
 
-export type CropId = 'crop_red' | 'crop_blue' | 'crop_green' | 'crop_gold';
+export type CropId = 'crop_red' | 'crop_blue' | 'crop_green' | 'crop_gold' | 'crop_bell' | 'crop_snap' | 'crop_chili' | 'crop_ghost' | 'crop_carrot' | 'crop_star';
 export type Stat = 'power' | 'talent' | 'spirit';
 export interface CropDef { id: CropId; name: string; color: UnitColorGroup; need: number; seed: number; teaches: Stat | 'heart'; col: number }
 /** `need` = blocks of its colour until it is ripe; `col` = its row in the field sheet. */
@@ -22,7 +22,24 @@ export const CROPS: CropDef[] = [
   { id: 'crop_green', name: 'Candy Mint', color: 'emerald', need: 24, seed: 5, teaches: 'talent', col: 2 },
   { id: 'crop_gold', name: 'Sun Pumpkin', color: 'gold', need: 24, seed: 5, teaches: 'heart', col: 3 }
 ];
-export const cropOf = (id?: string): CropDef | undefined => CROPS.find(c => c.id === id);
+/**
+ * The world is always winter, the SEASON ENGINE (PATCH 284, owner's idea) changes the farm. Every season wakes strange crops: they
+ * need a wild seed (dropped by monsters), sell well, are strong treats, and sleep while another season is on.
+ */
+export type Season = 'winter' | 'spring' | 'autumn';
+export const SEASONS: { id: Season; name: string; lv: number; boost: UnitColorGroup[]; seed: string }[] = [
+  { id: 'winter', name: 'WINTER', lv: 0, boost: ['frost', 'crimson'], seed: 'seed_winter' },
+  { id: 'spring', name: 'SPRING', lv: 1, boost: ['emerald', 'gold'], seed: 'seed_spring' },
+  { id: 'autumn', name: 'AUTUMN', lv: 2, boost: ['crimson', 'gold'], seed: 'seed_autumn' }
+];
+export interface WildCrop extends CropDef { season: Season; lv: number }
+export const WILD_CROPS: WildCrop[] = ([
+  ['crop_bell', 'Golden Bell Fruit', 'gold', 'spring', 1], ['crop_snap', 'Snapjaw', 'emerald', 'spring', 1],
+  ['crop_chili', 'Dragon Chili', 'crimson', 'autumn', 2], ['crop_ghost', 'Ghost Cap', 'frost', 'autumn', 2],
+  ['crop_carrot', 'Crystal Carrot', 'frost', 'winter', 3], ['crop_star', 'Star Fruit', 'gold', 'winter', 3]
+] as [CropId, string, UnitColorGroup, Season, number][]).map(([id, name, color, season, lv]) => ({ id, name, color, season, lv, need: 40, seed: 0, teaches: 'heart', col: ['crimson', 'frost', 'emerald', 'gold'].indexOf(color) }));
+export const wildCrop = (id?: string): WildCrop | undefined => WILD_CROPS.find(c => c.id === id);
+export const cropOf = (id?: string): CropDef | undefined => CROPS.find(c => c.id === id) || wildCrop(id);
 export const STAT_TEXT: Record<Stat | 'heart', { name: string; what: string }> = {
   power: { name: 'POWER', what: 'block damage' },
   talent: { name: 'TALENT', what: 'own effect' },
@@ -41,7 +58,7 @@ export const FISH: FishDef[] = [
 export const fishOf = (id?: string): FishDef | undefined => FISH.find(f => f.id === id);
 export const FARM_LEVEL = 4, COLS = 14, ROWS = 13, NEIGHBOUR = 0.25, STAT_MAX = 5, STAT_PCT = 3, PET_BOND = 4, GIANT_YIELD = 7, DECOR_MAX = 60;
 
-export type BuildId = 'house' | 'scare' | 'pond' | 'barn' | 'mill';
+export type BuildId = 'house' | 'scare' | 'pond' | 'barn' | 'mill' | 'season';
 export interface BuildDef { id: BuildId; name: string; w: number; h: number; does: string[]; fight: (lv: number) => string }
 /** `does` = what level 1-5 opens on the farm; `fight` = the small help in PvE fights. */
 export const BUILDS: BuildDef[] = [
@@ -49,7 +66,8 @@ export const BUILDS: BuildDef[] = [
   { id: 'scare', name: 'Scarecrow', w: 1, h: 1, does: ['No snow on beds next to it', 'Those beds grow 10% faster', 'Guards 2 beds around it', 'Those beds grow 20% faster', 'Guards 3 beds around it'], fight: l => `${l * 1.5}% shield at the start` },
   { id: 'pond', name: 'Fishing Pond', w: 2, h: 2, does: ['Holds 5 bait', 'Holds 7 bait', '2 bait for every win', 'Rare fish bite twice as often', 'Holds 10 bait'], fight: l => `ULT starts ${l * 2}% higher` },
   { id: 'barn', name: 'Unit Stable', w: 2, h: 2, does: ['1 more lesson for every unit', 'Patting gives twice the bond', '2 more lessons', 'Patting gives three times the bond', '3 more lessons'], fight: l => `+${l}% block damage` },
-  { id: 'mill', name: 'Windmill', w: 2, h: 2, does: ['1 compost every 2nd win', '1 compost every win', 'Composted beds give 2 more', '2 compost every win', 'Composted beds give 3 more'], fight: l => `+${l}% HP after a win` }
+  { id: 'mill', name: 'Windmill', w: 2, h: 2, does: ['1 compost every 2nd win', '1 compost every win', 'Composted beds give 2 more', '2 compost every win', 'Composted beds give 3 more'], fight: l => `+${l}% HP after a win` },
+  { id: 'season', name: 'Season Engine', w: 2, h: 2, does: ['Opens SPRING and two strange crops', 'Opens AUTUMN and two strange crops', 'Wakes two strange WINTER crops', 'Strange crops grow 25% faster', 'Strange crops give 1 more'], fight: l => `+${l * 2}% XP from wins` }
 ];
 export const buildOf = (id: string): BuildDef => BUILDS.find(b => b.id === id)!;
 export const BUILD_MAX = 5;
@@ -76,6 +94,13 @@ export function buyDecor(s: Store, id: string, i: number): boolean {
   f.decor.push([id, i]);
   return true;
 }
+/** Moving is always free. */
+export function moveDecor(f: FarmSave, from: number, to: number): boolean {
+  const d = f.decor.find(q => q[1] === from);
+  if (!d || !isFree(f, to)) return false;
+  d[1] = to;
+  return true;
+}
 /** Take it away: half the price comes back. */
 export function sellDecor(s: Store, i: number): number {
   const f = s.farm!, d = decorOf(decorAt(f, i));
@@ -89,14 +114,32 @@ export interface Plot { c: CropId; g: number; snow?: boolean; fert?: boolean }
 /** null = snowy ground, 0 = a tilled empty bed. */
 export type Cell = Plot | 0 | null;
 export interface Built { lv: number; at: number }
-export interface FarmSave { v: 3; plots: Cell[]; build: Partial<Record<BuildId, Built>>; decor: [string, number][]; care: Record<string, Partial<Record<Stat, number>>>; bait: number; pet: string[]; wins?: number }
+export interface FarmSave { v: 4; plots: Cell[]; build: Partial<Record<BuildId, Built>>; decor: [string, number][]; care: Record<string, Partial<Record<Stat, number>>>; bait: number; pet: string[]; wins?: number; season?: Season; /** Cells still under trees, rocks, logs and brambles. */ wild: number[] }
 const cell = (x: number, y: number): number => y * COLS + x;
 export const newFarm = (): FarmSave => {
   const plots: Cell[] = Array(COLS * ROWS).fill(null);
   for (const [x, y] of [[5, 5], [6, 5], [5, 6], [6, 6]]) plots[cell(x, y)] = 0;
-  return { v: 3, plots, build: { house: { lv: 1, at: cell(3, 3) }, pond: { lv: 1, at: cell(8, 5) } }, decor: [], care: {}, bait: 3, pet: [] };
+  const f: FarmSave = { v: 4, plots, build: { house: { lv: 1, at: cell(3, 3) }, pond: { lv: 1, at: cell(8, 5) } }, decor: [], care: {}, bait: 3, pet: [], wild: [] };
+  return overgrow(f);
 };
 const plotFrom = (p: unknown): Plot | undefined => { const q = p as Plot | null; return q && cropOf(q.c) ? { c: q.c, g: Math.max(0, Number(q.g) || 0), ...(q.snow ? { snow: true } : {}), ...(q.fert ? { fert: true } : {}) } : undefined; };
+/** The land starts as a wild forest (PATCH 284): trees everywhere except right beside what already stands there. */
+function overgrow(f: FarmSave): FarmSave {
+  const near = (i: number): boolean => { for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const X = (i % COLS) + x, Y = Math.floor(i / COLS) + y; if (X >= 0 && X < COLS && Y >= 0 && Y < ROWS && !isFree(f, cell(X, Y))) return true; } return false; };
+  f.wild = f.plots.map((_, i) => i).filter(i => !near(i) && (i * 37 + 11) % 9 > 0); // a few gaps let the light in
+  return f;
+}
+/** 0-4 = tree, tree, boulder, log, bramble: always the same thing on the same cell. */
+export const wildKind = (i: number): number => [0, 1, 4, 0, 2, 1, 0, 3, 4, 1, 2][(i * 29 + Math.floor(i / COLS) * 7) % 11];
+/** Clear one cell. Free, and the forest gives something back now and then. */
+export function clearWild(s: Store, i: number, rnd: () => number = Math.random): { coins: number; id?: string } | undefined {
+  const f = s.farm!;
+  if (!f.wild.includes(i)) return undefined;
+  f.wild = f.wild.filter(k => k !== i);
+  const r = rnd(), id = r < 0.12 ? 'compost' : r < 0.16 ? 'seed_spring' : undefined, coins = id ? 0 : 1 + Math.floor(rnd() * 3);
+  if (id) give(s, id, 1); else s.coins += coins;
+  return { coins, id };
+}
 /** Old (PATCH 280: 4 x 3 beds, opened in steps) or damaged saves never break the farm. */
 export function fixFarm(f: unknown): FarmSave {
   const n = newFarm(); let o = f as (Omit<Partial<FarmSave>, 'v'> & { v?: number; size?: number; lamps?: number[] }) | undefined;
@@ -105,9 +148,11 @@ export function fixFarm(f: unknown): FarmSave {
     const move = (i: unknown): number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < 72 ? cell(((i as number) % 9) + 2, Math.floor((i as number) / 9) + 2) : -1;
     const plots: Cell[] = Array(COLS * ROWS).fill(null);
     if (Array.isArray(o.plots)) o.plots.slice(0, 72).forEach((p, i) => { plots[move(i)] = p; });
-    o = { ...o, v: 3, plots, build: Object.fromEntries(Object.entries(o.build || {}).map(([k, b]) => [k, { lv: b?.lv, at: move(b?.at) }])) as FarmSave['build'], decor: (Array.isArray(o.lamps) ? o.lamps : []).map(i => ['lamp', move(i)]) };
+    o = { ...o, v: 4, plots, build: Object.fromEntries(Object.entries(o.build || {}).map(([k, b]) => [k, { lv: b?.lv, at: move(b?.at) }])) as FarmSave['build'], decor: (Array.isArray(o.lamps) ? o.lamps : []).map(i => ['lamp', move(i)]) };
   }
-  if (o.v === 3) {
+  const grown = o.v === 4 && Array.isArray(o.wild); // farms from before the forest get one round their own things
+  n.wild = [];
+  if (o.v === 3 || o.v === 4) {
     n.build = {};
     n.plots.fill(null);
     for (const b of BUILDS) {
@@ -123,8 +168,10 @@ export function fixFarm(f: unknown): FarmSave {
     n.build.pond!.at = cell(9, 5);
     [0, 1, 4, 5, 2, 6, 3, 7, 8, 9, 10, 11].slice(0, size).forEach(k => { n.plots[cell(5 + (k % 4), 5 + Math.floor(k / 4))] = plotFrom(o.plots![k]) || 0; });
   }
+  if (o.season && seasonsOpen(n).some(x => x.id === o!.season)) n.season = o.season;
   if (o.care && typeof o.care === 'object') n.care = o.care;
   n.bait = Math.max(0, Math.min(baitMax(n), Math.floor(Number(o.bait ?? 3)) || 0));
+  if (grown) n.wild = [...new Set(o.wild!.filter(i => Number.isInteger(i) && isFree(n, i)))]; else overgrow(n);
   if (Array.isArray(o.pet)) n.pet = o.pet.filter(x => typeof x === 'string').slice(0, 5);
   n.wins = Math.max(0, Math.floor(Number(o.wins) || 0));
   return n;
@@ -132,16 +179,34 @@ export function fixFarm(f: unknown): FarmSave {
 
 // ───────── the land ─────────
 export const lvOf = (f: FarmSave | undefined, id: BuildId): number => f?.build[id]?.lv || 0;
+export const seasonOf = (f: FarmSave | undefined): Season => f?.season || 'winter';
+export const seasonsOpen = (f: FarmSave): typeof SEASONS => SEASONS.filter(x => x.lv <= lvOf(f, 'season'));
+export function setSeason(f: FarmSave, id: Season): boolean {
+  if (id === seasonOf(f) || !seasonsOpen(f).some(x => x.id === id)) return false;
+  f.season = id;
+  if (id !== 'winter') f.plots.forEach(p => { if (p) delete p.snow; }); // it thaws
+  return true;
+}
+/** Strange crops that can be planted now. */
+export const wildNow = (f: FarmSave): WildCrop[] => WILD_CROPS.filter(c => c.season === seasonOf(f) && c.lv <= lvOf(f, 'season'));
+/** A strange crop sleeps while its season is not on. */
+export const asleep = (f: FarmSave, p: Plot): boolean => { const w = wildCrop(p.c); return !!w && w.season !== seasonOf(f) && !ripe(p); };
+/** Wild seeds fall from Wilds monsters once the farm exists; before the engine stands only spring seeds, and rarely. */
+export function rollSeed(f: FarmSave | undefined, elite: boolean, boss: boolean, rnd: () => number = Math.random): string | undefined {
+  if (!f) return undefined;
+  const lv = lvOf(f, 'season'), kinds = lv ? [...new Set(WILD_CROPS.filter(c => c.lv <= lv).map(c => SEASONS.find(x => x.id === c.season)!.seed))] : ['seed_spring'];
+  return rnd() < (boss ? 0.8 : elite ? 0.4 : 0.14) * (lv ? 1 : 0.4) ? kinds[Math.floor(rnd() * kinds.length)] : undefined;
+}
 export const bedMax = (f: FarmSave): number => 4 + 4 * Math.max(1, lvOf(f, 'house'));
 export const beds = (f: FarmSave): number => f.plots.filter(p => p !== null).length;
 export const baitMax = (f: FarmSave): number => [5, 5, 7, 7, 7, 10][lvOf(f, 'pond')];
 export const cellsOf = (id: BuildId, at: number): number[] => { const b = buildOf(id); return Array.from({ length: b.w * b.h }, (_, k) => at + (k % b.w) + Math.floor(k / b.w) * COLS); };
 export function buildAt(f: FarmSave, i: number): BuildId | undefined { return BUILDS.find(b => f.build[b.id] && cellsOf(b.id, f.build[b.id]!.at).includes(i))?.id; }
-export const isFree = (f: FarmSave, i: number): boolean => i >= 0 && i < COLS * ROWS && f.plots[i] === null && !buildAt(f, i) && !decorAt(f, i);
+export const isFree = (f: FarmSave, i: number): boolean => i >= 0 && i < COLS * ROWS && f.plots[i] === null && !buildAt(f, i) && !decorAt(f, i) && !f.wild.includes(i);
 /** `at` = the upper left cell. A building may stand on its own old place. */
 export function canPlace(f: FarmSave, id: BuildId, at: number): boolean {
   const b = buildOf(id);
-  return at >= 0 && (at % COLS) + b.w <= COLS && Math.floor(at / COLS) + b.h <= ROWS && cellsOf(id, at).every(i => f.plots[i] === null && !decorAt(f, i) && [undefined, id].includes(buildAt(f, i)));
+  return at >= 0 && (at % COLS) + b.w <= COLS && Math.floor(at / COLS) + b.h <= ROWS && cellsOf(id, at).every(i => f.plots[i] === null && !decorAt(f, i) && !f.wild.includes(i) && [undefined, id].includes(buildAt(f, i)));
 }
 /** Hoe: snowy ground becomes a bed, an empty bed becomes ground again. */
 export function till(f: FarmSave, i: number): 'dug' | 'filled' | 'full' | 'no' {
@@ -171,8 +236,8 @@ export function guarded(f: FarmSave, i: number): boolean {
   return Math.max(Math.abs((b.at % COLS) - (i % COLS)), Math.abs(Math.floor(b.at / COLS) - Math.floor(i / COLS))) <= [0, 1, 1, 2, 2, 3][b.lv];
 }
 /** What the farm lends to PvE fights, in percent of max HP / damage / gauge. All small on purpose. */
-export const farmHelp = (f: FarmSave | undefined): { hp: number; shield: number; ult: number; dmg: number; heal: number } =>
-  ({ hp: lvOf(f, 'house'), shield: lvOf(f, 'scare') * 1.5, ult: lvOf(f, 'pond') * 2, dmg: lvOf(f, 'barn'), heal: lvOf(f, 'mill') });
+export const farmHelp = (f: FarmSave | undefined): { hp: number; shield: number; ult: number; dmg: number; heal: number; xp: number } =>
+  ({ hp: lvOf(f, 'house'), shield: lvOf(f, 'scare') * 1.5, ult: lvOf(f, 'pond') * 2, dmg: lvOf(f, 'barn'), heal: lvOf(f, 'mill'), xp: lvOf(f, 'season') * 2 });
 
 export const ripe = (p: Cell | undefined): boolean => !!p && p.g >= cropOf(p.c)!.need;
 /** 0 sprout, 1 young, 2 leafy, 3 ripe. */
@@ -186,13 +251,13 @@ export function growthOf(f: FarmSave, i: number): number {
   const p = f.plots[i];
   if (!p) return 1;
   const next = around(i).filter(n => { const q = f.plots[n]; return q && q.c !== p.c; }).length, sc = lvOf(f, 'scare');
-  return 1 + NEIGHBOUR * Math.min(2, next) + (p.fert ? 0.5 : 0) + (sc > 1 && guarded(f, i) ? (sc > 3 ? 0.2 : 0.1) : 0);
+  return 1 + NEIGHBOUR * Math.min(2, next) + (lvOf(f, 'season') && SEASONS.find(x => x.id === seasonOf(f))!.boost.includes(cropOf(p.c)!.color as UnitColorGroup) ? 0.25 : 0) + (wildCrop(p.c) && lvOf(f, 'season') > 3 ? 0.25 : 0) + (p.fert ? 0.5 : 0) + (sc > 1 && guarded(f, i) ? (sc > 3 ? 0.2 : 0.1) : 0);
 }
 /** `n` blocks of a colour broke. Returns how many crops became ripe. */
 export function grow(f: FarmSave, color: string, n: number): number {
   let done = 0;
   f.plots.forEach((p, i) => {
-    if (!p || p.snow || ripe(p) || cropOf(p.c)!.color !== color) return;
+    if (!p || p.snow || ripe(p) || asleep(f, p) || cropOf(p.c)!.color !== color) return;
     p.g = Math.min(cropOf(p.c)!.need, p.g + n * growthOf(f, i));
     if (ripe(p)) done++;
   });
@@ -203,7 +268,7 @@ export function giants(f: FarmSave): number[] {
   const used = new Set<number>(), out: number[] = [];
   for (let y = 0; y < ROWS - 1; y++) for (let x = 0; x < COLS - 1; x++) {
     const i = y * COLS + x, four = [i, i + 1, i + COLS, i + COLS + 1];
-    if (four.every(k => !used.has(k) && ripe(f.plots[k]) && !(f.plots[k] as Plot).snow && (f.plots[k] as Plot).c === (f.plots[i] as Plot).c)) { four.forEach(k => used.add(k)); out.push(i); }
+    if (four.every(k => !used.has(k) && ripe(f.plots[k]) && !wildCrop((f.plots[k] as Plot).c) && !(f.plots[k] as Plot).snow && (f.plots[k] as Plot).c === (f.plots[i] as Plot).c)) { four.forEach(k => used.add(k)); out.push(i); }
   }
   return out;
 }
@@ -214,6 +279,12 @@ const give = (s: Store, id: string, n: number): void => { (s.loot ||= {})[id] = 
 export function plant(s: Store, i: number, id: CropId): boolean {
   const f = s.farm!, c = cropOf(id);
   if (!c || f.plots[i] !== 0 || s.coins < c.seed) return false;
+  const w = wildCrop(id);
+  if (w) {
+    const seed = SEASONS.find(x => x.id === w.season)!.seed;
+    if (!wildNow(f).includes(w) || !s.loot?.[seed]) return false;
+    if (!(s.loot[seed] -= 1)) delete s.loot[seed];
+  }
   s.coins -= c.seed;
   f.plots[i] = { c: id, g: 0 };
   return true;
@@ -222,7 +293,7 @@ export function harvest(s: Store, i: number): { id: CropId; n: number; giant: bo
   const f = s.farm!, p = f.plots[i];
   if (!p || p.snow || !ripe(p)) return undefined;
   const g = giantAt(f, i), id = p.c, four = g < 0 ? [i] : [g, g + 1, g + COLS, g + COLS + 1], mill = lvOf(f, 'mill'), more = mill > 4 ? 3 : mill > 2 ? 2 : 1;
-  const n = (g < 0 ? 1 : GIANT_YIELD) + four.filter(k => (f.plots[k] as Plot).fert).length * more;
+  const n = (g < 0 ? 1 : GIANT_YIELD) + four.filter(k => (f.plots[k] as Plot).fert).length * more + (wildCrop(id) && lvOf(f, 'season') > 4 ? 1 : 0);
   for (const k of four) f.plots[k] = 0;
   give(s, id, n);
   return { id, n, giant: g >= 0 };
@@ -244,7 +315,7 @@ export function farmWin(s: { farm?: FarmSave; loot?: Record<string, number> }, d
   const heap = mill > 3 ? 2 : mill > 1 ? 1 : mill && f.wins % 2 === 0 ? 1 : 0;
   if (heap) (s.loot ||= {}).compost = (s.loot!.compost || 0) + heap;
   const bare = f.plots.filter((p, i): p is Plot => !!p && !p.snow && !ripe(p) && !guarded(f, i));
-  if (bare.length && f.plots.filter(p => p && p.snow).length < 2 && rnd() < 0.35) bare[Math.floor(rnd() * bare.length)].snow = true;
+  if (seasonOf(f) === 'winter' && bare.length && f.plots.filter(p => p && p.snow).length < 2 && rnd() < 0.35) bare[Math.floor(rnd() * bare.length)].snow = true;
 }
 
 // ───────── raising units ─────────
@@ -275,7 +346,7 @@ export function unteach(s: Store, unit: string): number {
   return n;
 }
 /** Food that only makes a unit happy: pumpkins and fish. */
-export const HEART_FOOD: { id: string; bond: number }[] = [{ id: 'crop_gold', bond: 15 }, ...FISH.map(f => ({ id: f.id, bond: f.bond }))];
+export const HEART_FOOD: { id: string; bond: number }[] = [{ id: 'crop_gold', bond: 15 }, ...WILD_CROPS.map(c => ({ id: c.id, bond: 70 })), ...FISH.map(f => ({ id: f.id, bond: f.bond }))];
 
 // ───────── fishing ─────────
 export function rollFish(beaten: (zone: number) => boolean, rnd: () => number = Math.random, pond = 0): FishDef {

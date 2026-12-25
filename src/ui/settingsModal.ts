@@ -139,7 +139,9 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'Opens at hero LV.4: the FARM button on the village map. Nothing there runs on a clock, everything grows by playing.',
       'FIELD: a crop grows when blocks of its colour break in your fights (not in PvP). Crops of another colour next to it help: +25% each, up to +50%.',
+      'The land starts as a wild forest: tap a tree or rock to clear it, or stroke over many with the hoe, then shape the farm your way. Buildings and decorations can be moved for free.',
       'The land is yours: with the HOE you till beds wherever you like, and drag the land to look around. COMPOST on a growing crop: +50% growth and a bigger harvest.',
+      'SEASON ENGINE: the world stays frozen, but the engine (BUILD) turns your farm to SPRING (LV.1) or AUTUMN (LV.2). Each season makes two colours grow 25% faster and wakes strange crops. They need a wild seed from Wilds monsters, sell well, and sleep while another season is on.',
       'DECOR: buy lamps, trees, statues and paths, place as many as you like and take them back for half the price. Guardians open more of them.',
       'BUILD: Farmhouse, Scarecrow, Pond, Stable and Windmill have 5 levels each, made from Wilds materials (level 2 needs Zone 2, and so on). MOVE them any time. Each level opens something and helps a little in fights (not in PvP). The farm is a bonus: you never need it to go on.',
       'Four ripe crops of one kind in a 2x2 square merge into a GIANT crop: 7 instead of 4. Sweep snow off a bed with a tap, or it stops growing.',

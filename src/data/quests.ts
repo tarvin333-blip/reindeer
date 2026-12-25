@@ -16,7 +16,7 @@ import { getBondLevel } from './tavernData';
 
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
-  | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'fish'
+  | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'fish'
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
@@ -235,12 +235,21 @@ export const QUESTS: QuestDef[] = [
   { id: 'qs_fish', chain: 'farm', npc: 'shop', title: 'Patience on Ice', target: 3, key: 'fish',
     teach: 'Every fight you win brings bait. Cast at the ice hole, pull when the float dips, then <b>hold</b> to keep the fish inside the net.',
     goal: 'Catch 3 fish', reward: { gems: 2, loot: { fish_carp: 1 } }, go: 'farm' },
+  { id: 'qs_clear', chain: 'farm', npc: 'shop', title: 'Into the Thicket', target: 20, key: 'clear_land',
+    teach: 'Your land is still a forest. On the FARM, tap trees and rocks to clear them, or pick the HOE and stroke over many. Shape the farm the way you want. The forest sometimes hides compost and wild seeds.',
+    goal: 'Clear 20 trees and rocks', reward: { coins: 100, loot: { compost: 2 } }, go: 'farm' },
   { id: 'qs_build', chain: 'farm', npc: 'shop', title: 'From the Wilds, for the Farm', target: 2, key: 'farm_build',
     teach: 'FARM > <b>BUILD</b>: monster materials become a scarecrow, a stable or a windmill. Put them where you like. Every level opens something on the farm and lends you a little help in fights.',
     goal: 'Build or upgrade 2 times on the farm', reward: { coins: 150, loot: { compost: 3 } }, go: 'farm' },
   { id: 'qs_decor', chain: 'farm', npc: 'shop', title: 'A Place to Stay', target: 5, key: 'decor',
     teach: 'FARM > <b>DECOR</b>: lamps, trees, statues and stone paths. Place them where you like; you get half the price back when you take one away.',
     goal: 'Place 5 decorations on the farm', reward: { coins: 120 }, go: 'farm' },
+  { id: 'qs_season', chain: 'farm', npc: 'shop', title: 'Spring in a Glass Dome', target: 1, key: 'season',
+    teach: 'The world is frozen, your farm need not be! FARM > BUILD > <b>Season Engine</b>: LV.1 opens SPRING, LV.2 AUTUMN. Every season wakes strange crops. Monsters carry the wild seeds.',
+    goal: 'Build the Season Engine and change the season', reward: { coins: 150, loot: { seed_spring: 2 } }, go: 'farm' },
+  { id: 'qs_wild', chain: 'farm', npc: 'shop', title: 'It Bites Back', target: 2, key: 'wild_crop',
+    teach: 'Strange crops need 40 blocks of their colour and only grow in their own season; in another season they sleep, they never die. They sell well and units love them.',
+    goal: 'Harvest 2 strange crops', reward: { coins: 200, loot: { compost: 4 } }, go: 'farm' },
   { id: 'qs_giant', chain: 'farm', npc: 'shop', title: 'Four Become One', target: 1, key: 'giant_crop',
     teach: 'It is the Power Block all over again: four ripe crops of one kind in a <b>2x2</b> square turn into a <b>GIANT</b> one. It gives 7 instead of 4.',
     goal: 'Harvest a giant crop', reward: { sp: 1, loot: { enh_stone: 5 } }, go: 'farm' },
