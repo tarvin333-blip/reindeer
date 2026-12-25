@@ -135,6 +135,18 @@ const MANUAL: { title: string; lines: string[] }[] = [
     ]
   },
   {
+    title: '🌿 Farm',
+    lines: [
+      'Opens at hero LV.4: the FARM button on the village map. Nothing there runs on a clock, everything grows by playing.',
+      'FIELD: a crop grows when blocks of its colour break in your fights (not in PvP). Crops of another colour next to it help: +25% each, up to +50%.',
+      'Four ripe crops of one kind in a 2x2 square merge into a GIANT crop: 7 instead of 4. Sweep snow off a bed with a tap, or it stops growing.',
+      'UNITS: radish teaches POWER, mint TALENT, cabbage SPIRIT: +3% each time, up to 5 times. Each heart of bond makes room for 2 lessons. ↺ gives all crops back. Lessons do not count in PvP.',
+      'Pat the units with a heart over their head: your deck wants one after every fight you win. Pumpkins and fish raise the bond too.',
+      'FISHING: each won fight brings 1 bait (up to 5). Pull when the float dips, then hold and let go to keep the fish in the net. Beat guardians for rarer fish.',
+      'Tavern > COOK also makes soup and stew from your crops. SELL ALL never takes crops or fish.'
+    ]
+  },
+  {
     title: '🏡 Village',
     lines: [
       'Cabin: gear, deck, skills, recovery bed (🛏). Tap a gear icon to see it, then EQUIP or 🔨 ENHANCE. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
@@ -261,7 +273,7 @@ function onScreen(id: string): boolean {
 const TOPICS: [string, string][] = [
   ['🧩', 'Board'], ['⚔️', 'Skills'], ['🎴', 'Deck'], ['❤️', 'HP'],
   ['🏡', 'Village'], ['🌲', 'Wilds'], ['📜', 'Quests'], ['😈', 'Zones'],
-  ['🔨', 'Gear'], ['🛡', 'Sets'], ['🧠', 'Points'], ['🌟', 'Class'],
+  ['🌿', 'Farm'], ['🔨', 'Gear'], ['🛡', 'Sets'], ['🧠', 'Points'], ['🌟', 'Class'],
   ['📬', 'Mail'], ['🤝', 'Raid'], ['🏰', 'Tower'], ['💀', 'Runes'], ['🏆', 'PvP'], ['☁️', 'Save']
 ];
 let topic = 0;

@@ -254,17 +254,19 @@ function spreadEvents(st: ExploreState): ExploreState {
     if (st.door?.parts.some(o => Math.abs(o.x - x) < 60 && y - o.y > -76 && y - o.y < 112)) return false; // neither hides the other
     return !others().some(o => Math.hypot(o.x - x, o.y - y) < 46) && !mine.some(o => o !== self && Math.hypot(o.x - x, o.y - y) < 90);
   };
+  // first look for a spot whose picture touches neither a warp stone nor a landmark, then settle for the old distance (PATCH 280)
+  const big = [...st.warps, ...st.landmarks, st.gate], free = (tx: number, ty: number): boolean => !big.some(o => Math.abs(o.x - tx * T - 8) < 88 && Math.abs(o.y - ty * T - 8) < 84);
   for (const e of mine) {
     const tx = e.x >> 4, ty = e.y >> 4;
-    search: for (let r = 0; r <= 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !roomy(tx + dx, ty + dy, e)) continue;
+    search: for (let pass = 0; pass < 2; pass++) for (let r = 0; r <= (pass ? 9 : 16); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !roomy(tx + dx, ty + dy, e) || (!pass && !free(tx + dx, ty + dy))) continue;
       e.x = (tx + dx) * T + 8; e.y = (ty + dy) * T + 8;
       break search;
     }
   }
   for (const id of [90, 91]) for (let tries = 0; tries < 500; tries++) {
     const i = st.reachable[Math.floor(rnd() * st.reachable.length)];
-    if (!roomy(i % MW, (i / MW) | 0)) continue;
+    if (!roomy(i % MW, (i / MW) | 0) || (tries < 400 && !free(i % MW, (i / MW) | 0))) continue;
     const e: EventPoi = { id, x: (i % MW) * T + 8, y: ((i / MW) | 0) * T + 8, kind: '', done: false, armed: true };
     mine.push(e); st.events.push(e);
     break;

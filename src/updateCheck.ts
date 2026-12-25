@@ -7,7 +7,7 @@ import { AUTOPLAY_KEY } from './state/roster';
 // live, one line runs through the strip under the game, which covers nothing, with a small REFRESH button
 // (PATCH 249, user: the old banner lay on the HP bars; the player decides when). During a fight the strip stays quiet.
 // Only the title screen updates by itself: there is nothing to lose there yet.
-const IN_GAME = ['lobbyScreen', 'exploreScreen', 'pvpScreen', 'raidScreen'];
+const IN_GAME = ['lobbyScreen', 'exploreScreen', 'pvpScreen', 'raidScreen', 'farmScreen'];
 /** The line runs through this many times, then a short note stands still. */
 const PASSES = 2, PX_PER_S = 62;
 let live: { hash: string; patch?: number; note?: string } | null = null;

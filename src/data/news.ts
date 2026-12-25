@@ -11,7 +11,7 @@ import { SHOP_CONSUMABLES } from './campFacilities';
 
 export const TAGS = ['NEW', 'EVENT', 'UPDATE', 'NOTICE'] as const;
 export const NEWS_ART = ['raid', 'news', 'xmas', 'cats'] as const;
-export const NEWS_GO = ['raid', 'pvp', 'mail', 'wilds', 'quests', 'shop'] as const;
+export const NEWS_GO = ['raid', 'pvp', 'mail', 'wilds', 'quests', 'shop', 'farm'] as const;
 /** Board skins that can arrive by mail (ids of graphics/boardSkins.ts). */
 export const GIFT_SKINS: Record<string, string> = { cats: 'Kitten Christmas' };
 export interface Gift { coins?: number; gems?: number; loot?: Record<string, number>; bag?: Record<string, number>; skin?: string }

@@ -1,3 +1,4 @@
+import { farmFab } from './farmScreen';
 import { dev } from '../state/saveStore';
 import { myGear, nextGlow } from '../graphics/gearLook';
 import { imbueText } from '../data/classBlocks';
@@ -33,12 +34,12 @@ import {
   type FacilityId
 } from '../data/campFacilities';
 import { ITEMS, MAX_PLUS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, plusMult, type EquipSlot } from '../data/itemsAndStages';
-import { blueprintReady, craftLevel, SUMMIT_FLOORS, enhanceCost, enhanceRate, FORGE_MATS, gearPlus, maxPlusForForge, PITY_STEP, salvageItem, salvageValue, tryEnhance } from '../data/gear';
+import { blueprintReady, craftLevel, SUMMIT_FLOORS, enhanceCost, enhanceRate, FORGE_MATS, keepLoot, gearPlus, maxPlusForForge, PITY_STEP, salvageItem, salvageValue, tryEnhance } from '../data/gear';
 import { GEAR_COLOR_HEX, GEAR_COLOR_NAME, GEAR_SETS, SET_COOLDOWN, SET_MIN_CLEAR, colorBonusText, colorOfItem } from '../data/gearSets';
 import { canEquipItem, setCounts } from '../battle/gearSetFx';
 import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { BIOMES, LOOT_BY_ID } from '../data/exploreData';
-import { canPay, cook, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost } from '../data/craft';
+import { canPay, cook, cookDish, dishOf, DISHES, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost } from '../data/craft';
 import { BAG_STACK, endgameShopOpen, shopCatalog, shopItemIcon, shopPrice, purchaseBlock, purchaseShopItem } from '../data/shop';
 import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
@@ -586,7 +587,7 @@ export function sellAllLoot(): void {
   }
   sellConfirm = { id: '', t: 0 };
   let total = 0;
-  for (const id of Object.keys(save.loot || {})) if (!FORGE_MATS.includes(id)) total += sellLootInternal(id);
+  for (const id of Object.keys(save.loot || {})) if (!keepLoot(id)) total += sellLootInternal(id);
   if (!total) return;
   SFX.coins(true);
   persistSave();
@@ -1006,6 +1007,7 @@ function showPendingEnding(): boolean {
 }
 
 export function renderLobby(): void {
+  farmFab();
   const cls = CLASSES[save.classId];
 
   // Top Camp HUD bar
@@ -1516,6 +1518,14 @@ export function cookMeal(id: string): void {
   renderLobby();
   showToast(`${mealOf(id)!.name} is in your bag 🎒`);
 }
+export function cookFarmDish(id: string): void {
+  if (!cookDish(save, id)) return;
+  SFX.fuse(3, true);
+  bumpQuest('cook');
+  persistSave();
+  renderLobby();
+  showToast(`${SHOP_CONSUMABLES.find(c => c.id === id)!.name} is in your bag 🎒`);
+}
 export function eatCooked(id: string): void {
   useBagItem(id);
   renderLobby();
@@ -1649,7 +1659,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   const discPct = Math.round((1 - discMult) * 100);
   const lootMult = 1 + 0.05 * shopLv;
   const lootEntries = Object.entries(save.loot || {}).filter(([id, n]) => n > 0 && LOOT_BY_ID[id]);
-  const lootTotal = lootEntries.filter(([id]) => !FORGE_MATS.includes(id)).reduce((a, [id, n]) => a + Math.round(LOOT_BY_ID[id].price * lootMult) * n, 0);
+  const lootTotal = lootEntries.filter(([id]) => !keepLoot(id)).reduce((a, [id, n]) => a + Math.round(LOOT_BY_ID[id].price * lootMult) * n, 0);
 
   const tabs = `<div class="fit-tabs">
       <button class="inv-filter-btn ${shopTab === 'buy' ? 'active' : ''}" onclick="setShopTab('buy')">BUY</button>
@@ -1828,6 +1838,17 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
     </div>
   `;
 
+  const dish = tab === 'cook' ? dishOf(gridSel.meal || '') : undefined;
+  const dishes: GridEntry[] = save.farm ? DISHES.map(d => ({ id: d.id, label: d.id, dataIcon: d.id, badge: save.bag?.[d.id] ? `x${save.bag[d.id]}` : undefined })) : [];
+  if (dish && save.farm) {
+    const food = SHOP_CONSUMABLES.find(c => c.id === dish.id)!, have = save.bag?.[dish.id] || 0, cost = { coins: 0, mats: dish.mats };
+    const list: GridEntry[] = MEALS.map(x => ({ id: x.id, label: x.name, dataIcon: x.id, locked: !mealKnown(save, x), badge: save.bag?.[x.id] ? `x${save.bag[x.id]}` : undefined }));
+    container.innerHTML = head + `<div class="fit-scroll">${iconGridHtml('meal', [...dishes, ...list], dish.id)}</div><div class="px-inset info-panel">
+      <div class="info-head"><canvas class="px ic-12-2x" data-icon="${dish.id}" width="12" height="12"></canvas><b>${food.name}</b><span class="info-tag">FROM THE FARM</span></div>
+      <div class="info-text">${food.desc}</div>${matsHtml(cost)}
+      <div class="info-actions"><span class="info-price">In your bag: ${have}</span><button class="px-btn btn-gold" ${canPay(save, cost) && have < BAG_STACK ? '' : 'disabled'} onclick="cookFarmDish('${dish.id}')">${have >= BAG_STACK ? 'BAG FULL' : 'COOK'}</button></div></div>`;
+    return;
+  }
   if (tab === 'cook') {
     const m = pickSel('meal', MEALS), known = mealKnown(save, m), have = save.bag?.[m.id] || 0, cost = mealCost(m);
     const entries: GridEntry[] = MEALS.map(x => ({ id: x.id, label: x.name, dataIcon: x.id, locked: !mealKnown(save, x), badge: save.bag?.[x.id] ? `x${save.bag[x.id]}` : undefined }));
@@ -1843,7 +1864,7 @@ function renderTavernContent(container: HTMLElement, tavernLv: number): void {
         <div class="info-actions"><span class="info-price meal-now">${eaten ? `Eaten: ${eaten.name}, ${save.meal!.left} left` : 'One meal works at a time'}</span>
           ${have ? `<button class="px-btn" ${fresh ? 'disabled' : ''} onclick="eatCooked('${m.id}')">${fresh ? 'EATEN' : 'EAT'}</button>` : ''}
           <button class="px-btn btn-gold" ${canPay(save, cost) && have < BAG_STACK ? '' : 'disabled'} onclick="cookMeal('${m.id}')">${have >= BAG_STACK ? 'BAG FULL' : 'COOK'}</button></div>`;
-    container.innerHTML = head + `<div class="fit-scroll">${iconGridHtml('meal', entries, m.id)}</div><div class="px-inset info-panel">${info}</div>`;
+    container.innerHTML = head + `<div class="fit-scroll">${iconGridHtml('meal', [...dishes, ...entries], m.id)}</div><div class="px-inset info-panel">${info}</div>`;
     return;
   }
 

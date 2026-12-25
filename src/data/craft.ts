@@ -30,6 +30,20 @@ export const mealOf = (id?: string): MealDef | undefined => MEALS.find(m => m.id
 /** Everything the bag can hold. */
 export const BAG_ITEMS: ShopConsumableDef[] = [...SHOP_CONSUMABLES, ...MEALS];
 
+/** Food for the bag from the farm's own field (PATCH 280). */
+export const DISHES: { id: string; mats: Record<string, number> }[] = [
+  { id: 'heal_soup', mats: { crop_green: 2, crop_gold: 1 } },
+  { id: 'heal_stew', mats: { crop_green: 2, crop_blue: 2, crop_gold: 2 } }
+];
+export const dishOf = (id: string) => DISHES.find(d => d.id === id);
+export function cookDish(s: Purse, id: string): boolean {
+  const d = dishOf(id);
+  if (!d || (s.bag?.[id] || 0) >= BAG_STACK || !canPay(s, { coins: 0, mats: d.mats })) return false;
+  pay(s, { coins: 0, mats: d.mats });
+  (s.bag ||= {})[id] = (s.bag[id] || 0) + 1;
+  return true;
+}
+
 type Purse = { coins: number; stars: Record<number, number>; loot?: Record<string, number>; bag?: Record<string, number>; inventory: string[]; classId: string };
 export interface Cost { coins: number; mats: Record<string, number> }
 export const canPay = (s: Purse, c: Cost): boolean => s.coins >= c.coins && Object.entries(c.mats).every(([id, n]) => (s.loot?.[id] || 0) >= n);
@@ -77,6 +91,8 @@ export function lootUse(id: string): string {
   const d = LOOT_BY_ID[id], out: string[] = [];
   if (d?.use) out.push(d.use);
   if (id === 'bauble' || id === 'star_frag') out.push(`Forge > CRAFT: ${id === 'bauble' ? 'Epic and ' : ''}Legendary set gear`);
+  const dish = DISHES.filter(x => x.mats[id]).map(x => SHOP_CONSUMABLES.find(c => c.id === x.id)?.name).join(' and ');
+  if (dish) out.push(`Tavern > COOK: ${dish}`);
   const m = MEALS.find(x => x.zone === d?.zone);
   if (m) out.push(`Tavern > COOK: ${m.name}`, `Forge > CRAFT: ${Object.values(GEAR_SETS).filter(s => s.zone === m.zone).map(s => s.name).join(', ')}`);
   return out.join('. ');

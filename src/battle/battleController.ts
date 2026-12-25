@@ -1,3 +1,4 @@
+import { farmRun, farmWin } from '../data/farm';
 import { myGear, warmGear } from '../graphics/gearLook';
 import { REALMS } from '../data/realms';
 import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
@@ -1135,6 +1136,9 @@ function handleEncounterWin(sObj: StageDef): void {
   }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
+  if (save.farm) farmWin(save.farm, save.deck);
+  const ripened = farmRun.ripe;
+  farmRun.ripe = 0;
   bumpQuest('win');
   if (encounter.elite) bumpQuest('elite');
   const { rewardCoins, rewardXp, drops, gearHtml, prevLv } = grantWildRewards(sObj, encounter.elite, encounter.difficulty);
@@ -1168,6 +1172,7 @@ function handleEncounterWin(sObj: StageDef): void {
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       ${lootTiles()}
       ${gearHtml}
+      ${ripened ? `<div class="win-loot-pill">🌿 FARM: ${ripened} crop${ripened > 1 ? 's are' : ' is'} ripe now</div>` : ''}
       ${coresWon ? `<div class="win-loot-pill">💠 BOSS CORE +${coresWon} : makes your ULT stronger</div>` : ''}
       ${save.level > prevLv ? `<div class="win-loot-pill" style="background:#f4e7c9;">🌟 +${save.level - prevLv} SKILL POINT${save.level - prevLv > 1 ? 'S' : ''}! Spend it in Cabin → SKILLS</div>` : ''}`;
     const icon = winRewards.querySelector<HTMLCanvasElement>('[data-reward]');

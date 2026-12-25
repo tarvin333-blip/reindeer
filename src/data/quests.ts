@@ -16,6 +16,7 @@ import { getBondLevel } from './tavernData';
 
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
+  | 'harvest' | 'giant_crop' | 'raise' | 'fish'
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
@@ -60,7 +61,7 @@ export interface QuestDef {
   needStar?: number; // stage id that must be beaten first
   reward: QuestReward;
   /** Where the GO button sends the player. */
-  go?: { fac: FacilityId; sub?: string } | 'wilds' | 'pvp' | 'raid';
+  go?: { fac: FacilityId; sub?: string } | 'wilds' | 'pvp' | 'raid' | 'farm';
 }
 
 // Count only currently worn, compatible pieces, even when loading a legacy save.
@@ -216,6 +217,18 @@ export const QUESTS: QuestDef[] = [
   { id: 'qt_skill', npc: 'tavern', title: 'Hero Training', target: 2, key: 'skill',
     teach: 'Every hero level gives a <b>skill point</b>. Spend them in <b>Cabin → SKILLS</b>: auto skills fire when you break enough blocks of their colour.',
     goal: 'Spend 2 skill points', reward: { sp: 1 }, go: { fac: 'cabin', sub: 'skills' } },
+  { id: 'qs_farm', chain: 'farm', npc: 'shop', title: 'Green Thumbs in the Snow', target: 4, key: 'harvest', minLevel: 4,
+    teach: 'Your <b>FARM</b> lies behind the village. A crop grows when blocks of <b>its colour</b> break in your fights, so your deck is the best gardener.',
+    goal: 'Harvest 4 crops', reward: { coins: 60, loot: { crop_red: 2, crop_green: 2 } }, go: 'farm' },
+  { id: 'qs_raise', chain: 'farm', npc: 'shop', title: 'Raised with Care', target: 3, key: 'raise',
+    teach: 'Crops teach your units: radish = <b>POWER</b>, mint = <b>TALENT</b>, cabbage = <b>SPIRIT</b>. Each heart of bond makes room for 2 lessons, so choose what each unit should be good at.',
+    goal: 'Teach your units 3 lessons', reward: { sp: 1 }, go: 'farm' },
+  { id: 'qs_fish', chain: 'farm', npc: 'shop', title: 'Patience on Ice', target: 3, key: 'fish',
+    teach: 'Every fight you win brings bait. Cast at the ice hole, pull when the float dips, then <b>hold</b> to keep the fish inside the net.',
+    goal: 'Catch 3 fish', reward: { gems: 2, loot: { fish_carp: 1 } }, go: 'farm' },
+  { id: 'qs_giant', chain: 'farm', npc: 'shop', title: 'Four Become One', target: 1, key: 'giant_crop',
+    teach: 'It is the Power Block all over again: four ripe crops of one kind in a <b>2x2</b> square turn into a <b>GIANT</b> one. It gives 7 instead of 4.',
+    goal: 'Harvest a giant crop', reward: { sp: 1, loot: { enh_stone: 5 } }, go: 'farm' },
   { id: 'qt_cook', chain: 'kitchen', npc: 'tavern', title: 'Something Warm', target: 1, key: 'cook', minLevel: 3,
     teach: 'Monster materials make good meals. <b>Tavern → COOK</b> turns 3 + 3 of a zone\'s materials into a meal. Eat it, and it helps you in your next <b>5 fights</b>.',
     goal: 'Cook 1 meal', reward: { coins: 80, loot: { crumb: 3, jelly: 3 } }, go: { fac: 'tavern', sub: 'cook' } },

@@ -231,6 +231,7 @@ function paintNews(): void {
     shut();
     $('mailModal')?.classList.remove('open');
     if (b.go === 'raid') openRaid();
+    else if (b.go === 'farm') (window as unknown as { openFarm?: () => void }).openFarm?.();
     else if (b.go === 'pvp') (window as unknown as { openPvpArena: () => void }).openPvpArena();
     else if (b.go === 'mail') openMail();
     else if (b.go === 'quests') openQuestLog();

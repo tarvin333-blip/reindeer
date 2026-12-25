@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-280",
+      "tag": "NEW",
+      "title": "YOUR OWN FARM",
+      "art": "news",
+      "text": "Behind the village lies a field, an ice hole and a meadow for your units. It opens at hero LV.4.",
+      "lines": [
+        "Crops grow when blocks of their colour break",
+        "Teach your units POWER, TALENT and SPIRIT",
+        "Win fights for bait and go fishing"
+      ],
+      "from": "2026-12-25",
+      "to": "2027-02-15",
+      "go": "farm"
+    },
+    {
       "id": "patch-273",
       "tag": "NEW",
       "title": "STRONGER TOGETHER",
@@ -44,21 +59,6 @@
       "from": "2026-12-25",
       "to": "2027-01-31",
       "go": "raid"
-    },
-    {
-      "id": "patch-271",
-      "tag": "NEW",
-      "title": "THE SKINS ARE ALIVE",
-      "art": "news",
-      "text": "Every board skin moves now, and heroes scream like in a manga.",
-      "lines": [
-        "A dragon that breathes fire, a raven, a neon stag, falling petals.",
-        "Midnight Garage and Northern Raid were drawn anew.",
-        "Look at them for free in Shop > SKINS."
-      ],
-      "from": "2026-12-25",
-      "to": "2027-01-31",
-      "go": "shop"
     },
     {
       "id": "patch-268",

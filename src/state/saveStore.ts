@@ -1,3 +1,4 @@
+import { fixFarm, type FarmSave } from '../data/farm';
 import { CATALOG_SIZE, ZONE_COUNT } from '../data/realms';
 import { equippedRunes, type Rune } from '../data/runes';
 import { normalizeDifficulty, type Difficulty } from '../data/difficulty';
@@ -36,6 +37,7 @@ export interface SaveState {
   unitLevels: Record<string, number>; // unitId -> level (1..10)
   facilities: Record<FacilityId, number>; // 0 = locked, 1..10 = upgraded level
   activeBuffs: string[]; // Shop consumables queued for next battle
+  farm?: FarmSave; // PATCH 280
   unitBonds: Record<string, number>; // unitId -> bond XP (Phase D)
   claimedQuests: string[]; // claimed Tavern quest IDs (Phase D)
   questStats: { wins: number; combos: number }; // tracked quest progress
@@ -309,6 +311,7 @@ export function loadSave(): void {
   }
   if (!Array.isArray(save.activeBuffs)) save.activeBuffs = [];
   if (!save.unitBonds || typeof save.unitBonds !== 'object') save.unitBonds = {};
+  if (save.farm) save.farm = fixFarm(save.farm);
   if (!Array.isArray(save.claimedQuests)) save.claimedQuests = [];
   if (!save.questStats || typeof save.questStats !== 'object') save.questStats = { wins: 0, combos: 0 };
   if (!save.loot || typeof save.loot !== 'object') save.loot = {};

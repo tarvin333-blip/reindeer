@@ -3,6 +3,8 @@ import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
+  'Farm crops grow when blocks of their colour break in your fights.',
+  'A ripe 2x2 of one crop turns GIANT, just like a Power Block.',
   'Tavern > COOK turns monster materials into meals. One meal helps you for 5 fights.',
   'Beat a guardian and the Forge can make that zone\'s set gear from its materials.',
   'Your ULT gauge stays between fights until you return to the village. Charge up before the guardian!',

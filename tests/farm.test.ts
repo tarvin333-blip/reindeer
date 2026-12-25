@@ -1,0 +1,36 @@
+import { careMult, CROPS, expand, farmWin, fixFarm, FISH, giants, grow, harvest, newFarm, newPull, plant, rollFish, roomFor, stepPull, teach, unteach, type Store } from '../src/data/farm';
+import { cookDish, DISHES } from '../src/data/craft';
+import { LOOT_BY_ID } from '../src/data/exploreData';
+const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
+const s: Store = { coins: 200, loot: {}, farm: newFarm() };
+const f = s.farm!;
+ok(!plant(s, 2, 'crop_red') && plant(s, 0, 'crop_red') && !plant(s, 0, 'crop_red') && s.coins === 195, 'only open, empty beds');
+grow(f, 'frost', 99); ok(f.plots[0]!.g === 0, 'only its own colour');
+grow(f, 'crimson', 10); ok(f.plots[0]!.g === 10, 'one block, one step');
+plant(s, 1, 'crop_blue'); plant(s, 4, 'crop_gold'); grow(f, 'crimson', 8); ok(f.plots[0]!.g === 22, 'two other colours: +50%');
+f.plots[0]!.snow = true; grow(f, 'crimson', 50); ok(f.plots[0]!.g === 22 && !harvest(s, 0), 'snow stops it');
+delete f.plots[0]!.snow; ok(grow(f, 'crimson', 50) === 1 && f.plots[0]!.g === 24, 'ripe once');
+ok(harvest(s, 0)!.n === 1 && s.loot!.crop_red === 1 && !f.plots[0], 'one crop');
+f.plots.fill(null); [0, 1, 4, 5].forEach(i => { f.plots[i] = { c: 'crop_green', g: 24 }; });
+ok(giants(f).join() === '0', 'a ripe 2x2 merges'); f.plots[5]!.g = 3; ok(!giants(f).length, 'all four must be ripe'); f.plots[5]!.g = 24;
+ok(harvest(s, 5)!.n === 7 && f.plots.every(p => !p) && s.loot!.crop_green === 7, 'the giant leaves four free beds');
+s.coins = 5000; ok(expand(s) && expand(s) && expand(s) && !expand(s) && f.size === 12, 'three steps to twelve beds');
+f.plots = f.plots.map(() => ({ c: 'crop_red', g: 24 })); ok(giants(f).length === 2, '4 x 3 beds hold two giants');
+ok(roomFor(1) === 2 && roomFor(5) === 10, 'hearts make room');
+s.loot = { crop_red: 15, crop_blue: 15 };
+ok(teach(s, 'u', 'power', 1) && teach(s, 'u', 'power', 1) && !teach(s, 'u', 'power', 1) && s.loot.crop_red === 12, 'two lessons with one heart');
+for (let i = 0; i < 20; i++) { teach(s, 'u', 'power', 5); teach(s, 'u', 'spirit', 5); }
+ok(careMult(f, 'u', 'power') === 1.15 && careMult(f, 'u', 'talent') === 1 && careMult(undefined, 'u', 'power') === 1, 'at most +15%, nothing in PvP');
+ok(unteach(s, 'u') === 30 && s.loot.crop_red === 15 && s.loot.crop_blue === 15, 'every crop comes back');
+f.bait = 5; farmWin(f, ['a', 'a', 'b'], () => 0.99); ok(f.bait === 5 && f.pet.join() === 'a,b', 'bait is capped');
+ok(rollFish(() => false, () => 0.9999).id === 'fish_trout' && rollFish(() => true, () => 0.9999).id === 'fish_koi', 'guardians open rarer fish');
+ok([...CROPS, ...FISH].every(x => LOOT_BY_ID[x.id]?.price > 0) && DISHES.every(d => Object.keys(d.mats).every(m => LOOT_BY_ID[m])), 'everything is known to the shop');
+const purse = { coins: 0, stars: {}, loot: { crop_green: 2, crop_gold: 1 } as Record<string, number>, inventory: [], classId: 'frost', bag: {} as Record<string, number> };
+ok(cookDish(purse, 'heal_soup') && purse.bag.heal_soup === 1 && !Object.keys(purse.loot).length && !cookDish(purse, 'heal_soup'), 'soup from the field');
+ok(fixFarm({ size: 99, plots: [{ c: 'x', g: 1 }], bait: 'a' }).size === 4 && fixFarm(undefined).plots.length === 12 && fixFarm({ plots: [{ c: 'crop_red', g: 3 }] }).plots[0]!.g === 3, 'broken saves are mended');
+// a simple player (hold while the fish is above the net) lands nearly every small fish and a good part of the koi; doing nothing never does
+let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const rate = (speed: number, play: boolean): number => { let won = 0; for (let n = 0; n < 200; n++) { const p = newPull(); let held = false, lag = 0; for (let i = 0; i < 60 * 60 && !p.done; i++) { if ((lag -= 1 / 60) <= 0) { held = play && p.fish > p.hook + p.v * 0.18; lag = 0.26; } stepPull(p, 1 / 60, held, speed, rnd); } if (p.done === 1) won++; } return won / 200; };
+const r = FISH.map(x => rate(x.speed, true)); console.log('catch rate', r.join(' '), 'idle', rate(0.7, false));
+ok(r[0] > 0.85 && r[3] > 0.25 && r[3] < r[0] - 0.05 && rate(0.7, false) < 0.15, 'fishing is a skill');
+console.log('ok farm');

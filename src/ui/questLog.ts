@@ -270,6 +270,7 @@ export function questGo(id: string): void {
   if (!q?.go) return;
   document.getElementById('questModal')?.classList.remove('open');
   if (q.go === 'wilds') openFacilityDrawer('gate');
+  else if (q.go === 'farm') (window as unknown as { openFarm?: () => void }).openFarm?.();
   else if (q.go === 'raid') (window as unknown as { openRaid?: () => void }).openRaid?.();
   else if (q.go === 'pvp') (window as unknown as { openPvpArena?: () => void }).openPvpArena?.();
   else {

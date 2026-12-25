@@ -1,3 +1,4 @@
+import { farmRun, grow } from '../data/farm';
 import { CLASS_HIT, CLASS_MS } from '../graphics/classFx';
 import { bodyRect } from '../graphics/bodyAnchor';
 import { FALLING_STAR, SET_FX } from '../graphics/setFx';
@@ -36,7 +37,7 @@ import { ACT, drawBattleHero, heroCast, heroForceFrame } from '../graphics/heroS
 import { sleep } from '../graphics/pixelPrimitives';
 import { playCutIn, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
 import { getProfileDeck } from '../online/pvpTypes';
-import { isAdultMode, save } from '../state/saveStore';
+import { isAdultMode, dev, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import { aimLock, giftStar } from './boardFlow';
 import { castOnBoard, rearmBoard } from './boardSkills';
@@ -1499,6 +1500,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
 /** Called by the block-detonation code: advances every unlocked auto skill that listens to this color. */
 export function onBlocksBroken(group: string, count: number): void {
   if (!battle.active || count <= 0) return;
+  if (save.farm && !battle.pvpOpponent && !battle.liveDuel && !dev.training) farmRun.ripe += grow(save.farm, group, count);
   raidBlocks(group, count);
   if (group === CLASSES[save.classId].atkColor && hasSpecial(save.towerBest, !!battle.pvpOpponent || battle.liveDuel)) {
     const total = (battle.skillCtr.special || 0) + count;

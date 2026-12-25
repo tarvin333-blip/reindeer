@@ -167,6 +167,7 @@
 
       <div id="campViewport" class="camp-viewport">
         <button class="px-btn btn-gold mail-fab" onclick="openMail()"><span>✉️ MAIL</span><b id="mailBadge"></b></button>
+        <button id="farmFab" class="px-btn btn-sage mail-fab farm-fab" style="display:none" onclick="openFarm()"><canvas class="px" data-icon="watercan" width="12" height="12"></canvas><span>FARM</span><b id="farmBadge"></b></button>
         <div id="campStageBox" class="aspect-stage-box">
           <canvas id="campCanvas" class="px" width="480" height="640"></canvas>
           <div id="campLabelsLayer" class="camp-labels-layer"></div>
@@ -308,6 +309,23 @@
       <div id="pvpStatusBar" class="pvp-plate"></div>
       <div id="pvpTabs" class="pvp-tabs"></div>
       <div id="pvpBody" class="pvp-body"></div>
+    </section>
+
+    <!-- The farm (PATCH 280) -->
+    <section id="farmScreen" class="screen">
+      <div class="px-panel lobby-top">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="px-btn" style="padding:4px 7px; font-size:13.7px;" onclick="closeFarm()">
+            <canvas class="px ic-12-1x" data-icon="back" width="12" height="12"></canvas>
+            <span>CAMP</span>
+          </button>
+          <span class="px-font pvp-title">MY FARM</span>
+        </div>
+        <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="farmCoins">0</span></span>
+      </div>
+      <div id="farmScene" class="farm-scene"><canvas id="farmCanvas" class="px" width="185" height="208"></canvas></div>
+      <div id="farmTabs" class="farm-tabs"></div>
+      <div id="farmPanel" class="farm-panel"></div>
     </section>
 
     <!-- Two-player boss raid (PATCH 231) -->

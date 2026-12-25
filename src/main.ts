@@ -1,3 +1,4 @@
+import { closeFarm, farmAct, initFarmInputs, openFarm, renderFarmScreen } from './ui/farmScreen';
 import { gearLookSheets } from './graphics/gearLook';
 import { drawArena } from './graphics/arenaArt';
 import { initDesktopScale } from './ui/desktopScale';
@@ -65,6 +66,7 @@ import {
   salvageGear,
   eatTavernMeal,
   cookMeal,
+  cookFarmDish,
   eatCooked,
   craftSet,
   equipItem,
@@ -164,6 +166,7 @@ if (import.meta.env.DEV) Object.assign(window, {
 });
 
 Object.assign(window, {
+  openFarm, closeFarm, farmAct, cookFarmDish,
   openQuestLog,
   openQuestLogWilds,
   closeQuestLog,
@@ -307,6 +310,8 @@ registerScreenRenderer('lobbyScreen', renderLobby);
 registerScreenRenderer('worldMapScreen', renderWorldMapCard);
 registerScreenRenderer('pvpScreen', renderPvpScreen);
 registerScreenRenderer('raidScreen', renderRaidScreen);
+registerScreenRenderer('farmScreen', renderFarmScreen);
+initFarmInputs();
 registerScreenRenderer('exploreScreen', renderExploreScreen);
 
 let lastT = 0;

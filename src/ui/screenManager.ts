@@ -17,6 +17,7 @@ export type ScreenId =
   | 'exploreScreen'
   | 'pvpScreen'
   | 'raidScreen'
+  | 'farmScreen'
   | 'battleScreen';
 
 const screenRenderers = new Map<ScreenId, () => void>();
@@ -130,7 +131,7 @@ export function showScreen(id: ScreenId): void {
   if (id !== 'exploreScreen') stopZoneAudio();
   if (id === 'titleScreen') {
     playBgm('intro');
-  } else if (id === 'classSelectScreen' || id === 'lobbyScreen' || id === 'raidScreen') {
+  } else if (id === 'classSelectScreen' || id === 'lobbyScreen' || id === 'raidScreen' || id === 'farmScreen') {
     playBgm('main');
   }
 
@@ -157,6 +158,7 @@ export function enterLobbyWithPreload(onEntered?: () => void): void {
         `${base}assets/portraits/${save.classId || 'striker'}.png`,
         // rooms and gear sheets the drawers show at once (PATCH 197)
         ...['room_cabin', 'room_shop', 'room_forge', 'room_tavern', 'room_gate', 'room_bag', 'room_quest', 'village_edge'].map(n => `${base}assets/ui/${n}.webp`),
+        ...(save.farm ? ['scene', 'farm'].map(n => `${base}assets/farm/${n}.webp`) : []),
         ...['gear', 'sets', 'weapons', 'starter', 'goods'].map(n => `${base}assets/winter/${n}.webp`)
       ],
       audio: ['audio/bgm_town.mp3'],

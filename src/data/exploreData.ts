@@ -29,7 +29,16 @@ export const LOOT: LootDef[] = [
   { id: 'bauble', name: 'Golden Bauble', icon: '🔔', price: 90, zone: 0, rare: true },
   { id: 'star_frag', name: 'Star Fragment', icon: '⭐', price: 160, zone: 0, rare: true, use: 'Forge ENHANCE +7 and higher' },
   // Forge > ENHANCE material: monster drops, chests and salvaged gear (never in the random pool)
-  { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1, use: 'Forge ENHANCE: raise gear +1 to +18' }
+  { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1, use: 'Forge ENHANCE: raise gear +1 to +18' },
+  // the farm (PATCH 280)
+  { id: 'crop_red', name: 'Ruby Radish', icon: '🌿', price: 7, zone: 0, use: 'Farm > UNITS: teaches POWER' },
+  { id: 'crop_blue', name: 'Ice Cabbage', icon: '🌿', price: 7, zone: 0, use: 'Farm > UNITS: teaches SPIRIT' },
+  { id: 'crop_green', name: 'Candy Mint', icon: '🌿', price: 7, zone: 0, use: 'Farm > UNITS: teaches TALENT' },
+  { id: 'crop_gold', name: 'Sun Pumpkin', icon: '🌿', price: 7, zone: 0, use: 'Farm > UNITS: a treat for more bond' },
+  { id: 'fish_minnow', name: 'Silver Minnow', icon: '🌿', price: 10, zone: 0, use: 'Farm > UNITS: a treat for bond' },
+  { id: 'fish_trout', name: 'Ice Trout', icon: '🌿', price: 24, zone: 0, use: 'Farm > UNITS: a treat for bond' },
+  { id: 'fish_carp', name: 'Candy Carp', icon: '🌿', price: 48, zone: 0, use: 'Farm > UNITS: a treat for lots of bond' },
+  { id: 'fish_koi', name: 'Star Koi', icon: '🌿', price: 110, zone: 0, use: 'Farm > UNITS: the best treat for bond' }
 ];
 
 // Zones 6-10: one material per monster (PATCH 252; the first keeps the id of the shard it replaces)
