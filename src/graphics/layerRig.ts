@@ -58,6 +58,8 @@ interface LayerRig {
   frame?: { focus: V2; at: V2; tall: number };
   /** armour break: this pose is shown first, takes the blow and cracks, then the armour bursts and the new pose stands there */
   before?: string; beforeFocus?: V2;
+  /** where the face is: flying plates keep away from it all the way (without it: a guess from the neck, only where they end up) */
+  face?: V2;
   /** he laughs the last break off: a blaze of gold instead of a body thrown back */
   proud?: boolean;
 }
@@ -74,13 +76,13 @@ const pose = (key: string, parts: Record<string, Omit<Layer, 'box'>>, rest: Omit
   for (const n of ['crack1', 'crack2', 'crack3']) if (box[n]) layers.push({ box: box[n], depth: 0, crack: Number(n[5]) });
   const plates = Object.keys(box).filter(n => n.startsWith('p_'));
   if (plates.length) { // every plate flies away from the middle of the chest; those that would cross the face fly behind him
-    const mid = (n: string): V2 => [box[n][2] + box[n][4] / 2, box[n][3] + box[n][5] / 2], [px, py] = rest.neck.pivot, back: Layer[] = [];
+    const mid = (n: string): V2 => [box[n][2] + box[n][4] / 2, box[n][3] + box[n][5] / 2], [px, py] = rest.face ? [rest.face[0], rest.face[1] + 28] : rest.neck.pivot, on = rest.face ? [0.2, 0.5, 0.8] : [0.8], back: Layer[] = [];
     const cx = plates.reduce((s, n) => s + mid(n)[0], 0) / plates.length, cy = plates.reduce((s, n) => s + mid(n)[1], 0) / plates.length;
     plates.forEach((n, i) => {
       const [x, y] = mid(n), chip = n.startsWith('p_chip'), a = Math.atan2(y - cy + 0.1, x - cx) + ((i * 37) % 11 - 5) * 0.05;
       const v = (chip ? 104 : 74) + (i * 53) % 46;
       let vx = Math.cos(a) * v * (chip ? 1.35 : 1.15), vy = Math.sin(a) * v * 0.82 - 16;
-      const hidesFace = Math.hypot((x + vx * 0.8 - px) / 50, (y + vy * 0.8 - (py - 28)) / 46) < 1, far = hidesFace || i % 4 === 3;
+      const hidesFace = on.some(t => Math.hypot((x + vx * t - px) / 50, (y + vy * t - (py - 28)) / 46) < 1), far = hidesFace || i % 4 === 3;
       if (hidesFace) [vx, vy] = [(x < px ? -1 : 1) * (100 + (i * 31) % 40), vy * 0.7]; // out to the side, never over or on top of his head
       const plate: Layer = { box: box[n], depth: far ? -1.2 : 1.6, burst: [x, y], shard: [vx, vy, ((i * 29) % 17 - 8) * (chip ? 0.5 : 0.2) || 0.6, far ? -0.15 : chip ? 0.25 : 0.3 + (i % 3) * 0.14] };
       if (far) back.push(plate); else layers.push(plate);
@@ -145,7 +147,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     staff: { depth: 1.2, grip: [205, 150], rock: 0.5 }
   }, {
     breath: { full: 145, none: 205, lift: 2.8 }, up: [170, 250], neck: { pivot: [188, 122], top: 104, bottom: 126 },
-    soft: [[171, 157, 17, 16], [203, 155, 14, 15]], frame: { focus: [215, 112], at: [0.5, 0.48], tall: 200 }
+    soft: [[171, 157, 17, 16], [203, 155, 14, 15]], frame: { focus: [215, 112], at: [0.5, 0.48], tall: 200 }, before: 'frost_atk_a', face: [198, 90]
   }),
   frost_hurt_b: pose('frost_hurt_b', {
     capeL: { depth: -1.6, hang: stream(152, 138, 125, [8, 7], [0.03, 0, 0], [-3, 0]) },
@@ -239,7 +241,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     shield: { depth: 1.6, grip: [298, 150], rock: 1 }
   }, {
     breath: { full: 125, none: 195, lift: 3 }, up: [170, 240], neck: { pivot: [240, 105], top: 84, bottom: 110 },
-    soft: [[216, 130, 44, 22], [212, 170, 40, 23]], frame: { focus: [232, 100], at: [0.43, 0.49], tall: 206 }
+    soft: [[216, 130, 44, 22], [212, 170, 40, 23]], frame: { focus: [232, 100], at: [0.43, 0.49], tall: 206 }, before: 'vanguard_atk_a', face: [256, 90]
   }),
   vanguard_hurt_b: pose('vanguard_hurt_b', {
     capeL: { depth: -1.6, hang: stream(110, 200, 130, [9, 6], [0.022, 0, 0], [-3, 0]) },
@@ -276,7 +278,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     staff: { depth: 1.2, grip: [100, 158], rock: 0.6 }
   }, {
     breath: { full: 130, none: 200, lift: 2.8 }, up: [185, 250], neck: { pivot: [215, 118], top: 104, bottom: 122, wide: 80 },
-    soft: [[197, 141, 15, 14], [217, 146, 13, 14]], bounce: 0.8, glow: [45, 80, 60, 70], frame: { focus: [226, 98], at: [0.48, 0.5], tall: 208 }
+    soft: [[197, 141, 15, 14], [217, 146, 13, 14]], bounce: 0.8, glow: [45, 80, 60, 70], frame: { focus: [226, 98], at: [0.48, 0.5], tall: 208 }, before: 'striker_atk_a', face: [236, 90]
   }),
   striker_hurt_b: pose('striker_hurt_b', {
     fx: { depth: -0.6, burst: [225, 150] },
@@ -314,7 +316,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     staff: { depth: 1.2, grip: [248, 226], rock: 0.5 }
   }, {
     breath: { full: 212, none: 275, lift: 2.8 }, up: [250, 318], neck: { pivot: [160, 186], top: 177, bottom: 193, wide: 60 },
-    soft: [[145, 228, 15, 13], [166, 228, 13, 13]], bounce: 0.5, glow: [340, 200, 40, 40], frame: { focus: [198, 176], at: [0.49, 0.49], tall: 208 }
+    soft: [[145, 228, 15, 13], [166, 228, 13, 13]], bounce: 0.5, glow: [340, 200, 40, 40], frame: { focus: [198, 176], at: [0.49, 0.49], tall: 208 }, before: 'cleric_atk_a', face: [166, 165]
   }),
   cleric_hurt_b: pose('cleric_hurt_b', {
     fx: { depth: -0.6, burst: [210, 140] },
@@ -349,7 +351,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     staff: { depth: 1.2, grip: [356, 172], rock: 0.4 }
   }, {
     breath: { full: 180, none: 240, lift: 3 }, up: [212, 280], neck: { pivot: [212, 164], top: 154, bottom: 170, wide: 70 },
-    soft: [[216, 193, 17, 14], [242, 186, 15, 14]], bounce: 0.8, frame: { focus: [226, 144], at: [0.49, 0.5], tall: 216 }
+    soft: [[216, 193, 17, 14], [242, 186, 15, 14]], bounce: 0.8, frame: { focus: [226, 144], at: [0.49, 0.5], tall: 216 }, before: 'archer_atk_a', face: [214, 145]
   }),
   archer_hurt_b: pose('archer_hurt_b', {
     fx: { depth: -0.6, burst: [195, 150] },
@@ -391,7 +393,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     staff: { depth: 1.2, grip: [160, 160], rock: 0.4 }
   }, {
     breath: { full: 160, none: 215, lift: 2.6 }, up: [200, 275], neck: { pivot: [305, 142], top: 134, bottom: 150, wide: 70 },
-    soft: [[263, 173, 15, 11], [286, 169, 14, 11]], bounce: 0.4, glow: [60, 230, 60, 70], frame: { focus: [292, 124], at: [0.49, 0.49], tall: 214 }
+    soft: [[263, 173, 15, 11], [286, 169, 14, 11]], bounce: 0.4, glow: [60, 230, 60, 70], frame: { focus: [292, 124], at: [0.49, 0.49], tall: 214 }, before: 'scythe_atk_a', face: [306, 116]
   }),
   scythe_hurt_b: pose('scythe_hurt_b', {
     fx: { depth: -0.6, burst: [205, 150] },
@@ -529,7 +531,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     body: BODY
   }, {
     breath: { full: 160, none: 215, lift: 3 }, up: [205, 262], neck: { pivot: [215, 92], top: 82, bottom: 100, wide: 46 },
-    soft: [[180, 140, 19, 15], [214, 144, 17, 15]], bounce: 0.9, glow: [130, 15, 140, 160], frame: { focus: [212, 112], at: [0.48, 0.5], tall: 216 }
+    soft: [[180, 140, 19, 15], [214, 144, 17, 15]], bounce: 0.9, glow: [130, 15, 140, 160], frame: { focus: [212, 112], at: [0.48, 0.5], tall: 216 }, before: 'boss3_atk_a', face: [240, 62]
   }),
   boss4_atk_a: pose('boss4_atk_a', {
     capeL: { depth: -1.8, hang: stream(98, 135, 130, [10, 9], [0.024, 0, 0], [-4, -2]) },
@@ -559,7 +561,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     body: BODY
   }, {
     breath: { full: 160, none: 200, lift: 2.8 }, up: [195, 245], neck: { pivot: [163, 100], top: 90, bottom: 106, wide: 46 },
-    soft: [[146, 143, 16, 16], [181, 140, 17, 17]], bounce: 0.8, frame: { focus: [180, 112], at: [0.47, 0.5], tall: 210 }
+    soft: [[146, 143, 16, 16], [181, 140, 17, 17]], bounce: 0.8, frame: { focus: [180, 112], at: [0.47, 0.5], tall: 210 }, before: 'boss4_atk_a', face: [168, 62]
   }),
   boss5_atk_a: pose('boss5_atk_a', {
     fx: { depth: -0.6, burst: [100, 60] },
@@ -587,7 +589,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     body: BODY
   }, {
     breath: { full: 150, none: 192, lift: 3.2 }, up: [185, 245], neck: { pivot: [208, 90], top: 80, bottom: 98, wide: 52 },
-    soft: [[182, 125, 21, 17], [232, 125, 21, 17]], bounce: 0.9, glow: [15, 130, 70, 85], frame: { focus: [190, 112], at: [0.48, 0.5], tall: 218 }
+    soft: [[182, 125, 21, 17], [232, 125, 21, 17]], bounce: 0.9, glow: [15, 130, 70, 85], frame: { focus: [190, 112], at: [0.48, 0.5], tall: 218 }, before: 'boss5_atk_a', face: [215, 65]
   }),
   // ---- zone bosses 6-10 (PATCH 226): STILL = no neck, the head is a stiff layer of its own ----
   boss7_atk_a: pose('boss7_atk_a', {
@@ -608,7 +610,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     body: BODY
   }, {
     breath: { full: 285, none: 322, lift: 2.8 }, up: [320, 440], neck: { pivot: [242, 238], top: 224, bottom: 248, wide: 62 },
-    soft: [[254, 268, 15, 14], [287, 266, 13, 13]], bounce: 0.7, frame: { focus: [238, 212], at: [0.47, 0.5], tall: 250 }
+    soft: [[254, 268, 15, 14], [287, 266, 13, 13]], bounce: 0.7, frame: { focus: [238, 212], at: [0.47, 0.5], tall: 250 }, before: 'boss7_atk_a', face: [272, 212]
   }),
   boss8_atk_a: pose('boss8_atk_a', {
     fx: { depth: -0.6, burst: [330, 390] },
@@ -637,7 +639,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     head: { depth: 1, grip: [328, 212], rock: 1 }
   }, {
     breath: { full: 300, none: 365, lift: 2.8 }, up: [335, 460], neck: STILL,
-    soft: [[366, 288, 36, 36], [290, 335, 24, 22]], bounce: 1.2, frame: { focus: [272, 182], at: [0.47, 0.5], tall: 286 }
+    soft: [[366, 288, 36, 36], [290, 335, 24, 22]], bounce: 1.2, frame: { focus: [272, 182], at: [0.47, 0.5], tall: 286 }, before: 'boss9_atk_a', face: [372, 178]
   }),
   boss10_atk_a: pose('boss10_atk_a', {
     wingR: { depth: -1.6, hang: stream(318, 225, 180, [9, 10], [0.014, 0, 0.8], [3, -4]) },
@@ -659,7 +661,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     body: BODY
   }, {
     breath: { full: 268, none: 306, lift: 2.6 }, up: [310, 440], neck: { pivot: [306, 224], top: 209, bottom: 232, wide: 80 },
-    soft: [[281, 257, 14, 13], [318, 256, 14, 13]], bounce: 0.6, frame: { focus: [262, 203], at: [0.47, 0.5], tall: 244 }
+    soft: [[281, 257, 14, 13], [318, 256, 14, 13]], bounce: 0.6, frame: { focus: [262, 203], at: [0.47, 0.5], tall: 244 }, before: 'boss10_atk_a', face: [322, 190]
   }),
   boss8_hurt_a: pose('boss8_hurt_a', {
     wingR: { depth: -1.6, hang: stream(396, 250, 190, [9, 9], [0.014, 0, 0.8], [4, -3]) },
@@ -669,7 +671,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     wingL: { depth: 0.8, hang: stream(272, 262, 290, [14, 13], [0.01, 0, 0], [-4, -5]) }
   }, {
     breath: { full: 330, none: 392, lift: 2.8 }, up: [360, 480], neck: { pivot: [335, 286], top: 266, bottom: 302, wide: 80 },
-    soft: [[330, 350, 26, 22], [345, 305, 32, 28]], bounce: 0.9, frame: { focus: [282, 212], at: [0.47, 0.5], tall: 270 }
+    soft: [[330, 350, 26, 22], [345, 305, 32, 28]], bounce: 0.9, frame: { focus: [282, 212], at: [0.47, 0.5], tall: 270 }, before: 'boss8_atk_a', face: [352, 226]
   }),
   boss6_hurt_a: pose('boss6_hurt_a', {
     fx: { depth: -0.6, burst: [200, 190] },
@@ -678,7 +680,7 @@ const LAYER_RIGS: Record<string, LayerRig> = {
     beard: { depth: 1, hang: { ...stream(312, 168, 108, [6, 9], [0.03, 0, 0], [4, -2]), wave: 1.8 } }
   }, {
     breath: { full: 270, none: 335, lift: 3 }, up: [320, 450], neck: { pivot: [255, 166], top: 148, bottom: 182, wide: 78 },
-    soft: [[312, 235, 34, 26], [260, 220, 26, 20]], bounce: 0.9, glow: [175, 65, 125, 95], frame: { focus: [272, 182], at: [0.47, 0.5], tall: 254 }
+    soft: [[312, 235, 34, 26], [260, 220, 26, 20]], bounce: 0.9, glow: [175, 65, 125, 95], frame: { focus: [272, 182], at: [0.47, 0.5], tall: 254 }, before: 'boss6_atk_a', face: [296, 140]
   }),
   boss6_atk_a: pose('boss6_atk_a', {
     fx: { depth: -0.6, burst: [395, 300] },

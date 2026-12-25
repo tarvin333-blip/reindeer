@@ -470,7 +470,8 @@ def cut(key):
         p=paint(arc,(body|F|gone)&~fx,arc&(lum>200),18);h=(p[...,3]>0)&~fx;out['fx'][h]=p[h]
   if key=='boss1_hurt_c': out.pop('fx',None)
   if key in PLATES: out.update(plates(key,(W,H)))
-  out.update(cracks(key))
+  if key in SHELL: out.update(shell(key,(W,H)))
+  out.update(cracks(key));out.update(shellCracks(key))
   return (W,H),{n:v.clip(0,255).astype('uint8') for n,v in out.items()}
 # ---- the armour of zone boss 1 breaks (PATCH 250): plates cut out of the picture BEFORE the blow fly in the picture after it.
 # {pose after: (pose before, where the blow lands, {plate: (outline or [x, y, radius], its middle in the pose after)})}. Plates are thick
@@ -578,6 +579,116 @@ def cracks(key): # drawn on the pose BEFORE the blow; they run out from where it
     for i,(lo,hi) in enumerate([(0,34),(34,72),(72,400)]):
       o=np.zeros((H,W,4),int);z=(D>=lo)&(D<hi);o[glow&z]=(150,226,255,255) if ice else (214,96,40,255);o[line&z]=(24,70,140,255) if ice else (255,240,190,255)
       if (line&z).sum()>8: out[f'crack{i+1}']=o
+  return out
+# ---- zone bosses 3-10 (PATCH 272): no picture of a blow of their own, so the ATTACK pose takes it: they are caught in the middle of
+# their own move. The armour named by `where` splits by itself into shards (cells round random points); the cracks run along the same seams.
+# {pose after: dict(src = pose before, hit = where the blow lands, mat, where = outlines on the pose before, n = shards,
+#  to = [x, y, rx, ry] where they start in the pose after, whole = pieces that stay in one piece, only = colour rule, pane = a magic barrier)}
+MAT={ # rim, side in the shade, side in the light, glow of a crack, its heart
+'gold':((62,32,24),(150,86,30),(238,186,86),(255,196,84),(74,34,24)),
+'halo':((62,32,24),(150,86,30),(238,186,86),(255,255,244),(150,40,30)),
+'steel':((26,22,34),(64,58,76),(150,144,164),(255,176,88),(255,246,214)),
+'ice':((34,74,128),(96,164,220),(206,240,255),(150,226,255),(24,70,140)),
+'candy':((120,22,58),(214,74,122),(255,196,214),(255,150,190),(255,250,252)),
+'ruby':((78,10,30),(176,26,52),(255,150,130),(255,214,150),(255,252,236)),
+'leaf':((14,58,38),(34,132,74),(190,246,160),(170,255,150),(250,255,236)),
+'sun':((112,62,20),(214,142,44),(255,238,170),(255,236,150),(255,255,250)),
+'soul':((44,26,84),(104,84,182),(214,206,255),(190,170,255),(252,250,255)),
+'violet':((40,26,66),(98,76,150),(206,184,240),(214,190,255),(42,26,70)),
+'glass':((52,60,92),(140,168,196),(236,248,255),(120,196,240),(44,52,96))}
+golden=lambda r,g,b:(r>g)&(g>b)&(r-b>48)
+SHELL={
+# the heroes: a barrier in the colour and shape of their class stands in front of them; the Vanguard has his real shield
+'striker_hurt_a':dict(face=(236,90),src='striker_atk_a',hit=(352,130),mat='ruby',n=36,to=[340,150,56,86],pane=(352,130,40,100,-.1,'diamond')),
+'frost_hurt_a':dict(face=(198,90),src='frost_atk_a',hit=(362,122),mat='ice',n=36,to=[350,140,60,90],pane=(362,122,42,104,-.08,'hex')),
+'cleric_hurt_a':dict(face=(166,165),src='cleric_atk_a',hit=(338,110),mat='sun',n=36,to=[370,190,54,100],pane=(338,112,44,100,-.08,'round')),
+'archer_hurt_a':dict(face=(214,145),src='archer_atk_a',hit=(388,170),mat='leaf',n=36,to=[392,176,46,92],pane=(388,170,36,104,-.08,'leaf')),
+'scythe_hurt_a':dict(face=(306,116),src='scythe_atk_a',hit=(368,130),mat='soul',n=36,to=[400,140,56,84],pane=(368,126,42,100,.1,'diamond')),
+'vanguard_hurt_a':dict(face=(256,90),src='vanguard_atk_a',hit=(330,152),mat='violet',n=36,to=[330,130,90,78],where=[
+  [(290,90),(350,76),(382,92),(382,244),(290,244)],[(150,74),(200,58),(216,60),(220,96),(200,112),(176,104)],[(116,104),(144,106),(142,154),(114,154)]]),
+'boss3_hurt_a':dict(face=(240, 62),src='boss3_atk_a',hit=(172,90),mat='gold',n=26,to=[205,118,74,46],where=[
+  [(158,78),(204,76),(208,92),(188,102),(164,100)],[(48,98),(82,94),(76,122),(52,122)],[(108,14),(158,10),(162,46),(112,52)],
+  [(224,82),(262,78),(252,126),(226,124)],[(140,98),(166,98),(168,140),(146,140)]],whole=[[142,29,9]]),
+'boss4_hurt_a':dict(face=(168, 62),src='boss4_atk_a',hit=(172,92),mat='ice',n=26,to=[196,126,86,52],where=[
+  [(148,98),(184,66),(192,92),(160,114),(146,112)],[(72,92),(98,78),(104,108),(84,114)],[(262,54),(302,14),(306,24),(268,58)],
+  [(296,56),(354,30),(358,40),(308,68)],[(306,82),(376,88),(310,104)]]),
+'boss5_hurt_a':dict(face=(215, 65),src='boss5_atk_a',hit=(182,132),mat='steel',n=22,to=[176,132,70,44],where=[
+  [(142,112),(160,106),(182,112),(216,150),(216,168),(200,168),(168,150)],[(284,112),(316,108),(320,118),(300,132),(290,158),(270,168),(268,158)],
+  [(98,92),(124,70),(152,70),(142,92),(112,104)]]),
+'boss6_hurt_a':dict(face=(296, 140),src='boss6_atk_a',hit=(222,282),mat='steel',n=20,to=[300,250,112,56],where=[
+  [(164,232),(256,232),(260,298),(162,298)],[(160,328),(246,328),(246,384),(154,384)]],whole=[[222,280,20]]),
+'boss7_hurt_a':dict(face=(272, 212),src='boss7_atk_a',hit=(398,226),mat='candy',n=24,to=[396,228,48,92],pane=(403,228,40,94,-.1,'round')),
+'boss8_hurt_a':dict(face=(352, 226),src='boss8_atk_a',hit=(346,186),mat='halo',n=16,to=[330,176,96,64],only=golden,where=[[(280,158),(390,158),(390,226),(280,226)],[(280,300),(318,300),(318,352),(280,352)],[(70,184),(184,184),(184,332),(50,332)]],whole=[[92,216,16]]),
+'boss9_hurt_a':dict(face=(372, 178),src='boss9_atk_a',hit=(240,256),mat='glass',n=16,to=[236,226,78,56],where=[[(240+27*np.cos(t),257+31*np.sin(t)) for t in np.linspace(0,6.28,20)]],
+  whole=[[140,308,27],[468,222,14],[438,292,12]],wholeMat='gold'),
+'boss10_hurt_a':dict(face=(322, 190),src='boss10_atk_a',hit=(284,126),mat='halo',n=20,to=[290,176,100,64],only=golden,where=[[(214,100),(336,100),(336,178),(300,150),(262,150),(236,178),(214,178)]],whole=[[446,218,18]])}
+def picture(q):
+  f,rows=S[q][:2];im=Image.open(ROOT+'docs/rig/'+f+'.png' if f[:5]=='boss/' else PUB+f+'.webp').convert('RGBA')
+  if f[:5]!='boss/': im=im.resize((im.width//2,im.height//2),0)
+  return im.crop((0,0,im.width,rows))
+def shellSrc(key):
+  c=SHELL[key];q=c['src'];A=np.array(picture(q)).astype(int) if S[q][0] else boss(q,S[q][1])
+  H,W=A.shape[:2];yy,xx=np.indices((H,W))
+  if 'pane' in c: # a round pane of sugar glass in a golden ring, seen from the side
+    x,y,a,b,t,shape=c['pane'];u=(xx-x)*np.cos(t)+(yy-y)*np.sin(t);v=(yy-y)*np.cos(t)-(xx-x)*np.sin(t);_,dark,light,glow,_=MAT[c['mat']];mix=lambda k:tuple(int(p+(q-p)*k) for p,q in zip(dark,light))+(255,)
+    D={'round':lambda p,q:np.hypot(p,q),'diamond':lambda p,q:(p**1.25+q**1.25)**.8,'hex':lambda p,q:np.maximum(q,q*.5+p*.98),'leaf':lambda p,q:np.hypot(p/np.maximum(.05,1-q**2.2)**.6,0)+(q>=1)*9}[shape]
+    d=D(abs(u)/a,abs(v)/b);e=D(abs(u)/(a-5),abs(v)/(b-7));A=np.zeros((H,W,4),int);gold=c['mat'] in ('candy','sun','ruby');I=d<1
+    A[I]=mix(.42);A[I&((u*1.9+v)%52<11)]=mix(.68);A[I&((u*1.9+v+20)%52<4)]=mix(.85)
+    if shape=='leaf': A[I&((abs(u)<1.2)|((v+abs(u)*1.4)%26<2.5))]=mix(.8)
+    if shape=='hex': A[I&(((abs(u)*1.2+v)%34<2)|(abs(u)<1))]=mix(.9)
+    R=I&(e>=1);A[R]=(236,176,66,255) if gold else mix(.8);A[R&(u<-a*.2)]=(255,226,134,255) if gold else mix(1);A[I&~nd.binary_erosion(I)]=(*MAT[c['mat']][0],255)
+    return A,A[...,3]>0
+  m=Image.new('L',(W,H));dr=ImageDraw.Draw(m)
+  for p in c['where']: dr.polygon(p,fill=1)
+  r,g,b=(A[...,i] for i in range(3));z=(np.array(m)>0)&(A[...,3]>0)
+  if 'only' in c: z&=c['only'](r,g,b)
+  else: z&=~nd.binary_opening((r>g+45)&(g>b+18)&(r>150)&(g>95)&(g<190)&(b<130),iterations=2) # no bare skin
+  yy,xx=np.indices((H,W))
+  for x,y,q in c.get('whole',[]): z&=np.hypot(xx-x,yy-y)>q # flies off in one piece
+  return A,z
+def cells(key): # every point of the armour belongs to its nearest seed
+  c=SHELL[key];A,z=shellSrc(key);rng=np.random.default_rng(7);ys,xs=np.nonzero(z);P=[]
+  gap=np.sqrt(len(ys)/c['n'])*.8
+  for i in rng.permutation(len(ys)):
+    if all(np.hypot(xs[i]-x,ys[i]-y)>gap for x,y in P): P.append((xs[i],ys[i]))
+    if len(P)>=c['n']: break
+  yy,xx=np.indices(z.shape);wob=2.2*np.sin(xx*.9+yy*.4)+1.6*np.sin(yy*1.1-xx*.3);D=np.stack([np.hypot(xx-x,yy-y)+(wob if i%2 else 0) for i,(x,y) in enumerate(P)]);return A,z,np.where(z,D.argmin(0),-1),len(P)
+def shell(key,size):
+  c=SHELL[key];A,z,near,n=cells(key);W,H=size[0],size[1]+90;yy,xx=np.indices(z.shape);out={};L=[];r,g,b=(A[...,i] for i in range(3));skin=(r>g+40)&(g>b+15)&(r>150)&(g>90)&(b>60) if key=='boss5_hurt_a' else np.zeros_like(z)
+  for i in range(n):
+    m=nd.binary_opening(near==i) if 'only' not in c else near==i;l,q=nd.label(m)
+    if q: m=l==1+np.argmax(nd.sum(m,l,range(1,q+1)));L.append((m,c['mat'])) if m.sum()>26 and skin[m].mean()<.1 else None
+  for x,y,r in c.get('whole',[]): L.append(((np.hypot(xx-x,yy-y)<r)&(A[...,3]>0),c.get('wholeMat',c['mat'])))
+  for i,(m,mat) in enumerate(L):
+    x,y,rx,ry=c['to'];a=i*2.399;d=np.sqrt((i+.5)/len(L));cx,cy=x+rx*d*np.cos(a),y+ry*d*np.sin(a);u,v=(cx-c['face'][0])/56,(cy-c['face'][1])/52;q=np.hypot(u,v)+1e-6
+    if q<1: cx,cy=c['face'][0]+u/q*56,c['face'][1]+abs(v)/q*52 # nothing starts on the face
+    cx,cy=round(cx),round(cy)
+    ys,xs=np.nonzero(m);mx,my=(xs.min()+xs.max())//2,(ys.min()+ys.max())//2;small=m.sum()<150;T=2 if small else 3;rim,dark,light=MAT[mat][:3];o=np.zeros((H,W,4),int)
+    def at(mask,col,dx,dy):
+      Y_,X_=np.nonzero(mask);q=Y_-my+cy+dy;p=X_-mx+cx+dx;k=(p>=0)&(p<W)&(q>=0)&(q<H);o[q[k],p[k]]=col[Y_[k],X_[k]] if hasattr(col,'shape') else (*col,255)
+    big=nd.binary_dilation(np.pad(m,0))
+    for t in range(T+1): at(big,rim,t//2,t)
+    for t in range(T,0,-1): at(m,light if t==1 else dark,t//2,t)
+    F=A.copy();F[...,3]=255;at(m,F,0,0);out[('p_chip' if small else 'p_s')+str(i)]=o
+  return out
+def shellCracks(key): # on the pose before: seams between the shards, splinters from the blow
+  out={}
+  for c in SHELL.values():
+    if c['src']!=key: continue
+    A,z,near,n=cells(next(k for k in SHELL if SHELL[k] is c));H,W=z.shape;edge=np.zeros_like(z)
+    for dy,dx in ((0,1),(1,0)): q=np.roll(near,(-dy,-dx),(0,1));edge|=(near>=0)&(q>=0)&(near!=q)
+    m=Image.new('L',(W,H));d=ImageDraw.Draw(m);rng=np.random.default_rng(5)
+    for i in range(11):
+      a=i*.571+rng.uniform(-.2,.2);x,y=c['hit']
+      for s in range(rng.integers(3,7)):
+        a+=rng.uniform(-.5,.5);b=a+(.6 if s%2 else -.6);q=rng.uniform(4,8);x2,y2=x+np.cos(b)*q,y+np.sin(b)*q;d.line([(x,y),(x2,y2)],fill=1);x,y=x2,y2
+    line=(edge|(np.array(m)>0))&nd.binary_dilation(z,iterations=2)&(A[...,3]>0);glow=nd.binary_dilation(line,iterations=2 if c['mat']=='halo' else 1)&((A[...,3]>0)|(c['mat']=='halo'))
+    yy,xx=np.indices((H,W));D=np.hypot(xx-c['hit'][0],yy-c['hit'][1]);col=MAT[c['mat']]
+    for i,(lo,hi) in enumerate([(0,30),(30,64),(64,900)]):
+      o=np.zeros((H,W,4),int);k=(D>=lo)&(D<hi)
+      if 'pane' in c and i==0: o[z]=A[z];o[z,3]=170 # the barrier flares up as the blow lands
+      o[glow&k]=(*col[3],255);o[line&k]=(*col[4],255)
+      if (line&k).sum()>8 or i==0: out[f'crack{i+1}']=o
   return out
 def pack(L):
   G=3;it=[]
