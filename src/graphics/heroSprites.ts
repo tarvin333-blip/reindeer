@@ -1,3 +1,4 @@
+import { stageNow } from './stageClock';
 import { rectOf } from './bodyAnchor';
 import { sharedImage } from './assetLoader';
 // Full pixel-art battle sprites for hero classes (64x64 frames, facing RIGHT).
@@ -101,7 +102,7 @@ const otherPoseT = new Map<string, PoseT>();
 
 /** Play the hero's spell-casting pose once (call when an auto skill or the ULT fires). */
 export function heroCast(): void {
-  poseT.cast = performance.now();
+  poseT.cast = stageNow();
 }
 
 /**
@@ -112,7 +113,7 @@ export function heroCastState(): { k: number; frame: number; x: number; y: numbe
   const set = setFor(save.classId);
   if (!set?.cast || !set.castTip || !poseT.cast) return null;
   const ms = set.castMs || 90;
-  const t = performance.now() - poseT.cast;
+  const t = stageNow() - poseT.cast;
   const len = set.cast.length * ms;
   if (t >= len) return null;
   const frame = set.cast[Math.min(set.cast.length - 1, Math.floor(t / ms))];
@@ -149,7 +150,7 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   if (canvasEl.width !== F) { canvasEl.width = F; canvasEl.height = F; canvasEl.classList.add('hero-sprite'); delete canvasEl.dataset.heroKey; }
   const c = canvasEl.getContext('2d', { willReadFrequently: true });
   if (!c) return;
-  const now = performance.now();
+  const now = stageNow();
   const hurt = !!canvasEl.closest(isMain ? '.recoil-p' : '.recoil-light, .recoil-heavy');
   const windup = !!canvasEl.closest(isMain ? '.windup-p, .windup-p-heavy' : '.windup-b');
   if (opts.swing) { if (!pt.swing) pt.swing = now; } else pt.swing = 0;

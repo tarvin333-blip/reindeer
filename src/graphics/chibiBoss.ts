@@ -1,3 +1,4 @@
+import { stageNow } from './stageClock';
 import { REALMS } from '../data/realms';
 import { bossSheetPath, getBossStandAssetPath, sharedImage } from './assetLoader';
 import type { StageDef } from '../data/itemsAndStages';
@@ -16,7 +17,7 @@ const poseClock = new WeakMap<HTMLCanvasElement, { name: string; t: number }>();
 
 export function sheetFrame(cv: HTMLCanvasElement, row: number, frozen: boolean): number {
   const wrap = cv.parentElement?.classList;
-  const now = performance.now();
+  const now = stageNow();
   const has = (k: string) => !!wrap?.contains(k);
   const name = has('recoil-heavy') || has('recoil-light') ? 'hurt' : has('strike-b') ? 'strike' : has('cast-b') ? 'cast'
     : has('windup-b') ? 'wind' : has('return-b') ? 'return' : 'idle';

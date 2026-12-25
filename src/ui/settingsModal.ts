@@ -119,6 +119,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'PRISM: break 3 colours before your strike = combo +0.5, all 4 colours = +1.0. Teams with more colours get more out of it.',
       'Cleric Smite: extra shafts of light appear at skill levels 3 and 5. The beams descend together for one hit. Judgement strikes three times.',
       'Auto skills fire by themselves when you break N blocks of their colour (side panel shows progress).',
+      'A star on the weapon and a dark stage = a big move is coming out, yours or the enemy\'s. The picture hangs for a moment on hard hits, but your blocks never stop.',
       'ULT gauge: what is left after a fight stays for the next one. It empties when you go back to the village (the Cabin keeps a head start). PvP and Raid always start fresh.',
       'ULT button: fills over the fight. Every ULT also reaches your board and shows what it does: snow freezes the top blocks, the Vanguard throws all enemy junk at the enemy (+30 damage each) and crushes the bottom rows, milk turns columns one colour.'
     ]

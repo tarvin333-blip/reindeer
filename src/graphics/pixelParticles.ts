@@ -7,6 +7,7 @@
 // SHAPE that reads as the thing itself, few and legible: ice = slivers and snow crystals, gold = sparks and twinkles,
 // green = leaves, earth = lit rocks, water and milk = drops, reaper = souls, pink = hearts, holy = feathers.
 // Light things (leaf, feather, flake) swing and drift down at a slant; they never drop in a straight line.
+import { stageNow } from './stageClock';
 import { PAL, type Palette } from './pixelArtFx';
 import { isAdultMode } from '../state/saveStore';
 import { bodyBox } from './bodyAnchor';
@@ -73,7 +74,7 @@ function rnd(a: number, b: number): number { return a + Math.random() * (b - a);
 function push(p: P): void {
   if (parts.length >= MAX) parts.shift();
   parts.push(p);
-  if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+  if (!raf) { last = stageNow(); raf = requestAnimationFrame(tick); }
 }
 
 export interface GatherOpts { count?: number; radius?: number; ms?: number; pal?: Palette; ground?: number; shape?: Shape }
@@ -214,7 +215,8 @@ function paint(c: CanvasRenderingContext2D, p: P, k: number): void {
   }
 }
 
-function tick(now: number): void {
+function tick(): void {
+  const now = stageNow();
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const cv = layer();

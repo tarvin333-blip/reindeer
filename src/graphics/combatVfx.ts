@@ -1,3 +1,4 @@
+import { resetStageClock, stageNow } from './stageClock';
 import { battleSheetPaths, sharedImage } from './assetLoader';
 import { save } from '../state/saveStore';
 /**
@@ -309,6 +310,7 @@ export function warmUpStageVfx(): void {
 }
 
 export function clearStageVfx(): void {
+  resetStageClock();
   clearSpriteFx();
   clearParticles();
   activeEffects = [];
@@ -324,7 +326,7 @@ export function clearStageVfx(): void {
 
 /** Runs a drawn effect on the screen-resolution layers for `ms` milliseconds. */
 export function playStage(ms: number, draw: Draw, foe = false): void {
-  activeEffects.push({ skillLevel: 1, target: 'boss', type: 'slash', t0: performance.now(), dur: Math.max(60, ms), draw, foe });
+  activeEffects.push({ skillLevel: 1, target: 'boss', type: 'slash', t0: stageNow(), dur: Math.max(60, ms), draw, foe });
   if (!rafId) rafId = requestAnimationFrame(tickVfx);
 }
 
@@ -355,7 +357,7 @@ export function spawnCombatVfx(
     skillLevel,
     target,
     type,
-    t0: performance.now(),
+    t0: stageNow(),
     dur: Math.max(240, durationMs)
   });
   if (!rafId) {
@@ -363,7 +365,8 @@ export function spawnCombatVfx(
   }
 }
 
-function tickVfx(now: number): void {
+function tickVfx(): void {
+  const now = stageNow();
   const cx = getStageCtx();
   if (!cx) {
     activeEffects = [];

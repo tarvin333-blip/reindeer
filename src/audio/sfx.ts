@@ -745,6 +745,11 @@ export const SFX = {
   hit: (n: number) => {
     playSfxSample('fx_hit', 0.55, 0.92 + n * 0.05, () => { tone(165 + n * 24, 0.13, 'sine', 0.15, 48); noiseBurst(0.09, 0.11, 1800 + n * 250, 'bandpass'); });
   },
+  /** Super flash: a blade catches the light, right before a move comes out (the star is widest at 0.15 s). */
+  ching: (foe = false) => {
+    playPeak('fx_orb', 0.15, foe ? 0.3 : 0.42, foe ? 0.92 : 1.36, { dur: 0.55 });
+    playPeak('fx_crit_buff', 0.15, foe ? 0.2 : 0.26, foe ? 0.9 : 1.5, { dur: 0.4 });
+  },
   crit: () => {
     playSfxSample('fx_crit', 0.62, 1.0);
     // golden chime on top of the sampled impact

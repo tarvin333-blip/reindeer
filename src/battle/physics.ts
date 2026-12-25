@@ -694,9 +694,9 @@ export function splitChars(text: string): string[] {
 export function charStagger(n: number): number { return n > 1 ? Math.min(130, 1000 / (n - 1)) : 0; } // PATCH 112/115: slower, user
 /** User rule (PATCH 107): every battle number / label appears ONE CHARACTER AT A TIME, left to right (biggest
  *  digit first), each dropping in a few pixel steps and bouncing once (.fd-ch keyframes in theme.css). */
-export function fillDropChars(el: HTMLElement, text: string): void {
+export function fillDropChars(el: HTMLElement, text: string, whole = 0): void {
   el.textContent = '';
-  const chars = splitChars(text), st = charStagger(chars.length);
+  const chars = splitChars(text), st = whole ? whole / chars.length : charStagger(chars.length);
   chars.forEach((ch, i) => {
     const sp = document.createElement('span');
     sp.className = i === chars.length - 1 ? 'fd-ch fd-last' : 'fd-ch';
@@ -730,7 +730,7 @@ export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'
   if (!layer) return;
   const el = document.createElement('div');
   el.className = `float-dmg ${variant}`;
-  fillDropChars(el, text);
+  fillDropChars(el, text, variant.includes('skill-name') ? 170 : 0); // a move's name is read before the move comes out
   const [x, y] = freeSpot(text, onBoss, variant.includes('skill-name') ? 12 : 22);
   el.style.left = `${x}%`;
   el.style.top = `${y}%`;
