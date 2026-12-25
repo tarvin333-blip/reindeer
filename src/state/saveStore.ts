@@ -84,6 +84,7 @@ export interface SaveState {
   skills?: Record<string, number>; // skill id -> level (1..5); skill points = hero level - spent
   loot?: Record<string, number>; // exploration materials, sold at the Item Shop
   gearPlus?: Record<string, number>; // item id -> enhance level (+0..+18, Forge > ENHANCE)
+  hideHat?: boolean; // Settings: do not draw the equipped headgear on the hero
   gearPity?: Record<string, number>; // item id -> failed enhance tries since the last success
   bag?: Record<string, number>; // owned consumables (shop potions / food), used from the bag
   archivedExpedition?: ExpeditionSave;
@@ -371,7 +372,9 @@ export function checkClassUnlocks(): string[] {
 }
 
 /** DEV sandbox (PATCH 213): while on, nothing is written to the device, the roster or the account. `god` = invincible (never in PvP). */
-export const dev = { sandbox: false, god: false, training: false };
+/** ULT gauge carried from fight to fight until the hero is back in the village (PATCH 261, user). */
+export const outing = { ult: 0 };
+export const dev: { sandbox: boolean; god: boolean; training: boolean; glow?: number } = { sandbox: false, god: false, training: false };
 
 export function persistSave(): void {
   if (dev.sandbox) return;

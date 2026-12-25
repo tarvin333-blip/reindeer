@@ -1,3 +1,5 @@
+import { save } from '../state/saveStore';
+import { myGear } from '../graphics/gearLook';
 import { SFX } from '../audio/sfx';
 import { startPvpBattle } from '../battle/battleController';
 import { cancelLiveDuel, getDuelLobbyState, hostLiveDuel, joinLiveDuel, randomLiveDuel, onDuelLobbyChange } from '../battle/liveDuel';
@@ -144,6 +146,7 @@ function renderAvatarLater(canvasId: string, p: PvpHeroProfile, flip = false): v
     hairStyle: p.hairStyle,
     trimColor: p.trimColor,
     equipped: p.equipped,
+    gear: p.id === save.pvpId ? myGear() : p.look,
     abStage: 0,
     flipX: flip
   });

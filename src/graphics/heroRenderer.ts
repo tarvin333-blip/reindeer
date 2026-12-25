@@ -1,3 +1,4 @@
+import type { GearLook } from './gearLook';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { HAIR_STYLES, RACES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { isAdultMode, save } from '../state/saveStore';
@@ -11,6 +12,8 @@ export interface HeroRenderOptions {
   hairStyle?: number;
   trimColor?: string;
   equipped?: { head?: string; outfit?: string; weapon?: string };
+  /** What the chibi wears (PATCH 261); without it another player's hero has its own hair and weapon. */
+  gear?: GearLook;
   naked?: boolean;
   abStage?: number;
   bob?: boolean;

@@ -3,6 +3,8 @@ import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
+  'Your ULT gauge stays between fights until you return to the village. Charge up before the guardian!',
+  'Enhance your weapon and it glows: green at +3, then yellow, orange, red... and fire at +15.',
   'A ? in the Wilds is an encounter. Every button shows what it can pay and what it can cost.',
   'A locked gate stands before every guardian. Walk up to it and it tells you what it wants.',
   'The yeti at the Toll Bridge takes coins, but a hot bowl of soup is free.',

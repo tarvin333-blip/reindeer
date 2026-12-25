@@ -4,6 +4,7 @@ import { sharedImage } from './assetLoader';
 // Classes without a set keep the procedural 24px hero from heroRenderer.ts.
 import { drawHero24, type HeroRenderOptions } from './heroRenderer';
 import { save, isAdultMode } from '../state/saveStore';
+import { dressedFrame, gearKey, gearLookSheets, glowTick, MAP_SIZE, myGear, paintGlow, type GearLook } from './gearLook';
 
 interface HeroSpriteSet {
   file: string;
@@ -85,7 +86,7 @@ export function heroSpritePath(classId: string): string | null {
 /** Every sheet the battle needs for this class (loading screen). */
 export function heroBattleSheets(classId: string): string[] {
   const main = heroSpritePath(classId);
-  return main ? [main, ...(heroBattleStyle() === 'chibi' ? [`${import.meta.env.BASE_URL}${actPath(classId)}`] : [])] : [];
+  return main ? [main, ...(heroBattleStyle() === 'chibi' ? [`${import.meta.env.BASE_URL}${actPath(classId)}`, ...gearLookSheets()] : [])] : [];
 }
 
 const poseT: PoseT = { wind: 0, swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
@@ -143,7 +144,8 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
     }
     return;
   }
-  const F = set.frame;
+  const gear = heroBattleStyle() === 'chibi' ? opts.gear ?? (opts.classId ? null : myGear()) : null;
+  const F = canvasEl.isConnected ? set.frame : 64; // off the page (Wilds strike): the whole 64px picture with the glow
   if (canvasEl.width !== F) { canvasEl.width = F; canvasEl.height = F; canvasEl.classList.add('hero-sprite'); delete canvasEl.dataset.heroKey; }
   const c = canvasEl.getContext('2d', { willReadFrequently: true });
   if (!c) return;
@@ -181,20 +183,34 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   }
   // Only repaint when something visible changed (frame / flip), not every frame.
   if (frame >= ACT && !act) frame = set.atk[0];
-  const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${opts.frozen ? 1 : 0}`;
-  if (canvasEl.dataset.heroKey === key) return;
-  canvasEl.dataset.heroKey = key;
   const big = frame >= ACT;
-  const src = big ? act! : img, n = big ? frame - ACT : frame, B = big ? 64 : F;
-  const buf = compose(src, n, B, !!opts.flipX, !!opts.frozen);
+  const src = big ? act! : img, n = big ? frame - ACT : frame, B = big ? 64 : set.frame;
+  const worn = gear && dressedFrame(classId, big ? 'act' : 'chibi', n, gear), plus = opts.frozen ? 0 : gear?.plus || 0;
+  const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${opts.frozen ? 1 : 0}|${worn ? gearKey(gear) : ''}|${F}`, glow = worn && plus ? `${plus}|${glowTick(gear)}` : '';
+  const same = canvasEl.dataset.heroKey === key;
+  if (same && canvasEl.dataset.glowKey === glow) return;
+  canvasEl.dataset.heroKey = key;
+  canvasEl.dataset.glowKey = glow;
   c.imageSmoothingEnabled = false;
-  c.clearRect(0, 0, F, F);
-  c.drawImage(buf, big ? -16 : 0, big ? -28 : 0);
-  drawReach(canvasEl, big ? buf : null);
+  const wide = big || !!worn, whole = F === 64 && set.frame === 32;
+  const buf = compose(worn ? worn.cv : src, worn ? 0 : n, worn ? 64 : B, !!opts.flipX, !!opts.frozen);
+  // the hero canvas never holds the glow: effects find the body by its pixels
+  if (!same || whole) {
+    c.clearRect(0, 0, F, F);
+    if (whole) c.drawImage(buf, wide ? 0 : 16, wide ? 0 : 28);
+    else c.drawImage(buf, wide ? -16 : 0, wide ? -28 : 0);
+  }
+  const shine = worn && plus ? (x: CanvasRenderingContext2D): void => {
+    x.save();
+    if (opts.flipX) { x.translate(64, 0); x.scale(-1, 1); }
+    paintGlow(x, worn, plus);
+    x.restore();
+  } : null;
+  if (whole) shine?.(c); else drawReach(canvasEl, wide ? buf : null, shine, !same);
 }
 
 /** One finished frame (flip, ice silhouette) on a scratch canvas. */
-function compose(src: HTMLImageElement, n: number, B: number, flip: boolean, frozen: boolean): HTMLCanvasElement {
+function compose(src: HTMLImageElement | HTMLCanvasElement, n: number, B: number, flip: boolean, frozen: boolean): HTMLCanvasElement {
   const out = scratch(B);
   const c = out.getContext('2d')!;
   c.save();
@@ -219,7 +235,7 @@ function scratch(B: number): HTMLCanvasElement {
 }
 
 /** The part of a 64px action frame outside the hero canvas: the swung weapon. */
-function drawReach(hero: HTMLCanvasElement, buf: HTMLCanvasElement | null): void {
+function drawReach(hero: HTMLCanvasElement, buf: HTMLCanvasElement | null, glow: ((c: CanvasRenderingContext2D) => void) | null = null, place = true): void {
   let cv = hero.nextElementSibling as HTMLCanvasElement | null;
   if (!cv?.classList.contains('hero-reach')) {
     if (!buf) return;
@@ -228,16 +244,19 @@ function drawReach(hero: HTMLCanvasElement, buf: HTMLCanvasElement | null): void
     cv.width = cv.height = 64;
     hero.after(cv);
   }
-  cv.style.display = buf ? 'block' : 'none';
+  if (place) cv.style.display = buf ? 'block' : 'none';
   if (!buf) return;
-  const w = hero.offsetWidth;
-  cv.style.width = cv.style.height = `${w * 2}px`;
-  cv.style.left = `${hero.offsetLeft - w / 2}px`;
-  cv.style.top = `${hero.offsetTop - w * 0.875}px`;
+  if (place) {
+    const w = hero.offsetWidth;
+    cv.style.width = cv.style.height = `${w * 2}px`;
+    cv.style.left = `${hero.offsetLeft - w / 2}px`;
+    cv.style.top = `${hero.offsetTop - w * 0.875}px`;
+  }
   const c = cv.getContext('2d')!;
   c.clearRect(0, 0, 64, 64);
   c.drawImage(buf, 0, 0);
   c.clearRect(16, 28, 32, 32);
+  glow?.(c);
 }
 
 // Small 32x32 map sprites (Wilds + village), facing RIGHT: frames 0-1 = idle (rest, bob), 2-5 = walk cycle.
@@ -276,11 +295,36 @@ export function drawMapHero(canvasEl: HTMLCanvasElement, bob: boolean): void {
   c.drawImage(img, bob ? 32 : 0, 0, 32, 32, 0, 0, 32, 32);
 }
 
+/** Map frame with the weapon's glow, painted again 12 times a second. One canvas per outfit on screen. */
+const lit = new Map<string, { cv: HTMLCanvasElement; now: string }>();
+function glowing(f: NonNullable<ReturnType<typeof dressedFrame>>, cls: string, n: number, gear: GearLook): HTMLCanvasElement {
+  const id = `${cls}|${gearKey(gear)}|${gear.plus}`, now = `${n}|${glowTick(gear)}`;
+  let e = lit.get(id);
+  if (!e) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = MAP_SIZE;
+    if (lit.size > 24) lit.clear();
+    lit.set(id, e = { cv, now: '' });
+  }
+  if (e.now !== now) {
+    e.now = now;
+    const c = e.cv.getContext('2d')!;
+    c.clearRect(0, 0, MAP_SIZE, MAP_SIZE);
+    c.drawImage(f.cv, 0, 0);
+    paintGlow(c, f, gear.plus || 0);
+  }
+  return e.cv;
+}
+
 const mapFrames = new Map<string, HTMLCanvasElement[]>();
 
 /** The map hero frame for this moment, or null when the class has no map sprite (use the 24px hero). */
 const MAP_IDLE = [0, 0, 6, 7, 7, 8];
-export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number, classId: string = save.classId): HTMLCanvasElement | null {
+export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number, cls?: string, gear: GearLook | null = cls ? null : myGear()): HTMLCanvasElement | null {
+  const classId = cls ?? save.classId;
+  const n = walking ? 2 + (Math.floor(walkPhase * 2) % 4) : MAP_IDLE[Math.floor(tSec / 0.22) % MAP_IDLE.length];
+  const worn = gear && MAP_SETS[classId] ? dressedFrame(classId, 'map', n, gear) : null;
+  if (worn) return gear!.plus ? glowing(worn, classId, n, gear!) : worn.cv;
   const img = mapSheet(classId);
   if (!img) return null;
   let frames = mapFrames.get(classId);
@@ -309,7 +353,7 @@ export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number, 
 export function drawMenuHero(el: HTMLCanvasElement | null, opts: HeroRenderOptions = {}, tSec = 0): void {
   if (!el) return;
   const cls = opts.classId ?? save.classId;
-  const frame = mapHeroFrame(false, 0, tSec, cls);
+  const frame = mapHeroFrame(false, 0, tSec, opts.classId, opts.gear ?? (opts.classId ? null : myGear()));
   if (!frame) {
     if (MAP_SETS[cls] && !tSec) {
       const path = `${import.meta.env.BASE_URL}${MAP_SETS[cls]}`;
@@ -328,5 +372,7 @@ export function drawMenuHero(el: HTMLCanvasElement | null, opts: HeroRenderOptio
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, n, n);
   if (opts.flipX) c.setTransform(-1, 0, 0, 1, n, 0);
-  c.drawImage(frame, bust ? -4 : 2, bust ? 0 : 4);
+  // frames with gear have 4 px more on each side and 8 above; a hat moves the bust down a little
+  const pad = (frame.width - 32) / 2;
+  c.drawImage(frame, (bust ? -4 : 2) - pad, bust ? (pad ? -6 : 0) : 4 - pad * 2);
 }

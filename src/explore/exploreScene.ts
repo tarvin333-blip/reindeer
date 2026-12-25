@@ -1,3 +1,4 @@
+import { gearLookSheets, myGear, warmGear } from '../graphics/gearLook';
 import { openDev } from '../ui/devMode';
 import { challenge, elsewhere, isLive, onlineOn, peekZone, placeMe, registerChallenge, walkOthers, wildsArea, type Walker } from '../online/world';
 import { ensurePlayerPvpId } from '../online/pvpTypes';
@@ -845,7 +846,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   }
   // PATCH 195: a zone's art is fetched before the first step (skipped entirely once it is cached)
   const trip = ex;
-  runLoading({ label: 'ENTERING THE WILDS...', images: wildsArt(trip), minMs: 350, settle: () => { /* the map draws itself behind the screen */ } }, async () => {
+  runLoading({ label: 'ENTERING THE WILDS...', images: wildsArt(trip), minMs: 350, settle: () => { warmGear(save.classId, myGear(), ['map', 'chibi', 'act']); } }, async () => {
     if (ex !== trip) return;
     ex.grace = 2;
     reveal(ex);
@@ -878,7 +879,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
 
 function wildsArt(map: NonNullable<typeof ex>): string[] {
   const maps = `${import.meta.env.BASE_URL}assets/maps/`;
-  const imgs = [sceneArtPath(map.zone), mapHeroPath(save.classId), minionSheetPath(), `${maps}court.webp`];
+  const imgs = [...gearLookSheets(), sceneArtPath(map.zone), mapHeroPath(save.classId), minionSheetPath(), `${maps}court.webp`];
   imgs.push(getBossStandAssetPath(zoneBossStage(map.zone)));
   if (map.pass) imgs.push(`${maps}regalia.webp`);
   if (map.magma || map.zone === 6) imgs.push(`${maps}magma.webp`, `${maps}falls.webp`, `${maps}ore.webp`);
@@ -1119,7 +1120,7 @@ function drawHeroes(c: CanvasRenderingContext2D, st: ExploreState, camX: number,
       monAnim.set(w, a);
       a.moving += ((w.walking ? 1 : 0) - a.moving) * Math.min(1, dt * 10);
       a.faceS = easeToward(a.faceS, w.face, dt);
-      const ph = tSec * 4.5 + w.level * 0.13, sp = mapHeroFrame(w.walking, ph, tSec, w.classId);
+      const ph = tSec * 4.5 + w.level * 0.13, sp = mapHeroFrame(w.walking, ph, tSec, w.classId, w.gear);
       if (!sp) return;
       const pose = hopPose(ph, a.moving, 3, tSec, w.level), x = Math.round(w.sx - camX), foot = Math.round(w.sy - camY) + 10, sh = Math.round(12 * (1 - pose.air * 0.4));
       c.fillStyle = w.pk ? 'rgba(200,40,60,0.4)' : 'rgba(54,45,66,0.34)';
@@ -1366,7 +1367,7 @@ function paintBanner(tSec: number): void {
   else if (b.kind === 'hoard') drawHoard(c, !ex.bossDead ? 0 : ex.events.some(e => e.id === 96 && e.done) ? 2 : 1, 84, foot);
   else if (!drawEvent(c, ex.zone, b.kind, 84, foot, tSec)) themedSite(c, ex.zone, b.kind, 84, foot + 8);
   const hero = mapHeroFrame(false, 0, tSec);
-  if (hero) { c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(17, foot + 2, 14, 3); c.drawImage(hero, 8, foot - 27); }
+  if (hero) { c.fillStyle = 'rgba(54,45,66,0.34)'; c.fillRect(17, foot + 2, 14, 3); const pad = hero.width - 32; c.drawImage(hero, 8 - pad / 2, foot - 27 - pad); }
 }
 
 const itemName = (id: string): string => SHOP_CONSUMABLES.find(i => i.id === id)?.name ?? id;
@@ -2268,7 +2269,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   if (st.floor) floorGround(c, st, MW, view);
   if (st.door) doorGround(c, st, view);
   const q: { y: number; draw: () => void }[] = [];
-  placeMe(wildsArea(st.zone), { id: ensurePlayerPvpId(), name: save.name, classId: save.classId, level: save.level || 1, x: st.hx, y: st.hy, walking: st.walking && !st.paused, seed: st.seed, mode: st.difficulty, pk: pk.on, busy: st.paused || resting() });
+  placeMe(wildsArea(st.zone), { id: ensurePlayerPvpId(), name: save.name, classId: save.classId, level: save.level || 1, x: st.hx, y: st.hy, walking: st.walking && !st.paused, seed: st.seed, mode: st.difficulty, gear: myGear(), pk: pk.on, busy: st.paused || resting() });
   heroes = onlineOn() ? walkOthers(dt) : [];
   drawHeroes(c, st, camX, camY, dt, tSec, q);
   if(st.court) fixtures(c,st.court,camX,camY,tSec,q,st.hx,st.hy);
@@ -2467,7 +2468,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       const reach=ranged?0:save.classId==='vanguard'?Math.max(0,d-(a.target?.boss?23:13)):Math.min(8,Math.max(0,d-12));
       const offX=Math.round(dx/d*reach*ease*back/4)*4,offY=Math.round(dy/d*reach*ease*back/4)*4;
       drawBattleHero(attackHero,{swing:a.elapsed>=timing.release && a.elapsed<timing.impact+.15,flipX:st.face<0});
-      c.drawImage(attackHero,x-sp.width/2+offX,footY-sp.width+offY,sp.width,sp.width);
+      if (attackHero.width === 64) c.drawImage(attackHero, 12, 20, 40, 40, x - 20 + offX, footY - 40 + offY, 40, 40);
+      else c.drawImage(attackHero,x-sp.width/2+offX,footY-sp.width+offY,sp.width,sp.width);
     } else if (jump) { // drawn into the ring in whole pixels
       const w = Math.max(2, Math.round(sp.width * jump.size / 2) * 2);
       c.drawImage(sp, Math.round(x - w / 2), Math.round(footY - 6 - jump.lift - w), w, w);

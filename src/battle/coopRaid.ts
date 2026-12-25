@@ -402,7 +402,7 @@ function tickMate(): void {
   }
   const want = `mate-slot${cls && !down ? ' ' + cls : ''}${down ? ' down' : ''}${raid.gone ? ' gone' : ''}`;
   if (wrap.className !== want) wrap.className = want;
-  drawBattleHero(cv, { classId: raid.mate.classId, abStage: 0, swing: swing && !down });
+  drawBattleHero(cv, { classId: raid.mate.classId, gear: raid.mate.look, abStage: 0, swing: swing && !down });
 }
 
 const seen = new Map<string, string>();

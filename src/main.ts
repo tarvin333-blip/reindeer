@@ -1,3 +1,4 @@
+import { gearLookSheets } from './graphics/gearLook';
 import { drawArena } from './graphics/arenaArt';
 import { initDesktopScale } from './ui/desktopScale';
 import { initAccount } from './online/account';
@@ -367,6 +368,7 @@ function bootstrap(): void {
       label: 'LOADING REINDEER VILLAGE...',
       images: [
         ...titleArtPaths(),
+        ...gearLookSheets(),
         `${base}assets/maps/camp_bg.png`,
         `${base}assets/portraits/striker.png`,
         `${base}assets/portraits/vanguard.png`,

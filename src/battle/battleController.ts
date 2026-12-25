@@ -1,3 +1,4 @@
+import { myGear, warmGear } from '../graphics/gearLook';
 import { REALMS } from '../data/realms';
 import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
 import { boardReady } from './boardSkills';
@@ -44,7 +45,7 @@ import { cancelRaid, onRaidBattleInit, raid, raidFall, raidOver, raidQuit, regis
 import { raidPay, raidStage, RAID_DAILY } from '../data/raid';
 import { cancelLiveDuel, duelHpPool, duelReportLose, duelReportQuit, onDuelBattleInit, registerDuelHooks, returnToWilds, tickDuel, wildsDuel } from './liveDuel';
 import { pvpProfileToStageDef, type PvpHeroProfile } from '../online/pvpTypes';
-import { dev, getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext } from '../state/saveStore';
+import { dev, getPlayerStats, isAdultMode, persistSave, save, uiFlags, xpToNext, outing } from '../state/saveStore';
 import { playStorySequence } from '../ui/guidedTutorial';
 import { curtainUp, painted, runLoading, warmAudio } from '../ui/loadingScreen';
 import { showScreen, showToast } from '../ui/screenManager';
@@ -656,6 +657,7 @@ export function updateBattleHUD(): void {
       hairStyle: opp.hairStyle,
       trimColor: opp.trimColor,
       equipped: opp.equipped,
+      gear: opp.look,
       abStage: battle.bossStage,
       flipX: true,
       swing: !!bossCv?.closest('.strike-b'),
@@ -816,7 +818,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       sfxPack: true,
       minMs: 700,
       forceShow: true,
-      warm: async () => { splitChars('⚔'); warmUpStageVfx(); await warmCutInRig(rigged); },
+      warm: async () => { splitChars('⚔'); warmGear(cls, myGear(), ['chibi', 'act']); if (battle.pvpOpponent?.look) warmGear(battle.pvpOpponent.classId, battle.pvpOpponent.look, ['chibi', 'act']); warmUpStageVfx(); await warmCutInRig(rigged); },
       // PATCH 251: the fight is set up and drawn behind the loading screen, the board skin with all its moving parts too
       settle: async () => { await sleep(120); await warmBoard(); }
     },
@@ -1241,7 +1243,7 @@ function launchBattleInternal(sObj: StageDef): void {
   phys.lockedCols.fill(0);
   phys.hazMoveIdx = 0;
   resetHazardPlan();
-  { const bc = document.getElementById('bBossCanvas'); if (bc) { delete bc.dataset.bossKey; bc.classList.remove('crumbled'); } } // new fight: repaint the enemy
+  { const bc = document.getElementById('bBossCanvas'); if (bc) { delete bc.dataset.bossKey; bc.classList.remove('crumbled'); const reach = bc.nextElementSibling as HTMLElement | null; if (reach?.classList.contains('hero-reach')) { reach.style.display = 'none'; delete bc.dataset.heroKey; } } } // no rival's weapon left floating // new fight: repaint the enemy
   if (battle.raid) onRaidBattleInit();
   if (battle.liveDuel) {
     // LIVE duel: both players get the PvP avatar HP pool (strikes are tuned for it), always full
@@ -1256,7 +1258,8 @@ function launchBattleInternal(sObj: StageDef): void {
   activeContextHint = null;
   tutorialWaitingAction = null;
 
-  battle.skillGauge = Math.min(100, 35 + cabinSkillStart);
+  // PvE keeps what the last fight left (0 on leaving the village); the Cabin's head start is the least it can be. Arena fights start as before.
+  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart));
   battle.swing = false;
   battle.dropsUsed = 0;
   battle.turnDmg = 0;
@@ -1449,7 +1452,12 @@ function showWinPose(sObj?: StageDef): void {
 
 const DUEL_DAILY = 5;
 
+function keepGauge(): void {
+  if (!battle.pvpOpponent && !battle.raid) outing.ult = battle.skillGauge;
+}
+
 export function handleWin(sObj: StageDef): void {
+  keepGauge();
   if (battle.raid && !battle.active) return; // my strike and the partner's message can both report the win
   if (sObj.trial && (!encounter.active || sObj !== battle.pvpStageObj ||
       save.expedition?.seed !== sObj.trial.seed || save.expedition.used.includes(sObj.trial.site))) return;
@@ -1950,6 +1958,7 @@ export function initBattleInputs(): void {
 
 export function tickBattle(dt: number): void {
   if (!battle.active) return;
+  keepGauge();
   if (tickFreezeFx(freezeShown(battle.bossFreezeTimer))) updateBattleHUD();
   // animated hero sprite (idle loop / attack / hurt frames)
   if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing, frozen: battle.duelFrozenT > 0 });
@@ -1967,7 +1976,7 @@ export function tickBattle(dt: number): void {
   }
   if (oppP && heroSpritePath(oppP.classId)) {
     const bc = document.getElementById('bBossCanvas') as HTMLCanvasElement | null;
-    drawBattleHero(bc, { classId: oppP.classId, abStage: battle.bossStage, flipX: true, swing: !!bc?.closest('.strike-b'), frozen: freezeShown(battle.bossFreezeTimer) });
+    drawBattleHero(bc, { classId: oppP.classId, gear: oppP.look, abStage: battle.bossStage, flipX: true, swing: !!bc?.closest('.strike-b'), frozen: freezeShown(battle.bossFreezeTimer) });
   }
   if (phys.dropCD > 0) phys.dropCD -= dt;
   if (phys.canvasShake > 0) phys.canvasShake *= Math.pow(0.015, dt);

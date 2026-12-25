@@ -11,6 +11,7 @@
 import { dev } from '../state/saveStore';
 import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { cleanName, getFirebaseConfig } from './pvpService';
+import { cleanGear, gearKey, type GearLook } from '../graphics/gearLook';
 
 export interface Me {
   id: string; name: string; classId: ClassId; level: number;
@@ -18,6 +19,8 @@ export interface Me {
   /** Which map this is (0 = the village). */
   seed: number; mode: string;
   pk: boolean; busy: boolean;
+  /** hat, weapon and its enhance level, so the others see them (PATCH 261) */
+  gear?: GearLook;
 }
 export interface Walker extends Omit<Me, 'walking'> {
   vx: number; vy: number; movedAt: number; seen: number;
@@ -27,7 +30,7 @@ export interface Walker extends Omit<Me, 'walking'> {
 }
 export interface Challenge { from: string; name: string; code: string }
 
-type Rec = { n: string; c: string; l: number; x: number; y: number; vx?: number; vy?: number; s?: number; m?: string; pk?: number; b?: number; at?: number | object; ch?: { f: string; n: string; c: string; t: number } };
+type Rec = { n: string; c: string; l: number; x: number; y: number; vx?: number; vy?: number; s?: number; m?: string; pk?: number; b?: number; h?: string; w?: string; e?: number; at?: number | object; ch?: { f: string; n: string; c: string; t: number } };
 
 export const VILLAGE = 'VI00';
 export const wildsArea = (zone: number): string => 'WI' + String(zone).padStart(2, '0');
@@ -55,7 +58,8 @@ const root = (): string | null => { const b = getFirebaseConfig()?.dbUrl; return
 const serverNow = (): number => Date.now() + clock;
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && isFinite(v) ? v : d);
 const okId = (id: string): boolean => /^[\w-]{3,40}$/.test(id);
-const flags = (m: Me): string => `${m.seed}|${m.mode}|${m.pk ? 1 : 0}|${m.busy ? 1 : 0}`;
+const flags = (m: Me): string => `${m.seed}|${m.mode}|${m.pk ? 1 : 0}|${m.busy ? 1 : 0}|${gearKey(m.gear ?? null)}|${m.gear?.plus || 0}`;
+const worn = (m: Me): Partial<Rec> => ({ h: m.gear?.head || '', w: m.gear?.weapon || '', e: m.gear?.plus || 0 });
 
 function send(method: string, path: string, body?: unknown, quiet = true): Promise<Response | null> {
   const r = root();
@@ -63,7 +67,7 @@ function send(method: string, path: string, body?: unknown, quiet = true): Promi
   return fetch(`${r}${path}.json${quiet ? '?print=silent' : ''}`, { method, keepalive: true, body: body === undefined ? undefined : JSON.stringify(body) }).catch(() => null);
 }
 function record(m: Me): Rec {
-  return { n: m.name, c: m.classId, l: m.level, x: Math.round(m.x), y: Math.round(m.y), vx: Math.round(vel.x), vy: Math.round(vel.y), s: m.seed, m: m.mode, pk: m.pk ? 1 : 0, b: m.busy ? 1 : 0, at: { '.sv': 'timestamp' } };
+  return { n: m.name, c: m.classId, l: m.level, x: Math.round(m.x), y: Math.round(m.y), vx: Math.round(vel.x), vy: Math.round(vel.y), s: m.seed, m: m.mode, pk: m.pk ? 1 : 0, b: m.busy ? 1 : 0, ...worn(m), at: { '.sv': 'timestamp' } };
 }
 function noteSent(m: Me): void { sent = { x: m.x, y: m.y, vx: vel.x, vy: vel.y, at: performance.now(), flags: flags(m) }; }
 
@@ -84,6 +88,7 @@ function take(id: string, r: Partial<Rec> | null, fromSnapshot = false): void {
   if (r.m !== undefined) w.mode = String(r.m);
   if (r.pk !== undefined) w.pk = !!r.pk;
   if (r.b !== undefined) w.busy = !!r.b;
+  if (r.h !== undefined || r.w !== undefined || r.e !== undefined) w.gear = cleanGear(r.h ?? w.gear?.head, r.w ?? w.gear?.weapon, r.e ?? w.gear?.plus);
   if (r.x !== undefined || r.y !== undefined) {
     w.x = num(r.x, w.x); w.y = num(r.y, w.y);
     w.vx = Math.max(-120, Math.min(120, num(r.vx))); w.vy = Math.max(-120, Math.min(120, num(r.vy)));
@@ -161,7 +166,7 @@ function tell(now: number): void {
   if (!me || !es) return;
   const seen = company().length > 0, gap = now - sent.at;
   if (now - beatAt > BEAT_MS) { beatAt = now; noteSent(me); void send('PUT', `${area}/${me.id}`, record(me)); }
-  else if (flags(me) !== sent.flags) { noteSent(me); void send('PATCH', `${area}/${me.id}`, { x: Math.round(me.x), y: Math.round(me.y), vx: Math.round(vel.x), vy: Math.round(vel.y), s: me.seed, m: me.mode, pk: me.pk ? 1 : 0, b: me.busy ? 1 : 0 }); }
+  else if (flags(me) !== sent.flags) { noteSent(me); void send('PATCH', `${area}/${me.id}`, { x: Math.round(me.x), y: Math.round(me.y), vx: Math.round(vel.x), vy: Math.round(vel.y), s: me.seed, m: me.mode, pk: me.pk ? 1 : 0, b: me.busy ? 1 : 0, ...worn(me) }); }
   else if (seen && gap > 350) {
     const sp = Math.hypot(vel.x, vel.y), was = Math.hypot(sent.vx, sent.vy);
     const turned = sp > 8 && was > 8 && (vel.x * sent.vx + vel.y * sent.vy) / (sp * was) < 0.92;

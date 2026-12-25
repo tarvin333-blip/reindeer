@@ -14,7 +14,7 @@ import { openHeroSelect } from './heroSelect';
 import { checkOwner, isOwner, openDev } from './devMode';
 import { editBoardView } from './boardView';
 import { editControl } from './touchControls';
-import { isAdultMode, save } from '../state/saveStore';
+import { isAdultMode, persistSave, save } from '../state/saveStore';
 import { PATCH } from '../version';
 import { startGuidedTutorial } from './guidedTutorial';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
@@ -119,6 +119,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'PRISM: break 3 colours before your strike = combo +0.5, all 4 colours = +1.0. Teams with more colours get more out of it.',
       'Cleric Smite: extra shafts of light appear at skill levels 3 and 5. The beams descend together for one hit. Judgement strikes three times.',
       'Auto skills fire by themselves when you break N blocks of their colour (side panel shows progress).',
+      'ULT gauge: what is left after a fight stays for the next one. It empties when you go back to the village (the Cabin keeps a head start). PvP and Raid always start fresh.',
       'ULT button: fills over the fight. Every ULT also reaches your board and shows what it does: snow freezes the top blocks, the Vanguard throws all enemy junk at the enemy (+30 damage each) and crushes the bottom rows, milk turns columns one colour.'
     ]
   },
@@ -145,6 +146,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Gear rarity: COMMON (grey), RARE (blue), EPIC (purple), LEGENDARY (orange). Rare gear drops from Wilds monsters: elites and bosses drop more, deeper zones drop better. Hell elites and bosses can drop exclusive Legendary gear from Zone 1.',
       'A drop you already own becomes 🪨 Enhance Stones.',
       'Forge > ENHANCE: +1 to +18, every + raises all the item\'s stats (+10 ≈ double). Costs coins + 🪨 stones; +7 and up also ⭐ Star Fragments.',
+      'Your hat and weapon show on your hero, and other players see them too. Enhance the weapon and it glows: +3 green, +5 yellow, +7 orange, +9 red, +10 to +12 with sparkles, +13 whirlwind, +15 fire, +17 stars, +18 all of it. Settings > Show my hat hides the hat (its stats stay).',
       '+1 to +5 never fail. Only +6 to +15 can fail: you only lose the materials (the item never breaks), and every fail adds +8% to the next try.',
       'Forge LV.10 and Tower Floor 20 unlock Windrunner Hood (speed), Glacier Plate (defense), Solstice Staff (magic) and +16 for any gear. These Epic blueprints are craft-only.',
       'Infinity 4 unlocks +17 and Infinity 8 unlocks +18. Ranks +16 to +18 always succeed. Infinity awards 1 Star Fragment per floor or 4 on guardian floors.',
@@ -277,6 +279,7 @@ function settingsHtml(): string {
     <div class="set-mixes ${save.muted ? 'muted' : ''}">${mixerRow('bgm', '🎵', 'Music')}${mixerRow('sfx', '🔔', 'Effects')}</div>
     <div class="set-group">GAME</div>
     <div class="set-row"><span>🔞 18+ mode</span>${sw(isAdultMode(), 'adult', '18+ mode')}</div>
+    <div class="set-row"><span>🎩 Show my hat</span>${sw(!save.hideHat, 'hat', 'Show my hat')}</div>
     <div class="set-row"><span>👥 Meet online heroes</span>${sw(onlineOn(), 'online', 'Meet online heroes')}</div>
     <div class="set-tiles">
       ${tile('🕹', 'TOUCH BUTTONS', 'controls')}
@@ -360,6 +363,7 @@ export function settingsAct(what: string): void {
   else if (what === 'board') { SFX.click(); editBoardView(document.getElementById('settingsBody')!); return; }
   else if (what === 'adult') toggleAdultMode();
   else if (what === 'dev') { document.getElementById('settingsModal')?.classList.remove('open'); void openDev(); return; }
+  else if (what === 'hat') { SFX.click(); save.hideHat = !save.hideHat; persistSave(); }
   else if (what === 'online') { SFX.click(); setOnline(!onlineOn()); }
   else if (what === 'heroes') {
     document.getElementById('settingsModal')?.classList.remove('open');

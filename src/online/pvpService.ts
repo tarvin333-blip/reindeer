@@ -1,3 +1,4 @@
+import { cleanGear } from '../graphics/gearLook';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
 import { dev, persistSave, save } from '../state/saveStore';
 import { buildLocalPlayerProfile, calcEloDelta, computePowerScore, type PvpHeroProfile } from './pvpTypes';
@@ -213,7 +214,8 @@ export function cleanName(n: string): string {
 export function cleanProfile(p: PvpHeroProfile, id: string): PvpHeroProfile | null {
   if (!p || typeof p !== 'object' || !p.name || !/^[\w-]{3,40}$/.test(id) || !p.stats) return null;
   const n = (v: unknown): number => (typeof v === 'number' && isFinite(v) ? v : 0), s = p.stats;
-  return { ...p, id, name: cleanName(p.name), level: Math.max(1, n(p.level)), rating: n(p.rating), wins: n(p.wins), losses: n(p.losses), starsTotal: n(p.starsTotal), powerScore: n(p.powerScore), deckPower: n(p.deckPower),
+  const q = p.look ?? { head: p.equipped?.head, weapon: p.equipped?.weapon, plus: 0 };
+  return { ...p, id, look: cleanGear(q.head, q.weapon, q.plus), name: cleanName(p.name), level: Math.max(1, n(p.level)), rating: n(p.rating), wins: n(p.wins), losses: n(p.losses), starsTotal: n(p.starsTotal), powerScore: n(p.powerScore), deckPower: n(p.deckPower),
     stats: { maxHp: n(s.maxHp), atk: n(s.atk), def: n(s.def), mag: n(s.mag), crit: n(s.crit), spd: n(s.spd) },
     deckLevels: Object.fromEntries(Object.entries(p.deckLevels || {}).map(([k, v]) => [k, n(v)])), isBot: false };
 }

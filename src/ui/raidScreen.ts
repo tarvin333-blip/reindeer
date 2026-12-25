@@ -62,7 +62,7 @@ function draw(): void {
   };
   const st = raidLobby().status, seeking = st !== 'idle' && st !== 'error';
   const hero = (cls: ClassId, x: number, dark: boolean) => {
-    const f = mapHeroFrame(false, 0, t + x * 0.037, cls);
+    const f = mapHeroFrame(false, 0, t + x * 0.037, dark ? cls : undefined);
     if (!f) return;
     shadow(x, 11);
     let src: CanvasImageSource = f;
@@ -72,7 +72,8 @@ function draw(): void {
       s.globalCompositeOperation = 'source-in'; s.fillStyle = '#15163c'; s.fillRect(0, 0, 32, 32);
       src = shade;
     }
-    c.drawImage(src, x - 16, floor - 31);
+    const pad = dark ? 0 : f.width - 32;
+    c.drawImage(src, x - 16 - pad / 2, floor - 31 - pad);
   };
   const left = Math.max(20, Math.round(w * 0.14)), mate = left + 34;
   const all: ClassId[] = ['cleric', 'vanguard', 'frost', 'archer', 'scythe', 'striker'];

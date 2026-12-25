@@ -131,7 +131,9 @@ export function hasChargedPuzzleAction(): boolean {
 export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj: StageDef): Promise<void> {
   // LIVE duel: the other player's board keeps running, so never pause ours for an armor-break cut-in
   if (battle.liveDuel) { notifyHudUpdate(); return; }
-  if (!isAdultMode()) SFX.armorBreak(); // with a cut-in it sounds when the armour bursts (splatterFx.ts)
+  // PATCH 261 (user): an ordinary monster's armour just cracks, the fight never stops for it; the scene belongs to bosses and heroes
+  const scene = isAdultMode() && !(who === 'boss' && crumbles(sObj, !!battle.pvpOpponent));
+  if (!scene) SFX.armorBreak(); // with a cut-in it sounds when the armour bursts (splatterFx.ts)
   const appEl = document.getElementById('app');
   const appW = appEl ? appEl.offsetWidth : 380;
   spawnPixelSplatter(who === 'boss' ? appW * 0.72 : appW * 0.28, 135, stage >= 3 ? 5 : 3);
@@ -152,7 +154,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
         ? 'ARMOR BREAK Lv.3 • Lower armor broken!'
         : 'ARMOR BREAK Lv.2 • Upper armor broken!';
 
-  if (isAdultMode()) {
+  if (scene) {
     const pausePuzzle = battle.phase === 'PUZZLE';
     if (pausePuzzle) battle.phase = 'CUTIN';
     await playCutIn({
@@ -166,6 +168,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
     });
     if (pausePuzzle && battle.phase === 'CUTIN') battle.phase = 'PUZZLE';
   } else {
+    spawnFloat('ARMOR BREAK', who === 'boss', 'skill-name');
     await sleep(220);
   }
 
@@ -175,8 +178,8 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
     bub.classList.add('show');
   }
   notifyHudUpdate();
-  await sleep(700);
-  bub?.classList.remove('show');
+  const hush = sleep(700).then(() => bub?.classList.remove('show'));
+  if (who === 'player' || !crumbles(sObj, !!battle.pvpOpponent)) await hush; // a monster talks while the fight goes on
 }
 
 /**

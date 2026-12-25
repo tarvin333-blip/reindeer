@@ -1,3 +1,4 @@
+import { myGear, nextGlow } from '../graphics/gearLook';
 import { imbueText } from '../data/classBlocks';
 import { mailTick, openMail } from './mailModal';
 import { showUnlocks } from './unlockTour';
@@ -789,6 +790,7 @@ function renderVisitorModal(p: PvpHeroProfile): void {
     hairStyle: p.hairStyle,
     trimColor: p.trimColor,
     equipped: p.equipped,
+    gear: p.id === save.pvpId ? myGear() : p.look,
     abStage: 0
   });
   const letter = body.querySelector<HTMLButtonElement>('[data-letter]');
@@ -1390,7 +1392,7 @@ function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number)
     else if (cur >= cap) { body = `<b style="color:var(--berry-d);">🔒 Forge LV.${cur >= 12 ? 10 : cur >= 10 ? 9 : cur - 2} needed for +${cur + 1}</b>`; actions = salvage; }
     else {
       const ok = save.coins >= cost.coins && have.st >= cost.stones && have.sf >= cost.stars;
-      body = `+${cur} → <b>+${cur + 1}</b>: ${statLine(id, cur + 1)}<br/>Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}`;
+      body = `+${cur} → <b>+${cur + 1}</b>: ${statLine(id, cur + 1)}<br/>Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}${it.slot === 'weapon' && nextGlow(cur) ? `<br/>✨ +${nextGlow(cur)!.at}: ${nextGlow(cur)!.name}` : ''}`;
       actions = `<span class="info-price">🪙 <b style="color:${save.coins >= cost.coins ? 'inherit' : 'var(--berry-d)'};">${cost.coins}</b> 🪨 <b style="color:${have.st >= cost.stones ? 'inherit' : 'var(--berry-d)'};">${have.st}/${cost.stones}</b>${cost.stars ? ` ⭐ <b style="color:${have.sf >= cost.stars ? 'inherit' : 'var(--berry-d)'};">${have.sf}/${cost.stars}</b>` : ''}</span>
         ${salvage}<button class="px-btn btn-gold" ${ok && !busy ? '' : 'disabled'} onclick="enhanceGear('${id}')">🔨 ENHANCE</button>`;
     }

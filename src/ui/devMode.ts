@@ -175,7 +175,7 @@ function leave(): void {
   const old = JSON.parse(snap);
   for (const k of Object.keys(save)) if (!(k in old)) delete (save as unknown as Record<string, unknown>)[k];
   Object.assign(save, old);
-  dev.training = false; dev.sandbox = wasSandbox; dev.god = wasGod;
+  dev.training = false; dev.sandbox = wasSandbox; dev.god = wasGod; dev.glow = undefined;
   battle.active = false;
   badge();
   showScreen('lobbyScreen');
@@ -242,6 +242,12 @@ function bar(id: ClassId, boss: number): void {
   const sets = document.createElement('div');
   sets.style.display = 'none';
   for (const s of Object.values(GEAR_SETS)) add(sets, s.p3.name, () => { if (ready()) fireSetSkill(s); }, 'btn-gold');
+  // the weapon's glow at every step, and the next hat (PATCH 261)
+  const hats = Object.values(ITEMS).filter(i => i.slot === 'head').map(i => i.id), arms = Object.values(ITEMS).filter(i => i.slot === 'weapon' && (!i.classes || i.classes.includes(id))).map(i => i.id);
+  const wear = (slot: 'head' | 'weapon', list: string[]): void => { save.equipped[slot] = list[(list.indexOf(save.equipped[slot]) + 1) % list.length]; showToast(ITEMS[save.equipped[slot]].name); };
+  add(sets, 'NEXT HAT', () => wear('head', hats), 'btn-sage');
+  add(sets, 'NEXT WEAPON', () => wear('weapon', arms), 'btn-sage');
+  for (const p of [0, 3, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]) add(sets, 'GLOW +' + p, () => { dev.glow = p; });
   const page = add(top, 'GEAR SETS', () => {
     const on = sets.style.display === 'none';
     sets.style.display = on ? '' : 'none';

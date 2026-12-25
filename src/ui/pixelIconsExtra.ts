@@ -17,6 +17,15 @@ oRRooRRo.
 oRWRoRWRo
 oRRRoRRRo
 .ooo.ooo.`, { R: '#d0384a', G: '#6fbf5a', g: '#3f7f3a' });
+const TOPHAT = mk(`
+..ooooo..
+..oKKKo..
+..oKkKo..
+..oKkKo..
+..oRRRo..
+.ooKKKoo.
+oKKKKKKKo
+.ooooooo.`, { K: '#5a4a78', k: '#7a68a0', R: '#e04858' });
 const MOON = mk(`
 ..oooo..
 .oYYYoo.
@@ -747,5 +756,5 @@ export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🍬': CANDY, '🦴': BONE, '🧀': CHEESE, '🧵': SPOOL, '🏰': CASTLE, '📍': PIN, '🧳': SUITCASE,
   '🥶': COLD, '🗿': STATUE, '💧': DROP, '⛲': FOUNTAIN, '🏛': TEMPLE, '🕳': HOLE, '💢': ANGER,
   '👀': EYES, '🏹': BOW, '🎉': PARTY, '⚖': SCALES, '👼': ANGEL, '🎯': TARGET, '🪤': TRAP, '🎲': DICE, '💔': BROKEN, '✉': LETTER, '📬': MAILBOX, '📢': HORN,
-  '🍒': CHERRY, '🌙': MOON, '🔑': KEY, '🔮': ORB
+  '🎩': TOPHAT, '🍒': CHERRY, '🌙': MOON, '🔑': KEY, '🔮': ORB
 });

@@ -1,3 +1,4 @@
+import { myGear } from '../graphics/gearLook';
 import { npcQuestState } from '../state/questState';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { SFX } from '../audio/sfx';
@@ -115,7 +116,7 @@ function isBlockedByBuilding(x: number, y: number): boolean {
 function ensureCampVisitors(dt: number): void {
   autoVillagePresence();
   const id = ensurePlayerPvpId(), friends = new Set(save.friends || []);
-  placeMe(VILLAGE, { id, name: save.name, classId: save.classId, level: save.level || 1, x: campState.px, y: campState.py, walking: campState.walking, seed: 0, mode: 'village', pk: false, busy: !!uiFlags.activeDrawer });
+  placeMe(VILLAGE, { id, name: save.name, classId: save.classId, level: save.level || 1, x: campState.px, y: campState.py, walking: campState.walking, seed: 0, mode: 'village', gear: myGear(), pk: false, busy: !!uiFlags.activeDrawer });
   const all = onlineOn() ? walkOthers(dt) : [];
   campVisitors = all.length <= VILLAGE_CAP ? all : [...all].sort((a, b) => +friends.has(b.id) - +friends.has(a.id)).slice(0, VILLAGE_CAP);
 }
@@ -522,7 +523,7 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
       y: v.sy,
       draw: () => {
         const va = motionOf(v, dt, v.walking, v.sx), ph = tSec * 4.5 + v.level * 0.13;
-        const sp = mapHeroFrame(v.walking, ph, tSec + (v.level % 7) * 0.13, v.classId);
+        const sp = mapHeroFrame(v.walking, ph, tSec + (v.level % 7) * 0.13, v.classId, v.gear);
         if (!sp) return;
         const vx = Math.round(v.sx), vFoot = Math.round(v.sy) + 10, vp = hopPose(ph, va.moving, 3, tSec, v.level);
         const vsw = Math.round(12 * (1 - vp.air * 0.4));

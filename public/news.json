@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-261",
+      "tag": "NEW",
+      "title": "WEAR IT, SHOW IT",
+      "art": "news",
+      "text": "Your hat and your weapon now show on your hero, and an enhanced weapon glows.",
+      "lines": [
+        "23 hats, and weapons that change colour",
+        "Enhance to +3 and up for auras, +15 for fire",
+        "Your ULT gauge now carries to the next fight"
+      ],
+      "from": "2026-12-25",
+      "to": "2027-01-15",
+      "go": "wilds"
+    },
+    {
       "id": "patch-254",
       "tag": "NEW",
       "title": "TEN LOCKED GATES",
@@ -104,21 +119,6 @@
       "from": "2026-12-23",
       "to": "2027-01-15",
       "go": "wilds"
-    },
-    {
-      "id": "raid-231",
-      "tag": "NEW",
-      "title": "BOSS RAID FOR TWO",
-      "art": "raid",
-      "text": "Team up with a friend or a random partner. Two boards, one boss!",
-      "lines": [
-        "Break 6+ blocks at once to help your partner",
-        "Fallen? Your partner can wake you",
-        "3 fully paid wins every day"
-      ],
-      "from": "2026-12-23",
-      "to": "2027-01-15",
-      "go": "raid"
     }
   ],
   "mail": [

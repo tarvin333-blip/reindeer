@@ -1,7 +1,8 @@
+import { gearLookSheets } from '../graphics/gearLook';
 import { stopZoneAudio } from '../audio/zoneAudio';
 import { playBgm, SFX, startPrelude, stopPrelude, syncBgmMute } from '../audio/sfx';
 import { drawPixelIcon, hydrateAllIcons } from '../graphics/pixelPrimitives';
-import { hasChosenAdultMode, isAdultMode, persistSave, save, setAdultMode } from '../state/saveStore';
+import { hasChosenAdultMode, isAdultMode, outing, persistSave, save, setAdultMode } from '../state/saveStore';
 import { runLoading } from './loadingScreen';
 import { syncUpdateLine } from '../updateCheck';
 import { clearTutorialSpotlight } from './tutorialSpotlight';
@@ -118,6 +119,7 @@ export function toggleMute(): void {
 
 export function showScreen(id: ScreenId): void {
   clearTutorialSpotlight();
+  if (id === 'lobbyScreen') outing.ult = 0; // home: the ULT gauge empties
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
@@ -142,6 +144,7 @@ export function enterLobbyWithPreload(onEntered?: () => void): void {
     {
       label: 'PREPARING REINDEER VILLAGE...',
       images: [
+        ...gearLookSheets(),
         `${base}assets/maps/camp_bg.png`,
         ...['room_arena.webp', 'pvp_podium.png', 'pvp_vs.png'].map(f => `${base}assets/ui/${f}`),
         `${base}assets/npcs/cabin.png`,

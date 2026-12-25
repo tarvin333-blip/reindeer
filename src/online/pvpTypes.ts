@@ -1,3 +1,4 @@
+import { myGear, type GearLook } from '../graphics/gearLook';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, type ClassId, type RaceId } from '../data/racesAndClasses';
 import { DEFAULT_DECK_IDS, getUnitById, getUnitPower } from '../data/units';
@@ -17,6 +18,7 @@ export interface PvpHeroProfile {
     outfit: string;
     weapon: string;
   };
+  look?: GearLook; // what the avatar shows: hat (empty = hidden), weapon and its enhance level
   stats: {
     maxHp: number;
     atk: number;
@@ -112,6 +114,7 @@ export function buildLocalPlayerProfile(): PvpHeroProfile {
     trimColor: save.trimColor,
     level: save.level || 1,
     equipped: { ...save.equipped },
+    look: myGear(),
     stats,
     deck,
     deckLevels,

@@ -2,6 +2,7 @@
  * The duelling ring at the top of the PvP Arena (PATCH 227): heroes stand on the ice of the painted
  * colosseum (CSS background of #pvpScreen). One canvas, one art pixel = 2 CSS px, ~10 fps, asleep when hidden.
  */
+import { myGear, type GearLook } from '../graphics/gearLook';
 import type { ClassId } from '../data/racesAndClasses';
 import { drawUnitIcon } from '../graphics/blockArt';
 import { sharedImage } from '../graphics/assetLoader';
@@ -50,8 +51,8 @@ function draw(): void {
     c.fillStyle = 'rgba(20, 28, 74, 0.45)';
     c.fillRect(x - r + 2, y - 2, r * 2 - 4, 1); c.fillRect(x - r, y - 1, r * 2, 2); c.fillRect(x - r + 2, y + 1, r * 2 - 4, 1);
   };
-  const hero = (cls: ClassId, x: number, y: number, flip = false, dark = false) => {
-    const f = mapHeroFrame(false, 0, t + x * 0.037, cls);
+  const hero = (cls: ClassId, x: number, y: number, flip = false, dark = false, gear: GearLook | null = null) => {
+    const f = mapHeroFrame(false, 0, t + x * 0.037, cls, gear);
     if (!f) return;
     let src: CanvasImageSource = f;
     if (dark) {
@@ -61,9 +62,10 @@ function draw(): void {
       src = shade;
     }
     c.save();
-    c.translate(x, y - 31);
+    const pad = dark ? 0 : f.width - 32; // room for the hat and the glow
+    c.translate(x, y - 31 - pad);
     if (flip) c.scale(-1, 1);
-    c.drawImage(src, -16, 0);
+    c.drawImage(src, -16 - pad / 2, 0);
     c.restore();
   };
 
@@ -75,7 +77,7 @@ function draw(): void {
     const y = h - 22, gap = Math.min(66, mid - 22), img = sharedImage(VS);
     // the emblem hangs in the air between them and sways a little
     if (img.complete && img.naturalWidth) c.drawImage(img, mid - 32, Math.max(1, y - 58) + Math.round(Math.sin(t * 1.6) * 1.4));
-    shadow(mid - gap, y, 12); hero(scene.me, mid - gap, y);
+    shadow(mid - gap, y, 12); hero(scene.me, mid - gap, y, false, false, myGear());
     shadow(mid + gap, y, 12);
     if (scene.foe) hero(scene.foe, mid + gap, y, true);
     else {
@@ -93,7 +95,7 @@ function draw(): void {
       const x = Math.round(mid + (i - (n - 1) / 2) * step), y = h - (id ? 22 : 13);
       shadow(x, y, 11);
       if (id) c.drawImage(unit(id), x - 16, y - 30 - (Math.sin(t * 2.4 - i * 0.8) > 0.8 ? 1 : 0));
-      else hero(me, x, y);
+      else hero(me, x, y, false, false, myGear());
     });
   }
 }
