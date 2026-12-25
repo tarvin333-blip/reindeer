@@ -1732,7 +1732,7 @@ function applyDeathPenalty(): string {
     if (encounter.active) save.expedition = null;
   }
   persistSave();
-  return `-${lost} XP (${rate}%)`;
+  return lost ? `-${lost} XP (${rate}%)` : "No XP lost";
 }
 
 function playDeathScene(loss: string): void {

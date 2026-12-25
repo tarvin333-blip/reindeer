@@ -4658,7 +4658,7 @@ canvas.board-preview.held { cursor:grabbing; }
 
 /* the bag in the Wilds is a button: gold = open and use, red HEAL = you are hurt and carry food */
 #exploreScreen .lobby-top > div:first-child { min-width: 0; overflow: hidden; } #exploreScreen .lobby-top > div:last-child { flex: none; }
-@media (max-width: 380px) { #exploreScreen .lobby-top .res-chip { min-width: 0 !important; padding-inline: 4px; font-size: 13px; } #exploreScreen .lobby-top .px-btn { padding-inline: 5px !important; } #exZone { font-size: 6px !important; } }
+@media (max-width: 380px) { #exploreScreen .lobby-top .res-chip { min-width: 0 !important; padding-inline: 4px; font-size: 13px; } #exploreScreen .lobby-top .px-btn { padding-inline: 5px !important; } #exZone { font-size: 12px !important; } }
 .ex-bag { position: relative; font-size: 14px; padding: 4px 8px; gap: 3px; }
 .ex-bag b { min-width: 14px; padding: 0 3px; margin-left: 2px; font-size: 13px; line-height: 15px; text-align: center; color: #fff; background: #b8272c; text-shadow: none; }
 .ex-bag b:empty { display: none; }
@@ -4891,3 +4891,13 @@ canvas.board-preview.held { cursor:grabbing; }
 .shop-rpg-upgrade-bar .up-next { -webkit-line-clamp: 3; }
 #campDrawer .gift-row .px-btn { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1px; line-height: 1.1; }
 #campDrawer .gift-row .px-btn :is(b, i) { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-size: 12.5px; }
+
+/* First steps in the Wilds (PATCH 269): five things, one icon each */
+.wild-tips { display: flex; flex-direction: column; gap: 7px; }
+.wild-tip { display: flex; align-items: center; gap: 10px; padding: 6px 9px; text-align: left; line-height: 1.2; background: rgba(42,35,54,0.08); }
+.wild-tip i { flex: 0 0 30px; font-size: 27px; line-height: 1; font-style: normal; text-align: center; }
+.wild-tip b { display: block; color: var(--berry-d); font-size: 16px; }
+.wild-note { margin-top: 9px; font-size: 14px; line-height: 1.3; color: var(--ink-muted); }
+/* a long enemy name takes two lines and stays clear of the picture; fights without stars must not pull it up (PATCH 269) */
+#winModal #winStars:empty { display: none !important; }
+#winModal #winTitle { text-wrap: balance; }

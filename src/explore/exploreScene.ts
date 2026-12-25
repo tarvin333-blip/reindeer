@@ -866,16 +866,14 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
     if (!save.seenHints.includes('explore_tut')) {
       save.seenHints.push('explore_tut');
       persistSave();
-      showModal('🧭 WELCOME TO THE WILDS', [
-        '• <b>Tap or drag</b> to walk. Every trip is a brand-new, <b>big</b> map hidden in <b>fog</b> — the mini-map (top right) fills in as you explore.',
-        '• 💀 Find the narrow pass in the north. Explore it before tapping ahead. Beat the boss to unlock the next zone!',
-        '• Walk with the <b>joystick</b> or tap the ground. • <b>ATTACK</b> (Space) can swing freely. Only a highlighted target can be hit. Mages and archers can strike from farther away. Normal enemies 3+ levels below you fall immediately for full rewards. Stronger enemies, Elites, bosses and Hard enemies start a battle with one free hit and 3s stun. Touching enemies starts a normal fight.',
-        '• Tap a <b>gold star</b> at a local site to walk there and explore. Choose a reward, find a clue, solve a puzzle or guide a fox home at RESCUE. 📦 Walk to a chest for loot. Tap it nearby to open or close it again. <b>?</b> events and the <b>ELITE</b> guard give <b>loot</b>. Sell loot at the <b>Item Shop</b>.',
-        '• 📍 Every map hides <b>5 landmarks</b> (purple on the mini-map): guarded ruins, an abandoned hut, a giant tree, a crystal spring and a deep pit. Walk up to one to explore it!',
-        '• 🎒 Tap the <b>bag</b> (top bar) to eat soup and heal, or arm a buff for the next fight.',
-        '• 🌀 <b>WARP stones</b> heal you and save your spot. Come back to the same map from the Village Gate.',
-        '• HP carries over between fights. If you fall you lose some XP — never your coins, loot or gear.'
-      ].join('<br>'), [{ label: 'LET\'S GO!', cls: 'btn-sage' }]);
+      const row = (icon: string, head: string, text: string) => `<div class="wild-tip"><i>${icon}</i><span><b>${head}</b>${text}</span></div>`;
+      showModal('WELCOME TO THE WILDS', `<div class="wild-tips">${[
+        row('🧭', 'WALK', 'Use the stick, or tap the ground.'),
+        row('⚔️', 'STRIKE FIRST', 'ATTACK a monster before it touches you: a free hit, 3 s of stun and +20% ULT.'),
+        row('⭐', 'LOOK AROUND', 'Stars, ? signs, chests and landmarks pay loot. Cook with it, craft with it or sell it.'),
+        row('🌀', 'WARP STONES', 'They heal you and keep your place on this map.'),
+        row('💀', 'GO NORTH', 'The guardian waits there. Beat it to open the next zone.')
+      ].join('')}</div><div class="wild-note">HP stays as it is between fights: eat from your 🎒 BAG. If you fall you lose a little XP, never coins, loot or gear. More in Settings > MANUAL.</div>`, [{ label: 'LET\'S GO!', cls: 'btn-sage' }]);
     }
   });
 }
