@@ -4465,11 +4465,11 @@ canvas.board-preview.held { cursor:grabbing; }
 .set-sw.on { text-align: left; color: #f1ffe8; background: #4a8f5c; box-shadow: inset 0 0 0 2px #a9dc9a, inset 0 5px 0 #0003; }
 .set-sw i { position: absolute; top: 4px; left: 4px; width: 20px; height: 22px; background: linear-gradient(#e6e2fa 0 4px, #b9b3d8 4px 17px, #857fb0 17px); box-shadow: 0 0 0 1px #14102a; transition: left .14s steps(4, end); }
 .set-sw.on i { left: 38px; background: linear-gradient(#fff 0 4px, #ffe6ad 4px 17px, #d9a24a 17px); }
-:is(.set-mix, .control-slider) input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 32px; margin: 0; background: none; cursor: pointer; }
-:is(.set-mix, .control-slider) input::-webkit-slider-runnable-track { height: 12px; background: linear-gradient(#fff6 0 2px, #0000 2px 9px, #0003 9px), linear-gradient(90deg, #7cc4ee var(--v, 50%), #0e0b20 0); box-shadow: 0 0 0 2px #14102a, 0 0 0 3px #7f8fb0; }
-:is(.set-mix, .control-slider) input::-moz-range-track { height: 12px; background: linear-gradient(90deg, #7cc4ee var(--v, 50%), #0e0b20 0); box-shadow: 0 0 0 2px #14102a, 0 0 0 3px #7f8fb0; }
-:is(.set-mix, .control-slider) input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; margin-top: -7px; border: 0; background: linear-gradient(#fff 0 4px, #ffe6ad 4px 20px, #d9a24a 20px); box-shadow: 0 0 0 2px #14102a; }
-:is(.set-mix, .control-slider) input::-moz-range-thumb { width: 16px; height: 26px; border: 0; background: linear-gradient(#fff 0 4px, #ffe6ad 4px 20px, #d9a24a 20px); box-shadow: 0 0 0 2px #14102a; }
+:is(.set-mix, .control-slider, .stall-price) input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 32px; margin: 0; background: none; cursor: pointer; }
+:is(.set-mix, .control-slider, .stall-price) input::-webkit-slider-runnable-track { height: 12px; background: linear-gradient(#fff6 0 2px, #0000 2px 9px, #0003 9px), linear-gradient(90deg, #7cc4ee var(--v, 50%), #0e0b20 0); box-shadow: 0 0 0 2px #14102a, 0 0 0 3px #7f8fb0; }
+:is(.set-mix, .control-slider, .stall-price) input::-moz-range-track { height: 12px; background: linear-gradient(90deg, #7cc4ee var(--v, 50%), #0e0b20 0); box-shadow: 0 0 0 2px #14102a, 0 0 0 3px #7f8fb0; }
+:is(.set-mix, .control-slider, .stall-price) input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; margin-top: -7px; border: 0; background: linear-gradient(#fff 0 4px, #ffe6ad 4px 20px, #d9a24a 20px); box-shadow: 0 0 0 2px #14102a; }
+:is(.set-mix, .control-slider, .stall-price) input::-moz-range-thumb { width: 16px; height: 26px; border: 0; background: linear-gradient(#fff 0 4px, #ffe6ad 4px 20px, #d9a24a 20px); box-shadow: 0 0 0 2px #14102a; }
 .set-tiles { flex: 1 0 64px; max-height: 118px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .set-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 3px; font: inherit; color: #fff3d6; text-shadow: inherit; cursor: pointer; background: #37325f; border: 0; box-shadow: inset 0 0 0 2px #6a649c, inset 0 4px 0 2px #ffffff14; }
 .set-tile span { font-size: 30px; line-height: 1; } .set-tile b { font-size: 13.5px; line-height: 1.05; }
@@ -4971,3 +4971,14 @@ canvas.board-preview.held { cursor:grabbing; }
 .farm-treats .px-btn { padding: 1px 4px; font-size: 13px; }
 .farm-rod { min-width: 150px; min-height: 42px; }
 .farm-panel .info-price { display: flex; align-items: center; gap: 4px; }
+
+/* ===== Player stalls (PATCH 281) ===== */
+.stall-tabs { margin: 3px 0; } .stall-tabs .px-btn { flex: 1; min-height: 32px; padding: 3px 4px; font-size: 14px; white-space: nowrap; }
+.stall-empty { color: #ffe9b0; background: #2a1720e6; border: 2px solid #c08a3c; padding: 12px; margin: 14px 10px; text-align: center; line-height: 1.35; }
+.stall-front { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 2px 6px 8px; background: #2a1720e6; border: 2px solid #c08a3c; }
+.stall-front input { flex: 1; min-width: 0; text-align: center; font: inherit; font-size: 16px; color: #fff3d6; background: #4a2130; border: 2px solid #dfb96e; padding: 5px 4px; }
+.stall-places { display: flex; gap: 7px; } #campDrawer .stall-places .icon-tile { position: relative; width: 46px; height: 46px; display: grid; place-items: center; }
+.stall-head { display: flex; align-items: center; gap: 8px; } .stall-head .info-head { flex: 1; min-width: 0; }
+.stall-step, .stall-price { display: flex; align-items: center; gap: 6px; } .stall-step b { min-width: 28px; text-align: center; font-size: 17px; }
+.stall-step .px-btn, .stall-price .px-btn { min-width: 34px; min-height: 32px; padding: 2px; font-size: 18px; } #stallPrice { flex: 1; min-width: 0; }
+.info-panel .short { color: #b8272c; }

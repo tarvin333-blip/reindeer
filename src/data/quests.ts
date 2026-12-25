@@ -16,7 +16,7 @@ import { getBondLevel } from './tavernData';
 
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
-  | 'harvest' | 'giant_crop' | 'raise' | 'fish'
+  | 'stall_put' | 'stall_sold' | 'stall_buy' | 'harvest' | 'giant_crop' | 'raise' | 'fish'
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
@@ -80,6 +80,9 @@ function tourQuest(id: string, title: string, goal: string, reward: QuestReward)
   return { id: 'qt_' + id, chain: 'tour_' + id, npc: 'elder', title, goal, reward, target: c.features.length,
     when: c.open, state: s => looked(s, c), teach: `${c.lead} The Elder shows you around: ${c.features.map(f => f.name).join(', ')}.` };
 }
+
+/** The player stalls exist only once the database rules are published (online/market.ts remembers it on this device). */
+const stallsLive = (): boolean => { try { return localStorage.getItem('reindeer_market_open_v1') === '1'; } catch { return false; } };
 
 export const QUESTS: QuestDef[] = [
   // ── Tours of newly unlocked features (PATCH 232): started and claimed by ui/unlockTour.ts ──
@@ -191,6 +194,12 @@ export const QUESTS: QuestDef[] = [
     goal: 'Wear all 3 pieces of one set', reward: { sp: 1, loot: { star_frag: 2 } }, go: { fac: 'cabin', sub: 'hero' } },
 
   // ── Shopkeeper: items & bag ──
+  { id: 'qs_stall', chain: 'stalls', npc: 'shop', title: 'Open for Business', target: 1, key: 'stall_put', minLevel: 5, when: stallsLive,
+    teach: 'Item Shop > <b>STALLS</b> is where heroes trade with each other. Your stall has a name and three places. A weapon of another class is worth nothing to you, but a lot to somebody else!',
+    goal: 'Put something on your stall', reward: { coins: 80 }, go: { fac: 'shop', sub: 'stalls' } },
+  { id: 'qs_stall_sold', chain: 'stalls', npc: 'shop', title: 'A Good Merchant', target: 3, key: 'stall_sold', when: stallsLive,
+    teach: 'Goods near or under the usual price go fast. The market keeps 5%, the rest is yours the next time you are in the village.',
+    goal: 'Sell 3 times on your stall', reward: { gems: 3, loot: { enh_stone: 5 } }, go: { fac: 'shop', sub: 'stalls' } },
   { id: 'qs_winter_market', chain: 'winter_market', npc: 'shop', title: 'The Winter Market', needStar: 15, target: 1, key: 'endgame_buy',
     teach: 'After Krampus, Shop LV.6–10 reveals new goods. Packs deliver every item at once. Keep enough Bag space; Star Fragments are never sold.',
     goal: 'Buy one Winter Market item', reward: { coins: 100, loot: { enh_stone: 2 } }, go: { fac: 'shop' } },

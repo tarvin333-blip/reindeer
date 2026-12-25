@@ -1,3 +1,4 @@
+import { fixStall, type Listing, type StallSave } from '../data/market';
 import { fixFarm, type FarmSave } from '../data/farm';
 import { CATALOG_SIZE, ZONE_COUNT } from '../data/realms';
 import { equippedRunes, type Rune } from '../data/runes';
@@ -38,6 +39,8 @@ export interface SaveState {
   facilities: Record<FacilityId, number>; // 0 = locked, 1..10 = upgraded level
   activeBuffs: string[]; // Shop consumables queued for next battle
   farm?: FarmSave; // PATCH 280
+  stall?: StallSave; // PATCH 281: my stall on the market
+  buying?: Listing; // a purchase that waits for the server's answer
   unitBonds: Record<string, number>; // unitId -> bond XP (Phase D)
   claimedQuests: string[]; // claimed Tavern quest IDs (Phase D)
   questStats: { wins: number; combos: number }; // tracked quest progress
@@ -312,6 +315,7 @@ export function loadSave(): void {
   if (!Array.isArray(save.activeBuffs)) save.activeBuffs = [];
   if (!save.unitBonds || typeof save.unitBonds !== 'object') save.unitBonds = {};
   if (save.farm) save.farm = fixFarm(save.farm);
+  if (save.stall) save.stall = fixStall(save.stall);
   if (!Array.isArray(save.claimedQuests)) save.claimedQuests = [];
   if (!save.questStats || typeof save.questStats !== 'object') save.questStats = { wins: 0, combos: 0 };
   if (!save.loot || typeof save.loot !== 'object') save.loot = {};

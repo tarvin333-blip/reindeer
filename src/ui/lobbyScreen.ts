@@ -1,3 +1,4 @@
+import { marketTick, stallsDraw, stallsHtml, stallsOpen } from './marketTab';
 import { farmFab } from './farmScreen';
 import { dev } from '../state/saveStore';
 import { myGear, nextGlow } from '../graphics/gearLook';
@@ -337,7 +338,7 @@ export function openFacilityTab(id: FacilityId, sub: string): void {
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
   } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills' | 'runes';
   else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'cook' | 'quests' | 'bond';
-  else if (id === 'shop' && (sub === 'buy' || sub === 'sell' || sub === 'skins')) setShopTabSilent(sub);
+  else if (id === 'shop' && (sub === 'buy' || sub === 'sell' || sub === 'skins' || sub === 'stalls')) setShopTabSilent(sub);
   openFacilityDrawer(id);
 }
 
@@ -1046,7 +1047,7 @@ export function renderLobby(): void {
   const fid = uiFlags.activeDrawer;
   if (!fid) {
     drawer.classList.remove('open');
-    if (!showPendingEnding() && !showUnlocks()) { startGuidedTutorial('camp', false); mailTick(); }
+    if (!showPendingEnding() && !showUnlocks()) { startGuidedTutorial('camp', false); mailTick(); marketTick(); }
     requestAnimationFrame(() => syncCampQuestSpotlight());
     return;
   }
@@ -1403,7 +1404,7 @@ function sortedGear(ids: string[]): string[] {
     RARITY_ORDER[itemRarity(b)] - RARITY_ORDER[itemRarity(a)] || gearPlus(b) - gearPlus(a));
 }
 
-const statLine = (id: string, plus: number): string => {
+export const statLine = (id: string, plus: number): string => {
   const it = ITEMS[id];
   const m = plusMult(plus);
   const f = (v: number) => Math.round(v * m);
@@ -1626,7 +1627,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   }
 }
 
-type ShopTab = 'buy' | 'sell' | 'skins';
+type ShopTab = 'buy' | 'sell' | 'stalls' | 'skins';
 let shopTab: ShopTab = 'buy';
 function setShopTabSilent(t: ShopTab): void {
   shopTab = t;
@@ -1665,10 +1666,17 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       <button class="inv-filter-btn ${shopTab === 'buy' ? 'active' : ''}" onclick="setShopTab('buy')">BUY</button>
       <button class="inv-filter-btn ${shopTab === 'sell' ? 'active' : ''}" onclick="setShopTab('sell')">SELL${lootEntries.length ? ` (${lootEntries.length})` : ''}</button>
       <button class="inv-filter-btn ${shopTab === 'skins' ? 'active' : ''}" onclick="setShopTab('skins')">SKINS</button>
-      <span class="fit-tabs-note">${shopTab === 'skins' ? '' : shopTab === 'buy' ? (discPct > 0 ? `🏷️ -${discPct}%` : '') : shopLv > 0 ? `+${Math.round((lootMult - 1) * 100)}% price` : ''}</span>
+      ${stallsOpen() ? `<button class="inv-filter-btn ${shopTab === 'stalls' ? 'active' : ''}" onclick="setShopTab('stalls')">STALLS</button>` : ''}
+      <span class="fit-tabs-note">${shopTab === 'skins' || shopTab === 'stalls' || stallsOpen() ? '' : shopTab === 'buy' ? (discPct > 0 ? `🏷️ -${discPct}%` : '') : shopLv > 0 ? `+${Math.round((lootMult - 1) * 100)}% price` : ''}</span>
     </div>`;
 
   let grid = '', info = '';
+  if (shopTab === 'stalls' && !stallsOpen()) shopTab = 'buy';
+  if (shopTab === 'stalls') {
+    container.innerHTML = tabs + stallsHtml();
+    stallsDraw(container);
+    return;
+  }
   if (shopTab === 'skins') {
     const list = visibleBoards();
     const item = list.find(b=>b.id===gridSel.skin) || equippedBoard();
@@ -2276,7 +2284,7 @@ export function craftItem(id: string): void {
 }
 
 /** Block colour chip, colour bonus and set bonuses for the item card (PATCH 109). */
-function gearExtraHtml(id: string): string {
+export function gearExtraHtml(id: string): string {
   const it = ITEMS[id];
   if (!it) return '';
   const c = colorOfItem(it);

@@ -136,6 +136,8 @@ export async function signOutAccount(): Promise<void> {
   changed();
 }
 
+/** For other owner-only requests (player stalls). '' = not signed in. */
+export const authToken = (): Promise<string> => idToken();
 async function idToken(): Promise<string> {
   if (!fbUser) return '';
   try { token = await fbUser.getIdToken(); } catch { /* keep the old one */ }

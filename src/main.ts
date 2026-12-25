@@ -1,3 +1,4 @@
+import { marketAct } from './ui/marketTab';
 import { closeFarm, farmAct, initFarmInputs, openFarm, renderFarmScreen } from './ui/farmScreen';
 import { gearLookSheets } from './graphics/gearLook';
 import { drawArena } from './graphics/arenaArt';
@@ -166,7 +167,7 @@ if (import.meta.env.DEV) Object.assign(window, {
 });
 
 Object.assign(window, {
-  openFarm, closeFarm, farmAct, cookFarmDish,
+  marketAct, openFarm, closeFarm, farmAct, cookFarmDish,
   openQuestLog,
   openQuestLogWilds,
   closeQuestLog,
