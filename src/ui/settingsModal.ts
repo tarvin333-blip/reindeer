@@ -182,7 +182,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Villagers with a <b>?</b> have a quest (pale ? = new, gold ? = done, come back to claim). <b>!</b> = a free gift or event.',
       'Each villager teaches one part of the game: Elder = blocks & combat (and later the Wilds), Smith = gear & forge, Shopkeeper = items & bag, Bartender = units, bonds & skills.',
       'Rewards you cannot get anywhere else: skill points, Boss Cores, quest-only gear and board perks (Opening Star, Chain Star, Orb Magnet).',
-      'The 📜 bar at the top tracks one quest. Tap it for the Quest Log: ACTIVE / NEW / BOUNTY / DONE, with GO to jump to the right place.'
+      'The 📜 bar at the top tracks one quest. Tap it for the Quest Log: ACTIVE / NEW / DAILY / BOUNTY / DONE, with GO to jump to the right place.',
+      'DAILY (from hero LV.3): three small tasks a day, one on the board, one in the Wilds, one in the village. They count by themselves; claim all three for 2 Snow Gems and 3 Enhance Stones. Missing a day costs nothing.'
     ]
   },
   {

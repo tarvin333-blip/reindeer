@@ -63,6 +63,7 @@ export interface SaveState {
   hoards?: { d: string; keys: string[] }; // guardians' hoards opened today (zone-mode), PATCH 235
   kindness?: number; // 0-4: kind choices in Wilds events, the fifth pays a gift (PATCH 234)
   tour?: Record<string, number>; // features looked at per unlock chapter (PATCH 232, data/unlocks.ts)
+  daily?: { d: string; t: number[]; b: number[]; got: number[] }; // PATCH 267: day, tasks, counters when it began, tasks paid
   raidDay?: { d: string; n: number }; // fully paid boss raids today (PATCH 231)
   duelDay?: { d: string; n: number }; // live friend duel rewards claimed today (PATCH 65, max DUEL_DAILY)
   pvpWins?: number;

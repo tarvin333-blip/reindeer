@@ -4869,3 +4869,13 @@ canvas.board-preview.held { cursor:grabbing; }
 #battleScreen .tight { font-size: 13px; letter-spacing: -.1px; }
 /* no pair in hand: the button rests as dark glass instead of a washed-out gold coin */
 #iceArena .swap-fab:not(.ready) { background: #14142ad9; color: #cfc3a0; border-color: #6d5a3a; box-shadow: none; }
+
+/* Quest log: five tabs on one line (PATCH 267) */
+.q-tabs { flex-wrap: nowrap; }
+.q-tabs .inv-filter-btn { flex: 1 1 auto; min-width: 0; padding-left: 3px; padding-right: 3px; white-space: nowrap; }
+.q-bounty, .q-bt b { text-align: left; }
+.q-bt { gap: 8px; }
+.q-bt span { flex: none; }
+.q-bounty.claimed { opacity: 1; background: #cfc3ad; color: #6d6072; }
+/* the plank text wraps to a second line rather than ending in "..." */
+#battleScreen .tight { white-space: normal; line-height: 1; text-overflow: clip; }

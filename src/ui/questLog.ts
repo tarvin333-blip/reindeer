@@ -4,9 +4,10 @@
  */
 import { SFX } from '../audio/sfx';
 import { QUESTS, QUEST_MAP, type QuestDef } from '../data/quests';
+import { claimDaily, DAILY_BONUS, DAILY_LEVEL, dailyCoins, dailyList, dailyOpen, dailyReady } from '../data/daily';
 import { TAVERN_QUESTS } from '../data/tavernData';
 import { VILLAGE_NPC_MAP } from '../data/campEvents';
-import { save } from '../state/saveStore';
+import { persistSave, save } from '../state/saveStore';
 import {
   acceptQuest,
   claimQuest,
@@ -24,7 +25,7 @@ import { showToast } from './screenManager';
 import { gateTask, setExplorePaused, wildsGoal } from '../explore/exploreScene';
 import { claimTavernQuest, closeFacilityDrawer, openFacilityDrawer, openFacilityTab, renderLobby } from './lobbyScreen';
 
-type Tab = 'active' | 'new' | 'bounty' | 'done';
+type Tab = 'active' | 'new' | 'daily' | 'bounty' | 'done';
 let tab: Tab = 'active';
 let sel = '';
 let inWilds = false; // opened from the Wilds HUD: the explore scene is paused and GO is hidden
@@ -41,6 +42,7 @@ function listFor(t: Tab): QuestDef[] {
   const want: Record<Tab, QuestStatus[]> = {
     active: ['ready', 'active'],
     new: ['available', 'locked'],
+    daily: [],
     bounty: [],
     done: ['claimed']
   };
@@ -111,6 +113,29 @@ function bountyHtml(): string {
   return `<div class="fit-scroll q-list">${rows}</div>`;
 }
 
+function dailyHtml(): string {
+  if (!dailyOpen(save)) return `<div class="fit-scroll q-list"><div class="info-text" style="padding:8px">Daily tasks begin at hero <b>LV.${DAILY_LEVEL}</b>.</div></div>`;
+  const list = dailyList(save), paid = list.filter(t => t.got).length, h = Math.max(1, Math.ceil(24 - (Date.now() % 864e5) / 36e5));
+  const rows = list.map((t, i) => `<div class="q-bounty q-daily ${t.got ? 'claimed' : ''}">
+      <div class="q-bt"><b>${t.icon} ${esc(t.text)}</b><span>${t.got ? '✅' : `${t.have}/${t.n}`}</span></div>
+      <div class="q-bd">💰 ${dailyCoins(save.level)}\u00a0G</div>
+      ${!t.got && t.have >= t.n ? `<button class="px-btn btn-gold" style="font-size:14px;padding:6px 8px" onclick="claimDailyClick(${i})">🎁 CLAIM</button>` : bar(t.have, t.n)}
+    </div>`).join('');
+  return `<div class="fit-scroll q-list">${rows}</div>
+    <div class="px-inset info-panel"><div class="info-head"><span>🎁 ALL THREE</span><span class="info-tag">${paid}/3</span></div>
+    <div class="info-text">${paid === 3 ? '<b>All done for today.</b> Well played!' : `Claim all three for <b>${DAILY_BONUS.gems} Snow Gems</b> and <b>${DAILY_BONUS.stones} Enhance Stones</b>.`}</div>
+    <div class="info-text q-teach">They count by themselves. New tasks in ${h}h. Missing a day costs nothing.</div></div>`;
+}
+export function claimDailyClick(i: number): void {
+  const r = claimDaily(save, i);
+  if (!r) return;
+  SFX.win();
+  persistSave();
+  showToast(r.bonus ? `🎁 All three done! ${DAILY_BONUS.gems} Snow Gems and ${DAILY_BONUS.stones} Enhance Stones` : `🎁 Daily task: +${r.coins}\u00a0G`);
+  if (!inWilds) renderLobby();
+  render();
+}
+
 function render(): void {
   const body = document.getElementById('questModalBody');
   if (!body) return;
@@ -118,7 +143,11 @@ function render(): void {
   const bountyReady = TAVERN_QUESTS.filter(q => !save.claimedQuests.includes(q.id) && q.getProgress(save) >= q.target).length;
   const tabBtn = (t: Tab, label: string, badge = 0) =>
     `<button class="inv-filter-btn ${tab === t ? 'active' : ''}" onclick="setQuestTab('${t}')">${label}${badge ? ` (${badge})` : ''}</button>`;
-  const tabs = `<div class="fit-tabs">${tabBtn('active', 'ACTIVE', b.ready)}${tabBtn('new', 'NEW', b.offers)}${tabBtn('bounty', 'BOUNTY', bountyReady)}${tabBtn('done', 'DONE')}</div>`;
+  const tabs = `<div class="fit-tabs q-tabs">${tabBtn('active', 'ACTIVE', b.ready)}${tabBtn('new', 'NEW', b.offers)}${tabBtn('daily', 'DAILY', dailyReady(save))}${tabBtn('bounty', 'BOUNTY', bountyReady)}${tabBtn('done', 'DONE')}</div>`;
+  if (tab === 'daily') {
+    body.innerHTML = tabs + dailyHtml();
+    return;
+  }
   if (tab === 'bounty') {
     body.innerHTML = tabs + bountyHtml();
     return;
@@ -140,7 +169,7 @@ export function openQuestLogWilds(): void {
 export function openQuestLog(t?: Tab): void {
   SFX.click();
   const b = questBadge();
-  tab = t || (b.ready || trackedQuest() ? 'active' : b.offers ? 'new' : 'active');
+  tab = t || (!b.ready && dailyReady(save) ? 'daily' : b.ready || trackedQuest() ? 'active' : b.offers ? 'new' : 'active');
   sel = tab === 'active' ? trackedQuest()?.id || '' : '';
   document.getElementById('questModal')?.classList.add('open');
   render();
@@ -213,9 +242,13 @@ export function questGo(id: string): void {
 export function renderQuestTrackers(): void {
   const q = trackedQuest();
   const b = questBadge();
+  const daily = b.ready ? 0 : dailyReady(save);
   let html: string;
   let cls = 'quest-tracker';
-  if (q) {
+  if (daily) {
+    html = `<span class="qt-ic">📅</span><span class="qt-main"><b>Daily task done!</b> tap to claim</span><span class="qt-num">🎁</span>`;
+    cls += ' ready';
+  } else if (q) {
     const st = questStatus(q);
     const p = questProgress(q);
     const rew = questRewardLines(q)[0]?.split(':')[0] || '';
@@ -229,8 +262,8 @@ export function renderQuestTrackers(): void {
     html = `<span class="qt-ic">📜</span><span class="qt-main">QUESTS</span>`;
   }
   // out in the Wilds nobody can hand out quests: without one to follow, the strip names the goal of this map
-  const task = b.ready ? null : gateTask();
-  const wilds = !task && (q || b.ready) ? html : `<span class="qt-ic">🧭</span><span class="qt-main">${task ?? wildsGoal()}</span>`;
+  const task = b.ready || daily ? null : gateTask();
+  const wilds = !task && (q || b.ready || daily) ? html : `<span class="qt-ic">🧭</span><span class="qt-main">${task ?? wildsGoal()}</span>`;
   for (const [id, show] of [['questTracker', html], ['exQuestTracker', wilds]]) {
     const el = document.getElementById(id);
     if (!el) continue;

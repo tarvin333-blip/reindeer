@@ -5,6 +5,7 @@
 import { ITEMS } from '../data/itemsAndStages';
 import { LOOT } from '../data/exploreData';
 import { QUESTS, QUEST_MAP, rewardText, type QKey, type QuestDef, type QuestPerk } from '../data/quests';
+import { dailyList, dailyOpen } from '../data/daily';
 import type { VillageNpcId } from '../data/campEvents';
 import { persistSave, save } from './saveStore';
 
@@ -156,8 +157,11 @@ export function questBadge(): { ready: number; offers: number } {
 export function bumpQuest(key: QKey, n = 1): void {
   if (n <= 0) return;
   const before = QUESTS.filter(q => q.key === key && questStatus(q) === 'active');
+  // read before counting: a new day starts from the counters as they stand
+  const daily = dailyOpen(save) ? dailyList(save).find(t => t.key === key && t.have < t.n) : undefined;
   counters()[key] = (counters()[key] || 0) + n;
-  let changed = before.length > 0;
+  let changed = before.length > 0 || !!daily;
+  if (daily && daily.have + n >= daily.n) setTimeout(() => notify?.('📅 DAILY DONE: tap the 📜 bar to claim'), 1400);
   for (const q of before) {
     // delayed so the action's own toast ("Equipped ...") doesn't cover it
     if (questStatus(q) === 'ready') setTimeout(() => notify?.(`📜 QUEST DONE: ${q.title} — tap the 📜 bar to claim`), 1400);

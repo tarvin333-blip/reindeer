@@ -51,6 +51,7 @@ const LOADING_TIPS: string[] = [
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
   'Every hero walking in your village is a real player who is there right now. Tap one to say hello with a friend request.',
   'Lilac names in the Wilds are avatars of absent players. Stand beside one and press ATTACK to challenge it.',
+  'Three DAILY tasks wait in the Quest Log every day. They count by themselves: just play, then claim.',
   'PK in the Wilds only works between two heroes who both switched it on. A red name means PK on.',
   'Your hero name shows up in other players\' villages, so every hero needs a unique name (rename any time with the pencil in the Cabin).',
   'PvP avatars fight with their owner\'s real combo skill, and after 60 s OVERTIME makes their hits stronger. Finish fast!',

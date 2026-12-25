@@ -148,7 +148,7 @@ import {
 import { openBag, closeBag, useBagItem, setBagTab, selectBagItem } from './ui/bagModal';
 import {
   openQuestLog, closeQuestLog, setQuestTab, selectQuest, acceptQuestClick, claimQuestClick,
-  claimBountyClick, trackQuestClick, questGo, initQuestLog, openQuestLogWilds
+  claimBountyClick, claimDailyClick, trackQuestClick, questGo, initQuestLog, openQuestLogWilds
 } from './ui/questLog';
 if (import.meta.env.DEV) Object.assign(window, {
   __battleDbg: () => battle,
@@ -164,6 +164,7 @@ Object.assign(window, {
   openQuestLog,
   openQuestLogWilds,
   closeQuestLog,
+  claimDailyClick,
   setQuestTab,
   selectQuest,
   acceptQuestClick,
