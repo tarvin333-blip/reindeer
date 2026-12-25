@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-287",
+      "tag": "NEW",
+      "title": "YOUR UNITS GROW UP",
+      "art": "news",
+      "text": "All 20 units have an evolved form. Raise them well and a Dream Egg does the rest.",
+      "lines": [
+        "New looks: Demon Lord, Seraph, Nine-Tailed Fox and more",
+        "Each one leaps out of its block with its own burst",
+        "Dream Eggs lie with the guardians of the Wilds"
+      ],
+      "from": "2026-12-25",
+      "to": "2027-02-28",
+      "go": "farm"
+    },
+    {
       "id": "patch-286",
       "tag": "NEW",
       "title": "SUMMER AT LAST",
@@ -59,21 +74,6 @@
       "from": "2026-12-25",
       "to": "2027-02-28",
       "go": "wilds"
-    },
-    {
-      "id": "patch-284",
-      "tag": "NEW",
-      "title": "SPRING ON YOUR FARM",
-      "art": "news",
-      "text": "The world stays frozen, but your farm need not be. Build the Season Engine!",
-      "lines": [
-        "Your land is a forest now: clear it and shape it your way",
-        "SPRING and AUTUMN wake strange crops that sell well",
-        "Monsters in the Wilds carry the wild seeds"
-      ],
-      "from": "2026-12-25",
-      "to": "2027-02-28",
-      "go": "farm"
     }
   ],
   "mail": [

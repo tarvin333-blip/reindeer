@@ -14,7 +14,9 @@ import { zoneBeaten } from '../data/craft';
 import { LOOT_BY_ID } from '../data/exploreData';
 import { getBondLevel, BOND_THRESHOLDS } from '../data/tavernData';
 import { COLOR_GROUP_STYLE, getUnitById, getUnitColorGroup } from '../data/units';
-import { drawUnitIcon, UNIT_SHEET } from '../graphics/blockArt';
+import { evoCrops, evolve, evoNeed, EVO_BOND, EVO_CROPS, EVO_LESSONS, EVO_PCT, isEvolved, unitName } from '../data/evolution';
+import { evolving, paintEvolve, skipEvolve, startEvolve } from './evolveScene';
+import { drawUnitIcon, EMBLEM_SHEET, UNIT_SHEET } from '../graphics/blockArt';
 import { sharedImage } from '../graphics/assetLoader';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
@@ -69,7 +71,7 @@ export function openFarm(): void {
   showScreen('farmScreen');
   const dressed = save.farm;
   for (const x of seasonsOpen(dressed)) for (const path of [SCENE, HOMES, TRIM]) dress(path, x.id); // ready before the engine turns
-  img(WOODS); img(TUFTS); img(SHADE);
+  img(WOODS); img(TUFTS); img(SHADE); sharedImage(EMBLEM_SHEET);
 }
 export function closeFarm(): void {
   SFX.close();
@@ -331,7 +333,9 @@ function paint(t: number, dt: number): void {
     if (p.text) { c.font = '16px "Jersey 15"'; c.textAlign = 'center'; c.fillStyle = '#2a1d33'; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.fillText(p.text, p.x + a, y + b); c.fillStyle = p.color || '#ffe9a8'; c.fillText(p.text, p.x, y); }
   }
   pops = pops.filter(p => (p.t += dt) < 1.1);
+  if (evolving()) { c.setTransform(1, 0, 0, 1, 0, 0); if (paintEvolve(c, W, H, dt, (x, y) => goods(c, 'dream_egg', x, y))) evolved(); }
 }
+function evolved(): void { walkers = []; render(); }
 const GLOW: Record<string, string> = { lamp: '255,214,130', street: '255,214,130', stump: '255,214,130', goldlamp: '255,214,130', xmas: '255,214,130', icelamp: '120,220,240', teallamp: '110,230,220', violet: '196,130,255', fire: '110,190,255', moon: '150,220,255', crystal: '110,230,220', glowtree: '130,210,255', startree: '160,200,255' };
 /** Stepping stones that grow together with their neighbours. */
 function paving(c: CanvasRenderingContext2D, i: number, all: Set<number>): void {
@@ -602,6 +606,7 @@ function touchUnit(w: Walker): void {
 // ───────── panel ─────────
 export function farmAct(a: string, v = ''): void {
   const f = save.farm!;
+  if (evolving()) return;
   if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; held = -1; moving = -1; stripX = 0; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); }
   else if (a === 'tool') { SFX.click(); tool = v as Tool; look = -1; }
   else if (a === 'site') { SFX.click(); site = v as BuildId; placing = false; const q = f.build[site]; if (q) focus(cellX(q.at) + PW, cellY(q.at) + PH); }
@@ -645,6 +650,13 @@ export function farmAct(a: string, v = ''): void {
     SFX.learn(); bumpQuest('raise'); persistSave();
     const w = walkers.find(q => q.id === unit);
     if (w) { w.joy = 1.05; pop(w.x, w.y - 30, { text: `${STAT_TEXT[v as Stat].name} UP!` }); }
+  } else if (a === 'evolve') {
+    const lv = getBondLevel(save.unitBonds[unit] || 0), n = evoNeed(save, unit, lv);
+    if (!evolve(save, unit, lv)) {
+      refuse(!n.egg ? 'Needs a Dream Egg: guardians in the Wilds sleep on them.' : n.crops < EVO_CROPS ? `Needs ${EVO_CROPS} strange crops: ${evoCrops(unit).map(x => LOOT_BY_ID[x].name).join(' or ')}` : `Needs ${EVO_LESSONS} lessons`);
+      return;
+    }
+    bumpQuest('evolve'); persistSave(); startEvolve(unit); return;
   } else if (a === 'treat') {
     const food = HEART_FOOD.find(x => x.id === v);
     if (!food || !have(v) || getBondLevel(save.unitBonds[unit] || 0) >= 5) return;
@@ -680,11 +692,14 @@ function unitPanel(): string {
     return `<div class="farm-stat"><b>${STAT_TEXT[s].name}</b><span class="farm-pips">${Array.from({ length: STAT_MAX }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span><small>+${n * STAT_PCT}% ${STAT_TEXT[s].what}</small>
       <button class="px-btn ${ok ? 'btn-sage' : 'dim'}" ${n >= STAT_MAX ? 'disabled' : ''} onclick="farmAct('teach','${s}')">${n >= STAT_MAX ? 'MAX' : `${pic(c.id)}<span class="${have(c.id) < need ? 'short' : ''}">${need}</span>`}</button></div>`;
   };
+  const need = evoNeed(save, unit, lv), done = isEvolved(save, unit), crop = evoCrops(unit).sort((a, b) => have(b) - have(a))[0];
+  const evo = done ? `<small>★ EVOLVED: +${EVO_PCT}% block damage and own effect in the Wilds.</small>`
+    : `${pic('dream_egg')}<span class="${need.egg ? '' : 'short'}">${need.egg}/1</span>${pic(crop)}<span class="${need.crops < EVO_CROPS ? 'short' : ''}">${need.crops}/${EVO_CROPS}</span><span class="evo-les ${need.lessons < EVO_LESSONS ? 'short' : ''}">LESSONS ${need.lessons}/${EVO_LESSONS}</span><button class="px-btn ${need.ready ? 'btn-gold' : 'dim'}" onclick="farmAct('evolve')">EVOLVE</button>`;
   const treats = HEART_FOOD.filter(x => have(x.id));
   return `<div class="farm-strip">${ids.map(id => { const x = COLOR_GROUP_STYLE[getUnitColorGroup(getUnitById(id))]; return `<button class="icon-tile ${id === unit ? 'sel' : ''}" style="background-color:${x.bg};border-color:${x.rim}" title="${esc(getUnitById(id).name)}" onclick="farmAct('unit','${id}')"><canvas class="px" data-unit="${id}" width="32" height="32"></canvas></button>`; }).join('')}</div>
-    <div class="farm-name"><b>${esc(u.name)}</b><span>♥ ${lv}${lv < 5 ? ` <small>${xp - from}/${next - from}</small>` : ' MAX'}</span><span>LESSONS ${used}/${room}</span>${used ? `<button class="px-btn" onclick="farmAct('reset')">↺</button>` : ''}</div>
+    <div class="farm-name"><b>${esc(unitName(save, unit))}</b><span>♥ ${lv}${lv < 5 ? ` <small>${xp - from}/${next - from}</small>` : ' MAX'}</span><span>LESSONS ${used}/${room}</span>${used ? `<button class="px-btn" onclick="farmAct('reset')">↺</button>` : ''}</div>
     ${row('power')}${row('talent')}${row('spirit')}
-    <div class="farm-treats"><small>${lv >= 5 ? 'Best friends: the bond is full.' : treats.length ? 'TREATS:' : 'Pumpkins and fish are treats: they raise the bond.'}</small>${lv >= 5 ? '' : treats.map(x => `<button class="px-btn" title="${LOOT_BY_ID[x.id].name}" onclick="farmAct('treat','${x.id}')">${pic(x.id)}<span>♥+${x.bond}</span></button>`).join('')}</div>`;
+    <div class="farm-treats ${lv >= EVO_BOND ? 'evo' : ''}">${lv >= EVO_BOND ? evo : ''}<small>${lv >= EVO_BOND ? '' : treats.length ? 'TREATS:' : 'Pumpkins and fish raise the bond. At ♥5 a unit can EVOLVE.'}</small>${lv >= 5 ? '' : treats.map(x => `<button class="px-btn" title="${LOOT_BY_ID[x.id].name}" onclick="farmAct('treat','${x.id}')">${pic(x.id)}<span>♥+${x.bond}</span></button>`).join('')}</div>`;
 }
 function fishPanel(): string {
   const f = save.farm!, at = reel?.at;
@@ -733,7 +748,7 @@ function frame(now: number): void {
   raf = requestAnimationFrame(frame);
   if (!last) last = now;
   // 30 pictures a second while a fish pulls, 15 otherwise
-  if (now - drawn < (reel?.at === 'pull' ? 30 : 62)) return;
+  if (now - drawn < (reel?.at === 'pull' || evolving() ? 30 : 62)) return;
   drawn = now;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -749,6 +764,7 @@ export function initFarmInputs(): void {
   const inUnit = (x: number, y: number): Walker | undefined => [...walkers].sort((a, b) => b.y - a.y).find(q => Math.abs(q.x - x) < 14 && y < q.y + 4 && y > q.y - 32);
   scene.addEventListener('pointerdown', e => {
     if (!save.farm) return;
+    if (evolving()) { if (skipEvolve()) evolved(); return; }
     if (reel) { if (reel.at === 'bite') rod(); return; }
     const [x, y] = at(e), i = cellOf(x, y);
     // a stroke over beds works them; a stroke that starts anywhere else moves the land

@@ -16,7 +16,7 @@ import { getBondLevel } from './tavernData';
 
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
-  | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'deep_fish' | 'deep_new' | 'deep_rare' | 'tackle' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'fish'
+  | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'deep_fish' | 'deep_new' | 'deep_rare' | 'tackle' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'evolve' | 'fish'
   | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
@@ -256,6 +256,9 @@ export const QUESTS: QuestDef[] = [
   { id: 'qs_season', chain: 'farm', npc: 'shop', title: 'Spring in a Glass Dome', target: 1, key: 'season',
     teach: 'The world is frozen, your farm need not be! FARM > BUILD > <b>Season Engine</b>: LV.1 opens SPRING, LV.2 AUTUMN, LV.3 SUMMER. Every season wakes strange crops. Monsters carry the wild seeds.',
     goal: 'Build the Season Engine and change the season', reward: { coins: 150, loot: { seed_spring: 2 } }, go: 'farm' },
+  { id: 'qs_evolve', chain: 'raise', npc: 'shop', title: 'Growing Up', target: 1, key: 'evolve', minLevel: 8,
+    teach: 'A unit that is loved can <b>EVOLVE</b>: bond ♥5, 8 lessons, 2 strange crops of its colour and a <b>Dream Egg</b>. Guardians in the Wilds sleep on those eggs. See FARM > UNITS.',
+    goal: 'Evolve 1 unit', reward: { sp: 1, loot: { enh_stone: 3 } }, go: 'farm' },
   { id: 'qs_wild', chain: 'farm', npc: 'shop', title: 'It Bites Back', target: 2, key: 'wild_crop',
     teach: 'Strange crops need 40 blocks of their colour and only grow in their own season; in another season they sleep, they never die. They sell well and units love them.',
     goal: 'Harvest 2 strange crops', reward: { coins: 200, loot: { compost: 4 } }, go: 'farm' },

@@ -42,6 +42,7 @@ export const LOOT: LootDef[] = [
   { id: 'seed_autumn', name: 'Burning Seed', icon: '🌿', price: 18, zone: -1, use: 'Farm: strange crops in AUTUMN' },
   { id: 'seed_winter', name: 'Starry Seed', icon: '🌿', price: 22, zone: -1, use: 'Farm: strange crops in WINTER' },
   { id: 'seed_summer', name: 'Sunny Seed', icon: '🌿', price: 22, zone: -1, use: 'Farm: strange crops in SUMMER' },
+  { id: 'dream_egg', name: 'Dream Egg', icon: '🌿', price: 150, zone: -1, use: 'Farm > UNITS: lets a unit EVOLVE' },
   { id: 'crop_bell', name: 'Golden Bell Fruit', icon: '🌿', price: 70, zone: -1, use: 'Sells well. Farm > UNITS: a feast for bond' },
   { id: 'crop_snap', name: 'Snapjaw', icon: '🌿', price: 70, zone: -1, use: 'Sells well. Farm > UNITS: a feast for bond' },
   { id: 'crop_chili', name: 'Dragon Chili', icon: '🌿', price: 85, zone: -1, use: 'Sells well. Farm > UNITS: a feast for bond' },

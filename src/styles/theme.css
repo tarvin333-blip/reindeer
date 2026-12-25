@@ -4986,6 +4986,7 @@ canvas.board-preview.held { cursor:grabbing; }
 .farm-pips { display: flex; gap: 2px; } .farm-pips i { width: 9px; height: 12px; background: #cdb98c; box-shadow: inset 0 0 0 1px #7d5a36; } .farm-pips i.on { background: #d9503f; box-shadow: inset 0 0 0 1px #5a1c1c, inset 2px 2px 0 #ff9a7a; }
 .farm-panel .short { color: #b8272c; }
 .farm-treats { display: flex; align-items: center; gap: 5px; min-height: 31px; }
+.farm-treats.evo > canvas { width: 24px; height: 24px; } .farm-treats.evo > span { font-size: 15px; } .farm-treats .evo-les { flex: 1; text-align: center; white-space: nowrap; } .farm-treats.evo > .px-btn { min-height: 30px; padding: 1px 8px; font-size: 15px; }
 .farm-treats .px-btn { padding: 1px 4px; font-size: 13px; }
 .farm-rod { min-width: 150px; min-height: 42px; }
 .farm-panel .info-price { display: flex; align-items: center; gap: 4px; }

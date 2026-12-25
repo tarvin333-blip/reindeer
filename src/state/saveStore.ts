@@ -1,4 +1,5 @@
 import { fixStall, type Listing, type StallSave } from '../data/market';
+import { fixEvolved } from '../data/evolution';
 import { fixTackle, type Tackle } from '../data/deepFish';
 import { farmHelp, fixFarm, type FarmSave } from '../data/farm';
 import { CATALOG_SIZE, ZONE_COUNT } from '../data/realms';
@@ -34,6 +35,7 @@ export interface SaveState {
   inventory: string[];
   stars: Record<number, number>;
   deck: string[]; // 5 active unit IDs
+  evolved?: string[]; eggWait?: number; // PATCH 287: units in their evolved form; guardians beaten since the last Dream Egg
   unlockedUnits: string[]; // unlocked unit IDs from the 20-unit roster
   peakCoins?: number; // highest coin total ever held (class unlock progress)
   unitLevels: Record<string, number>; // unitId -> level (1..10)
@@ -301,6 +303,7 @@ export function loadSave(): void {
   }
   save.unlockedUnits = Array.from(new Set([...DEFAULT_DECK_IDS, ...save.unlockedUnits.filter(id => !!UNIT_MAP[id])]));
 
+  save.evolved = fixEvolved(save.evolved);
   if (!save.unitLevels || typeof save.unitLevels !== 'object') save.unitLevels = {};
   save.unlockedUnits.forEach(id => {
     if (!save.unitLevels[id] || save.unitLevels[id] < 1) save.unitLevels[id] = 1;

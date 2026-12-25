@@ -3,7 +3,9 @@ import { myGear, warmGear } from '../graphics/gearLook';
 import { REALMS } from '../data/realms';
 import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
 import { boardReady } from './boardSkills';
-import { OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
+import { EMBLEM_SHEET, OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
+import { warmEvo } from './evoBurst';
+import { rollEgg } from '../data/evolution';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
 import { arenaPath, setArena } from '../graphics/arenaArt';
@@ -816,6 +818,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
     }
   }
   // PATCH 195: everything on screen at FIGHT is fetched here; later music streams in behind the fight
+  if (save.evolved?.length) imgs.push(EMBLEM_SHEET);
   imgs.push(UNIT_SHEET, OBSTACLE_SHEET, arenaPath(sObj, !!battle.pvpOpponent));
   imgs.push(...boardArtPaths());
   const story = sObj.towerFloor || battle.raid || battle.pvpOpponent || dev.training ? null : getPreBattleStory(sObj.id, save.name, save.classId);
@@ -1079,6 +1082,7 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
   }
   const wild = rollSeed(save.farm, elite, sObj.isBoss);
   if (wild) { save.loot[wild] = (save.loot[wild] || 0) + 1; drops.push(`🌿 ${LOOT_BY_ID[wild].name}`); }
+  if (rollEgg(save, elite, sObj.isBoss)) { save.loot.dream_egg = (save.loot.dream_egg || 0) + 1; drops.push('🌿 Dream Egg'); }
   const stones = rollStoneDrop(elite, sObj.isBoss);
   if (stones) {
     save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;

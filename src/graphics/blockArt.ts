@@ -1,4 +1,5 @@
 import { getUnitById, getUnitColorGroup, type UnitColorGroup } from '../data/units';
+import { save } from '../state/saveStore';
 import { sharedImage } from './assetLoader';
 import type { EnemyObstacleType } from './gridTileRenderer';
 
@@ -8,9 +9,11 @@ import type { EnemyObstacleType } from './gridTileRenderer';
  * tiles = the enemy's, round baubles = Crash Orbs.
  */
 export const UNIT_SHEET = `${import.meta.env.BASE_URL}assets/units/units-32.png`;
+/** One emblem per unit, same columns: what flies out when an evolved unit bursts (PATCH 287). */
+export const EMBLEM_SHEET = `${import.meta.env.BASE_URL}assets/units/emblems-32.png`;
 export const OBSTACLE_SHEET = `${import.meta.env.BASE_URL}assets/units/obstacles-32.png`;
-/** Column order of units-32.png. */
-const UNIT_ORDER = ['ginger_scout', 'elf_barista', 'stag_knight', 'snow_princess', 'polar_guardian', 'cocoa_slime', 'penguin_mage', 'candy_rogue', 'yeti_cub', 'bell_fairy', 'nutcracker', 'winter_owl', 'pine_spirit', 'ice_fox', 'snowman_king', 'krampus_imp', 'mrs_claus', 'crystal_golem', 'star_angel', 'santa_brawler'];
+/** Column order of units-32.png; row 1 = the evolved forms. */
+export const UNIT_ORDER = ['ginger_scout', 'elf_barista', 'stag_knight', 'snow_princess', 'polar_guardian', 'cocoa_slime', 'penguin_mage', 'candy_rogue', 'yeti_cub', 'bell_fairy', 'nutcracker', 'winter_owl', 'pine_spirit', 'ice_fox', 'snowman_king', 'krampus_imp', 'mrs_claus', 'crystal_golem', 'star_angel', 'santa_brawler'];
 /** Column order of obstacles-32.png; its 4 rows are the idle frames (PATCH 189). */
 const OBSTACLE_ORDER = ['ice', 'bomb', 'armor', 'armor1', 'meteor', 'vineroot', 'vine', 'curse', 'snowball', 'snowbig', 'gear', 'gearloose', 'ingot', 'slag', 'lantern', 'mould'];
 /** The picture follows the state of the block, not only its kind. */
@@ -233,14 +236,14 @@ function stamp(c: C, img: CanvasImageSource, col: number, W: number, H: number, 
 }
 
 export function unitBlock(unitId: string, cs: number, fw: number, fh: number, overcharged: boolean, cursed: boolean): HTMLCanvasElement {
-  const g = getUnitColorGroup(getUnitById(unitId));
+  const g = getUnitColorGroup(getUnitById(unitId)), evo = !!save.evolved?.includes(unitId);
   const img = sprite(UNIT_SHEET, UNIT_ORDER.indexOf(unitId));
   const chain = cursed ? sprite(OBSTACLE_SHEET, OBSTACLE_ORDER.indexOf('curse')) : null;
   const power = fw > 1 && fh > 1;
-  return block(`u|${unitId}|${overcharged}|${cursed}|${!!img}|${!!chain}|${fw * fh > 1}`, cs * fw, cs * fh, cs,
+  return block(`u|${unitId}|${evo}|${overcharged}|${cursed}|${!!img}|${!!chain}|${fw * fh > 1}`, cs * fw, cs * fh, cs,
     (c, w, h) => paintJelly(c, w, h, TONES[g], power || overcharged),
     (c, W, H, P) => {
-      if (img) stamp(c, img, UNIT_ORDER.indexOf(unitId), W, H, P);
+      if (img) stamp(c, img, UNIT_ORDER.indexOf(unitId), W, H, P, 32, evo ? 1 : 0);
       if (chain) stamp(c, chain, OBSTACLE_ORDER.indexOf('curse'), W, H, P);
     },
     (c, w, h) => paintGloss(c, w, h, TONES[g], power || overcharged));
@@ -291,7 +294,7 @@ export function obstacleBlock(type: EnemyObstacleType, hp: number, cs: number, c
 }
 
 /** Unit picture for menu tiles: 32px art in a 32 CSS px box. */
-export function drawUnitIcon(el: HTMLCanvasElement | null, unitId: string): void {
+export function drawUnitIcon(el: HTMLCanvasElement | null, unitId: string, evo = !!save.evolved?.includes(unitId)): void {
   if (!el) return;
   if (el.width !== 32) el.width = el.height = 32;
   const c = el.getContext('2d');
@@ -299,6 +302,6 @@ export function drawUnitIcon(el: HTMLCanvasElement | null, unitId: string): void
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, 32, 32);
   const col = UNIT_ORDER.indexOf(unitId), img = sprite(UNIT_SHEET, col);
-  if (img) c.drawImage(img, col * 32, 0, 32, 32, 0, 0, 32, 32);
-  else sharedImage(UNIT_SHEET).addEventListener('load', () => { if (el.isConnected) drawUnitIcon(el, unitId); }, { once: true });
+  if (img) c.drawImage(img, col * 32, evo ? 32 : 0, 32, 32, 0, 0, 32, 32);
+  else sharedImage(UNIT_SHEET).addEventListener('load', () => { if (el.isConnected) drawUnitIcon(el, unitId, evo); }, { once: true });
 }

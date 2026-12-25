@@ -68,6 +68,7 @@ import { startTower, startPvpBattle } from '../battle/battleController';
 import { campState, getCampVisitorById, registerCampCallbacks, walkToFacility } from '../camp/campScene';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
+import { unitName } from '../data/evolution';
 import { drawUnitIcon } from '../graphics/blockArt';
 import { drawMenuHero } from '../graphics/heroSprites';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
@@ -1367,7 +1368,7 @@ function renderCabinContent(container: HTMLElement): void {
     const slotN = uiFlags.selectedDeckSlot;
     const inDeckIdx = save.deck.indexOf(u.id);
     const lv = save.unitLevels[u.id] || 1;
-    const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b> ${unitColorTag(u)}<span class="info-tag">LV.${lv}</span></div>
+    const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${unitName(save, u.id)}</b> ${unitColorTag(u)}<span class="info-tag">LV.${lv}</span></div>
       <div class="info-text">DMG ${getUnitPower(u, lv)} • ${u.trait}<br/><span style="color:var(--ink-muted);">Tile colour = block colour in battle. ⚔ = your STRIKE colour.</span></div>
       <div class="info-actions">${inDeckIdx === slotN
         ? `<button class="px-btn" disabled>✓ IN T${slotN + 1}</button>`
@@ -1616,7 +1617,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
     const cost = Math.round(getUnitUpgradeCost(u, lv) * getForgeDiscountMult(forgeLv));
     const canAfford = save.coins >= cost && lv < maxLv;
     const milestone = lv < MAX_UNIT_LV && nextRk.badge !== rk.badge ? `<br/><b style="color:var(--gold-d);">Next: ${nextRk.badge} skill bonus +${nextRk.effectBonusPct}%!</b>` : '';
-    const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${u.name}</b> ${unitColorTag(u)}<span class="info-tag">LV.${lv}/${MAX_UNIT_LV} ${rk.badge || ''}</span></div>
+    const info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16" style="${unitTileStyle(u)} border:2px solid;"></canvas><b>${unitName(save, u.id)}</b> ${unitColorTag(u)}<span class="info-tag">LV.${lv}/${MAX_UNIT_LV} ${rk.badge || ''}</span></div>
       <div class="info-text">DMG <b>${pwr}</b>${lv < MAX_UNIT_LV ? ` → <b style="color:var(--sage-d);">${nextPwr}</b>` : ' (MAX)'} • ${u.trait}${rk.effectBonusPct > 0 ? ` (+${rk.effectBonusPct}%)` : ''}${milestone}</div>
       <div class="info-actions">${lv >= maxLv
         ? `<button class="px-btn" disabled>${lv >= MAX_UNIT_LV ? '👑 MAX' : `🔒 FORGE LV.${forgeLv + 1}`}</button>`

@@ -6,6 +6,7 @@ import { cancelLiveDuel, getDuelLobbyState, hostLiveDuel, joinLiveDuel, randomLi
 import { CLASSES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
 import { drawMenuHero } from '../graphics/heroSprites';
+import { unitName } from '../data/evolution';
 import { drawUnitIcon } from '../graphics/blockArt';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import {
@@ -173,7 +174,7 @@ function rowHtml(p: PvpHeroProfile, lead: string, sel: boolean, me: boolean): st
 }
 
 const deckHtml = (p: PvpHeroProfile, lv = false) =>
-  `<div class="pvp-deck">${getProfileDeck(p).map(id => `<span title="${getUnitById(id).name}"><canvas data-unit="${id}"></canvas>${lv ? `<small>LV.${p.deckLevels?.[id] || 1}</small>` : ''}</span>`).join('')}</div>`;
+  `<div class="pvp-deck">${getProfileDeck(p).map(id => `<span title="${unitName({ evolved: p.evo }, id)}"><canvas data-unit="${id}" data-evo="${p.evo?.includes(id) ? 1 : 0}"></canvas>${lv ? `<small>LV.${p.deckLevels?.[id] || 1}</small>` : ''}</span>`).join('')}</div>`;
 
 /** the parchment under the list: who is this, what is at stake, CHALLENGE */
 function foePanel(p: PvpHeroProfile, me: PvpHeroProfile): string {
@@ -264,7 +265,7 @@ export function renderPvpScreen(): void {
   const el = document.getElementById('pvpList');
   if (el) el.scrollTop = keep;
   drawn.forEach(p => renderAvatarLater(`av_${p.id}`, p, activeTab === 'match'));
-  body.querySelectorAll<HTMLCanvasElement>('canvas[data-unit]').forEach(c => drawUnitIcon(c, c.dataset.unit!));
+  body.querySelectorAll<HTMLCanvasElement>('canvas[data-unit]').forEach(c => drawUnitIcon(c, c.dataset.unit!, c.dataset.evo ? c.dataset.evo === '1' : undefined));
   hydrateAllIcons();
 }
 

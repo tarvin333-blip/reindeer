@@ -29,6 +29,7 @@ export interface PvpHeroProfile {
   };
   deck?: string[];
   deckLevels?: Record<string, number>;
+  evo?: string[]; // deck units in their evolved form (looks only)
   deckPower: number;
   comboPar?: number; // owner's average strike combo multiplier: the avatar fights at this skill level
   powerScore: number;
@@ -118,6 +119,7 @@ export function buildLocalPlayerProfile(): PvpHeroProfile {
     stats,
     deck,
     deckLevels,
+    evo: deck.filter(id => save.evolved?.includes(id)),
     deckPower,
     comboPar: Math.round((save.comboPar ?? 1.6) * 100) / 100,
     powerScore: computePowerScore(stats, deckPower, save.level || 1),

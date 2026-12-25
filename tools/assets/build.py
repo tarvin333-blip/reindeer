@@ -76,10 +76,13 @@ copy(A+'maps/fox.webp','04-villagers/fox-rescue-sheet.webp','Rescue fox',frames=
 UN=re.search(r"UNIT_ORDER = \[(.*?)\]",open('src/graphics/blockArt.ts').read())[1];UN=re.findall(r"'(\w+)'",UN)
 OB=re.search(r"OBSTACLE_ORDER = \[(.*?)\]",open('src/graphics/blockArt.ts').read())[1];OB=re.findall(r"'(\w+)'",OB)
 U={u[0]:u for u in N['units']}
-copy(A+'units/units-32.png','05-puzzle-blocks/units-sheet.png','The 20 units (deck characters)',False,frames=grid(32,columns=[U[u][1] for u in UN]))
+copy(A+'units/units-32.png','05-puzzle-blocks/units-sheet.png','The 20 units (deck characters); row 1 = evolved forms',False,frames=grid(32,columns=[U[u][1] for u in UN]))
+copy(A+'units/emblems-32.png','08-effects/unit-emblems-sheet.png','One emblem per unit (same columns as the units sheet): flies out when an evolved unit bursts',frames=grid(32,columns=[U[u][1] for u in UN]))
 copy(A+'units/obstacles-32.png','05-puzzle-blocks/obstacles-sheet.png','Trick blocks; the 4 rows are idle frames',frames=grid(32,columns=OB))
 im,ob=sheet(A+'units/units-32.png'),sheet(A+'units/obstacles-32.png')
 for i,u in enumerate(UN):save(cell(im,i,0,32),f'05-puzzle-blocks/units/{slug(U[u][1])}.png',A+'units/units-32.png',f'Unit {U[u][1]}, block colour {U[u][2]}')
+EV=dict(re.findall(r"(\w+): \{ name: '([^']+)', boom",open('src/data/evolution.ts').read()))
+for i,u in enumerate(UN):save(cell(im,i,1,32),f'05-puzzle-blocks/units-evolved/{slug(EV[u])}.png',A+'units/units-32.png',f'Unit {EV[u]}, evolved form of {U[u][1]}')
 for i,o in enumerate(OB):save(cell(ob,i,0,32),f'05-puzzle-blocks/obstacles/{o}.png',A+'units/obstacles-32.png',f'Trick block {o}'+(' (magenta = the part the game recolours)' if o=='mould' else ''),False)
 
 # 06 items -------------------------------------------------------------------------------------------------

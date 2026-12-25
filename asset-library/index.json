@@ -1,7 +1,7 @@
 {
  "base_url": "https://raw.githubusercontent.com/tarvin333-blip/reindeer/main/asset-library/",
  "about": "file = path inside this folder, source = the file the game loads, size = [width, height] in pixels, frames.cell = size of one frame, frames.anchor = the point of impact inside a frame",
- "count": 1236,
+ "count": 1257,
  "assets": [
   {
    "file": "01-heroes/striker/portrait.png",
@@ -2971,7 +2971,44 @@
   {
    "file": "05-puzzle-blocks/units-sheet.png",
    "source": "public/assets/units/units-32.png",
-   "about": "The 20 units (deck characters)",
+   "about": "The 20 units (deck characters); row 1 = evolved forms",
+   "size": [
+    640,
+    64
+   ],
+   "frames": {
+    "cell": [
+     32,
+     32
+    ],
+    "columns": [
+     "Gingerbread Cookie",
+     "Barista Elf",
+     "Reindeer",
+     "Snow Princess",
+     "Ice Shield Polar Bear",
+     "Hot Cocoa Slime",
+     "Wizard Penguin",
+     "Candy Thief",
+     "Chilly Baby Yeti",
+     "Golden Bell Sprite",
+     "Captain Nutcracker",
+     "Snow Owl",
+     "Snow Pine Sprite",
+     "Nine-Tailed Snow Fox",
+     "Snowman King",
+     "Krampus Imp",
+     "Mrs. Santa",
+     "Ice Crystal Golem",
+     "North Star Fairy",
+     "Muscle Santa"
+    ]
+   }
+  },
+  {
+   "file": "08-effects/unit-emblems-sheet.png",
+   "source": "public/assets/units/emblems-32.png",
+   "about": "One emblem per unit (same columns as the units sheet): flies out when an evolved unit bursts",
    "size": [
     640,
     32
@@ -3213,6 +3250,186 @@
    "file": "05-puzzle-blocks/units/muscle-santa.png",
    "source": "public/assets/units/units-32.png",
    "about": "Unit Muscle Santa, block colour crimson",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/gingerbread-knight.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Gingerbread Knight, evolved form of Gingerbread Cookie",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/forest-ranger.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Forest Ranger, evolved form of Barista Elf",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/antler-king.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Antler King, evolved form of Reindeer",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/ice-queen.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Ice Queen, evolved form of Snow Princess",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/glacier-bulwark.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Glacier Bulwark, evolved form of Ice Shield Polar Bear",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/cocoa-king.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Cocoa King, evolved form of Hot Cocoa Slime",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/arch-penguin.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Arch Penguin, evolved form of Wizard Penguin",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/crimson-phantom.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Crimson Phantom, evolved form of Candy Thief",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/horned-yeti.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Horned Yeti, evolved form of Chilly Baby Yeti",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/bell-queen.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Bell Queen, evolved form of Golden Bell Sprite",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/royal-general.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Royal General, evolved form of Captain Nutcracker",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/blizzard-owl.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Blizzard Owl, evolved form of Snow Owl",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/elder-treant.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Elder Treant, evolved form of Snow Pine Sprite",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/nine-tailed-fox.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Nine-Tailed Fox, evolved form of Nine-Tailed Snow Fox",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/snow-emperor.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Snow Emperor, evolved form of Snowman King",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/demon-lord.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Demon Lord, evolved form of Krampus Imp",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/grand-chef.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Grand Chef, evolved form of Mrs. Santa",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/crystal-titan.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Crystal Titan, evolved form of Ice Crystal Golem",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/seraph.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Seraph, evolved form of North Star Fairy",
+   "size": [
+    32,
+    32
+   ]
+  },
+  {
+   "file": "05-puzzle-blocks/units-evolved/golden-fist.png",
+   "source": "public/assets/units/units-32.png",
+   "about": "Unit Golden Fist, evolved form of Muscle Santa",
    "size": [
     32,
     32
@@ -6235,7 +6452,7 @@
   {
    "file": "06-items/deep/dream-egg.png",
    "source": "public/assets/winter/deep.webp",
-   "about": "dream egg: fishing, feast, seed or crop",
+   "about": "Dream Egg: fishing, feast, seed or crop",
    "size": [
     40,
     40

@@ -30,6 +30,7 @@ import {
 } from '../graphics/gridTileRenderer';
 import { sleep } from '../graphics/pixelPrimitives';
 import { spawnGoreDebrisBurst, spawnPixelSplatter, spawnStageSplatter } from '../graphics/splatterFx';
+import { evoMult, isEvolved } from '../data/evolution';
 import { save } from '../state/saveStore';
 import { MONSTER_HAZARDS } from '../data/monsterHazards';
 
@@ -258,6 +259,8 @@ const boardUnderlays: ((ctx: CanvasRenderingContext2D) => void)[] = [];
 export function registerBoardUnderlay(fn: (ctx: CanvasRenderingContext2D) => void): void {
   boardUnderlays.push(fn);
 }
+let evoBurst: ((unit: string, x: number, y: number, blocks: number, nth: number) => void) | null = null;
+export function registerEvoBurst(fn: typeof evoBurst): void { evoBurst = fn; }
 export function registerBoardOverlay(fn: (ctx: CanvasRenderingContext2D) => void): void {
   boardOverlays.push(fn);
 }
@@ -1606,6 +1609,10 @@ async function executeOneDetonationWave(): Promise<boolean> {
     setTimeout(() => SFX.unitCry(uid), idx * 95);
   });
 
+  // evolved units leap out of their blocks (PATCH 287)
+  const grown = cryList.filter(id => isEvolved(save, id)).slice(0, 2); // their own burst replaces the plain rings of light
+  grown.forEach((id, nth, all) => evoBurst?.(id, avgX - ((all.length - 1) * phys.cellSize) / 2, avgY, cluster.length, nth));
+
   for (let ringIdx = 0; ringIdx < sortedDists.length; ringIdx++) {
     const ringCells = ringMap.get(sortedDists[ringIdx])!;
     if (ringIdx) SFX.ring(ringIdx, chain); else SFX.merge(Math.min(6, cluster.length), chain);
@@ -1617,7 +1624,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
       const pt = cellCenter(r, c);
       spawnParticles(pt.x, pt.y, '#d6eeff', 6); // Crystalline ice shards
       spawnParticles(pt.x, pt.y, unit.bg, 7);   // Unit color shards
-      spawnShockwave(pt.x, pt.y, phys.cellSize * 0.95, ringIdx === 0 ? '#dfb96e' : '#bfe3ff', 3);
+      if (!grown.length) spawnShockwave(pt.x, pt.y, phys.cellSize * 0.95, ringIdx === 0 ? '#dfb96e' : '#bfe3ff', 3);
     }
 
     if (ringIdx < sortedDists.length - 1) {
@@ -1626,7 +1633,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
   }
 
   // Grand finale shockwave when a large fused block finishes shattering
-  if (isGiant || chain >= 2) {
+  if ((isGiant || chain >= 2) && !grown.length) {
     spawnShockwave(avgX, avgY, phys.cellSize * (1.6 + cluster.length * 0.25), '#dfb96e', 6);
   }
 
@@ -1649,8 +1656,8 @@ async function executeOneDetonationWave(): Promise<boolean> {
 
   // Damage scaling: Unit Power * Bond Bonus * Forge LV.8 Masterwork * cluster size * Power Block / Overcharge!
   // what the unit learned on the farm (PATCH 280); never against another player
-  const farm = battle.pvpOpponent || battle.liveDuel ? undefined : save.farm, talent = careMult(farm, unitId, 'talent');
-  const bondMult = getBondPowerMult(save.unitBonds?.[unitId] || 0) * careMult(farm, unitId, 'power') * (1 + farmHelp(farm).dmg / 100);
+  const farm = battle.pvpOpponent || battle.liveDuel ? undefined : save.farm, evo = farm ? evoMult(save, unitId) : 1, talent = careMult(farm, unitId, 'talent') * evo;
+  const bondMult = getBondPowerMult(save.unitBonds?.[unitId] || 0) * careMult(farm, unitId, 'power') * evo * (1 + farmHelp(farm).dmg / 100);
   const forgeMasterMult = (save.facilities?.forge || 0) >= 8 ? 1.15 : 1.0;
   const rankEffectMult = 1 + getUnitRankInfo(unitLv).effectBonusPct / 100;
   const powerMult = 1 + powerCellCount * 0.22 + barCellCount * 0.1 + overchargedCount * 0.5;

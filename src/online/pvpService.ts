@@ -1,3 +1,4 @@
+import { fixEvolved } from '../data/evolution';
 import { cleanGear } from '../graphics/gearLook';
 import { CLASSES } from '../data/racesAndClasses';
 import { HAIR_COLORS, TRIM_COLORS } from '../data/palette';
@@ -218,7 +219,7 @@ export function cleanProfile(p: PvpHeroProfile, id: string): PvpHeroProfile | nu
   const q = p.look ?? { head: p.equipped?.head, weapon: p.equipped?.weapon, plus: 0 };
   return { ...p, id, look: cleanGear(q.head, q.weapon, q.plus), name: cleanName(p.name), level: Math.max(1, n(p.level)), rating: n(p.rating), wins: n(p.wins), losses: n(p.losses), starsTotal: n(p.starsTotal), powerScore: n(p.powerScore), deckPower: n(p.deckPower),
     stats: { maxHp: n(s.maxHp), atk: n(s.atk), def: n(s.def), mag: n(s.mag), crit: n(s.crit), spd: n(s.spd) },
-    deckLevels: Object.fromEntries(Object.entries(p.deckLevels || {}).map(([k, v]) => [k, n(v)])), isBot: false };
+    deckLevels: Object.fromEntries(Object.entries(p.deckLevels || {}).map(([k, v]) => [k, n(v)])), evo: fixEvolved(p.evo), isBot: false };
 }
 /** One hero's card, read when somebody taps them (the village no longer downloads everyone's). */
 export async function fetchProfile(id: string): Promise<PvpHeroProfile | null> {

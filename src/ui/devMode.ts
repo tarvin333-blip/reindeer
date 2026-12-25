@@ -117,7 +117,7 @@ function unlockAll(): void {
     clearedCampaign: true, endingSeen: true, hardUnlocked: true, hardCleared: { ...zones }, hellCleared: { ...zones },
     stars: Object.fromEntries(STAGES.filter(s => s.zone <= ZONE_COUNT).map(s => [s.id, 3])),
     facilities: { cabin: 10, forge: 10, tavern: 10, shop: 10, gate: 10 },
-    unlockedUnits: UNITS.map(u => u.id), unitLevels: Object.fromEntries(UNITS.map(u => [u.id, MAX_UNIT_LV])),
+    unlockedUnits: UNITS.map(u => u.id), evolved: UNITS.map(u => u.id), unitLevels: Object.fromEntries(UNITS.map(u => [u.id, MAX_UNIT_LV])),
     inventory: Object.keys(ITEMS), ownedBoards: [...boards.map(b => b.id)], loot: { ...save.loot, enh_stone: 999, star_frag: 999 },
     ultLv: Object.fromEntries(IDS.map(id => [id, 4])), campQuestStep: 9, seenTutorial: true, seenCampTut: true, seenClassTut: true
   });
