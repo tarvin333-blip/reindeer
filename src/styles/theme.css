@@ -4939,20 +4939,23 @@ canvas.board-preview.held { cursor:grabbing; }
 #farmScreen { background: #2b2234 url('/assets/ui/room_shop.webp') center bottom / 100% auto no-repeat; image-rendering: pixelated; gap: 5px; justify-content: flex-start; }
 #farmScreen .lobby-top { background: none; border: none; box-shadow: none; padding: 7px 11px 8px; border-image: url('/assets/ui/tab_off.png') 12 fill / 11px stretch; border-style: solid; border-width: 0; }
 #farmScreen .res-chip { background: #221c30; color: #ffd98a; border-color: #dfb96e; }
-.farm-scene { position: relative; flex: 0 1 416px; min-height: 0; overflow: hidden; margin: 0 4px; box-shadow: 0 0 0 2px #14102a, 0 0 0 4px #e0a440; background: #e2e8f4; touch-action: none; user-select: none; }
-.farm-scene canvas { position: absolute; top: 0; left: 50%; width: 370px; height: 416px; margin-left: -185px; }
+.farm-scene { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; margin: 0 4px; box-shadow: 0 0 0 2px #14102a, 0 0 0 4px #e0a440; background: #e2e8f4; touch-action: none; user-select: none; }
+.farm-scene canvas { position: absolute; top: 0; left: 0; }
 .farm-tabs { display: flex; gap: 4px; flex: none; margin-top: 3px; }
 .farm-tabs .inv-filter-btn { flex: 1; background: none; border: none; color: #d9cdbb; text-shadow: 1px 1px 0 #1d1a1c; min-height: 32px; padding: 5px 4px; border-image: url('/assets/ui/tab_off.png') 8 9 8 9 fill / 8px 9px 8px 9px stretch; border-style: solid; border-width: 0; }
 .farm-tabs .inv-filter-btn.active { color: #fff6dc; border-image: url('/assets/ui/tab_on.png') 10 13 10 13 fill / 9px 12px 9px 12px stretch; }
-.farm-panel { flex: 1 0 254px; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 9px 20px 10px; color: #3c2015; border: 0 solid; border-image: url('/assets/ui/scroll.png') 9 22 10 22 fill / 9px 18px 10px 18px stretch; }
+#farmScreen[data-tab='units'] .farm-panel { flex-basis: 246px; }
+.farm-panel { flex: 0 0 184px; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 9px 20px 10px; color: #3c2015; border: 0 solid; border-image: url('/assets/ui/scroll.png') 9 22 10 22 fill / 9px 18px 10px 18px stretch; }
 .farm-panel .info-text { line-height: 1.25; }
 .farm-panel small { font-size: 13px; }
-.farm-seeds { display: flex; justify-content: center; gap: 12px; }
-#farmPanel .icon-tile { position: relative; flex: none; width: 52px; height: 52px; border: none; box-shadow: none; background: #39405e; padding: 0; display: grid; place-items: center; --slot: url('/assets/ui/slot_oak.png'); }
+.farm-seeds { display: flex; justify-content: center; gap: 7px; }
+#farmPanel .icon-tile { position: relative; flex: none; width: 45px; height: 45px; border: none; box-shadow: none; background: #39405e; padding: 0; display: grid; place-items: center; --slot: url('/assets/ui/slot_oak.png'); }
 #farmPanel .icon-tile::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: solid transparent; border-width: 9px; border-image: var(--slot) 12 13 12 13 / 9px stretch; }
 #farmPanel .icon-tile.sel { box-shadow: 0 0 0 2px #fff0b8, 0 0 0 4px #b8272c; }
 #farmPanel .icon-tile.locked { --slot: url('/assets/ui/slot_stone.png'); }
-#farmPanel .icon-tile > canvas { width: 40px; height: 40px; }
+#farmPanel .icon-tile > canvas { width: 36px; height: 36px; }
+#farmPanel .icon-tile.locked > canvas { opacity: .55; }
+.farm-cost { gap: 5px; } .farm-mats { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; } .farm-mat { display: flex; align-items: center; gap: 2px; font-size: 15px; } .farm-mat canvas { width: 24px; height: 24px; } .farm-cost .dim { opacity: .72; }
 .farm-good { color: #2f7a48; }
 .farm-strip { display: flex; gap: 7px; overflow-x: auto; padding: 4px; scrollbar-width: none; flex: none; }
 #farmPanel .farm-strip .icon-tile { width: 44px; height: 44px; }

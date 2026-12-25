@@ -4,7 +4,7 @@ import { SNOWBALL_MAX, age, clearsOnLanding, remainingHp, obstacleStats } from '
 import { paintBoard, paintBoardEdges } from '../graphics/boardSkins';
 import { boardCast, type BoardImpact } from '../graphics/bossFx';
 import { bumpQuest, hasPerk } from '../state/questState';
-import { careMult } from '../data/farm';
+import { careMult, farmHelp } from '../data/farm';
 import { hasSetP2 } from './gearSetFx';
 import { SFX, soundLag } from '../audio/sfx';
 import { STAGES } from '../data/itemsAndStages';
@@ -1650,7 +1650,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
   // Damage scaling: Unit Power * Bond Bonus * Forge LV.8 Masterwork * cluster size * Power Block / Overcharge!
   // what the unit learned on the farm (PATCH 280); never against another player
   const farm = battle.pvpOpponent || battle.liveDuel ? undefined : save.farm, talent = careMult(farm, unitId, 'talent');
-  const bondMult = getBondPowerMult(save.unitBonds?.[unitId] || 0) * careMult(farm, unitId, 'power');
+  const bondMult = getBondPowerMult(save.unitBonds?.[unitId] || 0) * careMult(farm, unitId, 'power') * (1 + farmHelp(farm).dmg / 100);
   const forgeMasterMult = (save.facilities?.forge || 0) >= 8 ? 1.15 : 1.0;
   const rankEffectMult = 1 + getUnitRankInfo(unitLv).effectBonusPct / 100;
   const powerMult = 1 + powerCellCount * 0.22 + barCellCount * 0.1 + overchargedCount * 0.5;

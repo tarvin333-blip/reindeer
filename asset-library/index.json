@@ -1,7 +1,7 @@
 {
  "base_url": "https://raw.githubusercontent.com/tarvin333-blip/reindeer/main/asset-library/",
  "about": "file = path inside this folder, source = the file the game loads, size = [width, height] in pixels, frames.cell = size of one frame, frames.anchor = the point of impact inside a frame",
- "count": 1137,
+ "count": 1141,
  "assets": [
   {
    "file": "01-heroes/striker/portrait.png",
@@ -3368,7 +3368,7 @@
    "about": "Item sheet goods, 40 px tiles in reading order (single files are cut out next door)",
    "size": [
     200,
-    440
+    480
    ],
    "frames": {
     "cell": [
@@ -5416,6 +5416,46 @@
     40
    ],
    "id": "watercan"
+  },
+  {
+   "file": "06-items/goods/hoe.png",
+   "source": "public/assets/winter/goods.webp",
+   "about": "hoe: food, potion or material",
+   "size": [
+    40,
+    40
+   ],
+   "id": "hoe"
+  },
+  {
+   "file": "06-items/goods/compost.png",
+   "source": "public/assets/winter/goods.webp",
+   "about": "Compost: food, potion or material",
+   "size": [
+    40,
+    40
+   ],
+   "id": "compost"
+  },
+  {
+   "file": "06-items/goods/baitbox.png",
+   "source": "public/assets/winter/goods.webp",
+   "about": "baitbox: food, potion or material",
+   "size": [
+    40,
+    40
+   ],
+   "id": "baitbox"
+  },
+  {
+   "file": "06-items/goods/tools.png",
+   "source": "public/assets/winter/goods.webp",
+   "about": "tools: food, potion or material",
+   "size": [
+    40,
+    40
+   ],
+   "id": "tools"
   },
   {
    "file": "06-items/worn/hats-on-heads-sheet.png",

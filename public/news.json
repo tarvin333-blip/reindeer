@@ -31,18 +31,18 @@
       "go": "mail"
     },
     {
-      "id": "patch-280",
+      "id": "patch-282",
       "tag": "NEW",
-      "title": "YOUR OWN FARM",
+      "title": "THE LAND IS YOURS",
       "art": "news",
-      "text": "Behind the village lies a field, an ice hole and a meadow for your units. It opens at hero LV.4.",
+      "text": "Your farm is now a wide clearing. Till beds, dig ponds and put up buildings wherever you like.",
       "lines": [
-        "Crops grow when blocks of their colour break",
-        "Teach your units POWER, TALENT and SPIRIT",
-        "Win fights for bait and go fishing"
+        "Monster materials become a scarecrow, a stable, a windmill",
+        "Every level opens something and helps a little in fights",
+        "New to farming? It opens at hero LV.4"
       ],
       "from": "2026-12-25",
-      "to": "2027-02-15",
+      "to": "2027-02-28",
       "go": "farm"
     },
     {
@@ -74,21 +74,6 @@
       "from": "2026-12-25",
       "to": "2027-01-31",
       "go": "quests"
-    },
-    {
-      "id": "patch-266",
-      "tag": "NEW",
-      "title": "NOT ALONE ANY MORE",
-      "art": "news",
-      "text": "While players are away, the avatars of their heroes walk the Wilds. Say hello, or draw your weapon!",
-      "lines": [
-        "Lilac names are avatars: press ATTACK to challenge",
-        "PK ON: they come for you too",
-        "The puzzle board is now a wall of deep ice"
-      ],
-      "from": "2026-12-25",
-      "to": "2027-01-31",
-      "go": "wilds"
     }
   ],
   "mail": [

@@ -3,9 +3,13 @@
  * Nothing here runs on a clock: a crop grows when blocks of ITS colour break in a fight, bait and petting come from won fights.
  * - Field: four crops, one per block colour. A neighbour of another colour helps a crop (+25% growth each side, up to +50%),
  *   four of the same crop in a 2x2 square merge when they are ripe, like a Power Block: bigger harvest. Mix for speed, or match for size.
+ * - Land (PATCH 282): 9 x 8 cells, the player decides what lies where: tilled beds, compost, buildings, lamps. Every building has
+ *   five levels, is built from Wilds materials, opens something on the farm and lends a LITTLE help in PvE fights (`farmHelp`).
+ *   Rule from the owner: farm and fights support each other, but nobody is ever stuck without one of them. Keep the help small.
  * - Units eat what the field gives: red = POWER, green = TALENT, blue = SPIRIT, gold = HEART (bond). Bond hearts limit how much
  *   a unit can learn, so every unit is raised towards something. None of it counts in PvP.
  */
+import { LOOT } from './exploreData';
 import type { UnitColorGroup } from './units';
 
 export type CropId = 'crop_red' | 'crop_blue' | 'crop_green' | 'crop_gold';
@@ -35,38 +39,119 @@ export const FISH: FishDef[] = [
   { id: 'fish_koi', name: 'Star Koi', price: 110, bond: 90, weight: 5, speed: 3, zone: 3, gems: 1 }
 ];
 export const fishOf = (id?: string): FishDef | undefined => FISH.find(f => f.id === id);
-export const BAIT_MAX = 5, FARM_LEVEL = 4, COLS = 4, ROWS = 3, NEIGHBOUR = 0.25, STAT_MAX = 5, STAT_PCT = 3, PET_BOND = 4, GIANT_YIELD = 7;
-/** Field sizes and what each step costs. Plots open left to right, two rows first, so the first four are a 2x2. */
-export const SIZES = [4, 6, 8, 12], GROW_COST = [150, 400, 900];
-export const OPEN_ORDER = [0, 1, 4, 5, 2, 6, 3, 7, 8, 9, 10, 11];
+export const FARM_LEVEL = 4, COLS = 9, ROWS = 8, NEIGHBOUR = 0.25, STAT_MAX = 5, STAT_PCT = 3, PET_BOND = 4, GIANT_YIELD = 7, LAMP_COST = 40, LAMP_MAX = 12;
 
-export interface Plot { c: CropId; g: number; snow?: boolean }
-export interface FarmSave { size: number; plots: (Plot | null)[]; care: Record<string, Partial<Record<Stat, number>>>; bait: number; pet: string[] }
-export const newFarm = (): FarmSave => ({ size: 4, plots: Array(COLS * ROWS).fill(null), care: {}, bait: 3, pet: [] });
-/** Old or damaged saves never break the farm. */
+export type BuildId = 'house' | 'scare' | 'pond' | 'barn' | 'mill';
+export interface BuildDef { id: BuildId; name: string; w: number; h: number; does: string[]; fight: (lv: number) => string }
+/** `does` = what level 1-5 opens on the farm; `fight` = the small help in PvE fights. */
+export const BUILDS: BuildDef[] = [
+  { id: 'house', name: 'Farmhouse', w: 2, h: 2, does: ['8 garden beds', '12 garden beds', '16 garden beds', '20 garden beds', '24 garden beds'], fight: l => `+${l}% max HP` },
+  { id: 'scare', name: 'Scarecrow', w: 1, h: 1, does: ['No snow on beds next to it', 'Those beds grow 10% faster', 'Guards 2 beds around it', 'Those beds grow 20% faster', 'Guards 3 beds around it'], fight: l => `${l * 1.5}% shield at the start` },
+  { id: 'pond', name: 'Fishing Pond', w: 2, h: 2, does: ['Holds 5 bait', 'Holds 7 bait', '2 bait for every win', 'Rare fish bite twice as often', 'Holds 10 bait'], fight: l => `ULT starts ${l * 2}% higher` },
+  { id: 'barn', name: 'Unit Stable', w: 2, h: 2, does: ['1 more lesson for every unit', 'Patting gives twice the bond', '2 more lessons', 'Patting gives three times the bond', '3 more lessons'], fight: l => `+${l}% block damage` },
+  { id: 'mill', name: 'Windmill', w: 2, h: 2, does: ['1 compost every 2nd win', '1 compost every win', 'Composted beds give 2 more', '2 compost every win', 'Composted beds give 3 more'], fight: l => `+${l}% HP after a win` }
+];
+export const buildOf = (id: string): BuildDef => BUILDS.find(b => b.id === id)!;
+export const BUILD_MAX = 5;
+/** Coins and pieces of BOTH monster materials of zone 1, 2, 3...: level N needs things from Zone N. */
+export const BUILD_COST = [{ coins: 80, n: 4 }, { coins: 250, n: 6 }, { coins: 500, n: 8 }, { coins: 900, n: 10 }, { coins: 1500, n: 12 }];
+
+export interface Plot { c: CropId; g: number; snow?: boolean; fert?: boolean }
+/** null = snowy ground, 0 = a tilled empty bed. */
+export type Cell = Plot | 0 | null;
+export interface Built { lv: number; at: number }
+export interface FarmSave { v: 2; plots: Cell[]; build: Partial<Record<BuildId, Built>>; lamps: number[]; care: Record<string, Partial<Record<Stat, number>>>; bait: number; pet: string[]; wins?: number }
+const cell = (x: number, y: number): number => y * COLS + x;
+export const newFarm = (): FarmSave => {
+  const plots: Cell[] = Array(COLS * ROWS).fill(null);
+  for (const [x, y] of [[3, 3], [4, 3], [3, 4], [4, 4]]) plots[cell(x, y)] = 0;
+  return { v: 2, plots, build: { house: { lv: 1, at: cell(1, 1) }, pond: { lv: 1, at: cell(6, 3) } }, lamps: [], care: {}, bait: 3, pet: [] };
+};
+const plotFrom = (p: unknown): Plot | undefined => { const q = p as Plot | null; return q && cropOf(q.c) ? { c: q.c, g: Math.max(0, Number(q.g) || 0), ...(q.snow ? { snow: true } : {}), ...(q.fert ? { fert: true } : {}) } : undefined; };
+/** Old (PATCH 280: 4 x 3 beds, opened in steps) or damaged saves never break the farm. */
 export function fixFarm(f: unknown): FarmSave {
-  const n = newFarm(), o = f as Partial<FarmSave> | undefined;
+  const n = newFarm(), o = f as (Partial<FarmSave> & { size?: number }) | undefined;
   if (!o || typeof o !== 'object') return n;
-  if (SIZES.includes(o.size!)) n.size = o.size!;
-  if (Array.isArray(o.plots)) n.plots = n.plots.map((_, i) => { const p = o.plots![i]; return p && cropOf(p.c) ? { c: p.c, g: Math.max(0, Number(p.g) || 0), ...(p.snow ? { snow: true } : {}) } : null; });
+  if (o.v === 2) {
+    n.build = {};
+    n.plots.fill(null);
+    for (const b of BUILDS) {
+      const q = o.build?.[b.id], lv = Math.max(1, Math.min(BUILD_MAX, Math.floor(Number(q?.lv) || 1)));
+      if (q && Number.isInteger(q.at) && canPlace(n, b.id, q.at)) n.build[b.id] = { lv, at: q.at };
+    }
+    if (!n.build.house || !n.build.pond) for (const id of ['house', 'pond'] as BuildId[]) if (!n.build[id]) { const at = n.plots.findIndex((_, i) => canPlace(n, id, i)); n.build[id] = { lv: 1, at }; }
+    if (Array.isArray(o.lamps)) for (const i of o.lamps.slice(0, LAMP_MAX)) if (Number.isInteger(i) && isFree(n, i)) n.lamps.push(i);
+    if (Array.isArray(o.plots)) o.plots.slice(0, COLS * ROWS).forEach((p, i) => { if (p !== null && isFree(n, i) && beds(n) < bedMax(n)) n.plots[i] = plotFrom(p) || 0; });
+  } else if (Array.isArray(o.plots)) {
+    const size = [4, 6, 8, 12].includes(o.size!) ? o.size! : 4;
+    if (size > 8) n.build.house!.lv = 2; // the beds that were paid for stay
+    n.build.pond!.at = cell(7, 3);
+    [0, 1, 4, 5, 2, 6, 3, 7, 8, 9, 10, 11].slice(0, size).forEach(k => { n.plots[cell(3 + (k % 4), 3 + Math.floor(k / 4))] = plotFrom(o.plots![k]) || 0; });
+  }
   if (o.care && typeof o.care === 'object') n.care = o.care;
-  n.bait = Math.max(0, Math.min(BAIT_MAX, Math.floor(Number(o.bait ?? 3)) || 0));
+  n.bait = Math.max(0, Math.min(baitMax(n), Math.floor(Number(o.bait ?? 3)) || 0));
   if (Array.isArray(o.pet)) n.pet = o.pet.filter(x => typeof x === 'string').slice(0, 5);
+  n.wins = Math.max(0, Math.floor(Number(o.wins) || 0));
   return n;
 }
 
-export const isOpen = (f: FarmSave, i: number): boolean => OPEN_ORDER.indexOf(i) < f.size;
-export const ripe = (p: Plot | null | undefined): boolean => !!p && p.g >= cropOf(p.c)!.need;
+// ───────── the land ─────────
+export const lvOf = (f: FarmSave | undefined, id: BuildId): number => f?.build[id]?.lv || 0;
+export const bedMax = (f: FarmSave): number => 4 + 4 * Math.max(1, lvOf(f, 'house'));
+export const beds = (f: FarmSave): number => f.plots.filter(p => p !== null).length;
+export const baitMax = (f: FarmSave): number => [5, 5, 7, 7, 7, 10][lvOf(f, 'pond')];
+export const cellsOf = (id: BuildId, at: number): number[] => { const b = buildOf(id); return Array.from({ length: b.w * b.h }, (_, k) => at + (k % b.w) + Math.floor(k / b.w) * COLS); };
+export function buildAt(f: FarmSave, i: number): BuildId | undefined { return BUILDS.find(b => f.build[b.id] && cellsOf(b.id, f.build[b.id]!.at).includes(i))?.id; }
+export const isFree = (f: FarmSave, i: number): boolean => i >= 0 && i < COLS * ROWS && f.plots[i] === null && !buildAt(f, i) && !f.lamps.includes(i);
+/** `at` = the upper left cell. A building may stand on its own old place. */
+export function canPlace(f: FarmSave, id: BuildId, at: number): boolean {
+  const b = buildOf(id);
+  return at >= 0 && (at % COLS) + b.w <= COLS && Math.floor(at / COLS) + b.h <= ROWS && cellsOf(id, at).every(i => f.plots[i] === null && !f.lamps.includes(i) && [undefined, id].includes(buildAt(f, i)));
+}
+/** Hoe: snowy ground becomes a bed, an empty bed becomes ground again. */
+export function till(f: FarmSave, i: number): 'dug' | 'filled' | 'full' | 'no' {
+  if (f.plots[i] === 0) { f.plots[i] = null; return 'filled'; }
+  if (!isFree(f, i)) return 'no';
+  if (beds(f) >= bedMax(f)) return 'full';
+  f.plots[i] = 0;
+  return 'dug';
+}
+export function buildCost(id: BuildId, lv: number): { coins: number; mats: Record<string, number> } | undefined {
+  const c = BUILD_COST[lv - 1];
+  return c && { coins: c.coins, mats: Object.fromEntries(LOOT.filter(l => l.zone === lv && !l.rare).slice(0, 2).map(l => [l.id, c.n])) };
+}
+/** Next level, or a new building at `at`. */
+export function raiseBuilding(s: Store, id: BuildId, at?: number): boolean {
+  const f = s.farm!, have = f.build[id], cost = buildCost(id, (have?.lv || 0) + 1);
+  if (!cost || s.coins < cost.coins || Object.entries(cost.mats).some(([k, n]) => (s.loot?.[k] || 0) < n) || (!have && (at === undefined || !canPlace(f, id, at)))) return false;
+  s.coins -= cost.coins;
+  for (const [k, n] of Object.entries(cost.mats)) if (!(s.loot![k] -= n)) delete s.loot![k];
+  if (have) have.lv++; else f.build[id] = { lv: 1, at: at! };
+  return true;
+}
+/** How far a cell is from the scarecrow, if it guards it. */
+export function guarded(f: FarmSave, i: number): boolean {
+  const b = f.build.scare;
+  if (!b) return false;
+  return Math.max(Math.abs((b.at % COLS) - (i % COLS)), Math.abs(Math.floor(b.at / COLS) - Math.floor(i / COLS))) <= [0, 1, 1, 2, 2, 3][b.lv];
+}
+/** What the farm lends to PvE fights, in percent of max HP / damage / gauge. All small on purpose. */
+export const farmHelp = (f: FarmSave | undefined): { hp: number; shield: number; ult: number; dmg: number; heal: number } =>
+  ({ hp: lvOf(f, 'house'), shield: lvOf(f, 'scare') * 1.5, ult: lvOf(f, 'pond') * 2, dmg: lvOf(f, 'barn'), heal: lvOf(f, 'mill') });
+
+export const ripe = (p: Cell | undefined): boolean => !!p && p.g >= cropOf(p.c)!.need;
 /** 0 sprout, 1 young, 2 leafy, 3 ripe. */
 export const stageOf = (p: Plot): number => ripe(p) ? 3 : Math.min(2, Math.floor((p.g / cropOf(p.c)!.need) * 3));
 function around(i: number): number[] {
   const x = i % COLS, y = Math.floor(i / COLS);
   return [x > 0 ? i - 1 : -1, x < COLS - 1 ? i + 1 : -1, y > 0 ? i - COLS : -1, y < ROWS - 1 ? i + COLS : -1].filter(n => n >= 0);
 }
-/** 1, 1.25 or 1.5: crops of another colour next door. */
+/** Crops of another colour next door, compost and the scarecrow add up. */
 export function growthOf(f: FarmSave, i: number): number {
   const p = f.plots[i];
-  return p ? 1 + NEIGHBOUR * Math.min(2, around(i).filter(n => f.plots[n] && f.plots[n]!.c !== p.c).length) : 1;
+  if (!p) return 1;
+  const next = around(i).filter(n => { const q = f.plots[n]; return q && q.c !== p.c; }).length, sc = lvOf(f, 'scare');
+  return 1 + NEIGHBOUR * Math.min(2, next) + (p.fert ? 0.5 : 0) + (sc > 1 && guarded(f, i) ? (sc > 3 ? 0.2 : 0.1) : 0);
 }
 /** `n` blocks of a colour broke. Returns how many crops became ripe. */
 export function grow(f: FarmSave, color: string, n: number): number {
@@ -83,7 +168,7 @@ export function giants(f: FarmSave): number[] {
   const used = new Set<number>(), out: number[] = [];
   for (let y = 0; y < ROWS - 1; y++) for (let x = 0; x < COLS - 1; x++) {
     const i = y * COLS + x, four = [i, i + 1, i + COLS, i + COLS + 1];
-    if (four.every(k => !used.has(k) && ripe(f.plots[k]) && !f.plots[k]!.snow && f.plots[k]!.c === f.plots[i]!.c)) { four.forEach(k => used.add(k)); out.push(i); }
+    if (four.every(k => !used.has(k) && ripe(f.plots[k]) && !(f.plots[k] as Plot).snow && (f.plots[k] as Plot).c === (f.plots[i] as Plot).c)) { four.forEach(k => used.add(k)); out.push(i); }
   }
   return out;
 }
@@ -93,7 +178,7 @@ export type Store = { coins: number; loot?: Record<string, number>; farm?: FarmS
 const give = (s: Store, id: string, n: number): void => { (s.loot ||= {})[id] = (s.loot[id] || 0) + n; };
 export function plant(s: Store, i: number, id: CropId): boolean {
   const f = s.farm!, c = cropOf(id);
-  if (!c || !isOpen(f, i) || f.plots[i] || s.coins < c.seed) return false;
+  if (!c || f.plots[i] !== 0 || s.coins < c.seed) return false;
   s.coins -= c.seed;
   f.plots[i] = { c: id, g: 0 };
   return true;
@@ -101,37 +186,44 @@ export function plant(s: Store, i: number, id: CropId): boolean {
 export function harvest(s: Store, i: number): { id: CropId; n: number; giant: boolean } | undefined {
   const f = s.farm!, p = f.plots[i];
   if (!p || p.snow || !ripe(p)) return undefined;
-  const g = giantAt(f, i), id = p.c, n = g < 0 ? 1 : GIANT_YIELD;
-  for (const k of g < 0 ? [i] : [g, g + 1, g + COLS, g + COLS + 1]) f.plots[k] = null;
+  const g = giantAt(f, i), id = p.c, four = g < 0 ? [i] : [g, g + 1, g + COLS, g + COLS + 1], mill = lvOf(f, 'mill'), more = mill > 4 ? 3 : mill > 2 ? 2 : 1;
+  const n = (g < 0 ? 1 : GIANT_YIELD) + four.filter(k => (f.plots[k] as Plot).fert).length * more;
+  for (const k of four) f.plots[k] = 0;
   give(s, id, n);
   return { id, n, giant: g >= 0 };
 }
-export function expand(s: Store): boolean {
-  const f = s.farm!, k = SIZES.indexOf(f.size), cost = GROW_COST[k];
-  if (cost === undefined || s.coins < cost) return false;
-  s.coins -= cost;
-  f.size = SIZES[k + 1];
+/** Compost makes a growing crop faster and its harvest bigger. */
+export function compost(s: Store, i: number): boolean {
+  const p = s.farm!.plots[i];
+  if (!p || p.fert || ripe(p) || !s.loot?.compost) return false;
+  if (!(s.loot.compost -= 1)) delete s.loot.compost;
+  p.fert = true;
   return true;
 }
 /** A fight was won: bait, one snowed-in plot now and then, and the deck wants a pat on the head. */
-export function farmWin(f: FarmSave, deck: string[], rnd: () => number = Math.random): void {
-  f.bait = Math.min(BAIT_MAX, f.bait + 1);
+export function farmWin(s: { farm?: FarmSave; loot?: Record<string, number> }, deck: string[], rnd: () => number = Math.random): void {
+  const f = s.farm!, mill = lvOf(f, 'mill');
+  f.wins = (f.wins || 0) + 1;
+  f.bait = Math.max(f.bait, Math.min(baitMax(f), f.bait + (lvOf(f, 'pond') > 2 ? 2 : 1)));
   f.pet = [...new Set(deck)];
-  const bare = f.plots.filter((p): p is Plot => !!p && !p.snow && !ripe(p));
-  if (bare.length && f.plots.filter(p => p?.snow).length < 2 && rnd() < 0.35) bare[Math.floor(rnd() * bare.length)].snow = true;
+  const heap = mill > 3 ? 2 : mill > 1 ? 1 : mill && f.wins % 2 === 0 ? 1 : 0;
+  if (heap) (s.loot ||= {}).compost = (s.loot!.compost || 0) + heap;
+  const bare = f.plots.filter((p, i): p is Plot => !!p && !p.snow && !ripe(p) && !guarded(f, i));
+  if (bare.length && f.plots.filter(p => p && p.snow).length < 2 && rnd() < 0.35) bare[Math.floor(rnd() * bare.length)].snow = true;
 }
 
 // ───────── raising units ─────────
 export const careOf = (f: FarmSave | undefined, unit: string, stat: Stat): number => Math.max(0, Math.min(STAT_MAX, Math.floor(f?.care[unit]?.[stat] || 0)));
 export const learned = (f: FarmSave | undefined, unit: string): number => careOf(f, unit, 'power') + careOf(f, unit, 'talent') + careOf(f, unit, 'spirit');
 /** Every heart of bond makes room for two lessons: at LV.5 ten of the fifteen, so a unit has to choose. */
-export const roomFor = (bondLv: number): number => bondLv * 2;
+export const roomFor = (bondLv: number, f?: FarmSave): number => bondLv * 2 + [0, 1, 1, 2, 2, 3][lvOf(f, 'barn')];
+export const petBond = (f: FarmSave): number => PET_BOND * (lvOf(f, 'barn') > 3 ? 3 : lvOf(f, 'barn') > 1 ? 2 : 1);
 export const careMult = (f: FarmSave | undefined, unit: string, stat: Stat): number => 1 + (careOf(f, unit, stat) * STAT_PCT) / 100;
 export const lessonCost = (lv: number): number => lv + 1;
 export const cropFor = (stat: Stat): CropDef => CROPS.find(c => c.teaches === stat)!;
 export function teach(s: Store, unit: string, stat: Stat, bondLv: number): boolean {
   const f = s.farm!, lv = careOf(f, unit, stat), id = cropFor(stat).id, n = lessonCost(lv);
-  if (lv >= STAT_MAX || learned(f, unit) >= roomFor(bondLv) || (s.loot?.[id] || 0) < n) return false;
+  if (lv >= STAT_MAX || learned(f, unit) >= roomFor(bondLv, f) || (s.loot?.[id] || 0) < n) return false;
   if (!(s.loot![id] -= n)) delete s.loot![id];
   (f.care[unit] ||= {})[stat] = lv + 1;
   return true;
@@ -151,10 +243,10 @@ export function unteach(s: Store, unit: string): number {
 export const HEART_FOOD: { id: string; bond: number }[] = [{ id: 'crop_gold', bond: 15 }, ...FISH.map(f => ({ id: f.id, bond: f.bond }))];
 
 // ───────── fishing ─────────
-export function rollFish(beaten: (zone: number) => boolean, rnd: () => number = Math.random): FishDef {
-  const list = FISH.filter(f => !f.zone || beaten(f.zone));
-  let r = rnd() * list.reduce((a, f) => a + f.weight, 0);
-  return list.find(f => (r -= f.weight) < 0) || list[0];
+export function rollFish(beaten: (zone: number) => boolean, rnd: () => number = Math.random, pond = 0): FishDef {
+  const list = FISH.filter(f => !f.zone || beaten(f.zone)), w = (f: FishDef): number => f.weight * (pond > 3 && f.zone ? 2 : 1);
+  let r = rnd() * list.reduce((a, f) => a + w(f), 0);
+  return list.find(f => (r -= w(f)) < 0) || list[0];
 }
 export interface Pull { fish: number; goal: number; wait: number; hook: number; v: number; line: number; done: 0 | 1 | -1 }
 export const HOOK = 0.3, newPull = (): Pull => ({ fish: 0.4, goal: 0.5, wait: 0.8, hook: 0.35, v: 0, line: 0.35, done: 0 });

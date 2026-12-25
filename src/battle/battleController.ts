@@ -1,4 +1,4 @@
-import { farmRun, farmWin } from '../data/farm';
+import { farmRun, farmHelp, farmWin } from '../data/farm';
 import { myGear, warmGear } from '../graphics/gearLook';
 import { REALMS } from '../data/realms';
 import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
@@ -1136,7 +1136,7 @@ function handleEncounterWin(sObj: StageDef): void {
   }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
-  if (save.farm) farmWin(save.farm, save.deck);
+  if (save.farm) { farmWin(save, save.deck); save.currentHp = Math.min(battle.playerMaxHp, Math.round((save.currentHp || 1) + (battle.playerMaxHp * farmHelp(save.farm).heal) / 100)); };
   const ripened = farmRun.ripe;
   farmRun.ripe = 0;
   bumpQuest('win');
@@ -1257,7 +1257,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.boardReady = true;
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
-  battle.playerShield = 0;
+  battle.playerShield = isPvp ? 0 : Math.round((boostedMaxHp * farmHelp(save.farm).shield) / 100);
   gearSetBattleStart(meal?.kind);
   const hpRatioStart = battle.playerHp / Math.max(1, battle.playerMaxHp);
   battle.playerStage = hpRatioStart <= 0.25 ? 3 : hpRatioStart <= 0.55 ? 2 : hpRatioStart <= 0.8 ? 1 : 0;
@@ -1319,7 +1319,7 @@ function launchBattleInternal(sObj: StageDef): void {
   tutorialWaitingAction = null;
 
   // PvE keeps what the last fight left (0 on leaving the village); the Cabin's head start is the least it can be. Arena fights start as before.
-  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart) + encounter.gauge);
+  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart + farmHelp(save.farm).ult) + encounter.gauge);
   battle.swing = false;
   battle.dropsUsed = 0;
   battle.turnDmg = 0;

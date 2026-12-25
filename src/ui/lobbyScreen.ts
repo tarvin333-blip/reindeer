@@ -1731,7 +1731,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
          <div class="info-text">Upgrade the Shop to LV.${item.minShopLv} to reveal it.</div>
          <div class="info-actions"><button class="px-btn" disabled>🔒 SHOP LV.${item.minShopLv}</button></div>`
       : `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${shopItemIcon(item)}" width="12" height="12"></canvas><b>${item.name}</b>${owned ? `<span class="info-tag">in bag x${owned}</span>` : ''}</div>
-         <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">${item.type === 'pack' ? (item.contents?.loot ? 'Delivered to Forge materials.' : 'All contents delivered immediately; no pack to open.') : item.type === 'gem' || item.type === 'gem3' ? 'Gems delivered immediately.' : `Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}`}</span>${blocked ? `<br/>${blocked}` : ''}</div>
+         <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">${item.type === 'pack' ? (item.farm ? 'Delivered straight to your farm.' : item.contents?.loot ? 'Delivered to Forge materials.' : 'All contents delivered immediately; no pack to open.') : item.type === 'gem' || item.type === 'gem3' ? 'Gems delivered immediately.' : `Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}`}</span>${blocked ? `<br/>${blocked}` : ''}</div>
          <div class="info-actions">${price(cost, discPct > 0 ? item.costCoins : 0)}
            <button class="px-btn btn-gold" ${blocked ? 'disabled' : ''} onclick="buyShopItem('${item.id}')">BUY</button></div>`;
   } else if (!lootEntries.length) {

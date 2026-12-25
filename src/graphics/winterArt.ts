@@ -10,7 +10,8 @@ const goods = [
   'meal_1','meal_2','meal_3','meal_4','meal_5',
   'meal_6','meal_7','meal_8','meal_9','meal_10',
   'crop_red','crop_blue','crop_green','crop_gold','fish_minnow',
-  'fish_trout','fish_carp','fish_koi','bait','watercan'
+  'fish_trout','fish_carp','fish_koi','bait','watercan',
+  'hoe','compost','baitbox','tools'
 ];
 const gear = [
   'head_summit','outfit_summit','wpn_summit','wpn_frostfang','wpn_aurorastaff',

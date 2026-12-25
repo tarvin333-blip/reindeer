@@ -31,7 +31,9 @@ export interface ShopConsumableDef {
   type: 'buff' | 'gem' | 'gem3' | 'heal' | 'pack' | 'meal';
   postKrampus?: boolean;
   icon?: string;
-  contents?: { bag?: Record<string, number>; loot?: Record<string, number> };
+  contents?: { bag?: Record<string, number>; loot?: Record<string, number>; bait?: number };
+  /** Only for heroes who have a farm. */
+  farm?: boolean;
   /** heal items: fraction of max HP restored when used from the bag */
   heal?: number;
 }
@@ -294,6 +296,10 @@ export const SHOP_CONSUMABLES: ShopConsumableDef[] = [
     minShopLv: 7,
     type: 'buff'
   },
+  { id: 'farm_compost', name: 'Compost Sack', minShopLv: 1, farm: true, type: 'pack', icon: 'compost',
+    desc: '3 Compost for your FARM: +50% growth and a bigger harvest for 3 crops.', costCoins: 45, contents: { loot: { compost: 3 } } },
+  { id: 'farm_bait', name: 'Bait Box', minShopLv: 2, farm: true, type: 'pack', icon: 'baitbox',
+    desc: '3 bait for your FISHING POND, for those who cannot wait for the next fight.', costCoins: 60, contents: { bait: 3 } },
   { id: 'pack_expedition', name: 'Expedition Supply Pack', minShopLv: 6, postKrampus: true, type: 'pack', icon: 'supply_pack',
     desc: '3 Berry Soups + 2 Warm Cocoas. Supplies go straight to your Bag.', costCoins: 145,
     contents: { bag: { heal_soup: 3, buff_cocoa: 2 } } },

@@ -1,12 +1,12 @@
 /**
- * MY FARM (PATCH 280): one picture (185 x 208 art px at 2 CSS px) with the field, the deck in the meadow and the ice hole,
- * and one fixed panel under it (FIELD / UNITS / FISHING). All rules are in src/data/farm.ts.
+ * MY FARM (PATCH 280, own land since 282): a snowy clearing of 336 x 336 art px at 2 CSS px that is dragged around, with beds,
+ * buildings and the deck walking about, and one fixed panel under it (FIELD / BUILD / UNITS / FISHING). All rules are in src/data/farm.ts.
  */
 import { SFX } from '../audio/sfx';
 import {
-  BAIT_MAX, careOf, COLS, cropFor, cropOf, CROPS, expand, FARM_LEVEL, FISH, giantAt, giants, GROW_COST, growthOf, harvest, HEART_FOOD, HOOK, isOpen,
-  learned, lessonCost, newFarm, newPull, PET_BOND, plant, ripe, rollFish, roomFor, ROWS, SIZES, stageOf, STAT_MAX, STAT_PCT, STAT_TEXT, stepPull, teach, unteach,
-  type CropId, type FishDef, type Pull, type Stat
+  baitMax, BUILD_MAX, buildAt, buildCost, buildOf, BUILDS, bedMax, beds, canPlace, careOf, cellsOf, COLS, compost, cropFor, cropOf, CROPS, FARM_LEVEL, FISH, giantAt, giants, growthOf, guarded, harvest,
+  HEART_FOOD, HOOK, isFree, LAMP_COST, LAMP_MAX, learned, lessonCost, lvOf, newFarm, newPull, petBond, plant, raiseBuilding, ripe, rollFish, roomFor, ROWS, stageOf, STAT_MAX, STAT_PCT, STAT_TEXT,
+  stepPull, teach, till, unteach, type BuildId, type CropId, type FishDef, type Plot, type Pull, type Stat
 } from '../data/farm';
 import { zoneBeaten } from '../data/craft';
 import { LOOT_BY_ID } from '../data/exploreData';
@@ -16,15 +16,22 @@ import { drawUnitIcon, UNIT_SHEET } from '../graphics/blockArt';
 import { sharedImage } from '../graphics/assetLoader';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
-import { winterImage } from '../graphics/winterArt';
+import { hasGoodsArt, winterImage } from '../graphics/winterArt';
 import { bumpQuest } from '../state/questState';
 import { persistSave, save } from '../state/saveStore';
 import { isCampQuestLocked } from './lobbyScreen';
 import { refuse, showScreen, showToast } from './screenManager';
 
-const SCENE = 'assets/farm/scene.webp', SHEET = 'assets/farm/farm.webp';
-const W = 185, H = 208, FX = 3, FY = 33, PW = 28, PH = 25; // field corner and plot size in art px
-const POND = { x: 163, y: 94 }, MEADOW = 132;
+const SCENE = 'assets/farm/land.webp', SHEET = 'assets/farm/farm.webp', HOMES = 'assets/farm/build.webp';
+const LAND = 336, FX = 42, FY = 84, PW = 28, PH = 25; // land size, upper left cell and cell size in art px
+let W = 185, H = 208, camX = 75, camY = 66; // what the window shows
+/** Column of build.webp for a building and its level: it looks grander at level 3 and 5. */
+const LOOK: Record<BuildId, number[]> = { house: [0, 0, 1, 1, 2], scare: [3, 3, 4, 4, 5], pond: [6, 6, 7, 7, 8], barn: [9, 9, 11, 11, 11], mill: [12, 12, 13, 13, 14] }, LAMP = 15;
+const cellX = (i: number): number => FX + (i % COLS) * PW, cellY = (i: number): number => FY + Math.floor(i / COLS) * PH;
+const pan = (x: number, y: number): void => { camX = Math.max(0, Math.min(LAND - W, x)); camY = Math.max(0, Math.min(LAND - H, y)); };
+const focus = (x: number, y: number): void => pan(x - W / 2, y - H / 2);
+/** The spot of the ice hole in the pond picture. */
+const hole = (): { x: number; y: number } => { const at = save.farm?.build.pond?.at ?? 0; return { x: cellX(at) + 34, y: cellY(at) + 28 }; };
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
 const shown = (): boolean => !!$('farmScreen')?.classList.contains('active');
 export const farmReady = (): boolean => save.level >= FARM_LEVEL && !isCampQuestLocked();
@@ -34,15 +41,16 @@ const pic = (id: string): string => `<canvas class="px ic-12-2x" data-icon="${id
 const have = (id: string): number => save.loot?.[id] || 0;
 const COLOR_WORD: Record<string, string> = { crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' };
 
-let tab: 'field' | 'units' | 'fish' = 'field';
-let seed: CropId = 'crop_red', unit = '', look = -1, raf = 0, last = 0, drawn = 0;
+type Tool = CropId | 'hoe' | 'compost';
+let tab: 'field' | 'build' | 'units' | 'fish' = 'field';
+let tool: Tool = 'crop_red', site: BuildId | 'lamp' = 'house', placing = false, unit = '', look = -1, raf = 0, last = 0, drawn = 0;
 
 // ───────── village button ─────────
 export function farmFab(): void {
   const b = $('farmFab');
   if (!b) return;
   b.style.display = farmReady() ? '' : 'none';
-  const n = save.farm?.plots.filter(p => ripe(p) && !p!.snow).length || 0, m = $('farmBadge')!;
+  const n = save.farm?.plots.filter(p => ripe(p) && !(p as Plot).snow).length || 0, m = $('farmBadge')!;
   m.classList.toggle('on', n > 0 || !save.farm);
   m.textContent = save.farm ? String(n) : '!';
 }
@@ -53,6 +61,9 @@ export function openFarm(): void {
   look = -1;
   if (!save.unlockedUnits.includes(unit)) unit = save.deck[0];
   walkers = [];
+  placing = false;
+  const at = save.farm.plots.findIndex(p => p !== null);
+  requestAnimationFrame(() => { fit(); focus(cellX(Math.max(0, at)) + PW, cellY(Math.max(0, at)) + PH); });
   showScreen('farmScreen');
 }
 export function closeFarm(): void {
@@ -67,8 +78,22 @@ interface Walker { id: string; x: number; y: number; tx: number; ty: number; fac
 let walkers: Walker[] = [];
 interface Pop { x: number; y: number; t: number; text?: string; icon?: string; color?: string }
 let pops: Pop[] = [];
-const pop = (x: number, y: number, o: Partial<Pop>): void => { pops.push({ x: Math.max(o.text && o.text.length > 5 ? 38 : 16, Math.min(W - 40, x)), y: Math.max(48, y), t: 0, ...o }); };
-const floor = (): number => Math.min(H, Math.floor(($('farmScene')?.clientHeight || 340) / 2)) - 5;
+const pop = (x: number, y: number, o: Partial<Pop>): void => { pops.push({ x: Math.max(camX + (o.text && o.text.length > 5 ? 38 : 16), Math.min(camX + W - 40, x)), y: Math.max(camY + 48, y), t: 0, ...o }); };
+/** Somewhere a unit may stand: not inside a building, a bed or a lamp. */
+function spot(): { x: number; y: number } {
+  const f = save.farm!, free = f.plots.map((_, i) => i).filter(i => isFree(f, i)), i = free[Math.floor(Math.random() * free.length)];
+  return i === undefined ? { x: 60 + Math.random() * 210, y: 300 } : { x: cellX(i) + 6 + Math.random() * (PW - 12), y: cellY(i) + 14 + Math.random() * 10 };
+}
+/** The canvas always shows exactly what fits into its window, 2 CSS px for one art px. */
+function fit(): void {
+  const box = $('farmScene'), cv = $('farmCanvas') as HTMLCanvasElement | null;
+  if (!box || !cv || !box.clientWidth) return;
+  const w = Math.min(LAND, Math.ceil(box.clientWidth / 2)), h = Math.min(LAND, Math.ceil(box.clientHeight / 2));
+  if (w === cv.width && h === cv.height) return;
+  W = cv.width = w; H = cv.height = h;
+  cv.style.width = `${w * 2}px`; cv.style.height = `${h * 2}px`;
+  pan(camX, camY);
+}
 function herd(): void {
   const ids = [...new Set(save.deck)];
   const sheet = sharedImage(UNIT_SHEET);
@@ -77,15 +102,15 @@ function herd(): void {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 32;
     drawUnitIcon(cv, id);
-    const x = 24 + i * 34, y = MEADOW + 22 + (i % 2) * 14;
+    const { x, y } = spot();
     return { id, x, y, tx: x, ty: y, face: 1, go: 0, phase: i, rest: 1 + i * 0.7, joy: 0, cv };
   });
 }
 function stroll(w: Walker, dt: number): void {
-  const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy), low = floor();
+  const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
   if (d < 1.5) {
     w.go = easeToward(w.go, 0, dt);
-    if ((w.rest -= dt) <= 0) { w.rest = 1.5 + Math.random() * 3.5; w.tx = 18 + Math.random() * (W - 36); w.ty = MEADOW + 16 + Math.random() * Math.max(4, low - MEADOW - 16); }
+    if ((w.rest -= dt) <= 0) { w.rest = 1.5 + Math.random() * 3.5; const to = spot(); w.tx = to.x; w.ty = to.y; }
   } else {
     w.go = easeToward(w.go, 1, dt);
     const s = Math.min(d, 15 * w.go * dt);
@@ -93,7 +118,6 @@ function stroll(w: Walker, dt: number): void {
     if (Math.abs(dx) > 2) w.face = easeToward(w.face, Math.sign(dx), dt);
     w.phase += dt * 1.9;
   }
-  w.y = Math.min(w.y, low);
   w.joy = Math.max(0, w.joy - dt);
 }
 
@@ -124,55 +148,74 @@ function snowLump(c: CanvasRenderingContext2D, x: number, y: number, w: number, 
 function paint(t: number, dt: number): void {
   const cv = $('farmCanvas') as HTMLCanvasElement | null, c = cv?.getContext('2d'), f = save.farm;
   if (!cv || !c || !f) return;
+  fit();
   c.imageSmoothingEnabled = false;
-  const bg = img(SCENE), sheet = img(SHEET);
-  if (bg.complete && bg.naturalWidth) c.drawImage(bg, 0, 0); else { c.fillStyle = '#e2e8f4'; c.fillRect(0, 0, W, H); }
-  // beds
-  for (let i = 0; i < COLS * ROWS; i++) {
-    const x = FX + (i % COLS) * PW, y = FY + Math.floor(i / COLS) * PH;
-    if (!isOpen(f, i)) { snowLump(c, x - 1, y, PW + 2, PH + 1); continue; }
-    c.fillStyle = '#5a3426'; c.fillRect(x + 1, y + 2, PW - 2, PH - 3);
-    c.fillStyle = '#6d4130'; for (let k = 0; k < 4; k++) c.fillRect(x + 2, y + 4 + k * 5, PW - 4, 3);
-    c.fillStyle = '#8a5840'; for (let k = 0; k < 4; k++) c.fillRect(x + 3 + ((k * 7) % 5), y + 4 + k * 5, 9, 1);
-    if (i === look) { c.fillStyle = '#ffd98a'; for (const [a, b, w2, h2] of [[1, 2, 6, 1], [1, 2, 1, 6], [PW - 7, 2, 6, 1], [PW - 2, 2, 1, 6], [1, PH - 2, 6, 1], [1, PH - 7, 1, 6], [PW - 7, PH - 2, 6, 1], [PW - 2, PH - 7, 1, 6]]) c.fillRect(x + a, y + b, w2, h2); }
-  }
-  // plants, row by row; a merged one stands in the middle of its four beds
-  const big = giants(f), under = new Set(big.flatMap(g => [g, g + 1, g + COLS, g + COLS + 1]));
-  for (let i = 0; i < COLS * ROWS; i++) {
-    const p = f.plots[i], x = FX + (i % COLS) * PW, y = FY + Math.floor(i / COLS) * PH;
-    const g = i - COLS - 1 >= 0 && big.includes(i - COLS - 1) ? i - COLS - 1 : -1; // painted with its lower right bed
-    if (g >= 0 && sheet.complete) {
-      const k = cropOf(f.plots[g]!.c)!.col, beat = Math.max(0, Math.sin(t * 4.6)) > 0.92 ? 1 : 0;
-      c.drawImage(sheet, 128 + (k % 2) * 64, (k >> 1) * 64, 64, 64, x - PW + PW - 32 - beat, y + PH - 62 - beat * 2, 64 + beat * 2, 64 + beat * 2);
-    }
-    if (!p || !sheet.complete) continue;
-    if (!under.has(i)) {
+  c.setTransform(1, 0, 0, 1, -Math.round(camX), -Math.round(camY));
+  const bg = img(SCENE), sheet = img(SHEET), homes = img(HOMES);
+  if (bg.complete && bg.naturalWidth) c.drawImage(bg, 0, 0); else { c.fillStyle = '#e2e8f4'; c.fillRect(0, 0, LAND, LAND); }
+  const seen = (y: number): boolean => y > camY - 6 && y < camY + H + 70;
+  // beds: neighbours grow together into one field
+  f.plots.forEach((p, i) => {
+    if (p === null) return;
+    const x = cellX(i), y = cellY(i), col = i % COLS, bed = (n: number, ok: boolean): boolean => ok && f.plots[n] !== null;
+    if (!seen(y)) return;
+    const l = bed(i - 1, col > 0) ? 0 : 1, r = bed(i + 1, col < COLS - 1) ? 0 : 1, u = bed(i - COLS, i >= COLS) ? 0 : 1, d = bed(i + COLS, i < COLS * (ROWS - 1)) ? 0 : 1;
+    c.fillStyle = '#b9c6e0'; c.fillRect(x - l, y + 1 - u, PW + l + r, PH + u + d);
+    c.fillStyle = '#5a3426'; c.fillRect(x + l, y + 1 + u, PW - l - r, PH - u - d);
+    c.fillStyle = p && p.fert ? '#4e3018' : '#6d4130'; for (let k = 0; k < 4; k++) c.fillRect(x + 2, y + 4 + k * 6, PW - 4, 3);
+    c.fillStyle = p && p.fert ? '#7c9a48' : '#8a5840'; for (let k = 0; k < 4; k++) c.fillRect(x + 3 + ((k * 7 + i * 5) % 12), y + 4 + k * 6, p && p.fert ? 4 : 9, 1);
+    if (i === look && tab === 'field') corners(c, x, y, PW, PH, '#ffd98a');
+  });
+  if (tab === 'build' && !placing && site === 'scare' && f.build.scare) f.plots.forEach((_, i) => { if (guarded(f, i)) corners(c, cellX(i), cellY(i), PW, PH, '#7ddc8c'); });
+  if (tab === 'field' && tool === 'hoe' || placing) f.plots.forEach((_, i) => {
+    const ok = placing ? (site === 'lamp' ? isFree(f, i) : canPlace(f, site, i)) : isFree(f, i);
+    if (ok) { c.fillStyle = placing ? 'rgba(60,150,90,.5)' : 'rgba(90,120,170,.45)'; const x = cellX(i), y = cellY(i); for (let k = 2; k < PW; k += 4) { c.fillRect(x + k, y + 1, 2, 1); c.fillRect(x + k, y + PH, 2, 1); } for (let k = 2; k < PH; k += 4) { c.fillRect(x, y + k, 1, 2); c.fillRect(x + PW - 1, y + k, 1, 2); } }
+  });
+  // everything that stands up, from back to front
+  const list: [number, () => void][] = [], big = giants(f), under = new Set(big.flatMap(g => [g, g + 1, g + COLS, g + COLS + 1]));
+  if (sheet.complete) f.plots.forEach((p, i) => {
+    if (!p) return;
+    const x = cellX(i), y = cellY(i);
+    if (!seen(y)) return;
+    if (!under.has(i)) list.push([y + PH, () => {
       const s = stageOf(p), sway = s && Math.sin(t * 1.3 + i * 1.7) > 0.72 ? 1 : 0; // the leaves lean, the root stays
-      const sx = s * 32, sy = cropOf(p.c)!.col * 32, X = x - 2, Y = y - 8;
+      const sx = s * 32, sy = cropOf(p.c)!.col * 32, X = x - 2, Y = y - 7;
       c.drawImage(sheet, sx, sy, 32, 18, X + sway, Y, 32, 18);
       c.drawImage(sheet, sx, sy + 18, 32, 14, X, Y + 18, 32, 14);
       if (s === 3 && (t * 1.4 + i * 0.37) % 2 < 0.3) star(c, X + 24, Y + 6);
+      if (p.snow) snowLump(c, x + 1, y + 3, PW - 2, PH - 3);
+    }]);
+  });
+  if (sheet.complete) for (const g of big) list.push([cellY(g) + PH * 2, () => {
+    const k = cropOf((f.plots[g] as Plot).c)!.col, beat = Math.sin(t * 4.6) > 0.92 ? 1 : 0;
+    c.drawImage(sheet, 128 + (k % 2) * 64, (k >> 1) * 64, 64, 64, cellX(g) + PW - 32 - beat, cellY(g) + PH * 2 - 62 - beat * 2, 64 + beat * 2, 64 + beat * 2);
+  }]);
+  if (homes.complete) {
+    for (const b of BUILDS) {
+      const q = f.build[b.id];
+      if (!q) continue;
+      const x = cellX(q.at) + (b.w * PW) / 2 - 32, y = cellY(q.at) + b.h * PH - 62, mine = tab === 'build' && site === b.id, up = mine && !placing ? Math.round(Math.abs(Math.sin(t * 2.2)) * 2) : 0;
+      list.push([b.id === 'pond' ? cellY(q.at) + 8 : y + 62, () => {
+        if (placing && mine) c.globalAlpha = 0.45;
+        c.drawImage(homes, LOOK[b.id][q.lv - 1] * 64, 0, 64, 64, x, y - (b.id === 'pond' ? 4 : up), 64, 64);
+        c.globalAlpha = 1;
+        if (b.id === 'pond') float(c, t);
+        if (b.id === 'house' && Math.floor(t * 2) % 2 === 0) { c.fillStyle = '#fff'; c.fillRect(x + 46, y + 2 - (Math.floor(t * 3) % 6), 2, 2); }
+      }]);
     }
-    if (p.snow) snowLump(c, x + 1, y + 3, PW - 2, PH - 3);
-  }
-  // ice hole and the float
-  if (reel?.at === 'wait' || reel?.at === 'bite') {
-    const b = reel.at === 'bite' ? Math.round(Math.sin(t * 26) * 2) + 2 : Math.round(Math.sin(t * 2.4));
-    c.fillStyle = '#e8f2ff'; for (let k = 0; k < 14; k++) c.fillRect(POND.x + 1 + k, POND.y - 3 - Math.round(k * 1.7), 1, 2);
-    c.fillStyle = '#fff'; c.fillRect(POND.x - 1, POND.y - 1 + b, 4, 2);
-    c.fillStyle = '#d8404c'; c.fillRect(POND.x - 1, POND.y - 4 + b, 4, 3);
-    if (reel.at === 'bite') { c.fillStyle = '#ffd24a'; c.fillRect(POND.x - 1, POND.y - 24, 4, 10); c.fillRect(POND.x - 1, POND.y - 12, 4, 3); }
+    for (const i of f.lamps) list.push([cellY(i) + PH, () => { const x = cellX(i) + PW / 2, y = cellY(i) + PH; c.fillStyle = Math.sin(t * 3 + i) > 0 ? 'rgba(255,214,130,.26)' : 'rgba(255,214,130,.2)'; c.fillRect(x - 13, y - 5, 26, 6); c.fillRect(x - 9, y - 7, 18, 10); c.drawImage(homes, LAMP * 64, 0, 64, 64, x - 33, y - 63, 64, 64); }]);
   }
   herd();
   walkers.forEach(w => stroll(w, dt));
-  for (const w of [...walkers].sort((a, b) => a.y - b.y)) {
+  for (const w of walkers) list.push([w.y, () => {
     const h = hopPose(w.phase, w.go, 4, t, w.phase % 1), jump = w.joy > 0 ? Math.abs(Math.sin(w.joy * 9)) * 7 : 0;
     c.fillStyle = 'rgba(70,92,140,.35)'; const sw = 18 - Math.round((h.lift + jump) * 0.8); c.fillRect(Math.round(w.x - sw / 2), Math.round(w.y) - 2, sw, 3);
     drawSquash(c, w.cv, Math.round(w.x), Math.round(w.y - h.lift - jump) + 4, 32, h.sx, h.sy, w.face, 0);
     if (w.id === unit && tab === 'units') { c.fillStyle = '#ffd24a'; const y = Math.round(w.y) - 40 + Math.round(Math.sin(t * 3)); c.fillRect(Math.round(w.x) - 4, y, 9, 2); c.fillRect(Math.round(w.x) - 2, y + 2, 5, 2); c.fillRect(Math.round(w.x), y + 4, 1, 1); }
     else if (f.pet.includes(w.id)) heart(c, Math.round(w.x) - 4, Math.round(w.y) - 41 + Math.round(Math.sin(t * 2.4 + w.phase)));
-  }
-  if (reel?.at === 'pull') paintPull(c, t);
+  }]);
+  list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
+  if (reel?.at === 'pull') { c.setTransform(1, 0, 0, 1, Math.round((W - 185) / 2), 0); paintPull(c, t); c.setTransform(1, 0, 0, 1, -Math.round(camX), -Math.round(camY)); }
   for (const p of pops) {
     const k = p.t / 1.1, y = p.y - Math.round(18 * (1 - (1 - k) * (1 - k)));
     if (k > 0.85 && Math.floor(t * 20) % 2) continue;
@@ -180,6 +223,19 @@ function paint(t: number, dt: number): void {
     if (p.text) { c.font = '16px "Jersey 15"'; c.textAlign = 'center'; c.fillStyle = '#2a1d33'; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.fillText(p.text, p.x + a, y + b); c.fillStyle = p.color || '#ffe9a8'; c.fillText(p.text, p.x, y); }
   }
   pops = pops.filter(p => (p.t += dt) < 1.1);
+}
+function corners(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void {
+  c.fillStyle = color;
+  for (const [a, b, i, j] of [[1, 2, 6, 1], [1, 2, 1, 6], [w - 7, 2, 6, 1], [w - 2, 2, 1, 6], [1, h - 1, 6, 1], [1, h - 6, 1, 6], [w - 7, h - 1, 6, 1], [w - 2, h - 6, 1, 6]]) c.fillRect(x + a, y + b, i, j);
+}
+/** The float in the ice hole while a line is out. */
+function float(c: CanvasRenderingContext2D, t: number): void {
+  if (reel?.at !== 'wait' && reel?.at !== 'bite') return;
+  const P = hole(), b = reel.at === 'bite' ? Math.round(Math.sin(t * 26) * 2) + 2 : Math.round(Math.sin(t * 2.4));
+  c.fillStyle = '#e8f2ff'; for (let k = 0; k < 14; k++) c.fillRect(P.x + 1 + k, P.y - 3 - Math.round(k * 1.7), 1, 2);
+  c.fillStyle = '#fff'; c.fillRect(P.x - 1, P.y - 1 + b, 4, 2);
+  c.fillStyle = '#d8404c'; c.fillRect(P.x - 1, P.y - 4 + b, 4, 3);
+  if (reel.at === 'bite') { c.fillStyle = '#ffd24a'; c.fillRect(P.x - 1, P.y - 24, 4, 10); c.fillRect(P.x - 1, P.y - 12, 4, 3); }
 }
 function star(c: CanvasRenderingContext2D, x: number, y: number): void { c.fillStyle = '#fff'; c.fillRect(x, y - 2, 1, 5); c.fillRect(x - 2, y, 5, 1); }
 function heart(c: CanvasRenderingContext2D, x: number, y: number): void {
@@ -190,7 +246,7 @@ function heart(c: CanvasRenderingContext2D, x: number, y: number): void {
 interface Reel { at: 'wait' | 'bite' | 'pull'; t: number; fish: FishDef; pull: Pull }
 let reel: Reel | undefined, hold = false;
 function paintPull(c: CanvasRenderingContext2D, t: number): void {
-  const r = reel!, x = 56, y = 14, w = 74, h = 104, in_ = Math.abs(r.pull.fish - r.pull.hook) < HOOK / 2 + 0.02;
+  const r = reel!, x = 56, y = 14, w = 74, h = Math.min(104, H - 28), in_ = Math.abs(r.pull.fish - r.pull.hook) < HOOK / 2 + 0.02;
   c.fillStyle = '#2a1d33'; c.fillRect(x - 3, y - 3, w + 6, h + 6);
   c.fillStyle = '#dfb96e'; c.fillRect(x - 2, y - 2, w + 4, h + 4);
   ['#2f7fb4', '#256a9f', '#1d578a', '#174676'].forEach((q, i) => { c.fillStyle = q; c.fillRect(x, y + (i * h) / 4, w, h / 4); });
@@ -222,7 +278,7 @@ function tickReel(dt: number): void {
       if (r.fish.gems) save.gems += r.fish.gems;
       SFX.win();
       bumpQuest('fish');
-      pop(92, 80, { icon: r.fish.id, text: `${r.fish.name}!` });
+      pop(camX + W / 2, camY + 80, { icon: r.fish.id, text: `${r.fish.name}!` });
       showToast(`Caught a ${r.fish.name}!${r.fish.gems ? ` +${r.fish.gems} gem` : ''}`);
     } else { SFX.deny(); showToast('The line went slack. It swam away!'); }
     persistSave();
@@ -232,9 +288,10 @@ function tickReel(dt: number): void {
 function rod(): void {
   const f = save.farm!;
   if (!reel) {
-    if (!f.bait) { refuse('No bait left. Every fight you win brings 1.'); return; }
+    if (!f.bait) { refuse('No bait left. Every fight you win brings some.'); return; }
     SFX.click();
-    reel = { at: 'wait', t: 1.2 + Math.random() * 2.2, fish: rollFish(z => zoneBeaten(save, z)), pull: newPull() };
+    reel = { at: 'wait', t: 1.2 + Math.random() * 2.2, fish: rollFish(z => zoneBeaten(save, z), Math.random, lvOf(f, 'pond')), pull: newPull() };
+    focus(hole().x, hole().y);
   } else if (reel.at === 'bite') {
     f.bait--;
     persistSave();
@@ -246,19 +303,29 @@ function rod(): void {
 
 // ───────── field ─────────
 function touchPlot(i: number, dragging: boolean): void {
-  const f = save.farm!, p = f.plots[i], x = FX + (i % COLS) * PW + PW / 2, y = FY + Math.floor(i / COLS) * PH + 6;
-  if (!isOpen(f, i)) { if (!dragging) { look = -1; refuse(`Snow lies here. CLEAR SNOW opens more beds.`); } return; }
-  if (p?.snow) { delete p.snow; SFX.crunch(2); pop(x, y, { text: 'SWEPT' }); }
-  else if (ripe(p)) {
+  const f = save.farm!, p = f.plots[i], x = cellX(i) + PW / 2, y = cellY(i) + 6;
+  if (p && p.snow) { delete p.snow; SFX.crunch(2); pop(x, y, { text: 'SWEPT' }); }
+  else if (p && ripe(p)) {
     const g = giantAt(f, i), got = harvest(save, i)!;
     SFX.coins(got.giant);
     bumpQuest('harvest', got.n);
-    if (got.giant) { bumpQuest('giant_crop'); pop(FX + (g % COLS + 1) * PW, FY + (Math.floor(g / COLS) + 1) * PH + 8, { icon: got.id, text: `GIANT! +${got.n}` }); }
-    else pop(x, y, { icon: got.id, text: '+1' });
-  } else if (!p) {
-    if (!plant(save, i, seed)) { if (!dragging) refuse(`Seeds cost ${cropOf(seed)!.seed}\u00a0G`); return; }
+    if (got.giant) { bumpQuest('giant_crop'); pop(cellX(g) + PW, cellY(g) + PH + 8, { icon: got.id, text: `GIANT! +${got.n}` }); }
+    else pop(x, y, { icon: got.id, text: `+${got.n}` });
+  } else if (tool === 'hoe') {
+    if (p) { if (!dragging) refuse('Something grows here. Harvest it first.'); return; }
+    const r = till(f, i);
+    if (r === 'no') return;
+    if (r === 'full') { if (!dragging) refuse(`The Farmhouse allows ${bedMax(f)} beds. Raise it in BUILD.`); return; }
+    if (r === 'dug') bumpQuest('till');
+    SFX.crunch(r === 'dug' ? 1 : 3);
+  } else if (tool === 'compost') {
+    if (!compost(save, i)) { if (!dragging) refuse(!have('compost') ? 'No compost. The Windmill makes it, the Item Shop sells it.' : p ? 'It has compost already.' : 'Compost goes on a growing crop.'); return; }
+    SFX.note(); bumpQuest('compost');
+    pop(x, y, { text: 'RICH SOIL', color: '#b8f0a0' });
+  } else if (p === 0) {
+    if (!plant(save, i, tool)) { if (!dragging) refuse(`Seeds cost ${cropOf(tool)!.seed}\u00a0G`); return; }
     SFX.note();
-    pop(x, y, { text: `-${cropOf(seed)!.seed} G`, color: '#ffb0a8' });
+    pop(x, y, { text: `-${cropOf(tool)!.seed} G`, color: '#ffb0a8' });
   } else if (dragging) return;
   else SFX.click();
   look = i;
@@ -274,7 +341,7 @@ function harvestAll(): void {
     n += got.n;
     if (got.giant) bumpQuest('giant_crop');
     const at = got.giant ? g : i;
-    pop(FX + (at % COLS + (got.giant ? 1 : 0.5)) * PW, FY + (Math.floor(at / COLS) + (got.giant ? 1 : 0)) * PH + 6, { icon: got.id, text: got.giant ? `GIANT! +${got.n}` : '+1' });
+    pop(cellX(at) + PW * (got.giant ? 1 : 0.5), cellY(at) + (got.giant ? PH : 0) + 6, { icon: got.id, text: got.giant ? `GIANT! +${got.n}` : `+${got.n}` });
   }
   if (!n) return;
   bumpQuest('harvest', n);
@@ -282,38 +349,91 @@ function harvestAll(): void {
   persistSave();
 }
 
+// ───────── buildings ─────────
+/** A tap on the land while something is being placed. */
+function putDown(i: number): void {
+  const f = save.farm!;
+  if (site === 'lamp') {
+    if (!isFree(f, i)) { refuse('Not here. Pick a marked place.'); return; }
+    if (save.coins < LAMP_COST) { placing = false; refuse(`A lamp costs ${LAMP_COST}\u00a0G`); render(); return; }
+    save.coins -= LAMP_COST;
+    f.lamps.push(i);
+    if (f.lamps.length >= LAMP_MAX || save.coins < LAMP_COST) placing = false;
+    SFX.pay();
+  } else {
+    const b = buildOf(site), old = f.build[site];
+    // the tap may land on any part of the new place
+    const at = [i, i - 1, i - COLS, i - COLS - 1].find(k => canPlace(f, site as BuildId, k) && cellsOf(site as BuildId, k).includes(i));
+    if (at === undefined) { refuse('Not here. Pick a marked place.'); return; }
+    if (old) old.at = at;
+    else if (!raiseBuilding(save, site, at)) { placing = false; render(); return; }
+    else { bumpQuest('farm_build'); SFX.pay(); }
+    placing = false;
+    pop(cellX(at) + (b.w * PW) / 2, cellY(at) + 10, { text: old ? 'MOVED' : 'BUILT!' });
+    walkers.forEach(w => { if (buildAt(f, Math.floor((w.y - FY) / PH) * COLS + Math.floor((w.x - FX) / PW))) Object.assign(w, spot()); });
+  }
+  SFX.crunch(1);
+  persistSave();
+  render();
+}
+function buildPanel(): string {
+  const f = save.farm!, tile = (id: BuildId | 'lamp', name: string, badge: string): string => `<button class="icon-tile ${id === site ? 'sel' : ''} ${badge === '-' ? 'locked' : ''}" title="${name}" onclick="farmAct('site','${id}')"><canvas class="px" data-home="${id}" width="64" height="64"></canvas>${badge === '-' ? '' : `<span class="slot-badge">${badge}</span>`}</button>`;
+  const tiles = `<div class="farm-seeds">${BUILDS.map(b => tile(b.id, b.name, f.build[b.id] ? `LV${f.build[b.id]!.lv}` : '-')).join('')}${tile('lamp', 'Lamp', `x${f.lamps.length}`)}</div>`;
+  if (placing) return `${tiles}<div class="info-text"><b>Tap a marked place on your land.</b><br>Drag the land to look around.</div><div class="info-actions"><button class="px-btn" onclick="farmAct('stop')">${site === 'lamp' ? 'DONE' : 'CANCEL'}</button></div>`;
+  if (site === 'lamp') return `${tiles}<div class="info-text"><b>Holly Lamp</b> warm light for your paths, just for looks. Tap a lamp on the land to take it away (you get half back).</div><div class="info-actions"><span class="info-price ${save.coins < LAMP_COST ? 'short' : ''}">🪙 ${LAMP_COST}\u00a0G</span><button class="px-btn btn-gold" ${save.coins < LAMP_COST || f.lamps.length >= LAMP_MAX ? 'disabled' : ''} onclick="farmAct('place')">PLACE</button></div>`;
+  const b = buildOf(site), lv = lvOf(f, site), cost = buildCost(site, lv + 1);
+  const mats = cost ? Object.entries(cost.mats).map(([k, n]) => `<span class="farm-mat">${matIcon(k)}<b class="${have(k) < n ? 'short' : ''}">${have(k)}/${n}</b></span>`).join('') : '';
+  const ok = cost && save.coins >= cost.coins && Object.entries(cost.mats).every(([k, n]) => have(k) >= n);
+  return `${tiles}<div class="info-text"><b>${b.name}${lv ? ` LV.${lv}` : ''}</b>${lv ? `: ${b.does[lv - 1]}` : ''}${cost ? `<br><span class="farm-good">${lv ? 'NEXT' : 'LV.1'}: ${b.does[lv]}</span>` : ''}<br><small>⚔ ${lv ? `In fights: ${b.fight(lv)}${cost ? `, next ${b.fight(lv + 1)}` : ''}` : `In fights: ${b.fight(1)}`}</small></div>
+    <div class="info-actions farm-cost">${cost ? `<span class="farm-mats">${mats}<span class="farm-mat"><b class="${save.coins < cost.coins ? 'short' : ''}">${cost.coins}\u00a0G</b></span></span>` : '<b>HIGHEST LEVEL</b>'}${lv ? '<button class="px-btn" onclick="farmAct(\'place\')">MOVE</button>' : ''}${cost ? `<button class="px-btn ${ok ? 'btn-gold' : 'dim'}" onclick="farmAct('${lv ? 'raise' : 'place'}')">${lv ? 'UPGRADE' : 'BUILD'}</button>` : ''}</div>`;
+}
+const matIcon = (id: string): string => hasGoodsArt(id) ? pic(id) : LOOT_BY_ID[id].icon;
+
 // ───────── units ─────────
 function bond(id: string, xp: number): boolean {
   const was = getBondLevel(save.unitBonds[id] || 0);
   save.unitBonds[id] = (save.unitBonds[id] || 0) + xp;
   const up = getBondLevel(save.unitBonds[id]) > was, w = walkers.find(q => q.id === id);
   if (w) { w.joy = 1.05; pop(w.x, w.y - 30, { text: up ? 'BOND UP!' : `+${xp} BOND`, color: '#ffb3c4' }); }
-  if (up) { SFX.win(); showToast(`♥ ${getUnitById(id).name} is at BOND LV.${getBondLevel(save.unitBonds[id])}: room for 2 more lessons!`); } else SFX.heal();
+  if (up) { SFX.win(); showToast(`♥ ${getUnitById(id).name} is at BOND LV.${getBondLevel(save.unitBonds[id])}: room for more lessons!`); } else SFX.heal();
   return up;
 }
 function touchUnit(w: Walker): void {
   const f = save.farm!;
   unit = w.id;
-  if (f.pet.includes(w.id)) { f.pet = f.pet.filter(x => x !== w.id); if (getBondLevel(save.unitBonds[w.id] || 0) < 5) bond(w.id, PET_BOND); else { w.joy = 1.05; SFX.heal(); } persistSave(); }
+  if (f.pet.includes(w.id)) { f.pet = f.pet.filter(x => x !== w.id); if (getBondLevel(save.unitBonds[w.id] || 0) < 5) bond(w.id, petBond(f)); else { w.joy = 1.05; SFX.heal(); } persistSave(); }
   else SFX.click();
   w.rest = 2; w.tx = w.x; w.ty = w.y;
   if (tab !== 'units' && !reel) tab = 'units';
+  placing = false;
   render();
 }
 
 // ───────── panel ─────────
 export function farmAct(a: string, v = ''): void {
   const f = save.farm!;
-  if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; tab = v as typeof tab; }
-  else if (a === 'seed') { SFX.click(); seed = v as CropId; look = -1; }
+  if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); }
+  else if (a === 'tool') { SFX.click(); tool = v as Tool; look = -1; }
+  else if (a === 'site') { SFX.click(); site = v as typeof site; placing = false; const q = site !== 'lamp' && f.build[site]; if (q) focus(cellX(q.at) + PW, cellY(q.at) + PH); }
+  else if (a === 'stop') { SFX.close(); placing = false; }
   else if (a === 'all') harvestAll();
-  else if (a === 'grow') {
-    if (!expand(save)) { refuse(`Not enough coins (need ${GROW_COST[SIZES.indexOf(f.size)]}\u00a0G)`); return; }
-    SFX.pay(); SFX.crunch(3); persistSave(); showToast(`The field has ${f.size} beds now!`);
+  else if (a === 'place' || a === 'raise') {
+    if (site !== 'lamp' && (a === 'raise' || !f.build[site])) {
+      const c = buildCost(site, lvOf(f, site) + 1)!, lack = Object.entries(c.mats).find(([k, n]) => have(k) < n);
+      if (lack) { refuse(`Needs ${lack[1]} ${LOOT_BY_ID[lack[0]].name} from Wilds Zone ${LOOT_BY_ID[lack[0]].zone}`); return; }
+      if (save.coins < c.coins) { refuse(`Not enough coins (need ${c.coins}\u00a0G)`); return; }
+    }
+    if (a === 'place') { SFX.open(); placing = true; }
+    else if (site !== 'lamp' && raiseBuilding(save, site)) {
+      const at = f.build[site]!.at;
+      SFX.pay(); SFX.learn(); bumpQuest('farm_build'); persistSave();
+      pop(cellX(at) + (buildOf(site).w * PW) / 2, cellY(at) + 4, { text: `LV.${lvOf(f, site)}!` });
+      if (lvOf(f, site) >= BUILD_MAX) showToast(`${buildOf(site).name}: the best there is!`);
+    }
   } else if (a === 'unit') { SFX.click(); unit = v; }
   else if (a === 'teach') {
     const lv = getBondLevel(save.unitBonds[unit] || 0), c = cropFor(v as Stat), n = lessonCost(careOf(f, unit, v as Stat));
-    if (!teach(save, unit, v as Stat, lv)) { refuse(learned(f, unit) >= roomFor(lv) ? 'Raise the bond first: every heart makes room for 2 lessons.' : `Needs ${n} ${c.name}`); return; }
+    if (!teach(save, unit, v as Stat, lv)) { refuse(learned(f, unit) >= roomFor(lv, f) ? 'Raise the bond first: every heart makes room for 2 lessons.' : `Needs ${n} ${c.name}`); return; }
     SFX.learn(); bumpQuest('raise'); persistSave();
     const w = walkers.find(q => q.id === unit);
     if (w) { w.joy = 1.05; pop(w.x, w.y - 30, { text: `${STAT_TEXT[v as Stat].name} UP!` }); }
@@ -331,17 +451,20 @@ export function farmAct(a: string, v = ''): void {
 const tag = (g: string): string => { const s = COLOR_GROUP_STYLE[g as keyof typeof COLOR_GROUP_STYLE]; return `<span class="unit-col-tag" style="background:${s.bg}; border-color:${s.rim}; color:${s.rim};">${COLOR_WORD[g]}</span>`; };
 
 function fieldPanel(): string {
-  const f = save.farm!, p = look >= 0 ? f.plots[look] : null, c = cropOf(p?.c || seed)!, cost = GROW_COST[SIZES.indexOf(f.size)];
-  const n = f.plots.filter(q => ripe(q) && !q!.snow).length;
-  const info = p
-    ? `<b>${c.name}</b> ${Math.floor(p.g)}/${c.need} ${tag(c.color)} ${growthOf(f, look) > 1 ? `<span class="farm-good">+${Math.round((growthOf(f, look) - 1) * 100)}% from neighbours</span>` : 'no other colour next to it'}`
+  const f = save.farm!, p = look >= 0 ? f.plots[look] || null : null, n = f.plots.filter(q => q && ripe(q) && !q.snow).length;
+  const c = cropOf(p?.c || (cropOf(tool) ? tool : 'crop_red'))!, more = p ? Math.round((growthOf(f, look) - 1) * 100) : 0;
+  const info = p ? `<b>${c.name}</b> ${Math.floor(p.g)}/${c.need} ${tag(c.color)} ${more ? `<span class="farm-good">+${more}% growth</span>` : 'no help from its neighbours'}`
+    : tool === 'hoe' ? `<b>Hoe:</b> ${beds(f)}/${bedMax(f)} beds. Tap or stroke over the snow to till it wherever you like, tap an empty bed to fill it in.`
+    : tool === 'compost' ? '<b>Compost</b> on a growing crop: +50% growth and a bigger harvest.'
     : `<b>${c.name}</b> grows when ${tag(c.color)} blocks break in your fights. Teaches <b>${STAT_TEXT[c.teaches].name}</b>.`;
-  return `<div class="farm-seeds">${CROPS.map(x => `<button class="icon-tile ${x.id === seed ? 'sel' : ''}" title="${x.name}" onclick="farmAct('seed','${x.id}')">${pic(x.id)}<span class="slot-badge">x${have(x.id)}</span></button>`).join('')}</div>
-    <div class="info-text">${info}<br><small>Tap a bed: plant for ${c.seed}\u00a0G, harvest, sweep snow. Mixed colours grow faster, a ripe 2x2 of one crop turns GIANT.</small></div>
-    <div class="info-actions">${cost === undefined ? '' : `<button class="px-btn" onclick="farmAct('grow')">CLEAR SNOW ${cost}\u00a0G</button>`}<button class="px-btn btn-gold" ${n ? '' : 'disabled'} onclick="farmAct('all')">HARVEST${n ? ` ${n}` : ''}</button></div>`;
+  const tip = tool === 'hoe' || tool === 'compost' ? 'Drag the land to look around.' : `Tap a bed: plant for ${c.seed}\u00a0G, harvest, sweep snow. Mixed colours grow faster, a ripe 2x2 of one crop turns GIANT.`;
+  const tile = (id: Tool, name: string, badge: string): string => `<button class="icon-tile ${id === tool ? 'sel' : ''}" title="${name}" onclick="farmAct('tool','${id}')">${pic(id)}${badge ? `<span class="slot-badge">${badge}</span>` : ''}</button>`;
+  return `<div class="farm-seeds">${CROPS.map(x => tile(x.id, x.name, `x${have(x.id)}`)).join('')}${tile('hoe', 'Hoe', '')}${tile('compost', 'Compost', `x${have('compost')}`)}</div>
+    <div class="info-text">${info}<br><small>${tip}</small></div>
+    <div class="info-actions"><button class="px-btn btn-gold" ${n ? '' : 'disabled'} onclick="farmAct('all')">HARVEST${n ? ` ${n}` : ''}</button></div>`;
 }
 function unitPanel(): string {
-  const f = save.farm!, u = getUnitById(unit), xp = save.unitBonds[unit] || 0, lv = getBondLevel(xp), used = learned(f, unit), room = roomFor(lv);
+  const f = save.farm!, u = getUnitById(unit), xp = save.unitBonds[unit] || 0, lv = getBondLevel(xp), used = learned(f, unit), room = roomFor(lv, f);
   const ids = [...new Set([...save.deck, ...save.unlockedUnits])], next = BOND_THRESHOLDS[lv], from = BOND_THRESHOLDS[lv - 1] || 0;
   const row = (s: Stat): string => {
     const n = careOf(f, unit, s), c = cropFor(s), need = lessonCost(n), ok = n < STAT_MAX && used < room && have(c.id) >= need;
@@ -357,22 +480,25 @@ function unitPanel(): string {
 function fishPanel(): string {
   const f = save.farm!, at = reel?.at;
   const text = at === 'pull' ? '<b>Hold anywhere</b> to lift the net, let go to lower it. Keep the fish inside until the line is full!'
-    : at === 'bite' ? '<b>A BITE! Pull now!</b>' : at === 'wait' ? 'Quiet now. Wait until the float dips...' : `Every fight you win brings 1 bait (up to ${BAIT_MAX}). Fish are treats for your units, or sell them in the Item Shop.`;
+    : at === 'bite' ? '<b>A BITE! Pull now!</b>' : at === 'wait' ? 'Quiet now. Wait until the float dips...' : `Every fight you win brings bait (up to ${baitMax(f)}). Fish are treats for your units, or sell them in the Item Shop.`;
   return `<div class="farm-seeds">${FISH.map(x => { const open = !x.zone || zoneBeaten(save, x.zone); return `<span class="icon-tile ${open ? '' : 'locked'}" title="${open ? x.name : `Beat the Zone ${x.zone} guardian`}"><canvas class="px ic-12-2x ${open ? '' : 'mystery-silhouette'}" data-icon="${x.id}" width="12" height="12"></canvas>${open ? `<span class="slot-badge">x${have(x.id)}</span>` : `<span class="slot-badge">Z${x.zone}</span>`}</span>`; }).join('')}</div>
     <div class="info-text">${text}</div>
-    <div class="info-actions"><span class="info-price">${pic('bait')} <b class="${f.bait ? '' : 'short'}">${f.bait}/${BAIT_MAX}</b></span><button class="px-btn ${at === 'bite' ? 'btn-berry' : 'btn-gold'} farm-rod" ${!at && !f.bait ? 'disabled' : ''} ${at === 'pull' ? 'data-hold' : `onclick="farmAct('rod')"`}>${at === 'pull' ? 'HOLD' : at === 'bite' ? 'PULL!' : at === 'wait' ? 'STOP' : 'CAST THE LINE'}</button></div>`;
+    <div class="info-actions"><span class="info-price">${pic('bait')} <b class="${f.bait ? '' : 'short'}">${f.bait}/${baitMax(f)}</b></span><button class="px-btn ${at === 'bite' ? 'btn-berry' : 'btn-gold'} farm-rod" ${!at && !f.bait ? 'disabled' : ''} ${at === 'pull' ? 'data-hold' : `onclick="farmAct('rod')"`}>${at === 'pull' ? 'HOLD' : at === 'bite' ? 'PULL!' : at === 'wait' ? 'STOP' : 'CAST THE LINE'}</button></div>`;
 }
 let stripX = 0;
 function render(): void {
   const body = $('farmPanel'), tabs = $('farmTabs');
+  $('farmScreen')!.dataset.tab = tab;
   if (!body || !tabs || !save.farm) return;
   stripX = body.querySelector('.farm-strip')?.scrollLeft ?? stripX;
-  tabs.innerHTML = ([['field', 'FIELD'], ['units', 'UNITS'], ['fish', 'FISHING']] as const).map(([k, n]) => `<button class="inv-filter-btn ${tab === k ? 'active' : ''}" onclick="farmAct('tab','${k}')">${n}</button>`).join('');
+  tabs.innerHTML = ([['field', 'FIELD'], ['build', 'BUILD'], ['units', 'UNITS'], ['fish', 'FISH']] as const).map(([k, n]) => `<button class="inv-filter-btn ${tab === k ? 'active' : ''}" onclick="farmAct('tab','${k}')">${n}</button>`).join('');
   body.dataset.tab = tab;
-  body.innerHTML = tab === 'field' ? fieldPanel() : tab === 'units' ? unitPanel() : fishPanel();
+  body.innerHTML = tab === 'field' ? fieldPanel() : tab === 'build' ? buildPanel() : tab === 'units' ? unitPanel() : fishPanel();
   const strip = body.querySelector('.farm-strip');
   if (strip) strip.scrollLeft = stripX;
   body.querySelectorAll<HTMLCanvasElement>('[data-unit]').forEach(el => drawUnitIcon(el, el.dataset.unit!));
+  const homes = img(HOMES);
+  if (homes.complete) body.querySelectorAll<HTMLCanvasElement>('[data-home]').forEach(el => { const id = el.dataset.home as BuildId | 'lamp', c = el.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(homes, (id === 'lamp' ? LAMP : LOOK[id][Math.max(1, lvOf(save.farm, id)) - 1]) * 64, 0, 64, 64, 0, 0, 64, 64); });
   const coins = $('farmCoins');
   if (coins) coins.textContent = String(save.coins);
   hydrateAllIcons();
@@ -400,30 +526,55 @@ function frame(now: number): void {
 export function initFarmInputs(): void {
   const scene = $('farmScene'), cv = $('farmCanvas'), screen = $('farmScreen');
   if (!scene || !cv || !screen) return;
-  let down = -1;
-  const at = (e: PointerEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
-  const bed = (x: number, y: number): number => { const a = Math.floor((x - FX) / PW), b = Math.floor((y - FY) / PH); return a >= 0 && a < COLS && b >= 0 && b < ROWS ? b * COLS + a : -1; };
+  let down = -1, drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | undefined;
+  const at = (e: PointerEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [camX + ((e.clientX - r.left) / r.width) * W, camY + ((e.clientY - r.top) / r.height) * H]; };
+  const cellOf = (x: number, y: number): number => { const a = Math.floor((x - FX) / PW), b = Math.floor((y - FY) / PH); return a >= 0 && a < COLS && b >= 0 && b < ROWS ? b * COLS + a : -1; };
+  const inUnit = (x: number, y: number): Walker | undefined => [...walkers].sort((a, b) => b.y - a.y).find(q => Math.abs(q.x - x) < 14 && y < q.y + 4 && y > q.y - 32);
   scene.addEventListener('pointerdown', e => {
     if (!save.farm) return;
     if (reel) { if (reel.at === 'bite') rod(); return; }
-    const [x, y] = at(e), i = bed(x, y);
-    if (i >= 0) { down = i; tab = 'field'; touchPlot(i, false); return; }
-    const w = [...walkers].sort((a, b) => b.y - a.y).find(q => Math.abs(q.x - x) < 15 && y < q.y + 5 && y > q.y - 38);
-    if (w) { touchUnit(w); return; }
-    if (x > 128 && y > 60 && y < 121) { tab = 'fish'; SFX.click(); render(); }
+    const [x, y] = at(e), i = cellOf(x, y);
+    // a stroke over beds works them; a stroke that starts anywhere else moves the land
+    if (!placing && i >= 0 && !inUnit(x, y) && (save.farm.plots[i] !== null || (tab === 'field' && tool === 'hoe' && isFree(save.farm, i)))) { down = i; tab = 'field'; touchPlot(i, false); return; }
+    drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false };
   });
-  // one stroke works along a row of beds
   scene.addEventListener('pointermove', e => {
-    if (down < 0 || !save.farm) return;
-    const i = bed(...at(e));
-    if (i >= 0 && i !== down) { down = i; touchPlot(i, true); }
+    if (!save.farm) return;
+    if (drag) {
+      const k = cv.getBoundingClientRect().width / W, dx = (e.clientX - drag.x) / k, dy = (e.clientY - drag.y) / k;
+      if (drag.moved || Math.hypot(dx, dy) > 4) { drag.moved = true; pan(drag.cx - dx, drag.cy - dy); }
+      return;
+    }
+    if (down < 0) return;
+    const i = cellOf(...at(e)), f = save.farm;
+    if (i < 0 || i === down) return;
+    down = i;
+    if (f.plots[i] !== null ? !(tool === 'hoe' && f.plots[i] === 0) : tool === 'hoe') touchPlot(i, true);
+  });
+  scene.addEventListener('pointerup', e => {
+    const d = drag;
+    drag = undefined;
+    if (!d || d.moved || !save.farm) return;
+    const [x, y] = at(e), i = cellOf(x, y), f = save.farm;
+    if (placing) { if (i >= 0) putDown(i); return; }
+    const w = inUnit(x, y);
+    if (w) { touchUnit(w); return; }
+    if (i < 0) return;
+    if (tab === 'build' && site === 'lamp' && f.lamps.includes(i)) { f.lamps = f.lamps.filter(k => k !== i); save.coins += LAMP_COST / 2; SFX.coins(false); persistSave(); render(); return; }
+    const b = buildAt(f, i);
+    if (!b) return;
+    SFX.click();
+    if (b === 'pond' && tab !== 'build') tab = 'fish'; else { tab = 'build'; site = b; }
+    render();
   });
   screen.addEventListener('pointerdown', e => { if (reel?.at === 'pull' && !(e.target as HTMLElement).closest('.lobby-top')) { hold = true; e.preventDefault(); } });
   const up = (): void => { hold = false; down = -1; };
+  window.addEventListener('pointercancel', () => { drag = undefined; });
+  window.addEventListener('pointerup', e => { if (!(e.target as HTMLElement)?.closest?.('#farmScene')) drag = undefined; });
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', up);
   window.addEventListener('blur', up);
   window.addEventListener('keydown', e => { if (e.code === 'Space' && shown() && reel) { e.preventDefault(); if (reel.at === 'bite' && !e.repeat) rod(); else if (reel.at === 'pull') hold = true; } });
   window.addEventListener('keyup', e => { if (e.code === 'Space') hold = false; });
 }
-export const farmDebug = (): { reel?: Reel; hold: (v: boolean) => void } => ({ reel, hold: v => { hold = v; } });
+export const farmDebug = (): { reel?: Reel; cam: { x: number; y: number }; hold: (v: boolean) => void } => ({ reel, cam: { x: Math.round(camX), y: Math.round(camY) }, hold: v => { hold = v; } });

@@ -1,5 +1,5 @@
 import { fixStall, type Listing, type StallSave } from '../data/market';
-import { fixFarm, type FarmSave } from '../data/farm';
+import { farmHelp, fixFarm, type FarmSave } from '../data/farm';
 import { CATALOG_SIZE, ZONE_COUNT } from '../data/realms';
 import { equippedRunes, type Rune } from '../data/runes';
 import { normalizeDifficulty, type Difficulty } from '../data/difficulty';
@@ -470,6 +470,7 @@ export function getPlayerStats(pvp = false): PlayerStats {
       case 'crown': atk += 8; mag += 8; break;
     }
   }
+  if (!pvp) maxHp = Math.round(maxHp * (1 + farmHelp(save.farm).hp / 100));
   // Skill-tree passives
 
   return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };

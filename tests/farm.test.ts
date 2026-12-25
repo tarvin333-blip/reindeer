@@ -1,33 +1,60 @@
-import { careMult, CROPS, expand, farmWin, fixFarm, FISH, giants, grow, harvest, newFarm, newPull, plant, rollFish, roomFor, stepPull, teach, unteach, type Store } from '../src/data/farm';
+import { baitMax, bedMax, beds, buildAt, buildCost, BUILDS, canPlace, careMult, COLS, compost, CROPS, farmHelp, farmWin, fixFarm, FISH, giants, grow, growthOf, guarded, harvest, newFarm, newPull, petBond, plant, raiseBuilding, rollFish, roomFor, ROWS, stepPull, teach, till, unteach, type Plot, type Store } from '../src/data/farm';
 import { cookDish, DISHES } from '../src/data/craft';
 import { LOOT_BY_ID } from '../src/data/exploreData';
 const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
 const s: Store = { coins: 200, loot: {}, farm: newFarm() };
-const f = s.farm!;
-ok(!plant(s, 2, 'crop_red') && plant(s, 0, 'crop_red') && !plant(s, 0, 'crop_red') && s.coins === 195, 'only open, empty beds');
-grow(f, 'frost', 99); ok(f.plots[0]!.g === 0, 'only its own colour');
-grow(f, 'crimson', 10); ok(f.plots[0]!.g === 10, 'one block, one step');
-plant(s, 1, 'crop_blue'); plant(s, 4, 'crop_gold'); grow(f, 'crimson', 8); ok(f.plots[0]!.g === 22, 'two other colours: +50%');
-f.plots[0]!.snow = true; grow(f, 'crimson', 50); ok(f.plots[0]!.g === 22 && !harvest(s, 0), 'snow stops it');
-delete f.plots[0]!.snow; ok(grow(f, 'crimson', 50) === 1 && f.plots[0]!.g === 24, 'ripe once');
-ok(harvest(s, 0)!.n === 1 && s.loot!.crop_red === 1 && !f.plots[0], 'one crop');
-f.plots.fill(null); [0, 1, 4, 5].forEach(i => { f.plots[i] = { c: 'crop_green', g: 24 }; });
-ok(giants(f).join() === '0', 'a ripe 2x2 merges'); f.plots[5]!.g = 3; ok(!giants(f).length, 'all four must be ripe'); f.plots[5]!.g = 24;
-ok(harvest(s, 5)!.n === 7 && f.plots.every(p => !p) && s.loot!.crop_green === 7, 'the giant leaves four free beds');
-s.coins = 5000; ok(expand(s) && expand(s) && expand(s) && !expand(s) && f.size === 12, 'three steps to twelve beds');
-f.plots = f.plots.map(() => ({ c: 'crop_red', g: 24 })); ok(giants(f).length === 2, '4 x 3 beds hold two giants');
+const f = s.farm!, A = 3 * COLS + 3, at = (i: number) => f.plots[i] as Plot;
+ok(COLS * ROWS === 72 && beds(f) === 4 && bedMax(f) === 8, 'a new farm: four beds, room for eight');
+ok(!plant(s, 2, 'crop_red') && plant(s, A, 'crop_red') && !plant(s, A, 'crop_red') && s.coins === 195, 'only tilled, empty beds');
+grow(f, 'frost', 99); ok(at(A).g === 0, 'only its own colour');
+grow(f, 'crimson', 10); ok(at(A).g === 10, 'one block, one step');
+plant(s, A + 1, 'crop_blue'); plant(s, A + COLS, 'crop_gold'); grow(f, 'crimson', 8); ok(at(A).g === 22, 'two other colours: +50%');
+at(A).snow = true; grow(f, 'crimson', 50); ok(at(A).g === 22 && !harvest(s, A), 'snow stops it');
+delete at(A).snow; ok(grow(f, 'crimson', 50) === 1 && at(A).g === 24, 'ripe once');
+ok(harvest(s, A)!.n === 1 && s.loot!.crop_red === 1 && f.plots[A] === 0, 'one crop, the bed stays');
+const four = [A, A + 1, A + COLS, A + COLS + 1];
+four.forEach(i => { f.plots[i] = { c: 'crop_green', g: 24 }; });
+ok(giants(f).join() === String(A), 'a ripe 2x2 merges'); at(A + COLS + 1).g = 3; ok(!giants(f).length, 'all four must be ripe'); at(A + COLS + 1).g = 24;
+ok(harvest(s, A + COLS + 1)!.n === 7 && four.every(i => f.plots[i] === 0) && s.loot!.crop_green === 7, 'the giant leaves four free beds');
+// the hoe: anywhere, up to what the farmhouse allows
+ok(till(f, 71) === 'dug' && till(f, 70) === 'dug' && till(f, 69) === 'dug' && till(f, 68) === 'dug' && till(f, 67) === 'full' && till(f, 71) === 'filled' && f.plots[71] === null, 'eight beds, and they can be filled in again');
+ok(till(f, f.build.house!.at) === 'no' && buildAt(f, f.build.house!.at + COLS + 1) === 'house', 'not under a house');
+for (const i of [68, 69, 70]) till(f, i);
+// a giant never wraps round the right edge
+{ const g = newFarm(); g.build.house!.lv = 5; for (const i of [COLS * 5 - 1, COLS * 5, COLS * 6 - 1, COLS * 6]) g.plots[i] = { c: 'crop_red', g: 24 }; ok(!giants(g).length, 'edges are edges'); }
+// buildings
+ok(!canPlace(f, 'barn', COLS - 1) && !canPlace(f, 'barn', A) && !canPlace(f, 'barn', 71) && canPlace(f, 'barn', 5 * COLS), 'a building needs free ground');
+ok(!raiseBuilding(s, 'scare', A + 2), 'nothing is free'); s.coins = 9999;
+for (let l = 1; l <= 5; l++) for (const b of BUILDS) for (const [k, n] of Object.entries(buildCost(b.id, l)!.mats)) { ok(LOOT_BY_ID[k].zone === l, 'level = zone'); s.loot![k] = (s.loot![k] || 0) + n; }
+ok(BUILDS.every(b => b.does.length === 5 && [1, 2, 3, 4, 5].every(l => Object.keys(buildCost(b.id, l)!.mats).length === 2)) && !buildCost('mill', 6), 'five levels, two materials each');
+const before = s.coins; ok(!raiseBuilding(s, 'scare', A) && s.coins === before, 'a refused place costs nothing');
+ok(raiseBuilding(s, 'scare', A + 2) && f.build.scare!.lv === 1 && s.coins === before - 80, 'built');
+ok(guarded(f, A + 1) && !guarded(f, A) && growthOf(f, A + 1) === 1, 'level 1 guards its neighbours');
+ok(raiseBuilding(s, 'scare') && raiseBuilding(s, 'scare') && guarded(f, A), 'level 3 reaches two beds far');
+plant(s, A, 'crop_red'); ok(Math.abs(growthOf(f, A) - 1.1) < 1e-9, '+10% under its eyes');
+ok(!compost(s, A), 'no compost, no use'); s.loot!.compost = 1; ok(compost(s, A) && !s.loot!.compost && Math.abs(growthOf(f, A) - 1.6) < 1e-9, 'compost +50%');
+s.loot!.compost = 1; ok(!compost(s, A) && !compost(s, A + 1), 'once per crop, never on an empty bed'); delete s.loot!.compost;
+at(A).g = 24; ok(harvest(s, A)!.n === 2, 'compost gives one more');
+ok(raiseBuilding(s, 'mill', 5 * COLS) && raiseBuilding(s, 'mill') && raiseBuilding(s, 'barn', 5 * COLS + 4), 'a windmill and a stable');
+farmWin(s, ['a', 'a', 'b'], () => 0); ok(s.loot!.compost === 1 && f.pet.join() === 'a,b' && f.bait === 4, 'a win feeds the farm');
+ok(roomFor(1, f) === 3 && petBond(f) === 4, 'the stable makes room');
+{ const h = farmHelp(f); ok(h.hp === 1 && h.shield === 4.5 && h.ult === 2 && h.dmg === 1 && h.heal === 2, 'small help'); const top = newFarm(); for (const b of BUILDS) top.build[b.id] = { lv: 5, at: 0 }; const m = farmHelp(top); ok(m.hp <= 5 && m.shield <= 8 && m.ult <= 10 && m.dmg <= 5 && m.heal <= 5, 'the farm stays a bonus'); ok(Object.values(farmHelp(undefined)).every(v => v === 0), 'no farm, no harm'); }
+{ const g = fixFarm(JSON.parse(JSON.stringify(f))); ok(BUILDS.every(b => JSON.stringify(g.build[b.id]) === JSON.stringify(f.build[b.id])) && JSON.stringify(g.plots) === JSON.stringify(f.plots) && g.wins === 1, 'a save comes back as it was'); }
 ok(roomFor(1) === 2 && roomFor(5) === 10, 'hearts make room');
-s.loot = { crop_red: 15, crop_blue: 15 };
+s.loot = { crop_red: 15, crop_blue: 15 }; delete f.build.barn;
 ok(teach(s, 'u', 'power', 1) && teach(s, 'u', 'power', 1) && !teach(s, 'u', 'power', 1) && s.loot.crop_red === 12, 'two lessons with one heart');
 for (let i = 0; i < 20; i++) { teach(s, 'u', 'power', 5); teach(s, 'u', 'spirit', 5); }
 ok(careMult(f, 'u', 'power') === 1.15 && careMult(f, 'u', 'talent') === 1 && careMult(undefined, 'u', 'power') === 1, 'at most +15%, nothing in PvP');
 ok(unteach(s, 'u') === 30 && s.loot.crop_red === 15 && s.loot.crop_blue === 15, 'every crop comes back');
-f.bait = 5; farmWin(f, ['a', 'a', 'b'], () => 0.99); ok(f.bait === 5 && f.pet.join() === 'a,b', 'bait is capped');
+f.bait = 5; farmWin(s, ['a'], () => 0.99); ok(f.bait === 5 && baitMax(f) === 5, 'bait is capped');
 ok(rollFish(() => false, () => 0.9999).id === 'fish_trout' && rollFish(() => true, () => 0.9999).id === 'fish_koi', 'guardians open rarer fish');
 ok([...CROPS, ...FISH].every(x => LOOT_BY_ID[x.id]?.price > 0) && DISHES.every(d => Object.keys(d.mats).every(m => LOOT_BY_ID[m])), 'everything is known to the shop');
 const purse = { coins: 0, stars: {}, loot: { crop_green: 2, crop_gold: 1 } as Record<string, number>, inventory: [], classId: 'frost', bag: {} as Record<string, number> };
 ok(cookDish(purse, 'heal_soup') && purse.bag.heal_soup === 1 && !Object.keys(purse.loot).length && !cookDish(purse, 'heal_soup'), 'soup from the field');
-ok(fixFarm({ size: 99, plots: [{ c: 'x', g: 1 }], bait: 'a' }).size === 4 && fixFarm(undefined).plots.length === 12 && fixFarm({ plots: [{ c: 'crop_red', g: 3 }] }).plots[0]!.g === 3, 'broken saves are mended');
+ok(beds(fixFarm(undefined)) === 4 && beds(fixFarm({ size: 99, plots: [{ c: 'x', g: 1 }], bait: 'a' })) === 4 && beds(fixFarm({ v: 2, plots: Array(200).fill(0), build: { house: { lv: 99, at: -4 } }, lamps: [900, 'x', 3] })) <= 24, 'broken saves are mended');
+{ const old = fixFarm({ size: 12, plots: Array.from({ length: 12 }, (_, k) => k < 5 ? { c: 'crop_red', g: k + 3 } : null), bait: 4, care: { u: { power: 2 } } }); // a farm of PATCH 280
+  ok(beds(old) === 12 && bedMax(old) === 12 && (old.plots[A] as Plot).g === 3 && (old.plots[A + COLS] as Plot).g === 7 && old.bait === 4 && old.care.u.power === 2 && beds(fixFarm(JSON.parse(JSON.stringify(old)))) === 12, 'old farms keep every bed and crop');
+  ok(BUILDS.every(b => !old.build[b.id] || canPlace(old, b.id, old.build[b.id]!.at)), 'and nothing overlaps'); }
 // a simple player (hold while the fish is above the net) lands nearly every small fish and a good part of the koi; doing nothing never does
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const rate = (speed: number, play: boolean): number => { let won = 0; for (let n = 0; n < 200; n++) { const p = newPull(); let held = false, lag = 0; for (let i = 0; i < 60 * 60 && !p.done; i++) { if ((lag -= 1 / 60) <= 0) { held = play && p.fish > p.hook + p.v * 0.18; lag = 0.26; } stepPull(p, 1 / 60, held, speed, rnd); } if (p.done === 1) won++; } return won / 200; };

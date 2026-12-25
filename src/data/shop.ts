@@ -1,6 +1,8 @@
 import { hasGoodsArt } from '../graphics/winterArt';
 import { getShopDiscountMult, SHOP_CONSUMABLES, type ShopConsumableDef } from './campFacilities';
 
+import { baitMax, type FarmSave } from './farm';
+
 export const BAG_STACK = 9;
 type ShopSave = {
   stars?: Record<number, number>;
@@ -10,13 +12,14 @@ type ShopSave = {
   gems: number;
   bag?: Record<string, number>;
   loot?: Record<string, number>;
+  farm?: FarmSave;
 };
 
 export function endgameShopOpen(s: Pick<ShopSave, 'stars' | 'clearedCampaign'>): boolean {
   return !!s.clearedCampaign || (s.stars?.[15] || 0) > 0;
 }
 export function shopCatalog(s: ShopSave): ShopConsumableDef[] {
-  return SHOP_CONSUMABLES.filter(item => !item.postKrampus || endgameShopOpen(s));
+  return SHOP_CONSUMABLES.filter(item => (!item.postKrampus || endgameShopOpen(s)) && (!item.farm || !!s.farm));
 }
 export function shopItemIcon(item: ShopConsumableDef): string {
   return hasGoodsArt(item.id) ? item.id : item.icon || (item.type === 'gem' || item.type === 'gem3' ? 'gem' : 'potion');
@@ -34,6 +37,7 @@ export function purchaseBlock(s: ShopSave, item: ShopConsumableDef): string | nu
   for (const [id, n] of Object.entries(bagGrant(item))) {
     if ((s.bag?.[id] || 0) + n > BAG_STACK) return 'Not enough Bag space for this purchase!';
   }
+  if (item.contents?.bait && (!s.farm || s.farm.bait >= baitMax(s.farm))) return 'Your pond cannot hold more bait!';
   const price = shopPrice(item, s.facilities.shop);
   return s.coins < price ? `Not enough coins (need ${price}\u00a0G)` : null;
 }
@@ -47,6 +51,7 @@ export function purchaseShopItem(s: ShopSave, item: ShopConsumableDef): string |
     const bag = s.bag ||= {};
     bag[id] = (bag[id] || 0) + n;
   }
+  if (item.contents?.bait && s.farm) s.farm.bait = Math.min(baitMax(s.farm), s.farm.bait + item.contents.bait);
   for (const [id, n] of Object.entries(item.contents?.loot || {})) {
     const loot = s.loot ||= {};
     loot[id] = (loot[id] || 0) + n;

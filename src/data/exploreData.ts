@@ -31,6 +31,7 @@ export const LOOT: LootDef[] = [
   // Forge > ENHANCE material: monster drops, chests and salvaged gear (never in the random pool)
   { id: 'enh_stone', name: 'Enhance Stone', icon: '🪨', price: 25, zone: -1, use: 'Forge ENHANCE: raise gear +1 to +18' },
   // the farm (PATCH 280)
+  { id: 'compost', name: 'Compost', icon: '🌿', price: 8, zone: -1, use: 'Farm > FIELD: a crop grows faster and gives more' },
   { id: 'crop_red', name: 'Ruby Radish', icon: '🌿', price: 7, zone: 0, use: 'Farm > UNITS: teaches POWER' },
   { id: 'crop_blue', name: 'Ice Cabbage', icon: '🌿', price: 7, zone: 0, use: 'Farm > UNITS: teaches SPIRIT' },
   { id: 'crop_green', name: 'Candy Mint', icon: '🌿', price: 7, zone: 0, use: 'Farm > UNITS: teaches TALENT' },
