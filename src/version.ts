@@ -1,9 +1,9 @@
 declare const __GIT_HASH__: string;
 
 /** Bump on every merge to main so the player can see which build is live. */
-export const PATCH = 269;
+export const PATCH = 270;
 /** What is new, in one short line: it runs past players who still have the older build (updateCheck.ts). */
-export const WHATS_NEW = 'A shorter welcome to the Wilds and a tidier win window';
+export const WHATS_NEW = 'Hits land harder: longer hit stop, bigger flash before skills';
 export const BUILD = typeof __GIT_HASH__ === 'string' ? __GIT_HASH__ : 'dev';
 
 export function showPatchLabel(): void {

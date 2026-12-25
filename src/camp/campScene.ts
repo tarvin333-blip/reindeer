@@ -647,6 +647,9 @@ function syncCampDomLabels(): void {
         const hasEv = el.classList.contains('has-quest');
         el.style.left = `${((n.x / CAMP_W) * 100).toFixed(2)}%`;
         el.style.top = `${(((n.y - (hasEv ? 22 : 12)) / CAMP_H) * 100).toFixed(2)}%`;
+        // a name must not hide the hero's face: it fades while the hero stands behind it
+        const below = n.y - (hasEv ? 22 : 12) - campState.py;
+        el.classList.toggle('over-hero', Math.abs(n.x - campState.px) < 34 && below > -34 && below < 10);
       }
     });
   }

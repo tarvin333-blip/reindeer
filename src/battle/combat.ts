@@ -274,6 +274,8 @@ export async function runPlayerAction(): Promise<void> {
     const backMs = big ? 540 : 280;
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
     if (isHeavy) SFX.windup();
+    // a critical blow announces itself: the weapon flashes in the dark while the hero winds up
+    if (isCrit && isFinisher) { const f = powerFlash('hero'); playStage(f.ms, f.draw); SFX.ching(); }
     // Ice Mage: the ice ball charges during the wind-up and lands exactly on the strike
     if (save.classId === 'frost') {
       const wind = windMs, strike = strikeMs;
@@ -367,7 +369,7 @@ export async function runPlayerAction(): Promise<void> {
     if (nextHp <= 0) {
       cancelEnemyCast();
       if (crumbles(sObj, !!battle.pvpOpponent)) {
-        const FALL = 330; // the blow is seen first, then the body goes
+        const FALL = 690; // the blow is seen first, then the body goes
         dust = performance.now() + FALL + CRUMBLE.done;
         window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) { crumble(); battle.bossFreezeTimer = 0; battle.bossFrozen = false; } }, FALL);
       }

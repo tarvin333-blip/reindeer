@@ -13,13 +13,13 @@ void import('../src/graphics/stageClock').then(({ stageNow, strikeStop, STOP }) 
     let last = stageNow(), still = 0;
     const from = t;
     strikeStop(b);
-    run(from + 1500, () => { const n = stageNow(); assert.ok(n >= last && n <= t, 'never backwards, never ahead'); if (n === last) still++; last = n; });
+    run(from + 1700, () => { const n = stageNow(); assert.ok(n >= last && n <= t, 'never backwards, never ahead'); if (n === last) still++; last = n; });
     assert.ok(Math.abs(still - STOP[b][0]) <= 2, `${b} hangs ${still}`);
     assert.equal(stageNow(), t, `${b}: the picture has caught up`);
   }
   // a rain of hits never stops the stage for good
   const from = t;
-  for (let i = 0; i < 40; i++) { strikeStop('last'); run(t + 60, () => { stageNow(); }); assert.ok(t - stageNow() < 520, `lag ${t - stageNow()}`); }
+  for (let i = 0; i < 40; i++) { strikeStop('last'); run(t + 60, () => { stageNow(); }); assert.ok(t - stageNow() < 760, `lag ${t - stageNow()}`); }
   assert.ok(stageNow() > from);
   console.log('stage clock ok');
 });

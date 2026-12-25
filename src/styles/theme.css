@@ -4901,3 +4901,11 @@ canvas.board-preview.held { cursor:grabbing; }
 /* a long enemy name takes two lines and stays clear of the picture; fights without stars must not pull it up (PATCH 269) */
 #winModal #winStars:empty { display: none !important; }
 #winModal #winTitle { text-wrap: balance; }
+.camp-npc-tag { transition: opacity 0.2s; }
+.camp-npc-tag.over-hero { opacity: 0.22; }
+/* PATCH 270: a hard blow stands out: the scene goes dark behind the fighters while the picture hangs */
+#battleStage { background-color: #0e0a20; }
+#battleStage > #stageBgCanvas { transition: opacity 0.22s; }
+#battleStage.hit-hard > #stageBgCanvas { opacity: 0.3; transition: none; }
+#battleStage.hit-hard.hit-stop .recoil-heavy > canvas, #battleStage.hit-hard.hit-stop .recoil-p > canvas { animation-name: hitTrembleHard; }
+@keyframes hitTrembleHard { 0% { translate: -6px 0; } 50% { translate: 6px 0; } }

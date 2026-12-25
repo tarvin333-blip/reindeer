@@ -5,7 +5,7 @@
  * drifts apart and the player's hands are never held.
  */
 let cur = 0, last = 0, stopUntil = 0, slowUntil = 0, rate = 0.35;
-const CATCH_UP = 1.7;
+const CATCH_UP = 2;
 
 export function stageNow(): number {
   const now = performance.now();
@@ -20,26 +20,27 @@ export function stageNow(): number {
 }
 
 /** How hard a blow lands: [picture hangs, then slow motion] in ms. */
-export const STOP = { light: [50, 0], heavy: [95, 0], last: [150, 170], crit: [170, 220], kill: [210, 300] } as const;
+export const STOP = { light: [90, 0], heavy: [170, 80], last: [230, 230], crit: [280, 300], kill: [360, 420] } as const;
 export type Blow = keyof typeof STOP;
 /** What a blow adds to the time its pose has to stay on screen. */
 export const stopMs = (b: Blow): number => STOP[b][0] + Math.round(STOP[b][1] * (1 - rate));
 
+let held = '';
 let shaking = 0, turn = 0, epoch = 0;
 const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-/** Impacts open with two white frames: the picture must hang on the drawn peak behind them, not on the white. */
+/** The big star of a crit covers the enemy: it hangs one frame later, when the wound opens and the enemy is seen again.
+ * Impacts open with two white frames: the picture must hang on the drawn peak behind them, not on the white. */
 const WHITE = 45;
 export function strikeStop(b: Blow): void {
-  if (calm?.matches) return;
   const fight = epoch;
-  window.setTimeout(() => { if (fight === epoch) hang(b); }, WHITE);
+  window.setTimeout(() => { if (fight === epoch) hang(b); }, b === 'crit' || b === 'kill' ? 120 : WHITE);
 }
 function hang(b: Blow): void {
   const now = performance.now(), [stop, slow] = STOP[b];
   if (now + stop <= stopUntil) return; // a harder blow is already holding the picture
   stageNow();
   // several hits in a row must not add up to a standstill
-  if (now - cur > 260) return;
+  if (now - cur > 300) return;
   stopUntil = now + stop;
   slowUntil = Math.max(slowUntil, stopUntil + slow);
   const stage = document.getElementById('battleStage'), me = ++turn;
@@ -48,10 +49,16 @@ function hang(b: Blow): void {
     for (const id of ['bPlayerWrap', 'bBossWrap']) for (const a of document.getElementById(id)?.getAnimations() ?? []) a.playbackRate = r;
   };
   pace(0);
-  stage.classList.add('hit-stop'); // the one who is hit trembles (theme.css)
+  // the one who is hit trembles, a hard blow also darkens the scene behind them (theme.css)
+  if (!calm?.matches) stage.classList.add('hit-stop');
+  stage.classList.toggle('hit-hard', b !== 'light');
+  // PATCH 270: the whole screen used to shake DURING the stop, which hid it. First silence, then the shake.
+  const app = document.getElementById('app'), shake = b === 'light' ? '' : ['shake-heavy', 'shake-px'].find(c => app?.classList.contains(c)) || '';
+  if (shake) { app!.classList.remove(shake); held = shake; }
   window.clearTimeout(shaking);
   shaking = window.setTimeout(() => {
-    stage.classList.remove('hit-stop');
+    stage.classList.remove('hit-stop', 'hit-hard');
+    if (held) { app?.classList.add(held); held = ''; }
     if (me !== turn) return;
     if (!slow) { pace(1); return; }
     pace(rate);
@@ -64,6 +71,7 @@ export function resetStageClock(): void {
   stopUntil = slowUntil = 0;
   turn++;
   epoch++;
+  held = '';
   window.clearTimeout(shaking);
-  document.getElementById('battleStage')?.classList.remove('hit-stop');
+  document.getElementById('battleStage')?.classList.remove('hit-stop', 'hit-hard');
 }
