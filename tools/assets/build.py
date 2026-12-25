@@ -83,7 +83,7 @@ for i,u in enumerate(UN):save(cell(im,i,0,32),f'05-puzzle-blocks/units/{slug(U[u
 for i,o in enumerate(OB):save(cell(ob,i,0,32),f'05-puzzle-blocks/obstacles/{o}.png',A+'units/obstacles-32.png',f'Trick block {o}'+(' (magenta = the part the game recolours)' if o=='mould' else ''),False)
 
 # 06 items -------------------------------------------------------------------------------------------------
-W=A+'winter/';sh={n:sheet(W+n+'.webp') for n in ['goods','gear','starter','sets','weapons']}
+W=A+'winter/';sh={n:sheet(W+n+'.webp') for n in ['goods','gear','starter','sets','weapons','deep']}
 for n in sh:copy(f'{W}{n}.webp',f'06-items/sheets/{n}.webp',f'Item sheet {n}, 40 px tiles in reading order (single files are cut out next door)',False,frames=grid(40))
 for k,i in N['items'].items():
     s,cols,t=i['tile']
@@ -93,6 +93,12 @@ for k,i in N['items'].items():
 G=re.findall(r"'(\w+)'",re.search(r"const goods = \[(.*?)\];",open('src/graphics/winterArt.ts').read(),re.S)[1])
 for t,k in enumerate(G):
     name=N['goods'].get(k,k);save(cell(sh['goods'],t%5,t//5,40),f'06-items/goods/{slug(name)}.png',W+'goods.webp',f'{name}: food, potion or material',id=k)
+src=re.search(r"const deep = \[(.*?)\n\];",open('src/graphics/winterArt.ts').read(),re.S)[1]
+D=[f'deep_{z}{c}' for z in range(1,11) for c in 'abr']+re.findall(r"'(\w+)'",src)
+for t,k in enumerate(D):
+    if k in N['items']:continue
+    m=re.match(r'deep_(\d+)([abr])',k);name=N['goods'].get(k,k.replace('_',' '))
+    save(cell(sh['deep'],t%9,t//9,40),f'06-items/deep/{slug(name)}.png',W+'deep.webp',f'{name}: '+(f'zone {m[1]} {dict(a="fish",b="rare fish",r="relic")[m[2]]}' if m else 'fishing, feast, seed or crop'),id=k)
 H=re.findall(r"'(\w+)'",re.search(r"^NAMES=\[(.*?)\]",open('tools/gear/pack.py').read(),re.M)[1])
 copy(A+'sprites/hats.png','06-items/worn/hats-on-heads-sheet.png','Hats drawn to be worn by the 32 px heroes; tile row 16 = the brow, magenta = opening of a hood',frames=grid(32,28,columns=H,rows=re.findall(r"^  (\w+): \{ cx2",open('src/graphics/headAtlas.ts').read(),re.M)))
 
@@ -113,6 +119,16 @@ for f,n,t,fr in [('chests','chests','One chest per zone (rows)',grid(48,meaning=
   ('candy','candy-buildings','Candy houses and sweets',grid(96)),('magma','magma-buildings','Volcano, forge, mine, bridge',grid(96)),('ore','mine-props','Mine cart, crates, well',grid(80)),('falls','lava-falls','Lava fall frames',None)]:
     copy(f'{A}maps/{f}.webp',f'07-maps/shared/{n}.webp',t,**({'frames':fr} if fr else {}))
 copy(A+'maps/camp_bg.png','07-maps/shared/village.png','The village from above (background picture)')
+
+copy(A+'maps/pools.webp','07-maps/shared/magic-pools-sheet.webp','Magic pools to fish in, one per zone',frames=grid(64,meaning='columns = zones 1-10'))
+F=A+'farm/'
+for v,n in (('','winter'),('-spring','spring'),('-autumn','autumn')):
+    copy(F+f'land{v}.webp',f'07-maps/farm/land-{n}.webp',f'The farm ground in {n}')
+    copy(F+f'build{v}.webp',f'07-maps/farm/buildings-{n}.webp',f'Farm buildings in {n}',frames=grid(64,meaning='feet on row 62'))
+    copy(F+f'decor{v}.webp',f'07-maps/farm/decorations-{n}.webp',f'Farm decorations in {n}',frames=grid(64,meaning='10 per row: '+', '.join(N['decor'])))
+copy(F+'farm.webp','07-maps/farm/crops-sheet.webp','Crops in four stages and giant crops')
+copy(F+'wild.webp','07-maps/farm/forest-sheet.webp','Trees, rocks, logs and brambles; rows = seasons')
+copy(F+'tufts.webp','07-maps/farm/ground-plants-sheet.webp','Soft ground plants; rows = spring, autumn, winter',frames=grid(32))
 
 # 08 effects -----------------------------------------------------------------------------------------------
 E8='08-effects/'

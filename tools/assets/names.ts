@@ -1,4 +1,6 @@
 /** Names and frame tables the game already knows, printed as JSON for build.py. */
+import { HOOKS, RODS } from '../../src/data/deepFish';
+import { DECOR } from '../../src/data/farm';
 import './browser';
 import { UNITS, getUnitColorGroup } from '../../src/data/units';
 import { ITEMS, STAGES } from '../../src/data/itemsAndStages';
@@ -22,7 +24,8 @@ for (const [k, f] of Object.entries(realmFoes)) foes[k] = (f as { name: string }
 console.log(JSON.stringify({
   units: UNITS.map(u => [u.id, u.name, getUnitColorGroup(u)]),
   items: Object.fromEntries(Object.entries(ITEMS).map(([id, i]) => [id, { name: i.name, slot: i.slot, rarity: i.rarity || 'common', classes: i.classes, tile: equipmentTile(id) }])),
-  goods: Object.fromEntries([...LOOT, ...BAG_ITEMS].map(l => [l.id, l.name])),
+  decor: DECOR.map(d => d.name),
+  goods: Object.fromEntries([...LOOT, ...BAG_ITEMS, ...RODS, ...HOOKS].map(l => [l.id, l.name])),
   foes, bosses: STAGES.filter(s => s.isBoss && s.zone <= 70).map(s => [s.zone, s.artId, s.boss]),
   realms: REALMS.map(r => r.name), boards: boards.map(b => [b.id, b.name]),
   classes: Object.fromEntries(Object.values(CLASSES).map(c => [c.id, c.en])),
