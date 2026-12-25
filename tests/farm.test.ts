@@ -92,6 +92,7 @@ console.log('ok farm');
   grow(g, 'gold', 8); const p = g.plots[A] as Plot; ok(p.g === 10, 'spring helps gold');
   setSeason(g, 'winter'); grow(g, 'gold', 8); ok(asleep(g, p) && p.g === 10, 'it sleeps, it never dies');
   setSeason(g, 'spring'); grow(g, 'gold', 99); ok(harvest(q, A)!.id === 'crop_bell' && q.loot!.crop_bell === 1, 'and grows again');
+  { const h = JSON.parse(JSON.stringify(g)); h.build.season.lv = 2; ok(!setSeason(h, 'summer'), 'summer waits for level 3'); h.build.season.lv = 3; ok(setSeason(h, 'summer') && wildNow(h).map(c => c.id).join() === 'crop_corn,crop_pop', 'level 3 = summer'); }
   ok(SEASONS.every(x => LOOT_BY_ID[x.seed]) && WILD_CROPS.every(c => LOOT_BY_ID[c.id].price > 40), 'all can be sold');
   ok(!rollSeed(undefined, false, true, () => 0) && rollSeed(g, false, false, () => 0) === 'seed_spring' && !rollSeed(g, false, false, () => 0.5), 'seeds need a farm');
   ok(fixFarm(JSON.parse(JSON.stringify({ ...g, season: 'autumn' }))).season === undefined, 'no season the engine cannot make');

@@ -1,7 +1,7 @@
 {
  "base_url": "https://raw.githubusercontent.com/tarvin333-blip/reindeer/main/asset-library/",
  "about": "file = path inside this folder, source = the file the game loads, size = [width, height] in pixels, frames.cell = size of one frame, frames.anchor = the point of impact inside a frame",
- "count": 1227,
+ "count": 1236,
  "assets": [
   {
    "file": "01-heroes/striker/portrait.png",
@@ -3443,7 +3443,7 @@
    "about": "Item sheet deep, 40 px tiles in reading order (single files are cut out next door)",
    "size": [
     360,
-    320
+    360
    ],
    "frames": {
     "cell": [
@@ -6193,6 +6193,66 @@
    "id": "deep_compass"
   },
   {
+   "file": "06-items/deep/rainbow-corn.png",
+   "source": "public/assets/winter/deep.webp",
+   "about": "Rainbow Corn: fishing, feast, seed or crop",
+   "size": [
+    40,
+    40
+   ],
+   "id": "crop_corn"
+  },
+  {
+   "file": "06-items/deep/sunny-seed.png",
+   "source": "public/assets/winter/deep.webp",
+   "about": "Sunny Seed: fishing, feast, seed or crop",
+   "size": [
+    40,
+    40
+   ],
+   "id": "seed_summer"
+  },
+  {
+   "file": "06-items/deep/evo-star.png",
+   "source": "public/assets/winter/deep.webp",
+   "about": "evo star: fishing, feast, seed or crop",
+   "size": [
+    40,
+    40
+   ],
+   "id": "evo_star"
+  },
+  {
+   "file": "06-items/deep/crop-melon.png",
+   "source": "public/assets/winter/deep.webp",
+   "about": "crop melon: fishing, feast, seed or crop",
+   "size": [
+    40,
+    40
+   ],
+   "id": "crop_melon"
+  },
+  {
+   "file": "06-items/deep/dream-egg.png",
+   "source": "public/assets/winter/deep.webp",
+   "about": "dream egg: fishing, feast, seed or crop",
+   "size": [
+    40,
+    40
+   ],
+   "id": "dream_egg"
+  },
+  {
+   "file": "06-items/deep/popsicle-flower.png",
+   "source": "public/assets/winter/deep.webp",
+   "about": "Popsicle Flower: fishing, feast, seed or crop",
+   "size": [
+    40,
+    40
+   ],
+   "id": "crop_pop"
+  },
+  {
    "file": "06-items/worn/hats-on-heads-sheet.png",
    "source": "public/assets/sprites/hats.png",
    "about": "Hats drawn to be worn by the 32 px heroes; tile row 16 = the brow, magenta = opening of a hood",
@@ -8469,6 +8529,47 @@
    }
   },
   {
+   "file": "07-maps/farm/land-summer.webp",
+   "source": "public/assets/farm/land-summer.webp",
+   "about": "The farm ground in summer",
+   "size": [
+    476,
+    462
+   ]
+  },
+  {
+   "file": "07-maps/farm/buildings-summer.webp",
+   "source": "public/assets/farm/build-summer.webp",
+   "about": "Farm buildings in summer",
+   "size": [
+    1152,
+    64
+   ],
+   "frames": {
+    "cell": [
+     64,
+     64
+    ],
+    "meaning": "feet on row 62"
+   }
+  },
+  {
+   "file": "07-maps/farm/decorations-summer.webp",
+   "source": "public/assets/farm/decor-summer.webp",
+   "about": "Farm decorations in summer",
+   "size": [
+    640,
+    256
+   ],
+   "frames": {
+    "cell": [
+     64,
+     64
+    ],
+    "meaning": "10 per row: Holly Lamp, Snowman, Candy Pole, Street Lamp, Christmas Tree, Snowy Pine, Holly Bush, Hedge, Signpost, Red Mushrooms, Lantern Stump, Gift Sleigh, Garland Pillar, Rope Fence, Frosty Barrel, Old Sled, Ice Lantern, Teal Crystals, Glowcap Tree, Crystal Lamp, Ice Arch, Watching Flower, Violet Lamp, Owl Statue, Ice Roses, Topiary, Royal Banner, Golden Lamp, Blue Fire Bowl, Ice Knight, Frozen Fountain, Telescope, Little Planet, Moon Altar, Star Tree, Stone Path"
+   }
+  },
+  {
    "file": "07-maps/farm/land-autumn.webp",
    "source": "public/assets/farm/land-autumn.webp",
    "about": "The farm ground in autumn",
@@ -8524,16 +8625,16 @@
    "about": "Trees, rocks, logs and brambles; rows = seasons",
    "size": [
     320,
-    192
+    256
    ]
   },
   {
    "file": "07-maps/farm/ground-plants-sheet.webp",
    "source": "public/assets/farm/tufts.webp",
-   "about": "Soft ground plants; rows = spring, autumn, winter",
+   "about": "Soft ground plants; rows = spring, autumn, winter, summer",
    "size": [
     192,
-    96
+    128
    ],
    "frames": {
     "cell": [

@@ -122,13 +122,13 @@ copy(A+'maps/camp_bg.png','07-maps/shared/village.png','The village from above (
 
 copy(A+'maps/pools.webp','07-maps/shared/magic-pools-sheet.webp','Magic pools to fish in, one per zone',frames=grid(64,meaning='columns = zones 1-10'))
 F=A+'farm/'
-for v,n in (('','winter'),('-spring','spring'),('-autumn','autumn')):
+for v,n in (('','winter'),('-spring','spring'),('-summer','summer'),('-autumn','autumn')):
     copy(F+f'land{v}.webp',f'07-maps/farm/land-{n}.webp',f'The farm ground in {n}')
     copy(F+f'build{v}.webp',f'07-maps/farm/buildings-{n}.webp',f'Farm buildings in {n}',frames=grid(64,meaning='feet on row 62'))
     copy(F+f'decor{v}.webp',f'07-maps/farm/decorations-{n}.webp',f'Farm decorations in {n}',frames=grid(64,meaning='10 per row: '+', '.join(N['decor'])))
 copy(F+'farm.webp','07-maps/farm/crops-sheet.webp','Crops in four stages and giant crops')
 copy(F+'wild.webp','07-maps/farm/forest-sheet.webp','Trees, rocks, logs and brambles; rows = seasons')
-copy(F+'tufts.webp','07-maps/farm/ground-plants-sheet.webp','Soft ground plants; rows = spring, autumn, winter',frames=grid(32))
+copy(F+'tufts.webp','07-maps/farm/ground-plants-sheet.webp','Soft ground plants; rows = spring, autumn, winter, summer',frames=grid(32))
 
 # 08 effects -----------------------------------------------------------------------------------------------
 E8='08-effects/'

@@ -26,7 +26,8 @@ const deep = [
   'rod_1','rod_2','rod_3','rod_4','rod_5','hook_1','hook_2','hook_3','hook_4',
   'wpn_narwhal','wpn_galaxy','outfit_scales','outfit_serpent','seed_dream','seed_autumn','seed_winter','seed_spring','crop_snap',
   'crop_chili','crop_star','crop_eye','crop_bell','crop_carrot','crop_ghost','deep_chest','deep_pearl','deep_letter',
-  'deep_anchor','glowworm','lure','deep_bones','deep_scale','deep_ink','deep_coral','deep_egg','deep_compass'
+  'deep_anchor','glowworm','lure','deep_bones','deep_scale','deep_ink','deep_coral','deep_egg','deep_compass',
+  'crop_corn','seed_summer','evo_star','crop_melon','dream_egg','crop_pop'
 ];
 export const hasGoodsArt = (id: string) => goods.includes(id) || deep.includes(id);
 /** Sheet, column count and tile index of a thing that is not gear. */

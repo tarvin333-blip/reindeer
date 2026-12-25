@@ -254,7 +254,7 @@ export const QUESTS: QuestDef[] = [
     teach: 'Every zone hides a common fish, a rare one and a relic. Feasts from the Tavern and gear from the Forge are made of them.',
     goal: 'Land 8 different catches', reward: { coins: 500, gems: 3, loot: { star_frag: 1 } }, go: 'wilds' },
   { id: 'qs_season', chain: 'farm', npc: 'shop', title: 'Spring in a Glass Dome', target: 1, key: 'season',
-    teach: 'The world is frozen, your farm need not be! FARM > BUILD > <b>Season Engine</b>: LV.1 opens SPRING, LV.2 AUTUMN. Every season wakes strange crops. Monsters carry the wild seeds.',
+    teach: 'The world is frozen, your farm need not be! FARM > BUILD > <b>Season Engine</b>: LV.1 opens SPRING, LV.2 AUTUMN, LV.3 SUMMER. Every season wakes strange crops. Monsters carry the wild seeds.',
     goal: 'Build the Season Engine and change the season', reward: { coins: 150, loot: { seed_spring: 2 } }, go: 'farm' },
   { id: 'qs_wild', chain: 'farm', npc: 'shop', title: 'It Bites Back', target: 2, key: 'wild_crop',
     teach: 'Strange crops need 40 blocks of their colour and only grow in their own season; in another season they sleep, they never die. They sell well and units love them.',

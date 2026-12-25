@@ -5,7 +5,7 @@
 import { seasonAir } from '../graphics/seasonAir';
 import { SFX } from '../audio/sfx';
 import {
-  asleep, clearWild, moveDecor, seasonOf, SEASONS, seasonsOpen, setSeason, wildCrop, wildKind, wildNow, type Season,
+  asleep, clearWild, moveDecor, seasonOf, SEASONS, seasonsOpen, setSeason, wildCrop, wildKind, wildNow, type Season, type FarmSave,
   baitMax, BUILD_MAX, buildAt, buyDecor, DECOR, decorAt, decorCount, decorOf, DECOR_MAX, sellDecor, buildCost, buildOf, BUILDS, bedMax, beds, canPlace, careOf, cellsOf, COLS, compost, cropFor, cropOf, CROPS, FARM_LEVEL, FISH, giantAt, giants, growthOf, guarded, harvest,
   HEART_FOOD, HOOK, isFree, learned, lessonCost, lvOf, newFarm, newPull, petBond, plant, raiseBuilding, ripe, rollFish, roomFor, ROWS, stageOf, STAT_MAX, STAT_PCT, STAT_TEXT,
   stepPull, teach, till, unteach, type BuildId, type CropId, type FishDef, type Plot, type Pull, type Stat
@@ -69,7 +69,7 @@ export function openFarm(): void {
   showScreen('farmScreen');
   const dressed = save.farm;
   for (const x of seasonsOpen(dressed)) for (const path of [SCENE, HOMES, TRIM]) dress(path, x.id); // ready before the engine turns
-  img(WOODS); img(TUFTS);
+  img(WOODS); img(TUFTS); img(SHADE);
 }
 export function closeFarm(): void {
   SFX.close();
@@ -159,8 +159,45 @@ function snowLump(c: CanvasRenderingContext2D, x: number, y: number, w: number, 
 const dress = (path: string, s: Season): HTMLImageElement => img(s === 'winter' ? path : path.replace('.webp', `-${s}.webp`));
 /** The change of season spreads as a circle from the engine. */
 let wipe: { from: Season; x: number; y: number; r: number } | undefined;
-const RIM: Record<Season, string> = { winter: '#b9c6e0', spring: '#6f9a4e', autumn: '#8f7326' };
+const RIM: Record<Season, string> = { winter: '#b9c6e0', spring: '#6f9a4e', summer: '#4a8a40', autumn: '#8f7326' };
+const SHEET_ROWS: Season[] = ['spring', 'autumn', 'winter', 'summer']; // rows of wild.webp and tufts.webp
 const seasonAt = (x: number, y: number): Season => wipe && Math.hypot(x - wipe.x, (y - wipe.y) * 1.2) > wipe.r ? wipe.from : seasonOf(save.farm);
+/**
+ * Depth of the ground (PATCH 286, owner's reference picture): everything that stands throws one flat, slanted shadow, leaves of the
+ * forest dapple the edges, and shadows of clouds sail over the land. All of it is gathered in one colour first, so shadows that
+ * overlap never get darker.
+ */
+const SHADE = `${import.meta.env.BASE_URL}assets/farm/shade.webp`, NIGHT: Record<Season, string> = { winter: '92,124,192', spring: '26,82,110', summer: '16,70,98', autumn: '92,44,64' };
+const pool = document.createElement('canvas');
+function gather(draw: (s: CanvasRenderingContext2D) => void, c: CanvasRenderingContext2D, rgb: string, a: number): void {
+  if (pool.width !== W || pool.height !== H) { pool.width = W; pool.height = H; }
+  const s = pool.getContext('2d')!;
+  s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, W, H); s.imageSmoothingEnabled = false;
+  draw(s);
+  s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = `rgb(${rgb})`; s.fillRect(0, 0, W, H);
+  c.globalAlpha = a; c.drawImage(pool, Math.round(camX), Math.round(camY)); c.globalAlpha = 1;
+}
+function castShadows(c: CanvasRenderingContext2D, f: FarmSave, t: number, now: Season, woods: HTMLImageElement): void {
+  const X = Math.round(camX), Y = Math.round(camY), shade = img(SHADE);
+  gather(s => {
+    /** The picture mirrored at its feet, flattened and leaning to the right. */
+    const lay = (i: HTMLImageElement, sx: number, sy: number, x: number, foot: number, long = 0.46): void => {
+      if (!i.complete || foot < Y - 40 || foot > Y + H + 8 || x < X - 70 || x > X + W + 40) return;
+      s.setTransform(1, 0, -0.38, -long, x - X, foot - Y); s.drawImage(i, sx, sy, 64, 62, -32, -62, 64, 62);
+    };
+    if (shade.complete && shade.naturalWidth) { s.setTransform(1, 0, 0, 1, Math.round(Math.sin(t * 0.7) * 1.6) - X, Math.round(Math.sin(t * 0.45 + 1)) - Y); s.drawImage(shade, 476, 0, 476, 462, 0, 0, 476, 462); }
+    for (const i of f.wild) lay(woods, wildKind(i) * 64, SHEET_ROWS.indexOf(now) * 64, cellX(i) + PW / 2 + ((i * 13) % 5) - 2, cellY(i) + PH - 2 - ((i * 7) % 4), wildKind(i) > 1 ? 0.3 : 0.46);
+    const homes = dress(HOMES, now), trims = dress(TRIM, now), up = (key: string): boolean => landings.some(q => q.key === key && q.t < FALL);
+    for (const b of BUILDS) { const q = f.build[b.id]; if (q && b.id !== 'pond' && !up(b.id)) lay(homes, LOOK[b.id][q.lv - 1] * 64, 0, cellX(q.at) + (b.w * PW) / 2, cellY(q.at) + b.h * PH - 2); }
+    for (const [id, i] of f.decor) { if (id === 'path' || up('at' + i)) continue; const k = DECOR.findIndex(d => d.id === id); lay(trims, (k % 10) * 64, Math.floor(k / 10) * 64, cellX(i) + PW / 2, cellY(i) + PH - 2); }
+  }, c, NIGHT[now], now === 'winter' ? 0.3 : 0.4);
+}
+function cloudShade(c: CanvasRenderingContext2D, t: number, now: Season): void {
+  const shade = img(SHADE);
+  if (!shade.complete || !shade.naturalWidth) return;
+  const dx = Math.round(t * 5) % 476 - Math.round(camX), dy = Math.round(t * 1.6) % 462 - Math.round(camY);
+  gather(s => { for (const x of [dx - 476, dx, dx + 476]) for (const y of [dy - 462, dy, dy + 462]) if (x < W && x > -476 && y < H && y > -462) s.drawImage(shade, 0, 0, 476, 462, x, y, 476, 462); }, c, NIGHT[now], now === 'winter' ? 0.17 : 0.27);
+}
 function paint(t: number, dt: number): void {
   const cv = $('farmCanvas') as HTMLCanvasElement | null, c = cv?.getContext('2d'), f = save.farm;
   if (!cv || !c || !f) return;
@@ -186,7 +223,7 @@ function paint(t: number, dt: number): void {
     const h = (i * 73 + Math.floor(i / COLS) * 31) % 17;
     if (!seen(cellY(i)) || h > 7 || !isFree(f, i)) return;
     for (let k = 0; k < (h < 2 ? 2 : 1); k++) {
-      const x = cellX(i) + ((i * 11 + k * 17) % 13) - 8, y = cellY(i) + ((i * 5 + k * 13) % 14) - 13, s = seasonAt(x + 16, y + 24), row = ['spring', 'autumn', 'winter'].indexOf(s);
+      const x = cellX(i) + ((i * 11 + k * 17) % 13) - 8, y = cellY(i) + ((i * 5 + k * 13) % 14) - 13, s = seasonAt(x + 16, y + 24), row = SHEET_ROWS.indexOf(s);
       if (s === 'winter' && h > 4) return;
       const kind = (i * 7 + k * 3 + h) % (s === 'winter' ? 4 : 6), still = row === 1 && (kind === 3 || kind === 5) || row === 2 && kind === 2, lean = still ? 0 : Math.round(Math.sin(t * 1.5 - x * 0.035 + y * 0.01));
       c.drawImage(soft, kind * 32, row * 32 + 24, 32, 8, x, y + 24, 32, 8);
@@ -210,6 +247,7 @@ function paint(t: number, dt: number): void {
     const ok = placing ? (tab === 'decor' ? isFree(f, i) : canPlace(f, site, i)) : isFree(f, i);
     if (ok) { c.fillStyle = placing ? 'rgba(60,150,90,.5)' : 'rgba(90,120,170,.45)'; const x = cellX(i), y = cellY(i); for (let k = 2; k < PW; k += 4) { c.fillRect(x + k, y + 1, 2, 1); c.fillRect(x + k, y + PH, 2, 1); } for (let k = 2; k < PH; k += 4) { c.fillRect(x, y + k, 1, 2); c.fillRect(x + PW - 1, y + k, 1, 2); } }
   });
+  castShadows(c, f, t, now, woods);
   // everything that stands up, from back to front
   const list: [number, () => void][] = [], big = giants(f), under = new Set(big.flatMap(g => [g, g + 1, g + COLS, g + COLS + 1]));
   if (sheet.complete) f.plots.forEach((p, i) => {
@@ -271,7 +309,7 @@ function paint(t: number, dt: number): void {
   if (woods.complete) for (const i of [...f.wild, ...falls.map(q => q.i)]) if (seen(cellY(i))) list.push([cellY(i) + PH + (wildKind(i) > 1 ? -4 : 0), () => {
     const gone = falls.find(q => q.i === i);
     const k = wildKind(i), x = cellX(i) + PW / 2 - 32 + ((i * 13) % 5) - 2, y = cellY(i) + PH - 62 - ((i * 7) % 4), drop = gone ? Math.min(60, Math.round((gone.t / 0.2) ** 2 * 60)) : 0; // it sinks into the ground, faster and faster
-    c.drawImage(woods, k * 64, ['spring', 'autumn', 'winter'].indexOf(seasonAt(x + 32, y + 60)) * 64, 64, 64 - drop, x + (drop ? (drop % 4 ? 1 : -1) : 0), y + drop, 64, 64 - drop);
+    c.drawImage(woods, k * 64, SHEET_ROWS.indexOf(seasonAt(x + 32, y + 60)) * 64, 64, 64 - drop, x + (drop ? (drop % 4 ? 1 : -1) : 0), y + drop, 64, 64 - drop);
   }]);
   herd();
   walkers.forEach(w => stroll(w, dt));
@@ -283,6 +321,7 @@ function paint(t: number, dt: number): void {
     else if (f.pet.includes(w.id)) heart(c, Math.round(w.x) - 4, Math.round(w.y) - 41 + Math.round(Math.sin(t * 2.4 + w.phase)));
   }]);
   list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
+  cloudShade(c, t, now);
   seasonAir(c, seasonOf(f), t, Math.round(camX), Math.round(camY), W, H);
   if (reel?.at === 'pull') { c.setTransform(1, 0, 0, 1, Math.round((W - 185) / 2), 0); paintPull(c, t); c.setTransform(1, 0, 0, 1, -Math.round(camX), -Math.round(camY)); }
   for (const p of pops) {
@@ -417,7 +456,7 @@ function stand(c: CanvasRenderingContext2D, i: CanvasImageSource, sx: number, sy
 function dust(c: CanvasRenderingContext2D, q: Landing): void {
   const k = (q.t - FALL) / 0.55;
   if (k < 0 || k > 1) return;
-  const [lit, mid, low] = { winter: ['#ffffff', '#e3ecfa', '#b4c4e2'], spring: ['#efe6c4', '#d3c394', '#a4925f'], autumn: ['#f2dfb4', '#d5b57a', '#9c7a42'] }[seasonAt(q.x, q.y)], go = 1 - (1 - k) ** 3, n = q.w > 20 ? 5 : 3;
+  const [lit, mid, low] = { winter: ['#ffffff', '#e3ecfa', '#b4c4e2'], spring: ['#efe6c4', '#d3c394', '#a4925f'], summer: ['#efe6c4', '#d3c394', '#a4925f'], autumn: ['#f2dfb4', '#d5b57a', '#9c7a42'] }[seasonAt(q.x, q.y)], go = 1 - (1 - k) ** 3, n = q.w > 20 ? 5 : 3;
   for (const side of [-1, 1]) for (let j = 0; j < n; j++) {
     const far = q.w * 0.55 + go * (8 + j * (q.w > 20 ? 7 : 5)), X = Math.round(q.x + side * far), Y = Math.round(q.y - 2 - go * (n - j) * 2.4 + (j % 2)), R = Math.round((k < 0.25 ? 2 + k * 14 : 5.5 * (1 - (k - 0.25) * 1.25)) - j * 0.5);
     if (R < 1) continue;

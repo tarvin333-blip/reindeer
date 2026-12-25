@@ -12,7 +12,7 @@
 import { LOOT } from './exploreData';
 import type { UnitColorGroup } from './units';
 
-export type CropId = 'crop_red' | 'crop_blue' | 'crop_green' | 'crop_gold' | 'crop_bell' | 'crop_snap' | 'crop_chili' | 'crop_ghost' | 'crop_carrot' | 'crop_star';
+export type CropId = 'crop_red' | 'crop_blue' | 'crop_green' | 'crop_gold' | 'crop_bell' | 'crop_snap' | 'crop_chili' | 'crop_ghost' | 'crop_carrot' | 'crop_star' | 'crop_corn' | 'crop_pop';
 export type Stat = 'power' | 'talent' | 'spirit';
 export interface CropDef { id: CropId; name: string; color: UnitColorGroup; need: number; seed: number; teaches: Stat | 'heart'; col: number }
 /** `need` = blocks of its colour until it is ripe; `col` = its row in the field sheet. */
@@ -26,17 +26,19 @@ export const CROPS: CropDef[] = [
  * The world is always winter, the SEASON ENGINE (PATCH 284, owner's idea) changes the farm. Every season wakes strange crops: they
  * need a wild seed (dropped by monsters), sell well, are strong treats, and sleep while another season is on.
  */
-export type Season = 'winter' | 'spring' | 'autumn';
+export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
 export const SEASONS: { id: Season; name: string; lv: number; boost: UnitColorGroup[]; seed: string }[] = [
   { id: 'winter', name: 'WINTER', lv: 0, boost: ['frost', 'crimson'], seed: 'seed_winter' },
   { id: 'spring', name: 'SPRING', lv: 1, boost: ['emerald', 'gold'], seed: 'seed_spring' },
+  { id: 'summer', name: 'SUMMER', lv: 3, boost: ['emerald', 'frost'], seed: 'seed_summer' },
   { id: 'autumn', name: 'AUTUMN', lv: 2, boost: ['crimson', 'gold'], seed: 'seed_autumn' }
 ];
 export interface WildCrop extends CropDef { season: Season; lv: number }
 export const WILD_CROPS: WildCrop[] = ([
   ['crop_bell', 'Golden Bell Fruit', 'gold', 'spring', 1], ['crop_snap', 'Snapjaw', 'emerald', 'spring', 1],
   ['crop_chili', 'Dragon Chili', 'crimson', 'autumn', 2], ['crop_ghost', 'Ghost Cap', 'frost', 'autumn', 2],
-  ['crop_carrot', 'Crystal Carrot', 'frost', 'winter', 3], ['crop_star', 'Star Fruit', 'gold', 'winter', 3]
+  ['crop_carrot', 'Crystal Carrot', 'frost', 'winter', 3], ['crop_star', 'Star Fruit', 'gold', 'winter', 3],
+  ['crop_corn', 'Rainbow Corn', 'emerald', 'summer', 3], ['crop_pop', 'Popsicle Flower', 'frost', 'summer', 3]
 ] as [CropId, string, UnitColorGroup, Season, number][]).map(([id, name, color, season, lv]) => ({ id, name, color, season, lv, need: 40, seed: 0, teaches: 'heart', col: ['crimson', 'frost', 'emerald', 'gold'].indexOf(color) }));
 export const wildCrop = (id?: string): WildCrop | undefined => WILD_CROPS.find(c => c.id === id);
 export const cropOf = (id?: string): CropDef | undefined => CROPS.find(c => c.id === id) || wildCrop(id);
@@ -67,7 +69,7 @@ export const BUILDS: BuildDef[] = [
   { id: 'pond', name: 'Fishing Pond', w: 2, h: 2, does: ['Holds 5 bait', 'Holds 7 bait', '2 bait for every win', 'Rare fish bite twice as often', 'Holds 10 bait'], fight: l => `ULT starts ${l * 2}% higher` },
   { id: 'barn', name: 'Unit Stable', w: 2, h: 2, does: ['1 more lesson for every unit', 'Patting gives twice the bond', '2 more lessons', 'Patting gives three times the bond', '3 more lessons'], fight: l => `+${l}% block damage` },
   { id: 'mill', name: 'Windmill', w: 2, h: 2, does: ['1 compost every 2nd win', '1 compost every win', 'Composted beds give 2 more', '2 compost every win', 'Composted beds give 3 more'], fight: l => `+${l}% HP after a win` },
-  { id: 'season', name: 'Season Engine', w: 2, h: 2, does: ['Opens SPRING and two strange crops', 'Opens AUTUMN and two strange crops', 'Wakes two strange WINTER crops', 'Strange crops grow 25% faster', 'Strange crops give 1 more'], fight: l => `+${l * 2}% XP from wins` }
+  { id: 'season', name: 'Season Engine', w: 2, h: 2, does: ['Opens SPRING and two strange crops', 'Opens AUTUMN and two strange crops', 'Opens SUMMER, wakes strange WINTER crops', 'Strange crops grow 25% faster', 'Strange crops give 1 more'], fight: l => `+${l * 2}% XP from wins` }
 ];
 export const buildOf = (id: string): BuildDef => BUILDS.find(b => b.id === id)!;
 export const BUILD_MAX = 5;

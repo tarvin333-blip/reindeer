@@ -17,6 +17,8 @@ const FLAKE = ['..a..', '.a.a.', 'a.b.a', '.a.a.', '..a..'];
 const WING = [['aa.aa', 'aabaa', '.aba.', 'ab.ba'], ['.a.a.', '.aba.', '.aba.', '..b..'], ['..a..', '..b..', '..b..', '..b..']];
 const PUFF = ['aab', 'aab', '.b.'], BALL = ['.aa.', 'aaab', 'aaab', '.bb.'], SNOW = { a: '#ffffff', b: '#9dbde8' };
 const PINK = [{ a: '#fff0f6', b: '#f9b4d0' }, { a: '#ffd0e2', b: '#ec86b2' }, { a: '#ffffff', b: '#ffcfe0' }], RED = [{ a: '#f0a63a', b: '#d06a24', c: '#7c3a18' }, { a: '#e4643a', b: '#b8361f', c: '#6a2014' }, { a: '#f6cf58', b: '#d99a2c', c: '#8a5a1c' }];
+const SEED = [['a.a.a', '.aba.', '..b..', '..c..'], ['.a.a', 'aba.', '.b..', 'c...'], ['a.a.a', '.aba.', '..b..', '..c..'], ['a.a.', '.aba', '..b.', '...c']];
+const DART = [['..aa.aa.', '...aaa..', 'cbcbbbbc', '...aaa..'], ['........', '..aaaaa.', 'cbcbbbbc', '..aaaaa.']];
 const MOTH = [{ a: '#ffd24a', b: '#7a4a20' }, { a: '#8fd0ff', b: '#2f5a9a' }, { a: '#ffb0d4', b: '#a03c74' }];
 
 /** `x0, y0` = the corner of the view on the land; W, H = its size. */
@@ -37,6 +39,17 @@ export function seasonAir(c: C, s: Season, t: number, x0: number, y0: number, W:
     for (let i = 0; i < 4; i++) {
       const a = t * 0.33 + i * 2.1, x = x0 + Math.round(W * (0.5 + 0.42 * Math.sin(a * 1.3 + i))), y = y0 + Math.round(H * (0.5 + 0.34 * Math.sin(a * 1.9 + i * 2)) + Math.sin(t * 5 + i) * 3);
       bits(c, x, y, WING[[0, 1, 2, 1][Math.floor(t * 9 + i) % 4]], MOTH[i % 3]);
+    }
+  } else if (s === 'summer') {
+    shafts(c, t, x0, y0, W, H);
+    // dandelion seeds sail on the wind, dragonflies dart and hover, fireflies wake in the shade
+    each(22, 7, 3, 0.8, (x, y, i) => bits(c, x, y + Math.round(Math.sin(t * 0.9 + i) * 4), SEED[Math.floor(t * 1.4 + i * 1.3) % 4], { a: '#ffffff', b: '#e6efc8', c: '#8a7440' }));
+    each(12, 9, -2, 0.12, (x, y, i) => { const k = Math.sin(t * 1.9 + i * 2.3); if (k < 0.1) return; c.fillStyle = k > 0.7 ? '#fffcc4' : '#e8f06a'; c.fillRect(x, y, 2, 2); if (k > 0.75) { c.fillStyle = 'rgba(240,250,130,.35)'; c.fillRect(x - 1, y, 4, 2); c.fillRect(x, y - 1, 2, 4); } });
+    for (let i = 0; i < 3; i++) {
+      // from one resting place to the next in a quick dash, then it stands in the air
+      const T = t * 0.42 + i * 0.37, m = Math.floor(T), k = T - m, e = k > 0.35 ? 1 : 1 - (1 - k / 0.35) ** 3;
+      const at = (q: number): [number, number] => [W * (0.12 + (((q * 37 + i * 29) % 76) / 100)), H * (0.14 + (((q * 53 + i * 41) % 70) / 100))], [ax, ay] = at(m), [bx, by] = at(m + 1);
+      bits(c, x0 + Math.round(ax + (bx - ax) * e), y0 + Math.round(ay + (by - ay) * e + Math.sin(t * 4 + i) * 2), DART[Math.floor(t * 24) % 2], [{ a: '#e6f8ff', b: '#28a8c8', c: '#17607c' }, { a: '#fff0f0', b: '#e85a48', c: '#8e2a2c' }][i % 2], bx < ax);
     }
   } else if (s === 'autumn') {
     // low mist, leaves that swing down, and little whirls of leaves that run over the ground in a gust

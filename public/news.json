@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-286",
+      "tag": "NEW",
+      "title": "SUMMER AT LAST",
+      "art": "news",
+      "text": "The Season Engine has learned a fourth season, and light and shade have come to every farm.",
+      "lines": [
+        "Season Engine LV.3 opens SUMMER",
+        "Rainbow Corn and Popsicle Flowers grow in the sun",
+        "Shadows of trees and drifting clouds in all four seasons"
+      ],
+      "from": "2026-12-25",
+      "to": "2027-02-28",
+      "go": "farm"
+    },
+    {
       "id": "patch-285",
       "tag": "NEW",
       "title": "WHAT LIVES BELOW",
@@ -59,21 +74,6 @@
       "from": "2026-12-25",
       "to": "2027-02-28",
       "go": "farm"
-    },
-    {
-      "id": "patch-273",
-      "tag": "NEW",
-      "title": "STRONGER TOGETHER",
-      "art": "raid",
-      "text": "Two heroes, one boss, new moves for two.",
-      "lines": [
-        "TEAM LOCK: both break their colour in time",
-        "DUO FINISH: answer your partner with your ULT",
-        "Tap a hero in the village to invite them"
-      ],
-      "from": "2026-12-25",
-      "to": "2027-01-31",
-      "go": "raid"
     }
   ],
   "mail": [
