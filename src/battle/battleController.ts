@@ -412,7 +412,7 @@ function updateHeldUnitBar(): void {
 }
 
 function formatBossIntentBadge(): { text: string; color: string } {
-  if (encounter.active && encounter.stun > 0) return { text: `STUNNED ${encounter.stun.toFixed(1)}s`, color: 'var(--gold-d)' };
+  if (encounter.stun > 0) return { text: `STUNNED ${encounter.stun.toFixed(1)}s`, color: 'var(--gold-d)' };
   if (battle.bossFreezeTimer > 0) {
     return { text: `❄️ FROZEN ${battle.bossFreezeTimer.toFixed(1)}s`, color: 'var(--frost-d)' };
   }
@@ -473,7 +473,7 @@ function updateSidePanels(): void {
   const charge = battle.skillCtr.special || 0;
   const sig = [
     special, charge, save.classId, battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
-    Math.ceil(encounter.active ? encounter.stun : 0), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
+    Math.ceil(encounter.stun), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
     act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active, boardReady(),
     Math.ceil(raid.rallyT), Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
   ].join('|');
@@ -494,7 +494,7 @@ function updateSidePanels(): void {
   if (battle.playerSlowTimer > 0) left.push(card('SLOW', `❄${Math.ceil(battle.playerSlowTimer)}s`, '', 'danger'));
   if (battle.playerShield > 0) left.push(card('SHIELD', `🛡${battle.playerShield}`));
   if (battle.duelFrozenT > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.duelFrozenT)}s`, '', 'danger'));
-  if (encounter.active && encounter.stun > 0) left.push(card('STUN', `${Math.ceil(encounter.stun)}s`));
+  if (encounter.stun > 0) left.push(card('STUN', `${Math.ceil(encounter.stun)}s`));
   if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`, '', 'cold'));
   else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`, '', 'cold'));
   L.innerHTML = left.join('');
@@ -886,6 +886,7 @@ function winRaid(sObj: StageDef): void {
   document.getElementById('winRewards')!.innerHTML = `
     <div class="win-summary-row"><span>⚔️ YOU <b>${share}%</b></span><span>${raid.mate?.name ?? 'Partner'} <b>${100 - share}%</b></span></div>
     <div class="win-summary-row"><span>🤝 HELP SENT <b>${raid.helps}</b></span><span>RESCUES <b>${raid.rescues}</b></span></div>
+    <div class="win-summary-row"><span>🔓 LOCKS <b>${raid.locks}</b></span><span>⚡ DUO FINISH <b>${raid.duos}</b></span></div>
     <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${coins}\u00a0G</b></div>
     <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${xp} XP</b></div>
     ${rows}
@@ -2074,7 +2075,8 @@ export function tickBattle(dt: number): void {
 
       tickFrostbite(dt);
       tickGearSets(dt);
-      const stunned = encounter.active && encounter.stun > 0;
+      if (battle.raid && raid.stun > 0) { encounter.stun = raid.stun; raid.stun = 0; }
+      const stunned = encounter.stun > 0;
       if (stunned) {
         const prev = Math.ceil(encounter.stun);
         encounter.stun = Math.max(0, encounter.stun - dt);

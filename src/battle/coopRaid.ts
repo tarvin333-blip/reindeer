@@ -4,6 +4,7 @@
  *   HP is max - mine - theirs on both phones. Totals instead of single hits: a lost or late message heals itself.
  * - One clear of HELP_MIN+ blocks sends help by colour (data/raid.ts). BLUE slows the boss for both.
  * - HP 0 or a full board = DOWN, not lost: the partner wakes you by breaking blocks. Both down = defeat.
+ * - TEAM LOCK and DUO FINISH (PATCH 273): see below. The host keeps the clock of the lock and calls its result.
  * - The boss attacks each player on their own clock. Partner leaves: fight on alone, the boss is weakened once.
  * Rooms and transport are those of the live duel (duelLink.ts), marked `raid` so the two never mix.
  */
@@ -11,7 +12,7 @@ import { clearQueueIfMine, createDuelRoom, findRandomDuel, joinDuelRoom, postToQ
 import { buildLocalPlayerProfile, type PvpHeroProfile } from '../online/pvpTypes';
 import { cleanProfile } from '../online/pvpService';
 import { normalizeDifficulty, type Difficulty } from '../data/difficulty';
-import { HELP, HELP_MIN, helpAmount, isHelpColor, raidZone, RALLY_MULT, sharedHp, WAKE_HP, wakeNeed } from '../data/raid';
+import { DUO, HELP, HELP_MIN, LOCK, lockNeed, type HelpColor, helpAmount, isHelpColor, raidZone, RALLY_MULT, sharedHp, WAKE_HP, wakeNeed } from '../data/raid';
 import { SFX } from '../audio/sfx';
 import { spawnCombatVfx } from '../graphics/combatVfx';
 import { drawBattleHero } from '../graphics/heroSprites';
@@ -19,7 +20,8 @@ import { anchorOf, burst, gather } from '../graphics/pixelParticles';
 import { PAL } from '../graphics/pixelArtFx';
 import { bumpQuest } from '../state/questState';
 import { showToast } from '../ui/screenManager';
-import { battle, COLS, notifyHudUpdate, phys, ROWS, spawnFloat, triggerAppShake } from './physics';
+import { getUnitById, getUnitColorGroup } from '../data/units';
+import { battle, COLS, getDeckUnitId, notifyHudUpdate, phys, ROWS, spawnFloat, triggerAppShake } from './physics';
 
 export const raid = {
   active: false,
@@ -35,8 +37,13 @@ export const raid = {
   mateHp: 1, mateMax: 1,
   gone: false, left: false,
   over: false, ending: '' as '' | 'win' | 'lose', why: '', endT: 0,
-  rallyT: 0, helps: 0, rescues: 0
+  rallyT: 0, helps: 0, rescues: 0,
+  lock: null as Lock | null, lockIn: LOCK.first, lockId: 0, myUlt: 0, mateUlt: 0, locks: 0, duos: 0,
+  /** seconds the boss is stunned by a broken lock; battleController moves them into its own stun clock */
+  stun: 0
 };
+/** one TEAM LOCK: my colour and count, the partner's count as they report it */
+interface Lock { id: number; color: HelpColor; need: number; got: number; mateNeed: number; mateGot: number; t: number }
 
 /* ---------------- Lobby: rooms and partner search ---------------- */
 export interface RaidLobbyState {
@@ -66,7 +73,8 @@ const handlers = {
       active: true, mate: p, zone: raidZone(pick?.zone), diff: normalizeDifficulty(pick?.diff),
       mine: 0, theirs: 0, lastHp: 0, seq: 0, mateSeq: 0, sendT: 0, beatT: 0, dirty: true,
       lastRecv: performance.now(), lastTick: 0, falls: 0, wakeGot: 0, mateDown: false, mateFalls: 0, wake: 0,
-      mateHp: 1, mateMax: 1, gone: false, left: false, over: false, ending: '', why: '', endT: 0, rallyT: 0, helps: 0, rescues: 0
+      mateHp: 1, mateMax: 1, gone: false, left: false, over: false, ending: '', why: '', endT: 0, rallyT: 0, helps: 0, rescues: 0,
+      lock: null, lockIn: LOCK.first, lockId: 0, myUlt: 0, mateUlt: 0, locks: 0, duos: 0, stun: 0
     });
     stopQueue();
     if (raid.link?.role === 'host') void clearQueueIfMine(raid.link.code, true);
@@ -191,6 +199,12 @@ function brace(): void {
 /** Called for every clear on my board. */
 export function raidBlocks(group: string, count: number): void {
   if (!battle.raid || raid.over || battle.raidDown || !isHelpColor(group)) return;
+  const lk = raid.lock;
+  if (lk && lk.color === group && lk.got < lk.need) {
+    lk.got = Math.min(lk.need, lk.got + count);
+    raid.dirty = true;
+    if (lk.got >= lk.need) { SFX.shield(); spawnFloat('YOUR SIDE IS OPEN!', false, 'dmg-heal skill-name'); }
+  }
   if (raid.mateDown && !raid.gone) {
     const need = wakeNeed(raid.mateFalls);
     if (raid.wake < need) {
@@ -215,6 +229,103 @@ export function raidBlocks(group: string, count: number): void {
   const to = document.getElementById('bMateCanvas');
   if (to) { to.classList.remove('gift'); void to.offsetWidth; to.classList.add('gift'); }
 }
+/* ---------------- TEAM LOCK and DUO FINISH (PATCH 273) ---------------- */
+let blow: ((mult: number, how: 'lock' | 'duo') => void) | null = null, smash: ((share: number) => void) | null = null;
+/** combat.ts lends the blows (it imports this file, so this file must not import it). */
+export function registerRaidBlows(b: typeof blow, s: typeof smash): void { blow = b; smash = s; }
+
+/** The boss braces: my colour is the one I have most of, and the next piece is its Crash Orb. */
+function startLock(id: number): void {
+  if (id <= raid.lockId && raid.lockId) return;
+  raid.lockId = id;
+  if (battle.raidDown || !battle.active) return;
+  const n = new Map<HelpColor, number>(), slot = new Map<HelpColor, number>();
+  const count = (s: number, k: number): void => {
+    const g = getUnitColorGroup(getUnitById(getDeckUnitId(s)));
+    if (!isHelpColor(g)) return;
+    n.set(g, (n.get(g) || 0) + k); slot.set(g, s);
+  };
+  for (let s = 0; s < 5; s++) count(s, 0);
+  for (const row of phys.grid) for (const c of row) if (c && c.kind === 'unit' && c.slotIdx !== undefined && !c.cursed) count(c.slotIdx, 1);
+  const [color, have] = [...n].sort((a, b) => b[1] - a[1])[0] ?? ['crimson', 0];
+  raid.lock = { id, color, need: lockNeed(have), got: 0, mateNeed: 0, mateGot: 0, t: LOCK.time };
+  phys.nxtPiece = { kind: 'crash', slotIdx: slot.get(color) ?? 0 };
+  raid.dirty = true;
+  SFX.windup();
+  triggerAppShake(false);
+  spawnFloat('TEAM LOCK!', true, 'dmg-crit skill-name');
+  showToast(`🔒 Break ${raid.lock.need} ${HELP[color].color} blocks! ${mateName()} breaks theirs`);
+  notifyHudUpdate();
+}
+function endLock(id: number, ok: boolean): void {
+  if (raid.lock?.id !== id) return;
+  raid.lock = null;
+  if (battle.raidDown || !battle.active || battle.bossHp <= 0) return;
+  if (ok) {
+    raid.locks++;
+    bumpQuest('raid_lock');
+    showToast('🔓 Lock broken! The boss is stunned!');
+    blow?.(LOCK.blow, 'lock');
+  } else {
+    showToast('🔒 The lock held. The boss strikes you both!');
+    smash?.(LOCK.smash);
+  }
+}
+/** The host's clock: a new lock now and then, never while somebody is down or gone. */
+function tickLock(dt: number): void {
+  const lk = raid.lock, quiet = battle.phase === 'CUTIN';
+  if (raid.gone || raid.mateDown || battle.raidDown) { // nobody can win it now: it falls away without a blow
+    raid.lock = null;
+    raid.lockIn = Math.max(raid.lockIn, 12);
+    return;
+  }
+  const host = raid.link?.role === 'host';
+  if (!lk) {
+    if (!host || quiet) return;
+    raid.lockIn -= dt;
+    if (raid.lockIn > 0 || battle.bossHp < battle.bossMaxHp * 0.06) return;
+    raid.lockIn = LOCK.every;
+    const id = raid.lockId + 1;
+    raid.link?.send({ k: 'lock', id });
+    startLock(id);
+    return;
+  }
+  lk.t -= dt;
+  const ok = lk.got >= lk.need && lk.mateNeed > 0 && lk.mateGot >= lk.mateNeed;
+  if (host && (ok || lk.t < -1)) { // one second of grace for the partner's last message
+    raid.link?.send({ k: 'open', id: lk.id, ok: ok ? 1 : 0 });
+    endLock(lk.id, ok);
+  } else if (lk.t < -6) raid.lock = null; // the host's word got lost: no harm done
+}
+/** My ULT is out (combat.ts). Two ULTs close together end in one more blow from both heroes, counted on each phone. */
+export function raidUlt(): void {
+  if (!battle.raid || raid.over || raid.gone) return;
+  raid.link?.send({ k: 'ult' });
+  if (raid.mateUlt > 0) duo();
+  else { raid.myUlt = DUO.window; showToast(`🤝 If ${mateName()} answers with an ULT now: DUO FINISH!`); }
+}
+function duo(): void {
+  raid.myUlt = raid.mateUlt = 0;
+  raid.duos++;
+  bumpQuest('raid_duo');
+  const ctr = battle.skillCtr;
+  window.setTimeout(() => {
+    if (!battle.active || battle.skillCtr !== ctr || battle.raidDown || battle.bossHp <= 0) return;
+    mateMove('strike');
+    blow?.(DUO.blow, 'duo');
+  }, 2600); // after the ULT's own picture
+}
+/** What the bar under the plates says while a lock or an ULT window is open. */
+function news(): { name: string; txt: string; fill: number; cls: string } | null {
+  const lk = raid.lock;
+  if (lk) {
+    const s = Math.max(0, Math.ceil(lk.t)), mate = lk.mateNeed ? `${lk.mateGot}/${lk.mateNeed}` : '...';
+    return { name: `🔒 ${s}s`, txt: `${lk.got >= lk.need ? 'OPEN!' : `${HELP[lk.color].color} ${lk.got}/${lk.need}`} · ${mateName()} ${lk.mateNeed && lk.mateGot >= lk.mateNeed ? 'OPEN!' : mate}`, fill: lk.got / lk.need, cls: ` lock h-${lk.color}` };
+  }
+  if (raid.mateUlt > 0) return { name: `⚡ ${Math.ceil(raid.mateUlt)}s`, txt: battle.skillGauge >= 100 ? 'YOUR ULT NOW = DUO FINISH!' : `ULT ${Math.floor(battle.skillGauge)}% · CHARGE IT!`, fill: raid.mateUlt / DUO.window, cls: ' lock h-gold' };
+  return null;
+}
+
 function slowBoss(count: number): void {
   battle.bossChillTimer = Math.max(battle.bossChillTimer, helpAmount('frost', count));
   spawnFloat('❄ SLOWED', true, 'dmg-shield skill-name');
@@ -268,11 +379,26 @@ function onMsg(m: DuelMsg): void {
       showToast(`💔 ${mateName()} is down! Break ${wakeNeed(f)} blocks!`);
       if (battle.raidDown) end('lose', 'You both fell.');
     } else if (!m.dn) raid.mateDown = false;
+    if (raid.lock && Number(m.li) === raid.lock.id) {
+      raid.lock.mateNeed = Math.max(0, Math.min(6, Number(m.ln) || 0));
+      raid.lock.mateGot = Math.max(0, Number(m.lg) || 0);
+    }
     if (battle.raidDown && Number(m.wf) === raid.falls) {
       raid.wakeGot = Math.max(0, Number(m.w) || 0);
       if (raid.wakeGot >= wakeNeed(raid.falls)) wakeUp();
     }
   } else if (m.k === 'help') receiveHelp(m.c, Number(m.n));
+  else if (m.k === 'lock') startLock(Math.floor(Number(m.id) || 0));
+  else if (m.k === 'open') endLock(Number(m.id), !!m.ok);
+  else if (m.k === 'ult') {
+    if (!battle.active) return;
+    if (raid.myUlt > 0) { duo(); return; }
+    raid.mateUlt = DUO.window;
+    battle.skillGauge = Math.min(100, battle.skillGauge + DUO.gift);
+    SFX.shield();
+    showToast(`⚡ ${mateName()} used an ULT! Answer it: DUO FINISH!`);
+    notifyHudUpdate();
+  }
   else if (m.k === 'win') end('win', '');
   else if (m.k === 'quit') {
     raid.gone = raid.left = true;
@@ -337,13 +463,16 @@ export function tickRaid(dt: number): void {
   if (battle.raidDown) battle.playerHp = 0; // a late heal does not wake anyone
   else if (raid.rallyT > 0) raid.rallyT = Math.max(0, raid.rallyT - dt);
   if (battle.bossHp <= 0) end('win', '');
+  raid.myUlt = Math.max(0, raid.myUlt - dt); raid.mateUlt = Math.max(0, raid.mateUlt - dt);
+  if (!battle.tutorialPaused) tickLock(dt); // READY ... FIGHT is over
 
   raid.sendT -= dt; raid.beatT -= dt;
   if (raid.sendT <= 0 && (raid.dirty || raid.beatT <= 0)) {
     raid.dirty = false; raid.sendT = 0.25; raid.beatT = 1.5;
     raid.link?.send({
       k: 'st', n: ++raid.seq, d: Math.round(raid.mine), hp: Math.round(battle.playerHp), max: battle.playerMaxHp,
-      dn: battle.raidDown ? 1 : 0, f: raid.falls, w: raid.wake, wf: raid.mateFalls
+      dn: battle.raidDown ? 1 : 0, f: raid.falls, w: raid.wake, wf: raid.mateFalls,
+      li: raid.lock?.id ?? 0, ln: raid.lock?.need ?? 0, lg: raid.lock?.got ?? 0
     });
   }
   if (!raid.gone && now - raid.lastRecv > 20000) {
@@ -393,7 +522,7 @@ function tickMate(): void {
       move.hit = true;
       const a = anchorOf('boss');
       burst(a.x, a.y, { pal: MATE_PAL[raid.mate.classId] ?? PAL.gold, count: 10, speed: 80, ground: a.ground, life: 0.4 });
-      spawnFloat(`-${move.dmg}`, true, 'dmg-mate');
+      if (move.dmg > 0) spawnFloat(`-${move.dmg}`, true, 'dmg-mate');
     }
     if (t > 1100) next();
   } else if (move) {
@@ -417,10 +546,11 @@ function put(id: string, k: 'text' | 'width' | 'cls', v: string): void {
 function paintBar(): void {
   if (!raid.mate) return;
   const waking = raid.mateDown && !raid.gone, need = wakeNeed(raid.mateFalls);
-  put('raidMateName', 'text', mateName());
-  put('raidMateFill', 'width', `${Math.round((waking ? raid.wake / need : raid.mateHp / raid.mateMax) * 100)}%`);
-  put('raidMateTxt', 'text', raid.gone ? 'OFFLINE' : waking ? `BREAK BLOCKS TO WAKE ${raid.wake}/${need}` : `${Math.ceil(raid.mateHp / raid.mateMax * 100)}%`);
-  put('raidBar', 'cls', `raid-bar${battle.raid ? ' on' : ''}${waking ? ' waking' : ''}${raid.gone ? ' gone' : ''}`);
+  const say = waking || raid.gone ? null : news();
+  put('raidMateName', 'text', say ? say.name : mateName());
+  put('raidMateFill', 'width', `${Math.round((say ? say.fill : waking ? raid.wake / need : raid.mateHp / raid.mateMax) * 100)}%`);
+  put('raidMateTxt', 'text', say ? say.txt : raid.gone ? 'OFFLINE' : waking ? `BREAK BLOCKS TO WAKE ${raid.wake}/${need}` : `${Math.ceil(raid.mateHp / raid.mateMax * 100)}%`);
+  put('raidBar', 'cls', `raid-bar${battle.raid ? ' on' : ''}${waking ? ' waking' : ''}${raid.gone ? ' gone' : ''}${say ? say.cls : ''}`);
   const me = battle.raidDown && !raid.over, myNeed = wakeNeed(raid.falls);
   document.getElementById('raidDown')?.classList.toggle('on', me);
   document.getElementById('battleStage')?.classList.toggle('me-down', me);

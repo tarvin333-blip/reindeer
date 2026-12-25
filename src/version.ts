@@ -1,9 +1,9 @@
 declare const __GIT_HASH__: string;
 
 /** Bump on every merge to main so the player can see which build is live. */
-export const PATCH = 272;
+export const PATCH = 273;
 /** What is new, in one short line: it runs past players who still have the older build (updateCheck.ts). */
-export const WHATS_NEW = 'Every guardian and every hero now has armor that cracks and bursts';
+export const WHATS_NEW = 'Boss raid: team locks, DUO FINISH with two ULTs, invites from the village';
 export const BUILD = typeof __GIT_HASH__ === 'string' ? __GIT_HASH__ : 'dev';
 
 export function showPatchLabel(): void {

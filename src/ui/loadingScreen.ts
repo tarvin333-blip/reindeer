@@ -35,6 +35,8 @@ const LOADING_TIPS: string[] = [
   'Hell rewards double Normal battle coins and EXP. Quick Kill is disabled in Hard and Hell; First Strike still works.',
   'Hard zones have faster enemy ATB and more elites. Clear their guardians in order for +50% coins and EXP; Normal and PvP stay unchanged.',
   'Tap ⚙️ (village top bar or title screen) for sound, 18+ mode, cloud save and a short MANUAL of every system.',
+  'Boss raid: answer your partner\'s ULT with yours within 12 seconds for a DUO FINISH.',
+  'Boss raid: during a TEAM LOCK the bar shows your colour and your partner\'s. Break both in time!',
   'BOSS RAID: at the World Gate, team up with a friend. Break 6+ blocks at once: RED rallies them, BLUE slows the boss, GREEN heals, GOLD shields.',
   'LIVE DUEL: in the PvP Arena, CREATE ROOM and send the 4-letter code to a friend. You both play your own board and every hit lands on the other for real!',
   'In Cabin > DECK each unit tile shows its block colour in battle. Units marked ⚔ share your class STRIKE colour.',

@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-273",
+      "tag": "NEW",
+      "title": "STRONGER TOGETHER",
+      "art": "raid",
+      "text": "Two heroes, one boss, new moves for two.",
+      "lines": [
+        "TEAM LOCK: both break their colour in time",
+        "DUO FINISH: answer your partner with your ULT",
+        "Tap a hero in the village to invite them"
+      ],
+      "from": "2026-12-25",
+      "to": "2027-01-31",
+      "go": "raid"
+    },
+    {
       "id": "patch-271",
       "tag": "NEW",
       "title": "THE SKINS ARE ALIVE",
@@ -73,51 +88,6 @@
       ],
       "from": "2026-12-25",
       "to": "2027-01-31",
-      "go": "wilds"
-    },
-    {
-      "id": "patch-261",
-      "tag": "NEW",
-      "title": "WEAR IT, SHOW IT",
-      "art": "news",
-      "text": "Your hat and your weapon now show on your hero, and an enhanced weapon glows.",
-      "lines": [
-        "23 hats, and weapons that change colour",
-        "Enhance to +3 and up for auras, +15 for fire",
-        "Your ULT gauge now carries to the next fight"
-      ],
-      "from": "2026-12-25",
-      "to": "2027-01-15",
-      "go": "wilds"
-    },
-    {
-      "id": "patch-254",
-      "tag": "NEW",
-      "title": "TEN LOCKED GATES",
-      "art": "news",
-      "text": "Somebody has locked the way to every guardian. Ten zones, ten different locks!",
-      "lines": [
-        "Pull levers, dig for gems, answer a gingerbread door",
-        "Feed a yeti, beat the Jailer, set a clock right",
-        "Walk up to a gate and it tells you what it wants"
-      ],
-      "from": "2026-12-24",
-      "to": "2027-01-31",
-      "go": "wilds"
-    },
-    {
-      "id": "patch-252",
-      "tag": "NEW",
-      "title": "NEW HUNTERS BEYOND THE PEAK",
-      "art": "news",
-      "text": "Zones 6 to 10 have come alive: ten new monsters, each with its own way of walking and its own trick on your board.",
-      "lines": [
-        "Ten monsters and ten new materials",
-        "Five new Legendary sets, one in each zone",
-        "Guardians grow stronger with every zone"
-      ],
-      "from": "2026-12-24",
-      "to": "2027-01-20",
       "go": "wilds"
     }
   ],

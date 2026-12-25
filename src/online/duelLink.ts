@@ -13,7 +13,7 @@ import type { PvpHeroProfile } from './pvpTypes';
 
 export type DuelRole = 'host' | 'guest';
 export interface DuelMsg {
-  k: 'hit' | 'st' | 'frz' | 'dead' | 'quit' | 'go' | 'help' | 'win';
+  k: 'hit' | 'st' | 'frz' | 'dead' | 'quit' | 'go' | 'help' | 'win' | 'lock' | 'open' | 'ult';
   from: DuelRole;
   [key: string]: unknown;
 }

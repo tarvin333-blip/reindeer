@@ -28,9 +28,10 @@ export interface Walker extends Omit<Me, 'walking'> {
   sx: number; sy: number; face: number; walking: boolean;
   met?: boolean;
 }
-export interface Challenge { from: string; name: string; code: string }
+/** `raid` = a friendly invitation to a boss raid (village), otherwise a PK attack (Wilds). */
+export interface Challenge { from: string; name: string; code: string; raid?: boolean }
 
-type Rec = { n: string; c: string; l: number; x: number; y: number; vx?: number; vy?: number; s?: number; m?: string; pk?: number; b?: number; h?: string; w?: string; e?: number; at?: number | object; ch?: { f: string; n: string; c: string; t: number } };
+type Rec = { n: string; c: string; l: number; x: number; y: number; vx?: number; vy?: number; s?: number; m?: string; pk?: number; b?: number; h?: string; w?: string; e?: number; at?: number | object; ch?: { f: string; n: string; c: string; t: number; r?: number } };
 
 export const VILLAGE = 'VI00';
 export const wildsArea = (zone: number): string => 'WI' + String(zone).padStart(2, '0');
@@ -51,6 +52,10 @@ export function setOnline(on: boolean): void {
   if (!on) leaveWorld();
 }
 export function registerChallenge(fn: (c: Challenge) => void): void { onChallenge = fn; }
+let onInvite: ((c: Challenge) => void) | null = null;
+export function registerInvite(fn: (c: Challenge) => void): void { onInvite = fn; }
+/** Is this hero standing in the same place as I am right now? */
+export const isHere = (id: string): boolean => isLive() && others.has(id);
 /** Connected to the place we stand in? */
 export const isLive = (): boolean => !!es && area === wanted;
 
@@ -111,7 +116,7 @@ function heard(e: MessageEvent, patch: boolean): void {
   }
   if (id === me?.id) {
     const ch = (field === 'ch' ? p.data : (p.data as Rec | null)?.ch) as Rec['ch'] | undefined;
-    if (ch && okId(String(ch.f)) && /^[A-Z0-9]{4}$/.test(String(ch.c))) onChallenge?.({ from: ch.f, name: cleanName(String(ch.n)), code: ch.c });
+    if (ch && okId(String(ch.f)) && /^[A-Z0-9]{4}$/.test(String(ch.c))) (ch.r === 1 ? onInvite : onChallenge)?.({ from: ch.f, name: cleanName(String(ch.n)), code: ch.c, raid: ch.r === 1 });
     return;
   }
   take(id, field ? { [field]: p.data } as Partial<Rec> : p.data as Partial<Rec> | null);
@@ -207,10 +212,10 @@ export function walkOthers(dt: number): Walker[] {
   return list;
 }
 
-/** PK: knock on a hero's door with a duel room code. */
-export async function challenge(id: string, code: string): Promise<boolean> {
+/** Knock on a hero's door with a room code: PK in the Wilds, or an invitation to a raid. */
+export async function challenge(id: string, code: string, raid = false): Promise<boolean> {
   if (!me || !es) return false;
-  const res = await send('PATCH', `${area}/${id}`, { ch: { f: me.id, n: me.name, c: code, t: Date.now() } });
+  const res = await send('PATCH', `${area}/${id}`, { ch: { f: me.id, n: me.name, c: code, t: Date.now(), ...(raid ? { r: 1 } : {}) } });
   return !!res?.ok;
 }
 
@@ -239,7 +244,7 @@ export function initWorld(): void {
     const now = performance.now();
     if (!area || !me || now - placedAt < 1500) return;
     // no scene is reporting: a fight or an open drawer keeps your place (shown as busy), any other screen leaves it
-    if (['battleScreen', 'loadingScreen', 'lobbyScreen', 'exploreScreen'].some(id => { const el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; })) {
+    if (['battleScreen', 'loadingScreen', 'lobbyScreen', 'raidScreen', 'exploreScreen'].some(id => { const el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; })) {
       vel = { x: 0, y: 0 };
       me = { ...me, busy: true, walking: false };
       tell(now);

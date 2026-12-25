@@ -1,5 +1,7 @@
 import { myGear, nextGlow } from '../graphics/gearLook';
 import { imbueText } from '../data/classBlocks';
+import { inviteToRaid } from './raidScreen';
+import { isHere } from '../online/world';
 import { mailTick, openMail } from './mailModal';
 import { showUnlocks } from './unlockTour';
 import { useBagItem } from './bagModal';
@@ -789,6 +791,7 @@ function renderVisitorModal(p: PvpHeroProfile): void {
         ⚔️ PvP CHALLENGE
       </button>
     </div>
+    ${isHere(p.id) ? '<button class="px-btn btn-gold" data-raid style="font-size:14.5px; padding:7px 6px;">🤝 INVITE TO A RAID</button>' : ''}
     ${p.id === save.pvpId ? '' : '<button class="px-btn" data-letter style="font-size:14.5px; padding:7px 6px;">✉️ SEND A LETTER</button>'}
   `;
 
@@ -804,6 +807,8 @@ function renderVisitorModal(p: PvpHeroProfile): void {
   });
   const letter = body.querySelector<HTMLButtonElement>('[data-letter]');
   if (letter) letter.onclick = () => openMail('write', p);
+  const ask = body.querySelector<HTMLButtonElement>('[data-raid]');
+  if (ask) ask.onclick = () => { closeVisitorModal(); inviteToRaid(p.id, p.name); };
   modal.classList.add('open');
 }
 

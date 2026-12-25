@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { helpAmount, isHelpColor, raidOpen, raidPay, raidStage, raidZone, sharedHp, wakeNeed } from '../src/data/raid';
+import { DUO, helpAmount, isHelpColor, LOCK, lockNeed, raidOpen, raidPay, raidStage, raidZone, sharedHp, wakeNeed } from '../src/data/raid';
 
 assert.equal(sharedHp(1000, 100, 57), 843);
 assert.equal(sharedHp(1000, 700, 700), 0);
@@ -21,3 +21,6 @@ assert.deepEqual(raidPay(fresh, 8, 'hell'), { zone: 1, diff: 'normal' });
 assert.deepEqual(raidPay(mid, 5, 'normal'), { zone: 3, diff: 'normal' });
 assert.deepEqual(raidPay(hard, 2, 'hard'), { zone: 2, diff: 'hard' });
 console.log('raid ok');
+// PATCH 273: a team lock always asks for something that can be done
+assert.deepEqual([0, 2, 4, 9, NaN].map(lockNeed), [3, 3, 4, 6, 3]);
+assert.ok(LOCK.every > LOCK.time + 6 && LOCK.smash < 0.3 && DUO.window >= 6);

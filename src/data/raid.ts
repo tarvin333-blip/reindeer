@@ -28,6 +28,13 @@ export function helpAmount(g: HelpColor, count: number): number {
   return g === 'crimson' ? 8 + extra : g === 'frost' ? 5 + extra * 0.5 : 0.08 + extra * 0.01;
 }
 
+/** TEAM LOCK (PATCH 273): the boss braces for a crushing blow. Both heroes break their own colour in time, or both are hit. */
+export const LOCK = { first: 24, every: 38, time: 16, blow: 4, smash: 0.22, stun: 3 };
+/** How many blocks of my colour: what lies on my board already counts as a promise, a Crash Orb comes for free. */
+export const lockNeed = (onBoard: number): number => Math.max(3, Math.min(6, Math.floor(onBoard) || 0));
+/** Both ULTs inside this many seconds = DUO FINISH, an extra blow from each hero. */
+export const DUO = { window: 12, blow: 6, gift: 15 };
+
 /** Blocks the partner has to break to wake me: every fall costs more. */
 export const wakeNeed = (falls: number): number => Math.min(30, 12 + 6 * Math.max(0, falls - 1));
 

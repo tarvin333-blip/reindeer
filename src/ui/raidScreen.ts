@@ -16,8 +16,42 @@ import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { persistSave, save } from '../state/saveStore';
 import { isCampQuestLocked } from './lobbyScreen';
 import { showScreen, showToast } from './screenManager';
+import { challenge, isHere, registerInvite } from '../online/world';
 
 let zone = 0, diff: Difficulty = 'normal', timer = 0;
+/** a hero from the village I am about to invite (PATCH 273) */
+let guest: { id: string; name: string } | null = null;
+export function inviteToRaid(id: string, name: string): void {
+  if (!isHere(id)) { showToast(`${name} just left the village.`); return; }
+  openRaid();
+  guest = { id, name };
+  if (isShown()) renderRaidScreen();
+}
+async function sendInvite(): Promise<void> {
+  const g = guest;
+  if (!g) return;
+  persistSave();
+  await hostRaid(zone, diff);
+  const code = raidLobby().code;
+  if (raidLobby().status !== 'waiting' || !code) return;
+  if (!isHere(g.id) || !await challenge(g.id, code, true)) { showToast(`${g.name} left the village. Your room stays open.`); return; }
+  showToast(`🤝 ${g.name} got your invitation!`);
+}
+const muted = new Map<string, number>();
+registerInvite(ch => {
+  const box = document.getElementById('visitorModal'), body = document.getElementById('visitorModalBody');
+  if (!box || !body || !document.getElementById('lobbyScreen')?.classList.contains('active') || isCampQuestLocked()) return;
+  if ((muted.get(ch.from) || 0) > Date.now()) return;
+  SFX.win();
+  // in the middle of something: the code alone is enough
+  if (document.querySelector('.modal-bg.open') || document.getElementById('campDrawer')?.classList.contains('open')) { showToast(`🤝 ${ch.name} invites you to a boss raid! Code ${ch.code}`); return; }
+  body.innerHTML = `<div class="px-inset" style="padding:10px; font-size:16px; line-height:1.4; text-align:center;"><b>${ch.name}</b> invites you to a <b>BOSS RAID</b>!<br><span style="font-size:14px;">You both fight the same boss. Losing costs nothing.</span></div>
+    <div style="display:flex; gap:6px;"><button class="px-btn btn-gold" data-yes style="flex:1; font-size:15.5px; padding:8px 6px;">🤝 JOIN</button><button class="px-btn" data-no style="flex:1; font-size:15.5px; padding:8px 6px;">NOT NOW</button></div>`;
+  const shut = (): void => { box.classList.remove('open'); };
+  body.querySelector<HTMLButtonElement>('[data-yes]')!.onclick = () => { shut(); openRaid(); void joinRaid(ch.code); };
+  body.querySelector<HTMLButtonElement>('[data-no]')!.onclick = () => { SFX.click(); shut(); muted.set(ch.from, Date.now() + 5 * 60_000); };
+  box.classList.add('open');
+});
 const bossCv = document.createElement('canvas');
 const shade = document.createElement('canvas');
 shade.width = shade.height = 32;
@@ -34,6 +68,7 @@ export function openRaid(): void {
   if (!zone || !raidOpen(save, zone, diff)) { zone = furthest(); diff = 'normal'; }
   void preloadSprite(bossSheetPath());
   void preloadSprite(mapHeroPath(save.classId) ?? '');
+  guest = null;
   showScreen('raidScreen');
 }
 export function closeRaid(): void {
@@ -102,7 +137,7 @@ export function renderRaidScreen(): void {
   const cancel = '<button class="px-btn" onclick="raidAct(\'cancel\')">CANCEL</button>';
   const wait: Record<string, string> = {
     creating: '<div class="duel-dots">Opening a room</div>',
-    waiting: `<div>ROOM CODE: tell your friend</div><div class="duel-code">${st.code}</div><div class="duel-dots">Waiting for your friend</div>${cancel}`,
+    waiting: `<div>${guest ? `Invitation sent to ${guest.name}. Your room code:` : 'ROOM CODE: tell your friend'}</div><div class="duel-code">${st.code}</div><div class="duel-dots">Waiting for ${guest ? guest.name : 'your friend'}</div>${cancel}`,
     searching: `<div class="duel-dots">🎲 Looking for a partner</div><small>Keep this screen open. If somebody is already waiting, you join their boss.</small>${cancel}`,
     joining: `<div class="duel-dots">Joining the room</div>${cancel}`,
     starting: '<div>⚔️ Here we go!</div>',
@@ -119,11 +154,14 @@ export function renderRaidScreen(): void {
       ${wait[st.status] ? `<div class="pvp-plate raid-wait">${wait[st.status]}</div>` : ''}
       ${busy ? '' : `<div class="pvp-plate raid-help"><b>Break ${HELP_MIN}+ blocks at once to help:</b>
         ${(Object.keys(HELP) as HelpColor[]).map(k => `<span class="h-${k}"><i>${HELP[k].icon}</i><b>${HELP[k].color}</b> ${HELP[k].what}</span>`).join('')}
-        <span><i>💔</i><b>DOWN?</b> your partner breaks blocks to wake you</span></div>`}
+        <span><i>💔</i><b>DOWN?</b> your partner breaks blocks to wake you</span>
+        <span><i>🔒</i><b>TEAM LOCK</b> both break their own colour</span>
+        <span><i>⚡</i><b>DUO FINISH</b> two ULTs within 12 seconds</span></div>`}
     </div>
     <div class="pvp-scroll">
       <div class="raid-pay">${left ? `Full rewards left today: <b>${left}/${RAID_DAILY}</b>` : 'Today\'s full rewards are used up'} · losing costs nothing</div>
-      <button class="px-btn btn-gold pvp-go" ${off} onclick="raidAct('random')">🎲 RANDOM PARTNER</button>
+      ${guest ? `<button class="px-btn btn-gold pvp-go" ${off} onclick="raidAct('invite')">🤝 INVITE ${guest.name}</button>` : ''}
+      <button class="px-btn ${guest ? '' : 'btn-gold'} pvp-go" ${off} onclick="raidAct('random')">🎲 RANDOM PARTNER</button>
       <div class="pvp-room">
         <button class="px-btn btn-berry" ${off} onclick="raidAct('host')">🏠 CREATE ROOM</button>
         <input id="raidCodeInput" class="px-input" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Room code" />
@@ -140,6 +178,7 @@ onRaidLobbyChange(() => { if (isShown()) renderRaidScreen(); });
 export function raidAct(a: string): void {
   SFX.click();
   if (a === 'cancel') { cancelRaid(); return; }
+  if (a === 'invite') { void sendInvite(); return; }
   if (a === 'random' || a === 'host') { persistSave(); void (a === 'host' ? hostRaid : randomRaid)(zone, diff); return; }
   if (a === 'join') {
     const v = ((document.getElementById('raidCodeInput') as HTMLInputElement | null)?.value || '').replace(/[^a-z0-9]/gi, '');

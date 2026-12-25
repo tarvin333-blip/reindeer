@@ -13,7 +13,8 @@ import { isChibi } from '../graphics/chibiBoss';
 import { bumpQuest } from '../state/questState';
 import { LANTERN_HEAL, cleansable } from './obstacleRules';
 import { runSignatureHazard, tickColumnLocks } from './bossHazards';
-import { raidAtkMult, raidBlocks } from './coopRaid';
+import { LOCK } from '../data/raid';
+import { raid, raidAtkMult, raidBlocks, raidUlt, registerRaidBlows } from './coopRaid';
 import { SFX } from '../audio/sfx';
 import { effectSound, weightOf } from '../audio/cues';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
@@ -716,6 +717,7 @@ export async function useClassSkill(): Promise<void> {
   // ULT LV.4: the gauge restarts at 25% instead of 0
   battle.skillGauge = ultLevel(save.classId) >= 4 ? 25 : 0;
   bumpQuest('ult');
+  raidUlt();
   battle.phase = 'CUTIN';
   notifyHudUpdate();
 
@@ -999,6 +1001,34 @@ registerRimPay({
     }, PEAK);
   }
 });
+
+// ───────── Two-player raid: the shared moments (PATCH 273) ─────────
+registerRaidBlows((mult, how) => {
+  // my crescent and the partner's cross on the boss; each phone counts its own hero's half
+  const ctr = battle.skillCtr, live = (): boolean => battle.active && battle.skillCtr === ctr && battle.bossHp > 0 && !battle.raidDown;
+  const flash = powerFlash('hero');
+  spawnFloat(how === 'duo' ? 'DUO FINISH!' : 'LOCK BROKEN!', false, 'dmg-crit skill-name');
+  playStage(flash.ms, flash.draw);
+  SFX.ching();
+  window.setTimeout(() => {
+    if (!live()) return;
+    const x = cuts(2, false, true), hit = cutsHit(2);
+    playStage(x.ms, x.draw);
+    if (how === 'duo') { const r = shots('boss', [{ n: 'starRing', at: hit }]); playStage(r.ms, r.draw); }
+    SFX.classAttack(save.classId, 2, hit);
+    window.setTimeout(() => {
+      if (!live()) return;
+      hitFloat(applyAutoSkillDamage(battle.playerAtk * mult + 20), 'dmg-crit');
+      SFX.boom(0.8);
+      triggerAppShake(true);
+      strikeStop(battle.bossHp <= 0 ? 'kill' : 'last');
+      if (how === 'lock') { raid.stun = LOCK.stun; battle.bossAtb = 0; window.setTimeout(() => { if (live()) spawnFloat('STUNNED!', true, 'dmg-crit skill-name'); }, 420); }
+      const w = document.getElementById('bBossWrap');
+      if (w?.className === 'fighter-slot') { w.className = 'fighter-slot recoil-heavy'; window.setTimeout(() => { w.className = 'fighter-slot'; }, 700); }
+      notifyHudUpdate();
+    }, hit);
+  }, FLASH_MS);
+}, share => { void receiveDuelHit(Math.round(battle.playerMaxHp * share), 1, 'The TEAM LOCK'); });
 
 /** Cleric Zeal: every heal also smites the enemy for a share of the HP healed. */
 function zealSmite(healed: number): void {

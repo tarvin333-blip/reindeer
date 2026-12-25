@@ -4681,6 +4681,11 @@ canvas.board-preview.held { cursor:grabbing; }
 .raid-bar.waking { border-image-source: url('/assets/ui/hud_danger.png'); }
 .raid-bar.waking i, .raid-down i { background: linear-gradient(#fff2b8 0 2px, #ffcf5e 2px 6px, #e0962a 6px 10px, #a35f1c 10px); }
 .raid-bar.gone { filter: grayscale(0.8); }
+/* TEAM LOCK / ULT window (PATCH 273): the partner's bar becomes the task, in the colour to break */
+.raid-bar.lock b { color: #ffd98a; }
+.raid-bar.lock.h-crimson i { background: linear-gradient(#ffb8a8 0 2px, #f0604e 2px 6px, #c23a3a 6px 10px, #7d2030 10px); }
+.raid-bar.lock.h-frost i { background: linear-gradient(#d8f2ff 0 2px, #6cc0f2 2px 6px, #3a8ad0 6px 10px, #245a96 10px); }
+.raid-bar.lock.h-gold i { background: linear-gradient(#fff2b8 0 2px, #ffcf5e 2px 6px, #e0962a 6px 10px, #a35f1c 10px); }
 .mate-slot { display: none; }
 .raid-stage .mate-slot { display: block; position: absolute; left: -14px; bottom: 9px; width: 96px; height: 96px; z-index: 0; }
 .raid-stage #bPlayerWrap { margin-left: 54px; }

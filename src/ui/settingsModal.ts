@@ -40,6 +40,9 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'World Gate > BOSS RAID. RANDOM PARTNER finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend.',
       'Each of you plays your own board, but the boss and its HP are shared. It attacks you both, each on its own clock.',
       'Break 6 or more blocks in one clear to send help. RED: partner hits 30% harder for a while. BLUE: the boss slows for both. GREEN: partner heals. GOLD: partner gets a shield. Bigger clears help more.',
+      'TEAM LOCK: now and then the boss braces itself. Each of you gets a colour and a number to break within 16 seconds, and the next piece is the right Crash Orb. Both done: you strike together and the boss is stunned. If not, it hits you both.',
+      'DUO FINISH: use your ULT within 12 seconds of your partner to land one more blow from both heroes. The second ULT gauge gets a small push.',
+      'Invite a hero you meet in the village: tap them and choose INVITE TO A RAID.',
       'HP 0 or a full board knocks you DOWN. Your partner wakes you by breaking blocks (12, then 18, 24, up to 30). If you are both down, the raid is lost.',
       'Losing costs no XP, coins or loot, and your village HP stays as it was. The first 3 wins each day pay in full: coins and XP x1.5, elite loot, 3 Enhance Stones, 1 gem and 1 Boss Core.',
       'You may help a friend with a boss you have not reached. You are then paid for your own furthest zone.'
