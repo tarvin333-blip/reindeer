@@ -17,7 +17,7 @@ import { getBondLevel } from './tavernData';
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
   | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'deep_fish' | 'deep_new' | 'deep_rare' | 'tackle' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'evolve' | 'fish'
-  | 'class_power' | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
+  | 'class_power' | 'art_up' | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'avatar_help' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
 
@@ -124,6 +124,10 @@ export const QUESTS: QuestDef[] = [
   { id: 'qe_guardians', chain: 'tricks', npc: 'elder', title: 'Know Their Tricks', target: 8, key: 'new_block', minLevel: 6,
     teach: 'Bosses bring their own blocks. <b>Snowballs</b> grow, <b>gears</b> must all be loosened, <b>hot ingots</b> burn back, <b>lanterns</b> heal the enemy. Read NEXT and break them in time.',
     goal: 'Beat 8 trick blocks', reward: { sp: 1, loot: { enh_stone: 3 } }, go: 'wilds' },
+
+  { id: 'qe_art', chain: 'classart', npc: 'elder', title: 'The Way of Your Class', target: 1, key: 'art_up', minLevel: 6,
+    teach: 'Your class passive has five ranks. Open <b>Cabin &gt; SKILLS &gt; ART</b> and spend points on it. Ranks 3 and 5 add new moves.',
+    goal: 'Raise your class art once', reward: { coins: 300, gems: 2 }, go: { fac: 'cabin', sub: 'skills' } },
 
   { id: 'qe_class_power', chain: 'classpower', npc: 'elder', title: 'Armour and Light', target: 6, key: 'class_power', minLevel: 2, when: s => s.classId === 'vanguard' || s.classId === 'cleric',
     teach: 'Vanguard: your <b>DEF</b> and <b>half of your shield</b> go into every strike. Cleric: your heals are kept as <b>light</b> and burst out with the next strike.',

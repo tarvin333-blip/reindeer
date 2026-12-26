@@ -60,6 +60,7 @@ const LOADING_TIPS: string[] = [
   'Skill trees: unlock a skill to open the next one in its branch. The ★ capstone at the bottom is the strongest.',
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
   'Every hero walking in your village is a real player who is there right now. Tap one to say hello with a friend request.',
+  'Your class passive has five ranks in Cabin, SKILLS, ART. Ranks 3 and 5 add new moves.',
   'A cloud of dust in the Wilds is a hero in a fight. Help them: the monster is already hurt, and you get the full reward.',
   'Lilac names in the Wilds are avatars of absent players. Stand beside one and press ATTACK to challenge it.',
   'Three DAILY tasks wait in the Quest Log every day. They count by themselves: just play, then claim.',

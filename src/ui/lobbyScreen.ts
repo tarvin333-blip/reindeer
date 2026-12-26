@@ -1,4 +1,5 @@
 import { marketTick, stallsDraw, stallsHtml, stallsOpen } from './marketTab';
+import { ART_MAX, artRank, ARTS } from '../data/classArts';
 import { farmFab } from './farmScreen';
 import { dev } from '../state/saveStore';
 import { myGear, nextGlow } from '../graphics/gearLook';
@@ -42,7 +43,7 @@ import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { BIOMES, LOOT_BY_ID } from '../data/exploreData';
 import { canPay, cook, cookDish, craftFishGear, FEAST_MEALS, dishOf, DISHES, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost } from '../data/craft';
 import { BAG_STACK, endgameShopOpen, shopCatalog, shopItemIcon, shopPrice, purchaseBlock, purchaseShopItem } from '../data/shop';
-import { activeValue, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
+import { activeValue, artNext, artReady, skillCost, upgradeArt, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
 import {
   BOND_GIFTS,
@@ -485,11 +486,32 @@ export function upgradeUltClick(): void {
   renderLobby();
 }
 
+function artInfoHtml(): string {
+  const a = ARTS[save.classId], rank = artRank(save.skills, save.classId), next = artNext(), sp = availableSkillPoints();
+  return `<div class="info-head"><span class="icon-emoji small">${a.icon}</span><b>${a.name}</b><span class="info-tag">RANK ${rank}/${ART_MAX}</span></div>
+    <div class="info-text">${Array.from({ length: ART_MAX }, (_, i) => `<span class="sk-pip ${i < rank ? 'on' : ''}"></span>`).join('')}<br/><b>Now:</b> ${a.ranks[rank - 1]}
+      ${next ? `<br/><span style="color:var(--sage-d);"><b>Next:</b> ${a.ranks[rank]}</span>` : ''}
+      ${next && save.level < next.level ? `<br/><span style="color:var(--berry-d);">🔒 Needs hero LV.${next.level}</span>` : ''}
+      <br/><span style="color:var(--ink-muted); font-size:12px;">${[3, 5].filter(n => n > rank).map(n => `Rank ${n}: new move`).join(' • ') || 'Every move of your class art is yours.'}</span></div>
+    <div class="info-actions"><button class="px-btn" onclick="respecSkillsClick()">↺ RESET</button>
+      <button class="px-btn btn-gold" ${!next || save.level < next.level || sp < next.cost ? 'disabled' : ''} onclick="upgradeArtClick()">${next ? `⬆ RANK ${next.rank} (${next.cost} SP)` : 'MAX'}</button></div>`;
+}
+
+export function upgradeArtClick(): void {
+  if (!upgradeArt()) return;
+  bumpQuest('art_up');
+  SFX.learn();
+  persistSave();
+  showToast(`${ARTS[save.classId].name} is now rank ${artRank(save.skills, save.classId)}!`);
+  renderLobby();
+}
+
 function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
   const defs = SKILLS[save.classId];
   const tree = hasSkillTree();
   const isUlt = gridSel.skill === '__ult';
   const isSpecial = gridSel.skill === '__special';
+  const isArt = gridSel.skill === '__art';
   const unlocked = (save.towerBest || 0) >= SPECIAL_FLOOR;
   const sel = pickSel('skill', defs);
   const sp = availableSkillPoints();
@@ -499,7 +521,8 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
     badge: skillLevel(d.id) > 0 ? `${skillLevel(d.id)}` : undefined
   }));
   let info: string;
-  if (isSpecial) {
+  if (isArt) info = artInfoHtml();
+  else if (isSpecial) {
     const spec = SPECIALS[save.classId];
     const color = COLOR_GROUP_LABEL[CLASSES[save.classId].atkColor];
     info = `<div class="info-head"><b>${spec.name}</b><span class="info-tag">PvE · AUTO</span></div>
@@ -520,16 +543,17 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
         ${imbueText(sel.id, lv) ? `<br/><span style="color:var(--lav-d, #6a5a92);">${imbueText(sel.id, lv)}</span>` : ''}
         <br/><span style="color:var(--ink-muted); font-size:12px;">${isActive ? `Fires by itself when you break ${sel.need} ${color} blocks.` : 'Always on: changes how the board or your strikes work.'}</span></div>
       <div class="info-actions"><button class="px-btn" onclick="respecSkillsClick()">↺ RESET</button>
-        <button class="px-btn btn-gold" ${lv >= MAX_SKILL_LV || sp < 1 || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv === 0 ? 'UNLOCK (1 SP)' : lv >= MAX_SKILL_LV ? 'MAX' : '⬆ LV UP (1 SP)'}</button></div>`;
+        <button class="px-btn btn-gold" ${lv >= MAX_SKILL_LV || sp < skillCost(lv) || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv >= MAX_SKILL_LV ? 'MAX' : `${lv === 0 ? 'UNLOCK' : '⬆ LV UP'} (${skillCost(lv)} SP)`}</button></div>`;
   }
   const ultLv = ULT_UPGRADABLE[save.classId] ? ultLevel(save.classId) : 0;
   container.innerHTML = subTabsHtml + `
     <div class="fit-tabs">
-      <button class="px-btn ult-node ${isUlt ? 'sel' : ''}" onclick="selectGridItem('skill','__ult')">⚡ ULT LV.${ultLv} <span>💠${save.bossCores || 0}</span></button>
+      <button class="px-btn ult-node ${isUlt ? 'sel' : ''}" onclick="selectGridItem('skill','__ult')">⚡ ULT ${ultLv} <span>💠${save.bossCores || 0}</span></button>
+      <button class="px-btn ult-node ${isArt ? 'sel' : ''}" onclick="selectGridItem('skill','__art')">${ARTS[save.classId].icon} ART ${artRank(save.skills, save.classId)}${artReady() ? ' ⬆' : ''}</button>
       <button class="px-btn ult-node ${isSpecial ? 'sel' : ''}" onclick="selectGridItem('skill','__special')">${unlocked ? 'SPECIAL' : 'SPECIAL F10'}</button>
       <span class="fit-tabs-note">🌟 ${sp} SP</span>
     </div>
-    <div class="fit-scroll">${tree ? skillTreeHtml(defs, isUlt || isSpecial ? '' : sel.id) : iconGridHtml('skill', entries, isUlt || isSpecial ? '' : sel.id)}</div>
+    <div class="fit-scroll">${tree ? skillTreeHtml(defs, isUlt || isSpecial || isArt ? '' : sel.id) : iconGridHtml('skill', entries, isUlt || isSpecial || isArt ? '' : sel.id)}</div>
     <div class="px-inset info-panel">${info}</div>`;
   void activeValue;
 }
@@ -1246,10 +1270,7 @@ function renderRunes(container: HTMLElement, tabs: string, selected: Rune = RUNE
 }
 
 function renderCabinContent(container: HTMLElement): void {
-  if (fixSkillTreeSave()) {
-    persistSave();
-    showToast('The skill tree changed: all your skill points were refunded!');
-  }
+  if (fixSkillTreeSave()) { persistSave(); showToast('Skill costs changed. Your points are back: choose again!'); }
   const isHero = uiFlags.cabinSubTab === 'hero';
   const isSkills = uiFlags.cabinSubTab === 'skills';
   const pSt = getPlayerStats();

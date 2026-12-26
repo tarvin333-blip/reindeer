@@ -1,4 +1,5 @@
 import type { ClassId, } from './racesAndClasses';
+import { ART_COST, ART_LEVEL, ART_MAX, artId, artRank, SKILL_COST, spentPoints } from './classArts';
 import { save } from '../state/saveStore';
 
 export type SkillColor = 'crimson' | 'frost' | 'emerald' | 'gold';
@@ -131,7 +132,23 @@ export function passiveValue(kind: PassiveKind, color?: SkillColor): number {
 }
 
 export function spentSkillPoints(): number {
-  return Object.values(save.skills || {}).reduce((a, n) => a + n, 0);
+  return spentPoints(save.skills);
+}
+
+/** Points the next level of a skill takes. */
+export const skillCost = (lv: number): number => SKILL_COST[lv] ?? 0;
+
+/** CLASS ART (data/classArts.ts): what the next rank asks, or null at the top. */
+export function artNext(): { rank: number; cost: number; level: number } | null {
+  const rank = artRank(save.skills, save.classId) + 1;
+  return rank > ART_MAX ? null : { rank, cost: ART_COST[rank - 2], level: ART_LEVEL[rank - 2] };
+}
+export const artReady = (): boolean => { const n = artNext(); return !!n && save.level >= n.level && availableSkillPoints() >= n.cost; };
+export function upgradeArt(): boolean {
+  if (!artReady()) return false;
+  if (!save.skills) save.skills = {};
+  save.skills[artId(save.classId)] = artRank(save.skills, save.classId);
+  return true;
 }
 
 /** Skill points available: 1 per hero level (level 1 starts with 1) minus points spent. */
@@ -143,7 +160,7 @@ export function upgradeSkill(id: string): boolean {
   const def = SKILLS[save.classId].find(d => d.id === id);
   if (!def) return false;
   const lv = skillLevel(id);
-  if (lv >= MAX_SKILL_LV || availableSkillPoints() < 1) return false;
+  if (lv >= MAX_SKILL_LV || availableSkillPoints() < skillCost(lv)) return false;
   if (lv === 0 && !skillReqMet(def)) return false;
   if (!save.skills) save.skills = {};
   save.skills[id] = lv + 1;
@@ -168,7 +185,8 @@ export function fixSkillTreeSave(): boolean {
   const defs = SKILLS[save.classId];
   // also refund points sitting in skills this class no longer has (a tree replaced them)
   const broken = defs.some(d => skillLevel(d.id) > 0 && !skillReqMet(d)) ||
-    Object.entries(save.skills || {}).some(([id, lv]) => lv > 0 && !defs.some(d => d.id === id));
+    Object.entries(save.skills || {}).some(([id, lv]) => lv > 0 && id !== artId(save.classId) && !defs.some(d => d.id === id)) ||
+    spentSkillPoints() > save.level + (save.questSp || 0); // the last two levels cost double since PATCH 293: choose again
   if (broken) respecSkills();
   return broken;
 }

@@ -5,7 +5,7 @@
 import { canPay, MEALS, mealCost, mealKnown } from '../data/craft';
 import type { FacilityId } from '../data/campFacilities';
 import { enhanceCost, enhanceRate, gearPlus, maxPlusForForge } from '../data/gear';
-import { availableSkillPoints, MAX_SKILL_LV, skillLevel, skillReqMet, SKILLS } from '../data/skills';
+import { artReady, availableSkillPoints, MAX_SKILL_LV, skillCost, skillLevel, skillReqMet, SKILLS } from '../data/skills';
 import { save } from '../state/saveStore';
 
 const looked = new Map<FacilityId, string>();
@@ -15,7 +15,7 @@ export function readyIn(id: FacilityId): string {
   if (!save.facilities[id]) return '';
   if (id === 'cabin') {
     const sp = availableSkillPoints();
-    return sp > 0 && SKILLS[save.classId].some(d => skillLevel(d.id) < MAX_SKILL_LV && skillReqMet(d)) ? `sp${sp}` : '';
+    return artReady() || SKILLS[save.classId].some(d => skillLevel(d.id) < MAX_SKILL_LV && sp >= skillCost(skillLevel(d.id)) && skillReqMet(d)) ? `sp${sp}` : '';
   }
   if (id === 'forge') {
     const cap = maxPlusForForge(save.facilities.forge || 0);

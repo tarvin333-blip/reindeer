@@ -239,6 +239,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🧠 Skill points',
     lines: [
+      'Skill levels 1-3 cost 1 point, levels 4 and 5 cost 2.',
+      'CLASS ART (Cabin > SKILLS > ART) is your class passive with five ranks: they cost 2, 3, 4 and 5 points and open at hero LV.6, 12, 20 and 28. Ranks 3 and 5 add a new move with its own effect.',
       '1 point per hero level. Cabin > SKILLS. Every class has a skill tree: 2 branches, each ending in a ★ capstone.',
       'Zone bosses drop Boss Cores: spend them to upgrade your ULT.',
       'IRON WEIGHT (Vanguard): his DEF and half of his shield are added to every strike. The shield is not used up. The IRON card beside the board shows the damage it adds.',

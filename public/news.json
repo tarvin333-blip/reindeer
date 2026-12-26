@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-293",
+      "tag": "NEW",
+      "title": "THE WAY OF YOUR CLASS",
+      "art": "news",
+      "text": "Your class passive now has five ranks, and skill points are worth more.",
+      "lines": [
+        "Cabin, SKILLS, ART: spend points on your class",
+        "Ranks 3 and 5 add new moves in battle",
+        "Skill levels 4 and 5 now cost 2 points"
+      ],
+      "from": "2026-12-26",
+      "to": "2027-02-28",
+      "go": "quests"
+    },
+    {
       "id": "patch-292",
       "tag": "NEW",
       "title": "NOBODY WALKS ALONE",
@@ -55,21 +70,6 @@
         "Tap as many places as you like: your hero does them all",
         "See almost the whole farm at once",
         "The Unit Lodge: tap it and everybody comes out"
-      ],
-      "from": "2026-12-25",
-      "to": "2027-02-28",
-      "go": "farm"
-    },
-    {
-      "id": "patch-287",
-      "tag": "NEW",
-      "title": "YOUR UNITS GROW UP",
-      "art": "news",
-      "text": "All 20 units have an evolved form. Raise them well and a Dream Egg does the rest.",
-      "lines": [
-        "New looks: Demon Lord, Seraph, Nine-Tailed Fox and more",
-        "Each one leaps out of its block with its own burst",
-        "Dream Eggs lie with the guardians of the Wilds"
       ],
       "from": "2026-12-25",
       "to": "2027-02-28",

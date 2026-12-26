@@ -1,4 +1,5 @@
 import { fixStall, type Listing, type StallSave } from '../data/market';
+import { artRank, hawkCrit } from '../data/classArts';
 import { fixEvolved } from '../data/evolution';
 import { fixTackle, type Tackle } from '../data/deepFish';
 import { farmHelp, fixFarm, type FarmSave } from '../data/farm';
@@ -480,5 +481,5 @@ export function getPlayerStats(pvp = false): PlayerStats {
   if (!pvp) maxHp = Math.round(maxHp * (1 + farmHelp(save.farm).hp / 100));
   // Skill-tree passives
 
-  return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult, spd: Math.round(spd * 10) / 10 };
+  return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult + (save.classId === 'archer' ? hawkCrit(artRank(save.skills, 'archer')) : 0), spd: Math.round(spd * 10) / 10 };
 }

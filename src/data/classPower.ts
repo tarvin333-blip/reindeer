@@ -6,7 +6,7 @@
  */
 const SHIELD_PART = 0.5, SHIELD_CAP = 1.5, LIGHT_CAP = 2.5, LIGHT_CAP_PVP = 1;
 /** Strike power from armour. The shield's part stops at 1.5x DEF, so piling up shield for ever does not pay. */
-export const ironWeight = (def: number, shield: number): number => Math.round(def + Math.min(Math.max(0, shield) * SHIELD_PART, def * SHIELD_CAP));
+export const ironWeight = (def: number, shield: number, share = SHIELD_PART, cap = SHIELD_CAP): number => Math.round(def + Math.min(Math.max(0, shield) * share, def * cap));
 /** The most light she can hold. Duels are fought with far bigger HP, so heals there are bigger too: she holds less. */
 export const lightCap = (mag: number, pvp: boolean): number => Math.round(mag * (pvp ? LIGHT_CAP_PVP : LIGHT_CAP));
 export const addLight = (now: number, healed: number, cap: number): number => Math.min(cap, now + Math.max(0, Math.round(healed)));

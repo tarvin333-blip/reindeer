@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { wildEnemyLevel } from '../src/data/exploreData';
 import { ITEMS, STAGES } from '../src/data/itemsAndStages';
 import type { ClassId } from '../src/data/racesAndClasses';
+import { spentPoints } from '../src/data/classArts';
 import { SKILLS } from '../src/data/skills';
 import { spendPoints, typicalHero } from '../src/data/typicalHero';
 import { getPlayerStats, save } from '../src/state/saveStore';
@@ -11,7 +12,8 @@ for (const c of IDS) {
   // every point is spent and every skill is allowed by the tree
   for (let n = 0; n <= 40; n++) {
     const s = spendPoints(c, n);
-    assert.equal(Object.values(s).reduce((a, b) => a + b, 0), n, c + n);
+    const spent = spentPoints(s); // levels 4 and 5 cost two points, so one may be left over
+    assert.ok(spent <= n && spent >= n - 1, `${c} ${n}: ${spent}`);
     for (const k of SKILLS[c]) if (s[k.id] && k.req) assert.ok((s[k.req] || 0) >= (k.reqLv || 1), k.id);
   }
   let last = 0;

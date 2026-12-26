@@ -3,6 +3,7 @@
  * zone before, skills. DEV MODE > ZONE TEST plays any zone with it, and the balance check in tests/zoneHero.test.ts
  * reads the same numbers.
  */
+import { ART_COST, ART_LEVEL, artId, SKILL_COST } from './classArts';
 import type { SaveState } from '../state/saveStore';
 import { GEAR_SETS } from './gearSets';
 import { ITEMS, STAGES } from './itemsAndStages';
@@ -16,13 +17,15 @@ const WORN = ['', '', 'ginger', 'snowking', 'nutcracker', 'star', 'queen', 'cald
 /** Skill points spent from the top of each branch down, always legally. */
 export function spendPoints(cls: ClassId, points: number): Record<string, number> {
   const out: Record<string, number> = {}, list = SKILLS[cls] || [];
+  // the class art first, as far as the level allows
+  for (let i = 0; i < ART_COST.length && points >= ART_LEVEL[i] && points > ART_COST[i] * 3; i++) { out[artId(cls)] = i + 1; points -= ART_COST[i]; }
   while (points > 0) {
-    const open = list.filter(k => (out[k.id] || 0) < MAX_SKILL_LV && (!k.req || (out[k.req] || 0) >= (k.reqLv || 1)));
+    const open = list.filter(k => (out[k.id] || 0) < MAX_SKILL_LV && SKILL_COST[out[k.id] || 0] <= points && (!k.req || (out[k.req] || 0) >= (k.reqLv || 1)));
     if (!open.length) break;
     // new skills first (2 points each), then the strongest get finished
     const next = open.find(k => (out[k.id] || 0) < 2) || open[0];
+    points -= SKILL_COST[out[next.id] || 0];
     out[next.id] = (out[next.id] || 0) + 1;
-    points--;
   }
   return out;
 }

@@ -1,4 +1,5 @@
 import { boardScale, setTileScale } from '../graphics/blockArt';
+import { artRank, comboStep, pulseBonus } from '../data/classArts';
 import { besideIce, type ClassBlock } from '../data/classBlocks';
 import { SNOWBALL_MAX, age, clearsOnLanding, remainingHp, obstacleStats } from './obstacleRules';
 import { paintBoard, paintBoardEdges } from '../graphics/boardSkins';
@@ -666,10 +667,13 @@ export function spawnCanvasText(x: number, y: number, text: string, color = '#3d
   });
 }
 
+/** How fast the ULT gauge fills: the class, plus the Ice Mage's WINTER PULSE. */
+const chargeMult = (): number => CLASSES[save.classId].chargeMult + (save.classId === 'frost' ? pulseBonus(artRank(save.skills, 'frost')) : 0);
+
 export function getComboMult(): number {
   const c = battle.turnCombo;
   const base = c <= 1 ? 1.0 : c === 2 ? 1.6 : c === 3 ? 2.4 : 2.4 + (c - 3) * 0.9;
-  const clsBonus = c >= 2 ? (c - 1) * CLASSES[save.classId].comboBonus : 0;
+  const clsBonus = c >= 2 ? (c - 1) * (save.classId === 'striker' ? comboStep(artRank(save.skills, 'striker')) : CLASSES[save.classId].comboBonus) : 0;
   return base + clsBonus + prismBonus() + (battle.dashRush ? 0.35 : 0);
 }
 
@@ -1300,7 +1304,7 @@ export function hitObstacle(nr: number, nc: number, isHeavyBlast: boolean, blast
       phys.grid[nr][nc] = null;
       bumpQuest('junk');
       if (neighbor.enemyType === 'mould') {
-        const skAdd = Math.round(14 * CLASSES[save.classId].chargeMult);
+        const skAdd = Math.round(14 * chargeMult());
         battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
         save.coins += 12;
         bumpQuest('new_block');
@@ -1359,7 +1363,7 @@ export function hitObstacle(nr: number, nc: number, isHeavyBlast: boolean, blast
         spawnFlyOrb(pt.x, pt.y, 'bTurnDmgWrap', '#e07b67', '#b55443', `⚔ +${dealt(counterDmg)}`, 820, 30);
       } else if (neighbor.enemyType === 'armor') {
         save.coins += 18;
-        const skAdd = Math.round(16 * CLASSES[save.classId].chargeMult);
+        const skAdd = Math.round(16 * chargeMult());
         battle.skillGauge = Math.min(100, battle.skillGauge + skAdd);
         SFX.unitSkill('gold');
         spawnParticles(pt.x, pt.y, '#a58fbc', 16);
@@ -1715,7 +1719,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
     }
   }
 
-  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * CLASSES[save.classId].chargeMult * effMult * careMult(farm, unitId, 'spirit'));
+  const skillGain = Math.round((8 + cluster.length * 4 + extraSkill) * chargeMult() * effMult * careMult(farm, unitId, 'spirit'));
   battle.turnDmg += dmg;
   battle.skillGauge = Math.min(100, battle.skillGauge + skillGain);
   // Normal attack charge: class color counts 1 per block, other colors 1/3. Speed stat, Haste and Slow scale it.

@@ -1,4 +1,5 @@
-import { ironNow, keepLight, lightMax } from './classPower';
+import { art, ironNow, keepLight, lightMax } from './classPower';
+import { coldCrit } from '../data/classArts';
 import { farmRun, grow } from '../data/farm';
 import { CLASS_HIT, CLASS_MS } from '../graphics/classFx';
 import { bodyRect } from '../graphics/bodyAnchor';
@@ -233,7 +234,10 @@ export async function runPlayerAction(): Promise<void> {
   if (battle.turnDmg > 0 && !battle.pvpOpponent) save.comboPar = Math.round(((save.comboPar ?? 1.6) * 0.92 + Math.min(5, mult) * 0.08) * 1000) / 1000;
   // Vanguard: the weight of his armour goes into the blow (it does not grow with the combo)
   const iron = battle.turnDmg > 0 ? ironNow() : 0;
-  const baseTotal = Math.round((battle.turnDmg * mult + iron) * raidAtkMult());
+  const rank = art(), cold = battle.bossChillTimer > 0 || battle.bossFreezeTimer > 0 || battle.bossFrozen;
+  // CLASS ARTS rank 5 that make the strike itself heavier
+  const edge = rank >= 5 && cold && (save.classId === 'frost' ? 1.25 : save.classId === 'scythe' && battle.bossHp <= battle.bossMaxHp * 0.35 ? 1.3 : 1) || 1;
+  const baseTotal = Math.round((battle.turnDmg * mult + iron) * edge * raidAtkMult());
   const comboSnapshot = battle.turnCombo;
   const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
   const volleyBonus = baseTotal > 0 && Math.random() * 100 < passiveValue('volley');
@@ -243,7 +247,7 @@ export async function runPlayerAction(): Promise<void> {
   }
   const pWrap = document.getElementById('bPlayerWrap');
   const bWrap = document.getElementById('bBossWrap');
-  const liveCritChance = Math.min(92, battle.playerCrit + (save.classId === 'scythe' && (battle.bossChillTimer > 0 || battle.bossFrozen) ? 15 : 0) + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
+  const liveCritChance = Math.min(92, battle.playerCrit + (save.classId === 'scythe' && (battle.bossChillTimer > 0 || battle.bossFrozen) ? coldCrit(art()) : 0) + battle.turnCritBonus + battle.turnCombo * 4 + (battle.dashRush ? 25 : 0));
 
   /** One swing of the hero. `cuts` = crescents that flash out of it before the damage lands. */
   interface Beat { dmg: number; crit: boolean; heavy: boolean; last: boolean; cuts: number }
@@ -430,18 +434,27 @@ export async function runPlayerAction(): Promise<void> {
     battle.light = 0;
     bumpQuest('class_power');
     notifyHudUpdate();
+    const dawn = rank >= 5 && full, burst = dawn ? kept * 1.3 : kept;
     const LAND = 270, s = shots('boss', [{ n: 'holy', at: LAND - PEAK }, ...(full ? [{ n: 'starRing' as const, at: LAND }] : [])]);
     playStage(s.ms, s.draw);
     spawnFloat('SAVED LIGHT', false, 'dmg-crit skill-name');
     effectSound('boss', 'skill_holy', 900); // loudest after 270 ms
     window.setTimeout(() => {
       if (!battle.active || battle.skillCtr !== ctr) return;
-      hitFloat(applyAutoSkillDamage(kept), full ? 'dmg-crit' : 'dmg-heavy');
+      hitFloat(applyAutoSkillDamage(burst), full ? 'dmg-crit' : 'dmg-heavy');
+      if (rank >= 3) artShield(kept * 0.2);
+      if (dawn) clearJunk(3);
       strikeStop(full ? 'last' : 'heavy');
       if (bWrap) { bWrap.className = 'fighter-slot recoil-light'; window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420); }
       notifyHudUpdate();
     }, LAND);
     await sleep(LAND + 480);
+    if (!battle.active || battle.skillCtr !== ctr) return;
+  }
+
+  // CLASS ART ranks 3 and 5: the ladder is seen as well as felt
+  if (baseTotal > 0 && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
+    await artStrike(rank, { total: baseTotal, combo: comboSnapshot, crit: anyCrit, iron, cold });
     if (!battle.active || battle.skillCtr !== ctr) return;
   }
 
@@ -1061,6 +1074,71 @@ registerRaidBlows((mult, how) => {
     }, hit);
   }, FLASH_MS);
 }, share => { void receiveDuelHit(Math.round(battle.playerMaxHp * share), 1, 'The TEAM LOCK'); });
+
+/** Shield a CLASS ART hands the hero. */
+function artShield(raw: number): void {
+  const n = Math.round(raw);
+  if (n <= 0) return;
+  battle.playerShield += n;
+  spawnCombatVfx('hero', 'skill_ward', 700);
+  spawnFloat(`🛡 +${n}`, false, 'dmg-shield');
+}
+/** DAWN: up to `n` junk blocks vanish, the highest first. */
+function clearJunk(n: number): void {
+  for (let r = 0; r < ROWS && n > 0; r++) for (let c = 0; c < COLS && n > 0; c++) {
+    const cell = phys.grid[r][c];
+    if (cell?.kind === 'enemy' && cleansable(cell.enemyType)) { phys.grid[r][c] = null; n--; }
+  }
+  applyGravity();
+}
+/** What CLASS ART ranks 3 and 5 add to a strike (data/classArts.ts): a flourish in the class's colour and its mechanic. */
+async function artStrike(rank: number, s: { total: number; combo: number; crit: boolean; iron: number; cold: boolean }): Promise<void> {
+  if (rank < 3) return;
+  const cls = save.classId, top = rank >= 5, ctr = battle.skillCtr;
+  const flourish = (): void => {
+    const a = ({ striker: 'slashB', vanguard: 'rock', frost: 'iceBig', cleric: 'holyBig', archer: 'needleBig', scythe: 'darkBig' } as const)[cls];
+    const f = shots('boss', [{ n: a }, ...(top ? [{ n: 'starRing' as const, at: 90 }] : [])]);
+    playStage(f.ms, f.draw);
+  };
+  const extra = async (share: number, name: string): Promise<void> => {
+    spawnFloat(name, false, 'dmg-crit skill-name');
+    flourish();
+    SFX.classAttack(cls, 2, 90);
+    await sleep(120);
+    if (!battle.active || battle.skillCtr !== ctr) return;
+    hitFloat(applyAutoSkillDamage(s.total * share), 'dmg-heavy');
+    notifyHudUpdate();
+    await sleep(360);
+  };
+  if (cls === 'striker') {
+    if (s.combo >= 3) { battle.playerHasteTimer = Math.max(battle.playerHasteTimer, 3); spawnFloat('HASTE', false, 'dmg-magic skill-name'); flourish(); }
+    if (top && s.combo >= 4) await extra(0.35, 'SECOND CUT');
+  } else if (cls === 'vanguard') {
+    if (s.iron) {
+      flourish();
+      artShield(s.iron * 0.2);
+      if (top && s.iron >= battle.playerDef * 2 && !battle.liveDuel && !battle.bossActing && battle.bossAtb > 0) { battle.bossAtb *= 0.7; spawnFloat('ANVIL!', true, 'dmg-crit skill-name'); SFX.boom(); }
+    }
+  } else if (cls === 'frost') {
+    if (battle.skillGauge >= 100) { battle.bossChillTimer = Math.max(battle.bossChillTimer, 3); spawnFloat('WINTER PULSE', true, 'dmg-magic skill-name'); flourish(); }
+    else if (top && s.cold) flourish();
+  } else if (cls === 'archer') {
+    if (s.crit) {
+      battle.atkCharge += 2;
+      battle.playerAtb = Math.min(100, (battle.atkCharge / CLASSES[cls].atkNeed) * 100);
+      if (top) await extra(0.4, 'HAWK SHOT');
+      else flourish();
+    }
+  } else if (cls === 'scythe') {
+    if (s.cold) {
+      const h = Math.max(1, Math.round(s.total * 0.04));
+      battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + h);
+      spawnFloat(`♥ +${h}`, false, 'dmg-heal');
+      flourish();
+    }
+  }
+  notifyHudUpdate();
+}
 
 /** Cleric Zeal: every heal also smites the enemy for a share of the HP healed. */
 function zealSmite(healed: number): void {

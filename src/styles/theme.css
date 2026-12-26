@@ -5001,3 +5001,6 @@ canvas.board-preview.held { cursor:grabbing; }
 .stall-step, .stall-price { display: flex; align-items: center; gap: 6px; } .stall-step b { min-width: 28px; text-align: center; font-size: 17px; }
 .stall-step .px-btn, .stall-price .px-btn { min-width: 34px; min-height: 32px; padding: 2px; font-size: 18px; } #stallPrice { flex: 1; min-width: 0; }
 .info-panel .short { color: #b8272c; }
+
+/* CLASS ART (PATCH 293): three buttons share the row above the skill tree */
+.fit-tabs .ult-node { white-space: nowrap; min-width: 0; padding-left: 2px; padding-right: 2px; }
