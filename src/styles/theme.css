@@ -5004,3 +5004,33 @@ canvas.board-preview.held { cursor:grabbing; }
 
 /* CLASS ART (PATCH 293): three buttons share the row above the skill tree */
 .fit-tabs .ult-node { white-space: nowrap; min-width: 0; padding-left: 2px; padding-right: 2px; }
+
+/* ===== PATCH 296 (user: floating words too big, ran off the stage): narrow digits, smaller, thin outline.
+   A hit on the enemy reads first; heals, guards and side damage stay quieter. ===== */
+.float-dmg {
+  font-family: 'Jersey 15', 'VT323', monospace;
+  letter-spacing: 0;
+  text-shadow: -1px -1px 0 var(--fl-ink, #2e2438), 1px -1px 0 var(--fl-ink, #2e2438), -1px 1px 0 var(--fl-ink, #2e2438), 1px 1px 0 var(--fl-ink, #2e2438), 0 2px 0 var(--fl-ink, #2e2438);
+}
+.float-dmg.dmg-normal { font-size: 23px; }
+.float-dmg.dmg-heavy { font-size: 27px; --fl-ink: #4d1f26; }
+.float-dmg.dmg-crit { font-size: 32px; --fl-ink: #591c25; }
+.float-dmg.dmg-boss { font-size: 26px; --fl-ink: #471622; }
+.float-dmg.dmg-magic { font-size: 24px; --fl-ink: #33204a; }
+.float-dmg.dmg-heal { font-size: 21px; --fl-ink: #1f4732; }
+.float-dmg.dmg-shield { font-size: 21px; --fl-ink: #1f3c54; }
+.float-dmg.skill-name { font-size: 17px; --fl-ink: #33204a; }
+.float-dmg.dmg-small { font-size: 17px !important; }
+@keyframes floatHeavy {
+  0% { opacity: 1; transform: translateY(4px) scale(0.8); }
+  18% { opacity: 1; transform: translateY(-10px) scale(1.1); }
+  45%, 80% { opacity: 1; transform: translateY(-20px) scale(1); }
+  100% { opacity: 0; transform: translateY(-34px) scale(0.95); }
+}
+@keyframes floatCrit {
+  0% { opacity: 1; transform: translateY(6px) scale(0.7) rotate(-4deg); }
+  16% { opacity: 1; transform: translateY(-14px) scale(1.2) rotate(3deg); }
+  35% { opacity: 1; transform: translateY(-18px) scale(1.08) rotate(-2deg); }
+  78% { opacity: 1; transform: translateY(-30px) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(-42px) scale(1); }
+}

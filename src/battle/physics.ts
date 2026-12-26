@@ -755,10 +755,13 @@ export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'
   el.dataset.t = String(performance.now());
   el.className = `float-dmg ${variant}`;
   fillDropChars(el, text, variant.includes('skill-name') ? 170 : 0); // a move's name is read before the move comes out
-  const [x, y] = freeSpot(layer, text, onBoss, /skill-name|dmg-small/.test(variant) ? 14 : 22);
+  const [x, y] = freeSpot(layer, text, onBoss, /skill-name|dmg-small/.test(variant) ? 8 : 12);
   el.style.left = `${x}%`;
   el.style.top = `${y}%`;
   layer.appendChild(el);
+  // a long word near the right edge slides back inside the stage (its pop grows it by up to a fifth)
+  const over = el.offsetLeft + el.offsetWidth * 1.1 + 4 - layer.clientWidth;
+  if (layer.clientWidth && over > 0) el.style.left = `${Math.max(2, el.offsetLeft - over)}px`;
   setTimeout(() => el.remove(), variant === 'dmg-crit' ? 2700 : 2350);
 }
 

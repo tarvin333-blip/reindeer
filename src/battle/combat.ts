@@ -175,7 +175,7 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
     });
     if (pausePuzzle && battle.phase === 'CUTIN') battle.phase = 'PUZZLE';
   } else {
-    spawnFloat('ARMOR BREAK', who === 'boss', 'skill-name');
+    spawnFloat('ARMOR BREAK', who === 'boss', 'dmg-crit skill-name');
     await sleep(220);
   }
 
@@ -660,7 +660,7 @@ async function bossActionBody(): Promise<void> {
     const thorns = passiveValue('reflect');
     if (thorns > 0 && bdmg > 0) {
       const back = bdmg * thorns / 100;
-      window.setTimeout(() => { if (over()) return; hitFloat(applyAutoSkillDamage(back), 'dmg-heavy', 'Thorns '); notifyHudUpdate(); }, 300);
+      window.setTimeout(() => { if (over()) return; hitFloat(applyAutoSkillDamage(back), 'dmg-heavy dmg-small', 'Thorns '); notifyHudUpdate(); }, 300);
     }
     const took: Blow = battle.playerHp <= 0 ? 'kill' : intent.type === 'heavy' ? 'last' : left > 0 ? 'heavy' : 'light';
     strikeStop(took);
@@ -2002,7 +2002,7 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
   const thorns = passiveValue('reflect');
   if (thorns > 0 && raw > 0) {
     const back = raw * thorns / 100;
-    window.setTimeout(() => { if (!battle.active) return; hitFloat(applyAutoSkillDamage(back), 'dmg-heavy', 'Thorns '); notifyHudUpdate(); }, 300);
+    window.setTimeout(() => { if (!battle.active) return; hitFloat(applyAutoSkillDamage(back), 'dmg-heavy dmg-small', 'Thorns '); notifyHudUpdate(); }, 300);
   }
   battle.playerStage = Math.max(battle.playerStage, getAbStage(battle.playerHp, battle.playerMaxHp));
   notifyHudUpdate();
