@@ -1,3 +1,4 @@
+import { ironNow, keepLight, lightMax } from './classPower';
 import { farmRun, grow } from '../data/farm';
 import { CLASS_HIT, CLASS_MS } from '../graphics/classFx';
 import { bodyRect } from '../graphics/bodyAnchor';
@@ -52,6 +53,7 @@ import {
   COLS,
   getActiveStageObj,
   dealt,
+  emitTutorialEvent,
   setDealtMult,
   getComboMult,
   notifyHudUpdate,
@@ -209,6 +211,7 @@ export async function runPlayerAction(): Promise<void> {
   if (battle.turnHeal > 0 || battle.turnShield > 0) {
     if (battle.turnHeal > 0) {
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + battle.turnHeal);
+      keepLight(battle.turnHeal);
       battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
       battle.turnShield += Math.round(battle.turnHeal * passiveValue('sanctuary') / 100);
       spawnFloat(`♥ +${battle.turnHeal}`, false, 'dmg-heal');
@@ -228,7 +231,9 @@ export async function runPlayerAction(): Promise<void> {
   const mult = getComboMult();
   // PvP ghost skill: remember how well this player combos (slow running average of strike multipliers)
   if (battle.turnDmg > 0 && !battle.pvpOpponent) save.comboPar = Math.round(((save.comboPar ?? 1.6) * 0.92 + Math.min(5, mult) * 0.08) * 1000) / 1000;
-  const baseTotal = Math.round(battle.turnDmg * mult * raidAtkMult());
+  // Vanguard: the weight of his armour goes into the blow (it does not grow with the combo)
+  const iron = battle.turnDmg > 0 ? ironNow() : 0;
+  const baseTotal = Math.round((battle.turnDmg * mult + iron) * raidAtkMult());
   const comboSnapshot = battle.turnCombo;
   const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
   const volleyBonus = baseTotal > 0 && Math.random() * 100 < passiveValue('volley');
@@ -249,6 +254,10 @@ export async function runPlayerAction(): Promise<void> {
   const ctr = battle.skillCtr;
   let dust = 0; // when an ordinary monster has finished falling apart
   let rem = baseTotal;
+  if (iron) {
+    spawnFloat(`IRON +${dealt(iron)}`, false, 'dmg-crit skill-name');
+    if (battle.playerShield > 0) { bumpQuest('class_power'); window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) emitTutorialEvent('class_iron'); }, 2600); }
+  }
   for (let h = 1; h <= hits; h++) {
     const isFinisher = h === hits;
     const rawHit = isFinisher ? rem : Math.max(1, Math.round((baseTotal * 0.52) / (hits - 1)));
@@ -413,6 +422,27 @@ export async function runPlayerAction(): Promise<void> {
     spawnFloat('Tailwind!', true, 'dmg-magic');
     window.setTimeout(() => { hitFloat(applyAutoSkillDamage(baseTotal * tail / 100), 'dmg-heavy'); notifyHudUpdate(); }, 200);
     await sleep(420);
+  }
+
+  // Cleric: the healing she kept bursts out. If the strike won the fight or opened the Last Stand, it waits.
+  if (battle.light > 0 && baseTotal > 0 && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
+    const kept = battle.light, full = kept >= lightMax();
+    battle.light = 0;
+    bumpQuest('class_power');
+    notifyHudUpdate();
+    const LAND = 270, s = shots('boss', [{ n: 'holy', at: LAND - PEAK }, ...(full ? [{ n: 'starRing' as const, at: LAND }] : [])]);
+    playStage(s.ms, s.draw);
+    spawnFloat('SAVED LIGHT', false, 'dmg-crit skill-name');
+    effectSound('boss', 'skill_holy', 900); // loudest after 270 ms
+    window.setTimeout(() => {
+      if (!battle.active || battle.skillCtr !== ctr) return;
+      hitFloat(applyAutoSkillDamage(kept), full ? 'dmg-crit' : 'dmg-heavy');
+      strikeStop(full ? 'last' : 'heavy');
+      if (bWrap) { bWrap.className = 'fighter-slot recoil-light'; window.setTimeout(() => { bWrap.className = 'fighter-slot'; }, 420); }
+      notifyHudUpdate();
+    }, LAND);
+    await sleep(LAND + 480);
+    if (!battle.active || battle.skillCtr !== ctr) return;
   }
 
   // Reset Hero turn accumulators after unleashing
@@ -906,6 +936,7 @@ export async function useClassSkill(): Promise<void> {
         battle.playerShield += sh;
         setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 420);
       }
+      keepLight(heal);
       zealSmite(heal);
       battle.playerStage = Math.max(0, battle.playerStage - 1);
       battle.playerSlowTimer = 0;
@@ -1053,6 +1084,7 @@ function miracleGuard(left: number): number {
   window.setTimeout(() => {
     if (!battle.active) return;
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
+    keepLight(heal);
     spawnCombatVfx('hero', 'skill_holylight', HOLY_MS);
     SFX.heal();
     spawnFloat('MIRACLE!', false, 'dmg-crit');
@@ -1357,6 +1389,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
           const dmg = applyAutoSkillDamage(battle.playerAtk * (val / 100) + 4 * lv);
           const hp = Math.round(battle.playerMaxHp * 0.03 * (1 + passiveValue('healamp') / 100));
           battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + hp);
+          keepLight(hp);
           SFX.boom(weightOf(d.vfx));
           triggerAppShake(k === 2);
           strikeStop(k === 2 ? 'last' : 'light');
@@ -1463,6 +1496,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
         if (!battle.active) return;
         battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + amt);
         battle.playerShield += Math.round(amt * passiveValue('sanctuary') / 100);
+        keepLight(amt);
         zealSmite(amt);
         battle.playerStage = getAbStage(battle.playerHp, battle.playerMaxHp);
         SFX.heal();
@@ -1661,6 +1695,7 @@ function onGearBlocksBroken(color: GearColor, count: number): void {
 }
 
 function gearHeal(amount: number, big: boolean): number {
+  keepLight(amount);
   const heal = Math.min(battle.playerMaxHp - battle.playerHp, Math.round(amount));
   if (heal <= 0) return 0;
   battle.playerHp += heal;
@@ -1812,7 +1847,7 @@ export function tickGearSets(dt: number): void {
     if (setState.regenT >= 3) {
       setState.regenT -= 3;
       const heal = Math.min(battle.playerMaxHp - battle.playerHp, Math.round(battle.playerMaxHp * 0.01));
-      if (heal > 0) { battle.playerHp += heal; notifyHudUpdate(); }
+      if (heal > 0) { battle.playerHp += heal; keepLight(heal); notifyHudUpdate(); }
     }
   }
   if (setState.veil > 0) setState.veil -= dt;

@@ -123,6 +123,8 @@ export const battle = {
   playerHasteTimer: 0,
   playerSlowTimer: 0,
   playerShield: 0,
+  /** Cleric: healing kept for the next strike (classPower.ts). */
+  light: 0,
   playerStage: 0,
   bossMaxHp: 240,
   bossHp: 240,
@@ -226,7 +228,9 @@ export type TutorialEvent =
   | 'class_stone'
   | 'class_ice'
   | 'class_cut'
-  | 'class_light';
+  | 'class_light'
+  | 'class_iron'
+  | 'class_saved';
 
 let hudUpdater: (() => void) | null = null;
 let actionTrigger: (() => void) | null = null;

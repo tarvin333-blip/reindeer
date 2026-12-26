@@ -370,6 +370,8 @@ function paint(t: number, dt: number): void {
     else if (f.pet.includes(w.id)) heart(c, Math.round(w.x) - 4, Math.round(w.y) - 41 + Math.round(Math.sin(t * 2.4 + w.phase)));
   }]);
   list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
+  // the open places behind a tree are marked on top of its crown, or nobody would know they are there
+  if (tab === 'field' && tool === 'hoe') f.plots.forEach((_, i) => { if (isFree(f, i) && f.wild.includes(i + COLS)) corners(c, cellX(i), cellY(i), PW, PH, '#e8f4d8'); });
   const here = handAt();
   if ([0, 1, 2].some(r => [-1, 0, 1].some(k => f.wild.includes(here + r * COLS + k)))) { c.globalAlpha = 0.4; paintHand(c, t); c.globalAlpha = 1; } // still seen behind a tree
   cloudShade(c, t, now);
@@ -542,10 +544,15 @@ function worth(i: number, by: Tool): boolean {
   return seed ? have(seed) > 0 : save.coins >= cropOf(by)!.seed;
 }
 /** Send the hero there. Digging and felling is a swing of the weapon, everything else is done with the hands. */
+let told = false; // one word per stroke is enough
 function order(i: number, dragging: boolean): void {
   if (jobAt(i)) return;
   const f = save.farm!, wild = f.wild.includes(i), p = f.plots[i];
-  if (!wild && !worth(i, tool)) { touchPlot(i, dragging); return; }
+  if (!wild && !worth(i, tool)) {
+    if (tool === 'hoe' && isFree(f, i)) { if (!told) { told = true; refuse(`The Farmhouse allows ${bedMax(f)} beds. Raise it in BUILD.`); } return; }
+    touchPlot(i, dragging);
+    return;
+  }
   addJob({ i, by: tool, swing: wild || tool === 'hoe' && !(p && (p.snow || ripe(p))) });
 }
 function perform(j: { i: number; by: string }, quiet: boolean): void {
@@ -829,7 +836,8 @@ export function initFarmInputs(): void {
     if (reel) { if (reel.at === 'bite') rod(); return; }
     const [x, y] = at(e), i = cellOf(x, y);
     // a stroke over beds works them; a stroke that starts anywhere else moves the land
-    const tree = placing || inUnit(x, y) ? -1 : wildAt(x, y);
+    // with the hoe, open ground wins over the crown of a tree standing in front of it (PATCH 291: such places could never be tilled)
+    const tree = placing || inUnit(x, y) || tab === 'field' && tool === 'hoe' && isFree(save.farm, i) ? -1 : wildAt(x, y);
     if (tree >= 0 && tab === 'field' && tool === 'hoe') { down = tree; cutting = true; order(tree, false); return; } // the hoe strokes through the forest
     if (tree < 0 && !placing && i >= 0 && !inUnit(x, y) && (save.farm.plots[i] !== null || (tab === 'field' && tool === 'hoe' && isFree(save.farm, i)))) { down = i; cutting = false; tab = 'field'; order(i, false); return; }
     drags = true;
@@ -860,7 +868,7 @@ export function initFarmInputs(): void {
     if (w) { touchUnit(w); return; }
     const tree = wildAt(x, y);
     if (tree >= 0) { order(tree, false); return; }
-    if (i < 0) return;
+    if (i < 0) { if (tab === 'field' && tool === 'hoe') refuse('Your land ends here.'); return; }
     if (decorAt(f, i)) { SFX.click(); tab = 'decor'; held = i; trim = decorAt(f, i)!; render(); return; }
     const b = buildAt(f, i);
     if (!b) { if (tab !== 'units') walkTo(f, x, y); return; }
@@ -870,7 +878,7 @@ export function initFarmInputs(): void {
     render();
   });
   screen.addEventListener('pointerdown', e => { if (reel?.at === 'pull' && !(e.target as HTMLElement).closest('.lobby-top')) { hold = true; e.preventDefault(); } });
-  const up = (): void => { hold = false; down = -1; drags = false; };
+  const up = (): void => { hold = false; down = -1; drags = false; told = false; };
   window.addEventListener('pointercancel', () => { drag = undefined; });
   window.addEventListener('pointerup', e => { if (!(e.target as HTMLElement)?.closest?.('#farmScene')) drag = undefined; });
   window.addEventListener('pointerup', up);

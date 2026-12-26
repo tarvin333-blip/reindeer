@@ -240,6 +240,8 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       '1 point per hero level. Cabin > SKILLS. Every class has a skill tree: 2 branches, each ending in a ★ capstone.',
       'Zone bosses drop Boss Cores: spend them to upgrade your ULT.',
+      'IRON WEIGHT (Vanguard): his DEF and half of his shield are added to every strike. The shield is not used up. The IRON card beside the board shows the damage it adds.',
+      'SAVED LIGHT (Cleric): every heal is also kept as light, even at full HP, up to 2.5 times her MAG. It bursts out after the next strike. In duels she holds less.',
       'SKILLS ON THE BOARD: some skills also do a small version of the ULT to your blocks. It works ONCE, then again after you use your ULT. The skill card beside the board shows it.',
       'CUT (Striker: Flurry Slash LV.3): cuts 2 to 4 lone blocks or junk in two and adds 40% ATK each to your next strike. Never a group you are building. LIGHT (Cleric: Smite LV.3): gives 2 to 4 lone blocks the colour of the group beside them.',
       'STONE BLOCKS (Vanguard: Shield Slam or Bulwark LV.3, Earthsplitter): match them by colour as always. Each gives shield, and its rock falls and crushes the block below. His ULT throws every one at the enemy (+60 damage each).',

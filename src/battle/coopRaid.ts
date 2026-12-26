@@ -8,6 +8,7 @@
  * - The boss attacks each player on their own clock. Partner leaves: fight on alone, the boss is weakened once.
  * Rooms and transport are those of the live duel (duelLink.ts), marked `raid` so the two never mix.
  */
+import { keepLight } from './classPower';
 import { clearQueueIfMine, createDuelRoom, findRandomDuel, joinDuelRoom, postToQueue, type DuelLink, type DuelMsg, type RaidPick } from '../online/duelLink';
 import { buildLocalPlayerProfile, type PvpHeroProfile } from '../online/pvpTypes';
 import { cleanProfile } from '../online/pvpService';
@@ -345,6 +346,7 @@ function receiveHelp(g: unknown, n: number): void {
   } else if (g === 'emerald') {
     const heal = Math.min(battle.playerMaxHp - battle.playerHp, Math.round(battle.playerMaxHp * v));
     battle.playerHp += heal;
+    keepLight(heal);
     if (heal > 0) spawnFloat(`♥ +${heal}`, false, 'dmg-heal');
     spawnCombatVfx('hero', 'heal', 900);
     SFX.heal();

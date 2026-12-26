@@ -1,3 +1,4 @@
+import { ironNow, lightMax } from './classPower';
 import { farmRun, farmHelp, rollSeed, farmWin } from '../data/farm';
 import { myGear, warmGear } from '../graphics/gearLook';
 import { REALMS } from '../data/realms';
@@ -162,6 +163,16 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
     pointer: 'Light on your blocks!',
     title: 'Blocks of Light',
     body: 'Smite gives <b>lone blocks</b> the colour of the group beside them. It works <b>once</b>, then again after your <b>ULT</b>.'
+  },
+  class_iron: {
+    pointer: 'Armour hits too!',
+    title: 'Iron Weight',
+    body: 'Your <b>DEF</b> and <b>half of your shield</b> go into every strike. The shield is not used up: keep it high and hit harder.'
+  },
+  class_saved: {
+    pointer: 'Your light is kept!',
+    title: 'Saved Light',
+    body: 'Every heal is also kept as <b>light</b>, even at full HP. It bursts out with your <b>next strike</b>.'
   },
   class_ice: {
     pointer: 'Your own ice!',
@@ -488,7 +499,7 @@ function updateSidePanels(): void {
   const special = hasSpecial(save.towerBest, !!battle.pvpOpponent || battle.liveDuel);
   const charge = battle.skillCtr.special || 0;
   const sig = [
-    special, charge, save.classId, battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield,
+    special, charge, save.classId, battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield, battle.light, battle.playerDef,
     Math.ceil(encounter.stun), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
     act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active, boardReady(),
     Math.ceil(raid.rallyT), Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
@@ -509,6 +520,8 @@ function updateSidePanels(): void {
   if (battle.raid && raid.rallyT > 0) left.push(card('RALLY', `⚔️${Math.ceil(raid.rallyT)}s`));
   if (battle.playerSlowTimer > 0) left.push(card('SLOW', `❄${Math.ceil(battle.playerSlowTimer)}s`, '', 'danger'));
   if (battle.playerShield > 0) left.push(card('SHIELD', `🛡${battle.playerShield}`));
+  if (ironNow()) left.push(card('IRON', `+${dealt(ironNow())}`));
+  if (save.classId === 'cleric') left.push(card('LIGHT', String(battle.light), `<div class="sbar"><i style="width:${Math.min(100, battle.light / Math.max(1, lightMax()) * 100)}%; background:#e2ad3c"></i></div>`));
   if (battle.duelFrozenT > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.duelFrozenT)}s`, '', 'danger'));
   if (encounter.stun > 0) left.push(card('STUN', `${Math.ceil(encounter.stun)}s`));
   if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`, '', 'cold'));
@@ -1331,6 +1344,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart + farmHelp(save.farm).ult) + encounter.gauge);
   battle.swing = false;
   battle.dropsUsed = 0;
+  battle.light = 0;
   battle.turnDmg = 0;
   battle.turnHeal = 0;
   battle.turnShield = 0;

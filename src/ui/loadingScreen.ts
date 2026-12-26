@@ -74,6 +74,8 @@ const LOADING_TIPS: string[] = [
   'Striker: from LV.3 Flurry Slash also cuts lone blocks and junk in two. It never touches a group you are building.',
   'Cleric: from LV.3 Smite also gives lone blocks the colour of the group beside them, so your next clear is bigger.',
   'Skills reach your board once, then again after each ULT. A ULT you save too long holds them back.',
+  'Vanguard: DEF and half of your shield are added to every strike. A high shield is a heavy fist.',
+  'Cleric: healing at full HP is never wasted. It is kept as light and hits with your next strike.',
   'Vanguard tree: BREAKER ends in Earthsplitter (GOLD blocks, staggers the enemy), FORTRESS ends in Iron Counter: every hit your shield blocks is slammed back.',
   'Striker tree: BLADE ends in Thousand Cuts (GREEN blocks), TAILWIND adds a free wind slash while HASTE is up.',
   'A blue glow around your hero means a shield is up: it soaks enemy damage until it runs out.',
