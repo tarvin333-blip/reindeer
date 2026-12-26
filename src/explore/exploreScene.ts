@@ -1082,6 +1082,11 @@ function attackTarget(st: ExploreState): Monster | undefined {
   }
   return best;
 }
+function pressAction(): void {
+  const use = ex ? nearUse(ex) : undefined;
+  if (use) { SFX.click(); use.run(); } else startMapAttack();
+}
+
 function startMapAttack(target?: Monster): void {
   const st = ex;
   if (!st || st.paused || encounter.active || st.attack || st.attackCooldown > 0 ||
@@ -1903,7 +1908,7 @@ export function initExploreInputs(): void {
   initJoystick();
   const attackButton = document.getElementById('exAttack');
   // pointerdown, not click: a second finger never produces a click while the first holds the joystick
-  attackButton?.addEventListener('pointerdown', e => { e.preventDefault(); startMapAttack(); });
+  attackButton?.addEventListener('pointerdown', e => { e.preventDefault(); pressAction(); });
   attackButton?.addEventListener('click', e => { if (e.detail === 0) startMapAttack(); });
   canvas.addEventListener('pointerdown', e => { pointerDown = true; lastTargetTile = -1; pointerToWalk(e, canvas); });
   canvas.addEventListener('pointermove', e => { if (pointerDown) pointerToWalk(e, canvas); });
@@ -1911,7 +1916,7 @@ export function initExploreInputs(): void {
   window.addEventListener('keydown', e => {
     if (!document.getElementById('exploreScreen')?.classList.contains('active') || !ex) return;
     const k = e.key.toLowerCase();
-    if (k === ' ' && !e.repeat) { e.preventDefault(); startMapAttack(); return; }
+    if (k === ' ' && !e.repeat) { e.preventDefault(); pressAction(); return; }
     if (k === 'e' && !e.repeat && !ex.paused) {
       const site = ex.events.find(ev=>ev.id>=106 && !ev.done && Math.hypot(ev.x-ex!.hx,ev.y-ex!.hy)<22);
       const pool = ex.pools.find(p => p.left && Math.hypot(p.x - ex!.hx, p.y + 6 - ex!.hy) < 40);
@@ -2032,6 +2037,22 @@ function doorHands(st: ExploreState): DoorHands {
   return h;
 }
 
+/** What the ATTACK button turns into when nothing is there to hit but something is there to use. */
+function nearUse(st: ExploreState): { sign: string; label: string; hint: string; run: () => void } | undefined {
+  if (st.paused || st.attack || encounter.active || attackTarget(st) || pkTarget(st)) return undefined;
+  const near = (p: { x: number; y: number }, r: number): boolean => Math.hypot(p.x - st.hx, p.y - st.hy) < r;
+  const stop = (fn: () => void) => () => { st.path = []; st.visit = undefined; st.walking = false; fn(); };
+  const ev = st.events.find(e => !e.done && near(e, 30));
+  if (ev) return { sign: ev.id >= 106 ? '!' : '?', label: 'LOOK', hint: ev.id >= 106 ? siteName(st.zone, ev.kind) : 'Something is here', run: stop(() => { ev.armed = false; runEvent(ev); }) };
+  const lm = st.landmarks.find(l => !l.done && near(l, 30));
+  if (lm) return { sign: '!', label: 'SEARCH', hint: LANDMARK_NAME[lm.kind], run: stop(() => { lm.armed = false; runLandmark(lm); }) };
+  const pool = st.pools.find(p => p.left && near({ x: p.x, y: p.y + 6 }, 40));
+  if (pool) return { sign: '?', label: 'FISH', hint: 'Magic pool', run: stop(() => visitPool(pool)) };
+  const w = st.warps.find(q => near(q, 30));
+  if (w) return { sign: '!', label: 'WARP', hint: 'Warp stone', run: stop(() => { w.armed = false; warpModal(w); }) };
+  return undefined;
+}
+
 function updateHud(): void {
   const hp = curHp();
   const mx = maxHp();
@@ -2046,8 +2067,17 @@ function updateHud(): void {
     button.classList.toggle('in-range', !!target);
     button.classList.toggle('quick-ready', !!target && !!ex && quickEligible(ex,target));
   }
+  const use = ex ? nearUse(ex) : undefined;
+  if (button) {
+    button.classList.toggle('use', !!use);
+    if (use) button.disabled = false;
+    if (button.dataset.sign !== (use?.sign ?? '')) button.dataset.sign = use?.sign ?? '';
+    const lbl = button.querySelector('.swap-lbl'), t = use?.label ?? 'ATTACK';
+    if (lbl && lbl.textContent !== t) { lbl.textContent = t; button.setAttribute('aria-label', t); }
+  }
   set('exAttackHint', ex?.attack ? (ex.attack.target ? 'STRIKING...' : 'MISS') : target && ex ? `LV.${save.level} vs LV.${enemyLevel(ex,target)} • ${quickEligible(ex,target) ? 'QUICK KILL' : target.brawl ? 'LEND A HAND' : 'FIRST STRIKE'}` : `LV.${save.level} • Range ${wildStrikeRange(save.classId)/T} tiles`);
   const foe = ex && !ex.paused ? pkTarget(ex) : undefined;
+  if (use) set('exAttackHint', use.hint);
   if (foe && button) { button.classList.add('in-range'); set('exAttackHint', `${pk.on ? 'ATTACK' : 'CHALLENGE'} ${foe.name} LV.${foe.level}`); }
   const pkBtn = document.getElementById('exPk');
   if (pkBtn) {
