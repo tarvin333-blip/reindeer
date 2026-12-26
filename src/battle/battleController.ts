@@ -2141,16 +2141,18 @@ export function tickBattle(dt: number): void {
         encounter.stun = Math.max(0, encounter.stun - dt);
         if (Math.ceil(encounter.stun) !== prev) updateBattleHUD();
       }
+      // while the hero strikes the board waits, so the enemy's clock and its freeze wait too (PATCH 302)
+      const foeDt = battle.phase === 'ACTION' && !battle.raid && !battle.liveDuel ? 0 : dt;
       if (battle.bossFreezeTimer > 0) {
-        battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - dt);
+        battle.bossFreezeTimer = Math.max(0, battle.bossFreezeTimer - foeDt);
         battle.bossFrozen = battle.bossFreezeTimer > 0;
         if (battle.bossFreezeTimer === 0) updateBattleHUD();
       } else if (!stunned && !battle.bossActing && !battle.liveDuel && battle.bossHp > 0) {
-        if (battle.bossChillTimer > 0) battle.bossChillTimer = Math.max(0, battle.bossChillTimer - dt);
+        if (battle.bossChillTimer > 0) battle.bossChillTimer = Math.max(0, battle.bossChillTimer - foeDt);
         // Late-fight enrage: when Boss HP < 35%, Boss ATB speeds up +35%!
         const enrageMult = battle.bossHp / battle.bossMaxHp < 0.35 ? 1.35 : 1.0;
         const chillMult = battle.bossChillTimer > 0 ? 0.65 : 1.0;
-        battle.bossAtb = Math.min(100, battle.bossAtb + battle.bossSpd * enrageMult * chillMult * dt);
+        battle.bossAtb = Math.min(100, battle.bossAtb + battle.bossSpd * enrageMult * chillMult * foeDt);
       }
 
       const race = getActiveStageObj()?.hurry;

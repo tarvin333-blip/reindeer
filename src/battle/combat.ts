@@ -285,6 +285,7 @@ export async function runPlayerAction(): Promise<void> {
   // PATCH 239 (user): blades swing ONCE; the combo is a row of crescents ("ching ching ching"), then one wound and one number
   const blade = save.classId === 'striker' || save.classId === 'scythe';
   if (blade && beats.length > 1) beats.splice(0, beats.length, { dmg: beats.reduce((t, b) => t + b.dmg, 0), crit: anyCrit, heavy: true, last: true, cuts: beats.length });
+  const live = battle.liveDuel || battle.raid; // another player's clock keeps running: shorter there
   for (const [i, beat] of beats.entries()) {
     const h = i + 1, finalDmg = beat.dmg, isCrit = beat.crit, isHeavy = beat.heavy, isFinisher = beat.last;
 
@@ -292,14 +293,15 @@ export async function runPlayerAction(): Promise<void> {
     // then a slow eased return. Inner hits of a combo stay snappier; the finisher / heavy hits linger.
     const big = isHeavy || isFinisher;
     // PATCH 299: the raised weapon really waits, then the blow is faster than before
-    const windMs = isHeavy ? 680 : big ? 440 : 280;
+    // PATCH 302 (user: "ching, slow motion, then the blow"): EVERY strike ends in one announced blow. The board waits in this phase.
+    const windMs = isFinisher ? (live ? 520 : isCrit ? 1050 : 860) : 300;
     const strikeMs = isHeavy ? 120 : 95;
     const holdMs = isCrit ? 640 : isHeavy ? 480 : big ? 400 : 240;
     const backMs = big ? 540 : 280;
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
-    if (isHeavy) SFX.windup();
-    // a critical blow announces itself: the weapon flashes in the dark while the hero winds up
-    if (isCrit && isFinisher) { const f = powerFlash('hero'); playStage(f.ms, f.draw); SFX.ching(); }
+    if (big) SFX.windup();
+    // the last blow announces itself: the weapon flashes in the dark while the hero winds up
+    if (isFinisher) { const f = powerFlash('hero', windMs + strikeMs); playStage(f.ms, f.draw); SFX.ching(); }
     // Ice Mage: the ice ball charges during the wind-up and lands exactly on the strike
     if (save.classId === 'frost') {
       const wind = windMs, strike = strikeMs;
@@ -380,13 +382,13 @@ export async function runPlayerAction(): Promise<void> {
 
     battle.bossHp = nextHp;
     // the picture hangs on the blow; the last one of a row, a crit and the final blow hang longest and go on in slow motion
-    const blow: Blow = nextHp <= 0 && !battle.liveDuel ? 'kill' : isCrit ? 'crit' : isFinisher && (hits > 1 || beat.cuts > 1) ? 'last' : isHeavy ? 'heavy' : 'light';
+    const blow: Blow = nextHp <= 0 && !battle.liveDuel ? 'kill' : isCrit ? 'crit' : isFinisher && (hits > 1 || beat.cuts > 1) ? 'last' : isHeavy || isFinisher ? 'heavy' : 'light';
     strikeStop(blow);
     if (gore) afterStop(blow, () => { triggerAppShake(true); spawnPixelSplatter(appW * 0.72, 130, gore); spawnStageSplatter('boss', gore); });
     if (nextHp <= 0) {
       cancelEnemyCast();
       if (crumbles(sObj, !!battle.pvpOpponent)) {
-        const FALL = 1050; // the blow is seen first, then the body goes
+        const FALL = 1450; // the blow is seen first, then the body goes
         dust = performance.now() + FALL + CRUMBLE.done;
         window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) { crumble(); battle.bossFreezeTimer = 0; battle.bossFrozen = false; } }, FALL);
       }
@@ -1418,7 +1420,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   } else if (!slam && !early) heroCast();
   const smiteVfx = d.vfx === 'skill_smite';
   const hitDelay = d.vfx === 'skill_flurry' ? 240 : slam ? Math.round(RAM_MS * RAM.hit) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
-  bookStage(Math.min(1500, hitDelay + 560));
+  bookStage(Math.min(2000, hitDelay + 900));
   const lng = 1 + passiveValue('longfreeze') / 100;
   // HP and number fall in the same moment, when the effect hits
   const ctrNow = battle.skillCtr;

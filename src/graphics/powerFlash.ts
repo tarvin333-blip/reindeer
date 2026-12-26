@@ -8,11 +8,12 @@ import { cel, clamp, easeOut, type Draw } from './hitFx';
 /** From the call until the move comes out, and the moment the star is widest. */
 export const FLASH_MS = 480, FLASH_PEAK = 150;
 
-export function powerFlash(who: 'hero' | 'boss'): { ms: number; draw: Draw } {
+export function powerFlash(who: 'hero' | 'boss', len = FLASH_MS + 120): { ms: number; draw: Draw } {
   let at: [number, number] | null = null;
   return {
-    ms: FLASH_MS + 120,
-    draw: (s, ms) => {
+    ms: len,
+    draw: (s, real) => {
+      const ms = real * (FLASH_MS + 120) / len; // a longer wind-up = the same flash, slower
       const u = s.half * 2, cv = s.front.canvas, dim = Math.min(clamp(ms / 70), clamp((FLASH_MS + 120 - ms) / 150));
       s.back.save();
       s.back.fillStyle = `rgba(14,10,32,${(0.74 * dim).toFixed(3)})`;

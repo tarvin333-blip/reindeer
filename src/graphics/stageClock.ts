@@ -4,7 +4,7 @@
  * afterwards catch up a little faster than life. Damage, numbers, gauges and the board keep the real time, so nothing
  * drifts apart and the player's hands are never held.
  */
-let cur = 0, last = 0, stopUntil = 0, slowUntil = 0, rate = 0.28;
+let cur = 0, last = 0, stopUntil = 0, slowUntil = 0, rate = 0.22;
 /** Running after the lost time at double speed wiped out the feeling of slow motion (PATCH 299). */
 const CATCH_UP = 1.7;
 
@@ -21,7 +21,7 @@ export function stageNow(): number {
 }
 
 /** How hard a blow lands: [picture hangs, then slow motion] in ms. */
-export const STOP = { light: [110, 0], heavy: [240, 240], last: [320, 380], crit: [380, 460], kill: [460, 620] } as const;
+export const STOP = { light: [110, 0], heavy: [320, 380], last: [420, 520], crit: [500, 620], kill: [600, 780] } as const;
 export type Blow = keyof typeof STOP;
 /** What a blow adds to the time its pose has to stay on screen. */
 export const stopMs = (b: Blow): number => STOP[b][0] + Math.round(STOP[b][1] * (1 - rate));
