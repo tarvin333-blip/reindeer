@@ -1,3 +1,5 @@
+import { pixelLetter, textSize } from '../graphics/pixelText';
+import { headSpot } from '../graphics/bodyAnchor';
 import { boardScale, setTileScale } from '../graphics/blockArt';
 import { artRank, comboStep, pulseBonus } from '../data/classArts';
 import { besideIce, type ClassBlock } from '../data/classBlocks';
@@ -706,13 +708,13 @@ export function splitChars(text: string): string[] {
 export function charStagger(n: number): number { return n > 1 ? Math.min(130, 1000 / (n - 1)) : 0; } // PATCH 112/115: slower, user
 /** User rule (PATCH 107): every battle number / label appears ONE CHARACTER AT A TIME, left to right (biggest
  *  digit first), each dropping in a few pixel steps and bouncing once (.fd-ch keyframes in theme.css). */
-export function fillDropChars(el: HTMLElement, text: string, whole = 0): void {
+export function fillDropChars(el: HTMLElement, text: string, whole = 0, variant = ''): void {
   el.textContent = '';
   const chars = splitChars(text), st = whole ? whole / chars.length : charStagger(chars.length);
   chars.forEach((ch, i) => {
-    const sp = document.createElement('span');
+    const art = variant ? pixelLetter(ch, variant) : null, sp = art ?? document.createElement('span');
     sp.className = i === chars.length - 1 ? 'fd-ch fd-last' : 'fd-ch';
-    sp.textContent = ch === ' ' ? '\u00a0' : ch;
+    if (!art) sp.textContent = ch === ' ' ? '\u00a0' : ch;
     const d = `${Math.round(i * st)}ms`;
     sp.style.animationDelay = `${d}, ${d}`;
     el.appendChild(sp);
@@ -721,21 +723,31 @@ export function fillDropChars(el: HTMLElement, text: string, whole = 0): void {
 
 /** Texts on the stage right now, in px of the stage: a new one looks for a place where it covers none of them. */
 let floats: { x: number; y: number; w: number; h: number; t: number }[] = [];
-function freeSpot(layer: HTMLElement, text: string, onBoss: boolean, size: number): [number, number] {
-  const W = layer.clientWidth || 366, H = layer.clientHeight || 158, now = performance.now(), w = [...text].length * size, h = size + 5;
+/** Centred over the fighter's head; when another text is still there, the row above it, then below, then beside it. Left and top in px. */
+function freeSpot(layer: HTMLElement, el: HTMLElement, onBoss: boolean): [number, number] {
+  const W = layer.clientWidth || 366, H = layer.clientHeight || 158, now = performance.now(), w = el.offsetWidth, h = el.offsetHeight;
+  const head = headSpot(onBoss ? 'bBossCanvas' : 'bPlayerCanvas', layer) ?? { x: onBoss ? 0.82 : 0.2, y: 0.35 };
   floats = floats.filter(f => now - f.t < 1700);
-  const from = onBoss ? 0.42 : 0.06, to = Math.max(from, Math.min(onBoss ? 0.66 : 0.26, 1 - (w + 6) / W));
-  const covered = (x: number, y: number): number => floats.reduce((n, f) => { // everything drifts up about 14 px a second
-    const fy = f.y - (now - f.t) * 0.014;
+  const covered = (x: number, y: number): number => floats.reduce((n, f) => { // everything climbs about 9 px a second
+    const fy = f.y - (now - f.t) * 0.009;
     return n + Math.max(0, Math.min(x + w, f.x + f.w) - Math.max(x, f.x)) * Math.max(0, Math.min(y + h, fy + f.h) - Math.max(y, fy));
   }, 0);
-  let best: [number, number] = [Math.min(to, onBoss ? 0.5 + Math.random() * 0.14 : 0.1 + Math.random() * 0.14) * W, (0.26 + Math.random() * 0.16) * H], cost = covered(...best);
-  for (let i = 0; i < 28 && cost > 0; i++) {
-    const spot: [number, number] = [(from + (to - from) * (i % 4) / 3) * W, [0.34, 0.26, 0.42, 0.18, 0.5, 0.14, 0.58][i >> 2] * H], c = covered(...spot);
-    if (c < cost) { best = spot; cost = c; }
+  const inX = (x: number): number => Math.max(4, Math.min(W - w - 4, x)), inY = (y: number): number => Math.max(16, Math.min(H - h - 4, y)); // room to climb
+  const x0 = inX(head.x * W - w / 2), y0 = inY(head.y * H - h - 5), side = onBoss ? -1 : 1;
+  let best: [number, number] = [x0, y0], cost = Infinity;
+  for (const [dx, dy] of [[0, 0], [0, -1], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]]) {
+    const x = inX(x0 + dx * side * (w / 2 + 44)), y = inY(y0 + dy * (h + 1)), c = covered(x, y);
+    if (c < cost) { best = [x, y]; cost = c; }
+    if (!c) break;
   }
   floats.push({ x: best[0], y: best[1], w, h, t: now });
-  return [best[0] / W * 100, best[1] / H * 100];
+  return best;
+}
+/** Called as a fight opens, while both stand still. */
+export function measureHeads(): void {
+  const layer = document.getElementById('battleFxLayer');
+  floats = [];
+  if (layer) for (const id of ['bBossCanvas', 'bPlayerCanvas']) headSpot(id, layer, true);
 }
 export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'): void {
   const layer = document.getElementById('battleFxLayer');
@@ -746,23 +758,25 @@ export function spawnFloat(text: string, onBoss: boolean, variant = 'dmg-normal'
     if (same) {
       const n = Number(same.dataset.n || 1) + 1, tag = same.querySelector('.say-n') || same.appendChild(Object.assign(document.createElement('b'), { className: 'say-n' }));
       same.dataset.n = String(n);
-      tag.textContent = `\u00a0x${n}`;
+      fillDropChars(tag as HTMLElement, ` x${n}`, 1, variant);
+      same.style.left = `${Math.max(4, Math.min(same.offsetLeft, layer.clientWidth - same.offsetWidth - 4))}px`;
       return;
     }
   }
+  if (/[a-z]{2}/i.test(text) || !/\d/.test(text)) variant += ' word'; // only numbers are big
   const el = document.createElement('div');
   el.dataset.say = text + onBoss;
   el.dataset.t = String(performance.now());
   el.className = `float-dmg ${variant}`;
-  fillDropChars(el, text, variant.includes('skill-name') ? 170 : 0); // a move's name is read before the move comes out
-  const [x, y] = freeSpot(layer, text, onBoss, /skill-name|dmg-small/.test(variant) ? 8 : 12);
-  el.style.left = `${x}%`;
-  el.style.top = `${y}%`;
+  el.style.setProperty('--px', `${textSize(variant)}px`);
+  fillDropChars(el, text, variant.includes('skill-name') ? 170 : 0, variant); // a move's name is read before the move comes out
   layer.appendChild(el);
-  // a long word near the right edge slides back inside the stage (its pop grows it by up to a fifth)
-  const over = el.offsetLeft + el.offsetWidth * 1.1 + 4 - layer.clientWidth;
-  if (layer.clientWidth && over > 0) el.style.left = `${Math.max(2, el.offsetLeft - over)}px`;
-  setTimeout(() => el.remove(), variant === 'dmg-crit' ? 2700 : 2350);
+  const [x, y] = freeSpot(layer, el, onBoss);
+  el.style.left = `${Math.round(x)}px`;
+  // an emoji turns into a pixel icon of another width a moment later: centre once more
+  if (/[^\x20-\x7e]/.test(text)) { const w = el.offsetWidth; requestAnimationFrame(() => { const d = el.offsetWidth - w; if (d) el.style.left = `${Math.round(Math.max(4, Math.min(layer.clientWidth - w - d - 4, x - d / 2)))}px`; }); }
+  el.style.top = `${Math.round(y)}px`;
+  setTimeout(() => el.remove(), variant.startsWith('dmg-crit') ? 2700 : 2350);
 }
 
 export function canvasToAppPt(cx: number, cy: number): { x: number; y: number } {

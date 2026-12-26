@@ -94,7 +94,8 @@ import { spawnFloat,
   swapCurrentPair,
   type TutorialEvent,
   getDropRow,
-  splitChars
+  splitChars,
+  measureHeads
 } from './physics';
 
 let tutorialStep = -1;
@@ -1473,6 +1474,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
     sub.textContent = battle.pvpOpponent
       ? wildsDuel.back ? `⚔️ WILDS DUEL • VS ${battle.pvpOpponent.name}` : `⚔️ PVP ARENA • VS ${battle.pvpOpponent.name} (ELO ${battle.pvpOpponent.rating})`
       : battle.raid ? `BOSS RAID • ${save.name} + ${raid.mate?.name ?? ''}` : sObj.opening ? `YOUR FIRST FIGHT • ${sObj.boss}` : sObj.towerFloor ? `FROST TOWER • ${floorName(sObj.towerFloor)}` : `STAGE ${sObj.id} • VS ${sObj.boss}`;
+    measureHeads();
     main.textContent = 'READY...';
     main.classList.remove('rf-fight');
     ov.classList.add('show');

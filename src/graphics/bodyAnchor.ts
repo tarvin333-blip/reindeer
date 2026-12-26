@@ -72,3 +72,23 @@ export function bodyRect(el: HTMLElement): DOMRect {
   const kx = r.width / el.width, ky = r.height / el.height;
   return new DOMRect(r.left + s.x0 * kx, r.top + s.y0 * ky, (s.x1 + 1 - s.x0) * kx, (s.y1 + 1 - s.y0) * ky);
 }
+
+const heads = new Map<string, { x: number; y: number }>();
+/** Middle and top of a fighter's head as fractions of `layer`, taken while it stands still: numbers do not follow a lunge or a raised weapon. */
+export function headSpot(id: string, layer: HTMLElement, fresh = false): { x: number; y: number } | null {
+  const src = document.getElementById(id) as HTMLCanvasElement | null, old = heads.get(id);
+  if (!src?.width) return old ?? null;
+  if (old && !fresh && (/windup|strike|return|recoil|crumbled/.test(`${src.parentElement?.className} ${src.className}`) || src.parentElement?.style.transform)) return old;
+  const s = scan(id, src, performance.now()), c = src.getContext('2d', { willReadFrequently: true });
+  if (!s.ok || !c) return old ?? null;
+  // the column that halves the upper body's pixels: a staff or a horn at the side does not pull it away
+  const w = src.width, h = Math.max(1, Math.round((s.y1 + 1 - s.y0) * 0.4)), d = c.getImageData(0, s.y0, w, h).data, cols = new Array<number>(w).fill(0);
+  let all = 0, sum = 0, x = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 100) { cols[(i >> 2) % w]++; all++; }
+  while (x < w - 1 && (sum += cols[x]) < all / 2) x++;
+  const r = src.getBoundingClientRect(), l = layer.getBoundingClientRect();
+  if (!r.width || !l.width) return old ?? null;
+  const spot = { x: (r.left + (x + 0.5) / w * r.width - l.left) / l.width, y: (r.top + s.y0 / src.height * r.height - l.top) / l.height };
+  heads.set(id, spot);
+  return spot;
+}
