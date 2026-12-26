@@ -269,7 +269,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '☁️ Save',
     lines: [
-      'All sound mutes everything. BGM includes Wilds ambience. Adjust SFX for actions and buttons. Your levels stay on this device.',
+      'All sound mutes everything. Nature is the wind and birds in the Wilds. Effects are blows and buttons. Your levels stay on this device.',
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
       'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). In the village: ⚙️ > SWITCH HERO.',
       'NEW VERSION: when an update is ready, one line runs under the game (never in a fight). Press REFRESH whenever you like: your hero is saved and you come straight back to the village.',
@@ -312,7 +312,7 @@ function settingsHtml(): string {
     ${settingsAccountRow()}
     <div class="set-group">SOUND</div>
     <div class="set-row"><span>🔊 All sound</span>${sw(!save.muted, 'mute', 'All sound')}</div>
-    <div class="set-mixes ${save.muted ? 'muted' : ''}">${mixerRow('bgm', '🎵', 'Music')}${mixerRow('sfx', '🔔', 'Effects')}</div>
+    <div class="set-mixes ${save.muted ? 'muted' : ''}">${mixerRow('bgm', '🎵', 'Music')}${mixerRow('amb', '🌲', 'Nature')}${mixerRow('sfx', '🔔', 'Effects')}</div>
     <div class="set-group">GAME</div>
     <div class="set-row"><span>🔞 18+ mode</span>${sw(isAdultMode(), 'adult', '18+ mode')}</div>
     <div class="set-row"><span>🎩 Show my hat</span>${sw(!save.hideHat, 'hat', 'Show my hat')}</div>
@@ -352,7 +352,7 @@ function render(): void {
   document.querySelectorAll('#settingsModal .set-tab').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.tab === tab));
   body.classList.toggle('manual', tab === 'manual');
   body.innerHTML = tab === 'settings' ? settingsHtml() : manualHtml();
-  for (const key of ['bgm', 'sfx'] as const) {
+  for (const key of ['bgm', 'amb', 'sfx'] as const) {
     const input = body.querySelector<HTMLInputElement>('#mix-' + key);
     if (!input) continue;
     input.oninput = () => {
@@ -390,7 +390,7 @@ export function setSettingsTab(t: Tab): void {
 export function settingsAct(what: string): void {
   if (what.startsWith('walk-')) { SFX.click(); setWalkMode(what.slice(5) as WalkMode); render(); return; }
   if (what === 'mute') toggleMute();
-  else if (what === 'bgm' || what === 'sfx') {
+  else if (what === 'bgm' || what === 'amb' || what === 'sfx') {
     adjustAudio(what);
     if (what === 'sfx') SFX.click();
   }

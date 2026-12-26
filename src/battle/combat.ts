@@ -9,7 +9,7 @@ import { PAL } from '../graphics/pixelArtFx';
 import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { cancelEnemyCast, classImpact, enemyCast } from '../graphics/bossFx';
 import { FLASH_MS, powerFlash } from '../graphics/powerFlash';
-import { stopMs, strikeStop, type Blow } from '../graphics/stageClock';
+import { afterStop, bookStage, stopMs, strikeStop, turnOf, type Blow } from '../graphics/stageClock';
 import { CRUMBLE, crumble, crumbles } from '../graphics/deathFx';
 import { CUT_GAP, PEAK, arrowShot, cuts, cutsHit, shots } from '../graphics/hitFx';
 import { isChibi } from '../graphics/chibiBoss';
@@ -193,16 +193,23 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
  * Real-Time ATB Hero Action: fires ONLY when Player ATB >= 100% (or early >= 50%)
  * AND the player has actually detonated puzzle blocks (dmg / heal / shield > 0)!
  */
+let wantAt = 0;
 export async function runPlayerAction(): Promise<void> {
   if (!battle.active || battle.phase === 'ACTION' || battle.phase === 'CUTIN') return;
   if (!hasChargedPuzzleAction()) return;
+  // one thing at a time: a skill or an enemy blow that is under way is seen first (the tick asks again)
+  const asked = performance.now();
+  if (asked < turnOf.free) {
+    if (asked - wantAt > 4000) wantAt = asked;
+    if (asked - wantAt < 2200) return;
+  }
+  wantAt = 0;
   battle.phase = 'ACTION';
   battle.playerAtb = 0;
   battle.atkCharge = 0;
 
   const stageEl = document.getElementById('battleStage');
   const veil = document.getElementById('dimVeil');
-  const flashEl = document.getElementById('critFlash');
   const sObj = getActiveStageObj();
 
   veil?.classList.add('active');
@@ -239,7 +246,8 @@ export async function runPlayerAction(): Promise<void> {
   const edge = rank >= 5 && cold && (save.classId === 'frost' ? 1.25 : save.classId === 'scythe' && battle.bossHp <= battle.bossMaxHp * 0.35 ? 1.3 : 1) || 1;
   const baseTotal = Math.round((battle.turnDmg * mult + iron) * edge * raidAtkMult());
   const comboSnapshot = battle.turnCombo;
-  const hits = baseTotal > 0 ? Math.min(4, Math.max(1, battle.turnCombo)) : 0;
+  // PATCH 299: blades keep their row of cuts (one blow); the others strike twice at most, fewer and bigger
+  const hits = baseTotal > 0 ? Math.min(save.classId === 'striker' || save.classId === 'scythe' ? 4 : 2, Math.max(1, battle.turnCombo)) : 0;
   const volleyBonus = baseTotal > 0 && Math.random() * 100 < passiveValue('volley');
   if (baseTotal > 0 && Math.random() * 100 < passiveValue('coldsnap')) {
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 4 * (1 + passiveValue('longfreeze') / 100));
@@ -283,8 +291,9 @@ export async function runPlayerAction(): Promise<void> {
     // PATCH 115 (user: slower beats that hold): slow anticipation, fast strike, the impact is HELD,
     // then a slow eased return. Inner hits of a combo stay snappier; the finisher / heavy hits linger.
     const big = isHeavy || isFinisher;
-    const windMs = isHeavy ? 460 : big ? 300 : 220;
-    const strikeMs = isHeavy ? 140 : 105;
+    // PATCH 299: the raised weapon really waits, then the blow is faster than before
+    const windMs = isHeavy ? 680 : big ? 440 : 280;
+    const strikeMs = isHeavy ? 120 : 95;
     const holdMs = isCrit ? 640 : isHeavy ? 480 : big ? 400 : 240;
     const backMs = big ? 540 : 280;
     if (pWrap) pWrap.className = 'fighter-slot ' + (isHeavy ? 'windup-p-heavy' : 'windup-p');
@@ -340,26 +349,18 @@ export async function runPlayerAction(): Promise<void> {
     const hit: Dealt = { hp: battle.bossHp - nextHp, sh: finalDmg - leftDmg };
 
     const appW = document.getElementById('app')?.offsetWidth || 380;
+    let gore = 0;
     if (isCrit) {
       SFX.crit();
-      if (flashEl) {
-        flashEl.classList.remove('active');
-        void flashEl.offsetWidth;
-        flashEl.classList.add('active');
-      }
-      triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
       // Pure glowing golden crit number + flash + sound (no wordy 'CRIT!' text!)
       hitFloat(hit, 'dmg-crit');
-      spawnPixelSplatter(appW * 0.72, 130, 3);
-      spawnStageSplatter('boss', 3);
+      gore = 3;
     } else if (isHeavy) {
       SFX.boom();
-      triggerAppShake(true);
       if (bWrap) bWrap.className = 'fighter-slot recoil-heavy';
       hitFloat(hit, save.classId === 'frost' ? 'dmg-magic' : 'dmg-heavy');
-      spawnPixelSplatter(appW * 0.72, 130, 2);
-      spawnStageSplatter('boss', 2);
+      gore = 2;
     } else {
       triggerAppShake(false);
       if (bWrap) bWrap.className = 'fighter-slot recoil-light';
@@ -381,10 +382,11 @@ export async function runPlayerAction(): Promise<void> {
     // the picture hangs on the blow; the last one of a row, a crit and the final blow hang longest and go on in slow motion
     const blow: Blow = nextHp <= 0 && !battle.liveDuel ? 'kill' : isCrit ? 'crit' : isFinisher && (hits > 1 || beat.cuts > 1) ? 'last' : isHeavy ? 'heavy' : 'light';
     strikeStop(blow);
+    if (gore) afterStop(blow, () => { triggerAppShake(true); spawnPixelSplatter(appW * 0.72, 130, gore); spawnStageSplatter('boss', gore); });
     if (nextHp <= 0) {
       cancelEnemyCast();
       if (crumbles(sObj, !!battle.pvpOpponent)) {
-        const FALL = 690; // the blow is seen first, then the body goes
+        const FALL = 1050; // the blow is seen first, then the body goes
         dust = performance.now() + FALL + CRUMBLE.done;
         window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) { crumble(); battle.bossFreezeTimer = 0; battle.bossFrozen = false; } }, FALL);
       }
@@ -577,6 +579,11 @@ async function bossActionBody(): Promise<void> {
     bWrap?.classList.replace('windup-b', 'cast-b');
   }
   if (intent.type === 'attack' || intent.type === 'heavy') {
+    // his blow waits until the hero's strike or skill has been seen
+    const since = performance.now();
+    while (!over() && performance.now() - since < 2600 && (battle.phase === 'ACTION' || performance.now() < turnOf.free)) await sleep(50);
+    if (over()) return;
+    if (performance.now() - since > 200 && bWrap) { bWrap.className = 'fighter-slot windup-b'; await sleep(260); if (over()) return; }
     if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
       while (battle.phase === 'ACTION' && !over()) await sleep(50); // the hero's strike is seen to its end first
       if (over()) return;
@@ -622,6 +629,7 @@ async function bossActionBody(): Promise<void> {
     // the move is drawn first, its blow lands `cast.hit` ms later: lunge, sound, recoil and damage all wait for that frame
     const cast = enemyCast(sObj, intent.type, intent.label, { chibi, cls: battle.pvpOpponent?.classId });
     window.setTimeout(() => { if (over()) return; if (intent.type === 'heavy') SFX.hurtHeavy(); else SFX.bossHit(); }, Math.max(0, cast.hit - 130));
+    bookStage(cast.hit + 520);
     await sleep(cast.strike);
     if (over()) return;
     if (bWrap) {
@@ -633,7 +641,6 @@ async function bossActionBody(): Promise<void> {
     if (over()) return; // beaten in the middle of its own move
 
     if (pWrap) pWrap.className = 'fighter-slot recoil-p';
-    triggerAppShake(true);
     let left = bdmg;
     // Glacier Armor (Ice Mage capstone): with a shield up, take less damage and chill the attacker
     const gArmor = passiveValue('glacierarmor');
@@ -652,9 +659,8 @@ async function bossActionBody(): Promise<void> {
     left = miracleGuard(veilGuard(left));
     battle.playerHp = Math.max(0, battle.playerHp - left);
     if (left > 0) {
-      const appW = document.getElementById('app')?.offsetWidth || 380;
-      spawnPixelSplatter(appW * 0.28, 130, intent.type === 'heavy' ? 3 : 2);
-      spawnStageSplatter('hero', intent.type === 'heavy' ? 3 : 2);
+      const appW = document.getElementById('app')?.offsetWidth || 380, gore = intent.type === 'heavy' ? 3 : 2;
+      afterStop(intent.type === 'heavy' ? 'last' : 'heavy', () => { triggerAppShake(true); spawnPixelSplatter(appW * 0.28, 130, gore); spawnStageSplatter('hero', gore); });
     }
     spawnFloat(left > 0 ? `-${left}` : '🛡', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
     const thorns = passiveValue('reflect');
@@ -1384,16 +1390,21 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   const pWrap = document.getElementById('bPlayerWrap');
   const slam = d.vfx === 'skill_shieldslam';
   // PATCH 264: name, darkness, a star on the weapon (CHING), and only then the move. Two skills from one clear take turns.
-  spawnFloat(d.name, false, 'dmg-magic skill-name');
   const mom = passiveValue('momentum');
   if (mom > 0) {
     battle.atkCharge += mom;
     battle.playerAtb = Math.min(100, (battle.atkCharge / CLASSES[save.classId].atkNeed) * 100);
   }
-  const mine = battle.skillCtr, nowT = performance.now(), turnAt = Math.min(Math.max(nowT, flashFree), nowT + 900);
+  const mine = battle.skillCtr, from = performance.now();
+  // the strike or the skill before this one is seen to its end first
+  while (battle.active && battle.skillCtr === mine && performance.now() - from < 4800 && (battle.phase === 'ACTION' || performance.now() < turnOf.free)) await sleep(40);
+  if (!battle.active || battle.skillCtr !== mine) return;
+  const nowT = performance.now(), turnAt = Math.min(Math.max(nowT, flashFree), nowT + 900);
   flashFree = turnAt + FLASH_MS + 80;
+  bookStage(turnAt - nowT + FLASH_MS + 700);
   if (turnAt > nowT) await sleep(turnAt - nowT);
   if (!battle.active || battle.skillCtr !== mine) return;
+  spawnFloat(d.name, false, 'dmg-magic skill-name');
   const early = !slam && d.vfx !== 'skill_icelance'; // these two need their pose for the move itself
   if (early) heroCast();
   const flash = powerFlash('hero');
@@ -1407,6 +1418,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   } else if (!slam && !early) heroCast();
   const smiteVfx = d.vfx === 'skill_smite';
   const hitDelay = d.vfx === 'skill_flurry' ? 240 : slam ? Math.round(RAM_MS * RAM.hit) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
+  bookStage(Math.min(1500, hitDelay + 560));
   const lng = 1 + passiveValue('longfreeze') / 100;
   // HP and number fall in the same moment, when the effect hits
   const ctrNow = battle.skillCtr;

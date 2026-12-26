@@ -66,6 +66,9 @@ interface Running {
   master: GainNode;
   music: GainNode;
   amb: GainNode;
+  /** Way in for the recorded ambience. */
+  air: AudioNode;
+  wide: GainNode;
   echo: GainNode;
   timer: ReturnType<typeof setInterval>;
   stops: (() => void)[];
@@ -416,7 +419,7 @@ function ambientEvents(r: Running): void {
 }
 
 // ───────────────────────── lifecycle ─────────────────────────
-function playFile(r: Running, buf: AudioBuffer, loop: [number, number] | undefined, vol: number): void {
+function playFile(r: Running, buf: AudioBuffer, loop: [number, number] | undefined, vol: number, out: AudioNode = r.master): void {
   const src = r.ctx.createBufferSource();
   src.buffer = buf;
   src.loop = true;
@@ -424,9 +427,22 @@ function playFile(r: Running, buf: AudioBuffer, loop: [number, number] | undefin
   const g = r.ctx.createGain();
   g.gain.value = 0.0001;
   g.gain.setTargetAtTime(vol, r.ctx.currentTime, 0.6);
-  src.connect(g).connect(r.master);
+  src.connect(g).connect(out);
   src.start();
   r.stops.push(() => { try { src.stop(); } catch { /* already stopped */ } });
+}
+
+/** Ambience lies far under the music (PATCH 299, user: "so loud it breaks, and annoying"). Its sudden peaks (cracking ice, bells) stood 20 dB over the rest: they are pressed flat and the hiss is taken off. */
+const AMB_VOL = 0.26;
+/** Per zone, so that every place ends at about -44 dB RMS, 16 dB under its music. */
+const AIR = [0, 0.3, 0.3, 0.21, 0.085, 0.085];
+function airChain(ctx: AudioContext, zone: number): [AudioNode, AudioNode] {
+  const press = ctx.createDynamicsCompressor(), soft = ctx.createBiquadFilter(), out = ctx.createGain();
+  press.threshold.value = -34; press.knee.value = 10; press.ratio.value = 12; press.attack.value = 0.002; press.release.value = 0.25;
+  soft.type = 'lowpass'; soft.frequency.value = 4200;
+  out.gain.value = AIR[zone] ?? 0.2; // the compressor lifts everything by itself (make-up gain)
+  press.connect(soft).connect(out);
+  return [press, out];
 }
 
 function loadFiles(zone: number, r: Running): void {
@@ -441,7 +457,7 @@ function loadFiles(zone: number, r: Running): void {
     if (!buf || run !== r) return;
     r.fileAmb = true;
     r.amb.gain.setTargetAtTime(0, r.ctx.currentTime, 0.4);
-    playFile(r, buf, undefined, 0.7);
+    playFile(r, buf, undefined, AMB_VOL, r.air);
   });
 }
 
@@ -460,8 +476,13 @@ export function startZoneAudio(zone: number): void {
   music.gain.value = 0.9;
   music.connect(master);
   const amb = ctx.createGain();
-  amb.gain.value = 1;
-  amb.connect(master);
+  amb.gain.value = 0.4;
+  const wide = ctx.createGain(); // same fade as the music, own volume setting
+  wide.gain.value = 0.0001;
+  wide.connect(audioBus(ctx, 'amb'));
+  const [air, airOut] = airChain(ctx, z);
+  airOut.connect(wide);
+  amb.connect(wide);
   // shared echo (feedback delay) for space
   const echo = ctx.createGain();
   echo.gain.value = 0.55;
@@ -479,15 +500,16 @@ export function startZoneAudio(zone: number): void {
   lp.connect(master);
 
   const r: Running = {
-    zone: z, ctx, master, music, amb, echo,
+    zone: z, ctx, master, wide, music, amb, air, echo,
     timer: setInterval(() => tick(), 120),
     stops: [], nextStepAt: ctx.currentTime + 0.3, step: 0, nextEv: [0, 0, 0], fileMusic: false, fileAmb: false, an: ctx.createAnalyser()
   };
   master.connect(r.an);
+  wide.connect(r.an);
   run = r;
   startAmbience(r);
   loadFiles(z, r);
-  master.gain.linearRampToValueAtTime(save.muted ? 0.0001 : 0.8, ctx.currentTime + 1.8);
+  for (const g of [master, wide]) g.gain.linearRampToValueAtTime(save.muted ? 0.0001 : 0.8, ctx.currentTime + 1.8);
 }
 
 function tick(): void {
@@ -495,7 +517,7 @@ function tick(): void {
   if (!r) return;
   const muted = !!save.muted;
   const target = muted ? 0.0001 : 0.8;
-  if (Math.abs(r.master.gain.value - target) > 0.02 && r.ctx.currentTime > 2) r.master.gain.setTargetAtTime(target, r.ctx.currentTime, 0.15);
+  if (r.ctx.currentTime > 2) for (const g of [r.master, r.wide]) if (Math.abs(g.gain.value - target) > 0.02) g.gain.setTargetAtTime(target, r.ctx.currentTime, 0.15);
   if (muted || r.ctx.state !== 'running') return;
   if (!r.fileMusic) scheduleMusic(r, 0.45);
   if (!r.fileAmb) ambientEvents(r);
@@ -507,11 +529,10 @@ export function stopZoneAudio(): void {
   run = null;
   clearInterval(r.timer);
   const t = r.ctx.currentTime;
-  r.master.gain.cancelScheduledValues(t);
-  r.master.gain.setTargetAtTime(0.0001, t, 0.18);
+  for (const g of [r.master, r.wide]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.18); }
   window.setTimeout(() => {
     r.stops.forEach(s => s());
-    try { r.master.disconnect(); } catch { /* ignore */ }
+    try { r.master.disconnect(); r.wide.disconnect(); } catch { /* ignore */ }
   }, 900);
 }
 

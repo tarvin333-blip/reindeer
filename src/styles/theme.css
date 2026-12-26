@@ -5024,3 +5024,6 @@ canvas.board-preview.held { cursor:grabbing; }
   95% { transform: translateY(calc(var(--px) * -6)); opacity: 0.25; }
   100% { transform: translateY(calc(var(--px) * -6)); opacity: 0; }
 }
+
+/* PATCH 299: numbers lie over the blast (they were hidden behind it) */
+#battleStage > #battleFxLayer { z-index: 17; }

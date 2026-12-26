@@ -3,10 +3,10 @@ import { save } from '../state/saveStore';
 let audioCtx: AudioContext | null = null;
 
 // Device preferences survive hero switches. 100% preserves the original mix.
-export type Channel = 'bgm' | 'sfx';
+export type Channel = 'bgm' | 'amb' | 'sfx';
 const mixKey = 'reindeer_mix_v1';
-const mix = { bgm: { level: 100, off: false }, sfx: { level: 100, off: false } };
-const channels = ['bgm', 'sfx'] as const;
+const mix = { bgm: { level: 100, off: false }, amb: { level: 100, off: false }, sfx: { level: 100, off: false } };
+const channels = ['bgm', 'amb', 'sfx'] as const;
 try {
   const stored = JSON.parse(localStorage.getItem(mixKey) || '{}');
   for (const key of channels) {
@@ -22,7 +22,9 @@ function level(key: Channel): number {
 }
 const buses: Partial<Record<Channel, GainNode>> = {};
 /** Many sounds at once (a ULT) would clip and crackle: everything up to 0.7 passes untouched, louder tops are rounded off. */
+let top: AudioNode | null = null;
 function softTop(ctx: AudioContext): AudioNode {
+  if (top) return top; // one for all channels: music, ambience and effects together must not clip either (PATCH 299)
   const half = ctx.createGain(), shape = ctx.createWaveShaper(), N = 2049, curve = new Float32Array(N);
   half.gain.value = 0.5; // the curve covers -2..2
   for (let i = 0; i < N; i++) {
@@ -32,13 +34,13 @@ function softTop(ctx: AudioContext): AudioNode {
   shape.curve = curve;
   half.connect(shape);
   shape.connect(ctx.destination);
-  return half;
+  return top = half;
 }
 export function audioBus(ctx: AudioContext, key: Channel): GainNode {
   let bus = buses[key];
   if (!bus) {
     bus = buses[key] = ctx.createGain();
-    if (key === 'sfx') bus.connect(softTop(ctx)); else bus.connect(ctx.destination);
+    bus.connect(softTop(ctx));
   }
   bus.gain.value = level(key);
   return bus;

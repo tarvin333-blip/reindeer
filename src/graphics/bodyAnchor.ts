@@ -1,3 +1,4 @@
+import { camera } from './stageClock';
 // Where a fighter's BODY actually is (not the middle of its image frame).
 // Scans the opaque pixels of the fighter's canvas and maps their bounding box into the
 // coordinate space of a stage layer canvas. Effects that target a fighter anchor here.
@@ -17,7 +18,7 @@ const RECT_MS = 400;
 window.addEventListener('resize', () => rects.clear());
 export function rectOf(el: HTMLElement, now = performance.now()): DOMRect {
   const hit = rects.get(el);
-  if (hit && now - hit.t < RECT_MS) return hit.r;
+  if (hit && (now - hit.t < RECT_MS || now < camera.until)) return hit.r; // the camera push-in scales figures and layers alike: keep the measures from before it
   const r = el.getBoundingClientRect();
   rects.set(el, { t: now, r });
   return r;

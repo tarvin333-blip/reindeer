@@ -131,26 +131,20 @@ export function spawnPixelSplatter(appX: number, appY: number, intensity = 2): v
   const ah = appEl.offsetHeight || 680;
   const sx = (appX / aw) * splatC.width;
   const sy = (appY / ah) * splatC.height;
-  const count = 6 + intensity * 4;
+  const count = 3 + intensity * 2; // PATCH 299: half as much, and only on the rim of the screen, never on plates, cards or buttons
 
   for (let i = 0; i < count; i++) {
     // 55% cling to surrounding UI borders/HUD, 45% splash near center impact
     // Keep the puzzle board readable: blood clings to the UI edges; only a big hit (intensity 4) puts a few drops mid-screen.
     const toUiEdge = intensity < 4 || i % 10 < 8;
     if (toUiEdge) {
-      const side = Math.floor(Math.random() * 4);
+      const side = Math.floor(Math.random() * 2);
       const x =
         side === 0
-          ? Math.random() * 20
-          : side === 1
-            ? splatC.width - 20 + Math.random() * 20
-            : Math.random() * splatC.width;
+          ? Math.random() * 6
+          : splatC.width - 6 + Math.random() * 6;
       const y =
-        side === 2
-          ? Math.random() * 38
-          : side === 3
-            ? splatC.height - 36 + Math.random() * 36
-            : Math.random() * splatC.height;
+        splatC.height * (0.3 + Math.random() * 0.55);
       overlayDrops.push(makeDrop('ui', x, y, splatC.width, splatC.height, intensity));
     } else {
       const ang = Math.random() * Math.PI * 2;

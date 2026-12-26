@@ -163,7 +163,7 @@ const real = (cls: string, id = '', kind: Kind = 'chibi'): Arm | undefined => id
 
 // ───────────────────────── dressing a frame ─────────────────────────
 
-interface Frame { cv: HTMLCanvasElement; W: number; solid: Uint8Array; weapon: number[]; rim: number[][]; cx: number; cy: number; ry: number }
+interface Frame { cv: HTMLCanvasElement; W: number; solid: Uint8Array; weapon: number[]; rim: number[][]; over: number[][]; cx: number; cy: number; ry: number }
 const pixels = new Map<string, ImageData>();
 function read(path: string): ImageData | null {
   const hit = pixels.get(path);
@@ -320,7 +320,9 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
   cv.width = cv.height = W;
   cv.getContext('2d')!.putImageData(out, 0, 0);
   // what the glow needs: the weapon's pixels and three rings of free pixels round them
-  const solid = new Uint8Array(W * W), weapon: number[] = [], dist = new Uint8Array(W * W), rim: number[][] = [[], [], []];
+  const solid = new Uint8Array(W * W), weapon: number[] = [], dist = new Uint8Array(W * W), rim: number[][] = [[], [], []], over: number[][] = [[], [], []];
+  // PATCH 299: a weapon held in FRONT of the body also shines on the clothes behind it (never on the face)
+  const face = (x: number, y: number): boolean => y < oy + h.brow + 9 && x >= ox + h.x0 - 2 && x <= ox + h.x1 + 2;
   let sx = 0, sy = 0, y0 = W, y1 = 0;
   for (let i = 0; i < solid.length; i++) {
     if (o[i * 4 + 3]) solid[i] = 1;
@@ -334,12 +336,12 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
       const x = i % W + a, y = ((i / W) | 0) + b, j = y * W + x;
       if (x < 0 || y < 0 || x >= W || y >= W || dist[j]) continue;
       dist[j] = d + 2; next.push(j);
-      if (!solid[j]) rim[d].push(j);
+      if (!solid[j]) rim[d].push(j); else if (!last && !face(x, y)) over[d].push(j);
     }
     edge = next;
   }
   const k = Math.max(1, weapon.length);
-  return { cv, W, solid, weapon, rim, cx: sx / k, cy: sy / k, ry: (y1 - y0) / 2 };
+  return { cv, W, solid, weapon, rim, over, cx: sx / k, cy: sy / k, ry: (y1 - y0) / 2 };
 }
 
 /** Dress every frame of an outfit behind the loading screen. */
@@ -400,6 +402,13 @@ export function paintGlow(c: CanvasRenderingContext2D, f: Frame, plus: number): 
       if (n < need) continue;
       dot(i, d === 0 ? (n > 0.72 ? g.light : g.main) : d === 1 ? g.main : g.deep, d === 0 ? 0.9 : d === 1 ? 0.66 : 0.5);
     }
+  }
+
+  // the same light falling on the body: a tint, so the clothes stay readable
+  for (let d = 0; d < Math.min(2, g.reach); d++) for (const i of f.over[d]) {
+    const n = rnd(i % W, ((i / W) | 0) + step);
+    if (d && n < 0.3 - pulse * 0.2) continue;
+    dot(i, d ? g.main : n > 0.72 ? g.light : g.main, d ? 0.34 : 0.72);
   }
 
   const n = f.weapon.length, spot = (a: number, b: number): [number, number] => { const i = f.weapon[Math.floor(rnd(a, b) * n)]; return [i % W, (i / W) | 0]; };
