@@ -100,3 +100,5 @@ w=s(.03);l=np.sqrt(np.convolve(hi**2,np.ones(w)/w,'same'));sp=hi/np.maximum(l,.0
 sp*=np.clip((T-.10)/.10,0,1)*np.exp(-np.maximum(0,T-.2)*3.2)
 bang/=np.abs(bang).max();sp/=np.sort(np.abs(sp))[-s(.01)]
 y=room(bang*.75+sp*.30,.7,.35,5,900,9000);save('fx_burst',norm(fade(y[:s(1.2)],.008,.45),.18))
+# the smith's anvil (Forge > ENHANCE): one clear ping
+cut('anvil_D','fx_anvil',0,.95,.35,.17,.001)

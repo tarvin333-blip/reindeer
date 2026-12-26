@@ -216,8 +216,10 @@ export function cleanName(n: string): string {
 export function cleanProfile(p: PvpHeroProfile, id: string): PvpHeroProfile | null {
   if (!p || typeof p !== 'object' || !p.name || !/^[\w-]{3,40}$/.test(id) || !p.stats) return null;
   const n = (v: unknown): number => (typeof v === 'number' && isFinite(v) ? v : 0), s = p.stats;
-  const q = p.look ?? { head: p.equipped?.head, weapon: p.equipped?.weapon, plus: 0 };
-  return { ...p, id, look: cleanGear(q.head, q.weapon, q.plus), name: cleanName(p.name), level: Math.max(1, n(p.level)), rating: n(p.rating), wins: n(p.wins), losses: n(p.losses), starsTotal: n(p.starsTotal), powerScore: n(p.powerScore), deckPower: n(p.deckPower),
+  const first = CLASSES[p.classId]?.starter, q = p.look ?? { head: p.equipped?.head ?? first?.head, weapon: p.equipped?.weapon ?? first?.weapon, plus: 0 }; // heroes saved before PATCH 261 have no look
+  const look = cleanGear(q.head, q.weapon, q.plus);
+  look.weapon ||= first?.weapon; // nobody walks about with empty hands
+  return { ...p, id, look, name: cleanName(p.name), level: Math.max(1, n(p.level)), rating: n(p.rating), wins: n(p.wins), losses: n(p.losses), starsTotal: n(p.starsTotal), powerScore: n(p.powerScore), deckPower: n(p.deckPower),
     stats: { maxHp: n(s.maxHp), atk: n(s.atk), def: n(s.def), mag: n(s.mag), crit: n(s.crit), spd: n(s.spd) },
     deckLevels: Object.fromEntries(Object.entries(p.deckLevels || {}).map(([k, v]) => [k, n(v)])), evo: fixEvolved(p.evo), isBot: false };
 }
@@ -258,7 +260,7 @@ function loadLocalProfiles(): PvpHeroProfile[] {
     const raw = localStorage.getItem(LOCAL_HOF_KEY);
     if (raw) {
       const list = JSON.parse(raw) as PvpHeroProfile[];
-      if (Array.isArray(list) && list.length > 0) return list;
+      if (Array.isArray(list)) return list.map(p => cleanProfile(p, String(p?.id))).filter((p): p is PvpHeroProfile => !!p);
     }
   } catch {
     // ignore

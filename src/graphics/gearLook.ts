@@ -158,8 +158,8 @@ function turned(id: string, arm: Arm, deg: number): Uint8ClampedArray | null {
   held.set(key, out);
   return out;
 }
-/** Is this weapon laid into the hand as a real thing (true), or is it the one painted on the hero? */
-const real = (cls: string, id = ''): Arm | undefined => id && id !== OWN[cls] && HOLD[cls] ? armOf(id) : undefined;
+/** Is this weapon laid into the hand as a real thing (true), or is it the one painted on the hero? On the map the Striker is painted with a sheathed sword nobody can see, so he gets a drawn one (PATCH 298). */
+const real = (cls: string, id = '', kind: Kind = 'chibi'): Arm | undefined => id && (id !== OWN[cls] || cls === 'striker' && kind === 'map') && HOLD[cls] ? armOf(id) : undefined;
 
 // ───────────────────────── dressing a frame ─────────────────────────
 
@@ -195,7 +195,7 @@ export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook): F
   if (list?.[n]) { if (outfits.size > 20) { outfits.delete(key); outfits.set(key, list); } return list[n]; }
   const src = read(`${import.meta.env.BASE_URL}assets/sprites/${cls}_${kind}.png`), mask = read(MASK), hats = read(HATS);
   if (!src || !mask || !hats) return null;
-  if (real(cls, g.weapon) && (!read(BARE) || !read(icons(equipmentTile(g.weapon!)[0])))) return null;
+  if (real(cls, g.weapon, kind) && (!read(BARE) || !read(icons(equipmentTile(g.weapon!)[0])))) return null;
   if (!list) {
     outfits.set(key, list = []);
     if (outfits.size > 36) outfits.delete(outfits.keys().next().value!); // the outfit nobody has worn for longest
@@ -206,7 +206,7 @@ export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook): F
 function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, mask: ImageData, hats: ImageData): Frame {
   const L = LAYOUT[kind], W = L.size, h = HEADS[cls], out = new ImageData(W, W), o = out.data;
   const [dx, dy] = h[kind][n] ?? [0, 0], ox = L.x + (kind === 'act' ? 16 : 0) + dx, oy = L.y + (kind === 'act' ? 28 : 0) + dy; // the head's frame-0 origin on this canvas
-  const mark = new Uint8Array(W * W), arm = real(cls, g.weapon), bare = arm && read(BARE); // 1 weapon, 2 antler, 3 own cap, 4 sheath, 5 dark rim of a real weapon
+  const mark = new Uint8Array(W * W), arm = real(cls, g.weapon, kind), bare = arm && read(BARE); // 1 weapon, 2 antler, 3 own cap, 4 sheath, 5 dark rim of a real weapon
   const set = (i: number, c: Rgb): void => { o[i * 4] = c[0]; o[i * 4 + 1] = c[1]; o[i * 4 + 2] = c[2]; o[i * 4 + 3] = 255; };
   const row = ROWS.indexOf(cls) * 96;
   for (let y = 0; y < L.B; y++) for (let x = 0; x < L.B; x++) {

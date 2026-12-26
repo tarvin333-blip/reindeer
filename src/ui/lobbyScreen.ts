@@ -1503,7 +1503,7 @@ function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number)
       <div class="info-actions">${actions}</div>`;
   }
   container.innerHTML = subTabs + `
-    <div class="smith-stage small"><canvas id="smithCanvas" class="px" width="48" height="36"></canvas>
+    <div class="smith-stage small"><canvas id="smithCanvas" class="px" width="100" height="36"></canvas>
       <div class="smith-note">MAX <b>+${maxPlusForForge(forgeLv)}</b><br/>🪨 ${have.st}<br/>⭐ ${have.sf}</div></div>
     <div class="fit-scroll">${iconGridHtml('enh', entries, id || '')}</div>
     <div class="px-inset info-panel">${info}</div>`;

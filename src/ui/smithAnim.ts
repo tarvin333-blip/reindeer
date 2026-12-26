@@ -1,5 +1,5 @@
 // Forge > ENHANCE: the blacksmith hammers the item on the anvil.
-// Canvas is 48×36 logical pixels drawn at an integer scale (pixel art).
+// Canvas is 100×36 logical pixels (wide enough for flying sparks) drawn at an integer scale (pixel art).
 // Timeline (one press): raise → strike (sparks + clang) ×3, the 3rd strike
 // reveals the result: success = gold flash + rising "+N", fail = grey smoke.
 // Sprite sheet `assets/sprites/smith.png`: 4 × 32px frames = idle, raise, swing, strike
@@ -7,9 +7,10 @@
 import { SFX } from '../audio/sfx';
 import { sharedImage } from '../graphics/assetLoader';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
+import { pixelLetter } from '../graphics/pixelText';
 
-const W = 48, H = 36;
-const SX = 8, SY = 1; // sprite top-left in the canvas
+const W = 100, H = 36;
+const SX = W / 2 - 16, SY = 1; // sprite top-left in the canvas
 const ANVIL_X = SX + 20, ANVIL_Y = SY + 24; // anvil face (sprite px 26,23 = strike point)
 type Phase = { t0: number; result: 'ok' | 'fail'; plus: number; hits: number; done: () => void } | null;
 
@@ -17,7 +18,20 @@ let canvas: HTMLCanvasElement | null = null;
 let itemId = '';
 let play: Phase = null;
 let raf = 0;
-let sparks: { x: number; y: number; vx: number; vy: number; life: number; c: string }[] = [];
+/** Hot metal thrown off the anvil: px per second, cools through `hue` (hot to dark) as it ages. */
+interface Spark { x: number; y: number; vx: number; vy: number; age: number; life: number; hue: string[]; float: boolean }
+let sparks: Spark[] = [], last = 0;
+const HOT = ['#ffffff', '#fff0a0', '#ffc040', '#ff7a28', '#b83020'];
+const VIOLET = ['#ffffff', '#ffd8ff', '#e098ff', '#a860f0', '#5a3098'], AURORA = ['#ffffff', '#d0fff0', '#75efff', '#40b8d8', '#2a5a98'];
+
+/** One blow: a flat fan of streaks to both sides, some thrown high, a few embers that hang in the air. */
+function strikeSparks(n: number, power: number, hue: string[]): void {
+  for (let k = 0; k < n; k++) {
+    const side = k % 2 ? 1 : -1, high = k % 5 === 0, a = high ? 1.1 + Math.random() * 0.4 : 0.15 + Math.random() * 0.75, v = (45 + Math.random() * 75) * power;
+    sparks.push({ x: ANVIL_X + 5 + side, y: ANVIL_Y - 1, vx: Math.cos(a) * v * side, vy: -Math.sin(a) * v * 0.8, age: 0, life: 0.35 + Math.random() * 0.5, hue, float: false });
+  }
+  for (let k = 0; k < n / 4; k++) sparks.push({ x: ANVIL_X + 1 + Math.random() * 9, y: ANVIL_Y - 2, vx: (Math.random() - 0.5) * 14, vy: -8 - Math.random() * 12, age: 0, life: 0.7 + Math.random() * 0.7, hue, float: true });
+}
 const iconC = document.createElement('canvas');
 iconC.width = iconC.height = 16;
 const hotC = document.createElement('canvas');
@@ -38,6 +52,7 @@ export function smithBusy(): boolean { return !!play; }
 export function playSmith(result: 'ok' | 'fail', plus: number, done: () => void): void {
   play = { t0: performance.now(), result, plus, hits: 0, done };
   sparks = [];
+  drawItemIcon16(iconC, itemId); // its sheet may still have been loading when the tab opened
   if (!raf) raf = requestAnimationFrame(loop);
 }
 
@@ -97,25 +112,16 @@ function loop(now: number): void {
     STRIKES.forEach((s, i) => {
       if (play && ms >= s && play.hits === i) {
         play.hits++;
-        const last = i === STRIKES.length - 1;
-        SFX.crunch(i);
-        const n = last ? 18 : 8;
-        const cols = last && play.result === 'fail' ? ['#9aa0a8', '#c8ccd2']
-          : last && play.plus > 15 ? ['#75efff', '#fff7cc', '#84ffca']
-          : last && play.plus > 10 ? ['#ffc8ff', '#b58aff', '#fff6b7'] : ['#ffd24a', '#ff9a3a', '#fff4c0'];
-        for (let k = 0; k < n; k++) {
-          const a = -Math.PI * (0.1 + 0.8 * Math.random());
-          const v = 0.6 + Math.random() * (last ? 1.6 : 1.1);
-          sparks.push({ x: ANVIL_X + 5, y: ANVIL_Y - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 22 + Math.random() * 16, c: cols[k % cols.length] });
-        }
-        if (last) setTimeout(() => (play?.result === 'ok' ? SFX.craft() : SFX.lose()), 80);
+        const end = i === STRIKES.length - 1, bad = end && play.result === 'fail';
+        SFX.anvil(i, bad);
+        strikeSparks(bad ? 10 : end ? 44 : 20 + i * 6, bad ? 0.6 : end ? 1.25 : 0.9, play.plus > 15 ? AURORA : play.plus > 10 ? VIOLET : HOT);
+        if (end) setTimeout(() => (play?.result === 'ok' ? SFX.craft() : SFX.lose()), 220);
       }
     });
     // result banner after the 3rd hit
     const r = ms - STRIKES[2];
     if (r > 0) {
       const ok = play.result === 'ok';
-      if (ok && r < 160) { c.fillStyle = `rgba(255,240,180,${0.7 * (1 - r / 160)})`; c.fillRect(0, 0, W, H); }
       if (ok && play.plus > 10 && r < 680) {
         // Two rings of violet embers lift off the anvil on advanced successes.
         const t = r / 680, eased = t * t * (3 - 2 * t);
@@ -129,12 +135,15 @@ function loop(now: number): void {
         }
         c.restore();
       }
-      const rise = Math.min(8, Math.floor(r / 40));
-      c.font = '6px "Press Start 2P", monospace';
-      c.textAlign = 'center';
-      const txt = ok ? `+${play.plus}!` : 'FAIL';
-      c.fillStyle = '#272d42'; c.fillText(txt, W / 2 + 1, 9 - Math.floor(rise / 2) + 1);
-      c.fillStyle = ok ? '#ffd24a' : '#c8ccd2'; c.fillText(txt, W / 2, 9 - Math.floor(rise / 2));
+      // our own pixel letters, big on the empty wall beside the smith, dropping in one after another
+      const letters = [...(ok ? `+${play.plus}!` : 'FAIL')].map(ch => pixelLetter(ch, ok ? 'dmg-crit' : 'dmg-normal')), wide = letters.reduce((n, l) => n + (l ? l.width - 1 : 2), 0);
+      const k = ok ? 2 : 1;
+      let lx = Math.max(0, 19 - (wide * k >> 1));
+      letters.forEach((l, i) => {
+        const t = r - i * 70;
+        if (l && t > 0) c.drawImage(l, lx, 8 + (t < 50 ? -6 : t < 100 ? 2 : 0), l.width * k, l.height * k);
+        lx += (l ? l.width - 1 : 2) * k;
+      });
       if (!ok && r < 700) {
         for (let k = 0; k < 4; k++) {
           const t = (r / 700 + k * 0.25) % 1;
@@ -146,12 +155,28 @@ function loop(now: number): void {
     if (ms >= TOTAL) { const d = play.done; play = null; d(); }
   }
 
-  // sparks: gravity + bounce on the floor, fade
-  sparks = sparks.filter(s => s.life > 0);
+  // the blow itself: a white-hot star on the anvil for a moment, then a smaller yellow one
+  if (play) for (const [i, s] of STRIKES.entries()) {
+    const d = ms - s, bad = i === 2 && play.result === 'fail';
+    if (d < 0 || d > 110 || bad) continue;
+    const R = (i === 2 ? 13 : 8) - (d > 50 ? 4 : 0), x = ANVIL_X + 5, y = ANVIL_Y - 2;
+    for (let k = -R; k <= R; k++) {
+      const w = Math.max(0, Math.round((1 - Math.abs(k) / R) * 2)), col = d > 50 || Math.abs(k) > R * 0.6 ? '#ffd850' : '#ffffff';
+      px(c, x + k, y - (w >> 1), 1, Math.max(1, w), col);
+      if (Math.abs(k) < R * 0.7) px(c, x - (w >> 1), y + k, Math.max(1, w), 1, col);
+    }
+  }
+  // sparks: streaks as long as they are fast, gravity, a bounce on the floor, colour cools down
+  const dt = Math.min(0.05, last ? (now - last) / 1000 : 0);
+  last = now;
+  sparks = sparks.filter(s => (s.age += dt) < s.life);
   for (const s of sparks) {
-    s.x += s.vx; s.y += s.vy; s.vy += 0.09; s.vx *= 0.985; s.life--;
-    if (s.y > H - 4) { s.y = H - 4; s.vy *= -0.35; }
-    if (s.life > 6 || s.life % 2) px(c, s.x, s.y, 1, 1, s.c);
+    if (s.float) { s.vy *= 1 - dt; s.vx += Math.sin(now / 160 + s.life * 40) * 40 * dt; } else s.vy += 190 * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (s.y > H - 3) { s.y = H - 3; s.vy *= -0.35; s.vx *= 0.6; }
+    const q = s.age / s.life, col = s.hue[Math.min(4, Math.floor(q * 5))], tail = s.float ? 0 : Math.min(3, Math.round(Math.hypot(s.vx, s.vy) / 32));
+    const v = Math.hypot(s.vx, s.vy) || 1;
+    for (let k = tail; k >= 0; k--) px(c, s.x - s.vx / v * k, s.y - s.vy / v * k, 1, 1, k ? s.hue[Math.min(4, Math.floor(q * 5) + 1)] : col);
   }
 
   raf = requestAnimationFrame(loop);

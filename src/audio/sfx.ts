@@ -362,7 +362,7 @@ export type SfxSampleKey =
   | 'ui_click'
   | 'fx_win'
   | 'fx_lose'
-  | 'fx_drop' | 'fx_crunch' | 'fx_fuse' | 'fx_heart' | 'fx_orb' | 'fx_hit' | 'fx_gale' | 'fx_polar'
+  | 'fx_drop' | 'fx_anvil' | 'fx_crunch' | 'fx_fuse' | 'fx_heart' | 'fx_orb' | 'fx_hit' | 'fx_gale' | 'fx_polar'
   | 'fx_ready' | 'fx_fight' | 'fx_craft' | 'fx_fail' | 'fx_deny' | 'ui_spin';
 
 const ALL_SFX_KEYS: SfxSampleKey[] = [
@@ -381,7 +381,7 @@ const ALL_SFX_KEYS: SfxSampleKey[] = [
   // PATCH 24: PixelLab win/lose jingles
   'fx_win', 'fx_lose',
   // PATCH 248: the owner's picks (tools/sound/build.py cuts them to the length of their animations)
-  'fx_drop', 'fx_crunch', 'fx_fuse', 'fx_heart', 'fx_orb', 'fx_hit', 'fx_gale', 'fx_polar',
+  'fx_drop', 'fx_anvil', 'fx_crunch', 'fx_fuse', 'fx_heart', 'fx_orb', 'fx_hit', 'fx_gale', 'fx_polar',
   'fx_ready', 'fx_fight', 'fx_craft', 'fx_fail', 'fx_deny', 'ui_spin',
   'farm_seed', 'farm_sweep', 'farm_pluck', 'farm_giant', 'farm_sell', 'farm_pat', 'farm_cast', 'farm_catch'
 ];
@@ -714,6 +714,10 @@ export const SFX = {
   /** Merged Power Block heartbeat: lub and dub sit exactly on the block's own beat (HEART_DUB in physics.ts). */
   heartbeat: () => {
     playSfxSample('fx_heart', 0.46, 1, () => { tone(72, 0.13, 'sine', 0.085, 44); tone(64, 0.11, 'sine', 0.055, 42, 0.24); });
+  },
+  /** The smith's hammer on the anvil: rings clear, a little higher with every blow; a failed piece answers low and short. */
+  anvil: (step = 0, bad = false) => {
+    playFit('fx_anvil', bad ? 0.5 : 0.46 + step * 0.05, bad ? 0.66 : 1 + step * 0.06, bad ? { dur: 0.3, fall: 0.2 } : {}, () => SFX.crunch(step));
   },
   /** One hard block giving way (skill block-breaks, one per block): pitch climbs with the chain, quick rolls stay crisp. */
   crunch: (step = 0) => {
