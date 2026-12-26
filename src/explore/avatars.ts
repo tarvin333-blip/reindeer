@@ -8,8 +8,9 @@ import { onlineOn, type Walker } from '../online/world';
 import { fetchRoamers } from '../online/pvpService';
 import type { PvpHeroProfile } from '../online/pvpTypes';
 import { getRoster } from '../state/roster';
-import { pickAvatars, placeAvatars } from '../data/avatarPicks';
+import { BRAWL, pickAvatars, placeAvatars } from '../data/avatarPicks';
 import { save } from '../state/saveStore';
+import { clearBrawls, findFoe, startBrawl, type Foe } from './brawl';
 
 const WALK = 30, RUN = 46, SIGHT = 84, BREATH = 5;
 export interface Avatar extends Walker {
@@ -18,8 +19,11 @@ export interface Avatar extends Walker {
   rest: number;
   /** seconds it has been running after the hero; negative = catching its breath */
   run: number;
-  /** seconds its greeting stays up */
+  /** seconds its greeting (or `say`) stays up */
   hello: number;
+  say?: string;
+  /** seconds before it takes on another monster */
+  tired: number;
 }
 export const isAvatar = (w: Walker): w is Avatar => 'avatar' in w;
 
@@ -28,6 +32,7 @@ export interface Ground {
   tiles: () => { x: number; y: number; far: number }[];
   path: (fx: number, fy: number, x: number, y: number) => { x: number; y: number }[];
   free: (x: number, y: number) => boolean;
+  foes: () => Foe[];
 }
 let trip: object | null = null;
 let list: Avatar[] = [];
@@ -42,19 +47,22 @@ async function gather(map: Map2, g: Ground): Promise<void> {
   list = spots.map(({ x, y }, i) => {
     const p = who[i];
     return { id: p.id, name: p.name, classId: p.classId, level: p.level, gear: p.look, x, y, sx: x, sy: y, vx: 0, vy: 0, movedAt: now, seen: now,
-      face: 1, walking: false, seed: map.seed, mode: '', pk: false, busy: false, avatar: p, path: [], rest: 1 + rnd() * 3, run: 0, hello: 0 };
+      face: 1, walking: false, seed: map.seed, mode: '', pk: false, busy: false, avatar: p, path: [], rest: 1 + rnd() * 3, run: 0, hello: 0, tired: 4 + rnd() * 6 };
   });
 }
 
 /** Walk them on. `pk` = the hero is looking for a fight. `here` = players who are really online on this map: never shown twice. */
 export function tickAvatars(map: Map2, g: Ground, dt: number, pk: boolean, here: Walker[]): Avatar[] {
   if (!onlineOn()) { trip = null; return list = []; }
-  if (trip !== map) { trip = map; list = []; void gather(map, g); }
+  if (trip !== map) { trip = map; list = []; clearBrawls(); void gather(map, g); }
   const out = list.filter(a => !here.some(w => w.id === a.id));
   if (map.paused) { for (const a of out) a.walking = false; return out; }
   for (const a of out) {
     a.pk = pk;
     a.hello = Math.max(0, a.hello - dt);
+    if (!a.hello) a.say = undefined;
+    a.tired = Math.max(0, a.tired - dt);
+    if (a.busy) continue; // somewhere inside the dust
     const dx = map.hx - a.sx, dy = map.hy - a.sy, d = Math.hypot(dx, dy) || 1;
     if (a.run < 0) a.run = Math.min(0, a.run + dt);
     if (pk && map.grace <= 0 && a.run >= 0 && d < SIGHT) {
@@ -65,6 +73,15 @@ export function tickAvatars(map: Map2, g: Ground, dt: number, pk: boolean, here:
       continue;
     }
     if (a.run > 0) a.run = 0;
+    const foe = findFoe(a, g.foes(), map.hx, map.hy);
+    if (foe) { // at them!
+      const fx = foe.x - a.sx, fy = foe.y - a.sy, l = Math.hypot(fx, fy) || 1;
+      a.path = [];
+      if (l < BRAWL.meet) { startBrawl(a, foe); continue; }
+      a.walking = step(a, fx / l, fy / l, RUN * dt, g);
+      if (!a.walking) a.tired = 3; // something is in the way
+      continue;
+    }
     if (!pk && d < 40) { // good manners: stand still and look at whoever comes up
       a.path = []; a.walking = false;
       a.face = dx < 0 ? -1 : 1;
@@ -80,7 +97,11 @@ export function tickAvatars(map: Map2, g: Ground, dt: number, pk: boolean, here:
     }
     a.walking = false;
     if ((a.rest -= dt) > 0) continue;
-    const near = g.tiles().filter(t => Math.abs(t.x - a.sx) < 220 && Math.abs(t.y - a.sy) < 220), to = near[Math.floor(Math.random() * near.length)];
+    // rested heroes go where the monsters are; those who strayed far off drift back towards the player, so the map feels lived in
+    const near = g.tiles().filter(t => Math.abs(t.x - a.sx) < 220 && Math.abs(t.y - a.sy) < 220), any = () => near[Math.floor(Math.random() * near.length)];
+    const prey = a.tired <= 0 && Math.random() < 0.6 ? findFoe(a, g.foes(), map.hx, map.hy, 240) : undefined;
+    const far = d > 280 && near.length ? [any(), any(), any(), any()].sort((p, q) => Math.hypot(p.x - map.hx, p.y - map.hy) - Math.hypot(q.x - map.hx, q.y - map.hy))[0] : undefined;
+    const to = prey ?? far ?? any();
     a.path = to ? g.path(a.sx, a.sy, to.x, to.y).slice(0, 40) : [];
     a.rest = 1;
   }

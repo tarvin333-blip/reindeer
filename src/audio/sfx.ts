@@ -787,6 +787,8 @@ export const SFX = {
     tone(1046.5, 0.22, 'sine', 0.09, 1567.98, 0.07);
     tone(1567.98, 0.28, 'sine', 0.065, 2093, 0.13);
   },
+  /** Two fighters roll about in the dust somewhere near (`near` 0..1). */
+  scuffle: (near: number) => { playFit('fx_hit', 0.2 * near, 0.8 + Math.random() * 0.5, { dur: 0.3, fall: 0.15 }); },
   bossHit: () => {
     playSfxSample('boss_hit', 0.62, 0.94 + Math.random() * 0.12, () => {
       tone(110, 0.32, 'sine', 0.2, 30);

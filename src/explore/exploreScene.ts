@@ -5,6 +5,8 @@ import { gearLookSheets, myGear, warmGear } from '../graphics/gearLook';
 import { openDev } from '../ui/devMode';
 import { challenge, elsewhere, isLive, onlineOn, peekZone, placeMe, registerChallenge, walkOthers, wildsArea, type Walker } from '../online/world';
 import { ensurePlayerPvpId } from '../online/pvpTypes';
+import { brawlArt, drawBrawl, drawBursts, endBrawl, hurtBy, tickBrawls, type Brawl } from './brawl';
+import { thanks } from '../data/avatarPicks';
 import { dropAvatar, isAvatar, tickAvatars, tireAvatars, type Avatar, type Ground } from './avatars';
 import { cancelLiveDuel, duelStarted, hostWildsDuel, joinWildsDuel, waitingIn } from '../battle/liveDuel';
 import { triggerAppShake } from '../battle/physics';
@@ -108,6 +110,8 @@ interface Monster {
   warden?: boolean;
   /** extra reward when beaten (deep pit, ambushes) */
   onWin?: () => void;
+  /** an avatar is fighting it in a cloud of dust (PATCH 292) */
+  brawl?: Brawl;
 }
 interface Chest { id: number; x: number; y: number; opened: boolean; lid: number; raised: boolean }
 interface EventPoi { id: number; x: number; y: number; kind: string; done: boolean; armed: boolean; /** px the picture stands behind the spot where the hero stops */ lift?: number }
@@ -922,6 +926,7 @@ function wildsArt(map: NonNullable<typeof ex>): string[] {
   if (map.door) imgs.push(doorArtPath());
   if (map.door?.guard) imgs.push(getBossStandAssetPath(REALMS[50]));
   if (map.pools.length) imgs.push(poolArt(), `${import.meta.env.BASE_URL}assets/winter/deep.webp`);
+  if (onlineOn()) imgs.push(brawlArt());
   imgs.push(...poiPaths(map.zone), ...courtArt(), ...wildStrikeArt(save.classId));
   return imgs.filter((p): p is string => !!p);
 }
@@ -967,9 +972,11 @@ export function exploreHomeClick(): void {
 function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
   return (won, home) => {
     if (!ex) { showScreen('lobbyScreen'); return; }
+    const mate = m.brawl?.by;
     if (won) {
       m.dead = true;
       rememberDefeat(ex, m);
+      if (mate) { const n = helped(ex, m); window.setTimeout(() => showToast(`${mate.name} thanks you for the help: +${n}\u00a0G`), 500); }
       if (m.elite) addLoot('star_frag', 1);
       if (m.onWin) window.setTimeout(() => m.onWin?.(), 350);
       if (m.boss) {
@@ -987,6 +994,7 @@ function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
         if (!home) window.setTimeout(() => showModal('🏆 ZONE CLEARED!', message + hellNote + '<br><b>The chain on the hoard has fallen off. Open it before you go!</b>', [{ label: 'AWESOME!', cls: 'btn-gold' }]), 350);
       } else persistExpedition();
     } else {
+      endBrawl(m, false);
       // fled: shove the monster away and give a grace period
       const a = Math.atan2(m.y - ex.hy, m.x - ex.hx);
       const nx = m.x + Math.cos(a) * 50;
@@ -1013,7 +1021,21 @@ function engage(m: Monster, firstStrike = false): void {
   SFX.click();
   const stage = m.warden ? jailerStage(ex.zone) : makeEncounterStage(ex.zone, m.elite, m.type);
   stage.siteScene = m.guardOf != null ? 11 : m.siteScene;
-  startEncounterBattle(stage, m.elite, onEncounterReturn(m), ex.difficulty, firstStrike);
+  // joining an avatar's brawl: the monster has already taken some blows
+  const edge = m.brawl ? { hp: hurtBy(m) } : undefined;
+  if (m.brawl) m.brawl.joined = true;
+  startEncounterBattle(stage, m.elite, onEncounterReturn(m), ex.difficulty, firstStrike, edge);
+}
+/** The hero beat the monster an avatar was fighting: a thank-you in coins on top of the full reward. */
+function helped(st: ExploreState, m: Monster): number {
+  const by = m.brawl?.by, n = thanks(st.zone, m.elite);
+  if (!by) return 0;
+  endBrawl(m, true);
+  by.say = 'THANK YOU!'; by.hello = 5; by.rest = 3;
+  save.coins += n;
+  bumpQuest('avatar_help');
+  persistSave();
+  return n;
 }
 
 function rememberDefeat(st: ExploreState, m: Monster): void {
@@ -1122,7 +1144,8 @@ function backFromPk(won: boolean | null): void {
 const ground = (st: ExploreState): Ground => (floorOf?.st === st ? floorOf : floorOf = { st, g: {
   tiles: () => (floorTiles?.st === st ? floorTiles : floorTiles = { st, list: st.reachable.filter(i => ((i / MW) | 0) >= bank + 3 && !st.magma?.hot[i]).map(i => ({ x: (i % MW) * T + 8, y: ((i / MW) | 0) * T + 8, far: st.dist[i] })) }).list,
   path: (fx, fy, x, y) => findPath(st, fx, fy, x, y),
-  free: (x, y) => y > bank * T && canStand(st, x, y)
+  free: (x, y) => y > bank * T && canStand(st, x, y),
+  foes: () => st.monsters
 } }).g;
 let floorOf: { st: ExploreState; g: Ground } | undefined, floorTiles: { st: ExploreState; list: { x: number; y: number; far: number }[] } | undefined;
 
@@ -1182,6 +1205,7 @@ function drawHeroes(c: CanvasRenderingContext2D, st: ExploreState, camX: number,
   for (const w of heroes) {
     const d = Math.hypot(w.sx - st.hx, w.sy - st.hy);
     const away = isAvatar(w) ? w : undefined;
+    if (away?.busy) continue; // drawn inside the cloud
     if (away && d < 60 && !w.met) { away.hello = 2; if (!pk.on) SFX.click(); }
     if (!away && !pk.met.has(w.id)) { pk.met.add(w.id); showToast(`${w.name} is on this map!`); SFX.win(); }
     if (d < 90 && !w.met) { w.met = true; bumpQuest('meet_hero'); }
@@ -1198,7 +1222,7 @@ function drawHeroes(c: CanvasRenderingContext2D, st: ExploreState, camX: number,
       c.fillRect(x - Math.round(sh / 2), foot - 3, sh, 3);
       drawSquash(c, sp, x, foot - pose.lift, sp.width, pose.sx, pose.sy, a.faceS, a.moving * 0.07 * w.face);
       drawText(c, w.name, x, foot - 34, w.pk ? '#ff7a86' : away ? '#dccbff' : '#bfe6ff', true);
-      if (away && d < 70) drawText(c, away.hello > 0 ? (w.pk ? 'FIGHT ME!' : 'HELLO!') : `AVATAR LV.${w.level}`, x, foot - 45, away.hello > 0 ? '#ffe9a8' : '#b9aad6', true);
+      if (away && (d < 70 || away.hello > 0)) drawText(c, away.hello > 0 ? away.say ?? (w.pk ? 'FIGHT ME!' : 'HELLO!') : `AVATAR LV.${w.level}`, x, foot - 45, away.hello > 0 ? '#ffe9a8' : '#b9aad6', true);
       if (w.busy) drawText(c, 'IN BATTLE', x, foot - 44, '#ffdc81');
       if (target === w) {
         c.fillStyle = '#ff5a6e';
@@ -1206,6 +1230,30 @@ function drawHeroes(c: CanvasRenderingContext2D, st: ExploreState, camX: number,
       }
     } });
   }
+}
+
+/** A place where a monster may turn up: away from the hero, the gate and the guardian. */
+function lair(st: ExploreState, away: number): { x: number; y: number } | undefined {
+  for (let tries = 0; tries < 30; tries++) {
+    const idx = st.reachable[Math.floor(Math.random() * st.reachable.length)];
+    const x = (idx % MW) * T + 8, y = ((idx / MW) | 0) * T + 8;
+    if (st.pass && y < (bank + 2) * T) continue;
+    if (Math.hypot(x - st.hx, y - st.hy) < away || Math.hypot(x - st.gate.x, y - st.gate.y) < 110) continue;
+    if (Math.abs(x - (st.bossRoom.cx * T + 8)) < 10 * T && Math.abs(y - (st.bossRoom.cy * T + 8)) < 7 * T) continue;
+    return { x, y };
+  }
+  return undefined;
+}
+
+/** A soft thump from the nearest cloud of dust, now and then. */
+let thumpAt = 0;
+function scuffle(st: ExploreState): void {
+  const now = performance.now();
+  if (now < thumpAt) return;
+  const d = Math.min(...st.monsters.filter(m => m.brawl).map(m => Math.hypot(m.x - st.hx, m.y - st.hy)));
+  if (d > 130) return;
+  thumpAt = now + 620 * (Math.random() < 0.4 ? 2 : 1);
+  SFX.scuffle(1 - d / 150);
 }
 
 function tickMapAttack(st: ExploreState, dt: number): boolean {
@@ -1226,6 +1274,7 @@ function tickMapAttack(st: ExploreState, dt: number): boolean {
   if (m.dead || !st.monsters.includes(m)) return true;
   bumpQuest('wild_attack');
   if (a.quick && quickEligible(st,m)) {
+    const mate = m.brawl?.by.name, extra = mate ? helped(st, m) : 0;
     m.dead = true;
     rememberDefeat(st,m);
     const r = grantQuickKill(makeEncounterStage(st.zone,false,m.type));
@@ -1234,7 +1283,7 @@ function tickMapAttack(st: ExploreState, dt: number): boolean {
     st.monsters = st.monsters.filter(m => !m.dead);
     persistExpedition();
     m.onWin?.();
-    showToast(`QUICK KILL! +${r.coins}\u00a0G • +${r.xp} XP${r.levelUp ? ' • LEVEL UP!' : ''} • ${r.items.join(' • ')}`);
+    showToast(`QUICK KILL! +${r.coins}\u00a0G${mate ? ` • ${mate} thanks you: +${extra}\u00a0G` : ''} • +${r.xp} XP${r.levelUp ? ' • LEVEL UP!' : ''} • ${r.items.join(' • ')}`);
     SFX.win();
     return true;
   }
@@ -1726,7 +1775,7 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
       if (ex.path.length) ex.poolVisit = pool;
       return;
     }
-    const met = heroes.find(w => isAvatar(w) && Math.abs(w.sx - wx) < 14 && wy < w.sy + 12 && wy > w.sy - 26 && Math.hypot(w.sx - ex!.hx, w.sy - ex!.hy) < 60);
+    const met = heroes.find(w => isAvatar(w) && !w.busy && Math.abs(w.sx - wx) < 14 && wy < w.sy + 12 && wy > w.sy - 26 && Math.hypot(w.sx - ex!.hx, w.sy - ex!.hy) < 60);
     if (met && isAvatar(met) && !resting()) { pointerDown = false; fightAvatar(ex, met); return; }
     const gate = ex.door;
     if (gate && !gate.open && Math.abs(wx - gate.x) < 40 && wy > gate.foot - 88 && wy < gate.y + 6 && ex.explored[gate.front]) {
@@ -1736,6 +1785,8 @@ function pointerToWalk(e: PointerEvent, canvas: HTMLCanvasElement): void {
       ex.walking = ex.path.length > 0;
       return;
     }
+    const row = ex.monsters.find(m => m.brawl && Math.abs(m.x - wx) < 26 && wy < m.y + 12 && wy > m.y - 46 && inStrikeRange(ex!, m));
+    if (row) { pointerDown = false; startMapAttack(row); return; }
     const chest = ex.chests.find(ch => ch.opened && Math.hypot(ch.x - wx, ch.y - 4 - wy) < 14 && Math.hypot(ch.x - ex!.hx, ch.y - ex!.hy) <= 40);
     if (chest) {
       chest.raised = !chest.raised;
@@ -1983,7 +2034,7 @@ function updateHud(): void {
     button.classList.toggle('in-range', !!target);
     button.classList.toggle('quick-ready', !!target && !!ex && quickEligible(ex,target));
   }
-  set('exAttackHint', ex?.attack ? (ex.attack.target ? 'STRIKING...' : 'MISS') : target && ex ? `LV.${save.level} vs LV.${enemyLevel(ex,target)} • ${quickEligible(ex,target) ? 'QUICK KILL' : 'FIRST STRIKE'}` : `LV.${save.level} • Range ${wildStrikeRange(save.classId)/T} tiles`);
+  set('exAttackHint', ex?.attack ? (ex.attack.target ? 'STRIKING...' : 'MISS') : target && ex ? `LV.${save.level} vs LV.${enemyLevel(ex,target)} • ${quickEligible(ex,target) ? 'QUICK KILL' : target.brawl ? 'LEND A HAND' : 'FIRST STRIKE'}` : `LV.${save.level} • Range ${wildStrikeRange(save.classId)/T} tiles`);
   const foe = ex && !ex.paused ? pkTarget(ex) : undefined;
   if (foe && button) { button.classList.add('in-range'); set('exAttackHint', `${pk.on ? 'ATTACK' : 'CHALLENGE'} ${foe.name} LV.${foe.level}`); }
   const pkBtn = document.getElementById('exPk');
@@ -2131,6 +2182,11 @@ function tick(st: ExploreState, dt: number): void {
       if (m.armed && !st.paused && st.grace <= 0 && dh < 52 && (!st.court || clearSight(st,m))) { m.armed = false; bossModal(m); return; }
       continue;
     }
+    if (m.brawl) { // it has its hands full; walking into the cloud means lending a hand
+      m.chasing = false;
+      if (st.grace <= 0 && !st.paused && dh < 13) { engage(m); return; }
+      continue;
+    }
     const own = realmFoe(m.type), foe = own ?? wildFoe(m.type);
     const aggro = m.elite ? 96 : foe?.reach ?? 66;
     m.chasing = st.grace <= 0 && dh < aggro;
@@ -2160,18 +2216,10 @@ function tick(st: ExploreState, dt: number): void {
   const alive = st.monsters.filter(m => !m.elite && !m.boss).length;
   if (st.spawnT <= 0) {
     st.spawnT = 9 + Math.random() * 6;
-    if (alive < 24) {
-      for (let tries = 0; tries < 30; tries++) {
-        const idx = st.reachable[Math.floor(Math.random() * st.reachable.length)];
-        const px = (idx % MW) * T + 8;
-        const py = ((idx / MW) | 0) * T + 8;
-        if (st.pass && py < (bank + 2) * T) continue;
-        if (Math.hypot(px - st.hx, py - st.hy) < 160 || Math.hypot(px - st.gate.x, py - st.gate.y) < 110) continue;
-        if (Math.abs(px - (st.bossRoom.cx * T + 8)) < 10 * T && Math.abs(py - (st.bossRoom.cy * T + 8)) < 7 * T) continue;
-        const types = roamingTypes(st);
-        st.monsters.push(newMonster(st, types[Math.floor(Math.random() * types.length)], px, py, false));
-        break;
-      }
+    const at = alive < 24 ? lair(st, 160) : undefined;
+    if (at) {
+      const types = roamingTypes(st);
+      st.monsters.push(newMonster(st, types[Math.floor(Math.random() * types.length)], at.x, at.y, false));
     }
   }
 
@@ -2371,6 +2419,14 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
   placeMe(wildsArea(st.zone), { id: ensurePlayerPvpId(), name: save.name, classId: save.classId, level: save.level || 1, x: st.hx, y: st.hy, walking: st.walking && !st.paused, seed: st.seed, mode: st.difficulty, gear: myGear(), pk: pk.on, busy: st.paused || resting() });
   const online = onlineOn() ? walkOthers(dt) : [];
   heroes = [...online, ...tickAvatars(st, ground(st), dt, pk.on, online)];
+  if (!st.paused && !encounter.active) {
+    for (const r of tickBrawls(st.monsters, dt)) {
+      r.a.say = r.won ? 'GOT IT!' : 'TOO STRONG!'; r.a.hello = 3;
+      const at = r.won ? lair(st, 240) : undefined; // beaten, it turns up somewhere else at once: nobody takes monsters away from the player
+      if (at) { r.m.x = at.x; r.m.y = at.y; }
+    }
+    scuffle(st);
+  }
   if (pk.on && !st.paused && !resting() && st.grace <= 0 && !encounter.active && !jumping(st)) {
     const foe = heroes.find((w): w is Avatar => isAvatar(w) && w.run > 0 && Math.hypot(w.sx - st.hx, w.sy - st.hy) < 13);
     if (foe) fightAvatar(st, foe, true);
@@ -2474,6 +2530,7 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     } });
   }
   const marked = st.attack ? st.attack.target : attackTarget(st);
+  drawBursts(c, camX, camY, q);
   for (const m of st.monsters) {
     if (m.dead || Math.abs(m.x-camX-VW/2)>VW/2+40 || Math.abs(m.y-camY-VH/2)>VH/2+40) continue;
     const a = monAnim.get(m) ?? { faceS: m.face > 0 ? -1 : 1, lx: m.x, ly: m.y, moving: 0, chaseT: -9, wasChasing: false, out: 1 };
@@ -2484,6 +2541,20 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
     if (m.chasing && !a.wasChasing) a.chaseT = tSec;
     a.wasChasing = m.chasing;
     a.faceS = easeToward(a.faceS, m.face > 0 ? -1 : 1, dt); // sprites face LEFT
+    const brawl = m.brawl;
+    if (brawl) {
+      q.push({ y: m.y + 1, draw: () => {
+        const x = Math.round(m.x - camX), y = Math.round(m.y - camY) + 6, by = brawl.by, w = 36 * (m.elite ? 1.25 : 1);
+        drawBrawl(c, m, x, y, (who, dx, dy) => {
+          const sp = who === 'foe' ? minionSprite(m.type) : mapHeroFrame(true, tSec * 9, tSec, by.classId, by.gear);
+          if (sp) drawSquash(c, sp, x + dx, y + dy, who === 'foe' ? w : sp.width, 1, 1, who === 'foe' ? (dx > 0 ? 1 : -1) : dx > 0 ? -1 : 1, dx * 0.02);
+        });
+        const near = marked === m;
+        drawText(c, near ? `HELP ${by.name}!` : by.name, x, y - 62, near && tSec % 0.8 < 0.55 ? '#ffe08a' : '#dccbff', true);
+        drawText(c, (m.elite ? 'ELITE ' : '') + 'LV.' + enemyLevel(st, m), x, y - 73, m.elite ? '#f6c94a' : '#fffaf0', true);
+      } });
+      continue;
+    }
     q.push({ y: m.boss && st.court ? m.y+40 : m.y, draw: () => {
       const sp = m.boss ? bossSprite(st.zone) : m.warden ? wardenSprite() : minionSprite(m.type);
       const sc = m.boss ? 2.1 : m.elite ? 1.35 : 1;

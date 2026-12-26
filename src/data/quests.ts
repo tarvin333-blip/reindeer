@@ -19,7 +19,7 @@ export type QKey =
   | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'deep_fish' | 'deep_new' | 'deep_rare' | 'tackle' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'evolve' | 'fish'
   | 'class_power' | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
-  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
+  | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'avatar_help' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
 
 /** Quest-only perks ("special blocks" that never drop). */
 export type QuestPerk = 'opening_star' | 'chain_star' | 'orb_magnet';
@@ -136,6 +136,10 @@ export const QUESTS: QuestDef[] = [
   { id: 'qe_meet', chain: 'online', npc: 'elder', title: 'Footprints in the Snow', target: 1, key: 'meet_hero',
     teach: 'Other heroes explore the same Wilds as you. The World Map shows who is out there: <b>JOIN</b> puts you on their map. While players are away, their <b>avatars</b> walk the Wilds for them. Go and say hello!',
     goal: 'Walk up to another hero or an avatar in the Wilds', reward: { gems: 2, coins: 150 }, go: 'wilds' },
+
+  { id: 'qe_brawl', chain: 'brawl', npc: 'elder', title: 'Into the Dust', target: 2, key: 'avatar_help', minLevel: 3,
+    teach: 'See a cloud of <b>dust</b> in the Wilds? A hero is fighting a monster in there. Walk in or press <b>ATTACK</b> to help: the monster is already hurt, you get the full reward, and the hero pays a thank-you.',
+    goal: 'Help 2 heroes in the Wilds', reward: { gems: 2, coins: 200 }, go: 'wilds' },
 
   { id: 'qe_rival', chain: 'online', npc: 'elder', title: 'Rivals on the Road', target: 2, key: 'avatar_win', minLevel: 4,
     teach: 'Stand beside an avatar and press <b>ATTACK</b> to challenge it. With <b>PK on</b> the avatars come for you! Their owners lose nothing, and you keep your coins and gear even if you fall.',

@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-292",
+      "tag": "NEW",
+      "title": "NOBODY WALKS ALONE",
+      "art": "news",
+      "text": "The Wilds are full of heroes now, and they do not wait for you to start a fight.",
+      "lines": [
+        "Up to eight avatars of real players on every map",
+        "See a cloud of dust? Jump in and help for a full reward",
+        "Vanguard armour and Cleric healing now power their strikes"
+      ],
+      "from": "2026-12-26",
+      "to": "2027-02-28",
+      "go": "wilds"
+    },
+    {
       "id": "patch-289",
       "tag": "NEW",
       "title": "HANDS IN THE EARTH",
@@ -55,21 +70,6 @@
         "New looks: Demon Lord, Seraph, Nine-Tailed Fox and more",
         "Each one leaps out of its block with its own burst",
         "Dream Eggs lie with the guardians of the Wilds"
-      ],
-      "from": "2026-12-25",
-      "to": "2027-02-28",
-      "go": "farm"
-    },
-    {
-      "id": "patch-286",
-      "tag": "NEW",
-      "title": "SUMMER AT LAST",
-      "art": "news",
-      "text": "The Season Engine has learned a fourth season, and light and shade have come to every farm.",
-      "lines": [
-        "Season Engine LV.3 opens SUMMER",
-        "Rainbow Corn and Popsicle Flowers grow in the sun",
-        "Shadows of trees and drifting clouds in all four seasons"
       ],
       "from": "2026-12-25",
       "to": "2027-02-28",
