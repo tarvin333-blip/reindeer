@@ -493,7 +493,7 @@ function artInfoHtml(): string {
       ${next ? `<br/><span style="color:var(--sage-d);"><b>Next:</b> ${a.ranks[rank]}</span>` : ''}
       ${next && save.level < next.level ? `<br/><span style="color:var(--berry-d);">🔒 Needs hero LV.${next.level}</span>` : ''}
       <br/><span style="color:var(--ink-muted); font-size:12px;">${[3, 5].filter(n => n > rank).map(n => `Rank ${n}: new move`).join(' • ') || 'Every move of your class art is yours.'}</span></div>
-    <div class="info-actions"><button class="px-btn" onclick="respecSkillsClick()">↺ RESET</button>
+    <div class="info-actions">${resetBtn()}
       <button class="px-btn btn-gold" ${!next || save.level < next.level || sp < next.cost ? 'disabled' : ''} onclick="upgradeArtClick()">${next ? `⬆ RANK ${next.rank} (${next.cost} SP)` : 'MAX'}</button></div>`;
 }
 
@@ -542,7 +542,7 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
         ${nextTxt && lv > 0 ? `<br/><span style="color:var(--sage-d);"><b>Next:</b> ${nextTxt}</span>` : ''}
         ${imbueText(sel.id, lv) ? `<br/><span style="color:var(--lav-d, #6a5a92);">${imbueText(sel.id, lv)}</span>` : ''}
         <br/><span style="color:var(--ink-muted); font-size:12px;">${isActive ? `Fires by itself when you break ${sel.need} ${color} blocks.` : 'Always on: changes how the board or your strikes work.'}</span></div>
-      <div class="info-actions"><button class="px-btn" onclick="respecSkillsClick()">↺ RESET</button>
+      <div class="info-actions">${resetBtn()}
         <button class="px-btn btn-gold" ${lv >= MAX_SKILL_LV || sp < skillCost(lv) || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv >= MAX_SKILL_LV ? 'MAX' : `${lv === 0 ? 'UNLOCK' : '⬆ LV UP'} (${skillCost(lv)} SP)`}</button></div>`;
   }
   const ultLv = ULT_UPGRADABLE[save.classId] ? ultLevel(save.classId) : 0;
@@ -566,10 +566,25 @@ export function upgradeSkillClick(id: string): void {
   renderLobby();
 }
 
+// RESET asks inside the game: a second tap within 3 s (PATCH 294, the browser popup is gone)
+let resetArmed = 0;
+const resetAsked = (): boolean => performance.now() - resetArmed < 3000;
+function resetBtn(): string {
+  return `<button class="px-btn${resetAsked() ? ' btn-berry' : ''}" onclick="respecSkillsClick()">${resetAsked() ? '↺ SURE?' : '↺ RESET'}</button>`;
+}
 export function respecSkillsClick(): void {
-  if (!confirm('Reset all skills and refund every skill point?')) return;
+  if (!resetAsked()) {
+    const t = resetArmed = performance.now();
+    SFX.click();
+    showToast('Tap again to reset. Every skill point comes back.');
+    renderLobby();
+    setTimeout(() => { if (resetArmed === t) { resetArmed = 0; renderLobby(); } }, 3000);
+    return;
+  }
+  resetArmed = 0;
   respecSkills();
   persistSave();
+  showToast('Skills reset. Your points are back.');
   renderLobby();
 }
 
