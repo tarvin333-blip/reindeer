@@ -13,7 +13,7 @@ void import('../src/graphics/stageClock').then(({ stageNow, strikeStop, STOP }) 
     let last = stageNow(), still = 0;
     const from = t;
     strikeStop(b);
-    run(from + 3700, () => { const n = stageNow(); assert.ok(n >= last && n <= t, 'never backwards, never ahead'); if (n === last) still++; last = n; });
+    run(from + 4300, () => { const n = stageNow(); assert.ok(n >= last && n <= t, 'never backwards, never ahead'); if (n === last) still++; last = n; });
     assert.ok(Math.abs(still - STOP[b][0]) <= 2, `${b} hangs ${still}`);
     assert.equal(stageNow(), t, `${b}: the picture has caught up`);
   }

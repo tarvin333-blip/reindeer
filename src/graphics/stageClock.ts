@@ -21,7 +21,7 @@ export function stageNow(): number {
 }
 
 /** How hard a blow lands: [picture hangs, then slow motion] in ms. */
-export const STOP = { light: [110, 0], heavy: [320, 380], last: [420, 520], crit: [500, 620], kill: [600, 780] } as const;
+export const STOP = { light: [110, 0], heavy: [320, 380], last: [420, 520], crit: [620, 860], kill: [700, 900] } as const;
 export type Blow = keyof typeof STOP;
 /** What a blow adds to the time its pose has to stay on screen. */
 export const stopMs = (b: Blow): number => STOP[b][0] + Math.round(STOP[b][1] * (1 - rate));
@@ -32,6 +32,23 @@ export const stopMs = (b: Blow): number => STOP[b][0] + Math.round(STOP[b][1] * 
  */
 export const turnOf = { free: 0 };
 export const bookStage = (ms: number): void => { turnOf.free = Math.max(turnOf.free, performance.now() + ms); };
+
+/**
+ * PATCH 303 (user: "one at a time, in a queue"): skills, set skills, counters and enemy moves stand in ONE line. The first
+ * one starts when the stage is free and `ready`, books it at once, and only then the next one is asked. False = the fight is over.
+ */
+let line: Promise<unknown> = Promise.resolve();
+export function stageTurn(ready: () => boolean, alive: () => boolean, book: number): Promise<boolean> {
+  const mine = line.then(async () => {
+    const from = performance.now();
+    while (alive() && performance.now() - from < 9000 && (performance.now() < turnOf.free || !ready())) await new Promise<void>(r => { window.setTimeout(r, 30); });
+    if (!alive()) return false;
+    bookStage(book);
+    return true;
+  });
+  line = mine;
+  return mine;
+}
 
 /** Blood, the shake and everything else that follows a blow comes when the picture moves again, never on top of the stop. */
 export function afterStop(b: Blow, then: () => void): void {

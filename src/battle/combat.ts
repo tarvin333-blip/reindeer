@@ -9,7 +9,7 @@ import { PAL } from '../graphics/pixelArtFx';
 import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { cancelEnemyCast, classImpact, enemyCast } from '../graphics/bossFx';
 import { FLASH_MS, powerFlash } from '../graphics/powerFlash';
-import { afterStop, bookStage, stopMs, strikeStop, turnOf, type Blow } from '../graphics/stageClock';
+import { afterStop, bookStage, stageTurn, stopMs, strikeStop, turnOf, type Blow } from '../graphics/stageClock';
 import { CRUMBLE, crumble, crumbles } from '../graphics/deathFx';
 import { CUT_GAP, PEAK, arrowShot, cuts, cutsHit, shots } from '../graphics/hitFx';
 import { isChibi } from '../graphics/chibiBoss';
@@ -194,14 +194,34 @@ export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj
  * AND the player has actually detonated puzzle blocks (dmg / heal / shield > 0)!
  */
 let wantAt = 0;
+/** Darkness, a star on the weapon, CHING: every move is announced (PATCH 303). */
+function bling(who: 'hero' | 'boss', len: number): Promise<void> {
+  const f = powerFlash(who, len + 120);
+  playStage(f.ms, f.draw, who === 'boss');
+  SFX.ching(who === 'boss');
+  return sleep(len);
+}
+/** A small move inside a strike. */
+const SHORT = 400;
+/** The move waits for its turn on the stage, says its name and flashes. False = nothing is left to do. */
+async function announce(name: string, len: number = FLASH_MS, ready: () => boolean = () => true): Promise<boolean> {
+  const ctr = battle.skillCtr, alive = (): boolean => battle.active && battle.skillCtr === ctr && battle.bossHp > 0;
+  if (!await stageTurn(() => battle.phase !== 'ACTION' && battle.phase !== 'CUTIN' && ready(), alive, len + 700)) return false;
+  spawnFloat(name, false, 'dmg-magic skill-name');
+  heroCast();
+  await bling('hero', battle.liveDuel ? SHORT : len);
+  while (alive() && battle.phase === 'CUTIN') await sleep(40);
+  return alive();
+}
+
 export async function runPlayerAction(): Promise<void> {
   if (!battle.active || battle.phase === 'ACTION' || battle.phase === 'CUTIN') return;
   if (!hasChargedPuzzleAction()) return;
   // one thing at a time: a skill or an enemy blow that is under way is seen first (the tick asks again)
   const asked = performance.now();
   if (asked < turnOf.free) {
-    if (asked - wantAt > 4000) wantAt = asked;
-    if (asked - wantAt < 2200) return;
+    if (asked - wantAt > 9000) wantAt = asked;
+    if (asked - wantAt < 7000) return;
   }
   wantAt = 0;
   battle.phase = 'ACTION';
@@ -217,6 +237,9 @@ export async function runPlayerAction(): Promise<void> {
 
   // Beat 1: Support Buffs (Heal & Shield) — clean symbol + color + Pixel-Art VFX!
   if (battle.turnHeal > 0 || battle.turnShield > 0) {
+    const now = battle.skillCtr;
+    await bling('hero', SHORT);
+    if (!battle.active || battle.skillCtr !== now) return;
     if (battle.turnHeal > 0) {
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + battle.turnHeal);
       keepLight(battle.turnHeal);
@@ -294,7 +317,12 @@ export async function runPlayerAction(): Promise<void> {
     const big = isHeavy || isFinisher;
     // PATCH 299: the raised weapon really waits, then the blow is faster than before
     // PATCH 302 (user: "ching, slow motion, then the blow"): EVERY strike ends in one announced blow. The board waits in this phase.
-    const windMs = isFinisher ? (live ? 520 : isCrit ? 1050 : 860) : 300;
+    const windMs = isFinisher ? (live ? 520 : isCrit ? 1500 : 860) : 300;
+    // the glowing ball in the hand would hide the star: it only starts to charge when the star goes out
+    const ball = isFinisher ? Math.round(windMs * 0.52) : 0;
+    const bolt = (type: 'ice_bolt' | 'star_bolt' | 'star_bolt_big', hit: number): void => {
+      window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr && battle.bossHp > 0) spawnCombatVfx('boss', type, Math.round((windMs - ball + strikeMs) / hit)); }, ball);
+    };
     const strikeMs = isHeavy ? 120 : 95;
     const holdMs = isCrit ? 640 : isHeavy ? 480 : big ? 400 : 240;
     const backMs = big ? 540 : 280;
@@ -304,13 +332,11 @@ export async function runPlayerAction(): Promise<void> {
     if (isFinisher) { const f = powerFlash('hero', windMs + strikeMs); playStage(f.ms, f.draw); SFX.ching(); }
     // Ice Mage: the ice ball charges during the wind-up and lands exactly on the strike
     if (save.classId === 'frost') {
-      const wind = windMs, strike = strikeMs;
-      spawnCombatVfx('boss', 'ice_bolt', Math.round((wind + strike) / ICE_BOLT_HIT));
+      bolt('ice_bolt', ICE_BOLT_HIT);
     }
     // Cleric: the star orb (user art) charges at the staff during the wind-up and bursts on the strike; crits are bigger
     if (save.classId === 'cleric') {
-      const wind = windMs, strike = strikeMs;
-      spawnCombatVfx('boss', isCrit ? 'star_bolt_big' : 'star_bolt', Math.round((wind + strike) / STAR_BOLT_HIT));
+      bolt(isCrit ? 'star_bolt_big' : 'star_bolt', STAR_BOLT_HIT);
     }
     // the whoosh swells through the wind-up and is loudest on the blow, one per cut
     for (let k = 0; k < beat.cuts; k++) SFX.classAttack(save.classId, h + k, windMs + strikeMs + k * CUT_GAP + (blade ? 20 : 0), k ? 0.5 : 0.64);
@@ -388,7 +414,7 @@ export async function runPlayerAction(): Promise<void> {
     if (nextHp <= 0) {
       cancelEnemyCast();
       if (crumbles(sObj, !!battle.pvpOpponent)) {
-        const FALL = 1450; // the blow is seen first, then the body goes
+        const FALL = 1700; // the blow is seen first, then the body goes
         dust = performance.now() + FALL + CRUMBLE.done;
         window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) { crumble(); battle.bossFreezeTimer = 0; battle.bossFrozen = false; } }, FALL);
       }
@@ -416,8 +442,10 @@ export async function runPlayerAction(): Promise<void> {
     spawnFloat(`♥ +${sh}`, false, 'dmg-heal');
   }
   if (volleyBonus && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
+    spawnFloat('Quiver Master!', false, 'dmg-magic skill-name');
+    await bling('hero', SHORT);
+    if (!battle.active || battle.skillCtr !== ctr) return;
     spawnCombatVfx('boss', 'skill_volley', 900);
-    spawnFloat('Quiver Master!', true, 'dmg-magic');
     window.setTimeout(() => { hitFloat(applyAutoSkillDamage(baseTotal * 0.5), 'dmg-heavy'); notifyHudUpdate(); }, 240);
     await sleep(520);
   }
@@ -425,9 +453,11 @@ export async function runPlayerAction(): Promise<void> {
   // Tailwind (Striker capstone): while hasted, a wind slash follows the strike
   const tail = passiveValue('tailwind');
   if (tail > 0 && battle.playerHasteTimer > 0 && baseTotal > 0 && battle.bossHp > 0 && !triggeredEnrageThisTurn) {
+    spawnFloat('Tailwind!', false, 'dmg-magic skill-name');
+    await bling('hero', SHORT);
+    if (!battle.active || battle.skillCtr !== ctr) return;
     spawnCombatVfx('boss', 'slash', 380);
     SFX.classAttack('striker', 2, 40);
-    spawnFloat('Tailwind!', true, 'dmg-magic');
     window.setTimeout(() => { hitFloat(applyAutoSkillDamage(baseTotal * tail / 100), 'dmg-heavy'); notifyHudUpdate(); }, 200);
     await sleep(420);
   }
@@ -439,9 +469,11 @@ export async function runPlayerAction(): Promise<void> {
     bumpQuest('class_power');
     notifyHudUpdate();
     const dawn = rank >= 5 && full, burst = dawn ? kept * 1.3 : kept;
+    spawnFloat('SAVED LIGHT', false, 'dmg-crit skill-name');
+    await bling('hero', full ? 900 : SHORT);
+    if (!battle.active || battle.skillCtr !== ctr) return;
     const LAND = 270, s = shots('boss', [{ n: 'holy', at: LAND - PEAK }, ...(full ? [{ n: 'starRing' as const, at: LAND }] : [])]);
     playStage(s.ms, s.draw);
-    spawnFloat('SAVED LIGHT', false, 'dmg-crit skill-name');
     effectSound('boss', 'skill_holy', 900); // loudest after 270 ms
     window.setTimeout(() => {
       if (!battle.active || battle.skillCtr !== ctr) return;
@@ -529,9 +561,14 @@ async function bossActionBody(): Promise<void> {
   void veil;
   void stageEl;
 
+  // his move waits in the same line as the hero's skills; a freeze that came first is over before he moves
+  do {
+    while (!over() && battle.bossFreezeTimer > 0) await sleep(50);
+    if (!await stageTurn(() => battle.phase !== 'ACTION' && battle.phase !== 'CUTIN', () => !over(), 1500)) return;
+  } while (battle.bossFreezeTimer > 0);
   if (bWrap) bWrap.className = 'fighter-slot windup-b';
   SFX.windup();
-  await sleep(400); // PATCH 115: slower anticipation
+  await sleep(280);
   if (over()) return;
 
   // FAIR ASYNC PVP (PLAN A): Rival AI simulates bursting one of their actual 5 defense deck units!
@@ -580,12 +617,11 @@ async function bossActionBody(): Promise<void> {
   if (chibi && intent.type !== 'attack' && intent.type !== 'heavy') {
     bWrap?.classList.replace('windup-b', 'cast-b');
   }
-  if (intent.type === 'attack' || intent.type === 'heavy') {
-    // his blow waits until the hero's strike or skill has been seen
-    const since = performance.now();
-    while (!over() && performance.now() - since < 2600 && (battle.phase === 'ACTION' || performance.now() < turnOf.free)) await sleep(50);
+  if (intent.type !== 'heavy') { // the others flash too, a little shorter
+    await bling('boss', FLASH_MS);
     if (over()) return;
-    if (performance.now() - since > 200 && bWrap) { bWrap.className = 'fighter-slot windup-b'; await sleep(260); if (over()) return; }
+  }
+  if (intent.type === 'attack' || intent.type === 'heavy') {
     if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
       while (battle.phase === 'ACTION' && !over()) await sleep(50); // the hero's strike is seen to its end first
       if (over()) return;
@@ -606,10 +642,8 @@ async function bossActionBody(): Promise<void> {
     // a heavy move is announced: name, a star on the weapon, then it comes out
     if (intent.type === 'heavy') {
       if (!sObj.isBoss && !battle.pvpOpponent) spawnFloat(intent.label, true, 'dmg-boss skill-name');
-      const f = powerFlash('boss');
-      playStage(f.ms, f.draw, true);
-      SFX.ching(true);
-      await sleep(FLASH_MS);
+      bookStage(900 + 700);
+      await bling('boss', 900);
       if (over()) return;
     }
     // PvP fairness (PATCH 63): the avatar combos like its owner really does (ghost skill = comboPar),
@@ -631,7 +665,7 @@ async function bossActionBody(): Promise<void> {
     // the move is drawn first, its blow lands `cast.hit` ms later: lunge, sound, recoil and damage all wait for that frame
     const cast = enemyCast(sObj, intent.type, intent.label, { chibi, cls: battle.pvpOpponent?.classId });
     window.setTimeout(() => { if (over()) return; if (intent.type === 'heavy') SFX.hurtHeavy(); else SFX.bossHit(); }, Math.max(0, cast.hit - 130));
-    bookStage(cast.hit + 520);
+    bookStage(cast.hit + (intent.type === 'heavy' ? 1300 : 1050));
     await sleep(cast.strike);
     if (over()) return;
     if (bWrap) {
@@ -775,6 +809,9 @@ export async function useClassSkill(): Promise<void> {
 
   const c = save.classId;
   const cls = CLASSES[c];
+  // what is on the stage right now is seen to its end (never while another player's clock runs)
+  if (!battle.liveDuel && !battle.raid) for (const from = performance.now(); battle.active && performance.now() < turnOf.free && performance.now() - from < 2600;) await sleep(40);
+  if (!battle.active) return;
   // Charge shimmer as cut-in activates, then full bespoke class ultimate SFX as skill unleashes!
   SFX.unitSkill('skill');
 
@@ -786,6 +823,10 @@ export async function useClassSkill(): Promise<void> {
     title: `${cls.activeName.toUpperCase()}!`,
     sub: cls.th
   });
+  // the longest flash of all: darkness, CHING, and only then the ULT
+  await bling('hero', battle.liveDuel || battle.raid ? FLASH_MS : 1300);
+  if (!battle.active) return;
+  bookStage(2800);
   battle.phase = 'PUZZLE';
   void rearmBoard();
   if (c !== 'vanguard' && c !== 'striker' && c !== 'archer' && c !== 'scythe') { // these have their own choreography (shieldFall, rushDash, skyShot, callReaper)
@@ -1110,6 +1151,8 @@ async function artStrike(rank: number, s: { total: number; combo: number; crit: 
   };
   const extra = async (share: number, name: string): Promise<void> => {
     spawnFloat(name, false, 'dmg-crit skill-name');
+    await bling('hero', SHORT);
+    if (!battle.active || battle.skillCtr !== ctr) return;
     flourish();
     SFX.classAttack(cls, 2, 90);
     await sleep(120);
@@ -1197,14 +1240,15 @@ export function tickFrostbite(dt: number): void {
 function ironCounter(): void {
   const pct = passiveValue('counter');
   if (pct <= 0) return;
-  window.setTimeout(() => {
-    if (!battle.active) return;
+  void announce('IRON COUNTER', SHORT).then(go => {
+    if (!go) return;
     const dmg = applyAutoSkillDamage(battle.playerAtk * pct / 100);
     spawnCombatVfx('boss', 'smash', 420);
     SFX.boom();
-    hitFloat(dmg, 'dmg-heavy', 'COUNTER ');
+    hitFloat(dmg, 'dmg-heavy');
+    strikeStop('heavy');
     notifyHudUpdate();
-  }, 360);
+  });
 }
 
 /**
@@ -1381,8 +1425,6 @@ function shieldCharge(pWrap: HTMLElement): void {
   requestAnimationFrame(step);
 }
 
-/** Until then the stage belongs to the skill that is being announced. */
-let flashFree = 0;
 export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   if (!battle.active) return;
   const val = activeValue(d, lv);
@@ -1397,22 +1439,14 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     battle.atkCharge += mom;
     battle.playerAtb = Math.min(100, (battle.atkCharge / CLASSES[save.classId].atkNeed) * 100);
   }
-  const mine = battle.skillCtr, from = performance.now();
-  // the strike or the skill before this one is seen to its end first
-  while (battle.active && battle.skillCtr === mine && performance.now() - from < 4800 && (battle.phase === 'ACTION' || performance.now() < turnOf.free)) await sleep(40);
-  if (!battle.active || battle.skillCtr !== mine) return;
-  const nowT = performance.now(), turnAt = Math.min(Math.max(nowT, flashFree), nowT + 900);
-  flashFree = turnAt + FLASH_MS + 80;
-  bookStage(turnAt - nowT + FLASH_MS + 700);
-  if (turnAt > nowT) await sleep(turnAt - nowT);
-  if (!battle.active || battle.skillCtr !== mine) return;
+  const mine = battle.skillCtr;
+  const len = battle.liveDuel ? SHORT : d.capstone ? 900 : FLASH_MS;
+  // everything before this one is seen to its end first
+  if (!await stageTurn(() => battle.phase !== 'ACTION' && battle.phase !== 'CUTIN', () => battle.active && battle.skillCtr === mine && battle.bossHp > 0, len + 700)) return;
   spawnFloat(d.name, false, 'dmg-magic skill-name');
   const early = !slam && d.vfx !== 'skill_icelance'; // these two need their pose for the move itself
   if (early) heroCast();
-  const flash = powerFlash('hero');
-  playStage(flash.ms, flash.draw);
-  SFX.ching();
-  await sleep(FLASH_MS);
+  await bling('hero', len);
   while (battle.active && battle.phase === 'CUTIN') await sleep(40);
   if (!battle.active || battle.skillCtr !== mine || battle.bossHp <= 0) return;
   if (slam && pWrap && !battle.swing && pWrap.className === 'fighter-slot') {
@@ -1420,7 +1454,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   } else if (!slam && !early) heroCast();
   const smiteVfx = d.vfx === 'skill_smite';
   const hitDelay = d.vfx === 'skill_flurry' ? 240 : slam ? Math.round(RAM_MS * RAM.hit) : smiteVfx ? Math.round(SMITE_MS * SMITE_HIT) : Math.round((CLASS_MS[d.vfx || ''] || 0) * (CLASS_HIT[d.vfx || ''] || 0));
-  bookStage(Math.min(2000, hitDelay + 900));
+  bookStage(Math.min(2600, hitDelay + 1150));
   const lng = 1 + passiveValue('longfreeze') / 100;
   // HP and number fall in the same moment, when the effect hits
   const ctrNow = battle.skillCtr;
@@ -1631,7 +1665,7 @@ export function onBlocksBroken(group: string, count: number): void {
   if (group === CLASSES[save.classId].atkColor && hasSpecial(save.towerBest, !!battle.pvpOpponent || battle.liveDuel)) {
     const total = (battle.skillCtr.special || 0) + count;
     battle.skillCtr.special = total % SPECIAL_NEED;
-    if (total >= SPECIAL_NEED) fireSpecial(Math.floor(total / SPECIAL_NEED));
+    if (total >= SPECIAL_NEED) void fireSpecial(Math.floor(total / SPECIAL_NEED));
   }
   for (const d of SKILLS[save.classId]) {
     if (d.kind !== 'active' || d.color !== group || !d.need) continue;
@@ -1648,9 +1682,10 @@ export function onBlocksBroken(group: string, count: number): void {
 }
 
 // Apply the entire clear synchronously. Only the visual burst is delayed.
-export function fireSpecial(times: number): void {
+export async function fireSpecial(times: number): Promise<void> {
   const id = save.classId;
   const spec = SPECIALS[id];
+  if (!await announce(spec.name + (times > 1 ? ' x' + times : ''), 900)) return;
   const pal = PAL[spec.palette];
   const hero = anchorOf('hero');
   // Polar Night takes its time: night, moon, aurora, and only then the light falls and freezes
@@ -1665,16 +1700,7 @@ export function fireSpecial(times: number): void {
   }
   gather(hero.x, hero.y, { pal, radius: 32, ms: 240 });
   const counters = battle.skillCtr;
-  const layer = document.getElementById('battleFxLayer');
-  if (layer) {
-    layer.querySelector('.special-callout')?.remove();
-    const label = document.createElement('div');
-    label.className = 'special-callout';
-    label.style.borderColor = pal.body;
-    label.textContent = spec.name + (times > 1 ? ' x' + times : '');
-    layer.appendChild(label);
-    window.setTimeout(() => label.remove(), 1100);
-  }
+  bookStage(wait + 1150);
   SFX.unitSkill('skill');
   bumpQuest('class_special', times);
   const max = battle.playerMaxHp;
@@ -1773,16 +1799,20 @@ function onGearBlocksBroken(color: GearColor, count: number): void {
   }
   if (color === 'emerald' && count >= 4 && hasSetP2('sugarRush')) setHaste(5);
   if (battle.dropChain >= 2 && hasSetP2('fallingStar')) {
-    playStage(FALLING_STAR.ms, FALLING_STAR.draw);
-    effectSound('boss', 'set_star', FALLING_STAR.ms);
-    setBlow(battle.playerMag * 0.6, FALLING_STAR.hits[0], 'dmg-magic', 0.3);
+    void announce('FALLING STAR').then(go => {
+      if (!go) return;
+      bookStage(FALLING_STAR.hits[0] + 800);
+      playStage(FALLING_STAR.ms, FALLING_STAR.draw);
+      effectSound('boss', 'set_star', FALLING_STAR.ms);
+      setBlow(battle.playerMag * 0.6, FALLING_STAR.hits[0], 'dmg-magic', 0.3);
+    });
   }
   if (count < SET_MIN_CLEAR) return;
   const now = performance.now() / 1000;
   for (const set of fullSets()) {
     if (set.color !== color || (setState.cd[set.id] || 0) > now) continue;
     setState.cd[set.id] = now + SET_COOLDOWN;
-    fireSetSkill(set);
+    void fireSetSkill(set);
   }
 }
 
@@ -1839,12 +1869,12 @@ function veilGuard(left: number): number {
 }
 
 /** Full-set skill (3 pieces). Pictures and hit times: graphics/setFx.ts. */
-export function fireSetSkill(set: GearSetDef): void {
-  heroCast();
-  spawnCombatVfx('hero', 'staff_crystal', 740);
-  spawnFloat(`★ ${set.p3.name}`, false, 'dmg-magic skill-name');
+export async function fireSetSkill(set: GearSetDef): Promise<void> {
+  // the Holly Bloom clears blocks: only while the board is at rest
+  if (!await announce(`★ ${set.p3.name}`, 900, () => set.p3.kind !== 'hollyBloom' || battle.phase === 'PUZZLE')) return;
   const atk = battle.playerAtk, mag = battle.playerMag, max = battle.playerMaxHp, ctr = battle.skillCtr;
   const fx = SET_FX[set.p3.kind], hits = fx?.hits ?? [0];
+  bookStage(hits[hits.length - 1] + 1150);
   if (fx) {
     playStage(fx.ms, fx.draw);
     effectSound('boss', `set_${set.p3.kind}`, fx.ms);
