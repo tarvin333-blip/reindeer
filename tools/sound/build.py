@@ -101,4 +101,4 @@ sp*=np.clip((T-.10)/.10,0,1)*np.exp(-np.maximum(0,T-.2)*3.2)
 bang/=np.abs(bang).max();sp/=np.sort(np.abs(sp))[-s(.01)]
 y=room(bang*.75+sp*.30,.7,.35,5,900,9000);save('fx_burst',norm(fade(y[:s(1.2)],.008,.45),.18))
 # the smith's anvil (Forge > ENHANCE): one clear ping
-cut('anvil_D','fx_anvil',0,.95,.35,.17,.001)
+cut('anvil_C','fx_anvil',.075,.49,.14,.17,.001)

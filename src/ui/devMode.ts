@@ -7,6 +7,7 @@
  */
 import { SFX } from '../audio/sfx';
 import { fireAutoSkill, fireSetSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
+import { setAutoPlay } from '../battle/autoPlay';
 import { startEncounterBattle } from '../battle/battleController';
 import { battle, getActiveStageObj, notifyHudUpdate, phys } from '../battle/physics';
 import { SPECIALS } from '../data/classSpecials';
@@ -67,6 +68,8 @@ function draw(): void {
         <button class="set-sw ${dev.god ? 'on' : ''}" data-a="god" aria-pressed="${dev.god}"><i></i><span>${dev.god ? 'ON' : 'OFF'}</span></button></div>
       <div class="set-row"><span>🔓 Everything unlocked<small>${dev.sandbox ? 'ON. Nothing you do now is saved. Turn it off to get your real hero back.' : 'All classes, zones, units, gear, skills, 999,999 coins. A sandbox: your real save is not touched.'}</small></span>
         <button class="set-sw ${dev.sandbox ? 'on' : ''}" data-a="all" aria-pressed="${dev.sandbox}"><i></i><span>${dev.sandbox ? 'ON' : 'OFF'}</span></button></div>
+      <div class="set-row"><span>🤖 Auto play<small>The game plays the board and the ULT in fights with monsters. On your real hero a loss still costs XP: turn on Invincible to be safe.</small></span>
+        <button class="set-sw ${dev.auto ? 'on' : ''}" data-a="auto" aria-pressed="${!!dev.auto}"><i></i><span>${dev.auto ? 'ON' : 'OFF'}</span></button></div>
       <div class="set-group">ZONE TEST</div>
       <div class="dev-classes zones">${BOSSES.map((b, i) => `<button class="set-tile" data-z="${i + 1}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${i + 1}. ${BIOMES[i + 1].name}</b></button>`).join('')}</div>
       <p class="dev-note">Walk into a zone as ${CLASSES[save.classId].en} with the level, gear and skills players usually have there. Nothing is saved.</p>
@@ -92,6 +95,7 @@ function draw(): void {
   });
   m.querySelector<HTMLElement>('[data-a="x"]')!.onclick = () => { SFX.click(); close(); };
   m.querySelector<HTMLElement>('[data-a="god"]')!.onclick = () => { SFX.click(); dev.god = !dev.god; draw(); badge(); };
+  m.querySelector<HTMLElement>('[data-a="auto"]')!.onclick = () => { SFX.click(); setAutoPlay(!dev.auto); draw(); badge(); };
   m.querySelector<HTMLElement>('[data-a="all"]')!.onclick = () => {
     SFX.click();
     if (dev.sandbox) { // the device still holds the real hero: load it again
@@ -135,7 +139,7 @@ export function visitZone(zone: number): void {
 /** A strip that says which cheats are on, so it is never forgotten. */
 export function badge(): void {
   document.getElementById('devBadge')?.remove();
-  const t = [dev.sandbox && !dev.training ? 'SANDBOX: NOT SAVED' : '', dev.god ? 'INVINCIBLE' : ''].filter(Boolean).join(' • ');
+  const t = [dev.sandbox && !dev.training ? 'SANDBOX: NOT SAVED' : '', dev.god ? 'INVINCIBLE' : '', dev.auto ? 'AUTO PLAY' : ''].filter(Boolean).join(' • ');
   if (!t) return;
   const b = document.createElement('button');
   b.id = 'devBadge';
