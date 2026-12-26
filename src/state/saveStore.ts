@@ -117,6 +117,7 @@ export interface ExpeditionSave {
   edge?: { hp?: number; stun?: number }; // PATCH 235: head start against this trip's guardian
   bossDoor?: boolean; // PATCH 254: a locked gate before the guardian's pass; older trips stay open
   realmFloor?: boolean; // PATCH 253: star rings, belts or freezing lakes in zones 8-10
+  lean?: boolean; // PATCH 295: fewer things on the map, richer chests
   deepPools?: boolean; // PATCH 285: three magic pools to fish in
   moreEvents?: boolean; // PATCH 234: eight different encounters on clear ground
   rescueSite?: boolean; // Fourth courtyard only on fresh PATCH 160 trips

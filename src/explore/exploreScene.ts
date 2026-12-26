@@ -77,6 +77,8 @@ import { showScreen, showToast } from '../ui/screenManager';
 const T = 16;
 const MW = 64;
 const MH = 90;
+/** PATCH 295: how much a fresh map holds (older trips keep 4 warps, 14 chests, 8 encounters, 30 monsters, 5 landmarks, 3 pools). */
+const LEAN = { landmarks: 3, warps: 2, chests: 5, encounters: 3, monsters: 14, alive: 14, pools: 1 };
 const WW = MW * T;
 const WH = MH * T;
 const VW = 240;
@@ -130,6 +132,7 @@ interface ExploreState {
   rescueSite: boolean;
   puzzleSites: boolean;
   moreEvents?: boolean;
+  lean?: boolean;
   wildPack: boolean;
   largeSites: boolean;
   pools: Pool[];
@@ -232,13 +235,13 @@ function decodeFog(str: string, a: Uint8Array): void {
 // ───────────────────────── map generation ─────────────────────────
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
-function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites, moreEvents = true, floors = true, doors = floors, deep = moreEvents): ExploreState {
-  const finish = (st: ExploreState): ExploreState => { if (moreEvents) spreadEvents(st); if (deep) digPools(st); return st; };
+function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites, moreEvents = true, floors = true, doors = floors, deep = moreEvents, lean = true): ExploreState {
+  const finish = (st: ExploreState): ExploreState => { st.lean = lean; if (moreEvents) spreadEvents(st); if (deep) digPools(st); return st; };
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors, lean);
     if (st) return finish(st);
   }
-  const st = tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors)!;
+  const st = tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors, lean)!;
   return finish(st);
 }
 
@@ -254,7 +257,7 @@ function digPools(st: ExploreState): void {
     return !things.some(o => Math.abs(o.x - x) < (tight ? 52 : 72) && Math.abs(o.y - y) < (tight ? 64 : 80)) && !st.monsters.some(m => Math.hypot(m.x - x, m.y - y) < 40);
   };
   const wet = (tx: number, ty: number): boolean => { for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (tx + dx >= 0 && tx + dx < MW && ty + dy >= 0 && ty + dy < MH && st.kind[tileIdx(tx + dx, ty + dy)] === 2) return true; return false; };
-  st.pools = placePools(mulberry32(st.seed ^ 0xf15), st.reachable, MW, roomy, wet);
+  st.pools = placePools(mulberry32(st.seed ^ 0xf15), st.reachable, MW, roomy, wet, st.lean ? LEAN.pools : undefined);
   for (const p of st.pools) for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 1; dx++) st.kind[tileIdx(p.tx + dx, p.ty + dy)] = 3;
   st.reachable = st.reachable.filter(i => !st.kind[i]);
 }
@@ -272,7 +275,7 @@ function visitPool(p: Pool): void {
 function spreadEvents(st: ExploreState): ExploreState {
   st.moreEvents = true;
   const rnd = mulberry32(st.seed ^ 0x3e7);
-  const deal = dealEvents(st.seed, st.zone === 4 && st.door ? 9 : 8).filter(k => !(st.zone === 4 && st.door && k === 'cauldron')).slice(0, 8); // zone 4 has a soup pot of its own
+  const deal = dealEvents(st.seed, st.zone === 4 && st.door ? 9 : 8).filter(k => !(st.zone === 4 && st.door && k === 'cauldron')).slice(0, st.lean ? LEAN.encounters : 8); // zone 4 has a soup pot of its own
   const mine = st.events.filter(e => e.id >= 100 && e.id < 106);
   const others = (): { x: number; y: number }[] => [st.gate, ...st.warps, ...st.chests, ...st.landmarks, ...st.events.filter(e => e.id >= 106 || e.id < 100)];
   const roomy = (tx: number, ty: number, self?: EventPoi): boolean => {
@@ -296,7 +299,7 @@ function spreadEvents(st: ExploreState): ExploreState {
       break search;
     }
   }
-  for (const id of [90, 91]) for (let tries = 0; tries < 500; tries++) {
+  for (const id of st.lean ? [] : [90, 91]) for (let tries = 0; tries < 500; tries++) {
     const i = st.reachable[Math.floor(rnd() * st.reachable.length)];
     if (!roomy(i % MW, (i / MW) | 0) || (tries < 400 && !free(i % MW, (i / MW) | 0))) continue;
     const e: EventPoi = { id, x: (i % MW) * T + 8, y: ((i / MW) | 0) * T + 8, kind: '', done: false, armed: true };
@@ -307,7 +310,7 @@ function spreadEvents(st: ExploreState): ExploreState {
   return st;
 }
 
-function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean, puzzleSites: boolean, rescueSite: boolean, floors: boolean, doors: boolean): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean, puzzleSites: boolean, rescueSite: boolean, floors: boolean, doors: boolean, lean: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -421,7 +424,9 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
       [order[i], order[j]] = [order[j], order[i]];
     }
   } else order.sort(() => rnd() - 0.5); // keep the legacy RNG sequence
+  const marks = lean ? LEAN.landmarks : order.length;
   for (const lk of order) {
+    if (lmSites.length >= marks) break;
     for (let tries = 0; tries < 200; tries++) {
       const tx = 7 + Math.floor(rnd() * (MW - 14));
       const ty = bossPass ? 32 + Math.floor(rnd() * (sy - 41)) : by + 13 + Math.floor(rnd() * (sy - by - 26));
@@ -505,7 +510,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     if (carved) bfs();
   }
   if (puzzleSites && !force && lots.some(l => dist[tileIdx(l.tx,l.ty)] < 0)) return null;
-  if (winding && !force && (dist[tileIdx(bx, by - 1)] < 0 || lmSites.length < 5)) return null;
+  if (winding && !force && (dist[tileIdx(bx, by - 1)] < 0 || lmSites.length < marks)) return null;
   if (!force && lmSites.some(s => { const pt = landmarkPoint(s.kind, s.tx, s.ty); return dist[tileIdx(Math.floor(pt.x / T), Math.floor(pt.y / T))] < 0; })) return null;
   const freeCount = kind.reduce((a, k) => a + (k === 0 ? 1 : 0), 0);
   if (!force && q.length < freeCount * 0.9) return null;
@@ -567,18 +572,20 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     }
   }
   // warps at ~1/3 and ~2/3 of the way
-  for (let i = 0; i < 4; i++) {
-    const p = pick(Math.floor(maxD * (0.14 + i * 0.2)), Math.floor(maxD * (0.26 + i * 0.2)), 110)
-      ?? (pass ? pick(Math.floor(maxD * (0.08 + i * 0.2)), Math.floor(maxD * (0.32 + i * 0.2)), 72) : null)
+  const nWarps = lean ? LEAN.warps : 4, from = lean ? 0.25 : 0.14, step = lean ? 0.3 : 0.2;
+  for (let i = 0; i < nWarps; i++) {
+    const p = pick(Math.floor(maxD * (from + i * step)), Math.floor(maxD * (from + 0.12 + i * step)), 110)
+      ?? (pass ? pick(Math.floor(maxD * (from - 0.06 + i * step)), Math.floor(maxD * (from + 0.18 + i * step)), 72) : null)
       ?? (pass ? pick(12,maxD,64) : null);
     if (p) st.warps.push({ idx: i, x: p.x, y: p.y, armed: true });
   }
-  for (let i = 0; i < 14; i++) {
+  const nChests = lean ? LEAN.chests : 14;
+  for (let i = 0; i < nChests; i++) {
     const p = pick(14, maxD, 48);
     if (p) st.chests.push({ id: i, x: p.x, y: p.y, opened: false, lid: 0, raised: false });
   }
   const kinds = ['merchant', 'traveler', 'campfire', 'altar', 'well'];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < (lean ? LEAN.encounters : 6); i++) {
     const p = pick(16, maxD, 60);
     if (p) st.events.push({ id: 100 + i, x: p.x, y: p.y, kind: kinds[Math.floor(rnd() * kinds.length)], done: false, armed: true });
   }
@@ -586,7 +593,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   const far = pick(Math.floor(maxD * 0.6), maxD, 20);
   const types = roamingTypes(st);
   if (far) st.monsters.push(newMonster(st, types[0], far.x, far.y, true));
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < (lean ? LEAN.monsters : 30); i++) {
     const p = pick(12, maxD, 40);
     if (p) st.monsters.push(newMonster(st, types[Math.floor(rnd() * types.length)], p.x, p.y, false));
   }
@@ -601,6 +608,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     const choice = Math.floor(rnd()*2);
     const types = [pair[choice], rnd()<0.5 ? localEvents[siteZone] : pair[1-choice]];
     for (const [j,kind] of types.entries()) {
+      if (lean && j !== (seed & 1)) continue; // one of the two local sites
       const lot = lots[j];
       const site = lot ? {x:lot.tx*T+8, y:lot.ty*T+8} : pick(12,maxD,72) ?? pick(10,maxD,32);
       if (site) st.events.push({id:106+j,...site,kind,done:false,armed:true});
@@ -609,15 +617,18 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
     const site = pick(12, maxD, 56) ?? pick(10, maxD, 32);
     if (site) st.events.push({id:106, ...site, kind:localEvents[siteZone],done:false,armed:true});
   }
-  if (puzzleSites && lots[2]) {
+  // a lean trip has the puzzle or the lodge, not both
+  const lodge = rescueSite && !!lots[3] && (!lean || !!(seed & 2));
+  if (puzzleSites && lots[2] && !(lean && lodge)) {
     const {tx,ty} = lots[2];
     st.events.push({id:108,x:tx*T+8,y:ty*T+8,kind:puzzleKinds[zone-1],done:false,armed:true});
   }
-  if (rescueSite && lots[3]) {
+  if (lodge && lots[3]) {
     const {tx,ty} = lots[3];
     st.events.push({id:109,x:tx*T+8,y:ty*T+8,kind:'rescue',done:false,armed:true});
   }
-  if (pass && !force && (st.events.length !== (rescueSite ? 10 : puzzleSites ? 9 : 8) || st.warps.length !== 4 || st.chests.length !== 14)) return null;
+  const nEvents = lean ? LEAN.encounters + 1 + (puzzleSites ? 1 : 0) : rescueSite ? 10 : puzzleSites ? 9 : 8;
+  if (pass && !force && (st.events.length !== nEvents || st.warps.length !== nWarps || st.chests.length !== nChests)) return null;
   st.seededUntil = st.nextMonsterId;
   if (zone === 6) {
     st.magma=makeMagma(kind,MW,seed,bank+3,[st.gate,...st.warps,...st.warps.map(w=>({x:w.x,y:w.y+10})),...st.events,...st.landmarks,...st.chests],st.monsters);
@@ -788,7 +799,7 @@ function persistExpedition(warp?: number): void {
   const prevWarp = save.expedition?.warp ?? -1;
   const prevUsed = (save.expedition?.used || []).filter(u => u >= 200);
   if (ex.bossDead && !prevUsed.includes(300)) prevUsed.push(300);
-  save.expedition = { bossDoor: ex.bossDoor, realmFloor: ex.realmFloor, edge: ex.edge, moreEvents: ex.moreEvents, deepPools: ex.pools.length > 0, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], beaten: save.expedition?.beaten, defeated: ex.defeated, fog: encodeFog(ex.explored) };
+  save.expedition = { bossDoor: ex.bossDoor, realmFloor: ex.realmFloor, edge: ex.edge, moreEvents: ex.moreEvents, deepPools: ex.pools.length > 0, lean: ex.lean, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, passMarked: ex.passMarked, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone: ex.zone, difficulty: ex.difficulty, warp: warp ?? prevWarp, used: [...new Set([...used, ...prevUsed])], beaten: save.expedition?.beaten, defeated: ex.defeated, fog: encodeFog(ex.explored) };
   persistSave();
 }
 
@@ -855,7 +866,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   if (!isZoneUnlocked(zone, mode)) { showToast('This zone is locked.'); return; }
   const matching = exp && exp.zone === zone && normalizeDifficulty(exp.difficulty) === mode;
   if (!fresh && matching && exp) {
-    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5, !!exp.moreEvents, !!exp.realmFloor, !!exp.bossDoor, !!exp.deepPools);
+    ex = generate(exp.seed, exp.zone, mode, !!exp.iceLayout, !!exp.winding, !!exp.bossPass, !!exp.siteLots, !!exp.wildPack, !!exp.puzzleSites && !!puzzleKinds[exp.zone-1], !!exp.rescueSite && !!exp.puzzleSites && exp.zone <= 5, !!exp.moreEvents, !!exp.realmFloor, !!exp.bossDoor, !!exp.deepPools, !!exp.lean);
     resumePools(ex.pools, exp.used);
     ex.passMarked = exp.passMarked;
     ex.edge = exp.edge;
@@ -882,7 +893,7 @@ export function startExploration(fresh: boolean, zoneArg?: number, requested?: D
   } else {
     ex = generate(seed ?? Math.floor(Math.random() * 1e9), zone, mode);
     pk.on = false;
-    save.expedition = { bossDoor: ex.bossDoor, edge: ex.edge, moreEvents: ex.moreEvents, deepPools: ex.pools.length > 0, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
+    save.expedition = { bossDoor: ex.bossDoor, realmFloor: ex.realmFloor, edge: ex.edge, moreEvents: ex.moreEvents, deepPools: ex.pools.length > 0, lean: ex.lean, rescueSite: ex.rescueSite, puzzleSites: ex.puzzleSites, wildPack: ex.wildPack, siteLots: ex.largeSites, bossPass: !!ex.pass, winding: ex.winding, iceLayout: ex.iceLayout, seed: ex.seed, zone, difficulty: mode, warp: -1, used: [] };
     persistSave();
   }
   // PATCH 195: a zone's art is fetched before the first step (skipped entirely once it is cached)
@@ -1300,10 +1311,11 @@ function openChest(ch: Chest): void {
   bumpQuest('chest');
   const z = ex.zone;
   const tier = Math.min(z,5+Math.floor(z/10));
-  const coins = 30 * tier + Math.floor(Math.random() * 25 * tier);
+  const big = !!ex.lean && ch.id < LEAN.chests;
+  const coins = Math.round((30 * tier + Math.floor(Math.random() * 25 * tier)) * (big ? 2.8 : 1));
   save.coins += coins;
   const items: string[] = [];
-  const n = 1 + Math.floor(Math.random() * 3);
+  const n = (big ? 3 : 1) + Math.floor(Math.random() * (big ? 4 : 3));
   for (let i = 0; i < n; i++) {
     const d = rollLoot(z, 0.12);
     addLoot(d.id);
@@ -1313,7 +1325,7 @@ function openChest(ch: Chest): void {
   // chests only a zone's own trick can reach hold something certain (PATCH 253)
   const prize: Gain | undefined = ch.id === STAR_CHEST ? { stone: 2 } : ch.id === STAR_CHEST + 1 ? { rare: 1 } : ch.id === STAR_CHEST + 2 ? { star: 1, gems: 1 } : ch.id >= ISLE_CHEST ? { stone: 1, rare: 1 } : ex.floor?.yard?.arms.some(a => a.chest === ch.id) ? { stone: 1 } : undefined;
   if (prize) extra = '<br>' + takeGain(prize).join('<br>');
-  if (Math.random() < 0.2) {
+  if (Math.random() < (big ? 0.5 : 0.2)) {
     if (!save.activeBuffs.includes('buff_cocoa')) { save.activeBuffs.push('buff_cocoa'); extra += '<br>☕ Warm Cocoa (buff ready for your next fight)'; }
   }
   persistExpedition();
@@ -2216,7 +2228,7 @@ function tick(st: ExploreState, dt: number): void {
   const alive = st.monsters.filter(m => !m.elite && !m.boss).length;
   if (st.spawnT <= 0) {
     st.spawnT = 9 + Math.random() * 6;
-    const at = alive < 24 ? lair(st, 160) : undefined;
+    const at = alive < (st.lean ? LEAN.alive : 24) ? lair(st, 160) : undefined;
     if (at) {
       const types = roamingTypes(st);
       st.monsters.push(newMonster(st, types[Math.floor(Math.random() * types.length)], at.x, at.y, false));

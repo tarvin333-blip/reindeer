@@ -6,13 +6,13 @@ export const POOLS = 3, POOL_TRIES = 2, POOL_ID = 570;
 export const poolArt = (): string => `${import.meta.env.BASE_URL}assets/maps/pools.webp`;
 
 /** Clear places far from each other, near water when the zone has some; tighter places only when nothing better is left. */
-export function placePools(rnd: () => number, spots: number[], width: number, roomy: (tx: number, ty: number, tight: boolean) => boolean, wet: (tx: number, ty: number) => boolean): Pool[] {
+export function placePools(rnd: () => number, spots: number[], width: number, roomy: (tx: number, ty: number, tight: boolean) => boolean, wet: (tx: number, ty: number) => boolean, count = POOLS): Pool[] {
   const out: Pool[] = [], order = [...spots];
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const good = order.filter(i => roomy(i % width, (i / width) | 0, false)), rest = order.filter(i => roomy(i % width, (i / width) | 0, true)), shore = good.filter(i => wet(i % width, (i / width) | 0));
   for (const [list, far] of [[shore, 20], [good, 16], [rest, 12], [rest, 7]] as [number[], number][]) for (const i of list) {
     const tx = i % width, ty = (i / width) | 0;
-    if (out.length >= POOLS) return out;
+    if (out.length >= count) return out;
     if (out.every(p => Math.hypot(p.tx - tx, p.ty - ty) >= far)) out.push({ id: POOL_ID + out.length * POOL_TRIES, tx, ty, x: tx * 16 + 8, y: (ty + 1) * 16, left: POOL_TRIES });
   }
   return out;

@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-295",
+      "tag": "NEW",
+      "title": "ROOM TO BREATHE",
+      "art": "news",
+      "text": "New maps in the Wilds hold fewer things, and each chest holds much more.",
+      "lines": [
+        "Press NEW MAP to try it",
+        "Fewer chests, warps and monsters",
+        "A trip you are on stays as it was"
+      ],
+      "from": "2026-12-26",
+      "to": "2027-02-28",
+      "go": "wilds"
+    },
+    {
       "id": "patch-293",
       "tag": "NEW",
       "title": "THE WAY OF YOUR CLASS",
@@ -59,21 +74,6 @@
       "from": "2026-12-26",
       "to": "2027-02-28",
       "go": "wilds"
-    },
-    {
-      "id": "patch-289",
-      "tag": "NEW",
-      "title": "HANDS IN THE EARTH",
-      "art": "news",
-      "text": "Your hero works the farm now, and your units have a home of their own.",
-      "lines": [
-        "Tap as many places as you like: your hero does them all",
-        "See almost the whole farm at once",
-        "The Unit Lodge: tap it and everybody comes out"
-      ],
-      "from": "2026-12-25",
-      "to": "2027-02-28",
-      "go": "farm"
     }
   ],
   "mail": [
