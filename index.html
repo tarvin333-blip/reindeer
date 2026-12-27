@@ -46,7 +46,7 @@
     <section id="charCreateScreen" class="screen">
       <div class="px-panel top-header">
         <span class="px-font" style="font-size:9px;">RENAME</span>
-        <span style="font-size:15.6px; font-weight:700; color:var(--ink-muted);">HERO NAME</span>
+        <span style="display:flex; align-items:center; gap:6px;"><span style="font-size:15.6px; font-weight:700; color:var(--ink-muted);">HERO NAME</span><button class="px-btn gear-btn" onclick="openSettings()" title="Settings &amp; manual" aria-label="Settings"><i class="ui-ic ic-gear"></i></button></span>
       </div>
 
       <div class="px-panel cc-body">
@@ -84,7 +84,7 @@
       <div class="pick-head">
         <button class="px-btn" onclick="heroSelectBack()">◀ TITLE</button>
         <span class="pick-title">YOUR HEROES</span>
-        <span id="hsCount" class="pick-count">0/4</span>
+        <span style="display:flex; align-items:center; gap:4px;"><span id="hsCount" class="pick-count">0/4</span><button class="px-btn gear-btn" onclick="openSettings()" title="Settings &amp; manual" aria-label="Settings"><i class="ui-ic ic-gear"></i></button></span>
       </div>
       <div id="hsStage" class="hs-stage"></div>
       <div id="hsPlate" class="pick-plate hs-plate"></div>
@@ -101,7 +101,7 @@
       <div class="pick-head">
         <button id="csBackBtn" class="px-btn" onclick="classSelectBackToHeroes()">◀ HEROES</button>
         <span class="pick-title">CHOOSE YOUR CLASS</span>
-        <button class="px-btn" onclick="startGuidedTutorial('class', true)" title="Show help">?</button>
+        <span style="display:flex; gap:4px;"><button class="px-btn" onclick="startGuidedTutorial('class', true)" title="Show help">?</button><button class="px-btn gear-btn" onclick="openSettings()" title="Settings &amp; manual" aria-label="Settings"><i class="ui-ic ic-gear"></i></button></span>
       </div>
       <div id="csShowcaseStage" class="cs-showcase-stage">
         <div class="cs-showcase-info">
@@ -278,6 +278,7 @@
           <div class="ex-vig"></div>
           <canvas id="exMini" class="px ex-mini" width="64" height="90"></canvas>
         </div>
+        <button class="ex-gear" onclick="openSettings()" title="Settings &amp; manual" aria-label="Settings"><i class="ui-ic ic-gear"></i></button>
         <button id="exPk" class="ex-pk" onclick="togglePk()">⚔️ <span id="exPkTxt">PK OFF</span></button>
         <span id="exHeroes" class="ex-heroes"></span>
         <div class="camp-prompt-bar" id="exAttackBar"><span id="exAttackHint">Move near an enemy</span></div>
@@ -303,6 +304,7 @@
         <div style="display:flex; align-items:center; gap:4px;">
           <span class="res-chip" style="color:var(--gold-d);">🏆 <span id="pvpMyElo">1000</span></span>
           <button class="px-btn btn-gold" style="padding:4px 7px; font-size:13px;" onclick="refreshPvpHallOfFame()" title="Refresh rankings">🔄</button>
+          <button class="px-btn gear-btn" onclick="openSettings()" title="Settings &amp; manual" aria-label="Settings"><i class="ui-ic ic-gear"></i></button>
         </div>
       </div>
       <div class="pvp-ring"><canvas id="pvpRing" class="px"></canvas><div id="pvpRingTags"></div></div>
@@ -321,7 +323,7 @@
           </button>
           <span class="px-font pvp-title">MY FARM</span>
         </div>
-        <span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="farmCoins">0</span></span>
+        <div style="display:flex; align-items:center; gap:4px;"><span class="res-chip"><canvas class="px ic-12-1x" data-icon="coin" width="12" height="12"></canvas><span id="farmCoins">0</span></span><button class="px-btn gear-btn" onclick="openSettings()" title="Settings &amp; manual" aria-label="Settings"><i class="ui-ic ic-gear"></i></button></div>
       </div>
       <div id="farmScene" class="farm-scene"><canvas id="farmCanvas" class="px" width="185" height="208"></canvas></div>
       <div id="farmTabs" class="farm-tabs"></div>
@@ -338,7 +340,7 @@
           </button>
           <span class="px-font pvp-title">BOSS RAID</span>
         </div>
-        <span class="res-chip">2 HEROES</span>
+        <div style="display:flex; align-items:center; gap:4px;"><span class="res-chip">2 HEROES</span><button class="px-btn gear-btn" onclick="openSettings()" title="Settings &amp; manual" aria-label="Settings"><i class="ui-ic ic-gear"></i></button></div>
       </div>
       <div class="raid-ring"><canvas id="raidRing" class="px"></canvas></div>
       <div id="raidBody" class="pvp-body"></div>
@@ -402,6 +404,7 @@
         <span id="heldUnitBadge" class="held-badge">UNIT</span>
         <span id="heldUnitText">HOLDING: -</span>
         <button class="held-help-btn" onclick="openBattleTutorial()" title="How to play">?</button>
+        <button class="held-help-btn held-gear" onclick="openSettings()" title="Settings &amp; manual" aria-label="Settings"><i class="ui-ic ic-gear"></i></button>
       </div>
 
       <div id="iceArena" class="ice-arena">

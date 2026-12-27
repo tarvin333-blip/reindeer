@@ -2042,7 +2042,7 @@ export function initBattleInputs(): void {
     if (!phys.isDown) return;
     phys.isDown = false;
     if (e.type === 'pointercancel') return;
-    if (!battle.active || battle.raidDown || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
+    if (!battle.active || menuHold() || battle.raidDown || battle.phase !== 'PUZZLE' || (battle.tutorialPaused && !tutorialWaitingAction) || phys.dropCD > 0) return;
     void dropPieceInColumn(phys.hoverCol);
   };
   window.addEventListener('pointerup', boardUp);
@@ -2064,8 +2064,11 @@ export function initBattleInputs(): void {
   else window.addEventListener('resize', resizeBoard);
 }
 
+/** Settings over a fight holds it still; another player's clock cannot be held (live duel, raid). */
+const menuHold = (): boolean => !battle.liveDuel && !battle.raid && !!document.getElementById('settingsModal')?.classList.contains('open');
+
 export function tickBattle(dt: number): void {
-  if (!battle.active) return;
+  if (!battle.active || menuHold()) return;
   keepGauge();
   if (tickFreezeFx(freezeShown(battle.bossFreezeTimer))) updateBattleHUD();
   // animated hero sprite (idle loop / attack / hurt frames)

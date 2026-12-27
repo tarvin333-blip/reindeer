@@ -1,3 +1,4 @@
+import { setExplorePaused } from '../explore/exploreScene';
 import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { SPECIALS } from '../data/classSpecials';
 /**
@@ -269,6 +270,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '☁️ Save',
     lines: [
+      '⚙️ is on every screen. Opening it holds a fight and the Wilds still (not a live duel or raid). Your account, cloud save and hero switch are offered at home only.',
       'All sound mutes everything. Nature is the wind and birds in the Wilds. Effects are blows and buttons. Your levels stay on this device.',
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
       'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). In the village: ⚙️ > SWITCH HERO.',
@@ -308,21 +310,23 @@ function mixerRow(key: Channel, icon: string, label: string): string {
 function settingsHtml(): string {
   const tile = (icon: string, label: string, act: string) =>
     `<button class="set-tile" onclick="settingsAct('${act}')"><span>${icon}</span><b>${label}</b></button>`;
+  const home = onScreen('titleScreen') || onScreen('lobbyScreen'); // changing the hero or the account is for home only
+  const fighting = onScreen('battleScreen');
   return `
-    ${settingsAccountRow()}
+    ${home ? settingsAccountRow() : ''}
     <div class="set-group">SOUND</div>
     <div class="set-row"><span>🔊 All sound</span>${sw(!save.muted, 'mute', 'All sound')}</div>
     <div class="set-mixes ${save.muted ? 'muted' : ''}">${mixerRow('bgm', '🎵', 'Music')}${mixerRow('amb', '🌲', 'Nature')}${mixerRow('sfx', '🔔', 'Effects')}</div>
     <div class="set-group">GAME</div>
     <div class="set-row"><span>🔞 18+ mode</span>${sw(isAdultMode(), 'adult', '18+ mode')}</div>
     <div class="set-row"><span>🎩 Show my hat</span>${sw(!save.hideHat, 'hat', 'Show my hat')}</div>
-    <div class="set-row"><span>👥 Meet online heroes</span>${sw(onlineOn(), 'online', 'Meet online heroes')}</div>
+    ${fighting ? '' : `<div class="set-row"><span>👥 Meet online heroes</span>${sw(onlineOn(), 'online', 'Meet online heroes')}</div>`}
     <div class="set-row set-walk"><span>🕹 Walk with</span><span class="set-seg">${([['tap', 'TAP'], ['stick', 'STICK'], ['both', 'BOTH']] as const).map(([k, n]) => `<button class="${walkMode() === k ? 'on' : ''}" aria-pressed="${walkMode() === k}" onclick="settingsAct('walk-${k}')">${n}</button>`).join('')}</span></div>
     <div class="set-tiles">
       ${tile('🕹', 'TOUCH BUTTONS', 'controls')}
       ${tile('🖼', 'BOARD SKIN', 'board')}
-      ${isOwner() ? tile('🔨', 'DEV MODE', 'dev') : ''}
-      ${tile('☁️', 'CLOUD SAVE', 'cloud')}
+      ${isOwner() && !fighting ? tile('🔨', 'DEV MODE', 'dev') : ''}
+      ${home ? tile('☁️', 'CLOUD SAVE', 'cloud') : ''}
       ${onScreen('titleScreen') ? tile('🎬', 'REPLAY INTRO', 'intro') : ''}
       ${onScreen('lobbyScreen') ? tile('👥', 'SWITCH HERO', 'heroes') + tile('📖', 'VILLAGE GUIDE', 'guide') : ''}
     </div>
@@ -377,10 +381,12 @@ export function openSettings(which: Tab = 'settings'): void {
   if (!isOwner()) void checkOwner().then(ok => { if (ok && tab === 'settings') render(); });
   render();
   document.getElementById('settingsModal')?.classList.add('open');
+  if (onScreen('exploreScreen')) setExplorePaused(true);
 }
 export function closeSettings(): void {
   SFX.close();
   document.getElementById('settingsModal')?.classList.remove('open');
+  if (onScreen('exploreScreen')) setExplorePaused(false);
 }
 export function setSettingsTab(t: Tab): void {
   SFX.click();
@@ -400,7 +406,7 @@ export function settingsAct(what: string): void {
   }
   else if (what === 'board') { SFX.click(); editBoardView(document.getElementById('settingsBody')!); return; }
   else if (what === 'adult') toggleAdultMode();
-  else if (what === 'dev') { document.getElementById('settingsModal')?.classList.remove('open'); void openDev(); return; }
+  else if (what === 'dev') { setExplorePaused(false); document.getElementById('settingsModal')?.classList.remove('open'); void openDev(); return; }
   else if (what === 'hat') { SFX.click(); save.hideHat = !save.hideHat; persistSave(); }
   else if (what === 'online') { SFX.click(); setOnline(!onlineOn()); }
   else if (what === 'heroes') {

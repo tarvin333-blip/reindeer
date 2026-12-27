@@ -4497,7 +4497,11 @@ canvas.board-preview.held { cursor:grabbing; }
 .online-chip { position: absolute; left: 20px; top: 4px; z-index: 6; padding: 2px 6px; background: rgba(28, 24, 48, 0.8); color: #f6ecd6; font-size: 12px; line-height: 1.2; pointer-events: none; display: inline-flex; align-items: center; gap: 3px; }
 .ex-pk { position: absolute; right: 6px; top: 110px; z-index: 7; width: 74px; padding: 5px 0; font: inherit; font-size: 13px; cursor: pointer; color: #d9d2e6; background: rgba(28, 24, 48, 0.86); border: 2px solid #6f6579; }
 .ex-pk.on { color: #fff; background: #a32836; border-color: #ffb3bd; }
-.ex-heroes { position: absolute; right: 6px; top: 143px; z-index: 6; max-width: 120px; padding: 1px 5px; text-align: right; font-size: 12px; line-height: 1.2; color: #dff0ff; background: rgba(28, 24, 48, 0.62); pointer-events: none; }
+.ex-gear { position: absolute; right: 6px; top: 143px; z-index: 7; width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; background: rgba(28, 24, 48, 0.86); border: 2px solid #6f6579; }
+.gear-btn { padding: 4px 6px; font-size: 13px; }
+#battleScreen .held-help-btn.held-gear { display: flex; align-items: center; justify-content: center; padding: 0; }
+.held-gear .ui-ic { width: 16px; height: 16px; background-size: auto 16px; }
+.ex-heroes { position: absolute; right: 6px; top: 181px; z-index: 6; max-width: 120px; padding: 1px 5px; text-align: right; font-size: 12px; line-height: 1.2; color: #dff0ff; background: rgba(28, 24, 48, 0.62); pointer-events: none; }
 .ex-heroes:empty { display: none; }
 .gate-live { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #c9f5cf; }
 .gate-live:empty { display: none; }
