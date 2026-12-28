@@ -1,6 +1,6 @@
 # HANDOFF — ส่งต่องานไป ChatGPT (Codex/Agent) แล้วส่งกลับ Claude
 
-สถานะ ณ ส่งต่อ: **PATCH 306** — Wilds clearings
+สถานะ ณ ส่งต่อ: **PATCH 308** — Striker V5
 
 ## 1) วิธีเริ่ม (ผู้ใช้ทำ)
 1. ให้ ChatGPT/Codex เข้าถึง repo `tarvin333-blip/reindeer` (หรือ clone แล้วชี้โฟลเดอร์).
@@ -8,7 +8,7 @@
 3. ให้ทำงานบน branch ใหม่จาก `main` เช่น `chatgpt/<งาน>` แล้ว merge เข้า `main` เมื่อเสร็จ (build ผ่าน).
 
 ### Prompt เริ่มงาน (คัดลอกไปวาง)
-> อ่าน `AGENTS.md`, `CLAUDE.md` (โดยเฉพาะบูลเล็ต PATCH ล่าสุด), `TODO.md`, `HANDOFF.md` ใน repo นี้ก่อน แล้วทำงานต่อจาก PATCH 306 ตามกฎใน AGENTS.md (ตอบไทย, แย้งตรงๆ, อัปเดต TODO.md ทุกครั้ง, tsc+build ผ่านก่อน commit, เพิ่ม PATCH). งานแรกที่ขอ: <ใส่งานจากข้อ 2>
+> อ่าน `AGENTS.md`, `CLAUDE.md` (โดยเฉพาะบูลเล็ต PATCH ล่าสุด), `TODO.md`, `HANDOFF.md` ใน repo นี้ก่อน แล้วทำงานต่อจาก PATCH 308 ตามกฎใน AGENTS.md (ตอบไทย, แย้งตรงๆ, อัปเดต TODO.md ทุกครั้ง, tsc+build ผ่านก่อน commit, เพิ่ม PATCH). งานแรกที่ขอ: <ใส่งานจากข้อ 2>
 
 ## 2) งานถัดไปที่ตกลงกันแล้ว (ลำดับแนะนำ)
 ดูรายละเอียดใน `TODO.md` หัวข้อ "🏁 โครงเกมหลังจบ" และ "🏔️ คอนเทนต์ใหม่":
@@ -161,14 +161,16 @@
 
 - PATCH 177 ใช้ regalia.webp 9 ชิ้นในช่องเดิมของ courts.ts งานวัสดุและแสงคงที่วาดใน courtDetail.ts ผัง ทางเดินและเซฟเดิมไม่เปลี่ยน โซน 6 คงไว้เป็นต้นแบบ
 
-- **PATCH 178–304 (Claude):** บล็อก Candy Mould / Frost Vine, ชีตบอสโซน 1–10 และมอนสเตอร์ 15 ตัวแบบขยับได้, rig ภาพเต็มของ Ice Mage, ฉากแมพใหม่ทั้ง 10 โซน (`src/explore/scenery.ts`), VFX เฉพาะคลาส (`src/graphics/classFx.ts`), กรอบ UI / ไอคอนเมนู (`public/assets/ui/`) — geometry / seed / จุดชนเดิมทั้งหมด
+- **PATCH 178–310 (Claude):** บล็อก Candy Mould / Frost Vine, ชีตบอสโซน 1–10 และมอนสเตอร์ 15 ตัวแบบขยับได้, rig ภาพเต็มของ Ice Mage, ฉากแมพใหม่ทั้ง 10 โซน (`src/explore/scenery.ts`), VFX เฉพาะคลาส (`src/graphics/classFx.ts`), กรอบ UI / ไอคอนเมนู (`public/assets/ui/`) — geometry / seed / จุดชนเดิมทั้งหมด
 
 - PATCH 305 ดู tests/mastery.test.ts เลเวล 3 เลือกสายหลัก ขั้น 5 ใช้ได้เฉพาะสายหลัก ULT 5 ราคา 4 cores ระวังเซฟเก่าสองสายและ questSp เดิม หันอาคารเก็บ flipped
 
 - PATCH 306 ปลดพื้นที่จองของ POI ที่ไม่ได้ใช้หลังวางทุกอย่างแล้ว เพื่อรักษา seed ของเซฟเดิม ดู tests/vacantSites.test.ts
 
+- PATCH 308 ต่อ Striker V5 เข้าไฟต์จิบิครบสามท่าแล้ว ดู tests/strikerRig.test.ts
+
 ## 6) กระดานงาน (กันสองคนทำชนกัน) — ทุกคนต้องอ่านก่อนเริ่ม และเขียนก่อนหยุด
 กติกา: **ทำทีละคน** คนเริ่มงานให้แก้บรรทัด "ตอนนี้ใครทำ" เป็นชื่อตัวเอง + งานที่ทำ + branch แล้ว commit/push ก่อนแตะโค้ด เมื่อหยุดให้ merge เข้า main, ตั้งเป็น "ว่าง", และเขียนสรุปในข้อ 5 ถ้าบรรทัดนี้ไม่ใช่ "ว่าง" ห้ามเริ่มงานอื่น ให้ถามผู้ใช้ก่อน
 - ตอนนี้ใครทำ: **ว่าง**
-- PATCH ล่าสุดที่ merge เข้า main: 306
+- PATCH ล่าสุดที่ merge เข้า main: 310
 - งานที่ห้ามทำซ้อนกัน: Stage A และระบบเซฟ, การต่อสู้, Wilds, Village Gate, คลาสลับ, เควสที่เกี่ยวข้อง

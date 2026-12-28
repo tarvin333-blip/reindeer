@@ -6,6 +6,7 @@ import { ITEMS } from '../data/itemsAndStages';
 import { LOOT } from '../data/exploreData';
 import { QUESTS, QUEST_MAP, rewardText, type QKey, type QuestDef, type QuestPerk } from '../data/quests';
 import { dailyList, dailyOpen } from '../data/daily';
+import { holdsSlot, pickOffers } from '../data/questReveal';
 import type { VillageNpcId } from '../data/campEvents';
 import { persistSave, save } from './saveStore';
 
@@ -62,15 +63,32 @@ export function lockReason(q: QuestDef): string {
   return '';
 }
 
+/** The few quests villagers hand out right now (the tour quests are accepted by their own tour). */
+export function offeredIds(): Set<string> {
+  const wins = counters().win || 0;
+  const done: Record<string, number> = {};
+  let busy = 0;
+  const waiting: QuestDef[] = [];
+  for (const q of QUESTS) {
+    if (chainOf(q).startsWith('tour_')) continue;
+    const s = questStatus(q);
+    if (s === 'claimed') done[chainOf(q)] = (done[chainOf(q)] || 0) + 1;
+    else if (s === 'available') waiting.push(q);
+    else if (s === 'active' && holdsSlot(store()[q.id]?.w, wins)) busy++;
+  }
+  return new Set(pickOffers(waiting.map(q => ({ id: q.id, chain: chainOf(q), done: done[chainOf(q)] || 0 })), busy));
+}
+
 /** Quests a villager offers right now (to accept or to turn in). */
 export function npcQuestState(npc: VillageNpcId): { ready?: QuestDef; offer?: QuestDef } {
   let ready: QuestDef | undefined;
   let offer: QuestDef | undefined;
+  const open = offeredIds();
   for (const q of QUESTS) {
     if (q.npc !== npc) continue;
     const s = questStatus(q);
     if (s === 'ready' && !ready) ready = q;
-    if (s === 'available' && !offer) offer = q;
+    if (open.has(q.id) && !offer) offer = q;
   }
   return { ready, offer };
 }
@@ -78,7 +96,7 @@ export function npcQuestState(npc: VillageNpcId): { ready?: QuestDef; offer?: Qu
 export function acceptQuest(id: string): void {
   const q = QUEST_MAP[id];
   if (!q || questStatus(q) !== 'available') return;
-  store()[id] = { s: 'active', b: q.key ? counters()[q.key] || 0 : 0 };
+  store()[id] = { s: 'active', b: q.key ? counters()[q.key] || 0 : 0, w: counters().win || 0 };
   save.questTrack = id;
   persistSave();
   onChange?.();
@@ -148,8 +166,8 @@ export function questBadge(): { ready: number; offers: number } {
   for (const q of QUESTS) {
     const s = questStatus(q);
     if (s === 'ready') ready++;
-    else if (s === 'available') offers++;
   }
+  offers = offeredIds().size;
   return { ready, offers };
 }
 

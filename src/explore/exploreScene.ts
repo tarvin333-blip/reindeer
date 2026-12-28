@@ -1,4 +1,5 @@
 import { drawPool, placePools, poolArt, poolsUsed, resumePools, type Pool } from './pools';
+import type { BotSpot } from '../data/botBrain';
 import { openPool } from '../ui/deepFishing';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { gearLookSheets, myGear, warmGear } from '../graphics/gearLook';
@@ -2050,6 +2051,36 @@ function doorHands(st: ExploreState): DoorHands {
 }
 
 /** What the ATTACK button turns into when nothing is there to hit but something is there to use. */
+/** DEV bot (ui/devBot.ts): what a player could see and walk to. */
+export function botWilds() {
+  const st = ex;
+  if (!st || st.paused || encounter.active) return null;
+  const seen = (p: { x: number; y: number }): boolean => !!st.explored[tileIdx(p.x >> 4, p.y >> 4)];
+  const spots: BotSpot[] = [];
+  const add = (kind: BotSpot['kind'], key: string, p: { x: number; y: number }): void => { spots.push({ kind, key: `${st.seed}:${key}`, x: p.x, y: p.y, d: Math.hypot(p.x - st.hx, p.y - st.hy) }); };
+  for (const m of st.monsters) if (!m.dead && seen(m)) add(m.boss ? 'boss' : 'monster', `m${m.id}`, m);
+  for (const c of st.chests) if (!c.opened && seen(c)) add('chest', `c${c.id}`, c);
+  for (const e of st.events) if (!e.done && seen(e)) add('event', `e${e.id}`, e);
+  for (const l of st.landmarks) if (!l.done && seen(l)) add('landmark', `l${l.id}`, l);
+  for (const [i, p] of st.pools.entries()) if (p.left && seen(p)) add('pool', `p${i}`, { x: p.x, y: p.y + 8 });
+  for (const [i, w] of st.warps.entries()) if (seen(w)) add('warp', `w${i}`, w);
+  for (const d of doorDots(st, seen)) add('part', `d${d.x},${d.y}`, { x: d.x, y: d.y + 8 });
+  add('gate', 'gate', st.gate);
+  for (let n = 0; n < 40 && spots.filter(q => q.kind === 'explore').length < 3; n++) { // somewhere nobody has looked yet
+    const i = st.reachable[Math.floor(Math.random() * st.reachable.length)];
+    if (i !== undefined && !st.explored[i]) add('explore', `x${i}`, { x: (i % MW) * T + 8, y: ((i / MW) | 0) * T + 8 });
+  }
+  const boss = st.monsters.find(m => m.boss);
+  return { x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
+}
+export function botWalk(x: number, y: number): boolean {
+  if (!ex) return false;
+  ex.path = findPath(ex, ex.hx, ex.hy, x, y);
+  ex.visit = undefined;
+  return ex.path.length > 0;
+}
+export function botAttack(): void { startMapAttack(); }
+
 function nearUse(st: ExploreState): { sign: string; label: string; hint: string; run: () => void } | undefined {
   if (st.paused || st.attack || encounter.active || attackTarget(st) || pkTarget(st)) return undefined;
   const near = (p: { x: number; y: number }, r: number): boolean => Math.hypot(p.x - st.hx, p.y - st.hy) < r;

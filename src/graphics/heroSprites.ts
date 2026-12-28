@@ -1,3 +1,4 @@
+import { STRIKER_SHEET, STRIDE, swingPose } from './strikerRig';
 import { stageNow } from './stageClock';
 import { rectOf } from './bodyAnchor';
 import { sharedImage } from './assetLoader';
@@ -87,16 +88,17 @@ export function heroSpritePath(classId: string): string | null {
 /** Every sheet the battle needs for this class (loading screen). */
 export function heroBattleSheets(classId: string): string[] {
   const main = heroSpritePath(classId);
-  return main ? [main, ...(heroBattleStyle() === 'chibi' ? [`${import.meta.env.BASE_URL}${actPath(classId)}`, ...gearLookSheets()] : [])] : [];
+  return main ? [main, ...(heroBattleStyle() === 'chibi' ? [`${import.meta.env.BASE_URL}${actPath(classId)}`, ...gearLookSheets(), ...(classId === 'striker' ? [import.meta.env.BASE_URL + STRIKER_SHEET] : [])] : [])] : [];
 }
 
 const poseT: PoseT = { wind: 0, swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
-interface PoseT { wind: number; swing: number; hurt: number; cast: number; holdF: number; holdUntil: number }
+interface PoseT { cut?: number; wind: number; swing: number; hurt: number; cast: number; holdF: number; holdUntil: number }
 /** User (PATCH 111): poses flashed by too fast to read. Each action pose stays at least this long. */
 const POSE_HOLD = { atk: 480, hurt: 720, windup: 300 }; // PATCH 115: longer
 /** A choreographed move (Vanguard ULT dive) can pin the main hero to one sheet frame; null = normal poses. */
 let forcedFrame: number | null = null;
-export function heroForceFrame(f: number | null): void { forcedFrame = f; }
+let forcedCut: number | undefined;
+export function heroForceFrame(f: number | null, cutPose?: number): void { forcedFrame = f; forcedCut = cutPose; }
 /** Pose timers per extra canvas (the PvP avatar on the enemy side has its own). */
 const otherPoseT = new Map<string, PoseT>();
 
@@ -153,6 +155,8 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   const now = stageNow();
   const hurt = !!canvasEl.closest(isMain ? '.recoil-p' : '.recoil-light, .recoil-heavy');
   const windup = !!canvasEl.closest(isMain ? '.windup-p, .windup-p-heavy' : '.windup-b');
+  const striker = classId === 'striker' && set.frame === 32 && canvasEl.isConnected;
+  if (striker && opts.swing && !pt.swing) pt.cut = ((pt.cut ?? -1) + 1) % 3;
   if (opts.swing) { if (!pt.swing) pt.swing = now; } else pt.swing = 0;
   if (hurt) { if (!pt.hurt) pt.hurt = now; } else pt.hurt = 0;
   if (windup) { if (!pt.wind) pt.wind = now; } else pt.wind = 0;
@@ -186,8 +190,19 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   if (frame >= ACT && !act) frame = set.atk[0];
   const big = frame >= ACT;
   const src = big ? act! : img, n = big ? frame - ACT : frame, B = big ? 64 : set.frame;
-  const worn = gear && dressedFrame(classId, big ? 'act' : 'chibi', n, gear), plus = opts.frozen ? 0 : gear?.plus || 0;
-  const key = `${img.src}|${frame}|${opts.flipX ? 1 : 0}|${opts.frozen ? 1 : 0}|${worn ? gearKey(gear) : ''}|${F}`, glow = worn && plus ? `${plus}|${glowTick(gear)}` : '';
+  let pose = -1;
+  if (striker) {
+    const cut = pt.cut ?? 0, next = ((pt.cut ?? -1) + 1) % 3;
+    if (isMain && forcedFrame !== null) pose = forcedCut ?? 0;
+    else if (opts.swing) pose = swingPose(cut, now - pt.swing);
+    else if (hurt || (big && n >= 7)) pose = 14;
+    else if (windup) pose = next * STRIDE + (now - pt.wind < 135 ? 2 : 3);
+    else if (recover || big) pose = cut * STRIDE + 13;
+    else pose = Math.floor(now / 400) % 2;
+  }
+  const rig = pose >= 0 ? dressedFrame('striker', 'act', pose, gear ?? {}, true) : null;
+  const worn = rig ?? (gear && dressedFrame(classId, big ? 'act' : 'chibi', n, gear)), plus = opts.frozen ? 0 : gear?.plus || 0;
+  const key = `${img.src}|${rig ? "rig" + pose : frame}|${opts.flipX ? 1 : 0}|${opts.frozen ? 1 : 0}|${worn ? gearKey(gear) : ''}|${F}`, glow = worn && plus ? `${plus}|${glowTick(gear)}` : '';
   const same = canvasEl.dataset.heroKey === key;
   if (same && canvasEl.dataset.glowKey === glow) return;
   canvasEl.dataset.heroKey = key;

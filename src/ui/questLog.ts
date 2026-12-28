@@ -12,6 +12,7 @@ import {
   acceptQuest,
   claimQuest,
   lockReason,
+  offeredIds,
   questBadge,
   questProgress,
   questRewardLines,
@@ -21,6 +22,8 @@ import {
   trackedQuest,
   type QuestStatus
 } from '../state/questState';
+import { THANKS } from '../data/questThanks';
+import { playStorySequence } from './guidedTutorial';
 import { showToast } from './screenManager';
 import { gateTask, setExplorePaused, wildsGoal } from '../explore/exploreScene';
 import { claimTavernQuest, closeFacilityDrawer, openFacilityDrawer, openFacilityTab, renderLobby } from './lobbyScreen';
@@ -47,20 +50,20 @@ function listFor(t: Tab): QuestDef[] {
     done: ['claimed']
   };
   const order: Record<QuestStatus, number> = { ready: 0, active: 1, available: 0, locked: 1, claimed: 0 };
-  const out = QUESTS.filter(q => want[t].includes(questStatus(q)));
-  if (t === 'new') {
-    // show only the NEXT quest of each chain (locked ones beyond it stay hidden as a surprise)
-    const seen = new Set<string>();
-    return out
-      .sort((a, b) => order[questStatus(a)] - order[questStatus(b)])
-      .filter(q => {
-        const c = q.chain || q.npc;
-        if (seen.has(c)) return false;
-        seen.add(c);
-        return true;
-      });
-  }
+  // only what villagers offer now: the rest arrive as these are finished (PATCH 307)
+  const open = t === 'new' ? offeredIds() : null;
+  const out = QUESTS.filter(q => open ? open.has(q.id) : want[t].includes(questStatus(q)));
   return out.sort((a, b) => order[questStatus(a)] - order[questStatus(b)]);
+}
+
+/** The giver sums up what you did, in their own voice. */
+export function questThanks(q: QuestDef, lines: string[]): { speaker: string; pointer: string; title: string; body: string; leftArt: string; rightArt: string; activeSide: 'right' } {
+  const npc = VILLAGE_NPC_MAP[q.npc];
+  return {
+    speaker: `🦌 ${npc?.name || 'Elder'}`, pointer: '📜 Quest complete', title: q.title,
+    body: `${THANKS[q.id] || 'Well done.'}<br><br>${lines.map(l => `<b>${l}</b>`).join('<br>')}`,
+    leftArt: `./assets/portraits/${save.classId}.png`, rightArt: npc?.art || './assets/npcs/cabin.png', activeSide: 'right'
+  };
 }
 
 function bar(cur: number, max: number): string {
@@ -194,7 +197,7 @@ function render(): void {
   }
   const list = listFor(tab);
   if (!list.find(q => q.id === sel)) sel = list[0]?.id || '';
-  const empty = tab === 'active' ? 'No active quests. Check the NEW tab or talk to villagers with a <b>?</b>.' : tab === 'new' ? 'No new quests right now. Level up or finish your active ones!' : 'Nothing finished yet.';
+  const empty = tab === 'active' ? 'No active quests. Check the NEW tab or talk to villagers with a <b>?</b>.' : tab === 'new' ? 'No new quests yet. Finish one you have, or win a few fights.' : 'Nothing finished yet.';
   body.innerHTML = `${tabs}${tab === 'new' ? allBtn(list.filter(q => questStatus(q) === 'available').length, false) : tab === 'active' ? allBtn(b.ready, true) : ''}<div class="fit-scroll q-list">${list.length ? list.map(rowHtml).join('') : `<div class="info-text" style="padding:8px;opacity:.75">${empty}</div>`}</div>
     <div class="px-inset info-panel q-info">${infoHtml(QUEST_MAP[sel])}</div>`;
 }
@@ -248,8 +251,8 @@ export function claimQuestClick(id: string): void {
   const lines = claimQuest(id);
   if (!lines) return;
   SFX.win();
-  showToast(`🎁 ${QUEST_MAP[id]?.title}: ${lines.map(l => l.split(':')[0]).join(' • ')}`);
-  renderLobby();
+  playStorySequence(null, [questThanks(QUEST_MAP[id], lines)]);
+  if (!inWilds) renderLobby();
   render();
 }
 

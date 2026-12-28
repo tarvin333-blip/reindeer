@@ -1,0 +1,16 @@
+import assert from 'node:assert';
+import { allowed, choose, pickSpot, weigh, type BotMemory, type BotSpot } from '../src/data/botBrain';
+
+const m: BotMemory = { tries: {}, recent: [], stay: 0 };
+for (const label of ['🗑 DELETE', 'SIGN IN', 'BOSS RAID', 'CHALLENGE', 'RANDOM MATCH', 'SETTINGS openSettings()', 'UPLOAD'])
+  assert.equal(allowed({ key: label, label }), false, label);
+for (const label of ['CLAIM', 'BACK TO CAMP', 'ENHANCE', 'FIGHT THE BOSS', 'ATTACK'])
+  assert.equal(allowed({ key: label, label }), true, label);
+const back = { key: 'closeFacilityDrawer()', label: 'BACK TO CAMP' };
+assert(weigh(back, { ...m, stay: 20 }) > weigh(back, m));
+assert(weigh({ key: 'a', label: 'UNITS' }, { ...m, tries: { a: 5 } }) < weigh({ key: 'b', label: 'UNITS' }, m));
+assert.equal(choose([{ key: 'x', label: 'DELETE' }], m), undefined);
+const spots: BotSpot[] = [{ key: 'g', kind: 'gate', x: 0, y: 0, d: 0 }, { key: 'm', kind: 'monster', x: 0, y: 0, d: 0 }];
+assert.equal(pickSpot(spots, 0.1, false, () => 0.3)!.kind, 'gate');
+assert.equal(pickSpot(spots, 1, false, () => 0.9)!.kind, 'monster');
+console.log('ok botBrain');

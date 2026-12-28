@@ -88,7 +88,7 @@ export interface SaveState {
   claimedNpcEvents?: string[]; // completed Village NPC special ! events
   ultLv?: Record<string, number>; // class id -> ultimate level (1..5), bought with boss cores
   bossCores?: number; // dropped by zone bosses, spent on ultimate upgrades
-  quests?: Record<string, { s: 'active' | 'done'; b: number }>; // village quests (PATCH 122): b = counter value when accepted
+  quests?: Record<string, { s: 'active' | 'done'; b: number; w?: number }>; // village quests (PATCH 122): b = counter value, w = fights won, when accepted
   qc?: Record<string, number>; // lifetime action counters that quests read (bumpQuest)
   questTrack?: string; // quest shown in the HUD tracker
   questSp?: number; // bonus skill points from quests
