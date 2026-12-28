@@ -12,7 +12,12 @@ import { canEquipItem } from '../battle/gearSetFx';
 import { gearPlus } from '../data/gear';
 import { ITEMS } from '../data/itemsAndStages';
 import { artNext, artReady, availableSkillPoints, mainBranch, skillCost, skillLevel, skillLimit, skillReqMet, SKILLS, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel } from '../data/skills';
-import { gearWorth, planBranch, planSkill } from '../data/botPlan';
+import { gearWorth, pickTarget, planBranch, planSkill, reserveFor, sellWanted, shortfall, supplyWanted, type GearCand } from '../data/botPlan';
+import { blueprintReady } from '../data/gear';
+import { FISH_GEAR } from '../data/deepFish';
+import { setPieceCost, setPieceKnown, setPieces } from '../data/craft';
+import { colorOfItem } from '../data/gearSets';
+import { LOOT_BY_ID } from '../data/exploreData';
 import { getUnitById, getUnitColorGroup, getUnitUpgradeCost, MAX_UNIT_LV } from '../data/units';
 import { enhanceCost, keepLoot, maxPlusForForge } from '../data/gear';
 import { getForgeDiscountMult, getForgeMaxUnitLv } from '../data/campFacilities';
@@ -32,7 +37,13 @@ import { leaveWorld } from '../online/world';
 import { DEFAULT_SAVE, dev, save, setSave, type SaveState } from '../state/saveStore';
 import { showScreen } from './screenManager';
 
-const RUN = 'reindeer_bot_run_v1', LOG = 'reindeer_bot_log_v1';
+const RUN = 'reindeer_bot_run_v1', LOG = 'reindeer_bot_log_v1', HOME = 'reindeer_bot_home_v1';
+const HOMES = [0.35, 0.5, 0.65, 0.2, 0]; // go home at this much HP; 0 = keep adventuring
+/** trips back to the village; the guardian that beat it; its HP when it set out */
+let trips = 0, wall: { level: number; power: number } | null = null, died = false, outHp = 1, eyed = '';
+export function botHome(): number { try { const v = localStorage.getItem(HOME); return v === null ? HOMES[0] : Number(v) || 0; } catch { return HOMES[0]; } }
+export function cycleBotHome(): void { try { localStorage.setItem(HOME, String(HOMES[(HOMES.indexOf(botHome()) + 1) % HOMES.length])); } catch { /* keeps the old one */ } }
+const hpNow = (): number => { const max = getPlayerStats().maxHp; return Math.min(1, (save.currentHp ?? max) / max); };
 export interface Diary { started: number; secs: number; fights: number; wins: number; deaths: number; stuck: number; covered: number; errors: number; tries: Record<string, number>; screens: Record<string, number>; lines: string[] }
 const blank = (): Diary => ({ started: Date.now(), secs: 0, fights: 0, wins: 0, deaths: 0, stuck: 0, covered: 0, errors: 0, tries: {}, screens: {}, lines: [] });
 
@@ -83,7 +94,7 @@ export function startBot(how: 'new' | 'resume' | 'copy'): void {
     botDiary(); note('Carries on.');
   } else { diary = blank(); note('A copy of the real hero sets out.'); }
   mem = { tries: diary.tries, recent: [], stay: 0 };
-  skip.clear(); told.clear(); goal = null; errand = null; tried = {}; seen = {}; failed = {}; gateRest = 0; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
+  skip.clear(); told.clear(); goal = null; errand = null; tried = {}; seen = {}; failed = {}; gateRest = 0; trips = 0; wall = null; died = false; eyed = ''; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
   setAutoPlay(true);
   stopButton();
   timer = window.setInterval(step, 150);
@@ -173,35 +184,59 @@ const worth = (id: string): number => { const i = ITEMS[id]; return i ? gearWort
 /** how many units of each block colour it fields */
 const deckColors = (): Record<string, number> => save.deck.reduce((a, id) => { const g = getUnitColorGroup(getUnitById(id)); a[g] = (a[g] || 0) + 1; return a; }, {} as Record<string, number>);
 const grid = (kind: string, id: string): string => `selectGridItem\\('${kind}','${id}'`;
+const gearPower = (): number => [save.equipped.weapon, save.equipped.outfit, save.equipped.head].reduce((a, id) => a + worth(id), 0);
+/** how well a piece suits the path: the colour it strikes with, a set it has started */
+function suits(id: string): number {
+  const i = ITEMS[id], worn = Object.values(save.equipped).filter(w => w !== save.equipped[i.slot]);
+  return (colorOfItem(i) === CLASSES[save.classId].atkColor ? 1.1 : 1) * (i.set && worn.some(w => ITEMS[w]?.set === i.set) ? 1.2 : 1);
+}
+const purse = () => ({ coins: save.coins, gems: save.gems, loot: save.loot || {} });
+/** what it could make at the Forge, and the one it is after */
+function target(): GearCand | undefined {
+  if (!save.facilities.forge) return undefined;
+  const cand = (id: string, coins: number, gems: number, mats: Record<string, number>): GearCand => ({ id, worth: gearWorth(ITEMS[id], style(), 0), now: worth(save.equipped[ITEMS[id].slot]), syn: suits(id), coins, gems, mats });
+  const list = [
+    ...Object.values(ITEMS).filter(i => i.cost && blueprintReady(i.id)).map(i => cand(i.id, i.cost!.coins, i.cost!.gems, {})),
+    ...setPieces(save.classId).filter(id => setPieceKnown(save, id)).map(id => { const c = setPieceCost(id); return cand(id, c.coins, 0, c.mats); }),
+    ...Object.entries(FISH_GEAR).map(([id, c]) => cand(id, c.coins, 0, c.mats))
+  ].filter(c => !save.inventory.includes(c.id) && canEquipItem(ITEMS[c.id]));
+  const t = pickTarget(list, purse());
+  if (t && t.id !== eyed) { eyed = t.id; note(`Has its eye on ${ITEMS[t.id].name} (${shortfall(t, purse()) ? 'saving up' : 'can make it now'}, ${t.coins} G).`); }
+  return t;
+}
 /** Boss Cores go to its ULT; points climb one path, then its class art; otherwise it keeps them. */
 function skillPlan(): Plan | undefined {
   const cls = save.classId, ult = ultLevel(cls);
   if (ULT_UPGRADABLE[cls] && ult < ULT_MAX_LV && (save.bossCores || 0) >= ULT_COST[ult + 1])
     return { say: 'power up my ULT', sign: `ult${ult}`, btn: 'upgradeUltClick', sel: grid('skill', '__ult') };
   const defs = SKILLS[cls], deck = deckColors();
+  // the colour bonus of what it wears counts too
+  for (const id of Object.values(save.equipped)) if (ITEMS[id]?.rarity && ITEMS[id].rarity !== 'common') { const c = colorOfItem(ITEMS[id]); deck[c] = (deck[c] || 0) + 1; }
   const list = defs.map(d => ({ id: d.id, branch: d.branch || 0, color: d.color, lv: skillLevel(d.id), limit: skillLimit(d), cost: skillCost(skillLevel(d.id)), open: skillReqMet(d) && !(skillLimit(d) === 2 && d.capstone) }));
   const pick = planSkill(list, availableSkillPoints(), planBranch(list, mainBranch(), deck), deck);
   if (pick && pick !== 'save') return { say: `learn ${defs.find(d => d.id === pick.id)!.name}`, sign: `${pick.id}${pick.lv}`, btn: `upgradeSkillClick\\('${pick.id}'`, sel: grid('skill', pick.id) };
   if (artReady()) return { say: 'raise my class art', sign: `art${artNext()!.rank}`, btn: 'upgradeArtClick', sel: grid('skill', '__art') };
   return undefined;
 }
-/** Only what it wears, the piece that lags behind first. */
-function enhancePlan(): Plan | undefined {
+/** Only what it wears: the best piece first, without leaving the others far behind. */
+function enhancePlan(spare: number, leaving: string): Plan | undefined {
   const max = maxPlusForForge(save.facilities.forge || 0);
-  const id = [save.equipped.weapon, save.equipped.outfit, save.equipped.head].filter(x => {
-    if (!ITEMS[x] || gearPlus(x) >= max) return false;
+  const worn = [save.equipped.weapon, save.equipped.outfit, save.equipped.head].filter(x => ITEMS[x]);
+  const low = Math.min(...worn.map(gearPlus));
+  const id = worn.filter(x => {
+    if (gearPlus(x) >= max || ITEMS[x].slot === leaving) return false; // not on a piece it is about to replace
     const c = enhanceCost(x);
-    return save.coins >= c.coins && (save.loot?.enh_stone || 0) >= c.stones && (save.loot?.star_frag || 0) >= c.stars;
-  }).sort((a, b) => gearPlus(a) - gearPlus(b))[0];
+    return spare >= c.coins && (save.loot?.enh_stone || 0) >= c.stones && (save.loot?.star_frag || 0) >= c.stars;
+  }).sort((a, b) => Number(gearPlus(a) - low >= 3) - Number(gearPlus(b) - low >= 3) || worth(b) - worth(a))[0];
   return id ? { say: `enhance my ${ITEMS[id].name}`, sign: `${id}${gearPlus(id)}${save.loot?.enh_stone || 0}`, btn: `enhanceGear\\('${id}'`, sel: grid('enh', id) } : undefined;
 }
 /** Only units in its deck: those that charge its strike first, the lowest first. */
-function unitPlan(): Plan | undefined {
+function unitPlan(spare: number): Plan | undefined {
   const forge = save.facilities.forge || 0;
   if (!forge) return undefined;
   const lv = (id: string): number => Math.min(MAX_UNIT_LV, save.unitLevels[id] || 1);
   const mine = (id: string): number => getUnitColorGroup(getUnitById(id)) === CLASSES[save.classId].atkColor ? 0 : 1;
-  const id = [...new Set(save.deck)].filter(u => save.unlockedUnits.includes(u) && lv(u) < getForgeMaxUnitLv(forge) && save.coins >= getUnitUpgradeCost(getUnitById(u), lv(u)) * getForgeDiscountMult(forge))
+  const id = [...new Set(save.deck)].filter(u => save.unlockedUnits.includes(u) && lv(u) < getForgeMaxUnitLv(forge) && spare >= getUnitUpgradeCost(getUnitById(u), lv(u)) * getForgeDiscountMult(forge))
     .sort((a, b) => mine(a) - mine(b) || lv(a) - lv(b))[0];
   return id ? { say: `raise my ${getUnitById(id).name}`, sign: `${id}${lv(id)}`, btn: `upgradeUnit\\('${id}'`, sel: grid('upunit', id) } : undefined;
 }
@@ -211,19 +246,26 @@ function needs(): Needs {
     const i = ITEMS[id];
     return !!i && canEquipItem(i) && worth(id) > worth(save.equipped[i.slot]) * 1.1;
   });
+  const t = target(), ready = !!t && !shortfall(t, purse()), reserve = reserveFor(t, purse()), spare = save.coins - reserve;
   // what helps it fight comes first
   const build = (['forge', 'cabin', 'shop', 'tavern', 'gate'] as FacilityId[]).find(id => {
     const lv = save.facilities[id] || 0, f = FACILITIES[id];
-    return lv < facilityLimit(save) && save.coins >= (lv === 0 ? f.unlockCost : f.upgradeCosts[lv - 1]) * 1.2;
+    return lv < facilityLimit(save) && spare >= (lv === 0 ? f.unlockCost : f.upgradeCosts[lv - 1]) * 1.2;
   });
+  const craft = t && ready ? { say: `make ${ITEMS[t.id].name}`, sign: t.id, btn: `${ITEMS[t.id].set || FISH_GEAR[t.id] ? 'craftSet' : 'craftItem'}\\('${t.id}'`, sel: grid('gear', t.id) } : undefined;
+  const bag = save.bag || {};
+  const want = supplyWanted({ shopLv: save.facilities.shop || 0, coins: save.coins, bag, armed: save.activeBuffs.length, died, gemsShort: t ? t.gems - save.gems : 0, reserve });
+  const supply = want ? { say: `stock up on ${want.replace(/^(heal|buff|buy)_/, '')}`, sign: `${want}:${bag[want] || 0}:${trips}`, btn: `buyShopItem\\('${want}'`, sel: grid('shop', want) } : undefined;
+  const buff = save.activeBuffs.length ? undefined : Object.keys(bag).find(id => id.startsWith('buff_') && bag[id] > 0);
+  const arm = buff ? { say: 'arm a buff for the next fight', sign: `${buff}:${trips}`, btn: `useBagItem\\('${buff}'`, sel: `selectBagItem\\('${buff}'` } : undefined;
+  const pile = save.facilities.shop ? sellWanted(save.loot || {}, id => LOOT_BY_ID[id]?.price || 0, keepLoot, t?.mats || {}, !!t && save.coins < t.coins) : undefined;
+  const sell = pile ? { say: `sell ${LOOT_BY_ID[pile].name}`, sign: `${pile}:${save.loot![pile]}`, btn: `sellLoot\\('${pile}'\\)`, sel: grid('sell', pile) } : undefined;
   // the places it has been to least, so that everything gets tried
   const places = ['cabin', 'forge', 'shop', 'tavern', 'bag'].filter(p => p === 'bag' || save.facilities[p as FacilityId]);
   const visit = diary.fights % 3 === 2 ? places.sort((a, b) => (seen[a] || 0) - (seen[b] || 0))[0] : '';
   return {
-    claim: questBadge().ready, skill: skillPlan(), gear: better || '', fights: diary.fights,
-    hp: (save.currentHp ?? getPlayerStats().maxHp) / getPlayerStats().maxHp,
-    loot: !save.facilities.shop ? 0 : Object.entries(save.loot || {}).reduce((a, [k, v]) => a + (keepLoot(k) ? 0 : v), 0),
-    enhance: enhancePlan(), unit: unitPlan(), build: build || '', cook: readyIn('tavern'), visit: visit || '',
+    claim: questBadge().ready, skill: skillPlan(), gear: better || '', fights: diary.fights, trips, hp: hpNow(),
+    craft, supply, arm, sell, enhance: enhancePlan(spare, t && !ready && reserve ? ITEMS[t.id].slot : ''), unit: unitPlan(spare), build: build || '', cook: readyIn('tavern'), visit: visit || '',
     farm: farmReady() && (!save.farm || steps_().length > 0)
   };
 }
@@ -261,7 +303,7 @@ function run(open: Button[]): boolean {
     if (next.deed) deeds++;
     empty = 0; hit(next.button);
     // one purchase, then think again: the next best thing may be another one
-    if (next.deed && ['skills', 'unit', 'enhance'].includes(errand.id)) {
+    if (next.deed && ['skills', 'unit', 'enhance', 'supplies', 'sell', 'craft'].includes(errand.id)) {
       const again = errands(needs()).find(e => e.id === errand!.id);
       if (again) { if (again.say !== errand.say) note(`Wants to ${again.say}.`); errand = again; pressed = {}; }
       else errand = { ...errand, want: [] };
@@ -366,6 +408,38 @@ function press(): boolean {
   return true;
 }
 
+const hasFoodInBag = (): string | undefined => ['heal_soup', 'heal_stew'].find(id => (save.bag?.[id] || 0) > 0);
+/** In the Wilds: eat from the bag when hurt, head home when there is nothing left to eat. True when it did something. */
+function looksAfterItself(now: number): boolean {
+  const bagOpen = !!document.getElementById('bagModal')?.classList.contains('open');
+  const hp = hpNow(), food = hasFoodInBag(), eatAt = Math.max(0.5, botHome());
+  if (bagOpen) {
+    const at = (sel: string): boolean => { const el = document.querySelector<HTMLElement>(sel); const p = el && !(el as HTMLButtonElement).disabled ? spot(el) : null; if (!el || !p || !reaches(el, p)) return false; tap(el, p.x, p.y); return true; };
+    if (food && hp < eatAt && (at(`#bagModal [onclick="useBagItem('${food}')"]`) || at(`#bagModal [onclick="selectBagItem('${food}')"]`))) note(`Eats in the Wilds (HP ${Math.round(hp * 100)}%).`);
+    else at('#bagModal [onclick^="closeBag"]');
+    nextAt = now + 900;
+    return true;
+  }
+  if (!botWilds()) return false; // loading, or a window is up
+  if (food && hp < eatAt) {
+    const b = document.getElementById('exBag'), p = b && spot(b);
+    if (b && p && reaches(b, p)) { tap(b, p.x, p.y); nextAt = now + 900; return true; }
+  }
+  // only if the trip has cost it HP: setting out hurt must not send it straight back again
+  if (botHome() && hp < botHome() && !food && hp < outHp - 0.03) {
+    note(`HP ${Math.round(hp * 100)}%: goes home to get ready.`);
+    goHome(now);
+    return true;
+  }
+  return false;
+}
+function goHome(now: number): void {
+  trips++; goal = null;
+  const b = document.querySelector<HTMLElement>('[onclick="exploreHomeClick()"]'), p = b && spot(b);
+  if (b && p && reaches(b, p)) tap(b, p.x, p.y); else showScreen('lobbyScreen');
+  nextAt = now + 1500;
+}
+
 function walk(now: number): void {
   const w = botWilds();
   if (!w) { movedAt = goalAt = now; return; } // loading or a window: that time is not being stuck
@@ -387,10 +461,12 @@ function walk(now: number): void {
     if (!w.walking) botWalk(goal.x, goal.y);
     return;
   }
-  const spots = w.spots.filter(s => !skip.has(s.key));
+  // a guardian that beat it is left alone until it is stronger: two levels, or clearly better gear
+  const strong = !wall || save.level >= wall.level || gearPower() >= wall.power * 1.15;
+  const spots = w.spots.filter(s => !skip.has(s.key) && (strong || s.kind !== 'boss'));
   // the way north comes first: what opens the gate, then the guardian behind it
   const gate = now > gateRest ? w.door : undefined, boss = spots.find(s => s.kind === 'boss');
-  const pick = gate && Math.random() < 0.8 ? gate : w.open && boss && w.hp > 0.7 && save.level >= w.bossLevel - 2 ? boss : pickSpot(spots, w.hp, save.level >= w.bossLevel);
+  const pick = gate && Math.random() < 0.8 ? gate : w.open && boss && w.hp > 0.7 && save.level >= w.bossLevel - 2 ? boss : pickSpot(spots, w.hp, strong && save.level >= w.bossLevel);
   if (!pick) { skip.clear(); return; }
   if (!botWalk(pick.x, pick.y)) { skip.add(pick.key); if (pick.kind !== 'explore') once('p' + pick.key, `NO PATH in zone ${w.zone} to a ${pick.kind} at ${pick.x >> 4},${pick.y >> 4}`, 'stuck'); return; }
   goal = pick; goalAt = movedAt = now; was = { x: w.x, y: w.y };
@@ -404,7 +480,7 @@ function step(): void {
   diary.secs += Math.min(1, (now - lastT) / 1000); lastT = now;
   if (document.hidden || document.getElementById('devModal')?.classList.contains('open')) return;
   const on = active();
-  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
+  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'exploreScreen') outHp = hpNow(); if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
   if (save.level > level) { level = save.level; note('Level up!'); }
   if (now - keptAt > 10_000) { keptAt = now; keep(); }
 
@@ -415,8 +491,11 @@ function step(): void {
     if (!ended && (won || lost)) {
       ended = true;
       const s = getActiveStageObj();
-      if (won) { diary.wins++; if (s.isBoss) note(`Beat ${s.boss}.`); }
-      else { diary.deaths++; note(`DIED to ${s.boss}.`); }
+      if (won) { diary.wins++; if (s.isBoss) { note(`Beat ${s.boss}.`); wall = null; died = false; } }
+      else {
+        diary.deaths++; trips++; died = true; note(`DIED to ${s.boss}. Time to get stronger.`);
+        if (s.isBoss) { wall = { level: save.level + 2, power: gearPower() }; note(`Will try ${s.boss} again at LV.${wall.level} or with better gear.`); }
+      }
     }
     if (battle.active && !won && !lost) return; // autoPlay has the board
   } else wasFight = false;
@@ -427,8 +506,10 @@ function step(): void {
   if (now - sameSince > 180_000 && on !== 'exploreScreen') { once('t' + on + Math.floor(now / 180_000), `STUCK on ${on} for 3 minutes`, 'stuck'); sameSince = now; showScreen('lobbyScreen'); return; }
   mem.stay++;
   mem.idle = on === 'exploreScreen' || on === 'battleScreen' ? 0 : (mem.idle || 0) + 1;
-  if (on === 'exploreScreen' && !document.querySelector('.modal-bg.open')) {
-    if (now - sameSince > 600_000) { note('Had enough of this map, goes home.'); sameSince = now; goal = null; showScreen('lobbyScreen'); return; }
+  if (on === 'exploreScreen' && (!document.querySelector('.modal-bg.open') || document.getElementById('bagModal')?.classList.contains('open'))) {
+    if (looksAfterItself(now)) return;
+    // told to keep adventuring, it still drops by the village now and then
+    if (now - sameSince > (botHome() ? 600_000 : 1_800_000)) { note('A long trip: goes home.'); sameSince = now; goHome(now); return; }
     walk(now);
     return;
   }

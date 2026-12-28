@@ -8,7 +8,7 @@
 import { SFX } from '../audio/sfx';
 import { fireAutoSkill, fireSetSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
 import { setAutoPlay } from '../battle/autoPlay';
-import { botDiary, botOn, botSlow, hasRun, reportText, setBotSpeed, startBot, stopBot } from './devBot';
+import { botDiary, botHome, cycleBotHome, botOn, botSlow, hasRun, reportText, setBotSpeed, startBot, stopBot } from './devBot';
 import { startEncounterBattle } from '../battle/battleController';
 import { battle, getActiveStageObj, notifyHudUpdate, phys } from '../battle/physics';
 import { SPECIALS } from '../data/classSpecials';
@@ -79,6 +79,7 @@ function draw(): void {
         <button class="set-tile" data-bot="resume" ${inBattle || !hasRun() ? 'disabled' : ''}><b>CONTINUE RUN</b></button>
         <button class="set-tile" data-bot="copy" ${inBattle ? 'disabled' : ''}><b>COPY OF MY HERO</b></button>`}
         <button class="set-tile" data-bot="speed"><b>SPEED: ${botSlow() ? 'SLOW' : 'FAST'}</b></button>
+        <button class="set-tile" data-bot="home"><b>${botHome() ? `GO HOME: HP ${Math.round(botHome() * 100)}%` : 'GO HOME: NEVER'}</b></button>
         <button class="set-tile" data-bot="report"><b>📋 COPY REPORT</b></button>
       </div>
       <p class="dev-note">${botDiary().lines.length ? `fights ${botDiary().fights} • deaths ${botDiary().deaths} • stuck ${botDiary().stuck} • covered ${botDiary().covered} • errors ${botDiary().errors}<br>${botDiary().lines.slice(-6).map(esc).join('<br>')}` : 'No run yet.'}</p>
@@ -113,6 +114,7 @@ function draw(): void {
       SFX.click();
       const what = b.dataset.bot!;
       if (what === 'speed') { setBotSpeed(!botSlow()); draw(); }
+      else if (what === 'home') { cycleBotHome(); draw(); }
       else if (what === 'stop') { stopBot(); draw(); badge(); }
       else if (what === 'report') void navigator.clipboard?.writeText(reportText()).then(() => showToast('Report copied. Paste it to your AI.'), () => showToast('Could not copy.'));
       else { close(); startBot(what as 'new' | 'resume' | 'copy'); badge(); }

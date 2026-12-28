@@ -33,3 +33,41 @@ export function gearWorth(i: { hp: number; atk: number; def: number; mag: number
   const magic = /MAG/i.test(style), wall = /TANK/i.test(style);
   return (i.hp / 5 + i.atk * (magic ? 0.5 : 2.5) + i.mag * (magic ? 2.5 : 0.3) + i.def * (wall ? 3 : 1.5) + i.crit + (i.spd || 0)) * (1 + plus * 0.08);
 }
+
+/** A piece of gear it could make at the Forge. `syn` = how well it suits the path (colour, set). */
+export interface GearCand { id: string; worth: number; now: number; syn: number; coins: number; gems: number; mats: Record<string, number> }
+export interface Purse { coins: number; gems: number; loot: Record<string, number> }
+/** how far away it is: 0 = it can be made now */
+export function shortfall(c: Pick<GearCand, 'coins' | 'gems' | 'mats'>, p: Purse): number {
+  return Math.max(0, c.coins - p.coins) / 400 + Math.max(0, c.gems - p.gems) / 2
+    + Object.entries(c.mats).reduce((a, [id, n]) => a + Math.max(0, n - (p.loot[id] || 0)), 0) / 8;
+}
+/** The piece it sets its eye on: clearly better than what it wears, weighed against how far away it is. */
+export function pickTarget(list: GearCand[], p: Purse): GearCand | undefined {
+  const score = (c: GearCand): number => (c.worth * c.syn - c.now) / (1 + shortfall(c, p));
+  return list.filter(c => c.worth * c.syn > c.now * 1.15 && c.worth > c.now).sort((a, b) => score(b) - score(a))[0];
+}
+/** Coins it will not touch for anything else: only once the piece is within reach. */
+export const reserveFor = (t: GearCand | undefined, p: Purse): number => t && p.coins >= t.coins * 0.5 && shortfall(t, p) < 2 ? t.coins : 0;
+
+const BUFFS: [string, number, number][] = [ // id, shop level, price
+  ['buff_elixir', 7, 260], ['buff_starfury', 5, 185], ['buff_aegis', 4, 145], ['buff_royal', 3, 120], ['buff_crit', 2, 75], ['buff_haste', 1, 55], ['buff_cocoa', 1, 40]];
+/** What to stock up on before going out: food first, a gem it is short of, then a buff after a defeat. */
+export function supplyWanted(s: { shopLv: number; coins: number; bag: Record<string, number>; armed: number; died: boolean; gemsShort: number; reserve: number }): string | undefined {
+  if (!s.shopLv) return undefined;
+  if ((s.bag.heal_soup || 0) + (s.bag.heal_stew || 0) < 3) {
+    if (s.shopLv >= 3 && s.coins - s.reserve >= 250) return 'heal_stew';
+    if (s.coins >= 30) return 'heal_soup'; // food comes before saving
+  }
+  const free = s.coins - s.reserve;
+  if (s.gemsShort > 0 && s.shopLv >= 2 && s.coins >= 95) return 'buy_gem';
+  if (s.died && !s.armed && !BUFFS.some(b => (s.bag[b[0]] || 0) > 0)) return BUFFS.find(b => s.shopLv >= b[1] && free >= b[2] * 1.3)?.[0];
+  return undefined;
+}
+
+/** The pile worth selling, leaving what its eye is set on and a few for cooking. */
+export function sellWanted(loot: Record<string, number>, price: (id: string) => number, keep: (id: string) => boolean, needed: Record<string, number>, saving: boolean): string | undefined {
+  const spare = Object.entries(loot).filter(([id, n]) => n > (saving ? 0 : 3) && !keep(id) && !needed[id] && price(id) > 0);
+  if (!saving && spare.reduce((a, [, n]) => a + n, 0) < 10) return undefined;
+  return spare.sort((a, b) => b[1] * price(b[0]) - a[1] * price(a[0]))[0]?.[0];
+}
