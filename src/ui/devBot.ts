@@ -6,7 +6,15 @@
  */
 import { setAutoPlay } from '../battle/autoPlay';
 import { battle, getActiveStageObj } from '../battle/physics';
-import { choose, isClose, pickSpot, type BotMemory, type BotSpot } from '../data/botBrain';
+import { choose, errandPick, errands, isClose, pickSpot, SLIP, type BotMemory, type BotSpot, type Errand, type Needs } from '../data/botBrain';
+import { FACILITIES, facilityLimit, type FacilityId } from '../data/campFacilities';
+import { canEquipItem } from '../battle/gearSetFx';
+import { gearPlus } from '../data/gear';
+import { ITEMS } from '../data/itemsAndStages';
+import { availableSkillPoints } from '../data/skills';
+import { questBadge } from '../state/questState';
+import { getPlayerStats } from '../state/saveStore';
+import { readyIn } from './villageNotes';
 import { ZONE_COUNT } from '../data/realms';
 import { CLASSES } from '../data/racesAndClasses';
 import { botAttack, botWalk, botWilds } from '../explore/exploreScene';
@@ -24,6 +32,9 @@ let screen = '', sameSince = 0, nextAt = 0, wasFight = false, ended = false, kep
 let level = 0, zone = 0;
 let goal: BotSpot | null = null, goalAt = 0, was = { x: 0, y: 0 }, movedAt = 0;
 const skip = new Set<string>(), told = new Set<string>();
+// the errand in hand, what it has pressed for it, and the ones already tried (until the reason changes)
+let errand: Errand | null = null, pressed: Record<string, number> = {}, deeds = 0, empty = 0, steps = 0;
+let tried: Record<string, string> = {}, seen: Record<string, number> = {};
 
 export const botOn = (): boolean => !!timer;
 export const hasRun = (): boolean => { try { return !!localStorage.getItem(RUN); } catch { return false; } };
@@ -60,7 +71,7 @@ export function startBot(how: 'new' | 'resume' | 'copy'): void {
     botDiary(); note('Carries on.');
   } else { diary = blank(); note('A copy of the real hero sets out.'); }
   mem = { tries: diary.tries, recent: [], stay: 0 };
-  skip.clear(); told.clear(); goal = null; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
+  skip.clear(); told.clear(); goal = null; errand = null; tried = {}; seen = {}; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
   setAutoPlay(true);
   timer = window.setInterval(step, 150);
   window.addEventListener('error', onError);
@@ -76,6 +87,7 @@ export function stopBot(): void {
   setAutoPlay(false);
   keep();
   document.getElementById('botFinger')?.remove();
+  document.getElementById('botThought')?.remove();
 }
 export function setBotSpeed(isSlow: boolean): void { slow = isSlow; }
 export const botSlow = (): boolean => slow;
@@ -131,16 +143,90 @@ function tap(el: HTMLElement, x: number, y: number): void {
   el.dispatchEvent(new MouseEvent('click', at));
 }
 
-function press(): boolean {
-  const open = buttons();
-  checkCovered(open);
-  const b = choose(open, mem);
-  if (!b) return false;
+function think(text: string): void {
+  let t = document.getElementById('botThought');
+  if (!t) { t = document.createElement('div'); t.id = 'botThought'; document.body.append(t); }
+  t.textContent = `BOT: ${text}`;
+}
+const worth = (id: string): number => { const i = ITEMS[id]; return i ? (i.hp / 5 + (i.atk + i.def + i.mag) * 2 + i.crit + (i.spd || 0)) * (1 + gearPlus(id) * 0.08) : 0; };
+/** what the hero could do in the village right now */
+function needs(): Needs {
+  const better = (save.inventory || []).find(id => {
+    const i = ITEMS[id];
+    return !!i && canEquipItem(i) && worth(id) > worth(save.equipped[i.slot]) * 1.1;
+  });
+  const build = (Object.keys(FACILITIES) as FacilityId[]).find(id => {
+    const lv = save.facilities[id] || 0, f = FACILITIES[id];
+    return lv < facilityLimit(save) && save.coins >= (lv === 0 ? f.unlockCost : f.upgradeCosts[lv - 1]) * 1.2;
+  });
+  // the places it has been to least, so that everything gets tried
+  const places = ['cabin', 'forge', 'shop', 'tavern', 'bag', ...(save.level >= 4 ? ['farm'] : [])]
+    .filter(p => p === 'bag' || p === 'farm' || save.facilities[p as FacilityId]);
+  const visit = diary.fights % 3 === 2 ? places.sort((a, b) => (seen[a] || 0) - (seen[b] || 0))[0] : '';
+  return {
+    claim: questBadge().ready, points: availableSkillPoints(), gear: better || '', fights: diary.fights,
+    hp: (save.currentHp ?? getPlayerStats().maxHp) / getPlayerStats().maxHp,
+    loot: !save.facilities.shop ? 0 : Object.entries(save.loot || {}).reduce((a, [k, v]) => a + (/^(enh_stone|star_frag|bait)$/.test(k) ? 0 : v), 0),
+    enhance: readyIn('forge'), build: build || '', cook: readyIn('tavern'), visit: visit || ''
+  };
+}
+function endErrand(): void {
+  if (!errand) return;
+  if (errand.want.length > 1 && errand.id !== 'out' && !deeds) note(`Could not ${errand.say}.`);
+  tried[errand.id] = errand.sign;
+  errand = null;
+}
+function hit(b: Button): void {
   diary.tries[b.key] = (diary.tries[b.key] || 0) + 1;
   mem.recent = [...mem.recent.slice(-4), b.key];
   if (isClose(b)) mem.stay = 0;
   tap(b.el, b.x, b.y);
   nextAt = performance.now() + (/walkToFacility/.test(b.key) ? 2600 : slow ? 1100 : 500);
+}
+/** true when the errand knew what to do next */
+function run(open: Button[]): boolean {
+  if (!errand) {
+    errand = errands(needs()).find(e => e.id === 'out' || tried[e.id] !== e.sign) || null;
+    if (!errand) return false;
+    pressed = {}; deeds = 0; empty = 0; steps = 0;
+    if (errand.id === 'look') { const p = errand.say.split(' ').pop()!; seen[p] = (seen[p] || 0) + 1; }
+    note(`Wants to ${errand.say}.`);
+  }
+  think(errand.say);
+  if (Math.random() < SLIP) return false; // a slip: some other button this time
+  const next = errandPick(open, errand, pressed);
+  if (next && ++steps <= 14) {
+    pressed[next.button.key] = (pressed[next.button.key] || 0) + 1;
+    if (next.deed) deeds++;
+    empty = 0; hit(next.button);
+    return true;
+  }
+  // nothing leads further: wait a moment (a window may still be opening), then leave
+  if (errand.id === 'look') {
+    const fresh = open.filter(o => !isClose(o) && !diary.tries[o.key]);
+    if (fresh.length && steps++ < 6) { const b = choose(fresh, mem); if (b) { hit(b); return true; } }
+  } else if (++empty < 4) {
+    // it may be further down the list: scroll to it, as a player would (or the walk there is not over yet)
+    const far = [...document.querySelectorAll<HTMLElement>('#app [onclick]')].find(el => errand!.want.slice(0, 2).some(r => r.test(el.getAttribute('onclick') || '')) && el.offsetParent);
+    far?.scrollIntoView({ block: 'nearest' });
+    nextAt = performance.now() + 900;
+    return true;
+  }
+  const close = open.find(o => isClose(o));
+  endErrand();
+  if (close) { hit(close); return true; }
+  return false;
+}
+
+function press(): boolean {
+  const open = buttons();
+  checkCovered(open);
+  // village business goes by errand; story windows, results and the like are answered as they come
+  const village = (screen === 'lobbyScreen' || screen === 'farmScreen') && !document.querySelector('#guidedTutModal.open, #winModal.open, #loseModal.open, #visitorModal.open');
+  if (village && run(open)) return true;
+  const b = choose(open, mem);
+  if (!b) return false;
+  hit(b);
   return true;
 }
 
@@ -158,6 +244,8 @@ function poke(id: string): boolean {
 function walk(now: number): void {
   const w = botWilds();
   if (!w) { movedAt = goalAt = now; return; } // loading or a window: that time is not being stuck
+  endErrand();
+  think(goal ? `head for a ${goal.kind}` : 'look around');
   if (w.zone !== zone) { zone = w.zone; note(`Out in zone ${zone}.`); }
   if (goal && (now - goalAt > 45_000)) { skip.add(goal.key); goal = null; }
   if (goal) {
@@ -215,8 +303,7 @@ function step(): void {
     walk(now);
     return;
   }
-  if (on === 'lobbyScreen' && !document.querySelector('#campDrawer.open, .modal-bg.open') && Math.random() < 0.12 && poke('campViewport')) return;
-  if (on === 'farmScreen' && Math.random() < 0.6 && poke('farmScreen')) return;
+  if (on === 'farmScreen' && errand && steps++ < 8 && Math.random() < 0.7 && poke('farmScreen')) return;
   if (!press()) {
     nextAt = now + 800;
     if (now - sameSince > 45_000 && on !== 'exploreScreen') {
