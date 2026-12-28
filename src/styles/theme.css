@@ -5054,3 +5054,10 @@ canvas.board-preview.held { cursor:grabbing; }
 #backupModal .acc-pick { flex: none; width: 100%; }
 #backupModal .acc-pick-n { display: flex; flex-direction: column; min-width: 0; }
 #backupModal .acc-pick-n small { font-size: 13px; font-weight: 400; color: var(--ink-muted); }
+
+/* PATCH 318: helper dolls */
+#campDrawer .doll-shop { gap: 6px; display: flex; flex-direction: column; }
+#campDrawer .fit-scroll.doll-shop > .icon-grid.icon-grid { min-height: 0; flex: none; grid-template-columns: repeat(6, 48px); gap: 0 4px; }
+#campDrawer .doll-shop .icon-tile { width: 48px; min-width: 0; }
+#campDrawer .doll-shop .gear-eq { position: absolute; left: 3px; top: 3px; font-size: 11px; color: #fff; background: var(--sage-d); padding: 0 3px; line-height: 1.2; }
+.doll-preview { flex: 1 0 152px !important; width: 300px; height: 152px; max-height: 152px; align-self: center; margin: auto 0; }

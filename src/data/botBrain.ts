@@ -31,7 +31,7 @@ export function weigh(o: BotOption, m: BotMemory): number {
 }
 
 /** buttons that spend or change something: the bot presses these only when it has decided to, never out of curiosity */
-export const SPENDS = /^(upgrade\w*|unlockOrUpgradeFacility|unlockUnit|assignUnitToDeck|equipItem|enhanceGear|salvageGear|craftItem|craftSet|buyShopItem|sellLoot|sellAllLoot|respecSkillsClick|giveBondGift|eatTavernMeal|cookMeal|cookFarmDish|eatCooked|useBagItem|marketAct|openFarm|farmAct)\(/;
+export const SPENDS = /^(upgrade\w*|unlockOrUpgradeFacility|unlockUnit|assignUnitToDeck|equipItem|enhanceGear|salvageGear|craftItem|craftSet|buyShopItem|sellLoot|sellAllLoot|respecSkillsClick|giveBondGift|eatTavernMeal|cookMeal|cookFarmDish|eatCooked|useBagItem|marketAct|openFarm|farmAct|dollAct)\(/;
 
 export function choose<T extends BotOption>(list: T[], m: BotMemory, rnd: () => number = Math.random): T | undefined {
   const w = list.map(o => allowed(o) && !SPENDS.test(o.key) ? weigh(o, m) : 0);

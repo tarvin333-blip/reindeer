@@ -1,3 +1,5 @@
+import { buyDoll, DOLLS, ownsDoll, wornDoll } from '../data/dolls';
+import { drawDollIcon, previewDoll } from '../graphics/doll';
 import { dailyBackups } from '../state/heroBackup';
 import { marketTick, stallsDraw, stallsHtml, stallsOpen } from './marketTab';
 import { ART_MAX, artRank, ARTS } from '../data/classArts';
@@ -348,7 +350,7 @@ export function openFacilityTab(id: FacilityId, sub: string): void {
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
   } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills' | 'runes';
   else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'cook' | 'quests' | 'bond';
-  else if (id === 'shop' && (sub === 'buy' || sub === 'sell' || sub === 'skins' || sub === 'stalls')) setShopTabSilent(sub);
+  else if (id === 'shop' && (sub === 'buy' || sub === 'sell' || sub === 'skins' || sub === 'dolls' || sub === 'stalls')) setShopTabSilent(sub);
   openFacilityDrawer(id);
 }
 
@@ -1666,7 +1668,7 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   }
 }
 
-type ShopTab = 'buy' | 'sell' | 'stalls' | 'skins';
+type ShopTab = 'buy' | 'sell' | 'stalls' | 'skins' | 'dolls';
 let shopTab: ShopTab = 'buy';
 function setShopTabSilent(t: ShopTab): void {
   shopTab = t;
@@ -1705,8 +1707,9 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       <button class="inv-filter-btn ${shopTab === 'buy' ? 'active' : ''}" onclick="setShopTab('buy')">BUY</button>
       <button class="inv-filter-btn ${shopTab === 'sell' ? 'active' : ''}" onclick="setShopTab('sell')">SELL${lootEntries.length ? ` (${lootEntries.length})` : ''}</button>
       <button class="inv-filter-btn ${shopTab === 'skins' ? 'active' : ''}" onclick="setShopTab('skins')">SKINS</button>
+      <button class="inv-filter-btn ${shopTab === 'dolls' ? 'active' : ''}" onclick="setShopTab('dolls')">DOLLS</button>
       ${stallsOpen() ? `<button class="inv-filter-btn ${shopTab === 'stalls' ? 'active' : ''}" onclick="setShopTab('stalls')">STALLS</button>` : ''}
-      <span class="fit-tabs-note">${shopTab === 'skins' || shopTab === 'stalls' || stallsOpen() ? '' : shopTab === 'buy' ? (discPct > 0 ? `🏷️ -${discPct}%` : '') : shopLv > 0 ? `+${Math.round((lootMult - 1) * 100)}% price` : ''}</span>
+      <span class="fit-tabs-note">${shopTab === 'skins' || shopTab === 'dolls' || shopTab === 'stalls' || stallsOpen() ? '' : shopTab === 'buy' ? (discPct > 0 ? `🏷️ -${discPct}%` : '') : shopLv > 0 ? `+${Math.round((lootMult - 1) * 100)}% price` : ''}</span>
     </div>`;
 
   let grid = '', info = '';
@@ -1714,6 +1717,18 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   if (shopTab === 'stalls') {
     container.innerHTML = tabs + stallsHtml();
     stallsDraw(container);
+    return;
+  }
+  if (shopTab === 'dolls') {
+    const d = DOLLS.find(q => q.id === (gridSel.doll || save.doll)) || DOLLS[0], owned = ownsDoll(save, d.id), flies = wornDoll(save)?.id === d.id;
+    container.innerHTML = tabs + `<div class="fit-scroll doll-shop"><div class="icon-grid">
+      ${DOLLS.map(q => `<button class="icon-tile ${q === d ? 'sel' : ''}" onclick="selectGridItem('doll','${q.id}')" aria-label="${q.name}"><canvas class="px" data-doll="${q.id}" width="20" height="20"></canvas>${ownsDoll(save, q.id) ? wornDoll(save) === q ? '<span class="gear-eq">E</span>' : '' : '<span class="slot-lock">🔒</span>'}</button>`).join('')}
+      </div><canvas class="px doll-preview" width="150" height="76" aria-hidden="true"></canvas></div>
+      <div class="px-inset info-panel"><div class="info-head"><b>${d.name}</b><span class="info-tag">${d.does}</span></div>
+      <div class="info-text">${d.about}<br/><span style="color:var(--ink-muted);">${owned ? 'Flies after you and helps in PvE. One at a time.' : 'Guardians carry one now and then, too.'}</span></div>
+      <div class="info-actions">${owned ? '' : price(d.price)}<button class="px-btn ${flies ? '' : 'btn-gold'}" ${!owned && save.coins < d.price ? 'disabled' : ''} onclick="dollAct('${d.id}')">${flies ? 'SEND HOME' : owned ? 'TAKE ALONG' : 'BUY'}</button></div></div>`;
+    container.querySelectorAll<HTMLCanvasElement>('[data-doll]').forEach(el => drawDollIcon(el, el.dataset.doll!));
+    previewDoll(container.querySelector<HTMLCanvasElement>('.doll-preview')!, d.id);
     return;
   }
   if (shopTab === 'skins') {
@@ -1790,6 +1805,19 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       ${lootTotal > 0 ? `<button class="px-btn btn-gold" style="width:100%; margin-top:4px; font-size:12.5px;" onclick="sellAllLoot()">SELL ALL MATERIALS = ${lootTotal}\u00a0G</button>` : ''}`;
   }
   container.innerHTML = `${tabs}<div class="fit-scroll">${grid}</div><div class="px-inset info-panel">${info}</div>`;
+}
+
+/** Buy a doll, take it along or send it home. */
+export function dollAct(id: string): void {
+  if (!ownsDoll(save, id)) {
+    if (!buyDoll(save, id)) { refuse('Not enough coins yet.'); return; }
+    SFX.pay();
+  } else {
+    save.doll = save.doll === id ? '' : id;
+    SFX.wear('outfit');
+  }
+  persistSave();
+  renderLobby();
 }
 
 export function setTavernSubTab(sub: 'recruit' | 'cook' | 'quests' | 'bond'): void {

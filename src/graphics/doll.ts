@@ -1,45 +1,32 @@
-/** Helper dolls (PATCH 316): art by ChatGPT (art-inbox/dolls), 4 frames of 20px, facing right. Looks only, no bonus. */
+/** Helper dolls (PATCH 316): art by ChatGPT (art-inbox/dolls), 4 frames of 20px, facing right. Who they are and what they do: data/dolls.ts. */
+import { DOLLS, wornDoll, type DollDef } from '../data/dolls';
+import { save } from '../state/saveStore';
 import { fly, HOVER, newFlight, type Flight } from '../data/dollFlight';
 import { sharedImage } from './assetLoader';
-import { drawSquash } from './motion';
+import { mapHeroFrame } from './heroSprites';
+import { drawSquash, easeToward, hopPose } from './motion';
 
-/** dust = deep, middle, light: saturated, or it vanishes on the snow */
-export const DOLLS = [
-  { id: 'pip', name: 'Pip', dust: ['#2f9e44', '#f2a51c', '#ffe27a'] },
-  { id: 'flurry', name: 'Flurry', dust: ['#2b7fd0', '#35b8e8', '#a8ecff'] },
-  { id: 'bonbon', name: 'Bonbon', dust: ['#e0314b', '#ff7f9c', '#ffd0dc'] },
-  { id: 'parcel', name: 'Parcel', dust: ['#d9303e', '#f0a81e', '#ffe27a'] },
-  { id: 'crumb', name: 'Crumb', dust: ['#c9702a', '#f2a24a', '#ffe0a0'] },
-  { id: 'vesper', name: 'Vesper', dust: ['#7a3fd0', '#b77af2', '#ffd84a'] }
-] as const;
-const KEY = 'reindeer_doll_v1', path = (id: string): string => `${import.meta.env.BASE_URL}assets/dolls/${id}.png`;
-let mine: string | null | undefined, frames: HTMLCanvasElement[] = [], cut = '', flight: Flight | null = null, scene = '';
+const path = (id: string): string => `${import.meta.env.BASE_URL}assets/dolls/${id}.png`;
+const cut = new Map<string, HTMLCanvasElement[]>();
+const blank = document.createElement('canvas');
+blank.width = blank.height = 20;
+let flight: Flight | null = null, scene = '';
 
-/** '' = none. Kept on this device; not in the save until the owner decides how players get one. */
-export function myDoll(): string {
-  if (mine === undefined) { try { mine = localStorage.getItem(KEY); } catch { mine = null; } }
-  return DOLLS.some(d => d.id === mine) ? mine! : '';
-}
-export function nextDoll(): string {
-  const i = DOLLS.findIndex(d => d.id === myDoll());
-  mine = i + 1 < DOLLS.length ? DOLLS[i + 1].id : '';
-  flight = null;
-  try { localStorage.setItem(KEY, mine); } catch { /* this visit only */ }
-  return mine;
-}
+const myDoll = (): string => wornDoll(save)?.id ?? '';
 export const dollArt = (): string => myDoll() && path(myDoll());
 
 function cels(id: string): HTMLCanvasElement[] {
-  if (cut === id) return frames;
+  const done = cut.get(id);
+  if (done) return done;
   const im = sharedImage(path(id));
   if (!im.complete || !im.naturalWidth) return [];
-  frames = [0, 1, 2, 3].map(i => {
+  const frames = [0, 1, 2, 3].map(i => {
     const c = document.createElement('canvas');
     c.width = c.height = 20;
     c.getContext('2d')!.drawImage(im, i * 20, 0, 20, 20, 0, 0, 20, 20);
     return c;
   });
-  cut = id;
+  cut.set(id, frames);
   return frames;
 }
 
@@ -47,15 +34,17 @@ function cels(id: string): HTMLCanvasElement[] {
 export function dollStep(where: string, hx: number, hy: number, face: number, dt: number): number | null {
   const id = myDoll();
   if (!id || !cels(id).length) return null;
-  if (!flight || scene !== where) { flight = newFlight(hx, hy, face < 0 ? -1 : 1); scene = where; }
+  if (!flight || scene !== where + id) { flight = newFlight(hx, hy, face < 0 ? -1 : 1); scene = where + id; }
   fly(flight, hx, hy, face < 0 ? -1 : 1, dt);
   return flight.y;
 }
 
 /** `snap` = steps per map pixel the camera moves in (Wilds 2, village 1). */
 export function drawDoll(c: CanvasRenderingContext2D, camX = 0, camY = 0, snap = 1): void {
-  const d = flight, spec = DOLLS.find(q => q.id === myDoll());
-  if (!d || !spec) return;
+  const spec = wornDoll(save);
+  if (flight && spec) paint(c, flight, spec, camX, camY, snap);
+}
+function paint(c: CanvasRenderingContext2D, d: Flight, spec: DollDef, camX: number, camY: number, snap: number): void {
   const at = (v: number): number => Math.round(v * snap) / snap;
   for (const m of d.motes) {
     const k = m.t / m.life, x = at(m.x - camX), y = at(m.y - camY);
@@ -69,5 +58,40 @@ export function drawDoll(c: CanvasRenderingContext2D, camX = 0, camY = 0, snap =
   const x = at(d.x - camX), foot = at(d.y - camY) + 10, bob = Math.round(Math.sin(d.t * 2.6) * 1.5);
   c.fillStyle = 'rgba(54,45,66,0.24)';
   c.fillRect(x - 3, foot - 2, 7, 2);
-  drawSquash(c, cels(spec.id)[Math.floor(d.flap) % 4], x, foot - HOVER + 10 + bob, 20, 1, 1, d.faceS, Math.max(-0.16, Math.min(0.16, d.vx / 420)));
+  drawSquash(c, (cels(spec.id)[Math.floor(d.flap) % 4] ?? blank), x, foot - HOVER + 10 + bob, 20, 1, 1, d.faceS, Math.max(-0.16, Math.min(0.16, d.vx / 420)));
+}
+
+/** A shop tile: the doll at rest. */
+export function drawDollIcon(el: HTMLCanvasElement | null, id: string): void {
+  if (!el) return;
+  const c = el.getContext('2d')!, im = sharedImage(path(id)), go = (): void => { c.clearRect(0, 0, 20, 20); c.drawImage(im, 0, 0, 20, 20, 0, 0, 20, 20); };
+  if (im.complete && im.naturalWidth) go(); else im.addEventListener('load', go, { once: true });
+}
+/** The shop's little stage: the hero walks up and down, stops, and the doll follows. Ends with its canvas. */
+export function previewDoll(el: HTMLCanvasElement, id: string): void {
+  const c = el.getContext('2d')!, spec = DOLLS.find(q => q.id === id)!, w = el.width, foot = el.height - 26, t0 = performance.now();
+  let d: Flight | null = null, last = t0, face = 1, faceS = 1;
+  const step = (now: number): void => {
+    if (!el.isConnected) return;
+    requestAnimationFrame(step);
+    if (now - last < 15 || !el.offsetParent) return;
+    const dt = Math.min(0.05, (now - last) / 1000), t = (now - t0) / 1000, p = t % 11;
+    last = now;
+    // 0-2.2 s to the right, a rest long enough for the doll to stroll, then back
+    const k = p < 2.2 ? p / 2.2 : p < 6.5 ? 1 : p < 8.7 ? 1 - (p - 6.5) / 2.2 : 0, walks = p < 2.2 || (p >= 6.5 && p < 8.7);
+    const x = w * 0.3 + w * 0.4 * k;
+    if (walks) face = p < 3 ? 1 : -1;
+    faceS = easeToward(faceS, face, dt);
+    d ??= newFlight(x, foot, 1);
+    fly(d, x, foot, face, dt);
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, w, el.height);
+    const hero = (): void => {
+      const sp = mapHeroFrame(walks, t * 4.5, t), pose = hopPose(t * 4.5, walks ? 1 : 0, 3, t, 0);
+      c.fillStyle = 'rgba(54,45,66,0.3)'; c.fillRect(Math.round(x) - 6, foot + 7, 12, 3);
+      if (sp) drawSquash(c, sp, Math.round(x), foot + 10 - pose.lift, sp.width, pose.sx, pose.sy, faceS, 0);
+    };
+    if (d.y > foot) { hero(); paint(c, d, spec, 0, 0, 1); } else { paint(c, d, spec, 0, 0, 1); hero(); }
+  };
+  requestAnimationFrame(step);
 }

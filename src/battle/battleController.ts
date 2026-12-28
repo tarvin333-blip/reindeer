@@ -6,6 +6,7 @@ import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
 import { boardReady } from './boardSkills';
 import { EMBLEM_SHEET, OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
 import { warmEvo } from './evoBurst';
+import { dollHelp, rollDoll } from '../data/dolls';
 import { rollEgg } from '../data/evolution';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
@@ -1084,8 +1085,8 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
   if (wildFoe(sObj.type)) bumpQuest('wild_spark');
   if (realmFoe(sObj.type)) bumpQuest('realm_foe');
   const gateMults = getGateRewardMults(save.facilities?.gate || 1);
-  const rewardCoins = Math.round(sObj.coins * gateMults.coin);
-  const rewardXp = Math.round(sObj.xp * gateMults.xp * (1 + farmHelp(save.farm).xp / 100));
+  const rewardCoins = Math.round(sObj.coins * gateMults.coin * (1 + dollHelp(save).coins / 100));
+  const rewardXp = Math.round(sObj.xp * gateMults.xp * (1 + (farmHelp(save.farm).xp + dollHelp(save).xp) / 100));
   const drops: string[] = [];
   const nDrops = elite ? 3 : 1 + (Math.random() < 0.4 ? 1 : 0);
   if (!save.loot) save.loot = {};
@@ -1097,6 +1098,8 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
   const wild = rollSeed(save.farm, elite, sObj.isBoss);
   if (wild) { save.loot[wild] = (save.loot[wild] || 0) + 1; drops.push(`🌿 ${LOOT_BY_ID[wild].name}`); }
   if (rollEgg(save, elite, sObj.isBoss)) { save.loot.dream_egg = (save.loot.dream_egg || 0) + 1; drops.push('🌿 Dream Egg'); }
+  const doll = rollDoll(save, sObj.isBoss);
+  if (doll) drops.push(`🎁 ${doll.name} the helper doll! (Shop > DOLLS)`);
   const stones = rollStoneDrop(elite, sObj.isBoss);
   if (stones) {
     save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;
@@ -1157,6 +1160,7 @@ function handleEncounterWin(sObj: StageDef): void {
   }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
+  save.currentHp = Math.min(battle.playerMaxHp, Math.round((save.currentHp || 1) + (battle.playerMaxHp * dollHelp(save).heal) / 100));
   if (save.farm) { farmWin(save, save.deck); save.currentHp = Math.min(battle.playerMaxHp, Math.round((save.currentHp || 1) + (battle.playerMaxHp * farmHelp(save.farm).heal) / 100)); };
   const ripened = farmRun.ripe;
   farmRun.ripe = 0;
@@ -1280,7 +1284,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.boardReady = true;
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
-  battle.playerShield = isPvp ? 0 : Math.round((boostedMaxHp * farmHelp(save.farm).shield) / 100);
+  battle.playerShield = isPvp ? 0 : Math.round((boostedMaxHp * (farmHelp(save.farm).shield + dollHelp(save).shield)) / 100);
   gearSetBattleStart(meal?.kind);
   const hpRatioStart = battle.playerHp / Math.max(1, battle.playerMaxHp);
   battle.playerStage = hpRatioStart <= 0.25 ? 3 : hpRatioStart <= 0.55 ? 2 : hpRatioStart <= 0.8 ? 1 : 0;
@@ -1342,7 +1346,7 @@ function launchBattleInternal(sObj: StageDef): void {
   tutorialWaitingAction = null;
 
   // PvE keeps what the last fight left (0 on leaving the village); the Cabin's head start is the least it can be. Arena fights start as before.
-  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart + farmHelp(save.farm).ult) + encounter.gauge);
+  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart + farmHelp(save.farm).ult + dollHelp(save).ult) + encounter.gauge);
   battle.swing = false;
   battle.dropsUsed = 0;
   battle.light = 0;

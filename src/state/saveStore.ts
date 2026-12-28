@@ -2,6 +2,7 @@ import { fixStall, type Listing, type StallSave } from '../data/market';
 import { artRank, hawkCrit } from '../data/classArts';
 import { fixEvolved } from '../data/evolution';
 import { fixTackle, type Tackle } from '../data/deepFish';
+import { dollHelp } from '../data/dolls';
 import { farmHelp, fixFarm, type FarmSave } from '../data/farm';
 import { CATALOG_SIZE, ZONE_COUNT } from '../data/realms';
 import { equippedRunes, type Rune } from '../data/runes';
@@ -54,6 +55,7 @@ export interface SaveState {
   endingSeen?: boolean;
   boardSkin?: string;
   ownedBoards?: string[];
+  dolls?: string[]; doll?: string; dollWait?: number; // PATCH 318: helper dolls owned, the one that flies, guardians beaten since the last one
   hardUnlocked?: boolean;
   hardCleared?: Record<number, boolean>;
   runes?: Rune['id'][];
@@ -480,7 +482,7 @@ export function getPlayerStats(pvp = false): PlayerStats {
       case 'crown': atk += 8; mag += 8; break;
     }
   }
-  if (!pvp) maxHp = Math.round(maxHp * (1 + farmHelp(save.farm).hp / 100));
+  if (!pvp) maxHp = Math.round(maxHp * (1 + (farmHelp(save.farm).hp + dollHelp(save).hp) / 100));
   // Skill-tree passives
 
   return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult + (save.classId === 'archer' ? hawkCrit(artRank(save.skills, 'archer')) : 0), spd: Math.round(spd * 10) / 10 };
