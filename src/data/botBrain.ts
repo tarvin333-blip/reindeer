@@ -30,8 +30,11 @@ export function weigh(o: BotOption, m: BotMemory): number {
   return w;
 }
 
+/** buttons that spend or change something: the bot presses these only when it has decided to, never out of curiosity */
+export const SPENDS = /^(upgrade\w*|unlockOrUpgradeFacility|unlockUnit|assignUnitToDeck|equipItem|enhanceGear|salvageGear|craftItem|craftSet|buyShopItem|sellLoot|sellAllLoot|respecSkillsClick|giveBondGift|eatTavernMeal|cookMeal|cookFarmDish|eatCooked|useBagItem|marketAct|openFarm|farmAct)\(/;
+
 export function choose<T extends BotOption>(list: T[], m: BotMemory, rnd: () => number = Math.random): T | undefined {
-  const w = list.map(o => allowed(o) ? weigh(o, m) : 0);
+  const w = list.map(o => allowed(o) && !SPENDS.test(o.key) ? weigh(o, m) : 0);
   let r = rnd() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < list.length; i++) if (w[i] > 0 && (r -= w[i]) <= 0) return list[i];
   return undefined;
@@ -43,9 +46,11 @@ export function choose<T extends BotOption>(list: T[], m: BotMemory, rnd: () => 
  */
 export interface Errand { id: string; say: string; sign: string; want: RegExp[] }
 export const SLIP = 0.05;
+/** One thing it has decided to buy or raise: what to say, the button that does it, the tile to choose first. */
+export interface Plan { say: string; sign: string; btn: string; sel: string }
 export interface Needs {
-  claim: number; points: number; gear: string; hp: number; fights: number; loot: number;
-  enhance: string; build: string; cook: string; visit: string;
+  claim: number; skill?: Plan; gear: string; hp: number; fights: number; loot: number;
+  enhance?: Plan; unit?: Plan; build: string; cook: string; visit: string; farm: boolean;
 }
 const into = (b: string): RegExp => new RegExp(`walkToFacility\\('${b}'`);
 export function errands(n: Needs): Errand[] {
@@ -53,13 +58,15 @@ export function errands(n: Needs): Errand[] {
   const add = (id: string, say: string, sign: string, ...want: RegExp[]) => out.push({ id, say, sign, want });
   if (n.claim) add('claim', 'collect quest rewards', `${n.claim}:${n.fights}`, /questAllClick|claim(Quest|Bounty|Daily|Tavern)/, /acceptQuestClick/, /openQuestLog|questTracker/);
   if (n.hp < 0.6) add('rest', 'rest, HP is low', `${n.fights}`, /restAtCabin/, /setCabinSubTab\('hero'/, into('cabin'));
-  if (n.points) add('skills', 'spend skill points', `${n.points}`, /upgrade(Skill|Art|Ult)Click/, /selectGridItem\('skill'/, /setCabinSubTab\('skills'/, into('cabin'));
+  if (n.skill) add('skills', n.skill.say, n.skill.sign, new RegExp(n.skill.btn), new RegExp(n.skill.sel), /setCabinSubTab\('skills'/, into('cabin'));
   if (n.gear) add('gear', 'put on better gear', n.gear, /equipItem\(/, new RegExp(`selectInv\\('${n.gear}'`), /setInvFilter\('all'/, /setCabinSubTab\('hero'/, into('cabin'));
-  if (n.enhance) add('enhance', 'enhance gear', n.enhance, /enhanceGear\(/, /selectGridItem\('enh'/, /setCraftSubTab\('enhance'/, into('forge'));
+  if (n.enhance) add('enhance', n.enhance.say, n.enhance.sign, new RegExp(n.enhance.btn), new RegExp(n.enhance.sel), /setCraftSubTab\('enhance'/, into('forge'));
+  if (n.unit) add('unit', n.unit.say, n.unit.sign, new RegExp(n.unit.btn), new RegExp(n.unit.sel), /setCraftSubTab\('units'/, into('forge'));
   if (n.build) add('build', `upgrade the ${n.build}`, `${n.build}:${n.fights >> 2}`, new RegExp(`unlockOrUpgradeFacility\\('${n.build}'`), into(n.build));
   if (n.cook) add('cook', 'cook a meal', n.cook, /cookMeal\(|eatCooked|cookFarmDish/, /selectGridItem\('meal'/, /setTavernSubTab\('cook'/, into('tavern'));
   if (n.loot >= 10) add('sell', 'sell monster materials', `${n.loot >> 3}`, /sellAllLoot/, /setShopTab\('sell'/, into('shop'));
-  if (n.visit) add('look', `have a look at the ${n.visit}`, `${n.fights}`, n.visit === 'farm' ? /openFarm/ : n.visit === 'bag' ? /openBag/ : into(n.visit));
+  if (n.farm) add('farm', 'work the farm', `${n.fights}`, /openFarm/);
+  if (n.visit) add('look', `have a look at the ${n.visit}`, `${n.fights}`, n.visit === 'bag' ? /openBag/ : into(n.visit));
   add('out', 'go out to the Wilds', `${n.fights}`, /startExploration\(false/, /startExploration\(true/, into('gate'));
   return out;
 }

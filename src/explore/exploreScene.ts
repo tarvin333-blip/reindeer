@@ -38,7 +38,8 @@ import { rollGearDrop } from '../data/gear';
 import { paintBridges, paintForest } from './forest';
 import { clearCourt, closeDoor, doorAir, doorArtPath, doorDots, doorGoal, doorGround, doorStep, doorTall, makeDoor, openDoor, resumeDoor, tickDoor, type BossDoor, type DoorHands } from './bossDoor';
 import { gateWindow, paintDoorPic, witnessWindow, type DoorUi } from './doorWindows';
-import { doorPay, jailerStage } from '../data/bossDoors';
+import { skyAt } from './mirrorIce';
+import { doorPay, jailerStage, toll } from '../data/bossDoors';
 import { bakeScene, drawLights, drawPlants, LOOKS, paintGround, plant, sceneArt, sceneArtPath, sceneProp, sidePaths, themedLandmark, themedSite, whenScene, type Scene } from './scenery';
 import { bakeFloor, FLOOR_TIP, floorAir, floorDots, floorGround, floorTall, floorTile, floorVeil, heroJump, heroMirror, iceMove, icy, islandWon, ISLE_CHEST, jumping, makeFloor, resumeFloor, shapeFloor, STAR_CHEST, surfaceSpeed, tickFloor, WAVE_DONE, winWave, type Floor, type Hands } from './realmFloor';
 import { meadowGate, meadowHut, meadowPOI, meadowSteps } from './meadow';
@@ -2071,7 +2072,30 @@ export function botWilds() {
     if (i !== undefined && !st.explored[i]) add('explore', `x${i}`, { x: (i % MW) * T + 8, y: ((i / MW) | 0) * T + 8 });
   }
   const boss = st.monsters.find(m => m.boss);
-  return { x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
+  return { door: botDoor(st, seen), open: !st.door || st.door.open, x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
+}
+/**
+ * The next place that helps open the locked gate, from what a player standing there could know: it goes to the gate first,
+ * then for the parts it has seen (a buried gem only once the rings run out from its feet).
+ */
+function botDoor(st: ExploreState, seen: (p: { x: number; y: number }) => boolean): BotSpot | undefined {
+  const d = st.door;
+  if (!d || d.open) return undefined;
+  const at = (key: string, p: { x: number; y: number }, dy = 0): BotSpot => ({ kind: 'part', key: `${st.seed}:door-${key}`, x: p.x, y: p.y + dy, d: Math.hypot(p.x - st.hx, p.y - st.hy) });
+  const gate = at('gate', { x: d.x, y: d.foot - 8 });
+  if (!d.seen) return seen({ x: d.x, y: d.y }) ? gate : undefined;
+  if (d.carry?.kind === 'soup') return at('yeti', d.aide!, 4);
+  if (d.carry?.kind === 'iron') return gate; // the lava on the way keeps it hot, or not
+  const open = d.parts.filter(p => !p.done), near = [...open].sort((a, b) => Math.hypot(a.x - st.hx, a.y - st.hy) - Math.hypot(b.x - st.hx, b.y - st.hy));
+  const part = (p: { i: number; x: number; y: number } | undefined, dy = 8): BotSpot | undefined => p && at(`p${p.i}`, p, dy);
+  if (d.zone === 2 || d.zone === 7) return gate;
+  if (d.zone === 4) return save.coins < toll(st.difficulty) ? part(d.parts.find(p => p.kind === 'pot')) : gate;
+  if (d.zone === 5) { const j = st.monsters.find(m => m.warden && !m.dead); return j ? at('jailer', j) : undefined; }
+  if (d.zone === 3) return part(near.find(p => Math.hypot(p.x - st.hx, p.y - st.hy) < 22 * T), 0); // no echo: keep exploring
+  if (d.zone === 8) return part(d.parts.find(p => p.sign === d.sign && seen(p)), 5);
+  if (d.zone === 9) { if (open.length) return part(near[0]); d.set = d.time; return gate; } // both clocks read: it has worked the time out
+  if (d.zone === 10 && !(st.floor?.mirror && skyAt(st.floor.mirror.clock).lit)) return undefined; // the lanterns are dark
+  return part(near.find(seen));
 }
 export function botWalk(x: number, y: number): boolean {
   if (!ex) return false;

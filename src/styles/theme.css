@@ -5043,3 +5043,4 @@ canvas.board-preview.held { cursor:grabbing; }
 #battleStage > #battleFxLayer { z-index: 17; }
 
 #botThought{position:fixed;left:6px;bottom:22px;z-index:99999;pointer-events:none;background:#272d42e6;color:#fff;border:2px solid #ffd45e;padding:2px 8px;font-size:14px;max-width:80vw;}
+#botStop{position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99999;padding:2px 10px;font-size:14px;white-space:nowrap;}

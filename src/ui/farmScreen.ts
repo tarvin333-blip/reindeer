@@ -897,3 +897,21 @@ export function initFarmInputs(): void {
   window.addEventListener('keyup', e => { if (e.code === 'Space') hold = false; });
 }
 export const farmDebug = (): { reel?: Reel; cam: { x: number; y: number; w: number }; hold: (v: boolean) => void; pan: typeof pan; units: Walker[] } => ({ pan, units: walkers, reel, cam: { x: Math.round(camX), y: Math.round(camY), w: W }, hold: v => { hold = v; } });
+/** For the DEV bot: what is on the screen, and where a finger has to go (the land is dragged there first, as a player would). */
+export function botFarm() {
+  const spot = (wx: number, wy: number): { x: number; y: number } => {
+    const r = $('farmCanvas')!.getBoundingClientRect();
+    return { x: r.left + ((wx - camX) / W) * r.width, y: r.top + ((wy - camY) / H) * r.height };
+  };
+  return {
+    tab, tool, site, unit, trim, placing, queued: jobs.length, busy: new Set(jobs.map(j => j.i)), evolving: evolving(),
+    reel: reel ? { at: reel.at, fish: reel.pull.fish, hook: reel.pull.hook, v: reel.pull.v } : undefined,
+    cellPoint: (i: number) => { const x = cellX(i) + PW / 2, y = cellY(i) + PH - 8; focus(x, y); return spot(x, y); },
+    unitPoint: (id: string) => {
+      const w = walkers.find(q => q.id === id);
+      if (!w || !w.out || Math.hypot(w.tx - w.x, w.ty - w.y) > 2) return undefined; // still on the way out
+      focus(w.x, w.y);
+      return spot(w.x, w.y - 12);
+    }
+  };
+}

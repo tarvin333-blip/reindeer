@@ -6,12 +6,22 @@
  */
 import { setAutoPlay } from '../battle/autoPlay';
 import { battle, getActiveStageObj } from '../battle/physics';
-import { choose, errandPick, errands, isClose, pickSpot, SLIP, type BotMemory, type BotSpot, type Errand, type Needs } from '../data/botBrain';
+import { choose, errandPick, errands, isClose, pickSpot, SLIP, type BotMemory, type BotSpot, type Errand, type Needs, type Plan } from '../data/botBrain';
 import { FACILITIES, facilityLimit, type FacilityId } from '../data/campFacilities';
 import { canEquipItem } from '../battle/gearSetFx';
 import { gearPlus } from '../data/gear';
 import { ITEMS } from '../data/itemsAndStages';
-import { availableSkillPoints } from '../data/skills';
+import { artNext, artReady, availableSkillPoints, mainBranch, skillCost, skillLevel, skillLimit, skillReqMet, SKILLS, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel } from '../data/skills';
+import { gearWorth, planBranch, planSkill } from '../data/botPlan';
+import { getUnitById, getUnitColorGroup, getUnitUpgradeCost, MAX_UNIT_LV } from '../data/units';
+import { enhanceCost, keepLoot, maxPlusForForge } from '../data/gear';
+import { getForgeDiscountMult, getForgeMaxUnitLv } from '../data/campFacilities';
+import { farmSteps, type FarmStep } from '../data/botFarm';
+import { evoNeed } from '../data/evolution';
+import { FISH } from '../data/farm';
+import { getBondLevel } from '../data/tavernData';
+import { botFarm, farmReady } from './farmScreen';
+import { showToast } from './screenManager';
 import { questBadge } from '../state/questState';
 import { getPlayerStats } from '../state/saveStore';
 import { readyIn } from './villageNotes';
@@ -34,7 +44,9 @@ let goal: BotSpot | null = null, goalAt = 0, was = { x: 0, y: 0 }, movedAt = 0;
 const skip = new Set<string>(), told = new Set<string>();
 // the errand in hand, what it has pressed for it, and the ones already tried (until the reason changes)
 let errand: Errand | null = null, pressed: Record<string, number> = {}, deeds = 0, empty = 0, steps = 0;
-let tried: Record<string, string> = {}, seen: Record<string, number> = {};
+let tried: Record<string, string> = {}, seen: Record<string, number> = {}, failed: Record<string, number> = {}, gateRest = 0;
+// one visit to the farm
+let farmTries: Record<string, number> = {}, farmSaid = '', casts = 0, cleared = 0, holding = false, pulling = -1;
 
 export const botOn = (): boolean => !!timer;
 export const hasRun = (): boolean => { try { return !!localStorage.getItem(RUN); } catch { return false; } };
@@ -62,7 +74,7 @@ export function startBot(how: 'new' | 'resume' | 'copy'): void {
     const c = CLASSES[save.classId];
     const gear = [c.starter.head, c.starter.outfit, c.starter.weapon];
     setSave(Object.assign(JSON.parse(JSON.stringify(DEFAULT_SAVE)), {
-      hasSave: true, name: 'DevBot', classId: c.id, raceId: c.raceId, seenTutorial: true, muted: save.muted,
+      hasSave: true, name: 'DevBot', classId: c.id, raceId: c.raceId, seenTutorial: true, campQuestStep: 3, muted: save.muted,
       equipped: { ...c.starter }, inventory: gear
     }) as SaveState);
     diary = blank(); note(`A new ${c.en} sets out.`);
@@ -71,8 +83,9 @@ export function startBot(how: 'new' | 'resume' | 'copy'): void {
     botDiary(); note('Carries on.');
   } else { diary = blank(); note('A copy of the real hero sets out.'); }
   mem = { tries: diary.tries, recent: [], stay: 0 };
-  skip.clear(); told.clear(); goal = null; errand = null; tried = {}; seen = {}; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
+  skip.clear(); told.clear(); goal = null; errand = null; tried = {}; seen = {}; failed = {}; gateRest = 0; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
   setAutoPlay(true);
+  stopButton();
   timer = window.setInterval(step, 150);
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRefusal);
@@ -88,6 +101,13 @@ export function stopBot(): void {
   keep();
   document.getElementById('botFinger')?.remove();
   document.getElementById('botThought')?.remove();
+  document.getElementById('botStop')?.remove();
+}
+function stopButton(): void {
+  const b = document.createElement('button');
+  b.id = 'botStop'; b.className = 'px-btn btn-berry'; b.textContent = '■ STOP BOT';
+  b.onclick = () => { stopBot(); showToast('Bot stopped'); };
+  document.body.append(b);
 }
 export function setBotSpeed(isSlow: boolean): void { slow = isSlow; }
 export const botSlow = (): boolean => slow;
@@ -148,32 +168,71 @@ function think(text: string): void {
   if (!t) { t = document.createElement('div'); t.id = 'botThought'; document.body.append(t); }
   t.textContent = `BOT: ${text}`;
 }
-const worth = (id: string): number => { const i = ITEMS[id]; return i ? (i.hp / 5 + (i.atk + i.def + i.mag) * 2 + i.crit + (i.spd || 0)) * (1 + gearPlus(id) * 0.08) : 0; };
+const style = (): string => save.classId === 'vanguard' ? 'TANK' : CLASSES[save.classId].atkStyle;
+const worth = (id: string): number => { const i = ITEMS[id]; return i ? gearWorth(i, style(), gearPlus(id)) : 0; };
+/** how many units of each block colour it fields */
+const deckColors = (): Record<string, number> => save.deck.reduce((a, id) => { const g = getUnitColorGroup(getUnitById(id)); a[g] = (a[g] || 0) + 1; return a; }, {} as Record<string, number>);
+const grid = (kind: string, id: string): string => `selectGridItem\\('${kind}','${id}'`;
+/** Boss Cores go to its ULT; points climb one path, then its class art; otherwise it keeps them. */
+function skillPlan(): Plan | undefined {
+  const cls = save.classId, ult = ultLevel(cls);
+  if (ULT_UPGRADABLE[cls] && ult < ULT_MAX_LV && (save.bossCores || 0) >= ULT_COST[ult + 1])
+    return { say: 'power up my ULT', sign: `ult${ult}`, btn: 'upgradeUltClick', sel: grid('skill', '__ult') };
+  const defs = SKILLS[cls], deck = deckColors();
+  const list = defs.map(d => ({ id: d.id, branch: d.branch || 0, color: d.color, lv: skillLevel(d.id), limit: skillLimit(d), cost: skillCost(skillLevel(d.id)), open: skillReqMet(d) && !(skillLimit(d) === 2 && d.capstone) }));
+  const pick = planSkill(list, availableSkillPoints(), planBranch(list, mainBranch(), deck), deck);
+  if (pick && pick !== 'save') return { say: `learn ${defs.find(d => d.id === pick.id)!.name}`, sign: `${pick.id}${pick.lv}`, btn: `upgradeSkillClick\\('${pick.id}'`, sel: grid('skill', pick.id) };
+  if (artReady()) return { say: 'raise my class art', sign: `art${artNext()!.rank}`, btn: 'upgradeArtClick', sel: grid('skill', '__art') };
+  return undefined;
+}
+/** Only what it wears, the piece that lags behind first. */
+function enhancePlan(): Plan | undefined {
+  const max = maxPlusForForge(save.facilities.forge || 0);
+  const id = [save.equipped.weapon, save.equipped.outfit, save.equipped.head].filter(x => {
+    if (!ITEMS[x] || gearPlus(x) >= max) return false;
+    const c = enhanceCost(x);
+    return save.coins >= c.coins && (save.loot?.enh_stone || 0) >= c.stones && (save.loot?.star_frag || 0) >= c.stars;
+  }).sort((a, b) => gearPlus(a) - gearPlus(b))[0];
+  return id ? { say: `enhance my ${ITEMS[id].name}`, sign: `${id}${gearPlus(id)}${save.loot?.enh_stone || 0}`, btn: `enhanceGear\\('${id}'`, sel: grid('enh', id) } : undefined;
+}
+/** Only units in its deck: those that charge its strike first, the lowest first. */
+function unitPlan(): Plan | undefined {
+  const forge = save.facilities.forge || 0;
+  if (!forge) return undefined;
+  const lv = (id: string): number => Math.min(MAX_UNIT_LV, save.unitLevels[id] || 1);
+  const mine = (id: string): number => getUnitColorGroup(getUnitById(id)) === CLASSES[save.classId].atkColor ? 0 : 1;
+  const id = [...new Set(save.deck)].filter(u => save.unlockedUnits.includes(u) && lv(u) < getForgeMaxUnitLv(forge) && save.coins >= getUnitUpgradeCost(getUnitById(u), lv(u)) * getForgeDiscountMult(forge))
+    .sort((a, b) => mine(a) - mine(b) || lv(a) - lv(b))[0];
+  return id ? { say: `raise my ${getUnitById(id).name}`, sign: `${id}${lv(id)}`, btn: `upgradeUnit\\('${id}'`, sel: grid('upunit', id) } : undefined;
+}
 /** what the hero could do in the village right now */
 function needs(): Needs {
   const better = (save.inventory || []).find(id => {
     const i = ITEMS[id];
     return !!i && canEquipItem(i) && worth(id) > worth(save.equipped[i.slot]) * 1.1;
   });
-  const build = (Object.keys(FACILITIES) as FacilityId[]).find(id => {
+  // what helps it fight comes first
+  const build = (['forge', 'cabin', 'shop', 'tavern', 'gate'] as FacilityId[]).find(id => {
     const lv = save.facilities[id] || 0, f = FACILITIES[id];
     return lv < facilityLimit(save) && save.coins >= (lv === 0 ? f.unlockCost : f.upgradeCosts[lv - 1]) * 1.2;
   });
   // the places it has been to least, so that everything gets tried
-  const places = ['cabin', 'forge', 'shop', 'tavern', 'bag', ...(save.level >= 4 ? ['farm'] : [])]
-    .filter(p => p === 'bag' || p === 'farm' || save.facilities[p as FacilityId]);
+  const places = ['cabin', 'forge', 'shop', 'tavern', 'bag'].filter(p => p === 'bag' || save.facilities[p as FacilityId]);
   const visit = diary.fights % 3 === 2 ? places.sort((a, b) => (seen[a] || 0) - (seen[b] || 0))[0] : '';
   return {
-    claim: questBadge().ready, points: availableSkillPoints(), gear: better || '', fights: diary.fights,
+    claim: questBadge().ready, skill: skillPlan(), gear: better || '', fights: diary.fights,
     hp: (save.currentHp ?? getPlayerStats().maxHp) / getPlayerStats().maxHp,
-    loot: !save.facilities.shop ? 0 : Object.entries(save.loot || {}).reduce((a, [k, v]) => a + (/^(enh_stone|star_frag|bait)$/.test(k) ? 0 : v), 0),
-    enhance: readyIn('forge'), build: build || '', cook: readyIn('tavern'), visit: visit || ''
+    loot: !save.facilities.shop ? 0 : Object.entries(save.loot || {}).reduce((a, [k, v]) => a + (keepLoot(k) ? 0 : v), 0),
+    enhance: enhancePlan(), unit: unitPlan(), build: build || '', cook: readyIn('tavern'), visit: visit || '',
+    farm: farmReady() && (!save.farm || steps_().length > 0)
   };
 }
 function endErrand(): void {
   if (!errand) return;
-  if (errand.want.length > 1 && errand.id !== 'out' && !deeds) note(`Could not ${errand.say}.`);
-  tried[errand.id] = errand.sign;
+  const missed = errand.want.length > 1 && errand.id !== 'out' && !deeds, key = errand.id + errand.sign;
+  if (missed) note(`Could not ${errand.say}.`);
+  // a window may have been in the way: it tries once more before letting an errand be
+  if (!missed || (failed[key] = (failed[key] || 0) + 1) > 1) tried[errand.id] = errand.sign;
   errand = null;
 }
 function hit(b: Button): void {
@@ -193,12 +252,20 @@ function run(open: Button[]): boolean {
     note(`Wants to ${errand.say}.`);
   }
   think(errand.say);
-  if (Math.random() < SLIP) return false; // a slip: some other button this time
+  // a slip: some other button this time, but never one that walks it out of the village in the middle of a job
+  const slip = Math.random() < SLIP ? choose(open.filter(o => !/walkToFacility|startExploration|closeFacilityDrawer/.test(o.key)), mem) : undefined;
+  if (slip) { hit(slip); return true; }
   const next = errandPick(open, errand, pressed);
   if (next && ++steps <= 14) {
     pressed[next.button.key] = (pressed[next.button.key] || 0) + 1;
     if (next.deed) deeds++;
     empty = 0; hit(next.button);
+    // one purchase, then think again: the next best thing may be another one
+    if (next.deed && ['skills', 'unit', 'enhance'].includes(errand.id)) {
+      const again = errands(needs()).find(e => e.id === errand!.id);
+      if (again) { if (again.say !== errand.say) note(`Wants to ${again.say}.`); errand = again; pressed = {}; }
+      else errand = { ...errand, want: [] };
+    }
     return true;
   }
   // nothing leads further: wait a moment (a window may still be opening), then leave
@@ -218,26 +285,84 @@ function run(open: Button[]): boolean {
   return false;
 }
 
+const steps_ = (busy: ReadonlySet<number> = new Set(), placing = false): FarmStep[] => save.farm ? farmSteps({
+  farm: save.farm, coins: save.coins, loot: save.loot || {}, deck: save.deck, busy, placing, casts, cleared,
+  bond: id => getBondLevel(save.unitBonds[id] || 0), evoReady: id => evoNeed(save, id, getBondLevel(save.unitBonds[id] || 0)).ready && !(save.evolved || []).includes(id)
+}) : [];
+const farmButton = (a: string, v?: string): string => `#farmScreen [onclick="farmAct('${a}'${v === undefined ? '' : `,'${v}'`})"]`;
+/** Press a button of the farm panel; a strip of tiles may have to be slid along first. */
+function farmPress(selector: string): boolean {
+  const el = document.querySelector<HTMLElement>(selector);
+  if (!el || (el as HTMLButtonElement).disabled) return false;
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const p = spot(el);
+  if (!p || !reaches(el, p)) return false;
+  tap(el, p.x, p.y);
+  return true;
+}
+function touchLand(p: { x: number; y: number }): boolean {
+  const scene = document.getElementById('farmScene');
+  if (!scene || !reaches(scene, p)) return false;
+  tap(document.elementFromPoint(p.x, p.y) as HTMLElement, p.x, p.y);
+  return true;
+}
+const pointer = (el: Element | Window, type: string): void => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 78, isPrimary: true, button: 0 })); };
+/** The line is out: strike on the bite, then hold and let go to keep the fish inside the net. It can lose. */
+function reelIn(now: number): boolean {
+  const r = botFarm().reel, screenEl = document.getElementById('farmScreen')!;
+  if (!r || r.at !== 'pull') { if (holding) { holding = false; pointer(window, 'pointerup'); } }
+  const fishes = (): number => FISH.reduce((a, f) => a + (save.loot?.[f.id] || 0), 0);
+  if (r?.at === 'pull' && pulling < 0) pulling = fishes();
+  else if (!r && pulling >= 0) { note(fishes() > pulling ? 'Farm: caught a fish.' : 'Farm: the fish got away.'); pulling = -1; }
+  if (!r) return false;
+  think('fishing');
+  if (r.at === 'bite' && now >= nextAt) { farmPress(farmButton('rod')); nextAt = now + 400; }
+  if (r.at === 'pull') {
+    const want = r.hook + r.v * 0.18 < r.fish;
+    if (want !== holding) { holding = want; pointer(want ? screenEl : window, want ? 'pointerdown' : 'pointerup'); }
+  }
+  return true;
+}
+/** One thing on the farm. False when there is nothing left to do there. */
+function farmWork(now: number): boolean {
+  const b = botFarm();
+  if (b.evolving) { nextAt = now + 1500; return true; }
+  if (b.queued >= 4) { think('wait for the hero'); nextAt = now + 700; return true; }
+  const list = steps_(b.busy, b.placing).filter(x => (farmTries[x.sig] || 0) < 4);
+  const step = list.length > 1 && Math.random() < SLIP ? list[1] : list[0];
+  if (!step) {
+    if (b.queued) { nextAt = now + 700; return true; }
+    if (b.placing) { farmPress(farmButton('stop')); nextAt = now + 600; return true; }
+    return false;
+  }
+  think(step.say);
+  if (step.say !== farmSaid) { farmSaid = step.say; note(`Farm: ${step.say}.`); }
+  nextAt = now + (slow ? 900 : 450);
+  const fail = (): true => { farmTries[step.sig] = (farmTries[step.sig] || 0) + 1; return true; };
+  if (b.placing && step.cell === undefined) { farmPress(farmButton('stop')); return true; }
+  if (b.tab !== step.tab) return farmPress(farmButton('tab', step.tab)) || fail();
+  if (step.pick && b[step.pick.what] !== step.pick.v) return farmPress(farmButton(step.pick.what, step.pick.v)) || fail();
+  farmTries[step.sig] = (farmTries[step.sig] || 0) + 1;
+  if (step.press) {
+    if (farmPress(farmButton(step.press[0], step.press[1])) && step.press[0] === 'rod') casts++;
+  } else if (step.cell !== undefined) {
+    if (touchLand(b.cellPoint(step.cell)) && step.sig.startsWith('clear')) cleared++;
+  } else if (step.unit) {
+    const p = b.unitPoint(step.unit);
+    if (p) touchLand(p); else farmTries[step.sig] -= 0.8; // they are still coming out of the door
+  }
+  return true;
+}
+
 function press(): boolean {
   const open = buttons();
   checkCovered(open);
   // village business goes by errand; story windows, results and the like are answered as they come
-  const village = (screen === 'lobbyScreen' || screen === 'farmScreen') && !document.querySelector('#guidedTutModal.open, #winModal.open, #loseModal.open, #visitorModal.open');
+  const village = (screen === 'lobbyScreen' || screen === 'farmScreen') && !document.querySelector('#guidedTutModal.open, #winModal.open, #loseModal.open, #visitorModal.open, #newsPopup.open');
   if (village && run(open)) return true;
   const b = choose(open, mem);
   if (!b) return false;
   hit(b);
-  return true;
-}
-
-/** Some things are drawn on a canvas (village people, farm beds, fishing): poke the picture now and then. */
-function poke(id: string): boolean {
-  const c = document.querySelector<HTMLElement>(`#${id} canvas`);
-  if (!c) return false;
-  const r = c.getBoundingClientRect(), x = r.left + r.width * Math.random(), y = r.top + r.height * Math.random();
-  if (!r.width || !reaches(c, { x, y })) return false;
-  tap(c, x, y);
-  nextAt = performance.now() + (slow ? 1100 : 500);
   return true;
 }
 
@@ -247,11 +372,12 @@ function walk(now: number): void {
   endErrand();
   think(goal ? `head for a ${goal.kind}` : 'look around');
   if (w.zone !== zone) { zone = w.zone; note(`Out in zone ${zone}.`); }
-  if (goal && (now - goalAt > 45_000)) { skip.add(goal.key); goal = null; }
+  if (goal && (now - goalAt > 45_000)) { if (goal.kind !== 'part') skip.add(goal.key); goal = null; gateRest = now + 8000; }
   if (goal) {
     const left = Math.hypot(goal.x - w.x, goal.y - w.y);
     if (w.canAttack && (goal.kind === 'monster' || goal.kind === 'boss') && Math.random() < 0.7) { botAttack(); goal = null; nextAt = now + 1400; return; }
-    if (left < 10) { skip.add(goal.key); goal = null; return; }
+    // the gate and its parts are places to come back to: they are never crossed off
+    if (left < 10) { if (goal.kind === 'part') gateRest = now + 6000; else skip.add(goal.key); goal = null; return; }
     // stuck = the hero does not move (a path round a wall may lead away from the goal for a while)
     if (Math.hypot(w.x - was.x, w.y - was.y) > 6) { was = { x: w.x, y: w.y }; movedAt = now; }
     else if (now - movedAt > 6000) {
@@ -262,7 +388,9 @@ function walk(now: number): void {
     return;
   }
   const spots = w.spots.filter(s => !skip.has(s.key));
-  const pick = pickSpot(spots, w.hp, save.level >= w.bossLevel);
+  // the way north comes first: what opens the gate, then the guardian behind it
+  const gate = now > gateRest ? w.door : undefined, boss = spots.find(s => s.kind === 'boss');
+  const pick = gate && Math.random() < 0.8 ? gate : w.open && boss && w.hp > 0.7 && save.level >= w.bossLevel - 2 ? boss : pickSpot(spots, w.hp, save.level >= w.bossLevel);
   if (!pick) { skip.clear(); return; }
   if (!botWalk(pick.x, pick.y)) { skip.add(pick.key); if (pick.kind !== 'explore') once('p' + pick.key, `NO PATH in zone ${w.zone} to a ${pick.kind} at ${pick.x >> 4},${pick.y >> 4}`, 'stuck'); return; }
   goal = pick; goalAt = movedAt = now; was = { x: w.x, y: w.y };
@@ -276,7 +404,7 @@ function step(): void {
   diary.secs += Math.min(1, (now - lastT) / 1000); lastT = now;
   if (document.hidden || document.getElementById('devModal')?.classList.contains('open')) return;
   const on = active();
-  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; diary.screens[on] = (diary.screens[on] || 0) + 1; }
+  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
   if (save.level > level) { level = save.level; note('Level up!'); }
   if (now - keptAt > 10_000) { keptAt = now; keep(); }
 
@@ -292,6 +420,7 @@ function step(): void {
     }
     if (battle.active && !won && !lost) return; // autoPlay has the board
   } else wasFight = false;
+  if (on === 'farmScreen' && reelIn(now)) return;
   if (now < nextAt) return;
   if (save.clearedCampaign && !told.has('end')) { told.add('end'); note(`THE STORY IS WON (all ${ZONE_COUNT} zones).`); }
 
@@ -303,7 +432,11 @@ function step(): void {
     walk(now);
     return;
   }
-  if (on === 'farmScreen' && errand && steps++ < 8 && Math.random() < 0.7 && poke('farmScreen')) return;
+  if (on === 'farmScreen') {
+    if (now - sameSince < 150_000 && farmWork(now)) return;
+    endErrand();
+    if (farmPress('#farmScreen [onclick^="closeFarm"]')) { nextAt = now + 1200; return; }
+  }
   if (!press()) {
     nextAt = now + 800;
     if (now - sameSince > 45_000 && on !== 'exploreScreen') {
