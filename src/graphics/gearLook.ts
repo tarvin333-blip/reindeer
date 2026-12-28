@@ -8,6 +8,7 @@
 import { ITEMS } from '../data/itemsAndStages';
 import { dev, save } from '../state/saveStore';
 import { sharedImage } from './assetLoader';
+import { STRIKER_SHEET, STRIDE, pivots } from './strikerRig';
 import { HEADS } from './headAtlas';
 import { HOLD } from './holdAtlas';
 import { equipmentTile } from './winterArt';
@@ -105,8 +106,8 @@ export const armOf = (id: string): Arm | undefined => id.startsWith('set_') ? JO
 
 const TILE = 48, MID = 24, held = new Map<string, Uint8ClampedArray | null>();
 /** The item's picture turned by `deg` (clockwise), its grip in the middle of a 48px tile. Alpha 255 = weapon, 254 = its dark rim. */
-function turned(id: string, arm: Arm, deg: number): Uint8ClampedArray | null {
-  const key = `${id}|${deg}`, hit = held.get(key);
+function turned(id: string, arm: Arm, deg: number, projection = 100, flipEdge = false): Uint8ClampedArray | null {
+  const key = `${id}|${deg}|${projection}|${flipEdge}`, hit = held.get(key);
   if (hit) return hit;
   const [sheet, cols, n] = equipmentTile(id), src = n >= 0 ? read(icons(sheet)) : null;
   if (!src) return null;
@@ -119,7 +120,11 @@ function turned(id: string, arm: Arm, deg: number): Uint8ClampedArray | null {
     for (let k = 0; k < K * K; k++) {
       const X = (x + (k % K + 0.5) / K - MID - 0.5) / arm.scale, Y = (y + (((k / K) | 0) + 0.5) / K - MID - 0.5) / arm.scale;
       let u = X * cos + Y * sin, v = -X * sin + Y * cos;
-      if (arm.turn) { const d = 2 * (u * ax + v * ay); u = d * ax - u; v = d * ay - v; }
+      if (projection !== 100) {
+        const advance = (u * ax + v * ay) * (100 / projection - 1);
+        u += advance * ax; v += advance * ay;
+      }
+      if (!!arm.turn !== flipEdge) { const d = 2 * (u * ax + v * ay); u = d * ax - u; v = d * ay - v; }
       const sx = Math.floor(u + arm.grip[0] + 0.5), sy = Math.floor(v + arm.grip[1] + 0.5);
       if (sx < 0 || sy < 0 || sx > 39 || sy > 39) continue;
       const s = ((ty + sy) * src.width + tx + sx) * 4, r = src.data[s], g = src.data[s + 1], b = src.data[s + 2];
@@ -187,41 +192,59 @@ const LAYOUT: Record<Kind, { size: number; x: number; y: number; B: number; mx: 
 };
 
 /** One frame of the hero wearing `g`, or null while a sheet is still loading. */
-export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook): Frame | null {
+export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook, rig = false): Frame | null {
   const head = HEADS[cls];
   if (!head) return null;
-  const key = `${cls}|${kind}|${gearKey(g)}`;
+  const key = `${cls}|${kind}|${gearKey(g)}|${rig}`;
   let list = outfits.get(key);
   if (list?.[n]) { if (outfits.size > 20) { outfits.delete(key); outfits.set(key, list); } return list[n]; }
-  const src = read(`${import.meta.env.BASE_URL}assets/sprites/${cls}_${kind}.png`), mask = read(MASK), hats = read(HATS);
+  const src = read(rig ? import.meta.env.BASE_URL + STRIKER_SHEET : `${import.meta.env.BASE_URL}assets/sprites/${cls}_${kind}.png`), mask = read(MASK), hats = read(HATS);
   if (!src || !mask || !hats) return null;
   if (real(cls, g.weapon, kind) && (!read(BARE) || !read(icons(equipmentTile(g.weapon!)[0])))) return null;
   if (!list) {
     outfits.set(key, list = []);
     if (outfits.size > 36) outfits.delete(outfits.keys().next().value!); // the outfit nobody has worn for longest
   }
-  return list[n] = dress(cls, kind, n, g, src, mask, hats);
+  return list[n] = dress(cls, kind, n, g, src, mask, hats, rig);
 }
 
-function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, mask: ImageData, hats: ImageData): Frame {
+function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, mask: ImageData, hats: ImageData, rig: boolean): Frame {
   const L = LAYOUT[kind], W = L.size, h = HEADS[cls], out = new ImageData(W, W), o = out.data;
-  const [dx, dy] = h[kind][n] ?? [0, 0], ox = L.x + (kind === 'act' ? 16 : 0) + dx, oy = L.y + (kind === 'act' ? 28 : 0) + dy; // the head's frame-0 origin on this canvas
+  const pivot = rig ? pivots[n] : undefined;
+  const [dx, dy] = pivot ?? h[kind][n] ?? [0, 0], ox = L.x + (kind === 'act' ? 16 : 0) + dx, oy = L.y + (kind === 'act' ? 28 : 0) + dy; // the head's frame-0 origin on this canvas
   const mark = new Uint8Array(W * W), arm = real(cls, g.weapon, kind), bare = arm && read(BARE); // 1 weapon, 2 antler, 3 own cap, 4 sheath, 5 dark rim of a real weapon
   const set = (i: number, c: Rgb): void => { o[i * 4] = c[0]; o[i * 4 + 1] = c[1]; o[i * 4 + 2] = c[2]; o[i * 4 + 3] = 255; };
   const row = ROWS.indexOf(cls) * 96;
-  for (let y = 0; y < L.B; y++) for (let x = 0; x < L.B; x++) {
+  const bank = Math.floor(n / STRIDE), col = n % STRIDE;
+  const start = (bank * 3 * src.width + col) * W;
+  if (pivot) {
+    // Full pose and bare grip share every pixel except the default sword.
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, a = (start + y * src.width + x) * 4, b = a + W * src.width * 4;
+      const at = arm ? b : a;
+      if (!src.data[at+3]) continue;
+      let sword = false;
+      for (let k = 0; k < 4; k++) {
+        o[i*4+k] = src.data[at+k];
+        if (src.data[a+k] !== src.data[b+k]) sword = true;
+      }
+      const mx = x - ox, my = y - oy;
+      if (!arm && sword) mark[i] = 1;
+      else if (mx >= 0 && mx < 32 && my >= 0 && my < 21 && mask.data[4*(my*mask.width+mx)+1]) mark[i] = 2;
+    }
+  } else for (let y = 0; y < L.B; y++) for (let x = 0; x < L.B; x++) {
     const s = (y * src.width + n * L.B + x) * 4, m = ((row + L.my + y) * mask.width + L.mx + n * L.B + x) * 4, i = (y + L.y) * W + x + L.x;
     if (bare) { for (let k = 0; k < 4; k++) o[i * 4 + k] = bare.data[m + k]; }
     else if (src.data[s + 3]) { o[i * 4] = src.data[s]; o[i * 4 + 1] = src.data[s + 1]; o[i * 4 + 2] = src.data[s + 2]; o[i * 4 + 3] = src.data[s + 3]; }
     if (mask.data[m + 3] && !(bare && mask.data[m])) mark[i] = mask.data[m] ? (mask.data[m + 1] ? 4 : 1) : mask.data[m + 1] ? 2 : 3;
   }
   // a real weapon: in front of the body before the hat goes on, behind it when everything else is there
-  const hand = arm && HOLD[cls][kind][n];
+  const hand = arm && (pivot ? [pivot[2], pivot[3], pivot[4], pivot[5], 0] : HOLD[cls][kind][n]);
   const wield = (): void => {
     if (!arm || !hand) return;
     const [x, y, dir, back, aim, sx, sy] = hand, own = arm.kind === 'shield' && sx !== undefined;
     const d = arm.kind === 'shield' ? 90 : arm.kind === 'bow' ? aim : arm.kind === 'hang' ? 270 + Math.round((dir - 66) / 5) : !back && dir > 45 && dir < 100 ? dir - (arm.lean ?? 0) : dir;
-    const art = turned(g.weapon!, arm, Math.round((arm.axis - d) / 2) * 2), under = back && !own && arm.kind !== 'bow';
+    const art = turned(g.weapon!, arm, Math.round((arm.axis - d) / 2) * 2, pivot?.[6], rig && bank !== 2 && col >= 2 && col <= 12), under = back && !own && arm.kind !== 'bow';
     if (!art) return;
     let X0 = L.x + (own ? sx : x) - MID, Y0 = L.y + (own ? sy : y) - MID, x0 = TILE, x1 = 0;
     for (let k = 0; k < TILE * TILE; k++) if (art[k * 4 + 3]) { x0 = Math.min(x0, k % TILE); x1 = Math.max(x1, k % TILE); }
@@ -318,7 +341,22 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
 
   const cv = document.createElement('canvas');
   cv.width = cv.height = W;
-  cv.getContext('2d')!.putImageData(out, 0, 0);
+  const context = cv.getContext('2d')!;
+  context.putImageData(out, 0, 0);
+  if (rig && ((col >= 4 && col <= 11) || col === 15)) {
+    // Keep sparks out of the weapon mask, even on enhanced swords.
+    const fx = new ImageData(W, W);
+    for (let y = 0; y < W; y++) {
+      const a = (start + (W * 2 + y) * src.width) * 4;
+      fx.data.set(src.data.subarray(a, a + W * 4), y * W * 4);
+    }
+    const layer = document.createElement('canvas');
+    layer.width = layer.height = W;
+    layer.getContext('2d')!.putImageData(fx, 0, 0);
+    context.globalCompositeOperation = 'destination-over';
+    context.drawImage(layer, 0, 0);
+    context.globalCompositeOperation = 'source-over';
+  }
   // what the glow needs: the weapon's pixels and three rings of free pixels round them
   const solid = new Uint8Array(W * W), weapon: number[] = [], dist = new Uint8Array(W * W), rim: number[][] = [[], [], []], over: number[][] = [[], [], []];
   // PATCH 299: a weapon held in FRONT of the body also shines on the clothes behind it (never on the face)

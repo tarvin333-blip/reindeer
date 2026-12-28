@@ -1,3 +1,4 @@
+import { STRIDE, swingPose } from '../graphics/strikerRig';
 import { counterPower, thornPower } from '../data/skillTiers';
 import { art, ironNow, keepLight, lightMax } from './classPower';
 import { coldCrit } from '../data/classArts';
@@ -1389,7 +1390,16 @@ function rushDash(): void {
       x = dist * k * k;
       frame = 0;
     }
-    heroForceFrame(frame);
+    // Animate flat, rising and overhead cuts on the existing ULT hit times.
+    let pose = t < from ? 2 : t < inAt ? 3 : 0;
+    if (t >= inAt && t < T(RUSH.home)) {
+      for (const [index, beat] of RUSH.cut.entries()) {
+        const elapsed = t - T(beat);
+        if (elapsed >= -96) pose = swingPose(index, elapsed + 96);
+        else if (elapsed >= -128) pose = index * STRIDE + 3;
+      }
+    }
+    heroForceFrame(frame, pose);
     pWrap.style.transform = `translateX(${Math.round(x / 4) * 4}px)`;
     requestAnimationFrame(step);
   };
