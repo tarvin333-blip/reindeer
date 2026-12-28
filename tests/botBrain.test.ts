@@ -37,4 +37,6 @@ assert.equal(supplyWanted(pantry), 'heal_soup');
 assert.equal(supplyWanted({ ...pantry, bag: { heal_soup: 3 } }), 'buff_crit');
 assert.equal(supplyWanted({ ...pantry, bag: { heal_soup: 3 }, died: false }), undefined);
 assert.equal(sellWanted({ a: 20, b: 9, enh_stone: 9 }, () => 5, id => id === 'enh_stone', { a: 6 }, true), 'b', 'keeps what the target needs');
+const busy = errands({ ...quiet, sell: { say: 's', sign: '1', btn: 'x', sel: 'y' }, supply: { say: 'f', sign: '1', btn: 'x', sel: 'y' }, unit: { say: 'u', sign: '1', btn: 'x', sel: 'y' } });
+assert.deepEqual(busy.map(e => e.id), ['sell', 'supplies', 'unit', 'out'], 'food before upgrades');
 console.log('ok botBrain');

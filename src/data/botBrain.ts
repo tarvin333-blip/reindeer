@@ -60,6 +60,9 @@ export function errands(n: Needs): Errand[] {
   if (n.claim) add('claim', 'collect quest rewards', `${n.claim}:${round}`, /questAllClick|claim(Quest|Bounty|Daily|Tavern)/, /acceptQuestClick/, /openQuestLog|questTracker/);
   if (n.hp < 0.9) add('rest', 'rest until the HP is full', round, /restAtCabin/, /setCabinSubTab\('hero'/, into('cabin'));
   const plan = (id: string, p: Plan | undefined, ...way: RegExp[]) => { if (p) add(id, p.say, p.sign, new RegExp(p.btn), new RegExp(p.sel), ...way); };
+  // money comes in and food is put by before anything is upgraded
+  plan('sell', n.sell, /setShopTab\('sell'/, into('shop'));
+  plan('supplies', n.supply, /setShopTab\('buy'/, into('shop'));
   plan('skills', n.skill, /setCabinSubTab\('skills'/, into('cabin'));
   plan('craft', n.craft, /setCraftSubTab\('gear'/, into('forge'));
   if (n.gear) add('gear', 'put on better gear', n.gear, /equipItem\(/, new RegExp(`selectInv\\('${n.gear}'`), /setInvFilter\('all'/, /setCabinSubTab\('hero'/, into('cabin'));
@@ -67,8 +70,6 @@ export function errands(n: Needs): Errand[] {
   plan('unit', n.unit, /setCraftSubTab\('units'/, into('forge'));
   if (n.build) add('build', `upgrade the ${n.build}`, `${n.build}:${n.fights >> 2}:${n.trips || 0}`, new RegExp(`unlockOrUpgradeFacility\\('${n.build}'`), into(n.build));
   if (n.cook) add('cook', 'cook a meal', `${n.cook}:${round}`, /cookMeal\(|eatCooked|cookFarmDish/, /selectGridItem\('meal'/, /setTavernSubTab\('cook'/, into('tavern'));
-  plan('sell', n.sell, /setShopTab\('sell'/, into('shop'));
-  plan('supplies', n.supply, /setShopTab\('buy'/, into('shop'));
   plan('arm', n.arm, /openBag/);
   if (n.farm) add('farm', 'work the farm', round, /openFarm/);
   if (n.visit) add('look', `have a look at the ${n.visit}`, round, n.visit === 'bag' ? /openBag/ : into(n.visit));

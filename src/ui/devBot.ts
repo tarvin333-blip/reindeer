@@ -434,7 +434,7 @@ function looksAfterItself(now: number): boolean {
   return false;
 }
 function goHome(now: number): void {
-  trips++; goal = null;
+  trips++; goal = null; outHp = 0; // said once: it is on its way
   const b = document.querySelector<HTMLElement>('[onclick="exploreHomeClick()"]'), p = b && spot(b);
   if (b && p && reaches(b, p)) tap(b, p.x, p.y); else showScreen('lobbyScreen');
   nextAt = now + 1500;
