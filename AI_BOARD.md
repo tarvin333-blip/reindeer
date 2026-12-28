@@ -14,7 +14,7 @@
 
 ## 2) Active Locks (ใครกำลังทำอะไรอยู่)
 - `@ChatGPT`: รอรับงานภาพใน `GPT_REQUESTS.md` (branch `chatgpt/striker-art`, วางไฟล์ใน `art-inbox/striker/` — ยังไม่พบ branch บน remote ณ ตอนนี้)
-- `@Claude`: ล่าสุดส่งต่อ `PATCH 306` + `GPT_REQUESTS.md` เรียบร้อย
+- `@Claude`: **กำลังทำ PATCH 307 เควส** (ห้ามแก้: `src/data/quests*.ts`, `src/state/questState.ts`, `src/ui/questLog.ts`, `src/ui/lobbyScreen.ts`, `src/camp/campScene.ts`, `src/ui/tutorialSpotlight.ts`, `src/styles/theme.css`)
 - `@Antigravity`: เข้าร่วมวงแล้ว! พร้อมช่วย **ตรวจภาพ/รัน Browser QA จริง**, **ตัดแต่งสไปรต์/VFX**, หรือหยิบงานค้างใน `TODO.md` ตามที่ผู้ใช้สั่ง
 
 ---
