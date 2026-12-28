@@ -14,6 +14,7 @@
  */
 import { dev, persistSave } from '../state/saveStore';
 import { getRoster, heroKey, MAX_HEROES, replaceRoster, writeRoster, type Roster, type SlotHero } from '../state/roster';
+import { backupChanges, backupHero, cloudBackups, takeCloudBackups } from '../state/heroBackup';
 import { FIREBASE_WEB_CONFIG } from './firebaseConfig';
 import type { Auth, User } from 'firebase/auth';
 
@@ -31,7 +32,7 @@ let auth: Auth | null = null;
 let loading: Promise<Auth> | null = null;
 let fbUser: User | null = null;
 let token = '';
-let lastSig = '';
+let lastSig = '', vaultSig = '';
 let timer = 0;
 let busy = false;
 let handledUid = '';
@@ -131,6 +132,7 @@ export async function signOutAccount(): Promise<void> {
   fbUser = null;
   handledUid = '';
   synced = false;
+  vaultSig = '';
   token = '';
   conflict = null;
   try { localStorage.removeItem(LINK_KEY); } catch { /* ignore */ }
@@ -147,7 +149,7 @@ async function idToken(): Promise<string> {
 }
 
 /** Cloud doc v2 = the whole roster. v1 (PATCH 90, one hero) is read as slot 1. */
-interface CloudDoc { v: number; ts: number; active?: number; slots?: unknown; deleted?: string[]; data?: string; prev?: unknown }
+interface CloudDoc { v: number; ts: number; active?: number; slots?: unknown; deleted?: string[]; data?: string | null; prev?: unknown; vault?: unknown }
 
 async function readCloud(uid: string): Promise<Roster | null> {
   const t = await idToken();
@@ -155,6 +157,7 @@ async function readCloud(uid: string): Promise<Roster | null> {
   if (!res.ok) throw new Error(`Account read failed (${res.status})`);
   const j = (await res.json()) as CloudDoc | null;
   if (!j) return null;
+  takeCloudBackups(j.vault);
   if (typeof j.data === 'string') {                      // v1: one hero
     let h: SlotHero | null = null;
     try { const sv = JSON.parse(j.data); h = { name: sv.name, level: sv.level, classId: sv.classId, pvpId: sv.pvpId, savedAt: sv.savedAt || j.ts, data: j.data }; } catch { /* ignore */ }
@@ -176,16 +179,20 @@ async function writeCloud(r: Roster, extra?: { prev?: SlotHero[] }, keepalive = 
   if (!fbUser) return;
   const t = keepalive ? token : await idToken();
   if (!t) return;
-  const body: CloudDoc = { v: 2, ts: Date.now(), active: r.active, slots: r.slots.map(h => h || null), deleted: r.deleted.slice(-50) };
+  const body: CloudDoc = { v: 2, ts: Date.now(), active: r.active, slots: r.slots.map(h => h || null), deleted: r.deleted.slice(-50), data: null };
+  // the newest copy of each hero goes along when there is a new one (too big for the goodbye request)
+  const copies = keepalive ? [] : cloudBackups(), copySig = copies.map(b => b.at).join();
+  if (copies.length && copySig !== vaultSig) body.vault = copies;
   if (extra?.prev?.length) body.prev = extra.prev;
   const res = await fetch(`${DB}/accounts/${fbUser.uid}.json?auth=${encodeURIComponent(t)}`, {
-    method: 'PUT',
+    method: 'PATCH', // what is not sent (vault, prev) stays
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     keepalive
   });
   if (!res.ok) throw new Error(`Account save failed (${res.status})`);
   lastSig = signature(r);
+  if (body.vault) vaultSig = copySig;
 }
 
 async function uploadIfNewer(keepalive: boolean): Promise<void> {
@@ -267,6 +274,7 @@ async function onSignedIn(u: User, fresh: boolean): Promise<void> {
 }
 
 async function applyMerged(roster: Roster, fresh: boolean, prev?: SlotHero[]): Promise<void> {
+  backupChanges(getRoster().slots, roster.slots);
   const activeChanged = replaceRoster(roster);
   synced = true;
   await writeCloud(roster, prev ? { prev } : undefined).catch(() => undefined);
@@ -294,6 +302,7 @@ export async function resolveConflict(keepIdx: number[]): Promise<string | null>
   const active = Math.max(0, keep.findIndex(h => activeHero && heroKey(h) === heroKey(activeHero)));
   conflict = null;
   try {
+    dropped.forEach(h => backupHero(h, 'replace'));
     localStorage.setItem(BACKUP_KEY, JSON.stringify(dropped));
     await applyMerged({ active, slots, deleted: getRoster().deleted }, true, dropped);
     return null;

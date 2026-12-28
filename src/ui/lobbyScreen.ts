@@ -1,3 +1,4 @@
+import { dailyBackups } from '../state/heroBackup';
 import { marketTick, stallsDraw, stallsHtml, stallsOpen } from './marketTab';
 import { ART_MAX, artRank, ARTS } from '../data/classArts';
 import { farmFab } from './farmScreen';
@@ -1047,6 +1048,7 @@ function showPendingEnding(): boolean {
 }
 
 export function renderLobby(): void {
+  dailyBackups();
   farmFab();
   const cls = CLASSES[save.classId];
 

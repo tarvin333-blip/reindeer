@@ -35,7 +35,8 @@ import { CLASSES } from '../data/racesAndClasses';
 import { botAttack, botWalk, botWilds } from '../explore/exploreScene';
 import { leaveWorld } from '../online/world';
 import { DEFAULT_SAVE, dev, persistSave, save, setSave, type SaveState } from '../state/saveStore';
-import { AUTOPLAY_KEY } from '../state/roster';
+import { AUTOPLAY_KEY, heroOfSave } from '../state/roster';
+import { backupHero } from '../state/heroBackup';
 import { ensurePlayerPvpId } from '../online/pvpTypes';
 import { showScreen } from './screenManager';
 
@@ -97,6 +98,7 @@ export function startBot(how: 'mine' | 'new' | 'resume' | 'copy'): void {
     stopBot();
     ensurePlayerPvpId();
     persistSave();
+    backupHero(heroOfSave(save), 'bot');
     try { localStorage.setItem(BACKUP, JSON.stringify(save)); } catch { showToast('No room for a backup, so the bot stays off.'); return; }
   } else {
     stopBot();

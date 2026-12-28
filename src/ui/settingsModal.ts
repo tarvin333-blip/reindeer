@@ -276,7 +276,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       '⚙️ is on every screen. Opening it holds a fight and the Wilds still (not a live duel or raid). Your account, cloud save and hero switch are offered at home only.',
       'All sound mutes everything. Nature is the wind and birds in the Wilds. Effects are blows and buttons. Your levels stay on this device.',
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
-      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). In the village: ⚙️ > SWITCH HERO.',
+      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). BACKUPS on that screen keeps a copy of every hero for each day you play, and one from before a hero is deleted or replaced: tap a copy to bring it back. In the village: ⚙️ > SWITCH HERO.',
       'NEW VERSION: when an update is ready, one line runs under the game (never in a fight). Press REFRESH whenever you like: your hero is saved and you come straight back to the village.',
       'Settings > 👤 SIGN IN links all your heroes to your Google account: they save to the cloud and load on any device you sign in on. Heroes already on this device are linked the first time you sign in.',
       'Settings > CLOUD SAVE gives a recovery code to move your hero to another phone.'
