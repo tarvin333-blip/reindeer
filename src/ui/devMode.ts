@@ -28,6 +28,7 @@ import { drawChibi } from '../graphics/chibiBoss';
 import { drawMenuHero } from '../graphics/heroSprites';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { verifyWildsTester } from '../online/account';
+import { DOLLS, myDoll, nextDoll } from '../graphics/doll';
 import { dev, isAdultMode, save } from '../state/saveStore';
 import { showScreen, showToast } from './screenManager';
 
@@ -72,6 +73,8 @@ function draw(): void {
         <button class="set-sw ${dev.sandbox ? 'on' : ''}" data-a="all" aria-pressed="${dev.sandbox}"><i></i><span>${dev.sandbox ? 'ON' : 'OFF'}</span></button></div>
       <div class="set-row"><span>🤖 Auto play<small>Fights only: it plays the board and the ULT while you do the rest. On your real hero a loss still costs XP.</small></span>
         <button class="set-sw ${dev.auto ? 'on' : ''}" data-a="auto" aria-pressed="${!!dev.auto}" ${botOn() ? 'disabled' : ''}><i></i><span>${dev.auto ? 'ON' : 'OFF'}</span></button></div>
+      <button class="set-tile" data-a="doll"><b>HELPER DOLL: ${(DOLLS.find(d => d.id === myDoll())?.name ?? 'none').toUpperCase()}</b></button>
+      <p class="dev-note">Flies after you in the village and the Wilds. Looks only, and only you have it for now.</p>
       <div class="set-group">FULL BOT</div>
       <p class="dev-note">PLAY MY HERO plays your real hero and saves everything, also lost XP and spent coins. UNDO brings back the hero from before that run. The other three are tests with a made-up hero: nothing is saved, and STOP brings your real hero back.</p>
       <div class="dev-classes">
@@ -109,6 +112,7 @@ function draw(): void {
     b.onclick = () => { SFX.click(); close(); visitZone(z); };
   });
   m.querySelector<HTMLElement>('[data-a="x"]')!.onclick = () => { SFX.click(); close(); };
+  m.querySelector<HTMLElement>('[data-a="doll"]')!.onclick = () => { SFX.click(); nextDoll(); draw(); };
   m.querySelector<HTMLElement>('[data-a="god"]')!.onclick = () => { SFX.click(); dev.god = !dev.god; draw(); badge(); };
   m.querySelector<HTMLElement>('[data-a="auto"]')!.onclick = () => { SFX.click(); setAutoPlay(!dev.auto); draw(); badge(); };
   m.querySelectorAll<HTMLButtonElement>('[data-bot]').forEach(b => {

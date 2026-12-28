@@ -67,6 +67,7 @@ import { getBossStandAssetPath, minionSheetPath } from '../graphics/assetLoader'
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawMapHero, mapHeroPath, mapHeroReady, mapHeroFrame, drawBattleHero } from '../graphics/heroSprites';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
+import { dollArt, dollStep, drawDoll } from '../graphics/doll';
 import { drawMinionIcon } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { getPlayerStats, persistSave, save } from '../state/saveStore';
@@ -952,6 +953,7 @@ function wildsArt(map: NonNullable<typeof ex>): string[] {
   if (map.door?.guard) imgs.push(getBossStandAssetPath(REALMS[50]));
   if (map.pools.length) imgs.push(poolArt(), `${import.meta.env.BASE_URL}assets/winter/deep.webp`);
   if (onlineOn()) imgs.push(brawlArt());
+  imgs.push(dollArt());
   imgs.push(...poiPaths(map.zone), ...courtArt(), ...wildStrikeArt(save.classId));
   return imgs.filter((p): p is string => !!p);
 }
@@ -2764,6 +2766,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       c.drawImage(sp, Math.round(x - w / 2), Math.round(footY - 6 - jump.lift - w), w, w);
     } else drawSquash(c, sp, x, footY - pose.lift, sp.width, pose.sx, pose.sy, heroAnim.faceS, heroAnim.moving * 0.07 * st.face);
   } });
+  const dollY = heroJump(st) ? null : dollStep('wilds' + st.seed, st.hx, st.hy, st.face, dt);
+  if (dollY !== null) q.push({ y: dollY, draw: () => drawDoll(c, camX, camY, 2) });
   // dust puffs (ground layer details)
   for (let i = dust.length - 1; i >= 0; i--) {
     const d = dust[i];

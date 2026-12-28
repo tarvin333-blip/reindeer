@@ -1,6 +1,7 @@
 import { myGear } from '../graphics/gearLook';
 import { npcQuestState } from '../state/questState';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
+import { dollStep, drawDoll } from '../graphics/doll';
 import { SFX } from '../audio/sfx';
 import { getActiveEventForNpc, VILLAGE_NPCS, type VillageNpcId, type VillageNpcMeta } from '../data/campEvents';
 import {
@@ -558,6 +559,9 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
       drawSquash(c, sp, hx, hFoot - hp.lift, sp.width, hp.sx, hp.sy, heroMotion.faceS, heroMotion.moving * 0.07 * (campState.facingLeft ? -1 : 1));
     }
   });
+
+  const dollY = dollStep('village', campState.px, campState.py, campState.facingLeft ? -1 : 1, dt);
+  if (dollY !== null) drawQueue.push({ y: dollY, draw: () => drawDoll(c) });
 
   drawQueue.sort((a, b) => a.y - b.y);
   drawQueue.forEach(item => item.draw());
