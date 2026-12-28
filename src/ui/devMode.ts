@@ -8,6 +8,7 @@
 import { SFX } from '../audio/sfx';
 import { fireAutoSkill, fireSetSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
 import { setAutoPlay } from '../battle/autoPlay';
+import { botDiary, botOn, botSlow, hasRun, reportText, setBotSpeed, startBot, stopBot } from './devBot';
 import { startEncounterBattle } from '../battle/battleController';
 import { battle, getActiveStageObj, notifyHudUpdate, phys } from '../battle/physics';
 import { SPECIALS } from '../data/classSpecials';
@@ -51,6 +52,7 @@ const modal = (): HTMLElement => {
   return m;
 };
 const close = (): void => modal().classList.remove('open');
+const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 export async function openDev(): Promise<void> {
   SFX.click();
@@ -66,10 +68,20 @@ function draw(): void {
     <div class="settings-body">
       <div class="set-row"><span>🛡 Invincible<small>HP never drops, a full board clears itself. Never in PvP.</small></span>
         <button class="set-sw ${dev.god ? 'on' : ''}" data-a="god" aria-pressed="${dev.god}"><i></i><span>${dev.god ? 'ON' : 'OFF'}</span></button></div>
-      <div class="set-row"><span>🔓 Everything unlocked<small>${dev.sandbox ? 'ON. Nothing you do now is saved. Turn it off to get your real hero back.' : 'All classes, zones, units, gear, skills, 999,999 coins. A sandbox: your real save is not touched.'}</small></span>
+      <div class="set-row"><span>${dev.sandbox ? '🧪 Sandbox' : '🔓 Everything unlocked'}<small>${dev.sandbox ? 'ON. Nothing you do now is saved. Turn it off to get your real hero back.' : 'All classes, zones, units, gear, skills, 999,999 coins. A sandbox: your real save is not touched.'}</small></span>
         <button class="set-sw ${dev.sandbox ? 'on' : ''}" data-a="all" aria-pressed="${dev.sandbox}"><i></i><span>${dev.sandbox ? 'ON' : 'OFF'}</span></button></div>
-      <div class="set-row"><span>🤖 Auto play<small>The game plays the board and the ULT in fights with monsters. On your real hero a loss still costs XP: turn on Invincible to be safe.</small></span>
-        <button class="set-sw ${dev.auto ? 'on' : ''}" data-a="auto" aria-pressed="${!!dev.auto}"><i></i><span>${dev.auto ? 'ON' : 'OFF'}</span></button></div>
+      <div class="set-row"><span>🤖 Auto play<small>Fights only: it plays the board and the ULT while you do the rest. On your real hero a loss still costs XP.</small></span>
+        <button class="set-sw ${dev.auto ? 'on' : ''}" data-a="auto" aria-pressed="${!!dev.auto}" ${botOn() ? 'disabled' : ''}><i></i><span>${dev.auto ? 'ON' : 'OFF'}</span></button></div>
+      <div class="set-group">FULL BOT</div>
+      <p class="dev-note">It walks, fights, shops and upgrades by its own choice, in a sandbox that never touches your real hero. Turn Invincible on if you do not want to watch it die.</p>
+      <div class="dev-classes">
+        ${botOn() ? '<button class="set-tile" data-bot="stop"><b>⏹ STOP BOT</b></button>' : `<button class="set-tile" data-bot="new" ${inBattle ? 'disabled' : ''}><b>NEW ${CLASSES[save.classId].en}</b></button>
+        <button class="set-tile" data-bot="resume" ${inBattle || !hasRun() ? 'disabled' : ''}><b>CONTINUE RUN</b></button>
+        <button class="set-tile" data-bot="copy" ${inBattle ? 'disabled' : ''}><b>COPY OF MY HERO</b></button>`}
+        <button class="set-tile" data-bot="speed"><b>SPEED: ${botSlow() ? 'SLOW' : 'FAST'}</b></button>
+        <button class="set-tile" data-bot="report"><b>📋 COPY REPORT</b></button>
+      </div>
+      <p class="dev-note">${botDiary().lines.length ? `fights ${botDiary().fights} • deaths ${botDiary().deaths} • stuck ${botDiary().stuck} • covered ${botDiary().covered} • errors ${botDiary().errors}<br>${botDiary().lines.slice(-6).map(esc).join('<br>')}` : 'No run yet.'}</p>
       <div class="set-group">ZONE TEST</div>
       <div class="dev-classes zones">${BOSSES.map((b, i) => `<button class="set-tile" data-z="${i + 1}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${i + 1}. ${BIOMES[i + 1].name}</b></button>`).join('')}</div>
       <p class="dev-note">Walk into a zone as ${CLASSES[save.classId].en} with the level, gear and skills players usually have there. Nothing is saved.</p>
@@ -96,9 +108,20 @@ function draw(): void {
   m.querySelector<HTMLElement>('[data-a="x"]')!.onclick = () => { SFX.click(); close(); };
   m.querySelector<HTMLElement>('[data-a="god"]')!.onclick = () => { SFX.click(); dev.god = !dev.god; draw(); badge(); };
   m.querySelector<HTMLElement>('[data-a="auto"]')!.onclick = () => { SFX.click(); setAutoPlay(!dev.auto); draw(); badge(); };
+  m.querySelectorAll<HTMLButtonElement>('[data-bot]').forEach(b => {
+    b.onclick = () => {
+      SFX.click();
+      const what = b.dataset.bot!;
+      if (what === 'speed') { setBotSpeed(!botSlow()); draw(); }
+      else if (what === 'stop') { stopBot(); draw(); badge(); }
+      else if (what === 'report') void navigator.clipboard?.writeText(reportText()).then(() => showToast('Report copied. Paste it to your AI.'), () => showToast('Could not copy.'));
+      else { close(); startBot(what as 'new' | 'resume' | 'copy'); badge(); }
+    };
+  });
   m.querySelector<HTMLElement>('[data-a="all"]')!.onclick = () => {
     SFX.click();
     if (dev.sandbox) { // the device still holds the real hero: load it again
+      stopBot();
       try { sessionStorage.setItem('xmas_autoplay_v1', '1'); } catch { /* title screen instead */ }
       location.reload();
       return;
@@ -139,7 +162,7 @@ export function visitZone(zone: number): void {
 /** A strip that says which cheats are on, so it is never forgotten. */
 export function badge(): void {
   document.getElementById('devBadge')?.remove();
-  const t = [dev.sandbox && !dev.training ? 'SANDBOX: NOT SAVED' : '', dev.god ? 'INVINCIBLE' : '', dev.auto ? 'AUTO PLAY' : ''].filter(Boolean).join(' • ');
+  const t = [dev.sandbox && !dev.training ? 'SANDBOX: NOT SAVED' : '', dev.god ? 'INVINCIBLE' : '', botOn() ? 'FULL BOT' : dev.auto ? 'AUTO PLAY' : ''].filter(Boolean).join(' • ');
   if (!t) return;
   const b = document.createElement('button');
   b.id = 'devBadge';

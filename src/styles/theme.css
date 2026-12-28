@@ -4522,6 +4522,9 @@ canvas.board-preview.held { cursor:grabbing; }
 .dev-classes.zones .set-tile { padding: 4px 0; justify-content: flex-start; }
 .dev-classes.zones b { font-size: 12px; line-height: 12px; }
 #devBadge { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 57; padding: 1px 8px; border: 0; font: inherit; font-size: 12px; color: #2a2336; background: #ffd98a; cursor: pointer; white-space: nowrap; }
+#botFinger { position: fixed; z-index: 200; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid #ffd98a; border-radius: 50%; pointer-events: none; opacity: 0; }
+#botFinger.tap { animation: botTap .5s ease-out; }
+@keyframes botTap { from { opacity: 1; transform: scale(1.6); } to { opacity: 0; transform: scale(.7); } }
 #devMoves { display: none; position: absolute; left: 6px; right: 6px; bottom: 16px; z-index: 56; padding: 5px; background: rgba(20, 16, 36, 0.9); border: 2px solid #e6c67e; color: #f6ecd6; }
 #devMoves.show { display: block; }
 #devMoves > div { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
