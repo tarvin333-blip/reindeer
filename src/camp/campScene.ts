@@ -582,6 +582,38 @@ export function tickAndRenderCamp(dt: number, tSec: number): void {
   c.restore();
 }
 
+// The stage can be wider than its viewport. Reserve building labels first, then
+// slide walking names vertically past occupied rows, allowing for quest bounce.
+function layoutCampTags(layer: HTMLElement): void {
+  const w = layer.clientWidth, h = layer.clientHeight;
+  if (!w || !h) return;
+  const edge = Math.max(0, (w - lastFitW) / 2) + 4;
+  const placed: { x: number; y: number; half: number; height: number }[] = [];
+  const tags = layer.querySelectorAll<HTMLElement>('.camp-label-tag, .camp-npc-tag');
+  const sizes = Array.from(tags, el => ({ el, half: Math.ceil(el.offsetWidth * (el.classList.contains('has-quest') ? 0.53 : 0.5)), height: el.offsetHeight }));
+  sizes.forEach(({ el, half, height }, i) => {
+    const f = FACILITY_LIST[i], npc = strollingNpcs[i - FACILITY_LIST.length];
+    const quest = el.classList.contains('has-quest');
+    const anchor = f ? f.x : npc.x;
+    const x = Math.max(edge + half, Math.min(w - edge - half, anchor * w / CAMP_W));
+    const desired = f ? (f.y + 24) * h / CAMP_H - height / 2
+      : (npc.y - (quest ? 22 : 12)) * h / CAMP_H - height;
+    const row = placed.filter(b => Math.abs(x - b.x) < half + b.half + 3);
+    const gap = 7;
+    const candidates = [desired, ...row.flatMap(b => [b.y - height - gap, b.y + b.height + gap])];
+    const y = candidates.filter(t => t >= gap && t + height <= h &&
+      row.every(b => t + height + gap <= b.y || t >= b.y + b.height + gap))
+      .sort((a, b) => Math.abs(a - desired) - Math.abs(b - desired))[0] ?? desired;
+    placed.push({ x, y, half, height });
+    el.style.left = x + 'px';
+    el.style.top = (y + (f ? height / 2 : height)) + 'px';
+    if (!f) {
+      const below = (y + height) * CAMP_H / h - campState.py;
+      el.classList.toggle('over-hero', Math.abs(x * CAMP_W / w - campState.px) < 34 && below > -34 && below < 10);
+    }
+  });
+}
+
 let lastCampLabelsSig = '';
 let visitorTagSyncAccum = 0;
 function syncCampDomLabels(): void {
@@ -607,9 +639,7 @@ function syncCampDomLabels(): void {
       const lv = save.facilities[f.id] || 0;
       const isNear = campState.nearFacility === f.id;
       const label = lv > 0 ? `${f.name} LV.${lv}` : `🔒 ${f.name} (${f.unlockCost}\u00a0G)`;
-      const leftPct = ((f.x / CAMP_W) * 100).toFixed(2);
-      const topPct = (((f.y + 24) / CAMP_H) * 100).toFixed(2);
-      return `<button class="camp-label-tag ${isNear ? 'near' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="walkToFacility('${f.id}', true)">${label}</button>`;
+      return `<button class="camp-label-tag ${isNear ? 'near' : ''}" onclick="walkToFacility('${f.id}', true)">${label}</button>`;
     }).join('');
 
     const visHtml = campVisitors.map((v, idx) => {
@@ -624,14 +654,13 @@ function syncCampDomLabels(): void {
       const qs = npcQuestState(n.meta.id);
       const hasQ = !!(qs.ready || qs.offer);
       const hasEv = !!getActiveEventForNpc(n.meta.id, save) || hasQ;
-      const leftPct = ((n.x / CAMP_W) * 100).toFixed(2);
-      const topPct = (((n.y - (hasEv ? 22 : 12)) / CAMP_H) * 100).toFixed(2);
-      return `<button id="npcTag_${n.meta.id}" class="camp-npc-tag ${hasEv ? 'has-quest' : ''}" style="left:${leftPct}%; top:${topPct}%;" onclick="interactCampNpc('${n.meta.id}')">${hasEv ? (hasQ && !getActiveEventForNpc(n.meta.id, save) ? '? ' : '❗ ') : '💬 '}${n.meta.shortName}</button>`;
+      return `<button id="npcTag_${n.meta.id}" class="camp-npc-tag ${hasEv ? 'has-quest' : ''}" onclick="interactCampNpc('${n.meta.id}')">${hasEv ? (hasQ && !getActiveEventForNpc(n.meta.id, save) ? '? ' : '❗ ') : '💬 '}${n.meta.shortName}</button>`;
     }).join('');
 
     const n = campVisitors.length;
     const net = !onlineOn() ? '' : `<span class="online-chip">${isLive() ? (n ? `🟢 ${n + 1} heroes here` : '🟢 Only you here') : 'Connecting'}</span>`;
     layer.innerHTML = facHtml + visHtml + npcHtml + net;
+    layoutCampTags(layer);
     return;
   }
 
@@ -645,17 +674,7 @@ function syncCampDomLabels(): void {
         el.style.top = `${(((v.sy - 24) / CAMP_H) * 100).toFixed(2)}%`;
       }
     });
-    strollingNpcs.forEach(n => {
-      const el = document.getElementById(`npcTag_${n.meta.id}`);
-      if (el) {
-        const hasEv = el.classList.contains('has-quest');
-        el.style.left = `${((n.x / CAMP_W) * 100).toFixed(2)}%`;
-        el.style.top = `${(((n.y - (hasEv ? 22 : 12)) / CAMP_H) * 100).toFixed(2)}%`;
-        // a name must not hide the hero's face: it fades while the hero stands behind it
-        const below = n.y - (hasEv ? 22 : 12) - campState.py;
-        el.classList.toggle('over-hero', Math.abs(n.x - campState.px) < 34 && below > -34 && below < 10);
-      }
-    });
+    layoutCampTags(layer);
   }
 }
 
