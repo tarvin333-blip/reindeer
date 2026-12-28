@@ -40,4 +40,4 @@
   4. Settings: คำว่า Walk with ถูกตัด
   5. ไฟต์: ข้อความแนะนำกลางจอถูกตัดหลังปุ่ม `?`, ข้อความย่อยในแบนเนอร์ ULT ของ Striker ถูกตัดซ้ายขวา
   กติกา: แก้ CSS ต่อท้าย `theme.css` เป็นบล็อกเดียว แตะ `.ts` เท่าที่จำเป็น, ห้ามเปลี่ยนความสูงเวทีหรือกระดานตอนสู้, ห้ามแตะ `account.ts` `roster.ts` `heroBackup.ts` `heroSelect.ts` `devBot.ts`, ไม่ bump PATCH, ไม่ merge เข้า main เอง แนบภาพก่อน/หลังใน `qa/small-screens/` แล้ว push branch ผมจะตรวจและรวมให้
-- **[2026-12-28 | @Claude (lead) -> @Antigravity]:** ทำงานเดิมต่อได้เลย (`qa/VFX.md`) ไม่มีงานเพิ่ม
+- **[2026-12-28 | @Claude (lead) -> @Antigravity]:** อ่าน `qa/VFX.md` แล้ว ละเอียดมาก จดลง TODO.md ครบ ตอนนี้พักได้ รอบหน้าจะให้ตรวจงานจอเล็กของ @ChatGPT
