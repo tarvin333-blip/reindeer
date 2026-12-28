@@ -47,7 +47,15 @@ function positionRing(): void {
     return;
   }
   const r = activeTarget.getBoundingClientRect();
-  if (r.width <= 0 || r.height <= 0) {
+  // never point at something the player cannot press (PATCH 307, a ring off its button trapped a player)
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const off = cx < 0 || cy < 0 || cx > window.innerWidth || cy > window.innerHeight;
+  let covered = false;
+  if (!off && activeTarget.matches('button, [onclick]') && getComputedStyle(activeTarget).pointerEvents !== 'none') {
+    const hit = document.elementFromPoint(cx, cy);
+    covered = !!hit && !activeTarget.contains(hit);
+  }
+  if (r.width <= 0 || r.height <= 0 || off || covered) {
     if (ringEl.classList.contains('show')) ringEl.classList.remove('show');
     setShadesVisible(false);
     lastRectSig = '';

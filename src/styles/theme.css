@@ -2620,6 +2620,7 @@ body {
 .camp-quest-banner.show {
   display: flex;
 }
+.camp-skip { font-size: 12px; padding: 4px 7px; flex-shrink: 0; align-self: center; }
 .camp-quest-elder {
   width: 40px;
   height: 48px;

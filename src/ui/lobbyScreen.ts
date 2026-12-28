@@ -21,6 +21,7 @@ import { defeatRate } from '../data/defeat';
 import { normalizeDifficulty, stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { getEndingStory } from '../data/storyData';
 import { acceptQuest, bumpQuest, claimQuest, npcQuestState, questRewardLines } from '../state/questState';
+import { questThanks } from './questLog';
 import { SFX } from '../audio/sfx';
 import {
   FACILITIES,
@@ -120,10 +121,13 @@ function getCampQuestRequiredFacility(step: number): FacilityId | null {
   return null;
 }
 
-function getCampQuestBlockMsg(step: number): string {
-  if (step === 0) return '🔒 REQUIRED QUEST (1/3): Enter the "Cabin" → set your 5-slot Deck first!';
-  if (step === 1) return '🔒 REQUIRED QUEST (2/3): Enter the "Tavern" → recruit 1 new unit first!';
-  return '🔒 REQUIRED QUEST (3/3): Enter the "Forge" → upgrade a unit once before you set out!';
+/** SKIP on the training banner: nobody can get stuck in it (PATCH 307). */
+export function skipCampQuest(): void {
+  SFX.click();
+  save.campQuestStep = 3;
+  persistSave();
+  clearTutorialSpotlight();
+  renderLobby();
 }
 
 function advanceCampQuest(fromStep: number): void {
@@ -184,8 +188,7 @@ export function syncCampQuestSpotlight(): void {
   }
 
   if (uiFlags.activeDrawer !== reqFac) {
-    const closeBtn = document.querySelector('#campDrawer button[onclick*="closeFacilityDrawer"]') as HTMLElement | null;
-    setTutorialSpotlight(closeBtn, { label: '👆 CLOSE THIS WINDOW FIRST!' });
+    clearTutorialSpotlight(); // looking around is fine, the banner keeps the goal
     return;
   }
 
@@ -235,7 +238,7 @@ function renderCampQuestBanner(): void {
   const info =
     step === 0
       ? {
-          tag: 'REQUIRED QUEST 1/3 • Set Deck',
+          tag: 'TRAINING 1/3 • Set Deck',
           text: uiFlags.activeDrawer === 'cabin'
             ? uiFlags.cabinSubTab === 'deck'
               ? 'Tap a slot <b>T1–T5</b> or place a unit into your team to pass this step!'
@@ -244,7 +247,7 @@ function renderCampQuestBanner(): void {
         }
       : step === 1
         ? {
-            tag: 'REQUIRED QUEST 2/3 • Recruit a Unit',
+            tag: 'TRAINING 2/3 • Recruit a Unit',
             text: uiFlags.activeDrawer === 'tavern'
               ? (save.facilities.tavern || 0) === 0
                 ? 'Press <b>"BUILD REINDEER TAVERN"</b> and recruit 1 new unit!'
@@ -252,7 +255,7 @@ function renderCampQuestBanner(): void {
               : 'Tap the <b>"TAVERN"</b> button below to unlock the tavern and recruit 1 new unit!'
           }
         : {
-            tag: 'REQUIRED QUEST 3/3 • Upgrade a Unit',
+            tag: 'TRAINING 3/3 • Upgrade a Unit',
             text: uiFlags.activeDrawer === 'forge'
               ? (save.facilities.forge || 0) === 0
                 ? 'Press <b>"BUILD FORGE"</b> to open unit upgrades!'
@@ -268,19 +271,12 @@ function renderCampQuestBanner(): void {
       <div style="font-size:12.5px; font-weight:700; color:var(--gold);">${info.tag}</div>
       <div style="font-size:13.5px; line-height:1.35;">${info.text}</div>
     </div>
+    <button class="px-btn camp-skip" onclick="skipCampQuest()">SKIP</button>
   `;
   banner.classList.add('show');
 }
 
 export function openFacilityDrawer(id: FacilityId): void {
-  const step = getCampQuestStep();
-  const req = getCampQuestRequiredFacility(step);
-  if (req && id !== req) {
-    SFX.deny();
-    showToast(getCampQuestBlockMsg(step));
-    document.getElementById('qw_' + req)?.classList.add('tut-highlight');
-    return;
-  }
   SFX.open();
   uiFlags.activeDrawer = id;
   renderLobby();
@@ -935,11 +931,6 @@ export function toggleVisitorFriend(profileId: string): void {
 }
 
 export function challengeVisitorPvp(profileId: string): void {
-  if (isCampQuestLocked()) {
-    SFX.deny();
-    showToast(getCampQuestBlockMsg(getCampQuestStep()));
-    return;
-  }
   const p = activeVisitor?.id === profileId ? activeVisitor : getCampVisitorById(profileId);
   if (!p) return;
   closeVisitorModal();
@@ -972,11 +963,7 @@ export function interactCampNpc(npcId: VillageNpcId): void {
   const heroArt = `./assets/portraits/${save.classId}.png`;
   if (qs.ready) {
     const q = qs.ready;
-    playStorySequence(null, [{
-      speaker: `🦌 ${npc.name}`, pointer: '📜 Quest complete', title: q.title,
-      body: `You did it! Here is your reward:<br>${questRewardLines(q).map(l => `<b>${l}</b>`).join('<br>')}`,
-      leftArt: heroArt, rightArt: npc.art, activeSide: 'right'
-    }], () => {
+    playStorySequence(null, [questThanks(q, questRewardLines(q))], () => {
       const lines = claimQuest(q.id);
       if (lines) {
         SFX.win();
