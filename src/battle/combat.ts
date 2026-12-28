@@ -1,3 +1,4 @@
+import { counterPower, thornPower } from '../data/skillTiers';
 import { art, ironNow, keepLight, lightMax } from './classPower';
 import { coldCrit } from '../data/classArts';
 import { farmRun, grow } from '../data/farm';
@@ -23,7 +24,7 @@ import { effectSound, weightOf } from '../audio/cues';
 import type { BossIntent, StageDef } from '../data/itemsAndStages';
 import { CLASSES, RACES } from '../data/racesAndClasses';
 import { getUnitById } from '../data/units';
-import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, DAWN_MS, DAWN_HIT, WARM_MS, WARM_HIT, warmMilkSplash, playStage, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
+import { ICE_BOLT_HIT, STAR_BOLT_HIT, SMITE_MS, SMITE_HIT, JUDGE_HIT, JUDGE_GAP, JUDGE_MS, HOLY_MS, HOLY_HIT, DAWN_MS, DAWN_HIT, WARM_MS, WARM_HIT, warmMilkSplash, playStage, passiveStars, rankBurst, spawnCombatVfx, type CombatVfxType } from '../graphics/combatVfx';
 import { EMBER_PCT, EMBER_S, REWIND_PCT, SET_COOLDOWN, SET_MIN_CLEAR, VEIL_S, type GearColor, type GearSetDef, type SetP2 } from '../data/gearSets';
 import { fullSets, gearColorBonus, hasSetP2, resetSetState, setState } from './gearSetFx';
 import { SKILLS, activeValue, passiveValue, skillLevel, type SkillDef, ultLevel } from '../data/skills';
@@ -268,6 +269,7 @@ export async function runPlayerAction(): Promise<void> {
   // CLASS ARTS rank 5 that make the strike itself heavier
   const edge = rank >= 5 && cold && (save.classId === 'frost' ? 1.25 : save.classId === 'scythe' && battle.bossHp <= battle.bossMaxHp * 0.35 ? 1.3 : 1) || 1;
   const baseTotal = Math.round((battle.turnDmg * mult + iron) * edge * raidAtkMult());
+  if(baseTotal>0) passiveStars(SKILLS[save.classId].filter(d=>d.kind==='passive').map(d=>skillLevel(d.id)).filter(l=>l>=3));
   const comboSnapshot = battle.turnCombo;
   // PATCH 299: blades keep their row of cuts (one blow); the others strike twice at most, fewer and bigger
   const hits = baseTotal > 0 ? Math.min(save.classId === 'striker' || save.classId === 'scythe' ? 4 : 2, Math.max(1, battle.turnCombo)) : 0;
@@ -445,7 +447,7 @@ export async function runPlayerAction(): Promise<void> {
     spawnFloat('Quiver Master!', false, 'dmg-magic skill-name');
     await bling('hero', SHORT);
     if (!battle.active || battle.skillCtr !== ctr) return;
-    spawnCombatVfx('boss', 'skill_volley', 900);
+    spawnCombatVfx('boss', 'skill_volley', 900, skillLevel('ar_quiver'));
     window.setTimeout(() => { hitFloat(applyAutoSkillDamage(baseTotal * 0.5), 'dmg-heavy'); notifyHudUpdate(); }, 240);
     await sleep(520);
   }
@@ -690,7 +692,7 @@ async function bossActionBody(): Promise<void> {
       const abs = Math.min(battle.playerShield, left);
       battle.playerShield -= abs;
       left -= abs;
-      if (abs > 0) ironCounter();
+      if (abs > 0) ironCounter(abs);
     }
     left = miracleGuard(veilGuard(left));
     battle.playerHp = Math.max(0, battle.playerHp - left);
@@ -701,7 +703,8 @@ async function bossActionBody(): Promise<void> {
     spawnFloat(left > 0 ? `-${left}` : '🛡', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
     const thorns = passiveValue('reflect');
     if (thorns > 0 && bdmg > 0) {
-      const back = bdmg * thorns / 100;
+      const back = thornPower(bdmg,battle.playerDef,thorns);
+      rankBurst('hero',skillLevel('va_hide'),450);
       window.setTimeout(() => { if (over()) return; hitFloat(applyAutoSkillDamage(back), 'dmg-heavy dmg-small', 'Thorns '); notifyHudUpdate(); }, 300);
     }
     const took: Blow = battle.playerHp <= 0 ? 'kill' : intent.type === 'heavy' ? 'last' : left > 0 ? 'heavy' : 'light';
@@ -846,7 +849,7 @@ export async function useClassSkill(): Promise<void> {
   if (c === 'scythe') {
     const scLv = ultLevel('scythe');
     const reapDmg = Math.round(battle.playerAtk * 2 + battle.playerMag * 2);
-    const fz = scLv >= 3 ? 5 : 3.5; // ULT LV.3: longer freeze + bigger heal
+    const fz = scLv >= 5 ? 6 : scLv >= 3 ? 5 : 3.5; // ULT LV.3: longer freeze + bigger heal
     battle.turnDmg += reapDmg;
     const cut = REAPER_ULT_MS * HARVEST.hit, wait = cut / 1000, ctr = battle.skillCtr;
     const live = (): boolean => battle.active && battle.skillCtr === ctr;
@@ -854,7 +857,7 @@ export async function useClassSkill(): Promise<void> {
     battle.bossFrozen = true;
     battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz + wait);
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 5 + wait);
-    const heal = Math.round(battle.playerMaxHp * (scLv >= 3 ? 0.2 : 0.1));
+    const heal = Math.round(battle.playerMaxHp * (scLv >= 5 ? 0.3 : scLv >= 3 ? 0.2 : 0.1));
     battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
     spawnCombatVfx('boss', 'scythe_skill', REAPER_ULT_MS);
     callReaper();
@@ -873,7 +876,7 @@ export async function useClassSkill(): Promise<void> {
     showToast(`❄️ Enemy frozen ${fz}s, +${heal} HP`);
   } else if (c === 'archer') {
     const aLv = ultLevel('archer');
-    const rainDmg = Math.round(battle.playerAtk * 3 * (aLv >= 3 ? 1.5 : 1)); // ULT LV.3: +50%
+    const rainDmg = Math.round(battle.playerAtk * 3 * (aLv >= 5 ? 2 : aLv >= 3 ? 1.5 : 1)); // ULT LV.3: +50%
     battle.turnDmg += rainDmg;
     battle.turnCritBonus += 100;
     const ctr = battle.skillCtr, live = (): boolean => battle.active && battle.skillCtr === ctr;
@@ -881,7 +884,7 @@ export async function useClassSkill(): Promise<void> {
     skyShot();
     // the same rain falls on the board: LV.2 = 3 columns x 3
     window.setTimeout(() => {
-      if (live()) void archerArrowRain((12 + battle.playerAtk * 0.5) * (aLv >= 3 ? 1.5 : 1), aLv >= 2 ? 3 : 2, aLv >= 2 ? 3 : 2);
+      if (live()) void archerArrowRain((12 + battle.playerAtk * 0.5) * (aLv >= 5 ? 2 : aLv >= 3 ? 1.5 : 1), aLv >= 2 ? 3 : 2, aLv >= 2 ? 3 : 2);
     }, ARCHER_ULT_MS * RAIN.rain[0]);
     window.setTimeout(() => {
       if (!live()) return;
@@ -903,12 +906,12 @@ export async function useClassSkill(): Promise<void> {
   } else if (c === 'striker') {
     battle.dashRush = true;
     const sLv = ultLevel('striker');
-    battle.playerHasteTimer = Math.max(battle.playerHasteTimer, sLv >= 3 ? 10 : 7.0); // ULT LV.3: longer haste
+    battle.playerHasteTimer = Math.max(battle.playerHasteTimer, sLv >= 5 ? 13 : sLv >= 3 ? 10 : 7.0); // ULT LV.3: longer haste
     spawnCombatVfx('boss', 'striker_skill', STRIKER_ULT_MS);
     rushDash();
     const ctr = battle.skillCtr; // the stag runs on, off the stage and down over the board
     window.setTimeout(() => {
-      if (battle.active && battle.skillCtr === ctr) void strikerXSlash((14 + battle.playerAtk * 0.6) * (sLv >= 3 ? 1.5 : 1), sLv >= 2);
+      if (battle.active && battle.skillCtr === ctr) void strikerXSlash((14 + battle.playerAtk * 0.6) * (sLv >= 5 ? 2 : sLv >= 3 ? 1.5 : 1), sLv >= 2);
     }, STRIKER_ULT_MS * RUSH.ram); // LV.2: third slash, LV.3: +50%
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
     setTimeout(() => spawnFloat('✦ CRIT +25%', false, 'dmg-heavy'), STRIKER_ULT_MS * RUSH.burst + 260);
@@ -917,7 +920,7 @@ export async function useClassSkill(): Promise<void> {
     const vLv = ultLevel('vanguard'), ctr = battle.skillCtr, IMPACT = Math.round(VANGUARD_ULT_MS * COLOSSUS.impact), rows = vLv >= 2 ? 3 : 2; // LV.2: 3 rows
     const live = (): boolean => battle.active && battle.skillCtr === ctr;
     const blow = battle.playerAtk * 2;
-    const ultShield = vLv >= 3 ? 80 : 30; // ULT LV.3: bigger shield + stagger
+    const ultShield = vLv >= 5 ? 120 + 2*battle.playerDef : vLv >= 3 ? 80 : 30; // ULT LV.3: bigger shield + stagger
     const reel = (): void => {
       const bW = document.getElementById('bBossWrap');
       if (bW) { bW.className = 'fighter-slot'; void bW.offsetWidth; bW.className = 'fighter-slot recoil-heavy'; window.setTimeout(() => { bW.className = 'fighter-slot'; }, 420); }
@@ -956,7 +959,7 @@ export async function useClassSkill(): Promise<void> {
     }, IMPACT);
     showToast(`🛡️ Junk thrown, shield +${ultShield}`);
   } else if (c === 'frost') {
-    const mDmg = battle.playerMag * 4;
+    const mDmg = Math.round(battle.playerMag * (ultLevel('frost')>=5?5.5:4));
     // ULT LV.2: longer freeze (bigger crystal clusters); every Ice Block on the board adds a little more
     const fz = Math.round((( ultLevel('frost') >= 2 ? 7 : 5.5) + countRims('ice') * ICE_ULT_FREEZE) * 10) / 10;
     const wait = FROST_STOP_MS / 1000;           // the enemy is held while the clock runs, then freezes for the full time
@@ -966,7 +969,7 @@ export async function useClassSkill(): Promise<void> {
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0 + wait);
     battle.turnDmg += mDmg;
     spawnCombatVfx('boss', 'frost_skill', FROST_ULT_MS);
-    const perCol = ultLevel('frost') >= 2 ? 3 : 2, ctr = battle.skillCtr;
+    const perCol = ultLevel('frost')>=5?4:ultLevel('frost') >= 2 ? 3 : 2, ctr = battle.skillCtr;
     for (let i = 0; i < 6; i++) window.setTimeout(() => { if (battle.active) SFX.click(); }, FROST_STOP_MS * Math.sqrt((i + 1) / 7));
     // As time stops, snow hangs in the air, drifts down onto the board, freezes the blocks and shatters them top-down
     window.setTimeout(() => {
@@ -986,7 +989,7 @@ export async function useClassSkill(): Promise<void> {
     showToast(`❄️ Enemy frozen ${fz}s`);
   } else if (c === 'cleric') {
     const cLv = ultLevel('cleric');
-    const heal = Math.round(battle.playerMaxHp * (cLv >= 3 ? 0.5 : 0.35)); // ULT LV.3: bigger heal + shield
+    const heal = Math.round(battle.playerMaxHp * (cLv >= 5 ? 0.65 : cLv >= 3 ? 0.5 : 0.35)); // ULT LV.3: bigger heal + shield
     // Warm Milk (user art): the mug pours, the heal lands on the crown splash (WARM_HIT), then hearts from the
     // milk fly to the board and its light turns the fullest columns one colour.
     spawnCombatVfx('hero', 'cleric_skill', WARM_MS);
@@ -994,7 +997,7 @@ export async function useClassSkill(): Promise<void> {
       if (!battle.active) return;
       battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + heal);
       if (cLv >= 3) {
-        const sh = Math.round(heal * 0.25);
+        const sh = Math.round(heal * (cLv>=5?0.5:0.25));
         battle.playerShield += sh;
         setTimeout(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 420);
       }
@@ -1237,12 +1240,13 @@ export function tickFrostbite(dt: number): void {
 }
 
 /** Vanguard ★ Iron Counter: every hit the shield absorbs is answered with a counter-slam. */
-function ironCounter(): void {
+function ironCounter(absorbed:number): void {
   const pct = passiveValue('counter');
   if (pct <= 0) return;
   void announce('IRON COUNTER', SHORT).then(go => {
     if (!go) return;
-    const dmg = applyAutoSkillDamage(battle.playerAtk * pct / 100);
+    const dmg = applyAutoSkillDamage(counterPower(battle.playerAtk,battle.playerDef,absorbed,pct));
+    rankBurst('boss',skillLevel('va_counter'),420);
     spawnCombatVfx('boss', 'smash', 420);
     SFX.boom();
     hitFloat(dmg, 'dmg-heavy');
@@ -1443,7 +1447,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   const len = battle.liveDuel ? SHORT : d.capstone ? 900 : FLASH_MS;
   // everything before this one is seen to its end first
   if (!await stageTurn(() => battle.phase !== 'ACTION' && battle.phase !== 'CUTIN', () => battle.active && battle.skillCtr === mine && battle.bossHp > 0, len + 700)) return;
-  spawnFloat(d.name, false, 'dmg-magic skill-name');
+  spawnFloat(d.name + (lv>=3?' LV.'+lv:''), false, 'dmg-magic skill-name');
   const early = !slam && d.vfx !== 'skill_icelance'; // these two need their pose for the move itself
   if (early) heroCast();
   await bling('hero', len);
@@ -1491,7 +1495,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       const earth = d.vfx === 'skill_earthsplit';
       const dur = earth ? JAWS_MS : 1100, hit = earth ? Math.round(dur * JAWS.hit) : 0;
       if (earth) window.setTimeout(() => { if (battle.active) { SFX.rock(2); triggerAppShake(false); } }, dur * JAWS.crack); // the slabs tear loose
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, dur);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, dur, lv);
       if (!battle.liveDuel) battle.bossAtb = Math.round(battle.bossAtb * 0.5);
       window.setTimeout(() => {
         SFX.boom();
@@ -1508,7 +1512,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     }
     case 'judgement': { // 3 pillars of light: each hits and restores 3% max HP
       const judge = d.vfx === 'skill_judgement';
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, judge ? JUDGE_MS : 1300);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, judge ? JUDGE_MS : 1300, lv);
       for (let k = 0; k < 3; k++) {
         window.setTimeout(() => {
           if (!battle.active) return;
@@ -1531,7 +1535,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       break;
     }
     case 'barrage': { // 6 arrows, double on a chilled / frozen enemy
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, CLASS_MS.skill_barrage);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, CLASS_MS.skill_barrage, lv);
       for (let k = 0; k < 6; k++) {
         window.setTimeout(() => {
           if (!battle.active) return;
@@ -1548,7 +1552,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     }
     case 'execute': { // one heavy blow, double below half HP
       const low = battle.bossHp < battle.bossMaxHp * 0.5;
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, CLASS_MS.skill_execute);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, CLASS_MS.skill_execute, lv);
       window.setTimeout(() => {
         SFX.boom(weightOf(d.vfx));
         triggerAppShake(true);
@@ -1564,7 +1568,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'blizzard': { // 4 hail volleys, each its own hit, and the enemy is chilled
       // four walls of driven snow roll into the enemy; each hit lands as its wall breaks (PATCH 214)
       const storm: Dealt = { hp: 0, sh: 0 };
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, BLIZZARD_MS);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, BLIZZARD_MS, lv);
       for (let k = 0; k < 4; k++) {
         window.setTimeout(() => { if (battle.active) SFX.gale(k); }, Math.max(0, BLIZZARD_HITS[k] * BLIZZARD_MS - 330));
         window.setTimeout(() => {
@@ -1589,7 +1593,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'cuts': { // Thousand Cuts: five crescents, then every wound opens at once (the last one counts double)
       const hit = cutsHit(5) + PEAK, c = cuts(5, false, true);
       playStage(c.ms, c.draw);
-      window.setTimeout(() => { if (battle.active && d.vfx) spawnCombatVfx('boss', d.vfx, 1300); }, hit - 286); // its X peaks on the hit
+      window.setTimeout(() => { if (battle.active && d.vfx) spawnCombatVfx('boss', d.vfx, 1300, lv); }, hit - 286); // its X peaks on the hit
       for (let k = 0; k < 5; k++) window.setTimeout(() => { if (battle.active) SFX.classAttack('striker', (k % 3) + 1, 40, 0.5); }, k * CUT_GAP);
       window.setTimeout(() => {
         if (!battle.active) return;
@@ -1617,7 +1621,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
       const holy = d.vfx === 'skill_holylight', rest = d.vfx === 'skill_battlerest';
       // Battle Rest (Vanguard): the heal lands when the geode stands open
       const healAt = holy ? Math.round(HOLY_MS * HOLY_HIT) : rest ? Math.round(GEODE_MS * GEODE.heal) : 0;
-      if (d.vfx) spawnCombatVfx('hero', d.vfx, holy ? HOLY_MS : rest ? GEODE_MS : 1100);
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, holy ? HOLY_MS : rest ? GEODE_MS : 1100, lv);
       window.setTimeout(() => {
         if (!battle.active) return;
         battle.playerHp = Math.min(battle.playerMaxHp, battle.playerHp + amt);
@@ -1634,22 +1638,22 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
     case 'shield': {
       battle.playerShield += Math.round(val);
       const wall = d.vfx === 'skill_bulwark';
-      if (d.vfx) spawnCombatVfx('hero', d.vfx, wall ? WALL_MS : 1100);
-      if (wall) WALL.up.forEach((t, i) => window.setTimeout(() => { if (battle.active) { SFX.crunch(i); triggerAppShake(false); } }, (t + 0.04) * WALL_MS)); // three stone shields
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, wall ? WALL_MS : 1100, lv);
+      if (wall) WALL.up.slice(0,lv>=5?3:lv>=3?2:1).forEach((t, i) => window.setTimeout(() => { if (battle.active) { SFX.crunch(i); triggerAppShake(false); } }, (t + 0.04) * WALL_MS)); // three stone shields
       if (!wall) SFX.shield(); // the wall's own shield rings when its gold flows back (cues.ts)
       window.setTimeout(() => spawnFloat(`🛡 +${Math.round(val)}`, false, 'dmg-shield'), wall ? Math.round(WALL.ring * WALL_MS) : d.vfx === 'skill_ward' ? 660 : 320);
       break;
     }
     case 'haste': {
       battle.playerHasteTimer = Math.max(battle.playerHasteTimer, val);
-      if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100);
+      if (d.vfx) spawnCombatVfx('hero', d.vfx, 1100, lv);
       break;
     }
     case 'freeze': {
       battle.bossFrozen = true;
       battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, val * lng);
       battle.bossChillTimer = Math.max(battle.bossChillTimer, (val + 1) * lng);
-      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100);
+      if (d.vfx) spawnCombatVfx('boss', d.vfx, 1100, lv);
       SFX.boom(weightOf(d.vfx));
       break;
     }
@@ -2033,7 +2037,7 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
     const abs = Math.min(battle.playerShield, left);
     battle.playerShield -= abs;
     left -= abs;
-    if (abs > 0) ironCounter();
+    if (abs > 0) ironCounter(abs);
   }
   left = miracleGuard(veilGuard(left));
   battle.playerHp = Math.max(0, battle.playerHp - left);
@@ -2045,7 +2049,8 @@ export async function receiveDuelHit(raw: number, mult: number, who: string): Pr
   spawnFloat(left > 0 ? `-${left}` : '🛡', false, left > 0 ? 'dmg-boss' : 'dmg-shield');
   const thorns = passiveValue('reflect');
   if (thorns > 0 && raw > 0) {
-    const back = raw * thorns / 100;
+    const back = thornPower(raw,battle.playerDef,thorns);
+      rankBurst('hero',skillLevel('va_hide'),450);
     window.setTimeout(() => { if (!battle.active) return; hitFloat(applyAutoSkillDamage(back), 'dmg-heavy dmg-small', 'Thorns '); notifyHudUpdate(); }, 300);
   }
   battle.playerStage = Math.max(battle.playerStage, getAbStage(battle.playerHp, battle.playerMaxHp));

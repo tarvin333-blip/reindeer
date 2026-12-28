@@ -86,7 +86,7 @@ export interface SaveState {
   mealBuff?: boolean; // warm Tavern stew buff (+12% Max HP & ATK for next stage)
   campQuestStep?: number; // mandatory Camp tutorial: 0=Deck, 1=Recruit, 2=Upgrade, 3=Done
   claimedNpcEvents?: string[]; // completed Village NPC special ! events
-  ultLv?: Record<string, number>; // class id -> ultimate level (1..4), bought with boss cores
+  ultLv?: Record<string, number>; // class id -> ultimate level (1..5), bought with boss cores
   bossCores?: number; // dropped by zone bosses, spent on ultimate upgrades
   quests?: Record<string, { s: 'active' | 'done'; b: number }>; // village quests (PATCH 122): b = counter value when accepted
   qc?: Record<string, number>; // lifetime action counters that quests read (bumpQuest)

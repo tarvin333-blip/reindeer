@@ -211,16 +211,17 @@ export function drawJaws(p: number, s: FxStage | null): boolean {
 }
 
 // ───────── BULWARK: the phalanx ─────────
-export function drawPhalanx(p: number, s: FxStage | null): boolean {
+export function drawPhalanx(p: number, s: FxStage | null, lv = 5): boolean {
   if (!s || !earthReady()) return false;
   const { front: F, back: B, half: u, hb, ground } = s, K = WALL, floor = ground + 3 * u;
   dusk(B, 0.35 * smooth(p / 0.12) * gone(p, 0.75, 0.2));
   // a low bank of crystal rises round his own legs first: tall behind him, knee-high in front
   const bank = punch(p / 0.09) * (1 - smooth((p - K.sink - 0.12) / 0.16));
-  if (bank > 0) ring(s, 'gem', p < 0.1 ? 3 : p < 0.13 ? 5 : 0, s.hx ?? hb.cx, Math.min(floor, F.canvas.height - 9 * u), { r: 18, rot: 4.97, far: 25 * bank, near: 16 * bank, farArt: 'gemFar', tilt: 0.2 });
+  if (lv>=3 && bank > 0) ring(s, 'gem', p < 0.1 ? 3 : p < 0.13 ? 5 : 0, s.hx ?? hb.cx, Math.min(floor, F.canvas.height - 9 * u), { r: 18, rot: 4.97, far: 25 * bank, near: 16 * bank, farArt: 'gemFar', tilt: 0.2 });
   // back to front: each one a step nearer to the enemy, the last stands in front of the others
   const tx = hb.cx + hb.w * 0.32, ty = hb.cy + hb.h * 0.14, set: [number, number, C][] = [[42, 0, B], [77, 1, F], [112, 2, F]];
   for (const [dx, i, c] of set) {
+    if(i>=(lv>=5?3:lv>=3?2:1)) continue;
     const x = hb.cx + dx * u, q = p - K.up[i], run = clamp((p - K.ring - i * 0.035) / 0.1), d = clamp((p - K.sink - (2 - i) * 0.025) / 0.24);
     if (q <= 0) continue;
     const deep = 6 - i * 3; // the far ones are sunk deeper, so the row climbs towards the enemy

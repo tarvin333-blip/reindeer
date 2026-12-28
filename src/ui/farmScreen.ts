@@ -42,7 +42,7 @@ const cellX = (i: number): number => FX + (i % COLS) * PW, cellY = (i: number): 
 const pan = (x: number, y: number): void => { camX = Math.max(0, Math.min(LAND - W, x)); camY = Math.max(0, Math.min(LANDH - H, y)); };
 const focus = (x: number, y: number): void => pan(x - W / 2, y - H / 2);
 /** The spot of the ice hole in the pond picture. */
-const hole = (): { x: number; y: number } => { const at = save.farm?.build.pond?.at ?? 0; return { x: cellX(at) + 34, y: cellY(at) + 28 }; };
+const hole = (): { x: number; y: number } => { const at = save.farm?.build.pond?.at ?? 0; return { x: cellX(at) + (save.farm?.build.pond?.flipped?22:34), y: cellY(at) + 28 }; };
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
 const shown = (): boolean => !!$('farmScreen')?.classList.contains('active');
 export const farmReady = (): boolean => save.level >= FARM_LEVEL && !isCampQuestLocked();
@@ -98,7 +98,7 @@ interface Walker { id: string; x: number; y: number; tx: number; ty: number; fac
 let walkers: Walker[] = [];
 /** The units are no cattle: they live in the Unit Lodge, or with the hero in the Farmhouse until it is built (PATCH 289). */
 const homeId = (): BuildId => save.farm?.build.barn ? 'barn' : 'house';
-function door(): { x: number; y: number } { const at = save.farm?.build[homeId()]?.at ?? 0; return { x: cellX(at) + PW - 14, y: cellY(at) + PH * 2 - 4 }; }
+function door(): { x: number; y: number } { const at = save.farm?.build[homeId()]?.at ?? 0; return { x: cellX(at) + PW + (save.farm?.build[homeId()]?.flipped?14:-14), y: cellY(at) + PH * 2 - 4 }; }
 interface Pop { x: number; y: number; t: number; text?: string; icon?: string; color?: string }
 let pops: Pop[] = [];
 const pop = (x: number, y: number, o: Partial<Pop>): void => { pops.push({ x: Math.max(camX + (o.text && o.text.length > 5 ? 38 : 16), Math.min(camX + W - 40, x)), y: Math.max(camY + 48, y), t: 0, ...o }); };
@@ -207,7 +207,7 @@ const darkness = (now: Season): number => now === 'winter' ? 0.36 : 0.5;
 function bodies(f: FarmSave, now: Season, up: Set<string>): Thing[] {
   const all: Thing[] = [], homes = dress(HOMES, now), trims = dress(TRIM, now), woods = img(WOODS), sheet = img(SHEET), row = SHEET_ROWS.indexOf(now) * 64;
   for (const i of f.wild) all.push({ key: 'w' + i, img: woods, sx: wildKind(i) * 64, sy: row, size: 64, x: cellX(i) + PW / 2 + ((i * 13) % 5) - 2, foot: cellY(i) + PH - ((i * 7) % 4), up: 62, body: 'round' });
-  for (const b of BUILDS) { const q = f.build[b.id]; if (q && !up.has(b.id)) { const col = LOOK[b.id][q.lv - 1]; all.push({ key: b.id, img: homes, sx: col * 64, sy: 0, size: 64, x: cellX(q.at) + (b.w * PW) / 2, foot: cellY(q.at) + b.h * PH - (b.id === 'pond' ? 4 : 0), up: 62, body: b.id === 'pond' ? 'flat' : b.id === 'house' || b.id === 'barn' ? 'house' : b.id === 'season' || col === 12 ? 'box' : 'round' }); } }
+  for (const b of BUILDS) { const q = f.build[b.id]; if (q && !up.has(b.id)) { const col = LOOK[b.id][q.lv - 1]; all.push({ key: b.id, flipped:q.flipped, img: homes, sx: col * 64, sy: 0, size: 64, x: cellX(q.at) + (b.w * PW) / 2, foot: cellY(q.at) + b.h * PH - (b.id === 'pond' ? 4 : 0), up: 62, body: b.id === 'pond' ? 'flat' : b.id === 'house' || b.id === 'barn' ? 'house' : b.id === 'season' || col === 12 ? 'box' : 'round' }); } }
   for (const [id, i] of f.decor) { if (id === 'path' || up.has('at' + i)) continue; const k = DECOR.findIndex(d => d.id === id); all.push({ key: 'at' + i, img: trims, sx: (k % 10) * 64, sy: Math.floor(k / 10) * 64, size: 64, x: cellX(i) + PW / 2, foot: cellY(i) + PH, up: 62, body: 'round' }); }
   const big = giants(f), under = new Set(big.flatMap(g => [g, g + 1, g + COLS, g + COLS + 1]));
   for (const g of big) { const k = cropOf((f.plots[g] as Plot).c)!.col; all.push({ key: 'g' + g, img: sheet, sx: 128 + (k % 2) * 64, sy: (k >> 1) * 64, size: 64, x: cellX(g) + PW, foot: cellY(g) + PH * 2, up: 62, body: 'round' }); }
@@ -217,7 +217,7 @@ function bodies(f: FarmSave, now: Season, up: Set<string>): Thing[] {
 function castShadows(c: CanvasRenderingContext2D, f: FarmSave, t: number, now: Season): void {
   const X = Math.round(camX), Y = Math.round(camY), shade = img(SHADE), up = new Set(landings.filter(q => q.t < FALL).map(q => q.key));
   const ready = [dress(HOMES, now), dress(TRIM, now), img(WOODS), img(SHEET)].filter(i => i.complete && i.naturalWidth).length;
-  const sign = [now, ready, f.wild.join(), BUILDS.map(b => { const q = f.build[b.id]; return q ? q.at + '.' + q.lv : ''; }).join(), f.decor.join(), [...up].join(), f.plots.map(p => p ? p.c[5] + stageOf(p) + (p.snow ? 's' : '') : '').join()].join('|');
+  const sign = [now, ready, f.wild.join(), BUILDS.map(b => { const q = f.build[b.id]; return q ? q.at + '.' + q.lv + '.' + !!q.flipped : ''; }).join(), f.decor.join(), [...up].join(), f.plots.map(p => p ? p.c[5] + stageOf(p) + (p.snow ? 's' : '') : '').join()].join('|');
   bakeShade(sign, LAND, LANDH, NIGHT[now], () => bodies(f, now, up));
   gather(s => {
     if (shade.complete && shade.naturalWidth) s.drawImage(shade, 476, 0, 476, 462, Math.round(Math.sin(t * 0.7) * 1.6) - X, Math.round(Math.sin(t * 0.45 + 1)) - Y, 476, 462);
@@ -321,11 +321,14 @@ function paint(t: number, dt: number): void {
       const x = cellX(q.at) + (b.w * PW) / 2 - 32, y = cellY(q.at) + b.h * PH - 62, mine = tab === 'build' && site === b.id, up = mine && !placing ? Math.round(Math.abs(Math.sin(t * 2.2)) * 2) : 0;
       list.push([b.id === 'pond' ? cellY(q.at) + 8 : y + 62, () => {
         if (placing && mine) c.globalAlpha = 0.45;
+        c.save();
+        if(q.flipped){c.translate(2*(x+32),0);c.scale(-1,1);}
         stand(c, dress(HOMES, seasonAt(x + 32, y + 50)), LOOK[b.id][q.lv - 1] * 64, 0, x + 32, y + 62, b.id === 'pond' ? 4 : up, b.id);
+        c.restore();
         if (!landings.some(q => q.key === b.id)) shadeOver(c, b.id, night, x, y - (b.id === 'pond' ? 4 : up), 64, 64);
         c.globalAlpha = 1;
         if (b.id === 'pond') float(c, t);
-        if (b.id === 'house' && Math.floor(t * 2) % 2 === 0) { c.fillStyle = '#fff'; c.fillRect(x + 46, y + 2 - (Math.floor(t * 3) % 6), 2, 2); }
+        if (b.id === 'house' && Math.floor(t * 2) % 2 === 0) { c.fillStyle = '#fff'; c.fillRect(x + (q.flipped?16:46), y + 2 - (Math.floor(t * 3) % 6), 2, 2); }
       }]);
     }
   }
@@ -637,7 +640,7 @@ function buildPanel(): string {
   const mats = cost ? Object.entries(cost.mats).map(([k, n]) => `<span class="farm-mat">${matIcon(k)}<b class="${have(k) < n ? 'short' : ''}">${have(k)}/${n}</b></span>`).join('') : '';
   const ok = cost && save.coins >= cost.coins && Object.entries(cost.mats).every(([k, n]) => have(k) >= n);
   const open = seasonsOpen(f), seasons = site === 'season' && lv ? `<div class="farm-seasons">${SEASONS.map(x => `<button class="px-btn ${x.id === seasonOf(f) ? 'btn-gold' : ''}" ${open.includes(x) ? '' : 'disabled'} onclick="farmAct('season','${x.id}')">${open.includes(x) ? x.name : `${x.name} LV.${x.lv}`}</button>`).join('')}</div>` : '';
-  return `${tiles}${seasons}<div class="info-text"><b>${b.name}${lv ? ` LV.${lv}` : ''}</b>${lv ? `: ${b.does[lv - 1]}` : ''}${cost ? `<br><span class="farm-good">${lv ? 'NEXT' : 'LV.1'}: ${b.does[lv]}</span>` : ''}<br><small>⚔ ${lv ? `In fights: ${b.fight(lv)}${cost ? `, next ${b.fight(lv + 1)}` : ''}` : `In fights: ${b.fight(1)}`}</small></div>
+  return `${tiles}${seasons}<div class="info-text">${lv ? `<button class="px-btn" style="float:right;padding:2px 7px" onclick="farmAct('flip')">FLIP</button>` : ''}<b>${b.name}${lv ? ` LV.${lv}` : ''}</b>${lv ? `: ${b.does[lv - 1]}` : ''}${cost ? `<br><span class="farm-good">${lv ? 'NEXT' : 'LV.1'}: ${b.does[lv]}</span>` : ''}<br><small>⚔ ${lv ? `In fights: ${b.fight(lv)}${cost ? `, next ${b.fight(lv + 1)}` : ''}` : `In fights: ${b.fight(1)}`}</small></div>
     <div class="info-actions farm-cost">${cost ? `<span class="farm-mats">${mats}<span class="farm-mat"><b class="${save.coins < cost.coins ? 'short' : ''}">${cost.coins}\u00a0G</b></span></span>` : '<b>HIGHEST LEVEL</b>'}${lv ? '<button class="px-btn" onclick="farmAct(\'place\')">MOVE</button>' : ''}${cost ? `<button class="px-btn ${ok ? 'btn-gold' : 'dim'}" onclick="farmAct('${lv ? 'raise' : 'place'}')">${lv ? 'UPGRADE' : 'BUILD'}</button>` : ''}</div>`;
 }
 function decorPanel(): string {
@@ -676,6 +679,12 @@ export function farmAct(a: string, v = ''): void {
   if (evolving()) return;
   if (a === 'tab') { if (reel?.at === 'pull') return; SFX.click(); reel = undefined; placing = false; held = -1; moving = -1; stripX = 0; tab = v as typeof tab; if (tab === 'fish') focus(hole().x, hole().y); if (tab === 'units') { const d = door(); focus(d.x, d.y + 20); } }
   else if (a === 'tool') { SFX.click(); tool = v as Tool; look = -1; }
+  else if (a === 'flip') {
+    const q=f.build[site];
+    if(!q || placing || tab!=='build')return;
+    q.flipped=!q.flipped;
+    SFX.click(); persistSave();
+  }
   else if (a === 'site') { SFX.click(); site = v as BuildId; placing = false; const q = f.build[site]; if (q) focus(cellX(q.at) + PW, cellY(q.at) + PH); }
   else if (a === 'trim') { SFX.click(); trim = v; held = -1; moving = -1; if (placing) placing = !decorOf(v)!.zone || zoneBeaten(save, decorOf(v)!.zone); }
   else if (a === 'shift') { SFX.open(); moving = held; held = -1; placing = true; }
@@ -790,7 +799,7 @@ function render(): void {
   body.querySelectorAll<HTMLCanvasElement>('[data-unit]').forEach(el => drawUnitIcon(el, el.dataset.unit!));
   const homes = dress(HOMES, seasonOf(save.farm));
   if (tab === 'build' && !homes.complete) homes.addEventListener('load', render, { once: true });
-  if (homes.complete) body.querySelectorAll<HTMLCanvasElement>('[data-home]').forEach(el => { const id = el.dataset.home as BuildId, c = el.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(homes, LOOK[id][Math.max(1, lvOf(save.farm, id)) - 1] * 64, 0, 64, 64, 0, 0, 64, 64); });
+  if (homes.complete) body.querySelectorAll<HTMLCanvasElement>('[data-home]').forEach(el => { const id = el.dataset.home as BuildId, c = el.getContext('2d')!; c.imageSmoothingEnabled = false; if(save.farm?.build[id]?.flipped){c.translate(64,0);c.scale(-1,1);} c.drawImage(homes, LOOK[id][Math.max(1, lvOf(save.farm, id)) - 1] * 64, 0, 64, 64, 0, 0, 64, 64); });
   const trims = dress(TRIM, seasonOf(save.farm));
   if (tab === 'decor' && !trims.complete) trims.addEventListener('load', render, { once: true });
   if (trims.complete) body.querySelectorAll<HTMLCanvasElement>('[data-trim]').forEach(el => {

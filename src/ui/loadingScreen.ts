@@ -97,7 +97,7 @@ const LOADING_TIPS: string[] = [
   'CHAIN: stack an orb behind another colour so it falls onto its own colour after the first clear. Every chain step boosts heal, shield, gold and ULT gauge.',
   'Monsters attack the moment their gauge fills: the board never pauses, so keep dropping!',
   'Your hero strikes when you break enough blocks of your class color. Watch the STRIKE counter!',
-  'Level up to earn Skill Points. Spend them in Cabin > SKILLS to unlock auto-casting skills!',
+  'Earn SP by levelling up. First LV.3 chooses a main path. RESET to change it. Skills and ULT surge at 3 and 5.',
   'A Crash Orb [!] on the board blasts every same-colored block around it!',
   'Your HP carries over between stages. Rest at the cabin (free!) or eat at the tavern.',
   'Talk to villagers marked [!] for special events and gifts!',

@@ -1,3 +1,4 @@
+import { passiveRanks, tier } from './skillTiers';
 import type { ClassId, } from './racesAndClasses';
 import { ART_COST, ART_LEVEL, ART_MAX, artId, artRank, SKILL_COST, spentPoints } from './classArts';
 import { save } from '../state/saveStore';
@@ -53,9 +54,9 @@ export const SKILLS: Record<ClassId, SkillDef[]> = {
     { id: 'va_quake', kind: 'active', name: 'Earthsplitter', icon: '💢', color: 'gold', need: 9, effect: 'quake', base: 1.6, perLv: 0.45, vfx: 'skill_earthsplit', branch: 0, req: 'va_vital', reqLv: 3, capstone: true, desc: 'Every 9 GOLD blocks: split the ground for {v}% ATK damage and STAGGER the enemy (its attack gauge drops by half).' },
     // Branch B — FORTRESS (shield, hit back, outlast)
     { id: 'va_bulwark', kind: 'active', name: 'Bulwark', icon: '🛡️', color: 'frost', need: 6, effect: 'shield', base: 45, perLv: 22, vfx: 'skill_bulwark', branch: 1, desc: 'Every 6 BLUE blocks: gain a {v} point shield.' },
-    { id: 'va_hide', kind: 'passive', name: 'Thorns', icon: '🛡️', pkind: 'reflect', perLvStat: 8, branch: 1, req: 'va_bulwark', reqLv: 2, desc: 'Reflect {v}% of damage taken back at the enemy.' },
+    { id: 'va_hide', kind: 'passive', name: 'Thorns', icon: '🛡️', pkind: 'reflect', perLvStat: 8, branch: 1, req: 'va_bulwark', reqLv: 2, desc: 'Reflect {v}% of (incoming damage + DEF), even when shielded.' },
     { id: 'va_rest', kind: 'active', name: 'Battle Rest', icon: '❤️', color: 'emerald', need: 8, effect: 'heal', base: 5, perLv: 2, vfx: 'skill_battlerest', branch: 1, req: 'va_hide', reqLv: 2, desc: 'Every 8 GREEN blocks: restore {v}% max HP.' },
-    { id: 'va_counter', kind: 'passive', name: 'Iron Counter', icon: '⚔️', pkind: 'counter', perLvStat: 40, branch: 1, req: 'va_rest', reqLv: 3, capstone: true, desc: 'Every enemy hit your shield absorbs is answered with a counter-slam for {v}% ATK damage.' }
+    { id: 'va_counter', kind: 'passive', name: 'Iron Counter', icon: '⚔️', pkind: 'counter', perLvStat: 40, branch: 1, req: 'va_rest', reqLv: 3, capstone: true, desc: 'Every enemy hit your shield absorbs is answered with a counter for {v}% of (ATK + 60% DEF + half the blocked hit, capped at DEF for the hit).' }
   ],
   frost: [
     // Branch A — GLACIER (offense / control)
@@ -112,13 +113,25 @@ export function skillLevel(id: string): number {
 }
 
 export function activeValue(def: SkillDef, lv: number): number {
-  const v = (def.base || 0) + (def.perLv || 0) * (lv - 1);
+  const v = ((def.base || 0) + (def.perLv || 0) * (lv - 1)) * [1,1.12,1.30][tier(lv)];
   return def.effect === 'dmg' || def.effect === 'heavy' || def.effect === 'chill' || def.effect === 'blizzard' || def.effect === 'cuts' || def.effect === 'quake' || def.effect === 'judgement' || def.effect === 'barrage' || def.effect === 'execute' ? Math.round(v * 100) : Math.round(v * 10) / 10;
+}
+
+function passiveStat(d:SkillDef,lv:number){
+  return Math.round((d.perLvStat || 0)*passiveRanks(lv)*100)/100;
+}
+
+export function mainBranch(defs:SkillDef[]=SKILLS[save.classId], levels=save.skills){
+  return defs.find(d=>(levels?.[d.id]||0)>=3)?.branch;
+}
+export function skillLimit(d:SkillDef){
+  const main=mainBranch();
+  return main===undefined || d.branch===main ? MAX_SKILL_LV : 2;
 }
 
 export function skillValueText(def: SkillDef, lv: number): string {
   const l = Math.max(1, lv);
-  const v = def.kind === 'active' ? activeValue(def, l) : (def.perLvStat || 0) * l;
+  const v = def.kind === 'active' ? activeValue(def, l) : passiveStat(def,l);
   return def.desc.replace('{v}', String(v));
 }
 
@@ -126,7 +139,7 @@ export function skillValueText(def: SkillDef, lv: number): string {
 export function passiveValue(kind: PassiveKind, color?: SkillColor): number {
   let total = 0;
   for (const d of SKILLS[save.classId]) {
-    if (d.kind === 'passive' && d.pkind === kind && (!color || d.pcolor === color)) total += (d.perLvStat || 0) * skillLevel(d.id);
+    if (d.kind === 'passive' && d.pkind === kind && (!color || d.pcolor === color)) total += passiveStat(d,skillLevel(d.id));
   }
   return total;
 }
@@ -160,7 +173,7 @@ export function upgradeSkill(id: string): boolean {
   const def = SKILLS[save.classId].find(d => d.id === id);
   if (!def) return false;
   const lv = skillLevel(id);
-  if (lv >= MAX_SKILL_LV || availableSkillPoints() < skillCost(lv)) return false;
+  if (lv >= skillLimit(def) || availableSkillPoints() < skillCost(lv)) return false;
   if (lv === 0 && !skillReqMet(def)) return false;
   if (!save.skills) save.skills = {};
   save.skills[id] = lv + 1;
@@ -183,55 +196,72 @@ export function skillReqMet(def: SkillDef): boolean {
 /** After the tree was introduced, old saves may hold skills whose prerequisites are missing: refund them all. */
 export function fixSkillTreeSave(): boolean {
   const defs = SKILLS[save.classId];
+  // Old dual masters keep the more invested path. Ties follow first purchase.
+  const totals=[0,1].map(b=>defs.reduce((sum,d)=>sum+(d.branch===b?spentPoints({[d.id]:skillLevel(d.id)}):0),0));
+  const first=Object.keys(save.skills||{}).find(id=>skillLevel(id)>=3 && defs.some(d=>d.id===id));
+  const keep=totals[0]===totals[1]?defs.find(d=>d.id===first)?.branch:Number(totals[1]>totals[0]);
+  let refunded=false;
+  if([0,1].every(b=>defs.some(d=>d.branch===b && skillLevel(d.id)>=3))){
+    for(const d of defs) if(d.branch!==keep && skillLevel(d.id)>0){
+      const limit=d.capstone?0:2;
+      if(skillLevel(d.id)>limit){save.skills![d.id]=limit;refunded=true;}
+    }
+  }
   // also refund points sitting in skills this class no longer has (a tree replaced them)
   const broken = defs.some(d => skillLevel(d.id) > 0 && !skillReqMet(d)) ||
     Object.entries(save.skills || {}).some(([id, lv]) => lv > 0 && id !== artId(save.classId) && !defs.some(d => d.id === id)) ||
     spentSkillPoints() > save.level + (save.questSp || 0); // the last two levels cost double since PATCH 293: choose again
   if (broken) respecSkills();
-  return broken;
+  return broken || refunded;
 }
 
 // ---------------- Ultimate upgrades (Boss Cores) ----------------
-export const ULT_MAX_LV = 4;
-/** Boss Cores needed to reach level index (2..4). */
-export const ULT_COST: Record<number, number> = { 2: 1, 3: 2, 4: 3 };
-/** Classes whose ultimate has its level 2-4 perks built. */
+export const ULT_MAX_LV = 5;
+/** Boss Cores needed to reach level index (2..5). */
+export const ULT_COST: Record<number, number> = { 2: 1, 3: 2, 4: 3, 5: 4 };
+/** Classes whose ultimate has its level 2-5 perks built. */
 export const ULT_UPGRADABLE: Record<string, string[]> = {
   striker: [
     'Base: X-slash breaks every block on the X, HASTE 7s, next strike CRIT +25%.',
     'LV.2: a third, horizontal slash also cuts through the row where the X crosses.',
     'LV.3: HASTE lasts 10s and blocks on the slashes deal +50% damage.',
-    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+    'LV.4: ULT restarts at 25%.',
+    'LV.5: HASTE 13s and double slash damage.'
   ],
   vanguard: [
     'Base: throws every obstacle at the enemy (+30 damage each), crushes the bottom 2 rows, shield +30. Stone Blocks fly too (+60 each).',
     'LV.2: the golden shield crushes the bottom 3 rows.',
     'LV.3: shield +80 and the enemy is STAGGERED (its attack gauge resets).',
-    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+    'LV.4: ULT restarts at 25%.',
+    'LV.5: Gain 120 shield plus twice DEF.'
   ],
   archer: [
     'Base: arrow rain +300% ATK, next strike crits, free Star Bomb, arrows break the top 2 blocks of the 2 tallest columns.',
     'LV.2: arrows hit the 3 tallest columns, 3 blocks deep.',
     'LV.3: the rain deals +50% damage and so do the arrows on the board.',
-    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+    'LV.4: ULT restarts at 25%.',
+    'LV.5: Rain strikes for 600% ATK.'
   ],
   scythe: [
     'Base: reap +damage, freeze 3.5s, heal 10%, a frost crescent breaks the fullest row.',
     'LV.2: the crescent reaps the 2 fullest rows.',
     'LV.3: freeze lasts 5s and the reap heals 20%.',
-    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+    'LV.4: ULT restarts at 25%.',
+    'LV.5: Freeze for 6s and restore 30% HP.'
   ],
   cleric: [
     'Base: heal 35%, cleanse, light turns the 3 fullest columns one colour, next piece is its Crash Orb.',
     'LV.2: the light hits the 4 fullest columns.',
     'LV.3: heal 50% and gain a shield worth 25% of the heal.',
-    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+    'LV.4: ULT restarts at 25%.',
+    'LV.5: Heal 65% and shield for half the heal.'
   ],
   frost: [
     'Base: freeze the boss 5.5s, magic burst, falling snow freezes and shatters the top 2 blocks of every column. Every Ice Block shatters too: freeze +0.4s each.',
     'LV.2: 9 ice spikes, freeze lasts 7s, the snow shatters the top 3 blocks per column.',
     'LV.3: a frozen boss takes +25% damage from everything.',
-    'LV.4: after the ultimate, the ULT gauge restarts at 25%.'
+    'LV.4: ULT restarts at 25%.',
+    'LV.5: Burst for 550% MAG and shatter 4 per column.'
   ]
 };
 

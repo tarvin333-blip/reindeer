@@ -139,7 +139,7 @@ const TUTORIAL_STEPS: TutorialStepDef[] = [
     pointer: '⚡ Your ULTIMATE',
     targetId: 'btnClassSkill',
     title: 'Purple gauge full? Press ULT! (4/4)',
-    body: 'Keep the pile <b>below the dashed line</b>, or you lose. Now win this fight!'
+    body: 'Keep the pile <b>below the dashed line</b>, or you lose. Skills and ULT gain extra power and effects at LV.3 and LV.5!'
   }
 ];
 

@@ -138,7 +138,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🌿 Farm',
     lines: [
-      'Opens at hero LV.4: the FARM button on the village map. Nothing there runs on a clock, everything grows by playing.',
+      'Use BUILD > FLIP to turn a building for free. Opens at hero LV.4: the FARM button on the village map. Nothing there runs on a clock, everything grows by playing.',
       'FIELD: a crop grows when blocks of its colour break in your fights (not in PvP). Crops of another colour next to it help: +25% each, up to +50%.',
       'Your hero does the work: tap as many places as you like, the jobs are done one after the other. A tap on open ground is just a walk. Your units live in the Farmhouse, or in the Unit Lodge once it is built: tap it or UNITS to call them out. A heart over the roof means that somebody wants a pat.',
       'The land starts as a wild forest: tap a tree or rock to clear it, or stroke over many with the hoe, then shape the farm your way. Buildings and decorations can be moved for free.',
@@ -240,10 +240,12 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🧠 Skill points',
     lines: [
+      'Your first LV.3 skill chooses your main path. The other path stops at LV.2. RESET refunds all SP. Skills surge at LV.3 and LV.5. Level up for SP. Only major victories and trials grant extra points.',
+      'Vanguard: DEF adds to Thorns even on blocked hits. Iron Counter scales with ATK, DEF and the hit absorbed.',
       'Skill levels 1-3 cost 1 point, levels 4 and 5 cost 2.',
       'CLASS ART (Cabin > SKILLS > ART) is your class passive with five ranks: they cost 2, 3, 4 and 5 points and open at hero LV.6, 12, 20 and 28. Ranks 3 and 5 add a new move with its own effect.',
       '1 point per hero level. Cabin > SKILLS. Every class has a skill tree: 2 branches, each ending in a ★ capstone.',
-      'Zone bosses drop Boss Cores: spend them to upgrade your ULT.',
+      'ULT ranks 2 to 5 cost 1, 2, 3 and 4 Boss Cores from zone bosses.',
       'IRON WEIGHT (Vanguard): his DEF and half of his shield are added to every strike. The shield is not used up. The IRON card beside the board shows the damage it adds.',
       'SAVED LIGHT (Cleric): every heal is also kept as light, even at full HP, up to 2.5 times her MAG. It bursts out after the next strike. In duels she holds less.',
       'SKILLS ON THE BOARD: some skills also do a small version of the ULT to your blocks. It works ONCE, then again after you use your ULT. The skill card beside the board shows it.',

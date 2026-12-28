@@ -8,7 +8,7 @@ import type { SaveState } from '../state/saveStore';
 import { GEAR_SETS } from './gearSets';
 import { ITEMS, STAGES } from './itemsAndStages';
 import type { ClassId } from './racesAndClasses';
-import { MAX_SKILL_LV, SKILLS } from './skills';
+import { mainBranch, MAX_SKILL_LV, SKILLS } from './skills';
 import { UNITS } from './units';
 
 /** the set a hero usually wears when a zone opens (index = zone; the cursed one is nobody's everyday gear) */
@@ -20,7 +20,8 @@ export function spendPoints(cls: ClassId, points: number): Record<string, number
   // the class art first, as far as the level allows
   for (let i = 0; i < ART_COST.length && points >= ART_LEVEL[i] && points > ART_COST[i] * 3; i++) { out[artId(cls)] = i + 1; points -= ART_COST[i]; }
   while (points > 0) {
-    const open = list.filter(k => (out[k.id] || 0) < MAX_SKILL_LV && SKILL_COST[out[k.id] || 0] <= points && (!k.req || (out[k.req] || 0) >= (k.reqLv || 1)));
+    const main=mainBranch(list,out);
+    const open = list.filter(k => (main===undefined || k.branch===main || (out[k.id]||0)<2) && (out[k.id] || 0) < MAX_SKILL_LV && SKILL_COST[out[k.id] || 0] <= points && (!k.req || (out[k.req] || 0) >= (k.reqLv || 1)));
     if (!open.length) break;
     // new skills first (2 points each), then the strongest get finished
     const next = open.find(k => (out[k.id] || 0) < 2) || open[0];
@@ -39,7 +40,7 @@ export function typicalHero(zone: number, cls: ClassId): Partial<SaveState> {
     level, xp: 0, coins: 400 * zone, equipped, inventory: worn, gearPlus: Object.fromEntries(worn.map(id => [id, plus])), gearPity: {},
     facilities: { cabin: fac, forge: fac, tavern: fac, shop: fac, gate: fac },
     unlockedUnits: UNITS.map(u => u.id), unitLevels: Object.fromEntries(UNITS.map(u => [u.id, Math.min(8, fac)])),
-    skills: spendPoints(cls, level), questSp: 0, ultLv: { [cls]: Math.min(4, 1 + Math.floor((zone - 1) / 2)) }, bossCores: 0,
+    skills: spendPoints(cls, level), questSp: 0, ultLv: { [cls]: Math.min(5, 1 + Math.floor((zone - 1) / 2)) }, bossCores: 0,
     stars: Object.fromEntries(STAGES.filter(s => s.zone < zone).map(s => [s.id, 3])),
     clearedCampaign: zone > 5, endingSeen: zone > 5, hardUnlocked: zone > 5, hardCleared: {}, hellCleared: {}, towerBest: 0, runes: [],
     bag: { heal_soup: 3 }, activeBuffs: [], expedition: null, currentHp: undefined,

@@ -115,7 +115,7 @@ export function sellDecor(s: Store, i: number): number {
 export interface Plot { c: CropId; g: number; snow?: boolean; fert?: boolean }
 /** null = snowy ground, 0 = a tilled empty bed. */
 export type Cell = Plot | 0 | null;
-export interface Built { lv: number; at: number }
+export interface Built { lv: number; at: number; flipped?: boolean }
 export interface FarmSave { v: 4; plots: Cell[]; build: Partial<Record<BuildId, Built>>; decor: [string, number][]; care: Record<string, Partial<Record<Stat, number>>>; bait: number; pet: string[]; wins?: number; season?: Season; /** Cells still under trees, rocks, logs and brambles. */ wild: number[] }
 const cell = (x: number, y: number): number => y * COLS + x;
 export const newFarm = (): FarmSave => {
@@ -159,7 +159,7 @@ export function fixFarm(f: unknown): FarmSave {
     n.plots.fill(null);
     for (const b of BUILDS) {
       const q = o.build?.[b.id], lv = Math.max(1, Math.min(BUILD_MAX, Math.floor(Number(q?.lv) || 1)));
-      if (q && Number.isInteger(q.at) && canPlace(n, b.id, q.at)) n.build[b.id] = { lv, at: q.at };
+      if (q && Number.isInteger(q.at) && canPlace(n, b.id, q.at)) n.build[b.id] = { lv, at: q.at, ...(q.flipped===true?{flipped:true}:{}) };
     }
     if (!n.build.house || !n.build.pond) for (const id of ['house', 'pond'] as BuildId[]) if (!n.build[id]) { const at = n.plots.findIndex((_, i) => canPlace(n, id, i)); n.build[id] = { lv: 1, at }; }
     if (Array.isArray(o.plots)) o.plots.slice(0, COLS * ROWS).forEach((p, i) => { if (p !== null && isFree(n, i) && beds(n) < bedMax(n)) n.plots[i] = plotFrom(p) || 0; });

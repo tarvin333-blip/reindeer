@@ -5,7 +5,7 @@
  */
 export type Body = 'round' | 'house' | 'box' | 'flat';
 /** A tile of a sheet; `x` = its middle, `foot` = the line it stands on, `up` = rows of the tile above that line. */
-export interface Thing { key: string; img: HTMLImageElement; sx: number; sy: number; size: number; x: number; foot: number; up: number; body: Body }
+export interface Thing { flipped?: boolean; key: string; img: HTMLImageElement; sx: number; sy: number; size: number; x: number; foot: number; up: number; body: Body }
 /** One step up = this far over the ground. */
 export const SUN_X = 0.78, SUN_Y = 0.27;
 
@@ -26,9 +26,9 @@ const shapes = new Map<string, Shape>();
 const BX = 48, BY = 56, BW = 150, BH = 96;
 /** The shadow of one tile, seen from the middle of its foot line. */
 function shapeOf(q: Thing): Shape {
-  const key = `${q.img.src}|${q.sx}|${q.sy}|${q.body}`, had = shapes.get(key);
+  const key = `${q.img.src}|${q.sx}|${q.sy}|${q.body}|${!!q.flipped}`, had = shapes.get(key);
   if (had) return had;
-  const { w, a } = alphaOf(q.img), n = q.size, half = n / 2, on = (x: number, y: number): boolean => a[(q.sy + y) * w + q.sx + x] === 1;
+  const { w, a } = alphaOf(q.img), n = q.size, half = n / 2, on = (x: number, y: number): boolean => a[(q.sy + y) * w + q.sx + (q.flipped?q.size-1-x:x)] === 1;
   const high = new Uint8Array(BW * BH), low = new Uint8Array(BW * BH);
   const dot = (x: number, y: number, h: number, ground: boolean): void => {
     const X = Math.round(x) + BX, Y = Math.round(y) + BY;
@@ -128,7 +128,7 @@ function wear(all: Thing[], colour: number): void {
       if (!reach && q.body !== 'flat') continue;
       for (let y = 0; y < q.size; y++) {
         const Y = q.foot - q.up + y;
-        if (!a[(q.sy + y) * sw + q.sx + x] || (q.body === 'flat' ? !at(X, Y, me) : base - Y > reach)) continue;
+        if (!a[(q.sy + y) * sw + q.sx + (q.flipped?q.size-1-x:x)] || (q.body === 'flat' ? !at(X, Y, me) : base - Y > reach)) continue;
         out[(oy + y) * 1024 + ox + x] = colour; hit = true;
       }
     }

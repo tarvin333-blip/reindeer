@@ -344,15 +344,28 @@ export function spawnCombatVfx(
     if (type === 'pierce' && save.classId === 'archer') type = 'arrow_hit';
     if (type === 'smash' && save.classId === 'vanguard') type = 'bash_hit';
   }
+  const ultimate=type.endsWith('_skill');
+  if(ultimate)skillLevel=ultLevel();
+  const ranked=ultimate||type.startsWith('skill_');
+  const bonus=()=>{if(ranked)rankBurst(target,skillLevel,durationMs,ultimate);};
   const spell = buff(target, type, durationMs, skillLevel);
   effectSound(target, type, spell?.ms ?? durationMs); // its sounds, as long as it is drawn (audio/cues.ts)
   // buffs, heals, shields and the Cleric's light go round the body
-  if (spell) { playStage(spell.ms, spell.draw); return; }
+  if (spell) {
+    playStage(spell.ms,(stage,ms)=>{
+      stage.front.save(); stage.back.save();
+      if(ranked && skillLevel<3){stage.front.globalAlpha*=.78;stage.back.globalAlpha*=.65;}
+      spell.draw(stage,ms);
+      stage.front.restore(); stage.back.restore();
+    });
+    bonus();
+    return;
+  }
   const art = kit(target, type); // plain hits are illustrated flipbooks at their own pace
   if (art) playStage(art.ms, art.draw);
-  if (art && type !== 'bash_hit') return; // the shield also throws up its ore spikes (goldEarth.ts)
-  particlesFor(target, type, Math.max(240, durationMs));
-  if (spawnSpriteFx(target, type)) return;
+  if (art && type !== 'bash_hit') {bonus();return;} // the shield also throws up its ore spikes (goldEarth.ts)
+  if(!ranked||skillLevel>=3) particlesFor(target, type, Math.max(240, durationMs));
+  if (spawnSpriteFx(target, type)) {bonus();return;}
   activeEffects.push({
     skillLevel,
     target,
@@ -360,6 +373,7 @@ export function spawnCombatVfx(
     t0: stageNow(),
     dur: Math.max(240, durationMs)
   });
+  bonus();
   if (!rafId) {
     rafId = requestAnimationFrame(tickVfx);
   }
@@ -465,7 +479,7 @@ function tickVfx(): void {
         break;
       }
       case 'skill_bulwark':
-        if (!drawPhalanx(clampedP, fxStage())) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
+        if (!drawPhalanx(clampedP, fxStage(),fx.skillLevel)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
         break;
       case 'skill_freeze':
         if (drawClassFx('skill_freeze', clampedP, fxStage())) break;
@@ -1088,4 +1102,55 @@ function drawScytheUltimate(cx: CanvasRenderingContext2D, tx: number, ty: number
     cx.globalAlpha = 0.5 * (1 - Math.abs(p - 0.55) / 0.15);
     px(cx, tx - 50, ty - 50, 100, 100, '#e8fbff');
   }
+}
+
+// The signature motion stays on its original timing. At mastery a second
+// ring travels in reverse and class-coloured rays peel off its crest.
+export function rankBurst(target:'hero'|'boss', lv:number, ms:number, ultimate=false){
+  if(lv<3)return;
+  const hue={striker:'#ff774b',vanguard:'#ffc453',cleric:'#fff7bb',archer:'#64ffbb',scythe:'#e798ff',frost:'#70eaff'}[save.classId];
+  const master=lv>=5;
+  playStage(ms,(s,elapsed)=>{
+    const p=elapsed/ms, body=target==='hero'?s.hb:s.bb;
+    const unit=Math.max(1,Math.round(s.half)), radius=(ultimate?48:31)*unit;
+    const c=s.front;
+    c.save();
+    c.globalAlpha*=Math.sin(Math.PI*p);
+    for(let layer=0;layer<(master?2:1);layer++){
+      const count=layer?12:8, a0=(layer?-1:1)*p*2.5;
+      for(let i=0;i<count;i++){
+        const a=a0+i*2*Math.PI/count;
+        const r=radius*(layer?.65+p*.65:.4+.55*Math.sin(p*Math.PI));
+        for(let k=0;k<(layer?9:5);k++){
+          const angle=a+(layer?0:k*.055),dist=r+(layer?k*unit:0);
+          const x=Math.round(body.cx+Math.cos(angle)*dist),y=Math.round(body.cy+Math.sin(angle)*dist*.8);
+          c.fillStyle=k===0?'#fffdeb':layer?'#ffe282':hue;
+          const w=k===0?3: k<4?2:1;
+          c.fillRect(x,y,w*unit,w*unit);
+        }
+      }
+    }
+    c.restore();
+  });
+}
+
+// One small orbiting spark per trained passive. Mastered passives grow
+// a four-point star. Only draw them on a real strike, never on a stats read.
+export function passiveStars(ranks:number[]){
+  if(!ranks.length)return;
+  playStage(540,(s,ms)=>{
+    const p=ms/540, u=Math.max(1,Math.round(s.half)), c=s.front;
+    c.save();
+    c.globalAlpha*=Math.sin(Math.PI*p);
+    ranks.forEach((lv,i)=>{
+      const a=p*2+i*2*Math.PI/ranks.length;
+      const x=Math.round(s.hb.cx+Math.cos(a)*u*29),y=Math.round(s.hb.cy+Math.sin(a)*u*13-p*16*u);
+      c.fillStyle=lv>=5?'#ffb533':'#74eafa';
+      const k=lv>=5?4:2;
+      c.fillRect(x-k*u,y-u,k*u*2,2*u);
+      c.fillRect(x-u,y-k*u,2*u,k*u*2);
+      c.fillStyle='#ffffff';c.fillRect(x-u,y-u,2*u,2*u);
+    });
+    c.restore();
+  });
 }

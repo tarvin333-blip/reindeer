@@ -43,7 +43,7 @@ import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { BIOMES, LOOT_BY_ID } from '../data/exploreData';
 import { canPay, cook, cookDish, craftFishGear, FEAST_MEALS, dishOf, DISHES, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost } from '../data/craft';
 import { BAG_STACK, endgameShopOpen, shopCatalog, shopItemIcon, shopPrice, purchaseBlock, purchaseShopItem } from '../data/shop';
-import { activeValue, artNext, artReady, skillCost, upgradeArt, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
+import { mainBranch, skillLimit, activeValue, artNext, artReady, skillCost, upgradeArt, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
 import {
   BOND_GIFTS,
@@ -448,16 +448,16 @@ function skillTreeHtml(defs: SkillDef[], selId: string): string {
   const names = BRANCH_NAMES[save.classId] || ['BRANCH A', 'BRANCH B'];
   const col = (b: 0 | 1): string => defs.filter(d => d.branch === b).map((d, i) => {
     const lv = skillLevel(d.id);
-    const open = skillReqMet(d);
+    const open = skillReqMet(d) && !(skillLimit(d)===2 && d.capstone);
     const link = i > 0 ? `<div class="st-link ${open ? 'on' : ''}">▼ LV.${d.reqLv || 1}</div>` : '';
     return `${link}<button class="st-node ${d.id === selId ? 'sel' : ''} ${open ? '' : 'locked'} ${d.capstone ? 'cap' : ''} ${lv > 0 ? 'learned' : ''}" onclick="selectGridItem('skill','${d.id}')">
         <span class="st-ico">${open ? d.icon : '🔒'}</span>
-        <span class="st-txt"><b>${d.capstone ? '★ ' : ''}${d.name}</b><small>${d.kind === 'active' ? 'AUTO' : 'PASSIVE'} • LV.${lv}/${MAX_SKILL_LV}</small></span>
+        <span class="st-txt"><b>${d.capstone ? '★ ' : ''}${d.name}</b><small>${d.kind === 'active' ? 'AUTO' : 'PASSIVE'} • LV.${lv}/${skillLimit(d)}</small></span>
       </button>`;
   }).join('');
   return `<div class="skill-tree">
-      <div class="st-col"><div class="st-head">${names[0]}</div>${col(0)}</div>
-      <div class="st-col"><div class="st-head">${names[1]}</div>${col(1)}</div>
+      <div class="st-col"><div class="st-head">${mainBranch()===0?"★ ":""}${names[0]}</div>${col(0)}</div>
+      <div class="st-col"><div class="st-head">${mainBranch()===1?"★ ":""}${names[1]}</div>${col(1)}</div>
     </div>`;
 }
 
@@ -531,19 +531,20 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
   } else if (isUlt) info = ultInfoHtml();
   else {
     const lv = skillLevel(sel.id);
-    const pips = Array.from({ length: MAX_SKILL_LV }, (_, i) => `<span class="sk-pip ${i < lv ? 'on' : ''}"></span>`).join('');
+    const pips = Array.from({ length: skillLimit(sel) }, (_, i) => `<span class="sk-pip ${i < lv ? 'on' : ''}"></span>`).join('');
     const isActive = sel.kind === 'active';
-    const nextTxt = lv < MAX_SKILL_LV ? skillValueText(sel, lv + 1) : '';
+    const limit=skillLimit(sel);
+    const nextTxt = lv < limit ? skillValueText(sel, lv + 1) : '';
     const color = sel.color ? ({ crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' } as Record<string, string>)[sel.color] : '';
     info = `<div class="info-head"><span class="icon-emoji small">${sel.icon}</span><b>${sel.capstone ? '★ ' : ''}${sel.name}</b>
         <span class="info-tag" style="color:${isActive ? 'var(--berry-d)' : 'var(--sage-d)'};">${isActive ? `AUTO • ${sel.need} ${color}` : 'PASSIVE'}</span></div>
-      <div class="info-text">${pips} LV.${lv}/${MAX_SKILL_LV}<br/>${lv > 0 ? `<b>Now:</b> ${skillValueText(sel, lv)}` : `<b>Locked.</b> ${skillValueText(sel, 1)}`}
+      <div class="info-text">${pips} LV.${lv}/${limit}<br/>${lv > 0 ? `<b>Now:</b> ${skillValueText(sel, lv)}` : `<b>Locked.</b> ${skillValueText(sel, 1)}`}
         ${!skillReqMet(sel) ? `<br/><span style="color:var(--berry-d);">🔒 Needs <b>${defs.find(d => d.id === sel.req)?.name}</b> at LV.${sel.reqLv}</span>` : ''}
         ${nextTxt && lv > 0 ? `<br/><span style="color:var(--sage-d);"><b>Next:</b> ${nextTxt}</span>` : ''}
         ${imbueText(sel.id, lv) ? `<br/><span style="color:var(--lav-d, #6a5a92);">${imbueText(sel.id, lv)}</span>` : ''}
-        <br/><span style="color:var(--ink-muted); font-size:12px;">${isActive ? `Fires by itself when you break ${sel.need} ${color} blocks.` : 'Always on: changes how the board or your strikes work.'}</span></div>
+        <br/><span style="color:var(--ink-muted); font-size:12px;">${limit===2?'Side path: LV.2 max. RESET to switch.':mainBranch()===undefined?'First LV.3 sets your main path. Other path capped at LV.2.':'Main path: power surges at LV.3 and LV.5.'}</span></div>
       <div class="info-actions">${resetBtn()}
-        <button class="px-btn btn-gold" ${lv >= MAX_SKILL_LV || sp < skillCost(lv) || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv >= MAX_SKILL_LV ? 'MAX' : `${lv === 0 ? 'UNLOCK' : '⬆ LV UP'} (${skillCost(lv)} SP)`}</button></div>`;
+        <button class="px-btn btn-gold" ${lv >= limit || sp < skillCost(lv) || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv >= limit ? 'MAX' : `${lv === 0 ? 'UNLOCK' : '⬆ LV UP'} (${skillCost(lv)} SP)`}</button></div>`;
   }
   const ultLv = ULT_UPGRADABLE[save.classId] ? ultLevel(save.classId) : 0;
   container.innerHTML = subTabsHtml + `
@@ -1285,7 +1286,7 @@ function renderRunes(container: HTMLElement, tabs: string, selected: Rune = RUNE
 }
 
 function renderCabinContent(container: HTMLElement): void {
-  if (fixSkillTreeSave()) { persistSave(); showToast('Skill costs changed. Your points are back: choose again!'); }
+  if (fixSkillTreeSave()) { persistSave(); showToast('Skill paths updated. Excess SP refunded. RESET to switch.'); }
   const isHero = uiFlags.cabinSubTab === 'hero';
   const isSkills = uiFlags.cabinSubTab === 'skills';
   const pSt = getPlayerStats();
