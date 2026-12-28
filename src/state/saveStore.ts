@@ -405,7 +405,8 @@ export function checkClassUnlocks(): string[] {
 /** DEV sandbox (PATCH 213): while on, nothing is written to the device, the roster or the account. `god` = invincible (never in PvP). */
 /** ULT gauge carried from fight to fight until the hero is back in the village (PATCH 261, user). */
 export const outing = { ult: 0 };
-export const dev: { sandbox: boolean; god: boolean; training: boolean; glow?: number; auto?: boolean } = { sandbox: false, god: false, training: false };
+/** `bot` = the full bot is playing (on a made-up hero in the sandbox, or on the real one). */
+export const dev: { sandbox: boolean; god: boolean; training: boolean; glow?: number; auto?: boolean; bot?: boolean } = { sandbox: false, god: false, training: false };
 
 export function persistSave(): void {
   if (dev.sandbox) return;

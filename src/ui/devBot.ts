@@ -1,5 +1,5 @@
 /**
- * DEV FULL BOT (owner request): plays the whole game by itself in the sandbox, so the owner can watch it and report.
+ * DEV FULL BOT (owner request): plays the whole game by itself (in the sandbox, or on the real hero since PATCH 315), so the owner can watch it and report.
  * It is only a finger and a pair of feet: it presses buttons it can really reach on the screen and walks to things it
  * has found in the Wilds (choices in data/botBrain.ts). Fights are played by battle/autoPlay.ts. It keeps a diary of
  * deaths, stuck places, covered buttons and errors, and remembers its run on this device.
@@ -34,9 +34,12 @@ import { ZONE_COUNT } from '../data/realms';
 import { CLASSES } from '../data/racesAndClasses';
 import { botAttack, botWalk, botWilds } from '../explore/exploreScene';
 import { leaveWorld } from '../online/world';
-import { DEFAULT_SAVE, dev, save, setSave, type SaveState } from '../state/saveStore';
+import { DEFAULT_SAVE, dev, persistSave, save, setSave, type SaveState } from '../state/saveStore';
+import { AUTOPLAY_KEY } from '../state/roster';
+import { ensurePlayerPvpId } from '../online/pvpTypes';
 import { showScreen } from './screenManager';
 
+const BACKUP = 'reindeer_bot_backup_v1'; // the real hero as it was before the bot played it
 const RUN = 'reindeer_bot_run_v1', LOG = 'reindeer_bot_log_v1', HOME = 'reindeer_bot_home_v1';
 const HOMES = [0.35, 0.5, 0.65, 0.2, 0]; // go home at this much HP; 0 = keep adventuring
 /** trips back to the village; the guardian that beat it; its HP when it set out */
@@ -73,13 +76,33 @@ function once(key: string, text: string, count: 'stuck' | 'covered' | 'errors'):
   told.add(key); diary[count]++; note(text);
 }
 function keep(): void {
-  try { localStorage.setItem(RUN, JSON.stringify(save)); localStorage.setItem(LOG, JSON.stringify(diary)); } catch { /* storage full */ }
+  try { if (dev.sandbox) localStorage.setItem(RUN, JSON.stringify(save)); localStorage.setItem(LOG, JSON.stringify(diary)); } catch { /* storage full */ }
 }
 
-/** `how`: a brand new hero of the chosen class, the run it had before, or a copy of the owner's hero */
-export function startBot(how: 'new' | 'resume' | 'copy'): void {
-  stopBot();
-  dev.sandbox = true; // from here on nothing is written to the real hero
+const backup = (): SaveState | null => { try { return JSON.parse(localStorage.getItem(BACKUP) || 'null') as SaveState | null; } catch { return null; } };
+/** the real hero can go back to how it was before the bot played it */
+export const canUndo = (): boolean => { const b = backup(); return !timer && !dev.sandbox && !!b?.pvpId && b.pvpId === save.pvpId; };
+export function undoBot(): void {
+  if (!canUndo()) return;
+  setSave(backup()!);
+  persistSave();
+  try { localStorage.removeItem(BACKUP); sessionStorage.setItem(AUTOPLAY_KEY, '1'); } catch { /* title screen instead */ }
+  location.reload();
+}
+
+/** `how`: the owner's real hero (saved), a brand new hero of its class, the run it had before, or a copy of the real hero */
+export function startBot(how: 'mine' | 'new' | 'resume' | 'copy'): void {
+  if (how === 'mine') {
+    if (dev.sandbox || dev.training || !save.hasSave) { showToast('Turn the sandbox off first: this plays your real hero.'); return; }
+    stopBot();
+    ensurePlayerPvpId();
+    persistSave();
+    try { localStorage.setItem(BACKUP, JSON.stringify(save)); } catch { showToast('No room for a backup, so the bot stays off.'); return; }
+  } else {
+    stopBot();
+    dev.sandbox = true; // from here on nothing is written to the real hero
+  }
+  dev.bot = true;
   leaveWorld();
   if (how === 'new') {
     const c = CLASSES[save.classId];
@@ -92,7 +115,7 @@ export function startBot(how: 'new' | 'resume' | 'copy'): void {
   } else if (how === 'resume') {
     try { setSave(JSON.parse(localStorage.getItem(RUN)!) as SaveState); } catch { return; }
     botDiary(); note('Carries on.');
-  } else { diary = blank(); note('A copy of the real hero sets out.'); }
+  } else { diary = blank(); note(how === 'mine' ? 'The real hero sets out. Progress is saved.' : 'A copy of the real hero sets out.'); }
   mem = { tries: diary.tries, recent: [], stay: 0 };
   skip.clear(); told.clear(); goal = null; errand = null; tried = {}; seen = {}; failed = {}; gateRest = 0; trips = 0; wall = null; died = false; eyed = ''; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
   setAutoPlay(true);
@@ -109,15 +132,25 @@ export function stopBot(): void {
   window.removeEventListener('error', onError);
   window.removeEventListener('unhandledrejection', onRefusal);
   setAutoPlay(false);
+  dev.bot = false;
+  if (!dev.sandbox) persistSave();
   keep();
   document.getElementById('botFinger')?.remove();
   document.getElementById('botThought')?.remove();
   document.getElementById('botStop')?.remove();
 }
+/** STOP for the player: the real hero keeps what it earned; a made-up one leaves and the real hero comes back */
+export function endBot(): void {
+  const made = dev.sandbox;
+  stopBot();
+  if (!made) { showToast('Bot stopped. Your progress is saved.'); return; }
+  try { sessionStorage.setItem(AUTOPLAY_KEY, '1'); } catch { /* title screen instead */ }
+  location.reload();
+}
 function stopButton(): void {
   const b = document.createElement('button');
   b.id = 'botStop'; b.className = 'px-btn btn-berry'; b.textContent = '■ STOP BOT';
-  b.onclick = () => { stopBot(); showToast('Bot stopped'); };
+  b.onclick = endBot;
   document.body.append(b);
 }
 export function setBotSpeed(isSlow: boolean): void { slow = isSlow; }

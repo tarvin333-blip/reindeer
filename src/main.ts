@@ -7,7 +7,7 @@ import { initDesktopScale } from './ui/desktopScale';
 import { initAccount } from './online/account';
 import { classSelectBackToHeroes, heroSelectAct, heroSelectBack, openHeroSelect, renderHeroSelect } from './ui/heroSelect';
 import { rosterPortraits } from './ui/heroSelect';
-import { AUTOPLAY_KEY } from './state/roster';
+import { AUTOPLAY_KEY, HEROES_KEY } from './state/roster';
 import { accountAct, closeAccount, initAccountUi, openAccount } from './ui/accountUi';
 import { showPatchLabel } from './version';
 import { startUpdateCheck } from './updateCheck';
@@ -412,6 +412,9 @@ function bootstrap(): void {
       let autoplay = false;
       try { autoplay = sessionStorage.getItem(AUTOPLAY_KEY) === '1'; sessionStorage.removeItem(AUTOPLAY_KEY); } catch { /* ignore */ }
       if (autoplay && save.hasSave) { completeIntro(); continueGame(); return; }
+      let heroes = false;
+      try { heroes = sessionStorage.getItem(HEROES_KEY) === '1'; sessionStorage.removeItem(HEROES_KEY); } catch { /* ignore */ }
+      if (heroes) { completeIntro(); openHeroSelect(); return; }
       startPrelude();
       openAgeGateIfNeeded();
     }

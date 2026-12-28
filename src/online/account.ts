@@ -35,6 +35,7 @@ let lastSig = '';
 let timer = 0;
 let busy = false;
 let handledUid = '';
+let synced = false; // the account was read and merged: only then may this device write over it
 let conflict: { roster: Roster; extra: SlotHero[] } | null = null;
 const listeners = new Set<() => void>();
 
@@ -129,6 +130,7 @@ export async function signOutAccount(): Promise<void> {
   await mod.signOut(auth);
   fbUser = null;
   handledUid = '';
+  synced = false;
   token = '';
   conflict = null;
   try { localStorage.removeItem(LINK_KEY); } catch { /* ignore */ }
@@ -188,6 +190,7 @@ async function writeCloud(r: Roster, extra?: { prev?: SlotHero[] }, keepalive = 
 
 async function uploadIfNewer(keepalive: boolean): Promise<void> {
   if (!fbUser || conflict || dev.sandbox) return;
+  if (!synced) { if (!keepalive && !busy) await onSignedIn(fbUser, false); return; }
   if (!keepalive) persistSave();
   const r = getRoster();
   if (signature(r) === lastSig) return;
@@ -238,12 +241,16 @@ async function onSignedIn(u: User, fresh: boolean): Promise<void> {
   handledUid = u.uid;
   try { localStorage.setItem(LINK_KEY, u.uid); } catch { /* ignore */ }
   changed();
+  synced = false;
+  if (dev.sandbox) { startAutoUpload(); return; } // merged as soon as the real hero is back
   let cloud: Roster | null;
   try { cloud = await readCloud(u.uid); } catch { startAutoUpload(); return; }
+  if (dev.sandbox) { startAutoUpload(); return; } // it was switched on while we waited
   persistSave();
   const local = getRoster();
   if (!cloud) {                                    // empty account: link every hero of this device
     writeRoster(local);
+    synced = true;
     await writeCloud(local).catch(() => undefined);
     startAutoUpload();
     changed();
@@ -261,6 +268,7 @@ async function onSignedIn(u: User, fresh: boolean): Promise<void> {
 
 async function applyMerged(roster: Roster, fresh: boolean, prev?: SlotHero[]): Promise<void> {
   const activeChanged = replaceRoster(roster);
+  synced = true;
   await writeCloud(roster, prev ? { prev } : undefined).catch(() => undefined);
   startAutoUpload();
   changed();

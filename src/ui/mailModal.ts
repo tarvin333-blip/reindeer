@@ -255,7 +255,7 @@ export function mailTick(): void {
   paintBadge();
   if (isCampQuestLocked() || !save.seenCampTut) return;
   // the news waits until the hero has been out in the Wilds once (PATCH 276)
-  if (!greeted && save.seenHints?.includes('explore_tut') && !dev.sandbox && !dev.training) { greeted = true; void autoNews(); }
+  if (!greeted && save.seenHints?.includes('explore_tut') && !dev.sandbox && !dev.training && !dev.bot) { greeted = true; void autoNews(); }
   void fetchLetters();
 }
 onMail(fresh => {

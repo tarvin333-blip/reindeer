@@ -9,8 +9,8 @@ import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { currentAccount, notifyRosterChanged } from '../online/account';
 import { deleteMyOnlineAvatar } from '../online/pvpService';
-import { save, uiFlags } from '../state/saveStore';
-import { beginNewInSlot, deleteSlot, getRoster, MAX_HEROES, playSlot, rosterCount } from '../state/roster';
+import { dev, save, uiFlags } from '../state/saveStore';
+import { beginNewInSlot, deleteSlot, getRoster, HEROES_KEY, MAX_HEROES, playSlot, rosterCount } from '../state/roster';
 import { livePortrait } from '../graphics/layerRig';
 import { showScreen, showToast } from './screenManager';
 import { skipGuidedTutorial } from './guidedTutorial';
@@ -102,6 +102,11 @@ export const rosterPortraits = (): string[] => getRoster().slots
   .map(h => `${import.meta.env.BASE_URL}assets/portraits/${h!.classId}.png`);
 
 export function openHeroSelect(): void {
+  if (dev.sandbox) { // a made-up hero is on the screen: load the real ones first (PATCH 315)
+    try { sessionStorage.setItem(HEROES_KEY, '1'); } catch { /* title screen instead */ }
+    location.reload();
+    return;
+  }
   // Class select is the next stop: fetch its backdrops while the player looks at the heroes
   CLASS_ORDER_IDS.forEach(id => void homeArt(id));
   ensureAudio();

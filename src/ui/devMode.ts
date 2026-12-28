@@ -8,7 +8,7 @@
 import { SFX } from '../audio/sfx';
 import { fireAutoSkill, fireSetSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
 import { setAutoPlay } from '../battle/autoPlay';
-import { botDiary, botHome, cycleBotHome, botOn, botSlow, hasRun, reportText, setBotSpeed, startBot, stopBot } from './devBot';
+import { botDiary, botHome, cycleBotHome, botOn, botSlow, hasRun, reportText, canUndo, endBot, setBotSpeed, startBot, stopBot, undoBot } from './devBot';
 import { startEncounterBattle } from '../battle/battleController';
 import { battle, getActiveStageObj, notifyHudUpdate, phys } from '../battle/physics';
 import { SPECIALS } from '../data/classSpecials';
@@ -73,11 +73,13 @@ function draw(): void {
       <div class="set-row"><span>🤖 Auto play<small>Fights only: it plays the board and the ULT while you do the rest. On your real hero a loss still costs XP.</small></span>
         <button class="set-sw ${dev.auto ? 'on' : ''}" data-a="auto" aria-pressed="${!!dev.auto}" ${botOn() ? 'disabled' : ''}><i></i><span>${dev.auto ? 'ON' : 'OFF'}</span></button></div>
       <div class="set-group">FULL BOT</div>
-      <p class="dev-note">It walks, fights, shops and upgrades by its own choice, in a sandbox that never touches your real hero. Turn Invincible on if you do not want to watch it die.</p>
+      <p class="dev-note">PLAY MY HERO plays your real hero and saves everything, also lost XP and spent coins. UNDO brings back the hero from before that run. The other three are tests with a made-up hero: nothing is saved, and STOP brings your real hero back.</p>
       <div class="dev-classes">
-        ${botOn() ? '<button class="set-tile" data-bot="stop"><b>⏹ STOP BOT</b></button>' : `<button class="set-tile" data-bot="new" ${inBattle ? 'disabled' : ''}><b>NEW ${CLASSES[save.classId].en}</b></button>
-        <button class="set-tile" data-bot="resume" ${inBattle || !hasRun() ? 'disabled' : ''}><b>CONTINUE RUN</b></button>
-        <button class="set-tile" data-bot="copy" ${inBattle ? 'disabled' : ''}><b>COPY OF MY HERO</b></button>`}
+        ${botOn() ? '<button class="set-tile" data-bot="stop"><b>⏹ STOP BOT</b></button>' : `<button class="set-tile" data-bot="mine" ${inBattle || dev.sandbox ? 'disabled' : ''}><b>PLAY MY HERO (SAVED)</b></button>
+        <button class="set-tile" data-bot="undo" ${inBattle || !canUndo() ? 'disabled' : ''}><b>UNDO BOT RUN</b></button>
+        <button class="set-tile" data-bot="new" ${inBattle ? 'disabled' : ''}><b>TEST: NEW ${CLASSES[save.classId].en}</b></button>
+        <button class="set-tile" data-bot="resume" ${inBattle || !hasRun() ? 'disabled' : ''}><b>TEST: CONTINUE</b></button>
+        <button class="set-tile" data-bot="copy" ${inBattle ? 'disabled' : ''}><b>TEST: COPY OF MY HERO</b></button>`}
         <button class="set-tile" data-bot="speed"><b>SPEED: ${botSlow() ? 'SLOW' : 'FAST'}</b></button>
         <button class="set-tile" data-bot="home"><b>${botHome() ? `GO HOME: HP ${Math.round(botHome() * 100)}%` : 'GO HOME: NEVER'}</b></button>
         <button class="set-tile" data-bot="report"><b>📋 COPY REPORT</b></button>
@@ -115,9 +117,13 @@ function draw(): void {
       const what = b.dataset.bot!;
       if (what === 'speed') { setBotSpeed(!botSlow()); draw(); }
       else if (what === 'home') { cycleBotHome(); draw(); }
-      else if (what === 'stop') { stopBot(); draw(); badge(); }
+      else if (what === 'stop') { close(); endBot(); badge(); }
+      else if (what === 'undo') {
+        if (b.dataset.sure) undoBot();
+        else { b.dataset.sure = '1'; b.innerHTML = '<b>SURE? THE RUN IS LOST</b>'; }
+      }
       else if (what === 'report') void navigator.clipboard?.writeText(reportText()).then(() => showToast('Report copied. Paste it to your AI.'), () => showToast('Could not copy.'));
-      else { close(); startBot(what as 'new' | 'resume' | 'copy'); badge(); }
+      else { close(); startBot(what as 'mine' | 'new' | 'resume' | 'copy'); badge(); }
     };
   });
   m.querySelector<HTMLElement>('[data-a="all"]')!.onclick = () => {
