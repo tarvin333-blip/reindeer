@@ -21,7 +21,7 @@ import { initJoystick, joy, resetJoystick } from '../ui/joystick';
 import { ZONE_COUNT, REALMS } from '../data/realms';
 import { drawWildStrikeFx, wildStrikeArt, wildStrikeDirection, isRangedStrike, wildStrikeRange, wildStrikeTiming } from './wildStrikeFx';
 import { drawChibi, isChibi } from '../graphics/chibiBoss';
-import { siteLots } from './siteArt';
+import { siteLots, vacantSiteTiles } from './siteArt';
 import { bank, cutPass, joinBank, paintPass, type BossPass } from './bossPass';
 import { paintArena, livingGround, livingActors, type LivingState } from './livingWilds';
 import { onAccountChange, verifyWildsTester } from '../online/account';
@@ -236,13 +236,12 @@ function decodeFog(str: string, a: Uint8Array): void {
 function tileIdx(tx: number, ty: number): number { return ty * MW + tx; }
 
 function generate(seed: number, zone: number, difficulty: Difficulty, iceLayout = true, winding = iceLayout, bossPass = winding, largeSites = bossPass, wildPack = true, puzzleSites = !!puzzleKinds[zone-1], rescueSite = puzzleSites, moreEvents = true, floors = true, doors = floors, deep = moreEvents, lean = true): ExploreState {
-  const finish = (st: ExploreState): ExploreState => { st.lean = lean; if (moreEvents) spreadEvents(st); if (deep) digPools(st); return st; };
   for (let attempt = 0; attempt < 12; attempt++) {
-    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors, lean);
-    if (st) return finish(st);
+    const st = tryGenerate(seed + attempt * 7919, zone, false, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors, lean, moreEvents, deep);
+    if (st) return st;
   }
-  const st = tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors, lean)!;
-  return finish(st);
+  const st = tryGenerate(seed, zone, true, difficulty, iceLayout, winding, bossPass, largeSites, wildPack, puzzleSites, rescueSite, floors, doors, lean, moreEvents, deep)!;
+  return st;
 }
 
 /** Three magic pools (PATCH 285), after everything else has its place. Their stones block the way, a free ring stays round them. */
@@ -310,7 +309,7 @@ function spreadEvents(st: ExploreState): ExploreState {
   return st;
 }
 
-function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean, puzzleSites: boolean, rescueSite: boolean, floors: boolean, doors: boolean, lean: boolean): ExploreState | null {
+function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Difficulty, iceLayout: boolean, winding: boolean, bossPass: boolean, largeSites: boolean, wildPack: boolean, puzzleSites: boolean, rescueSite: boolean, floors: boolean, doors: boolean, lean: boolean, moreEvents: boolean, deep: boolean): ExploreState | null {
   const rnd = mulberry32(seed);
   const kind = new Uint8Array(MW * MH);
   const sx = MW >> 1;
@@ -449,7 +448,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
   // BFS from the gate
   let dist = new Int16Array(MW * MH);
   let q: number[] = [];
-  const bfs = (): void => {
+  const bfs = (terrain = kind): void => {
     dist = new Int16Array(MW * MH).fill(-1);
     q = [tileIdx(sx, sy)];
     dist[q[0]] = 0;
@@ -462,7 +461,7 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
         const ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
         const ni = tileIdx(nx, ny);
-        if (kind[ni] !== 0 || dist[ni] >= 0) continue;
+        if (terrain[ni] !== 0 || dist[ni] >= 0) continue;
         dist[ni] = dist[cur] + 1;
         q.push(ni);
       }
@@ -664,8 +663,21 @@ function tryGenerate(seed: number, zone: number, force: boolean, difficulty: Dif
       st.monsters.push(w);
     }
   }
+  // Keep reservations until the last seeded placement, including on resumed trips.
+  // Distance uses the original open-door terrain. Runtime blockers still exclude spawns.
+  const vacant = vacantSiteTiles(lots, st.events, MW).filter(i => kind[i] === 3);
+  const terrain = vacant.length ? kind.slice() : undefined;
   renderBase(st, trail);
   closeDoor(st);
+  st.lean = lean;
+  if (moreEvents) spreadEvents(st);
+  if (deep) digPools(st);
+  if (terrain) {
+    for (const i of vacant) terrain[i] = kind[i] = 0;
+    bfs(terrain);
+    st.dist = dist;
+    st.reachable = q.filter(i => !kind[i]);
+  }
   return st;
 }
 

@@ -1,6 +1,16 @@
 // Where the star sites stand: two to four clearings per map, chosen from the seed.
 import { hash } from './meadow';
 type Tile = { tx: number; ty: number };
+export function vacantSiteTiles(lots: Tile[], events: { id: number }[], width: number): number[] {
+  const cells: number[] = [];
+  lots.forEach(({ tx, ty }, j) => {
+    if (events.some(e => e.id === 106 + j)) return;
+    for (let y = ty - 3; y <= ty - 2; y++)
+      for (let x = tx - 2; x <= tx + 2; x++) cells.push(y * width + x);
+  });
+  return cells;
+}
+
 export function siteLots(kind: Uint8Array, trail: Uint8Array, width: number, seed: number, landmarks: Tile[], count = 2) {
   const lots: Tile[] = [];
   // Leave the main trail, north pass, village and landmark clearings intact.
