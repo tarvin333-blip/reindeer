@@ -2621,6 +2621,9 @@ body {
   display: flex;
 }
 .camp-skip { font-size: 12px; padding: 4px 7px; flex-shrink: 0; align-self: center; }
+.camp-quest-banner.compact { padding: 2px 6px; }
+.camp-quest-banner.compact .camp-quest-elder { display: none; }
+.camp-quest-banner.compact div div:first-child { display: none; }
 .camp-quest-elder {
   width: 40px;
   height: 48px;

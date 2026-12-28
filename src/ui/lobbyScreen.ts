@@ -220,7 +220,7 @@ export function syncCampQuestSpotlight(): void {
       setTutorialSpotlight(tabBtn, { label: '👆 TAP THE UPGRADE TAB!' });
     } else {
       const upBtn = document.querySelector('#campDrawerBody button[onclick*="upgradeUnit("]:not([disabled])') as HTMLElement | null;
-      setTutorialSpotlight(upBtn, { label: '👆 PRESS LEVEL UP!' });
+      setTutorialSpotlight(upBtn, { label: '👆 PRESS LV UP!' });
     }
   }
 }
@@ -232,6 +232,7 @@ function renderCampQuestBanner(): void {
   const step = getCampQuestStep();
   if (step >= 3) {
     banner.classList.remove('show');
+    clearBannerRoom();
     return;
   }
 
@@ -242,7 +243,7 @@ function renderCampQuestBanner(): void {
           text: uiFlags.activeDrawer === 'cabin'
             ? uiFlags.cabinSubTab === 'deck'
               ? 'Tap a slot <b>T1–T5</b> or place a unit into your team to pass this step!'
-              : 'Tap the <b>"5-slot Deck"</b> tab below!'
+              : 'Tap the <b>"DECK"</b> tab below!'
             : 'Tap the <b>"CABIN"</b> button below and choose the team of five units you fight with.'
         }
       : step === 1
@@ -260,8 +261,8 @@ function renderCampQuestBanner(): void {
               ? (save.facilities.forge || 0) === 0
                 ? 'Press <b>"BUILD FORGE"</b> to open unit upgrades!'
                 : uiFlags.craftSubTab === 'units'
-                  ? 'Press <b>"LEVEL UP"</b> on any unit once to finish training!'
-                  : 'Tap the <b>"Upgrade Units (costs coins)"</b> tab below!'
+                  ? 'Press <b>"LV UP"</b> on any unit once to finish training!'
+                  : 'Tap the <b>"UNITS"</b> tab below!'
               : 'Tap the <b>"FORGE"</b> button below to go upgrade your units!'
           };
 
@@ -274,6 +275,15 @@ function renderCampQuestBanner(): void {
     <button class="px-btn camp-skip" onclick="skipCampQuest()">SKIP</button>
   `;
   banner.classList.add('show');
+  banner.classList.toggle('compact', !!uiFlags.activeDrawer); // the building needs the room
+  // an open building starts below the banner, or its BACK button ends up underneath (PATCH 309)
+  const drawer = document.getElementById('campDrawer');
+  if (drawer && banner.offsetHeight) drawer.style.paddingTop = `${banner.offsetTop + banner.offsetHeight + 6}px`;
+}
+
+function clearBannerRoom(): void {
+  const drawer = document.getElementById('campDrawer');
+  if (drawer) drawer.style.paddingTop = '';
 }
 
 export function openFacilityDrawer(id: FacilityId): void {
