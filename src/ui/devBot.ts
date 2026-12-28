@@ -22,7 +22,7 @@ let diary = blank(), timer = 0, slow = true;
 let mem: BotMemory = { tries: diary.tries, recent: [], stay: 0 };
 let screen = '', sameSince = 0, nextAt = 0, wasFight = false, ended = false, keptAt = 0, lastT = 0;
 let level = 0, zone = 0;
-let goal: BotSpot | null = null, goalAt = 0, best = 1e9, bestAt = 0;
+let goal: BotSpot | null = null, goalAt = 0, was = { x: 0, y: 0 }, movedAt = 0;
 const skip = new Set<string>(), told = new Set<string>();
 
 export const botOn = (): boolean => !!timer;
@@ -157,15 +157,16 @@ function poke(id: string): boolean {
 
 function walk(now: number): void {
   const w = botWilds();
-  if (!w) return;
+  if (!w) { movedAt = goalAt = now; return; } // loading or a window: that time is not being stuck
   if (w.zone !== zone) { zone = w.zone; note(`Out in zone ${zone}.`); }
   if (goal && (now - goalAt > 45_000)) { skip.add(goal.key); goal = null; }
   if (goal) {
     const left = Math.hypot(goal.x - w.x, goal.y - w.y);
     if (w.canAttack && (goal.kind === 'monster' || goal.kind === 'boss') && Math.random() < 0.7) { botAttack(); goal = null; nextAt = now + 1400; return; }
     if (left < 10) { skip.add(goal.key); goal = null; return; }
-    if (left < best - 4) { best = left; bestAt = now; }
-    else if (now - bestAt > 6000) {
+    // stuck = the hero does not move (a path round a wall may lead away from the goal for a while)
+    if (Math.hypot(w.x - was.x, w.y - was.y) > 6) { was = { x: w.x, y: w.y }; movedAt = now; }
+    else if (now - movedAt > 6000) {
       once('s' + goal.key, `STUCK in zone ${w.zone} at tile ${w.x >> 4},${w.y >> 4}, walking to a ${goal.kind} at ${goal.x >> 4},${goal.y >> 4}`, 'stuck');
       skip.add(goal.key); goal = null; return;
     }
@@ -176,7 +177,7 @@ function walk(now: number): void {
   const pick = pickSpot(spots, w.hp, save.level >= w.bossLevel);
   if (!pick) { skip.clear(); return; }
   if (!botWalk(pick.x, pick.y)) { skip.add(pick.key); if (pick.kind !== 'explore') once('p' + pick.key, `NO PATH in zone ${w.zone} to a ${pick.kind} at ${pick.x >> 4},${pick.y >> 4}`, 'stuck'); return; }
-  goal = pick; goalAt = bestAt = now; best = Math.hypot(pick.x - w.x, pick.y - w.y);
+  goal = pick; goalAt = movedAt = now; was = { x: w.x, y: w.y };
   nextAt = now + 400;
 }
 
@@ -208,6 +209,7 @@ function step(): void {
 
   if (now - sameSince > 180_000 && on !== 'exploreScreen') { once('t' + on + Math.floor(now / 180_000), `STUCK on ${on} for 3 minutes`, 'stuck'); sameSince = now; showScreen('lobbyScreen'); return; }
   mem.stay++;
+  mem.idle = on === 'exploreScreen' || on === 'battleScreen' ? 0 : (mem.idle || 0) + 1;
   if (on === 'exploreScreen' && !document.querySelector('.modal-bg.open')) {
     if (now - sameSince > 600_000) { note('Had enough of this map, goes home.'); sameSince = now; goal = null; showScreen('lobbyScreen'); return; }
     walk(now);

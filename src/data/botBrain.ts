@@ -3,7 +3,11 @@
  * by chance, so it prefers what moves the game on, is curious about what it has not tried, and still picks badly sometimes.
  */
 export interface BotOption { key: string; label: string }
-export interface BotMemory { tries: Record<string, number>; recent: string[]; stay: number }
+export interface BotMemory { tries: Record<string, number>; recent: string[]; stay: number; idle?: number }
+/** what moves the game on: it never gets boring */
+const reward = (t: string): boolean => /claim|winNext|winGoLobby|wake up|try again|awesome/i.test(t);
+/** the way out to the Wilds (idle = how many things it has pressed since it was last out there) */
+const goesOut = (t: string): boolean => /walkToFacility\('gate'|startExploration\((?!true)|\bexplore\b|\bcontinue\b/i.test(t);
 
 /** buttons that leave the sandbox, touch other players, change the owner's settings or destroy the run */
 const NEVER = /delete|sign ?(in|out)|account|cloud|reset|switch|sfw|18\+|\bdev\b|devBadge|raid|live ?duel|random match|create room|\bjoin|upload|publish|write|send|post|stall|marketAct|openMail|openSettings|settingsAct|openAccount|openPvpArena|startPvp|challenge|openRecustomize|customize|heroSelect|openHeroSelect|goClassSelect|enable|sound|music|\bname\b|togglePk|refresh|recover|server|claimNews|\btitle\b/i;
@@ -15,8 +19,11 @@ export function weigh(o: BotOption, m: BotMemory): number {
   const t = `${o.label} ${o.key}`;
   let w = 2;
   if (/retreat/i.test(t)) return 0.02;
-  if (/claim|accept|continue|awesome|got it|^ok\b|next|wake up|try again|fight|explore|winNext|winGoLobby/i.test(t)) w = 8;
-  else if (/upgrade|unlock|lv up|learn|equip|craft|enhance|recruit|buy|cook|eat|rest|sell|harvest|plant|claim/i.test(t)) w = 5;
+  if (reward(t)) return 14;
+  if (goesOut(t)) return 3 + (m.idle || 0) * 0.4;
+  if (/openBag|openQuestLog/i.test(t)) w = 0.7; // only for looking
+  else if (/accept|got it|^ok\b|next|fight/i.test(t)) w = 8;
+  else if (/upgrade|unlock|lv up|learn|equip|craft|enhance|recruit|buy|cook|eat|rest|sell|harvest|plant/i.test(t)) w = 5;
   if (isClose(o)) w = 0.4 + m.stay * m.stay * 0.12; // the longer on one screen, the more it wants out
   else w /= 1 + (m.tries[o.key] || 0) * 0.35;       // the untried is tempting
   if (m.recent.includes(o.key)) w *= 0.3;

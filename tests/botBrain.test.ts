@@ -13,4 +13,7 @@ assert.equal(choose([{ key: 'x', label: 'DELETE' }], m), undefined);
 const spots: BotSpot[] = [{ key: 'g', kind: 'gate', x: 0, y: 0, d: 0 }, { key: 'm', kind: 'monster', x: 0, y: 0, d: 0 }];
 assert.equal(pickSpot(spots, 0.1, false, () => 0.3)!.kind, 'gate');
 assert.equal(pickSpot(spots, 1, false, () => 0.9)!.kind, 'monster');
+const gate = { key: "walkToFacility('gate', true)", label: 'MAP' };
+assert(weigh(gate, { ...m, idle: 30, tries: { [gate.key]: 20 } }) > 10, 'the way out never gets boring');
+assert(weigh({ key: 'openQuestLog()', label: 'Suit Up DONE! tap to claim' }, { ...m, tries: { 'openQuestLog()': 9 } }) > 10);
 console.log('ok botBrain');
