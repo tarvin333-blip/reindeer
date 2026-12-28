@@ -5054,3 +5054,38 @@ canvas.board-preview.held { cursor:grabbing; }
 #backupModal .acc-pick { flex: none; width: 100%; }
 #backupModal .acc-pick-n { display: flex; flex-direction: column; min-width: 0; }
 #backupModal .acc-pick-n small { font-size: 13px; font-weight: 400; color: var(--ink-muted); }
+
+/* Small phones — village, class, Cabin and combat text. Keep the battle rows at their original heights. */
+@media (max-width: 480px) {
+  #classSelectScreen .cs-arrow-btn.left { left: 2px; }
+  #classSelectScreen .cs-arrow-btn.right { right: 2px; }
+  .lb-pvp-txt { display: inline; }
+  .lb-btn-row .px-btn { padding-inline: 4px !important; }
+  .lb-btn-row .ic-pvp { width: 24px; height: 24px; background-size: auto 24px; background-position-x: -168px; }
+  .camp-label-tag { padding-inline: 4px; font-size: 13px; }
+  .camp-npc-tag { padding-inline: 3px; }
+  #lobbyScreen.active ~ #toast:not(.in-battle,.in-wilds) { top: 184px; }
+  .set-row.set-walk { gap: 4px; padding-inline: 6px; }
+  .set-walk .set-seg button { min-width: 46px; padding-inline: 4px; }
+  #battleScreen .held-info-bar { min-height: 32px; padding-block: 4px; }
+  #battleScreen #heldUnitText, #battleScreen #heldUnitText.tight { white-space: normal; line-height: 12px; max-height: 24px; text-wrap: balance; }
+  #cutinCaption { max-width: calc(100% - 24px); padding-inline: 26px; }
+  #cutinSub { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+}
+
+/* Reserve the tutorial pill's own line above T1, outside the tab hit areas. */
+#campDrawerBody .deck-row:has(.deck-slot-card.tut-highlight) { margin-top: 29px; }
+@media (max-height: 695px) {
+  #campDrawer:has(.deck-row) .theme-cabin :is(.shop-rpg-bubble,.shop-rpg-npc-col,.shop-rpg-nameplate) { display: none; }
+  #campDrawer:has(.deck-row,.hero-strip) .theme-cabin .shop-rpg-info-col { flex-direction: row; align-items: center; }
+  #campDrawer .theme-cabin .shop-rpg-upgrade-bar { flex: 1; }
+  #campDrawerBody:has(.hero-strip) { gap: 3px; }
+  #campDrawer .hero-strip { padding: 2px; }
+  #campDrawer .eq-tile { width: 46px; height: 46px; }
+  #campDrawerBody .hero-strip ~ .fit-tabs .inv-filter-btn { padding-block: 2px; min-height: 25px; }
+  #campDrawerBody .hero-strip ~ .info-panel .gear-preview { width: 23px; height: 23px; }
+  #campDrawerBody .hero-strip ~ .info-panel .info-text > div { line-height: 1.1 !important; margin-top: 0 !important; }
+}
+#campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel { flex-shrink: 1; min-height: 0; }
+#campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel .info-text { min-height: 0; overflow-y: auto; }
+#campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel :is(.info-actions,.info-head) { flex-shrink: 0; }
