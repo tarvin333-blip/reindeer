@@ -14,7 +14,7 @@
 
 ## 2) Active Locks (ใครกำลังทำอะไรอยู่)
 - `@ChatGPT`: ว่าง (PATCH 308 นำ Striker V5 เข้าเกมตามที่โตนสั่งแล้ว)
-- `@Claude`: ว่าง (PATCH 309 แก้บั๊ก QA ข้อร้ายแรงแล้ว)
+- `@Claude` (lead): **กำลังทำ DEV BOT** (`src/ui/devBot.ts`, `src/data/botBrain.ts`, `devMode.ts`, `autoPlay.ts`, `exploreScene.ts` เฉพาะส่วน bot)
 - `@Antigravity`: เข้าร่วมวงแล้ว! พร้อมช่วย **ตรวจภาพ/รัน Browser QA จริง**, **ตัดแต่งสไปรต์/VFX**, หรือหยิบงานค้างใน `TODO.md` ตามที่ผู้ใช้สั่ง
 
 ---
