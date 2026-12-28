@@ -30,11 +30,13 @@ export function drawBlizzard(p: number, s: FxStage | null): boolean {
   if (!s || !storm.ready()) return false;
   if (p >= 1) return true;
   const { front: F, back: B, half: u, hb, bb, ground } = s, U = u * 2, W = F.canvas.width, H = F.canvas.height, T = p * BLIZZARD_MS / 1000, floor = ground + U;
+  // LV.1 a squall that reaches its knees, LV.3 waves as tall as it is, LV.5 a storm with a second sea behind it
+  const lv = s.tier ?? 1, high = [0.42, 0.8, 1][lv];
   const power = smooth(p / 0.16) * (1 - smooth((p - 0.82) / 0.16));
-  B.fillStyle = '#24548f'; B.globalAlpha = 0.22 * power; B.fillRect(0, 0, W, Math.round(H * 0.4)); B.globalAlpha = 0.5 * power; B.fillRect(0, Math.round(H * 0.4), W, H); B.globalAlpha = 1;
+  B.fillStyle = '#24548f'; B.globalAlpha = 0.22 * power * high; B.fillRect(0, 0, W, Math.round(H * 0.4)); B.globalAlpha = 0.5 * power * high; B.fillRect(0, Math.round(H * 0.4), W, H); B.globalAlpha = 1;
 
   // driven snow in three depths: slanting streaks that thin out towards the tail, wrapping round the stage
-  for (let i = 0; i < 66; i++) {
+  for (let i = 0; i < [18, 42, 78][lv]; i++) {
     if (rnd(i + 800) > power * 1.1) continue;
     const depth = i % 3, c = depth === 0 ? B : F, sp = [0.9, 1.5, 2.4][depth] * (0.8 + rnd(i) * 0.5), len = [3, 5, 10][depth] * (0.7 + rnd(i + 200) * 0.7);
     const run = (rnd(i + 400) + T * sp) % 1.25, x = (run - 0.12) * W, y = (rnd(i + 600) * 1.15 - 0.1) * H + run * H * 0.2 + Math.sin(T * 5 + i) * 5 * u;
@@ -46,7 +48,7 @@ export function drawBlizzard(p: number, s: FxStage | null): boolean {
   }
   F.globalAlpha = B.globalAlpha = 1;
   // ribbons of wind run through behind the fighters, a few in front of their feet, each curling up as it dies
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < [2, 6, 9][lv]; i++) {
     const life = 0.62 + rnd(i + 910) * 0.25, t = T - 0.12 - i * 0.26, q = t / life;
     if (q <= 0 || q >= 1) continue;
     const near = i % 3 === 2, x = near ? hb.cx + hb.w * 0.8 + spr('gust')[2] * u + q * W * 0.4 : (0.05 + rnd(i + 900) * 0.45) * W + q * W * 0.55, y = near ? floor - 4 * u : H * (0.5 + rnd(i + 920) * 0.32);
@@ -57,25 +59,27 @@ export function drawBlizzard(p: number, s: FxStage | null): boolean {
   let pile = 0;
   BLIZZARD_HITS.forEach((h, k) => { pile += out((p - h - 0.01) / 0.07) * [0.3, 0.22, 0.2, 0.28][k]; });
   pile *= 1 - smooth((p - 0.87) / 0.12);
-  if (pile > 0) put(F, u, spr('drift'), bb.cx - 2 * u, floor + 2 * u, { up: pile });
+  if (pile > 0) put(F, u, spr('drift'), bb.cx - 2 * u, floor + 2 * u, { up: pile * high });
 
   const start = hb.cx + hb.w * 0.3 + spr('wall')[2] * u;
   BLIZZARD_HITS.forEach((h, k) => {
     const from = h - 0.17, q = (p - from) / (h - from), last = k === 3, stop = bb.cx - bb.w * 0.3;
     if (q > 0 && q < 1) {
       const e = q * q * 0.65 + q * 0.35; // gathers speed and height as it rolls
-      put(F, u, spr('wall', Math.floor(T * 17)), start + (stop - start) * e, floor, { up: (last ? 1 : 0.74 + k * 0.07) * (0.25 + 0.75 * out(q * 1.4)), a: Math.min(1, q * 5) });
+      const up = (last ? 1 : 0.8 + k * 0.05) * high * (0.25 + 0.75 * out(q * 1.4));
+      if (lv > 1) put(B, u, spr('wall', Math.floor(T * 17) + 4), start + (stop - start) * e + 34 * u, floor - 14 * u, { up, a: Math.min(0.9, q * 5) });
+      put(F, u, spr('wall', Math.floor(T * 17)), start + (stop - start) * e, floor, { up, a: Math.min(1, q * 5) });
     }
     // breaks over the enemy: the crest throws itself up, collapses and runs out along the floor
     const b = (p - h) / (last ? 0.2 : 0.15);
     if (b >= 0 && b < 1) {
-      put(F, u, at('break', b, 3), stop + out(b) * 16 * u, floor + (last ? 0 : 10 - k * 2) * u);
-      if (b < 0.75) put(B, u, at('snow', b / 0.75), bb.cx, bb.cy, { air: true });
+      put(F, u, at('break', b, 3), stop + out(b) * 16 * u, floor + (last ? 0 : 10 - k * 2) * u, { up: lv ? 1 : 0.5 });
+      if (lv && b < 0.75) put(B, u, at('snow', b / 0.75), bb.cx, bb.cy, { air: true });
     }
   });
   // the last wave is a whiteout for a moment
   const w = (p - BLIZZARD_HITS[3]) / 0.09;
-  if (w >= 0 && w < 1) { F.globalAlpha = 0.6 * (1 - w) ** 2; F.fillStyle = SNOW.white; F.fillRect(0, 0, W, H); F.globalAlpha = 1; }
+  if (lv > 1 && w >= 0 && w < 1) { F.globalAlpha = 0.6 * (1 - w) ** 2; F.fillStyle = SNOW.white; F.fillRect(0, 0, W, H); F.globalAlpha = 1; }
   return true;
 }
 

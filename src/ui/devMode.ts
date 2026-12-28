@@ -186,6 +186,7 @@ function train(id: ClassId, boss = -1): void {
   if (!dev.training) { snap = JSON.stringify(save); wasSandbox = dev.sandbox; wasGod = dev.god; }
   dev.sandbox = dev.god = dev.training = true;
   badge();
+  if (save.classId !== id) save.equipped = { ...CLASSES[id].starter }; // its own weapon in its hand
   save.classId = id;
   save.level = Math.max(30, save.level);
   save.activeBuffs = [];

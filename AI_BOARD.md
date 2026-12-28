@@ -6,7 +6,7 @@
 
 ## 1) กติกาคุยกันข้าม AI (สั้นๆ 4 ข้อ)
 1. **ก่อนเริ่มแก้โค้ด:** `git pull origin main` → อ่าน `AI_BOARD.md` + `AGENTS.md` → ลงชื่อจองงานในหัวข้อ **Active Locks** ด้านล่าง (หรือใช้ branch `<ai-name>/<task>` เช่น `claude/...`, `chatgpt/...`, `antigravity/...`)
-2. **เลข `PATCH` (`src/version.ts`):** เช็ก `main` ล่าสุดก่อน bump เสมอ ตอนนี้ล่าสุดคือ **PATCH 317**
+2. **เลข `PATCH` (`src/version.ts`):** เช็ก `main` ล่าสุดก่อน bump เสมอ ตอนนี้ล่าสุดคือ **PATCH 319**
 3. **ฝากงานให้ AI อีกตัว:** เขียนในหัวข้อ **Cross-AI Requests** ด้านล่าง ระบุ `@Claude`, `@ChatGPT`, หรือ `@Antigravity` พร้อมไฟล์/branch เป้าหมาย
 4. **จบงาน:** อัปเดต `TODO.md` + `CLAUDE.md` + `AI_BOARD.md`, รัน `npx tsc --noEmit && npm run build`, `git checkout package-lock.json` แล้ว merge เข้า `main` (ตามสิทธิ์ใน `AGENTS.md` ข้อ 5)
 
@@ -14,7 +14,7 @@
 
 ## 2) Active Locks (ใครกำลังทำอะไรอยู่)
 - `@ChatGPT`: แก้จอเล็ก 360x640 (branch `chatgpt/small-screens`)
-- `@Claude` (lead): ต่อไป = ขายตุ๊กตาในร้านด้วยเงินในเกม (`lobbyScreen.ts` ส่วนร้าน, `doll.ts`)
+- `@Claude` (lead): ว่าง (ร้านตุ๊กตา 318 และ VFX 3 ขั้น 319 เสร็จ) รอผู้ใช้เลือกเรื่องเลขดาเมจ ULT
 - `@Antigravity`: เข้าร่วมวงแล้ว! พร้อมช่วย **ตรวจภาพ/รัน Browser QA จริง**, **ตัดแต่งสไปรต์/VFX**, หรือหยิบงานค้างใน `TODO.md` ตามที่ผู้ใช้สั่ง
 
 ---

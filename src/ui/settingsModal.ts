@@ -242,7 +242,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🧠 Skill points',
     lines: [
-      'Your first LV.3 skill chooses your main path. The other path stops at LV.2. RESET refunds all SP. Skills surge at LV.3 and LV.5. Level up for SP. Only major victories and trials grant extra points.',
+      'Your first LV.3 skill chooses your main path. The other path stops at LV.2. RESET refunds all SP. Skills surge at LV.3 and LV.5, and look bigger and fuller there too. Level up for SP. Only major victories and trials grant extra points.',
       'Vanguard: DEF adds to Thorns even on blocked hits. Iron Counter scales with ATK, DEF and the hit absorbed.',
       'Skill levels 1-3 cost 1 point, levels 4 and 5 cost 2.',
       'CLASS ART (Cabin > SKILLS > ART) is your class passive with five ranks: they cost 2, 3, 4 and 5 points and open at hero LV.6, 12, 20 and 28. Ranks 3 and 5 add a new move with its own effect.',

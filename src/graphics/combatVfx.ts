@@ -74,8 +74,8 @@ let GROUND_Y = 146;
 
 import { drawBlizzard, drawPolarNight, warmStorm } from './iceStorms';
 import { drawIceLance } from './iceLance';
-import { kit, type Draw } from './hitFx';
-import { drawClassFx, type ClassFx, type FxStage } from './classFx';
+import { kit, play, type Draw } from './hitFx';
+import { drawClassFx, tierOf, type ClassFx, type FxStage } from './classFx';
 import { buff, warmBuffs } from './buffFx';
 import { effectSound } from '../audio/cues';
 export { DAWN_HIT, DAWN_MS, HOLY_HIT, HOLY_MS, JUDGE_GAP, JUDGE_HIT, JUDGE_MS, SMITE_HIT, SMITE_MS, STAR_BOLT_HIT } from './buffFx';
@@ -185,7 +185,7 @@ function hdLayer(id: string): CanvasRenderingContext2D | null {
 const whole = (v: number): number => Math.max(1, Math.round(v + 0.05));
 let hdDirty = false;
 /** Both screen-resolution layers plus the two bodies measured on them (class effects, PATCH 183). */
-function fxStage(): FxStage | null {
+function fxStage(lv = 3): FxStage | null {
   const hero = document.getElementById('bPlayerCanvas');
   const front = hdLayer('stageFrontFxCanvas'), back = hdLayer('stageBackFxCanvas');
   if (!hero || !front || !back) return null;
@@ -194,7 +194,7 @@ function fxStage(): FxStage | null {
   const px = (rectOf(hero).width / 32) * (front.canvas.width / rectOf(front.canvas).width);
   hdDirty = true;
   const hr = rectOf(hero), fr = rectOf(front.canvas);
-  return { front, back, hb, bb, hx: Math.round((hr.left + hr.width / 2 - fr.left) * (front.canvas.width / fr.width)), half: whole(px / 2), ground: Math.round(Math.max(hb.bottom, bb.bottom)) };
+  return { front, back, hb, bb, tier: tierOf(lv), hx: Math.round((hr.left + hr.width / 2 - fr.left) * (front.canvas.width / fr.width)), half: whole(px / 2), ground: Math.round(Math.max(hb.bottom, bb.bottom)) };
 }
 function clearHdLayers(): void {
   if (!hdDirty) return;
@@ -325,8 +325,8 @@ export function clearStageVfx(): void {
 }
 
 /** Runs a drawn effect on the screen-resolution layers for `ms` milliseconds. */
-export function playStage(ms: number, draw: Draw, foe = false): void {
-  activeEffects.push({ skillLevel: 1, target: 'boss', type: 'slash', t0: stageNow(), dur: Math.max(60, ms), draw, foe });
+export function playStage(ms: number, draw: Draw, foe = false, skillLevel = 3): void {
+  activeEffects.push({ skillLevel, target: 'boss', type: 'slash', t0: stageNow(), dur: Math.max(60, ms), draw, foe });
   if (!rafId) rafId = requestAnimationFrame(tickVfx);
 }
 
@@ -337,7 +337,7 @@ export function spawnCombatVfx(
   target: 'hero' | 'boss',
   type: CombatVfxType,
   durationMs = 520,
-  skillLevel = 1
+  skillLevel = 3 // without a level: the look of LV.3
 ): void {
   if (target === 'boss') { // the Reaper and the Archer strike with their own art
     if (type === 'slash' && save.classId === 'scythe') type = 'reap_hit';
@@ -347,18 +347,12 @@ export function spawnCombatVfx(
   const ultimate=type.endsWith('_skill');
   if(ultimate)skillLevel=ultLevel();
   const ranked=ultimate||type.startsWith('skill_');
-  const bonus=()=>{if(ranked)rankBurst(target,skillLevel,durationMs,ultimate);};
-  const spell = buff(target, type, durationMs, skillLevel);
+  const bonus=()=>{if(ultimate)rankBurst(target,skillLevel,durationMs,ultimate);};
+  const spell = buff(target, type, durationMs);
   effectSound(target, type, spell?.ms ?? durationMs); // its sounds, as long as it is drawn (audio/cues.ts)
   // buffs, heals, shields and the Cleric's light go round the body
   if (spell) {
-    playStage(spell.ms,(stage,ms)=>{
-      stage.front.save(); stage.back.save();
-      if(ranked && skillLevel<3){stage.front.globalAlpha*=.78;stage.back.globalAlpha*=.65;}
-      spell.draw(stage,ms);
-      stage.front.restore(); stage.back.restore();
-    });
-    bonus();
+    playStage(spell.ms, spell.draw, false, skillLevel);
     return;
   }
   const art = kit(target, type); // plain hits are illustrated flipbooks at their own pace
@@ -403,7 +397,7 @@ function tickVfx(): void {
     const p = (now - fx.t0) / fx.dur;
     if (p >= 1) continue;
     next.push(fx);
-    if (fx.draw) { const s = fxStage(); if (s) fx.draw(s, now - fx.t0); continue; }
+    if (fx.draw) { const s = fxStage(fx.skillLevel); if (s) fx.draw(s, now - fx.t0); continue; }
     const clampedP = Math.max(0, Math.min(1, p));
     // anchor on the fighter's BODY (its opaque pixels), not the middle of its image frame
     const body = bodyBox(fx.target === 'hero' ? 'bPlayerCanvas' : 'bBossCanvas', cx.canvas);
@@ -430,7 +424,7 @@ function tickVfx(): void {
         staffCrystal(cx, now);
         break;
       case 'skill_blizzard':
-        drawBlizzard(clampedP, fxStage());
+        drawBlizzard(clampedP, fxStage(fx.skillLevel));
         break;
       case 'skill_polar':
         drawPolarNight(clampedP, fxStage());
@@ -439,11 +433,11 @@ function tickVfx(): void {
         iceBolt(cx, clampedP);
         break;
       case 'skill_icelance':
-        drawIceLance(clampedP, fxStage(), fx.skillLevel || 1);
+        drawIceLance(clampedP, fxStage(fx.skillLevel));
         break;
       case 'skill_reap': case 'skill_execute': case 'skill_chain': case 'skill_snare': case 'skill_pierce':
       case 'skill_volley': case 'skill_barrage':
-        if (!drawClassFx(fx.type, clampedP, fxStage())) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 183 }, clampedP);
+        if (!drawClassFx(fx.type, clampedP, fxStage(fx.skillLevel))) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 183 }, clampedP);
         break;
       case 'bash_hit': // the Vanguard's shield (goldEarth.ts)
         drawBash(clampedP, fxStage());
@@ -455,14 +449,14 @@ function tickVfx(): void {
         motes(cx, tx, GROUND_Y - 6, (clampedP - 0.2) / 0.8, PAL.ice, 8, 18, 93);
         break;
       case 'skill_shieldslam':
-        if (!drawRam(clampedP, fxStage())) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
+        if (!drawRam(clampedP, fxStage(fx.skillLevel))) rayBurst(cx, { x: tx, y: ty, rays: 10, len: 24, width: 4, pal: PAL.ice, delay: 0.3, seed: 171 }, clampedP);
         break;
       case 'skill_battlerest':
-        if (drawGeode(clampedP, fxStage())) break;
+        if (drawGeode(clampedP, fxStage(fx.skillLevel))) break;
         pillar(cx, tx, GROUND_Y, clampedP, PAL.holy, 12, 101);
         break;
       case 'skill_earthsplit':
-        if (drawJaws(clampedP, fxStage())) break;
+        if (drawJaws(clampedP, fxStage(fx.skillLevel))) break;
         groundDust(cx, tx, GROUND_Y, clampedP, '#b8a088', 52);
         break;
       case 'skill_quake':
@@ -473,16 +467,19 @@ function tickVfx(): void {
         drawSkillHaste(cx, tx, ty, clampedP);
         break;
       case 'skill_flurry': { // gold X slashes land on the body, peak flash held, sparks scatter
-        const f = step4(clampedP, 0.1, 0.22, 0.62);
-        if (!frame64(cx, flurryImg, f, tx, ty, fitScale(body, 1.05), f === 3 ? (1 - clampedP) / 0.38 : 1))
+        // LV.1 a small X, LV.3 a big one between two crescents, LV.5 a bigger one inside a star of four
+        const lv = tierOf(fx.skillLevel ?? 3), s = lv ? fxStage(fx.skillLevel) : null, u = (s?.half ?? 1) * 2;
+        if (s) ([['slashB', 0.1, -9, 6, true], ['slashA', 0.17, 9, -6, false], ['slashB', 0.24, 8, 8, false], ['slashA', 0.31, -8, -8, true]] as const).slice(0, lv * 2).forEach(([n, t0, dx, dy, flip]) => play(s.back, s, n, (clampedP - t0) * fx.dur, s.bb.cx + dx * u, s.bb.cy + dy * u, { flip }));
+        const f = step4(clampedP, 0.1, 0.22, 0.62), a = f === 3 ? (1 - clampedP) / 0.38 : 1;
+        if (!(s ? frame64(s.front, flurryImg, f, s.bb.cx, s.bb.cy, whole(s.half * (lv > 1 ? 1.35 : 1)), a) : frame64(cx, flurryImg, f, tx, ty, fitScale(body, 1.05), a)))
           crescent(cx, { x: tx, y: ty + 8, r: 32, a0: -2.5, a1: -0.2, tilt: -0.6, squash: 0.5, width: 16, pal: PAL.gold, sparks: 8, seed: 11 }, clampedP / 0.8);
         break;
       }
       case 'skill_bulwark':
-        if (!drawPhalanx(clampedP, fxStage(),fx.skillLevel)) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
+        if (!drawPhalanx(clampedP, fxStage(fx.skillLevel))) domeArcs(cx, tx, GROUND_Y, clampedP, PAL.ice, 25, 7);
         break;
       case 'skill_freeze':
-        if (drawClassFx('skill_freeze', clampedP, fxStage())) break;
+        if (drawClassFx('skill_freeze', clampedP, fxStage(fx.skillLevel))) break;
         rayImplode(cx, { x: tx, y: ty, rays: 8, len: 30, width: 4, pal: PAL.ice, seed: 121 }, clampedP / 0.55);
         rayBurst(cx, { x: tx, y: ty, rays: 6, len: 20, width: 5, pal: PAL.ice, delay: 0.5, tilt: 0.4, seed: 122 }, clampedP);
         motes(cx, tx, ty + 10, clampedP, PAL.ice, 8, 14, 123);
