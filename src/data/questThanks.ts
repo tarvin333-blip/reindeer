@@ -36,6 +36,7 @@ export const THANKS: Record<string, string> = {
   qs_stall: 'Your name over a stall! Price it fair and they will come back.',
   qs_stall_sold: 'Three sales. You have a merchant\'s smile now, watch out.',
   qs_winter_market: 'Ah, you found the good shelf. It only comes out for those who saved the winter.',
+  qs_auto: 'It won! Slowly, and by accident here and there, but it won.',
   qs_doll: 'Look at that, it already follows you around. Keep some cookies in your pocket.',
   qs_board: 'A board should feel like home. You will be staring at it for a while.',
   qs_buy: 'A packed bag weighs less than regret. Off you go.',

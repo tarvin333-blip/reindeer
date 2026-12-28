@@ -17,7 +17,7 @@ import { getBondLevel } from './tavernData';
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
   | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'deep_fish' | 'deep_new' | 'deep_rare' | 'tackle' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'evolve' | 'fish'
-  | 'class_power' | 'art_up' | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
+  | 'auto_win' | 'class_power' | 'art_up' | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'avatar_help' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
 
@@ -221,6 +221,9 @@ export const QUESTS: QuestDef[] = [
   { id: 'qs_doll', chain: 'dolls', npc: 'shop', title: 'A Little Company', target: 1, minLevel: 5, state: s => s.doll && s.dolls?.includes(s.doll) ? 1 : 0,
     teach: 'Shop > <b>DOLLS</b>: a helper doll flies after you and helps a little in PvE. Save up for one, or wait until a guardian drops one.',
     goal: 'Take a helper doll along', reward: { coins: 200 }, go: { fac: 'shop', sub: 'dolls' } },
+  { id: 'qs_auto', chain: 'dolls', npc: 'shop', title: 'Let Them Try', target: 1, key: 'auto_win', minLevel: 5, when: s => !!s.dolls?.length,
+    teach: 'A helper doll can play an ordinary Wilds fight for you: press <b>AUTO</b> beside the board. It is slow and not very clever.',
+    goal: 'Win a fight with AUTO on', reward: { coins: 150 }, go: 'wilds' },
   { id: 'qs_buy', npc: 'shop', title: 'Pack Your Bag', target: 1, key: 'buy',
     teach: 'Buffs and food from the <b>Item Shop</b> go into your <b>🎒 Bag</b>. Nothing is used automatically.',
     goal: 'Buy 1 item', reward: { coins: 50 }, go: { fac: 'shop' } },

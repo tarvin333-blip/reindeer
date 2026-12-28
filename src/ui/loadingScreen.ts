@@ -41,7 +41,7 @@ const LOADING_TIPS: string[] = [
   'Hell rewards double Normal battle coins and EXP. Quick Kill is disabled in Hard and Hell; First Strike still works.',
   'Hard zones have faster enemy ATB and more elites. Clear their guardians in order for +50% coins and EXP; Normal and PvP stay unchanged.',
   'Skills grow with you: LV.3 and LV.5 make them bigger, and you can see it.',
-  'Item Shop > DOLLS: a helper doll flies after you and helps a little. Guardians drop one now and then.',
+  'A helper doll helps a little, and can AUTO play ordinary monsters. Item Shop > DOLLS.',
   'Lost a hero? YOUR HEROES > BACKUPS keeps a daily copy of each one, and one from before you deleted it.',
   'Tap ⚙️ (village top bar or title screen) for sound, 18+ mode, cloud save and a short MANUAL of every system.',
   'Boss raid: answer your partner\'s ULT with yours within 12 seconds for a DUO FINISH.',

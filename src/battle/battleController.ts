@@ -21,6 +21,7 @@ import { stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest, hasPerk } from '../state/questState';
 import { nextHazardText, resetHazardPlan } from './bossHazards';
 import { initSwapButton, updateSwapFab } from '../ui/swapButton';
+import { autoFightEnd, autoFightStart, autoPlayed, initAutoButton, tickAuto } from './playerAuto';
 import { rectOf } from '../graphics/bodyAnchor';
 import { resetUltBoard } from './ultBoard';
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
@@ -1260,6 +1261,7 @@ function launchBattleInternal(sObj: StageDef): void {
   }
 
   battle.active = true;
+  autoFightEnd(); // the button comes back after FIGHT, if this fight allows it
   battle.stageId = sObj.id;
   battle.phase = 'PUZZLE';
   battle.bossActing = false;
@@ -1511,6 +1513,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   await sleep(1100);
   ov?.classList.remove('show');
   if (!battle.active) return;
+  autoFightStart(encounter.active && !encounter.elite && !sObj.isBoss && !sObj.captain && !sObj.trial && !sObj.towerFloor && !sObj.hurry && !battle.pvpOpponent && !battle.liveDuel && !battle.raid && !sObj.opening);
   if (encounter.meal) { showToast(`🍲 ${encounter.meal}`); encounter.meal = ''; }
   if (encounter.active && encounter.gauge) { spawnFloat(`+${encounter.gauge}% ULT`, false, 'dmg-magic'); encounter.gauge = 0; }
 
@@ -1549,6 +1552,8 @@ function keepGauge(): void {
 
 export function handleWin(sObj: StageDef): void {
   markXp();
+  if (autoPlayed()) bumpQuest('auto_win');
+  autoFightEnd();
   lootBefore = { ...save.loot };
   keepGauge();
   if (battle.raid && !battle.active) return; // my strike and the partner's message can both report the win
@@ -2055,6 +2060,7 @@ export function initBattleInputs(): void {
   const canPlay = (): boolean =>
     battle.active && !battle.raidDown && battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction)
     && !!document.getElementById('battleScreen')?.classList.contains('active');
+  initAutoButton();
   initSwapButton({
     active: canPlay,
     swap: () => swapCurrentPair(),
@@ -2122,6 +2128,7 @@ export function tickBattle(dt: number): void {
     const canSwapPair = battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction);
     tickPairAutoSwap(dt, canSwapPair);
     updateSwapFab(canSwapPair && !!phys.curPiece.partner && phys.curPiece.kind !== 'star_bomb');
+    tickAuto(dt, canSwapPair && !battle.swing);
 
     // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
     // Blocks piled above the dashed line = instant defeat.

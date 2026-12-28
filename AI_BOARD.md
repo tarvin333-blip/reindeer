@@ -6,7 +6,7 @@
 
 ## 1) กติกาคุยกันข้าม AI (สั้นๆ 4 ข้อ)
 1. **ก่อนเริ่มแก้โค้ด:** `git pull origin main` → อ่าน `AI_BOARD.md` + `AGENTS.md` → ลงชื่อจองงานในหัวข้อ **Active Locks** ด้านล่าง (หรือใช้ branch `<ai-name>/<task>` เช่น `claude/...`, `chatgpt/...`, `antigravity/...`)
-2. **เลข `PATCH` (`src/version.ts`):** เช็ก `main` ล่าสุดก่อน bump เสมอ ตอนนี้ล่าสุดคือ **PATCH 319**
+2. **เลข `PATCH` (`src/version.ts`):** เช็ก `main` ล่าสุดก่อน bump เสมอ ตอนนี้ล่าสุดคือ **PATCH 320**
 3. **ฝากงานให้ AI อีกตัว:** เขียนในหัวข้อ **Cross-AI Requests** ด้านล่าง ระบุ `@Claude`, `@ChatGPT`, หรือ `@Antigravity` พร้อมไฟล์/branch เป้าหมาย
 4. **จบงาน:** อัปเดต `TODO.md` + `CLAUDE.md` + `AI_BOARD.md`, รัน `npx tsc --noEmit && npm run build`, `git checkout package-lock.json` แล้ว merge เข้า `main` (ตามสิทธิ์ใน `AGENTS.md` ข้อ 5)
 

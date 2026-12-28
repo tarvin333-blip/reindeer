@@ -5061,3 +5061,12 @@ canvas.board-preview.held { cursor:grabbing; }
 #campDrawer .doll-shop .icon-tile { width: 48px; min-width: 0; }
 #campDrawer .doll-shop .gear-eq { position: absolute; left: 3px; top: 3px; font-size: 11px; color: #fff; background: var(--sage-d); padding: 0 3px; line-height: 1.2; }
 .doll-preview { flex: 1 0 152px !important; width: 300px; height: 152px; max-height: 152px; align-self: center; margin: auto 0; }
+
+/* PATCH 320: the helper doll's AUTO, bottom right of the board */
+.auto-fab { position: absolute; right: 4px; bottom: 6px; z-index: 6; display: none; flex-direction: column; align-items: center; gap: 2px;
+  width: 48px; padding: 5px 0 4px; border: 3px solid var(--ink, #3d3347); border-radius: 8px !important; background: var(--cream, #fffaf0); color: var(--ink, #3d3347);
+  opacity: 0.7; cursor: pointer; font-family: inherit; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.auto-fab.show { display: flex; }
+.auto-fab span { font-family: 'Press Start 2P', monospace; font-size: 7px; }
+.auto-fab b { font-size: 16px; line-height: 1; }
+.auto-fab.on { background: var(--gold, #f2cf72); opacity: 0.95; }

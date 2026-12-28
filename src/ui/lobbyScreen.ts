@@ -1725,7 +1725,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       ${DOLLS.map(q => `<button class="icon-tile ${q === d ? 'sel' : ''}" onclick="selectGridItem('doll','${q.id}')" aria-label="${q.name}"><canvas class="px" data-doll="${q.id}" width="20" height="20"></canvas>${ownsDoll(save, q.id) ? wornDoll(save) === q ? '<span class="gear-eq">E</span>' : '' : '<span class="slot-lock">🔒</span>'}</button>`).join('')}
       </div><canvas class="px doll-preview" width="150" height="76" aria-hidden="true"></canvas></div>
       <div class="px-inset info-panel"><div class="info-head"><b>${d.name}</b><span class="info-tag">${d.does}</span></div>
-      <div class="info-text">${d.about}<br/><span style="color:var(--ink-muted);">${owned ? 'Flies after you and helps in PvE. One at a time.' : 'Guardians carry one now and then, too.'}</span></div>
+      <div class="info-text">${d.about}<br/><span style="color:var(--ink-muted);">${owned ? 'Flies after you and helps in PvE. One at a time.' : 'Unlocks AUTO for ordinary monsters.'}</span></div>
       <div class="info-actions">${owned ? '' : price(d.price)}<button class="px-btn ${flies ? '' : 'btn-gold'}" ${!owned && save.coins < d.price ? 'disabled' : ''} onclick="dollAct('${d.id}')">${flies ? 'SEND HOME' : owned ? 'TAKE ALONG' : 'BUY'}</button></div></div>`;
     container.querySelectorAll<HTMLCanvasElement>('[data-doll]').forEach(el => drawDollIcon(el, el.dataset.doll!));
     previewDoll(container.querySelector<HTMLCanvasElement>('.doll-preview')!, d.id);
