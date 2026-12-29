@@ -5115,3 +5115,8 @@ canvas.board-preview.held { cursor:grabbing; }
 #campDrawer .path-row .path-card b { color: #fdf3df; text-shadow: 1px 1px 0 #1d1a2c; }
 #campDrawer .path-row .path-card .gear-eq { position: absolute; top: 2px; right: 3px; bottom: auto; left: auto; }
 #campDrawer .path-row .path-card { height: 108px; min-height: 108px; justify-content: space-between; }
+
+/* DEV menu (PATCH 335): tabs and plain rows */
+.dev-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.dev-box .dev-row .set-tile { min-height: 40px; padding: 6px 3px; }
+.dev-box .set-head .set-tab { flex: 1; }

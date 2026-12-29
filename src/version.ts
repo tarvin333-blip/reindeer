@@ -1,9 +1,9 @@
 declare const __GIT_HASH__: string;
 
 /** Bump on every merge to main so the player can see which build is live. */
-export const PATCH = 334;
+export const PATCH = 335;
 /** What is new, in one short line: it runs past players who still have the older build (updateCheck.ts). */
-export const WHATS_NEW = 'Ice Mage: two new paths after the story, read them in the Cabin, PATH tab';
+export const WHATS_NEW = 'Small tidy up behind the scenes';
 export const BUILD = typeof __GIT_HASH__ === 'string' ? __GIT_HASH__ : 'dev';
 
 export function showPatchLabel(): void {
