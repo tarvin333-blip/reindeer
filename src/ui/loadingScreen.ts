@@ -61,6 +61,7 @@ const LOADING_TIPS: string[] = [
   'Beat Normal Krampus to unlock Winter Market goods at Shop LV.6–10. Supply packs deliver items immediately; Star Fragments are not sold.',
   'Shop items go into your 🎒 bag. Open it from the top bar (or the gold BAG button in the Wilds) to eat soup and heal, or arm a buff for your next fight.',
   'Skill trees: unlock a skill to open the next one in its branch. The ★ capstone at the bottom is the strongest.',
+  'Attack ULTs hit the moment they land. At the Last Stand line, the rest rides your next strike.',
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
   'Every hero walking in your village is a real player who is there right now. Tap one to say hello with a friend request.',
   'Your class passive has five ranks in Cabin, SKILLS, ART. Ranks 3 and 5 add new moves.',

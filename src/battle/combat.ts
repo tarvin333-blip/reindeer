@@ -847,11 +847,25 @@ export async function useClassSkill(): Promise<void> {
     }
   }
 
+  // PATCH 322 (user): an ULT takes the enemy's HP the moment it lands. The strength is what it had when it rode the
+  // next strike (the usual combo, and the crit where it was sure). It keeps the skill rules: whatever the Last Stand line
+  // holds back is not lost, it goes into the next strike.
+  const pow = Math.max(getComboMult(), save.comboPar ?? 1.6);
+  const ultBlow = (base: number, mult = 1): void => {
+    const raw = base * pow * mult, sObj = getActiveStageObj();
+    const armor = Math.min(0.65, 0.14 + (sObj.zone - 1) * 0.10 + (sObj.isBoss ? 0.12 : 0.04));
+    const full = Math.max(6, Math.round(raw * frozenVuln() * raidAtkMult() * (1 - armor)));
+    const d = applyAutoSkillDamage(raw), rest = Math.round(base * Math.max(0, full - d.hp - d.sh) / full);
+    hitFloat(d, 'dmg-crit');
+    if (rest > 0) { battle.turnDmg += rest; spawnFloat(`+${dealt(rest)} POWER`, false, 'dmg-heavy skill-name'); }
+    strikeStop('last');
+    notifyHudUpdate();
+  };
+
   if (c === 'scythe') {
     const scLv = ultLevel('scythe');
     const reapDmg = Math.round(battle.playerAtk * 2 + battle.playerMag * 2);
     const fz = scLv >= 5 ? 6 : scLv >= 3 ? 5 : 3.5; // ULT LV.3: longer freeze + bigger heal
-    battle.turnDmg += reapDmg;
     const cut = REAPER_ULT_MS * HARVEST.hit, wait = cut / 1000, ctr = battle.skillCtr;
     const live = (): boolean => battle.active && battle.skillCtr === ctr;
     if (battle.bossFreezeTimer <= 0) holdFreezeFx(cut); // held while the spirit comes, frozen by the cut
@@ -868,17 +882,12 @@ export async function useClassSkill(): Promise<void> {
     window.setTimeout(() => {
       if (live()) void scytheReap(12 + battle.playerAtk * 0.5, scLv >= 2 ? 2 : 1, showHeal).then(() => window.setTimeout(showHeal, 1000)); // LV.2: 2 rows
     }, REAPER_ULT_MS * HARVEST.fade - 160);
-    window.setTimeout(() => {
-      if (!live()) return;
-      spawnFloat(`❄ ${fz}s!`, true, 'dmg-crit');
-      window.setTimeout(() => { if (live()) spawnFloat(`+${dealt(reapDmg)} POWER`, false, 'dmg-heavy skill-name'); }, 700);
-      spawnFlyOrb(phys.cw * 0.5, phys.ch * 0.3, 'bTurnDmgWrap', '#83a8c2', '#567a94', `❄ +${dealt(reapDmg)}`, 800, 0);
-    }, cut + 520);
+    window.setTimeout(() => { if (live()) ultBlow(reapDmg); }, cut + 60);
+    window.setTimeout(() => { if (live()) spawnFloat(`❄ ${fz}s!`, true, 'dmg-crit'); }, cut + 520);
     showToast(`❄️ Enemy frozen ${fz}s, +${heal} HP`);
   } else if (c === 'archer') {
     const aLv = ultLevel('archer');
     const rainDmg = Math.round(battle.playerAtk * 3 * (aLv >= 5 ? 2 : aLv >= 3 ? 1.5 : 1)); // ULT LV.3: +50%
-    battle.turnDmg += rainDmg;
     battle.turnCritBonus += 100;
     const ctr = battle.skillCtr, live = (): boolean => battle.active && battle.skillCtr === ctr;
     spawnCombatVfx('boss', 'archer_skill', ARCHER_ULT_MS);
@@ -889,7 +898,7 @@ export async function useClassSkill(): Promise<void> {
     }, ARCHER_ULT_MS * RAIN.rain[0]);
     window.setTimeout(() => {
       if (!live()) return;
-      spawnFloat(`+${dealt(rainDmg)} POWER`, false, 'dmg-heavy skill-name');
+      ultBlow(rainDmg, battle.playerCritMult);
       window.setTimeout(() => { if (live()) aimLock(() => { SFX.classAttack('archer', 3, 0); spawnFloat('✦ SURE CRIT', true, 'dmg-crit'); }); }, 750);
     }, ARCHER_ULT_MS * RAIN.hit + 260);
     // the burst's heart falls into the hero's hand: the piece being aimed turns into the free Star Bomb
@@ -910,10 +919,12 @@ export async function useClassSkill(): Promise<void> {
     battle.playerHasteTimer = Math.max(battle.playerHasteTimer, sLv >= 5 ? 13 : sLv >= 3 ? 10 : 7.0); // ULT LV.3: longer haste
     spawnCombatVfx('boss', 'striker_skill', STRIKER_ULT_MS);
     rushDash();
+    const dashDmg = Math.round(battle.playerAtk * 2 * (sLv >= 5 ? 2 : sLv >= 3 ? 1.5 : 1));
     const ctr = battle.skillCtr; // the stag runs on, off the stage and down over the board
     window.setTimeout(() => {
       if (battle.active && battle.skillCtr === ctr) void strikerXSlash((14 + battle.playerAtk * 0.6) * (sLv >= 5 ? 2 : sLv >= 3 ? 1.5 : 1), sLv >= 2);
     }, STRIKER_ULT_MS * RUSH.ram); // LV.2: third slash, LV.3: +50%
+    window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) ultBlow(dashDmg); }, STRIKER_ULT_MS * RUSH.burst);
     spawnFloat('⚡ HASTE +35%', false, 'dmg-crit');
     setTimeout(() => spawnFloat('✦ CRIT +25%', false, 'dmg-heavy'), STRIKER_ULT_MS * RUSH.burst + 260);
     showToast('⚡ Faster strikes, CRIT +25%');
@@ -931,10 +942,9 @@ export async function useClassSkill(): Promise<void> {
     // Each effect lands when the player SEES it: the blow, then the junk thrown at the enemy, then the shield.
     window.setTimeout(() => {
       if (!live()) return;
-      battle.turnDmg += blow; // (the board's jolt booms in the same moment)
-      triggerAppShake(true);
+      triggerAppShake(true); // (the board's jolt booms in the same moment)
       reel();
-      spawnFloat(`+${dealt(blow)} POWER`, false, 'dmg-heavy skill-name');
+      ultBlow(blow);
       if (vLv >= 3) {
         battle.bossAtb = 0;
         staggerStars();
@@ -943,11 +953,10 @@ export async function useClassSkill(): Promise<void> {
       void vanguardGroundPound(12 + battle.playerAtk * 0.5, rows, shieldLanding(), (n, stones) => {
         if (!live()) return;
         const dmg = (n + stones * STONE_THROW) * 30;
-        battle.turnDmg += dmg;
         if (stones) { bumpQuest('class_block', stones); stoneShield(stones); }
         reel();
         spawnCanvasText(phys.cw * 0.5, phys.gridY + phys.cellSize * 3, [n ? `JUNK x${n}` : '', stones ? `STONE x${stones}` : ''].filter(Boolean).join(' + ') + '!', '#ffc62e', n && stones ? 16 : 20);
-        spawnFloat(`+${dealt(dmg)} POWER`, false, 'dmg-crit skill-name');
+        if (dmg > 0) ultBlow(dmg);
         notifyHudUpdate();
       }, () => {
         if (!live()) return;
@@ -968,7 +977,6 @@ export async function useClassSkill(): Promise<void> {
     battle.bossFrozen = true;
     battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz + wait);
     battle.bossChillTimer = Math.max(battle.bossChillTimer, 6.0 + wait);
-    battle.turnDmg += mDmg;
     spawnCombatVfx('boss', 'frost_skill', FROST_ULT_MS);
     const perCol = ultLevel('frost')>=5?4:ultLevel('frost') >= 2 ? 3 : 2, ctr = battle.skillCtr;
     for (let i = 0; i < 6; i++) window.setTimeout(() => { if (battle.active) SFX.click(); }, FROST_STOP_MS * Math.sqrt((i + 1) / 7));
@@ -985,7 +993,7 @@ export async function useClassSkill(): Promise<void> {
     window.setTimeout(() => {
       if (!battle.active || battle.skillCtr !== ctr) return;
       spawnFloat(`❄ ${fz}s!`, true, 'dmg-crit');
-      window.setTimeout(() => { if (battle.active) spawnFloat(`+${dealt(mDmg)} POWER`, false, 'dmg-magic skill-name'); }, 700);
+      window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) ultBlow(mDmg); }, 120);
     }, FROST_ULT_MS * CLOCK.crack + 120);
     showToast(`❄️ Enemy frozen ${fz}s`);
   } else if (c === 'cleric') {

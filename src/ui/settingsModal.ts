@@ -126,7 +126,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Auto skills fire by themselves when you break N blocks of their colour (side panel shows progress).',
       'A star on the weapon and a dark stage = a big move is coming out, yours or the enemy\'s. The picture hangs for a moment on hard hits, but your blocks never stop.',
       'ULT gauge: what is left after a fight stays for the next one. It empties when you go back to the village (the Cabin keeps a head start). PvP and Raid always start fresh.',
-      'ULT button: fills over the fight. Every ULT also reaches your board and shows what it does: snow freezes the top blocks, the Vanguard throws all enemy junk at the enemy (+30 damage each) and crushes the bottom rows, milk turns columns one colour.'
+      'ULT button: fills over the fight. An attacking ULT takes the enemy’s HP the moment it lands (the Last Stand line still needs a strike; what it holds back rides your next one). Every ULT also reaches your board and shows what it does: snow freezes the top blocks, the Vanguard throws all enemy junk at the enemy (+30 damage each) and crushes the bottom rows, milk turns columns one colour.'
     ]
   },
   {
