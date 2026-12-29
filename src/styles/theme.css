@@ -4386,11 +4386,11 @@ canvas.board-preview.held { cursor:grabbing; }
 .hs-line { font-size: 16px; line-height: 1.2; } .hs-line em { font-style: normal; color: #ffd98e; font-weight: 700; }
 .hs-line.dim { color: #b9b3d8; font-size: 14px; } .hs-line.warn { color: #ffb3a6; }
 #heroSelectScreen .hs-del { top: 50%; right: 11px; margin-top: -18px; width: 36px; height: 36px; background: #0003; border: 0; }
-.hs-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; flex: none; }
-.hs-slots .pick-slot { height: 82px; }
-.hs-slots b { font-size: 13px; line-height: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hs-slots .empty { background-image: linear-gradient(#3b416b, #262a4a); }
-.hs-slots .empty span { height: 40px; font-size: 38px; color: #ffd98e; }
+.sel-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; flex: none; }
+.sel-row .pick-slot { height: 82px; }
+.sel-row b { font-size: 13px; line-height: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-row .empty { background-image: linear-gradient(#3b416b, #262a4a); }
+.sel-row .empty span { height: 40px; font-size: 38px; color: #ffd98e; }
 #heroSelectScreen .hs-play { font-size: 23px; letter-spacing: 1px; }
 #heroSelectScreen .hs-account { color: #d9d3f2; font-size: 13px; padding: 0; flex: none; }
 
@@ -4431,7 +4431,7 @@ canvas.board-preview.held { cursor:grabbing; }
 .cs-unlock span { position: relative; display: block; text-align: center; font-size: 14px; line-height: 18px; }
 #classSelectScreen .pick-actions .px-input { flex: 0 0 41%; min-width: 0; font-size: 17px; padding: 6px 9px; }
 @media (max-height: 700px) {
-  .hs-slots .pick-slot { height: 66px; } .hs-slots .pick-slot canvas { width: 36px; height: 36px; } .hs-slots .empty span { height: 32px; font-size: 32px; }
+  .sel-row .pick-slot { height: 66px; } .sel-row .pick-slot canvas { width: 36px; height: 36px; } .sel-row .empty span { height: 32px; font-size: 32px; }
   .hs-plate { min-height: 70px; padding-top: 7px; padding-bottom: 7px; }
   #classSelectScreen .cs-hero-title { font-size: 18px; }
   .cs-slots .pick-slot { height: 46px; }
@@ -5122,9 +5122,9 @@ canvas.board-preview.held { cursor:grabbing; }
 .dev-box .set-head .set-tab { flex: 1; }
 
 /* HERO & GEAR (PATCH 336): slots inside the hero card, a fixed panel that compares */
-.hs-slots { display: flex; flex-direction: column; gap: 3px; justify-content: center; flex-shrink: 0; }
-#campDrawer .hs-slots .eq-tile { width: 40px; height: 40px; min-height: 0; padding: 0; }
-#campDrawer .hs-slots .eq-tile canvas { width: 32px; height: 32px; }
+.hero-strip .hs-slots { display: flex; flex-direction: column; gap: 3px; justify-content: center; flex-shrink: 0; }
+#campDrawer .hero-strip .hs-slots .eq-tile { width: 40px; height: 40px; min-height: 0; padding: 0; }
+#campDrawer .hero-strip .hs-slots .eq-tile canvas { width: 32px; height: 32px; }
 .hero-strip .hs-grid i, .cmp-grid i { font-style: normal; font-size: 11px; color: var(--ink-muted); }
 #campDrawer .hero-strip .hs-btns { flex-direction: row; gap: 3px; margin-top: auto; }
 #campDrawer .hero-strip .hs-btns .px-btn { flex: 1; width: auto; min-width: 0; height: 26px; }
@@ -5187,3 +5187,27 @@ canvas.board-preview.held { cursor:grabbing; }
   #campDrawer:has(.skill-tree) .theme-cabin :is(.shop-rpg-bubble,.shop-rpg-npc-col,.shop-rpg-nameplate) { display: none; }
   #campDrawer:has(.skill-tree) .theme-cabin .shop-rpg-info-col { flex: 1; flex-direction: row; align-items: center; }
 }
+
+/* YOUR HEROES (PATCH 340): the hero fills the stage in front of their own home, kit at both sides, facts below */
+#heroSelectScreen .pick-head .gear-btn, #classSelectScreen .pick-head .gear-btn { padding: 0 3px; height: 38px; }
+#heroSelectScreen .pick-head .ui-ic, #classSelectScreen .pick-head .ui-ic { width: 28px; height: 28px; background-size: auto; zoom: 1; }
+.sel-home { position: absolute; left: -10px; right: -10px; top: -58px; bottom: -34px; width: calc(100% + 20px); height: calc(100% + 92px); z-index: -1; opacity: 0; -webkit-mask-image: linear-gradient(#000 86%, #0000); mask-image: linear-gradient(#000 86%, #0000); filter: brightness(.8); }
+.sel-home.on { opacity: 1; }
+.sel-kit { position: absolute; top: 4px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.sel-kit.left { left: -2px; } .sel-kit.right { right: -2px; }
+.sel-kit i { font-style: normal; font-size: 12px; line-height: 1; padding: 2px 5px; color: #ffe9b0; background: #14102ac7; }
+.sel-tile { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border: 0 solid; border-image: url('/assets/ui/slot_oak.png') 8 fill / 7px stretch; background: #262a4a; }
+.sel-tile[data-rar="rare"] { border-image-source: url('/assets/ui/slot_frost.png'); }
+.sel-tile[data-rar="epic"] { border-image-source: url('/assets/ui/slot_violet.png'); }
+.sel-tile[data-rar="legendary"] { border-image-source: url('/assets/ui/slot_gold.png'); }
+.sel-tile canvas { width: 32px; height: 32px; image-rendering: pixelated; position: relative; }
+.sel-tile.unit { width: 36px; height: 36px; border-image: none; background: #14102a9c; border: 1px solid #c08a3c; }
+.sel-tile b { position: absolute; right: 2px; bottom: 1px; font-size: 12px; line-height: 1; padding: 0 2px; background: #14102ad9; color: #ffd98e; }
+#heroSelectScreen .hs-hero img, #heroSelectScreen .hs-hero canvas { height: 102%; margin-bottom: 0; }
+#heroSelectScreen .hs-plate { min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; text-align: left; padding: 8px 12px; }
+#heroSelectScreen .hs-plate:not(:has(.sel-who)) { flex-direction: column; text-align: center; }
+.sel-who { min-width: 0; flex: 1; } .sel-who .hs-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel-stats { flex: none; display: grid; grid-template-columns: auto auto; gap: 3px 12px; font-size: 17px; }
+.sel-row .pick-slot em { position: absolute; left: 6px; top: 5px; z-index: 1; font-style: normal; font-size: 13px; line-height: 1; padding: 1px 3px; background: #14102ad9; color: #ffd98e; }
+#heroSelectScreen .hs-account span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#classSelectScreen .pick-title { font-size: 17px; letter-spacing: 0; white-space: nowrap; }

@@ -27,6 +27,8 @@ const HAT_TILES = ['beanie', 'helm', 'wizard', 'hood', 'crown', 'elfcap', 'summi
 /** They close round the face: antlers come through, ears and ponytails are tucked in (boxes in frame-0 pixels). */
 const HOODS = new Set(['helm', 'hood', 'summit', 'wolfhood', 'ginger', 'holly', 'krampus', 'caldera', 'astral']);
 const TUCK: Record<string, number[][]> = { striker: [[5, 7, 10, 16], [24, 26, 10, 16]], frost: [[-4, 6, 0, 20]], archer: [[5, 6, 12, 16], [9, 12, 3, 8]], scythe: [[8, 11, 8, 10]] };
+/** How far the Sage's ponytail moves when a hat sits on her head. */
+const LOW_TAIL = [3, 6];
 /** Horns, ears or a crest of their own: no antlers through these. */
 const OWN_HORNS = new Set(['wolfhood', 'krampus', 'caldera']);
 /** These are antlers: the hero's own antlers take their colour, a jewel sits on the brow. */
@@ -249,7 +251,7 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
   const bank = Math.floor(n / STRIDE), col = n % STRIDE;
   const start = (bank * 3 * src.width + col) * W;
   if (form) {
-    const tile = hatTile(g.head), own = form === 'witch' && !g.head, tuck = form === 'sage' && tile >= 0 && HOODS.has(HAT_TILES[tile]); // no hat: the Witch has one of her own; a hood takes the Sage's ponytail in
+    const tile = hatTile(g.head), own = form === 'witch' && !g.head, tuck = form === 'sage' && tile >= 0, low = tuck && !HOODS.has(HAT_TILES[tile]); // no hat: the Witch has one of her own; a hood takes the Sage's ponytail in
     const at = (bank: number, x: number, y: number): number => ((((n / FORM_COLS) | 0) + bank * FORM_ROWS) * 64 + y) * src.width * 4 + (n % FORM_COLS * 64 + x) * 4;
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
       const X = x + L.x, Y = y + L.y, i = Y * W + X;
@@ -260,6 +262,12 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
       if (!src.data[s + 3]) continue;
       set(i, [src.data[s], src.data[s + 1], src.data[s + 2]]);
       if (s !== hat && src.data[at(1, x, y) + 3]) mark[i] = 2;
+    }
+    // Her ponytail is tied higher than any brim, so a hat would leave it hanging in the air: with a hat it is tied low, at the nape (PATCH 340).
+    if (low) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const a = at(0, x, y), b = at(2, x, y), i = (y + L.y + LOW_TAIL[1]) * W + x + L.x + LOW_TAIL[0];
+      if (!src.data[a + 3] || src.data[at(1, x, y) + 3] || (src.data[b + 3] && src.data[a] === src.data[b] && src.data[a + 1] === src.data[b + 1] && src.data[a + 2] === src.data[b + 2])) continue;
+      if (x + L.x + LOW_TAIL[0] < W && y + L.y + LOW_TAIL[1] < W && !o[i * 4 + 3]) set(i, [src.data[a], src.data[a + 1], src.data[a + 2]]);
     }
   } else if (pivot) {
     // Full pose and bare grip share every pixel except the default sword.
@@ -350,19 +358,22 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
       const i = (oy + y) * W + ox + x;
       if (oy + y >= 0 && oy + y < W && ox + x >= 0 && ox + x < W && mark[i] !== 1 && mark[i] !== 5) { o[i * 4 + 3] = 0; mark[i] = 0; }
     }
+    const cut = new Uint8Array(W * W); // 1 = hair taken away for the hat, 2 = the hat itself
     for (let x = 0; x < 32; x++) {
       const X = hx + x;
       if (X < 0 || X >= W) continue;
       let top = 0;
       while (top < 28 && !hats.data[px(x, top) + 3]) top++;
       if (top === 28) top = X >= ox + h.x0 - 2 && X <= ox + h.x1 + 1 ? 12 : 0; // beside the hat: only what stood on the head
-      for (let y = 0; y < top; y++) { const i = (hy + y) * W + X; if (hy + y >= 0 && !mark[i]) o[i * 4 + 3] = 0; }
+      for (let y = 0; y < top; y++) { const i = (hy + y) * W + X; if (hy + y >= 0 && !mark[i] && o[i * 4 + 3]) { o[i * 4 + 3] = 0; cut[i] = 1; } }
       for (let y = 0; y < 28; y++) {
         const Y = hy + y, s = px(x, y), i = Y * W + X;
         if (Y < 0 || Y >= W || !hats.data[s + 3] || mark[i] === 1 || mark[i] === 2 || mark[i] === 5) continue;
-        if (open(s)) { if (!o[i * 4 + 3]) set(i, [30, 26, 44]); } else { set(i, [hats.data[s], hats.data[s + 1], hats.data[s + 2]]); mark[i] = 0; }
+        if (open(s)) { if (!o[i * 4 + 3]) set(i, [30, 26, 44]); } else { set(i, [hats.data[s], hats.data[s + 1], hats.data[s + 2]]); mark[i] = 0; cut[i] = 2; }
       }
     }
+    // where the hat cut through hair the new edge gets its dark line back, or it looks bitten off
+    for (let i = W; i < W * W - W; i++) if (o[i * 4 + 3] && !mark[i] && cut[i] !== 2 && [i - 1, i + 1, i - W].some(j => cut[j] === 1 && !o[j * 4 + 3])) set(i, [36, 28, 48]);
   }
 
   // crumbs of antlers and hair left hanging in the air beside the hat
