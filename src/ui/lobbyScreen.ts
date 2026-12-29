@@ -76,6 +76,7 @@ import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { unitName } from '../data/evolution';
 import { drawUnitIcon } from '../graphics/blockArt';
 import { drawMenuHero } from '../graphics/heroSprites';
+import { renderPath } from './pathTab';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { fetchProfile } from '../online/pvpService';
@@ -301,7 +302,7 @@ export function closeFacilityDrawer(): void {
   renderLobby();
 }
 
-export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills' | 'runes'): void {
+export function setCabinSubTab(sub: 'hero' | 'deck' | 'skills' | 'runes' | 'path'): void {
   SFX.click();
   uiFlags.cabinSubTab = sub;
   renderLobby();
@@ -348,7 +349,7 @@ export function openFacilityTab(id: FacilityId, sub: string): void {
   if (id === 'forge') {
     uiFlags.craftSubTab = sub as 'gear' | 'enhance' | 'units';
     if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
-  } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills' | 'runes';
+  } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills' | 'runes' | 'path';
   else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'cook' | 'quests' | 'bond';
   else if (id === 'shop' && (sub === 'buy' || sub === 'sell' || sub === 'skins' || sub === 'dolls' || sub === 'stalls')) setShopTabSilent(sub);
   openFacilityDrawer(id);
@@ -1299,9 +1300,15 @@ function renderCabinContent(container: HTMLElement): void {
       <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'deck' ? 'active' : ''}" onclick="setCabinSubTab('deck')">DECK</button>
       <button class="inv-filter-btn ${isSkills ? 'active' : ''}" onclick="setCabinSubTab('skills')">SKILLS${availableSkillPoints() > 0 ? ` <span class="cabin-extra">(${availableSkillPoints()}</span>!<span class="cabin-extra">)</span>` : ''}</button>
       <button class="inv-filter-btn ${uiFlags.cabinSubTab === 'runes' ? 'active' : ''}" onclick="setCabinSubTab('runes')">RUNES</button>
+      ${save.classId === 'frost' ? `<button class="inv-filter-btn ${uiFlags.cabinSubTab === 'path' ? 'active' : ''}" onclick="setCabinSubTab('path')">PATH</button>` : ''}
     </div>
   `;
 
+  if (uiFlags.cabinSubTab === 'path' && save.classId !== 'frost') uiFlags.cabinSubTab = 'hero';
+  if (uiFlags.cabinSubTab === 'path') {
+    renderPath(container, subTabsHtml, renderLobby);
+    return;
+  }
   if (uiFlags.cabinSubTab === 'runes') {
     renderRunes(container, subTabsHtml);
     return;

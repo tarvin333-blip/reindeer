@@ -37,6 +37,7 @@ export interface SaveState {
   inventory: string[];
   stars: Record<number, number>;
   deck: string[]; // 5 active unit IDs
+  form?: 'witch' | 'sage'; oldUlt?: boolean; // PATCH 334: the Ice Mage's high class picked in the Cabin, and whether it keeps Frozen Time
   evolved?: string[]; eggWait?: number; // PATCH 287: units in their evolved form; guardians beaten since the last Dream Egg
   unlockedUnits: string[]; // unlocked unit IDs from the 20-unit roster
   peakCoins?: number; // highest coin total ever held (class unlock progress)
@@ -235,7 +236,7 @@ export const uiFlags = {
   invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
   selectedInvId: null as string | null,
   selectedDeckSlot: 0,
-  cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills' | 'runes',
+  cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills' | 'runes' | 'path',
   craftSubTab: 'gear' as 'gear' | 'enhance' | 'units',
   tavernSubTab: 'recruit' as 'recruit' | 'cook' | 'quests' | 'bond',
   activeDrawer: null as FacilityId | null,

@@ -118,6 +118,10 @@ export const QUESTS: QuestDef[] = [
     teach: 'When the purple gauge fills, press <b>ULT</b>. Every class ULT also hits the board!',
     goal: 'Use your ULT 3 times', reward: { cores: 1 }, go: 'wilds' },
 
+  { id: 'qe_form', chain: 'form', npc: 'elder', title: 'The Second Winter', target: 5, key: 'ult', minLevel: 20, needStar: 15, when: s => s.classId === 'frost',
+    teach: 'Winter offers an Ice Mage a second path. Show me Frozen Time five times, then choose <b>Frost Witch</b> or <b>Aurora Sage</b> in Cabin > PATH. Change back whenever you like.',
+    goal: 'Use your ULT 5 times', reward: { cores: 2 }, go: { fac: 'cabin', sub: 'path' } },
+
   { id: 'qe_tricks', chain: 'tricks', npc: 'elder', title: 'Sweet Traps', target: 3, key: 'new_block', minLevel: 3,
     teach: 'Candy Slimes drop <b>moulds</b> (blast the same colour beside one). Frost Wolves plant <b>vines</b> (cut the root).',
     goal: 'Crack moulds or cut vine roots 3 times', reward: { coins: 100 }, go: 'wilds' },

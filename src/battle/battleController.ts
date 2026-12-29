@@ -168,6 +168,16 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
     title: 'Blocks of Light',
     body: 'Smite gives <b>lone blocks</b> the colour of the group beside them. It works <b>once</b>, then again after your <b>ULT</b>.'
   },
+  class_witch: {
+    pointer: 'Crack the ice!',
+    title: 'Frost Witch',
+    body: 'Freeze the enemy, then <b>break blocks</b>: its ice cracks. <b>10 cracks</b>, or the thaw, shatter it for damage.'
+  },
+  class_sage: {
+    pointer: 'Aim for the light!',
+    title: 'Aurora Sage',
+    body: 'Blocks you break in the <b>lit row</b> charge your skills <b>50% more</b>. Then the light moves to another row.'
+  },
   class_iron: {
     pointer: 'Armour hits too!',
     title: 'Iron Weight',

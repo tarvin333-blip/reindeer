@@ -5105,3 +5105,13 @@ canvas.board-preview.held { cursor:grabbing; }
 #campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel { flex-shrink: 1; min-height: 0; }
 #campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel .info-text { min-height: 0; overflow-y: auto; }
 #campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel :is(.info-actions,.info-head) { flex-shrink: 0; }
+
+/* Cabin > PATH (PATCH 334) */
+.path-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: none; }
+#campDrawer .path-row .path-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: auto; height: auto; padding: 4px 2px; aspect-ratio: auto; }
+.path-card canvas { width: 72px; height: 72px; }
+.path-card b { font-size: 13px; font-weight: 400; line-height: 1; }
+#campDrawer .path-row .path-card canvas { width: 76px; height: 76px; flex: none; }
+#campDrawer .path-row .path-card b { color: #fdf3df; text-shadow: 1px 1px 0 #1d1a2c; }
+#campDrawer .path-row .path-card .gear-eq { position: absolute; top: 2px; right: 3px; bottom: auto; left: auto; }
+#campDrawer .path-row .path-card { height: 108px; min-height: 108px; justify-content: space-between; }

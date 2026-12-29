@@ -98,7 +98,7 @@ function draw(): void {
       <div class="set-group">HIGH CLASSES</div>
       <div class="dev-classes"><button class="set-tile" data-form ${save.classId === 'frost' ? '' : 'disabled'}><canvas width="48" height="48" class="px"></canvas><b>ICE MAGE: ${dev.form ? (dev.form === 'witch' ? 'FROST WITCH' : 'AURORA SAGE') : 'NORMAL'}</b></button>
         <button class="set-tile" data-ult ${dev.form && save.classId === 'frost' ? '' : 'disabled'}><b>ULT: ${dev.form && !dev.oldUlt ? HIGH_ULT[dev.form].name.toUpperCase() : 'FROZEN TIME'}</b></button></div>
-      <p class="dev-note">FROST WITCH: blocks you break while the enemy is frozen crack its ice; it shatters when fully cracked or when it thaws. AURORA SAGE: blocks broken in the row of light charge skills twice. Not in PvP or raids. Worn with your real hat and weapon, in the village, the Wilds and in fights. Turn off Settings > Show my hat to see the Witch's own hat. Needs an Ice Mage.</p>
+      <p class="dev-note">FROST WITCH: blocks you break while the enemy is frozen crack its ice; it shatters when fully cracked or when it thaws. AURORA SAGE: blocks broken in the row of light charge skills 50% more. Not in PvP or raids. Worn with your real hat and weapon, in the village, the Wilds and in fights. Turn off Settings > Show my hat to see the Witch's own hat. Needs an Ice Mage.</p>
       <div class="set-group">MOVE VIEWER</div>
       <div class="dev-classes">${IDS.map(id => `<button class="set-tile" data-c="${id}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${CLASSES[id].en}</b></button>`).join('')}</div>
       <div class="set-group">BOSS VIEWER</div>

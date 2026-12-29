@@ -233,6 +233,8 @@ export type TutorialEvent =
   | 'class_cut'
   | 'class_light'
   | 'class_iron'
+  | 'class_witch'
+  | 'class_sage'
   | 'class_saved';
 
 let hudUpdater: (() => void) | null = null;

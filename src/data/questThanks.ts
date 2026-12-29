@@ -98,6 +98,7 @@ export const THANKS: Record<string, string> = {
   qe_new_winter: 'A harder winter, and you met it head on.',
   qe_beyond_blizzard: 'Three lands braved twice over. There is no blizzard you do not know.',
   qe_special: 'Winter itself lent you its gift, and you used it well.',
+  qe_form: 'Two paths are open to you now. Go and read them in your cabin.',
   qe_rune: 'An old mark on a young hero. It suits you.',
   qe_tower: 'Above the clouds! What did the village look like from up there?',
   qe_summit: 'Twenty floors. I stopped waiting up at twelve, and I am sorry I did.',

@@ -122,6 +122,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'PURE: a group made of ONE unit only (3+ blocks) hits x1.5 and its unit effect is x1.5. Same-colour groups from different units still break, without the bonus.',
       'Gingerbread General alternates a rising row with two ice drops near the middle. Snowman King alternates a falling row with three ice drops in the lowest columns.',
       'ENEMY BOARD MOVES: each monster has its own HAZARD (ice to your tallest columns, bombs, curses...). Bosses also drop a junk row from the top, push a row up from below, or seal columns for a few turns. The NEXT card and faded tiles / red arrows / bars on the board show the move before it lands.',
+      'ICE MAGE PATHS: at LV.20, after Krampus, the Elder’s quest opens Frost Witch and Aurora Sage. Read and switch them in Cabin > PATH. PvE only, not in raids.',
       'PRISM: break 3 colours before your strike = combo +0.5, all 4 colours = +1.0. Teams with more colours get more out of it.',
       'Cleric Smite: extra shafts of light appear at skill levels 3 and 5. The beams descend together for one hit. Judgement strikes three times.',
       'Auto skills fire by themselves when you break N blocks of their colour (side panel shows progress).',

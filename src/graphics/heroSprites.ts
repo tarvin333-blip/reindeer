@@ -7,6 +7,7 @@ import { sharedImage } from './assetLoader';
 import { drawHero24, type HeroRenderOptions } from './heroRenderer';
 import { dev, save, isAdultMode } from '../state/saveStore';
 import { FORM_FILMS, FORM_TICK } from './formAtlas';
+import { activeForm } from '../data/highClass';
 import { weaponEnd, dressedFrame, formPath, type FormId, gearKey, gearLookSheets, glowTick, myGear, paintGlow, WORN, type GearLook } from './gearLook';
 
 interface HeroSpriteSet {
@@ -86,8 +87,8 @@ export function heroSpritePath(classId: string): string | null {
   return set ? `${import.meta.env.BASE_URL}${set.file}` : null;
 }
 
-/** The high-class look my own Ice Mage wears (DEV MODE only for now: its skills are not decided yet). */
-export const myForm = (): FormId | null => dev.form && save.classId === 'frost' && heroBattleStyle() === 'chibi' ? dev.form : null;
+/** The high-class look my own Ice Mage wears. */
+export const myForm = (): FormId | null => (heroBattleStyle() === 'chibi' ? activeForm(save, dev.form) ?? null : null);
 /** A pose of a form: which film runs since when. An attack or a hit always plays to its end, so nothing snaps back. */
 interface FormT { film: keyof typeof FORM_FILMS; t0: number; back: number }
 /** Lids: half, closed, half (80 ms each) every three seconds or so, never on the beat, now and then twice. */
