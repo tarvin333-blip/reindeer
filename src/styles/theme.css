@@ -3764,7 +3764,7 @@ body.app-zoomed .tut-spotlight-label { zoom: var(--app-zoom, 1); }
 .eq-sets { flex: 1; min-width: 0; font-size: 11.5px; line-height: 1.3; max-height: 54px; overflow: hidden; }
 .eq-sets .px-inset { margin: 0 !important; padding: 2px 5px !important; font-size: 11.5px !important; }
 .gear-tile { position: relative; }
-.gear-tile .gear-eq { position: absolute; left: 2px; top: 1px; font-size: 10px; font-weight: 700; color: #fff; background: var(--sage-d); padding: 0 2px; line-height: 1.2; }
+.icon-tile .gear-eq { position: absolute; left: 2px; top: 1px; font-size: 10px; font-weight: 700; color: #fff; background: var(--sage-d); padding: 0 2px; line-height: 1.2; }
 .fit-body .fit-tabs .inv-filter-btn { min-width: 0; flex: 1; }
 .fit-body .fit-tabs .fit-tabs-note { flex: 0 0 auto; }
 .info-head canvas.ic-16-2x { width: 32px; height: 32px; }
@@ -5129,7 +5129,7 @@ canvas.board-preview.held { cursor:grabbing; }
 #campDrawer .hero-strip .hs-btns { flex-direction: row; gap: 3px; margin-top: auto; }
 #campDrawer .hero-strip .hs-btns .px-btn { flex: 1; width: auto; min-width: 0; height: 26px; }
 #campDrawer .eq-sets { flex: none; align-self: stretch; max-height: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
-.gear-tile .gear-up { z-index: 2; position: absolute; right: 2px; top: 0; font-size: 13px; color: #6dff7a; text-shadow: 0 1px 0 #123, 1px 0 0 #123, -1px 0 0 #123; }
+.icon-tile .gear-up { z-index: 2; position: absolute; right: 2px; top: 0; font-size: 13px; color: #6dff7a; text-shadow: 0 1px 0 #123, 1px 0 0 #123, -1px 0 0 #123; }
 #campDrawerBody .hero-strip ~ .info-panel.gear-info { height: 154px; flex-shrink: 0; }
 #campDrawerBody .gear-info .info-text { flex: 1; min-height: 0; overflow-y: auto; }
 .cmp-vs { font-size: 12px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -5155,3 +5155,9 @@ canvas.board-preview.held { cursor:grabbing; }
 #bagModal .fit-tabs .inv-filter-btn { flex: 1; min-width: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; }
 #campDrawerBody .shop-info .info-text { min-height: 0; overflow-y: auto; flex: 1; }
 #campDrawerBody .shop-info .info-actions { margin-top: auto; }
+
+/* FORGE (PATCH 338) */
+#campDrawerBody .forge-info { height: 168px; flex-shrink: 0; }
+#campDrawerBody .forge-info .info-actions { margin-top: auto; }
+#campDrawer .icon-tile.dim > canvas { opacity: .4; }
+@media (max-height: 700px) { #campDrawerBody .smith-stage.small canvas { width: 160px; height: 58px; } #campDrawerBody .forge-info { height: 156px; } }

@@ -183,7 +183,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'Forge LV.10 and Tower Floor 20 unlock Windrunner Hood (speed), Glacier Plate (defense), Solstice Staff (magic) and +16 for any gear. These Epic blueprints are craft-only.',
       'Infinity 4 unlocks +17 and Infinity 8 unlocks +18. Ranks +16 to +18 always succeed. Infinity awards 1 Star Fragment per floor or 4 on guardian floors.',
       'Hard Zone 1 unlocks village LV.9 (Forge +12). Hell Zone 1 unlocks LV.10 (Forge +15). Each rank above +10 adds 18% of base stats. PvP uses up to LV.8 buildings and +10 gear.',
-      'Forge level caps the +: LV.1 = +4 … LV.7–8 = +10. SALVAGE unused gear for stones. SELL ALL in the Item Shop keeps stones and Star Fragments.'
+      'Forge: filter by slot; ✓ CAN lists only what you can make now; faded = cannot pay yet; recipes compare with what you wear. Forge level caps the +: LV.1 = +4 … LV.7–8 = +10. SALVAGE unused gear for stones. SELL ALL in the Item Shop keeps stones and Star Fragments.'
     ]
   },
   {

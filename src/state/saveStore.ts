@@ -236,6 +236,8 @@ export const uiFlags = {
   invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
   invSort: 'best' as 'best' | 'rarity' | 'new',
   gearDetail: false,
+  forgeSlot: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
+  craftCan: false,
   sellFilter: 'all' as 'all' | 'monster' | 'farm' | 'forge',
   lootSort: 'value' as 'value' | 'count' | 'zone',
   selectedInvId: null as string | null,

@@ -41,7 +41,7 @@ import {
   SHOP_CONSUMABLES,
   type FacilityId
 } from '../data/campFacilities';
-import { ITEMS, MAX_PLUS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, plusMult, type EquipSlot } from '../data/itemsAndStages';
+import { ITEMS, MAX_PLUS, RARITY_COLOR, RARITY_ORDER, STAGES, itemRarity, plusMult, type EquipSlot, type ItemDef } from '../data/itemsAndStages';
 import { blueprintReady, craftLevel, SUMMIT_FLOORS, enhanceCost, enhanceRate, FORGE_MATS, keepLoot, gearPlus, maxPlusForForge, PITY_STEP, salvageItem, salvageValue, tryEnhance } from '../data/gear';
 import { GEAR_COLOR_HEX, GEAR_COLOR_NAME, GEAR_SETS, SET_COOLDOWN, SET_MIN_CLEAR, colorBonusText, colorOfItem } from '../data/gearSets';
 import { canEquipItem, setCounts } from '../battle/gearSetFx';
@@ -350,7 +350,7 @@ const price = (coins: number, was = 0, gems = 0): string =>
 export function openFacilityTab(id: FacilityId, sub: string): void {
   if (id === 'forge') {
     uiFlags.craftSubTab = sub as 'gear' | 'enhance' | 'units';
-    if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) gridSel.enh = uiFlags.selectedInvId;
+    if (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) { gridSel.enh = uiFlags.selectedInvId; uiFlags.forgeSlot = 'all'; }
   } else if (id === 'cabin' && sub) uiFlags.cabinSubTab = sub as 'hero' | 'deck' | 'skills' | 'runes' | 'path';
   else if (id === 'tavern' && sub) uiFlags.tavernSubTab = sub as 'recruit' | 'cook' | 'quests' | 'bond';
   else if (id === 'shop' && (sub === 'buy' || sub === 'sell' || sub === 'skins' || sub === 'dolls' || sub === 'stalls')) setShopTabSilent(sub);
@@ -417,6 +417,8 @@ interface GridEntry {
   emoji?: string; // emoji shown in the tile (auto converted to a pixel icon)
   draw?: (c: HTMLCanvasElement) => void;
   dim?: boolean; // cannot pay for it
+  mark?: string; // small letter in the corner (E = worn)
+  up?: boolean; // green arrow
 }
 const gridSel: Record<string, string> = {};
 function pickSel<T extends { id: string }>(kind: string, list: T[]): T {
@@ -1349,17 +1351,7 @@ function renderCabinContent(container: HTMLElement): void {
       const r = itemRarity(sel);
       const detail = isEq || uiFlags.gearDetail;
       let body = statLine(sel, gearPlus(sel)) + gearExtraHtml(sel);
-      if (!detail) {
-        const { stats, sets } = swaps.get(sel)!;
-        const cells = STAT_ROWS.map(([k, name]) => {
-          const d = delta(st, stats, k);
-          return `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><i>${name}</i> ${stats[k]}${d ? `<em>${d > 0 ? '▲' : '▼'}${Math.abs(d)}</em>` : ''}</span>`;
-        }).join('');
-        const setRows = sets.map(c => `<div class="${c.to > c.from ? 'up' : 'down'}">${c.to > c.from ? '▲ Gain' : '▼ Lose'} ${GEAR_SETS[c.id].name} ${Math.max(c.from, c.to)}-piece</div>`).join('');
-        const had = colorBonusText(ITEMS[save.equipped[it.slot]]), has = colorBonusText(it);
-        const colour = has || had ? `<div class="${has ? '' : 'down'}">${has ? `${GEAR_COLOR_NAME[colorOfItem(it)]}: ${has}` : '▼ Lose the colour bonus'}</div>` : '';
-        body = `<div class="cmp-vs">If you swap ${gearName(save.equipped[it.slot])}:</div><div class="cmp-grid">${cells}</div>${setRows}${colour}`;
-      }
+      if (!detail) body = compareHtml(sel, swaps.get(sel)!);
       info = `<div class="info-head"><canvas id="infoIco" class="px gear-preview" style="--rim:${RARITY_COLOR[r]}" width="16" height="16"></canvas><b>${gearName(sel)}</b>
           <span class="info-tag" style="color:${RARITY_COLOR[r]};">${r.toUpperCase()} • ${shortSlot[it.slot]}</span></div>
         <div class="info-text">${body}</div>
@@ -1468,7 +1460,6 @@ function renderCabinContent(container: HTMLElement): void {
 
 const SLOT_SHORT: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
 
-/** Owned gear, best first (rarity, then + level). */
 /** The hero's numbers and set pieces if this item were worn. */
 function trySwap(id: string): { stats: Stats6; sets: ReturnType<typeof setChanges> } {
   const slot = ITEMS[id].slot, was = save.equipped[slot], before = setCounts();
@@ -1476,6 +1467,38 @@ function trySwap(id: string): { stats: Stats6; sets: ReturnType<typeof setChange
   const stats = getPlayerStats(), sets = setChanges(before, setCounts());
   save.equipped[slot] = was;
   return { stats, sets };
+}
+
+/** Hero numbers after swapping to this item, against what is worn now (PATCH 336, shared with the Forge). */
+function compareHtml(id: string, swap = trySwap(id), changedOnly = false): string {
+  const st = getPlayerStats(), it = ITEMS[id], worn = save.equipped[it.slot];
+  const cells = STAT_ROWS.filter(([k]) => !changedOnly || delta(st, swap.stats, k)).map(([k, name]) => cmpCell(name, swap.stats[k], delta(st, swap.stats, k))).join('');
+  const setRows = swap.sets.map(c => `<div class="${c.to > c.from ? 'up' : 'down'}">${c.to > c.from ? '▲ Gain' : '▼ Lose'} ${GEAR_SETS[c.id].name} ${Math.max(c.from, c.to)}-piece</div>`).join('');
+  const had = colorBonusText(ITEMS[worn]), has = colorBonusText(it);
+  const colour = has || had ? `<div class="${has ? '' : 'down'}">${has ? `${GEAR_COLOR_NAME[colorOfItem(it)]}: ${has}` : '▼ Lose the colour bonus'}</div>` : '';
+  return `<div class="cmp-vs">If you swap ${gearName(worn)}:</div><div class="cmp-grid">${cells}</div>${setRows}${colour}`;
+}
+const cmpCell = (name: string, value: number, d: number): string =>
+  `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><i>${name}</i> ${value}${d ? `<em>${d > 0 ? '▲' : '▼'}${Math.abs(d)}</em>` : ''}</span>`;
+/** One item's own numbers from one + level to the next. */
+function plusHtml(id: string, plus: number): string {
+  const it = ITEMS[id], at = (v: number, p: number) => Math.round(v * plusMult(p) * 10) / 10;
+  const cells = STAT_ROWS.map(([, name], i) => {
+    const v = [it.hp, it.atk, it.def, it.mag, it.crit, it.spd || 0][i];
+    const a = i === 5 ? at(v, plus) : Math.round(v * plusMult(plus)), b = i === 5 ? at(v, plus + 1) : Math.round(v * plusMult(plus + 1));
+    return v ? cmpCell(name, b, Math.round((b - a) * 10) / 10) : '';
+  }).join('');
+  return `<div class="cmp-grid">${cells}</div>`;
+}
+const slotTabs = (extra = ''): string => `<div class="sell-bar">${(['all', 'head', 'weapon', 'outfit'] as const).map(f =>
+  `<button class="inv-filter-btn ${uiFlags.forgeSlot === f ? 'active' : ''}" onclick="setForgeSlot('${f}')">${f === 'all' ? 'ALL' : SLOT_SHORT[f].toUpperCase()}</button>`).join('')}${extra}</div>`;
+const inSlot = (id: string): boolean => uiFlags.forgeSlot === 'all' || ITEMS[id].slot === uiFlags.forgeSlot;
+export function setForgeSlot(f: typeof uiFlags.forgeSlot): void { SFX.click(); uiFlags.forgeSlot = f; renderLobby(); }
+export function toggleCraftCan(): void { SFX.click(); uiFlags.craftCan = !uiFlags.craftCan; renderLobby(); }
+/** Picking a tile must not throw the list back to its top; another tab or filter does start at the top. */
+function keepScroll(container: HTMLElement, key: string): () => void {
+  const top = container.dataset.scrollKey === key ? container.querySelector('.fit-scroll')?.scrollTop || 0 : 0;
+  return () => { container.dataset.scrollKey = key; const l = container.querySelector('.fit-scroll'); if (l) l.scrollTop = top; };
 }
 
 function sortedGear(ids: string[]): string[] {
@@ -1505,16 +1528,23 @@ function revealSelectedGear(container: HTMLElement): void {
 }
 
 function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number): void {
-  const ids = sortedGear(save.inventory);
+  const worn = (id: string) => Object.values(save.equipped).includes(id);
+  const ids = sortedGear(save.inventory).filter(inSlot).sort((a, b) => Number(worn(b)) - Number(worn(a)));
   const sel = pickSel('enh', ids.map(id => ({ id })));
+  const ready = (id: string): boolean => {
+    const c = enhanceCost(id);
+    return gearPlus(id) < maxPlusForForge(forgeLv) && save.coins >= c.coins && (save.loot?.enh_stone || 0) >= c.stones && (save.loot?.star_frag || 0) >= c.stars;
+  };
   const entries: GridEntry[] = ids.map(id => ({
     id, label: gearName(id), rar: itemRarity(id),
     badge: gearPlus(id) ? `+${gearPlus(id)}` : undefined,
+    mark: worn(id) ? 'E' : undefined,
+    dim: !ready(id),
     draw: el => drawItemIcon16(el, id)
   }));
   const id = sel?.id;
   const have = { st: save.loot?.enh_stone || 0, sf: save.loot?.star_frag || 0 };
-  let info = `<div class="info-text">No gear yet.</div>`;
+  let info = `<div class="info-text">${uiFlags.forgeSlot === 'all' ? 'No gear yet.' : 'No gear of this kind.'}</div>`;
   if (id) {
     const it = ITEMS[id];
     const cur = gearPlus(id);
@@ -1535,19 +1565,22 @@ function renderEnhance(container: HTMLElement, subTabs: string, forgeLv: number)
     else if (cur >= cap) { body = `<b style="color:var(--berry-d);">🔒 Forge LV.${cur >= 12 ? 10 : cur >= 10 ? 9 : cur - 2} needed for +${cur + 1}</b>`; actions = salvage; }
     else {
       const ok = save.coins >= cost.coins && have.st >= cost.stones && have.sf >= cost.stars;
-      body = `+${cur} → <b>+${cur + 1}</b>: ${statLine(id, cur + 1)}<br/>Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}${it.slot === 'weapon' && nextGlow(cur) ? `<br/>✨ +${nextGlow(cur)!.at}: ${nextGlow(cur)!.name}` : ''}`;
+      body = `+${cur} → <b>+${cur + 1}</b>${plusHtml(id, cur)}Success <b style="color:${rate >= 100 ? 'var(--sage-d)' : rate >= 50 ? 'var(--gold-d)' : 'var(--berry-d)'};">${rate}%</b>${pity ? ` <span style="color:var(--ink-muted);">(+${Math.round(pity * PITY_STEP * 100)}% from ${pity} fail${pity > 1 ? 's' : ''})</span>` : ''}${rate < 100 ? ' • a fail only costs the materials' : ''}${it.slot === 'weapon' && nextGlow(cur) ? `<br/>✨ +${nextGlow(cur)!.at}: ${nextGlow(cur)!.name}` : ''}`;
       actions = `<span class="info-price">🪙 <b style="color:${save.coins >= cost.coins ? 'inherit' : 'var(--berry-d)'};">${cost.coins}</b> 🪨 <b style="color:${have.st >= cost.stones ? 'inherit' : 'var(--berry-d)'};">${have.st}/${cost.stones}</b>${cost.stars ? ` ⭐ <b style="color:${have.sf >= cost.stars ? 'inherit' : 'var(--berry-d)'};">${have.sf}/${cost.stars}</b>` : ''}</span>
         ${salvage}<button class="px-btn btn-gold" ${ok && !busy ? '' : 'disabled'} onclick="enhanceGear('${id}')">ENHANCE</button>`;
     }
     info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${gearName(id)}</b><span class="info-tag" style="color:${RARITY_COLOR[r]};">${r.toUpperCase()} • ${SLOT_SHORT[it.slot]}</span></div>
-      <div class="info-text"><span style="color:var(--ink-muted);">Now: ${statLine(id, cur)}</span><br/>${body}</div>
+      <div class="info-text">${cur >= cap || cur >= MAX_PLUS ? `<span style="color:var(--ink-muted);">Now: ${statLine(id, cur)}</span><br/>` : ''}${body}</div>
       <div class="info-actions">${actions}</div>`;
   }
+  const restore = keepScroll(container, 'enh ' + uiFlags.forgeSlot);
   container.innerHTML = subTabs + `
     <div class="smith-stage small"><canvas id="smithCanvas" class="px" width="100" height="36"></canvas>
       <div class="smith-note">MAX <b>+${maxPlusForForge(forgeLv)}</b><br/>🪨 ${have.st}<br/>⭐ ${have.sf}</div></div>
+    ${slotTabs()}
     <div class="fit-scroll">${iconGridHtml('enh', entries, id || '')}</div>
-    <div class="px-inset info-panel">${info}</div>`;
+    <div class="px-inset info-panel forge-info gear-info">${info}</div>`;
+  restore();
   drawGrid('enh', entries);
   revealSelectedGear(container);
   if (id) drawItemIcon16(document.getElementById('infoIco') as HTMLCanvasElement | null, id);
@@ -1637,30 +1670,46 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
   }
 
   if (isGear) {
-    const basics = Object.values(ITEMS).filter(it => it.cost), sets = setPieces(save.classId).map(id => ITEMS[id]);
-    const it = pickSel('gear', [...basics, ...sets, ...fishGear]);
-    const fishEntries: GridEntry[] = fishGear.map(x => ({ id: x.id, label: x.name, rar: itemRarity(x.id), badge: save.inventory.includes(x.id) ? '✓' : undefined, draw: el => drawItemIcon16(el, x.id) }));
+    const cost = (x: ItemDef) => FISH_GEAR[x.id] || (x.set ? setPieceCost(x.id) : null);
+    const known = (x: ItemDef) => FISH_GEAR[x.id] ? true : x.set ? setPieceKnown(save, x.id) : blueprintReady(x.id);
+    const can = (x: ItemDef) => !save.inventory.includes(x.id) && known(x) && (cost(x) ? canPay(save, cost(x)!) : save.coins >= x.cost!.coins && save.gems >= x.cost!.gems);
+    const shown = (x: ItemDef) => inSlot(x.id) && (!uiFlags.craftCan || can(x));
+    const basics = Object.values(ITEMS).filter(it => it.cost).filter(shown), sets = setPieces(save.classId).map(id => ITEMS[id]).filter(shown);
+    const fish = fishGear.filter(shown);
+    const it = pickSel('gear', [...basics, ...sets, ...fish]);
+    // the same marks as in the Cabin: green arrow = a plain upgrade, faded = cannot pay yet
+    const marks = (x: ItemDef) => {
+      if (save.inventory.includes(x.id) || !known(x)) return {};
+      const swap = canEquipItem(x) ? trySwap(x.id) : null;
+      return { up: !!swap && isUpgrade(getPlayerStats(), swap.stats, swap.sets), dim: !can(x) };
+    };
+    const fishEntries: GridEntry[] = fish.map(x => ({ ...marks(x), id: x.id, label: x.name, rar: itemRarity(x.id), badge: save.inventory.includes(x.id) ? '✓' : undefined, draw: el => drawItemIcon16(el, x.id) }));
     const setEntries: GridEntry[] = sets.map(x => {
       const known = setPieceKnown(save, x.id), own = save.inventory.includes(x.id);
-      return { id: x.id, label: x.name, locked: !known && !own, rar: known || own ? itemRarity(x.id) : undefined, badge: own ? '✓' : undefined, draw: el => drawItemIcon16(el, x.id) };
+      return { ...marks(x), id: x.id, label: x.name, locked: !known && !own, rar: known || own ? itemRarity(x.id) : undefined, badge: own ? '✓' : undefined, draw: el => drawItemIcon16(el, x.id) };
     });
     const entries: GridEntry[] = basics.map(x => ({
-      id: x.id, label: x.name, locked: !blueprintReady(x.id), rar: blueprintReady(x.id) ? itemRarity(x.id) : undefined,
+      ...marks(x), id: x.id, label: x.name, locked: !blueprintReady(x.id), rar: blueprintReady(x.id) ? itemRarity(x.id) : undefined,
       badge: save.inventory.includes(x.id) ? '✓' : undefined,
       draw: el => drawItemIcon16(el, x.id)
     }));
-    const owned = save.inventory.includes(it.id);
-    const reqLv = craftLevel(it.id);
+    const owned = !!it && save.inventory.includes(it.id);
+    const reqLv = it ? craftLevel(it.id) : 0;
+    const comparable = !!it && !owned && known(it) && canEquipItem(it);
+    const about = () => comparable && !uiFlags.gearDetail ? compareHtml(it.id, undefined, true) : statLine(it.id, 0) + gearExtraHtml(it.id);
+    const flip = comparable ? `<button class="px-btn" onclick="toggleGearDetail()">${uiFlags.gearDetail ? 'COMPARE' : 'DETAILS'}</button>` : '';
     let info: string;
-    if (it.set || FISH_GEAR[it.id]) {
+    if (!it) {
+      info = `<div class="info-text">${uiFlags.craftCan ? 'Nothing you can craft right now. Turn CAN off to see every recipe.' : 'No recipe of this kind.'}</div>`;
+    } else if (it.set || FISH_GEAR[it.id]) {
       const c = FISH_GEAR[it.id] || setPieceCost(it.id), known = !it.set || setPieceKnown(save, it.id);
       info = !known && !owned
         ? `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>${GEAR_SETS[it.set!].name}</b><span class="info-tag">${shortSlot[it.slot]}</span></div>
         <div class="info-text">Beat the guardian of Zone ${it.dropZone} to learn this set. Its pieces also drop there.</div>
         <div class="info-actions"><button class="px-btn" disabled>🔒 GUARDIAN ${it.dropZone}</button></div>`
         : `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${it.name}</b><span class="info-tag" style="color:${RARITY_COLOR[itemRarity(it.id)]};">${itemRarity(it.id).toUpperCase()} • ${shortSlot[it.slot]}</span></div>
-        <div class="info-text">${statLine(it.id, 0)}${gearExtraHtml(it.id)}</div>${owned ? '' : matsHtml(c)}
-        <div class="info-actions">${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `${price(c.coins)}<button class="px-btn btn-gold" ${canPay(save, c) ? '' : 'disabled'} onclick="craftSet('${it.id}')">CRAFT</button>`}</div>`;
+        <div class="info-text">${about()}</div>${owned ? '' : matsHtml(c)}
+        <div class="info-actions">${flip}${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `${price(c.coins)}<button class="px-btn btn-gold" ${canPay(save, c) ? '' : 'disabled'} onclick="craftSet('${it.id}')">CRAFT</button>`}</div>`;
     } else if (!blueprintReady(it.id)) {
       info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x mystery-silhouette" width="16" height="16"></canvas><b>??? Secret blueprint</b><span class="info-tag">${shortSlot[it.slot]}</span></div>
         <div class="info-text">${it.summit ? 'Summit blueprint · Clear Frost Tower Floor 20 and upgrade the Forge.' : 'Rare gear is revealed when you upgrade the furnace!'}</div>
@@ -1669,14 +1718,18 @@ function renderForgeContent(container: HTMLElement, forgeLv: number): void {
       const cost = it.cost!;
       const canAfford = save.coins >= cost.coins && save.gems >= cost.gems;
       info = `<div class="info-head"><canvas id="infoIco" class="px ic-16-2x" width="16" height="16"></canvas><b>${it.name}</b><span class="info-tag" style="color:${RARITY_COLOR[itemRarity(it.id)]};">${itemRarity(it.id).toUpperCase()} • ${shortSlot[it.slot]}</span></div>
-        <div class="info-text">${statLine(it.id, 0)}${gearExtraHtml(it.id)}</div>
-        <div class="info-actions">${price(cost.coins, 0, cost.gems)}
+        <div class="info-text">${about()}</div>
+        <div class="info-actions">${price(cost.coins, 0, cost.gems)}${flip}
           ${owned ? '<button class="px-btn" disabled>✓ OWNED</button>' : `<button class="px-btn btn-gold" ${canAfford ? '' : 'disabled'} onclick="craftItem('${it.id}')">CRAFT</button>`}</div>`;
     }
-    container.innerHTML = subTabs + `<div class="fit-scroll">${iconGridHtml('gear', entries, it.id)}<div class="fit-tabs-note" style="margin:7px 0 3px">SET GEAR • FROM MONSTER MATERIALS</div>${iconGridHtml('gear', setEntries, it.id)}<div class="fit-tabs-note" style="margin:7px 0 3px">FROM THE DEEP • FISHED IN THE WILDS</div>${iconGridHtml('gear', fishEntries, it.id)}</div><div class="px-inset info-panel">${info}</div>`;
+    const restore = keepScroll(container, `craft ${uiFlags.forgeSlot} ${uiFlags.craftCan}`);
+    const part = (title: string, list: GridEntry[]) => list.length ? (title ? `<div class="fit-tabs-note" style="margin:7px 0 3px">${title}</div>` : '') + iconGridHtml('gear', list, it?.id || '') : '';
+    container.innerHTML = subTabs + slotTabs(`<button class="inv-filter-btn ${uiFlags.craftCan ? 'active' : ''}" onclick="toggleCraftCan()" title="Only what you can craft now">✓ CAN</button>`) +
+      `<div class="fit-scroll">${part('', entries)}${part('SET GEAR • FROM MONSTER MATERIALS', setEntries)}${part('FROM THE DEEP • FISHED IN THE WILDS', fishEntries)}</div><div class="px-inset info-panel forge-info gear-info">${info}</div>`;
+    restore();
     drawGrid('gear', [...entries, ...setEntries, ...fishEntries]);
     revealSelectedGear(container);
-    drawItemIcon16(document.getElementById('infoIco') as HTMLCanvasElement | null, it.id);
+    if (it) drawItemIcon16(document.getElementById('infoIco') as HTMLCanvasElement | null, it.id);
   } else {
     const ownedUnits = UNITS.filter(u => save.unlockedUnits.includes(u.id));
     const maxLv = getForgeMaxUnitLv(forgeLv);
@@ -1731,6 +1784,7 @@ function iconGridHtml(kind: string, entries: GridEntry[], selId: string): string
         ? `<span class="icon-emoji">${e.emoji}</span>`
         : `<canvas class="px ic-12-2x" data-icon="${e.dataIcon || 'potion'}" width="12" height="12"></canvas>`}
       ${e.locked ? '<span class="slot-lock">🔒</span>' : ''}
+      ${e.mark ? `<span class="gear-eq">${e.mark}</span>` : ''}${e.up ? '<span class="gear-up">▲</span>' : ''}
       ${e.badge ? `<span class="slot-badge">${e.badge}</span>` : ''}
     </button>`).join('')}</div>`;
 }
