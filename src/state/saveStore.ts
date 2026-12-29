@@ -408,7 +408,7 @@ export function checkClassUnlocks(): string[] {
 /** ULT gauge carried from fight to fight until the hero is back in the village (PATCH 261, user). */
 export const outing = { ult: 0 };
 /** `bot` = the full bot is playing (on a made-up hero in the sandbox, or on the real one). */
-export const dev: { sandbox: boolean; god: boolean; training: boolean; glow?: number; auto?: boolean; bot?: boolean; botZone?: number; /** the Ice Mage's high-class look, for the owner to see */ form?: 'witch' | 'sage' } = { sandbox: false, god: false, training: false };
+export const dev: { sandbox: boolean; god: boolean; training: boolean; glow?: number; auto?: boolean; bot?: boolean; botZone?: number; /** the Ice Mage's high-class look, for the owner to see */ form?: 'witch' | 'sage'; /** high class: keep the class's own ULT */ oldUlt?: boolean } = { sandbox: false, god: false, training: false };
 
 export function persistSave(): void {
   if (dev.sandbox) return;

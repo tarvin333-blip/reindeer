@@ -5,6 +5,8 @@
  * the zone bosses 1-10 (PATCH 225), plays at the press of a button. ZONE TEST (PATCH 253) walks into any zone with a hero
  * of the strength players usually have when they get there (data/typicalHero.ts).
  */
+import { HIGH_ULT } from '../data/highClass';
+import { highUlt, resetHighClass } from '../battle/highClass';
 import { SFX } from '../audio/sfx';
 import { fireAutoSkill, fireSetSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
 import { setAutoPlay } from '../battle/autoPlay';
@@ -93,9 +95,10 @@ function draw(): void {
       <div class="set-group">ZONE TEST</div>
       <div class="dev-classes zones">${BOSSES.map((b, i) => `<button class="set-tile" data-z="${i + 1}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${i + 1}. ${BIOMES[i + 1].name}</b></button>`).join('')}</div>
       <p class="dev-note">Walk into a zone as ${CLASSES[save.classId].en} with the level, gear and skills players usually have there. Nothing is saved.</p>
-      <div class="set-group">HIGH CLASS LOOKS</div>
-      <div class="dev-classes"><button class="set-tile" data-form ${save.classId === 'frost' ? '' : 'disabled'}><canvas width="48" height="48" class="px"></canvas><b>ICE MAGE: ${dev.form ? (dev.form === 'witch' ? 'FROST WITCH' : 'AURORA SAGE') : 'NORMAL'}</b></button></div>
-      <p class="dev-note">Looks only, with your real hat and weapon, in the village, the Wilds and in fights. Turn off Settings > Show my hat to see the Witch's own hat. Needs an Ice Mage.</p>
+      <div class="set-group">HIGH CLASSES</div>
+      <div class="dev-classes"><button class="set-tile" data-form ${save.classId === 'frost' ? '' : 'disabled'}><canvas width="48" height="48" class="px"></canvas><b>ICE MAGE: ${dev.form ? (dev.form === 'witch' ? 'FROST WITCH' : 'AURORA SAGE') : 'NORMAL'}</b></button>
+        <button class="set-tile" data-ult ${dev.form && save.classId === 'frost' ? '' : 'disabled'}><b>ULT: ${dev.form && !dev.oldUlt ? HIGH_ULT[dev.form].name.toUpperCase() : 'FROZEN TIME'}</b></button></div>
+      <p class="dev-note">FROST WITCH: blocks you break while the enemy is frozen crack its ice; it shatters when fully cracked or when it thaws. AURORA SAGE: blocks broken in the row of light charge skills twice. Not in PvP or raids. Worn with your real hat and weapon, in the village, the Wilds and in fights. Turn off Settings > Show my hat to see the Witch's own hat. Needs an Ice Mage.</p>
       <div class="set-group">MOVE VIEWER</div>
       <div class="dev-classes">${IDS.map(id => `<button class="set-tile" data-c="${id}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${CLASSES[id].en}</b></button>`).join('')}</div>
       <div class="set-group">BOSS VIEWER</div>
@@ -105,6 +108,7 @@ function draw(): void {
   const look = m.querySelector<HTMLButtonElement>('[data-form]')!;
   drawMenuHero(look.querySelector('canvas'), save.classId === 'frost' ? {} : { classId: 'frost', abStage: 0 });
   look.onclick = () => { SFX.click(); setForm(dev.form === 'witch' ? 'sage' : dev.form ? undefined : 'witch'); void loadSprite(dev.form).then(draw); };
+  m.querySelector<HTMLButtonElement>('[data-ult]')!.onclick = () => { SFX.click(); dev.oldUlt = !dev.oldUlt; draw(); };
   m.querySelectorAll<HTMLButtonElement>('[data-c]').forEach(b => {
     drawMenuHero(b.querySelector('canvas'), { ...save, classId: b.dataset.c as ClassId, abStage: 0 });
     b.onclick = () => { SFX.click(); close(); train(b.dataset.c as ClassId); };
@@ -315,7 +319,17 @@ function bar(id: ClassId, boss: number): void {
   add(moves, 'CRITICAL', () => strike(true, 1), 'btn-sage');
   for (const k of SKILLS[id].filter(k => k.kind === 'active')) add(moves, k.name, () => { if (battle.active && battle.phase !== 'CUTIN') void fireAutoSkill(k, lv); }, 'btn-gold');
   add(moves, SPECIALS[id].name, () => { if (ready()) fireSpecial(1); }, 'btn-gold');
-  add(moves, 'ULT: ' + CLASSES[id].activeName, () => { if (!ready()) return; fillBoard(); battle.skillGauge = 100; void useClassSkill(); }, 'btn-berry');
+  if (id === 'frost') { // its high classes: step through them, and try both ULTs
+    const forms = [undefined, 'witch', 'sage'] as const, label = () => dev.form ? (dev.form === 'witch' ? 'FROST WITCH' : 'AURORA SAGE') : 'NORMAL CLASS', ultName = () => 'ULT: ' + (highUlt()?.name ?? CLASSES[id].activeName);
+    const f = add(moves, label(), () => {
+      if (!ready()) return;
+      const next = forms[(forms.indexOf(dev.form) + 1) % 3];
+      void loadSprite(next).then(() => { setForm(next); resetHighClass(); f.textContent = label(); u.textContent = ultName(); o.hidden = !next; notifyHudUpdate(); });
+    }, 'btn-sage');
+    const u = add(moves, ultName(), () => { if (!ready()) return; fillBoard(); battle.skillGauge = 100; void useClassSkill(); }, 'btn-berry');
+    const o = add(moves, 'OLD / NEW ULT', () => { dev.oldUlt = !dev.oldUlt; u.textContent = ultName(); notifyHudUpdate(); });
+    o.hidden = !dev.form;
+  } else add(moves, 'ULT: ' + CLASSES[id].activeName, () => { if (!ready()) return; fillBoard(); battle.skillGauge = 100; void useClassSkill(); }, 'btn-berry');
   add(moves, 'GET HIT', () => { if (ready()) void runBossAction(); });
   add(moves, 'ARMOR BREAK', () => { if (ready()) void showArmorBreak('player', 1, getActiveStageObj()); });
   add(moves, 'CLEAR STATUS', () => { battle.bossFreezeTimer = battle.bossChillTimer = battle.playerShield = battle.playerHasteTimer = 0; battle.bossFrozen = false; notifyHudUpdate(); });

@@ -44,6 +44,7 @@ import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawBattleHero, heroBattleSheets, heroSpritePath, myForm } from '../graphics/heroSprites';
+import { cracksNow, dawnNow, highClass, highUlt, resetHighClass, tickHighClass } from './highClass';
 import { resetFreezeFx, tickFreezeFx, freezeShown } from '../graphics/freezeFx';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
@@ -503,7 +504,7 @@ function updateSidePanels(): void {
   const charge = battle.skillCtr.special || 0;
   const sig = [
     special, charge, save.classId, battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield, battle.light, battle.playerDef,
-    Math.ceil(encounter.stun), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
+    highClass(), cracksNow().n, cracksNow().max, Math.ceil(dawnNow()), Math.ceil(encounter.stun), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
     act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active, boardReady(),
     Math.ceil(raid.rallyT), Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
   ].join('|');
@@ -528,7 +529,9 @@ function updateSidePanels(): void {
   if (battle.duelFrozenT > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.duelFrozenT)}s`, '', 'danger'));
   if (encounter.stun > 0) left.push(card('STUN', `${Math.ceil(encounter.stun)}s`));
   if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`, '', 'cold'));
-  else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`, '', 'cold'));
+  if (highClass() === 'witch' && battle.bossFreezeTimer > 0) { const k = cracksNow(); left.push(card('CRACKS', `${k.n}/${k.max}`, `<div class="sbar"><i style="width:${k.n / k.max * 100}%; background:#4fa8e0"></i></div>`, k.n >= k.max ? 'prism-on' : 'cold')); }
+  if (dawnNow() > 0) left.push(card('DAWN', `${Math.ceil(dawnNow())}s`, '', 'prism-on'));
+  if (battle.bossFreezeTimer <= 0 && battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`, '', 'cold'));
   L.innerHTML = left.join('');
   const right: string[] = [];
   // skills that touch the board: what the next cast does there, or that it waits for the ULT
@@ -720,10 +723,10 @@ export function updateBattleHUD(): void {
   const bSkillDesc = document.getElementById('bSkillDesc');
   const skBtn = document.getElementById('btnClassSkill') as HTMLButtonElement | null;
 
-  if (bSkillName) setText(bSkillName, `⚡ ${cls.activeName}`);
+  if (bSkillName) setText(bSkillName, `⚡ ${highUlt()?.name ?? cls.activeName}`);
   if (bSkillPct) setText(bSkillPct, `${g}%`);
   if (bSkillFill) setStyle(bSkillFill, 'width', `${g}%`);
-  if (bSkillDesc) setText(bSkillDesc, cls.activeShort);
+  if (bSkillDesc) setText(bSkillDesc, highUlt()?.short ?? cls.activeShort);
   if (skBtn) {
     skBtn.disabled = g < 100 || battle.phase !== 'PUZZLE';
     skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;
@@ -1320,6 +1323,7 @@ function launchBattleInternal(sObj: StageDef): void {
     encounter.stun += encounter.edge.stun || 0;
   }
   resetFreezeFx();
+  resetHighClass();
   resetUltBoard();
   battle.bossChillTimer = 0;
   battle.bossIntentIdx = 0;
@@ -2169,6 +2173,8 @@ export function tickBattle(dt: number): void {
         const chillMult = battle.bossChillTimer > 0 ? 0.65 : 1.0;
         battle.bossAtb = Math.min(100, battle.bossAtb + battle.bossSpd * enrageMult * chillMult * foeDt);
       }
+
+      tickHighClass(battle.phase === 'PUZZLE' ? dt : 0);
 
       const race = getActiveStageObj()?.hurry;
       if (race && race.left > 0 && !battle.pvpOpponent) {

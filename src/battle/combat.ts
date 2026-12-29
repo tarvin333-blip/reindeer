@@ -1,3 +1,5 @@
+import { coffinIce, coffinSecs, dawnPower, dawnSecs } from '../data/highClass';
+import { highUlt, registerHighClass, startCoffin, startDawn } from './highClass';
 import { STRIDE, swingPose } from '../graphics/strikerRig';
 import { counterPower, thornPower } from '../data/skillTiers';
 import { art, ironNow, keepLight, lightMax } from './classPower';
@@ -46,7 +48,7 @@ import { isAdultMode, dev, save } from '../state/saveStore';
 import { showToast } from '../ui/screenManager';
 import { aimLock, giftStar } from './boardFlow';
 import { castOnBoard, rearmBoard } from './boardSkills';
-import { countRims, registerRimPay } from './classBlocks';
+import { countRims, imbue, registerRimPay } from './classBlocks';
 import { ICE_CHILL, ICE_CHILL_MAX, ICE_SHARDS, ICE_ULT_FREEZE, STONE_CRUSH, STONE_SHIELD, STONE_THROW } from '../data/classBlocks';
 import { archerArrowRain, clericSanctify, frostSnowfall, scytheReap, strikerXSlash, vanguardGroundPound } from './ultBoard';
 import { staggerStars } from './boardFlow';
@@ -836,7 +838,7 @@ export async function useClassSkill(): Promise<void> {
       abStage: battle.playerStage,
       isSkill: true,
       theme: c,
-      title: `${cls.activeName.toUpperCase()}!`,
+      title: `${(highUlt()?.name ?? cls.activeName).toUpperCase()}!`,
       sub: cls.th
     });
   }
@@ -982,6 +984,43 @@ export async function useClassSkill(): Promise<void> {
       notifyHudUpdate();
     }, IMPACT);
     showToast(`🛡️ Junk thrown, shield +${ultShield}`);
+  } else if (highUlt()?.id === 'witch') {
+    // GLASS COFFIN: no blow now. The clock stops, the enemy lies in ice for long, and the player cracks it open.
+    const lv = ultLevel('frost'), fz = coffinSecs(lv) + countRims('ice') * ICE_ULT_FREEZE, ctr = battle.skillCtr;
+    if (battle.bossFreezeTimer <= 0) holdFreezeFx(FROST_STOP_MS);
+    startCoffin();
+    battle.bossFrozen = true;
+    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, fz + FROST_ULT_MS / 1000); // the full time is left when the picture has ended
+    battle.bossChillTimer = Math.max(battle.bossChillTimer, 6 + FROST_STOP_MS / 1000);
+    spawnCombatVfx('boss', 'frost_skill', FROST_ULT_MS);
+    window.setTimeout(() => {
+      if (!battle.active || battle.skillCtr !== ctr) return;
+      SFX.iceShatter(4);
+      triggerAppShake(true);
+      imbue('ice', coffinIce(lv));
+    }, FROST_STOP_MS);
+    window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) spawnFloat('CRACK THE ICE!', true, 'dmg-crit skill-name'); }, FROST_ULT_MS * CLOCK.crack + 120);
+    showToast('❄️ Break blocks: every one cracks the ice');
+  } else if (highUlt()?.id === 'sage') {
+    // POLAR DAWN: the light falls on the enemy, then lies over the whole board; an orb for the biggest colour comes next
+    const lv = ultLevel('frost'), ctr = battle.skillCtr, land = Math.round(POLAR_MS * POLAR.hit), fresh = battle.bossFreezeTimer <= 0;
+    polarWrap(fresh);
+    if (fresh) { holdFreezeFx(land); noCrystal(POLAR_MS); }
+    battle.bossFrozen = true;
+    battle.bossFreezeTimer = Math.max(battle.bossFreezeTimer, 2.5 + land / 1000);
+    spawnCombatVfx('boss', 'skill_polar', POLAR_MS);
+    SFX.polar();
+    window.setTimeout(() => {
+      if (!battle.active || battle.skillCtr !== ctr) return;
+      startDawn(lv);
+      ultBlow(battle.playerMag * dawnPower(lv));
+      const n = new Map<number, number>();
+      for (const row of phys.grid) for (const k of row) if (k?.kind === 'unit' && k.slotIdx !== undefined && !k.cursed) n.set(k.slotIdx, (n.get(k.slotIdx) || 0) + 1);
+      const best = [...n].sort((a, b) => b[1] - a[1])[0];
+      if (best) phys.nxtPiece = { kind: 'crash', slotIdx: best[0] };
+      notifyHudUpdate();
+    }, land);
+    showToast(`✨ Every block charges skills twice for ${dawnSecs(lv)}s`);
   } else if (c === 'frost') {
     const mDmg = Math.round(battle.playerMag * (ultLevel('frost')>=5?5.5:4));
     // ULT LV.2: longer freeze (bigger crystal clusters); every Ice Block on the board adds a little more
@@ -1703,6 +1742,11 @@ export function onBlocksBroken(group: string, count: number): void {
     battle.skillCtr.special = total % SPECIAL_NEED;
     if (total >= SPECIAL_NEED) void fireSpecial(Math.floor(total / SPECIAL_NEED));
   }
+  chargeSkills(group, count);
+  onGearBlocksBroken(group as GearColor, count);
+  notifyHudUpdate();
+}
+function chargeSkills(group: string, count: number): void {
   for (const d of SKILLS[save.classId]) {
     if (d.kind !== 'active' || d.color !== group || !d.need) continue;
     const lv = skillLevel(d.id);
@@ -1713,9 +1757,28 @@ export function onBlocksBroken(group: string, count: number): void {
       void fireAutoSkill(d, lv);
     }
   }
-  onGearBlocksBroken(group as GearColor, count);
-  notifyHudUpdate();
 }
+// ───────── high classes of the Ice Mage (PATCH 333) ─────────
+registerHighClass({
+  charge: (group, n) => { chargeSkills(group, n); notifyHudUpdate(); },
+  shatter(raw, n, coffin) {
+    const ctr = battle.skillCtr, big = n >= 8, s = shots('boss', [{ n: big ? 'iceBig' : 'ice' }]);
+    bookStage(1100);
+    playStage(s.ms, s.draw);
+    window.setTimeout(() => {
+      if (!battle.active || battle.skillCtr !== ctr) return;
+      SFX.iceShatter(big ? 4 : 2);
+      triggerAppShake(big);
+      // the coffin is an ULT: it follows the combo like the others
+      hitFloat(applyAutoSkillDamage(raw * (coffin ? Math.max(getComboMult(), save.comboPar ?? 1.6) : 1)), big ? 'dmg-crit' : 'dmg-heavy');
+      spawnFloat(`SHATTER x${n}`, true, 'dmg-magic skill-name');
+      strikeStop(big ? 'last' : 'heavy');
+      const w = document.getElementById('bBossWrap');
+      if (w?.className === 'fighter-slot') { w.className = 'fighter-slot recoil-heavy'; window.setTimeout(() => { w.className = 'fighter-slot'; }, 420); }
+      notifyHudUpdate();
+    }, PEAK);
+  }
+});
 
 // Apply the entire clear synchronously. Only the visual burst is delayed.
 export async function fireSpecial(times: number): Promise<void> {
