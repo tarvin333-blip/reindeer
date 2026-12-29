@@ -37,6 +37,8 @@ def load(w):
     im=Image.open(f'{HERE}/src/{w}_layers.png').convert('RGBA'); L={n:im.crop((0,i*64,64,i*64+64)) for i,n in enumerate(N)}
     shut=im.crop((11*64,7*64,12*64,8*64)); L['shut']=Image.new('RGBA',(64,64)); L['shut'].paste(shut,(0,-1))
     b=Image.open(f'{HERE}/src/{w}_head.png').convert('RGBA').crop((0,0,32,22)); L['head']=Image.new('RGBA',(64,64)); L['head'].paste(b,(16,28))
+    # what was left of the old staff's shade on her cheek: blush like on the other side, and hair
+    for P,c in({(37,47):(237,180,166,255),(37,48):(183,184,197,255)} if w=='witch' else {(36,47):(237,180,166,255)}).items(): L['head'].putpixel(P,c); L['face'].putpixel(P,c)
     # no eyes on the head itself: skin under them, eyes come from their own layer
     for y in range(64):
         for x in range(64):
@@ -108,26 +110,29 @@ RIB={'witch':[((116,84,170,255),(148,110,204,255),(84,60,130,255)),((150,196,255
      'sage':[((255,150,200,255),(255,196,224,255),(222,104,164,255)),((124,220,204,255),(186,244,232,255),(84,172,164,255))]}
 HAIR=[(255,255,255,255),(232,230,240,255),(196,192,214,255),(206,234,250,255)]
 def ponytail(o,x,y,hl,bl,ph):
-    lock(o,x,y+1,hl*1.1,bl,ph-.9,37,1.0,100); lock(o,x,y,hl,bl,ph,32,1.75,118)
+    lock(o,x,y,hl,bl,ph,40,1.9,108) # ONE lock (owner's rule), never a second strand
 def lock(o,x,y,hl,bl,ph,N,fat,fall):
-    """The Sage's tail is one lock drawn along a swinging line: thick in the middle, a point at the end, so it can fly without a gap."""
-    X,Y=float(x),float(y); got={}; lift=up(abs(hl)/5)*(1 if hl<0 else -1)
+    """One silky lock along a swinging line: slim at the band, fullest a third of the way down, then a long taper that ends in a needle."""
+    X,Y=float(x),float(y); got={}; needle=[]; lift=max(-.2,up(abs(hl)/5)*(1 if hl<0 else -1)) # never curls into the head
     for i in range(N):
-        q=i/(N-1); a=math.radians(196-fall*up(q*1.9))                       # out of the band to the left, then down
-        a=a+lift*(.25+.75*q)*1.0+bl*.12*q+math.sin(ph-q*4.6)*(.10+.55*q)   # wind lifts it, a wave runs to the tip
+        q=i/(N-1); a=math.radians(196-fall*up(q*2))                        # out of the band to the left, then down
+        a=a+lift*(.25+.75*q)*1.0+bl*.12*q+math.sin(ph-q*4.2)*(.08+.6*q*q)  # wind lifts it, a wave runs to the tip
+        a-=.55*up((q-.6)/.4)                                               # the tip flicks outwards
         X+=math.cos(a)*.55; Y+=math.sin(a)*.55
-        wide=fat*(.6+.9*math.sin(min(1,q*1.8)*math.pi/2))*(1-up((q-.45)/.55)**1.3)+.3; nx,ny=-math.sin(a),math.cos(a)
+        if q>.86: needle.append((round(X),round(Y))); continue             # the point itself is one dark pixel wide
+        wide=fat*(.55+.45*up(q/.3) if q<.3 else 1-((q-.3)/.56)**1.15); nx,ny=-math.sin(a),math.cos(a)
         if nx>0 or (abs(nx)<.01 and ny>0): nx,ny=-nx,-ny
-        m=max(2,int(wide*4))
+        m=max(1,int(wide*4))
         for k in range(-m,m+1):
             v=k/m; P=(round(X+nx*wide*v),round(Y+ny*wide*v))
-            c=HAIR[0] if v>.35 else HAIR[2] if v<-.55 else HAIR[1]
-            if abs(v+.15)<.2 and .3<q<.7 and fat>1.5: c=HAIR[2]
-            if .5<v<.75 and .15<q<.45: c=HAIR[3]
+            c=HAIR[2] if v<-.5 else HAIR[1] if v<.2 else HAIR[0]
+            if v>.2 and .18<q<.34: c=HAIR[3]                               # a band of light across the bend: silk
             if P not in got or abs(v)<got[P][1]: got[P]=(c,abs(v))
     for X,Y in got:
         for i,j in((1,0),(-1,0),(0,1),(0,-1)):
             if (X+i,Y+j) not in got and 0<=X+i<64 and 0<=Y+j<64: o.putpixel((X+i,Y+j),INK)
+    for X,Y in needle:
+        if 0<=X<64 and 0<=Y<64: o.putpixel((X,Y),INK)
     for (X,Y),(c,_) in got.items():
         if 0<=X<64 and 0<=Y<64: o.putpixel((X,Y),c)
 LEG=(255,232,214,255)
@@ -167,7 +172,8 @@ def body(w,L,p,bare=False,soft=(0,0,0,0),tail=True):
     if w=='sage' and tail: ponytail(o,26+H[0],35+H[1],hl,bl,ph)
     head=L['bald' if bare else 'head']
     def locks(x,y): # only the tips move, the face never does
-        d=up((y-41)/8)*(up((31-x)/4) if x<32 else up((x-39)/2)*.45); return (hl*1.05*d+math.sin(ph-y*.5)*1.2*d, bl*.5*d-abs(hl)*.25*d)
+        d=up((y-41)/8)*(up((26-x)/3) if x<26 else up((x-37)/2)*.45); dx=hl*1.05*d+math.sin(ph-y*.5)*1.2*d
+        return (max(dx,x-25) if x<26 else min(dx,x-37) if x>37 else 0, bl*.5*d-abs(hl)*.25*d) # hair is only drawn out of hair, never out of the cheek
     b=bend(head,locks); b.paste((0,0,0,0),(0,0,64,40)); b.paste(head.crop((0,0,64,40)),(0,0)); put(o,b,H); put(o,L['shut' if p['shut'] else 'eyes'],H)
     return o
 def ownhat(L,p,soft):
