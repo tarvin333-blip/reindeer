@@ -1193,7 +1193,7 @@ function handleEncounterWin(sObj: StageDef): void {
   if (winRewards) {
     winRewards.innerHTML = `
       <div class="win-summary-row"><span>❤️ HP LEFT</span><b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></div>
-      <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire / warp point or head home to rest' : sObj.opening ? 'The village has seen you fight!' : 'Remaining HP carries over while you explore'}</div>
+      <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire, or walk to a warp stone to go home and rest' : sObj.opening ? 'The village has seen you fight!' : 'Remaining HP carries over while you explore'}</div>
       <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}\u00a0G</b></div>
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       ${lootTiles()}
@@ -1213,7 +1213,7 @@ function handleEncounterWin(sObj: StageDef): void {
     nextBtn.textContent = mode === 'normal' && sObj.id === FINAL_STAGE_ID && !save.endingSeen ? 'CONTINUE STORY' : '🧭 KEEP EXPLORING';
   }
   const lobbyBtn = document.getElementById('btnWinLobby');
-  if (lobbyBtn) { lobbyBtn.textContent = '🏠 GO HOME'; lobbyBtn.style.display = sObj.opening ? 'none' : ''; }
+  if (lobbyBtn) lobbyBtn.style.display = 'none'; // going home is a walk to a warp stone or the gate (PATCH 324)
   if (sObj.opening && nextBtn) nextBtn.textContent = '🏠 TO THE VILLAGE';
   openWinModal();
   hydrateAllIcons();

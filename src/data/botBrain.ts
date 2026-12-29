@@ -13,10 +13,10 @@ const goesOut = (t: string): boolean => /walkToFacility\('gate'|startExploration
 const NEVER = /delete|sign ?(in|out)|account|cloud|reset|switch|sfw|18\+|\bdev\b|devBadge|raid|live ?duel|random match|create room|\bjoin|upload|publish|write|send|post|stall|marketAct|openMail|openSettings|settingsAct|openAccount|openPvpArena|startPvp|challenge|openRecustomize|customize|heroSelect|openHeroSelect|goClassSelect|enable|sound|music|\bname\b|togglePk|refresh|recover|server|claimNews|\btitle\b/i;
 export const allowed = (o: BotOption): boolean => !NEVER.test(`${o.key} ${o.label}`);
 
-export const isClose = (o: BotOption): boolean => /close|back to|✕|^x$|leave|not yet|not now|cancel|keep exploring|◀ ?back|go home|retreat/i.test(o.label) || /close[A-Z]|exploreHome/.test(o.key);
+export const isClose = (o: BotOption): boolean => /close|back to|✕|^x$|leave|not yet|not now|cancel|keep exploring|◀ ?back|go home|retreat/i.test(o.label) || /close[A-Z]/.test(o.key);
 
 /** the answers that end a trip (village gate, warp stone, puzzle windows): never picked by chance (PATCH 323) */
-export const endsTrip = (o: BotOption): boolean => /go home|return to (the )?village/i.test(o.label) || /exploreHome|exploreGoHome/.test(o.key);
+export const endsTrip = (o: BotOption): boolean => /go home|return to (the )?village/i.test(o.label) || /exploreGoHome/.test(o.key);
 /** In the Wilds: going home it presses only the way home, otherwise every other answer. */
 export const wildsAnswers = <T extends BotOption>(list: T[], homeward: boolean): T[] => {
   const home = list.filter(endsTrip);

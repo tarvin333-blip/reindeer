@@ -988,14 +988,6 @@ export function exploreGoHome(): void {
   showScreen('lobbyScreen');
 }
 
-export function exploreHomeClick(): void {
-  if (!ex) { showScreen('lobbyScreen'); return; }
-  showModal('Return to the village?', 'Your loot, coins and HP stay with you. You can resume this map from your last warp point (or the gate) from the Village Gate.', [
-    { label: '🏠 GO HOME', cls: 'btn-sage', fn: exploreGoHome },
-    { label: 'KEEP EXPLORING' }
-  ]);
-}
-
 function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
   return (won, home) => {
     if (!ex) { showScreen('lobbyScreen'); return; }

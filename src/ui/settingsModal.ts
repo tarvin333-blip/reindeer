@@ -60,7 +60,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '💀 Defeat & runes',
     lines: [
-      'Defeat removes a share of XP earned since your last level, rounded down. You keep your level, coins and gear. Retreat costs no XP.',
+      'Defeat removes a share of XP earned since your last level, rounded down. You keep your level, coins and gear. Retreat costs no XP. There is no home button in the Wilds: walk to a warp stone or back to the village gate. RETREAT in a fight only takes you back to the map.',
       'Live Duel 2%, ranked PvP 5%, Normal Zone 1 12.5%, other Normal zones 25%, Hard 30%, Hell 35%, Frost Tower 40%, Infinity 45%.',
       'Tower floors 1, 4, 8, 12 and 16 unlock six runes. Equip distinct runes for free in Cabin > RUNES. Slots open at floors 1, 8 and 20. PvP and live duels ignore rune bonuses.'
     ]

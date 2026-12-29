@@ -471,9 +471,19 @@ function looksAfterItself(now: number): boolean {
 }
 function goHome(now: number): void {
   trips++; goal = null; outHp = 0; homeward = true; // said once: it is on its way
-  const b = document.querySelector<HTMLElement>('[onclick="exploreHomeClick()"]'), p = b && spot(b);
-  if (b && p && reaches(b, p)) tap(b, p.x, p.y); else showScreen('lobbyScreen');
-  nextAt = now + 1500;
+  nextAt = now + 400; // there is no home button: walk() heads for a warp stone or the gate
+}
+/** Walks to the nearest way home; its window is answered by press(). Standing on one that is not asking: step off first. */
+function walkHome(w: NonNullable<ReturnType<typeof botWilds>>, now: number): void {
+  const ways = w.spots.filter(s => (s.kind === 'gate' || s.kind === 'warp') && !skip.has(s.key)).sort((a, b) => a.d - b.d);
+  if (!ways.length) { skip.clear(); return; }
+  if (Math.hypot(w.x - was.x, w.y - was.y) > 6) { was = { x: w.x, y: w.y }; movedAt = now; }
+  else if (now - movedAt > 8000) { skip.add(ways[0].key); movedAt = now; }
+  if (w.walking) return;
+  const away = w.spots.find(s => s.kind === 'explore');
+  const to = ways[0].d < 14 && away ? away : ways[0];
+  if (!botWalk(to.x, to.y)) skip.add(to.key);
+  nextAt = now + (to === away ? 2500 : 400);
 }
 
 function walk(now: number): void {
@@ -482,6 +492,7 @@ function walk(now: number): void {
   endErrand();
   think(goal ? `head for a ${goal.kind}` : 'look around');
   if (w.zone !== zone) { zone = w.zone; note(`Out in zone ${zone}.`); }
+  if (homeward) { think('walk home'); goal = null; walkHome(w, now); return; }
   if (goal && (now - goalAt > 45_000)) { if (goal.kind !== 'part') skip.add(goal.key); goal = null; gateRest = now + 8000; }
   if (goal) {
     const left = Math.hypot(goal.x - w.x, goal.y - w.y);
@@ -516,7 +527,7 @@ function step(): void {
   diary.secs += Math.min(1, (now - lastT) / 1000); lastT = now;
   if (document.hidden || document.getElementById('devModal')?.classList.contains('open')) return;
   const on = active();
-  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'exploreScreen') { outHp = hpNow(); homeward = false; } if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
+  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'exploreScreen' && !homeward) outHp = hpNow(); if (on === 'lobbyScreen') homeward = false; if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
   if (save.level > level) { level = save.level; note('Level up!'); }
   if (now - keptAt > 10_000) { keptAt = now; keep(); }
 

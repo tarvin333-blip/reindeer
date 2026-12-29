@@ -144,7 +144,7 @@ import { runLoading } from './ui/loadingScreen';
 import { startTutorialLayerWatcher } from './ui/tutorialSpotlight';
 import { initPixelIcons } from './ui/pixelIcons';
 import { initWorld } from './online/world';
-import { exploreDebug, exploreGoHome, exploreHomeClick, hasExpedition, initExploreInputs, renderExploreScreen, startExploration, tickAndRenderExplore, togglePk } from './explore/exploreScene';
+import { exploreDebug, exploreGoHome, hasExpedition, initExploreInputs, renderExploreScreen, startExploration, tickAndRenderExplore, togglePk } from './explore/exploreScene';
 import { openCloudModal, closeCloudModal, cloudBackupClick, cloudRestoreClick } from './online/cloudSave';
 import { setManualTopic, closeSettings, openSettings, setSettingsTab, settingsAct } from './ui/settingsModal';
 import {
@@ -193,7 +193,6 @@ Object.assign(window, {
   togglePk,
   hasExpeditionSave: hasExpedition,
   exploreGoHome,
-  exploreHomeClick,
   openCloudModal,
   openSettings,
   openAccount,
