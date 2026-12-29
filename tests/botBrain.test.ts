@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { pickTarget, reserveFor, sellWanted, supplyWanted } from '../src/data/botPlan';
-import { allowed, choose, errandPick, errands, pickSpot, weigh, type BotMemory, type BotSpot } from '../src/data/botBrain';
+import { allowed, choose, errandPick, errands, pickSpot, weigh, wildsAnswers, type BotMemory, type BotSpot } from '../src/data/botBrain';
 
 const m: BotMemory = { tries: {}, recent: [], stay: 0 };
 for (const label of ['🗑 DELETE', 'SIGN IN', 'BOSS RAID', 'CHALLENGE', 'RANDOM MATCH', 'SETTINGS openSettings()', 'UPLOAD'])
@@ -39,4 +39,9 @@ assert.equal(supplyWanted({ ...pantry, bag: { heal_soup: 3 }, died: false }), un
 assert.equal(sellWanted({ a: 20, b: 9, enh_stone: 9 }, () => 5, id => id === 'enh_stone', { a: 6 }, true), 'b', 'keeps what the target needs');
 const busy = errands({ ...quiet, sell: { say: 's', sign: '1', btn: 'x', sel: 'y' }, supply: { say: 'f', sign: '1', btn: 'x', sel: 'y' }, unit: { say: 'u', sign: '1', btn: 'x', sel: 'y' } });
 assert.deepEqual(busy.map(e => e.id), ['sell', 'supplies', 'unit', 'out'], 'food before upgrades');
+// the village gate asks GO HOME or STAY: only a bot that is going home says GO HOME
+const asks = [{ key: 'a', label: 'GO HOME' }, { key: 'b', label: 'STAY' }];
+assert.deepEqual(wildsAnswers(asks, false).map(o => o.label), ['STAY']);
+assert.deepEqual(wildsAnswers(asks, true).map(o => o.label), ['GO HOME']);
+assert.deepEqual(wildsAnswers([{ key: 'c', label: '🏠 RETURN TO VILLAGE (sell loot!)' }, { key: 'd', label: 'KEEP EXPLORING' }], false).map(o => o.label), ['KEEP EXPLORING']);
 console.log('ok botBrain');

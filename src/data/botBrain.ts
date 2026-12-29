@@ -15,6 +15,14 @@ export const allowed = (o: BotOption): boolean => !NEVER.test(`${o.key} ${o.labe
 
 export const isClose = (o: BotOption): boolean => /close|back to|✕|^x$|leave|not yet|not now|cancel|keep exploring|◀ ?back|go home|retreat/i.test(o.label) || /close[A-Z]|exploreHome/.test(o.key);
 
+/** the answers that end a trip (village gate, warp stone, puzzle windows): never picked by chance (PATCH 323) */
+export const endsTrip = (o: BotOption): boolean => /go home|return to (the )?village/i.test(o.label) || /exploreHome|exploreGoHome/.test(o.key);
+/** In the Wilds: going home it presses only the way home, otherwise every other answer. */
+export const wildsAnswers = <T extends BotOption>(list: T[], homeward: boolean): T[] => {
+  const home = list.filter(endsTrip);
+  return homeward && home.length ? home : list.filter(o => !endsTrip(o));
+};
+
 export function weigh(o: BotOption, m: BotMemory): number {
   const t = `${o.label} ${o.key}`;
   let w = 2;
@@ -90,10 +98,10 @@ export interface BotSpot { key: string; kind: 'monster' | 'boss' | 'chest' | 'ev
 export function pickSpot(spots: BotSpot[], hp: number, strong: boolean, rnd: () => number = Math.random): BotSpot | undefined {
   const base: Record<BotSpot['kind'], number> = {
     monster: hp > 0.4 ? 5 : 0.6, boss: strong && hp > 0.7 ? 8 : hp > 0.5 ? 0.7 : 0.05, chest: 7, event: 6, landmark: 5, pool: 3, part: 6,
-    warp: hp < 0.5 ? 6 : 0.5, explore: 2.5, gate: hp < 0.25 ? 10 : 0.05
+    warp: hp < 0.5 ? 6 : 0.5, explore: 2.5, gate: hp < 0.25 ? 10 : 0
   };
   const w = spots.map(s => (base[s.kind] / (1 + s.d / 160)) ** 2); // squared: it mostly takes the sensible one
   let r = rnd() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < spots.length; i++) if ((r -= w[i]) <= 0) return spots[i];
-  return spots[0];
+  return spots.find(s => base[s.kind] > 0);
 }

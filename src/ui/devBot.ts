@@ -6,7 +6,7 @@
  */
 import { setAutoPlay } from '../battle/autoPlay';
 import { battle, getActiveStageObj } from '../battle/physics';
-import { choose, errandPick, errands, isClose, pickSpot, SLIP, type BotMemory, type BotSpot, type Errand, type Needs, type Plan } from '../data/botBrain';
+import { choose, errandPick, errands, isClose, pickSpot, wildsAnswers, SLIP, type BotMemory, type BotSpot, type Errand, type Needs, type Plan } from '../data/botBrain';
 import { FACILITIES, facilityLimit, type FacilityId } from '../data/campFacilities';
 import { canEquipItem } from '../battle/gearSetFx';
 import { gearPlus } from '../data/gear';
@@ -44,7 +44,7 @@ const BACKUP = 'reindeer_bot_backup_v1'; // the real hero as it was before the b
 const RUN = 'reindeer_bot_run_v1', LOG = 'reindeer_bot_log_v1', HOME = 'reindeer_bot_home_v1';
 const HOMES = [0.35, 0.5, 0.65, 0.2, 0]; // go home at this much HP; 0 = keep adventuring
 /** trips back to the village; the guardian that beat it; its HP when it set out */
-let trips = 0, wall: { level: number; power: number } | null = null, died = false, outHp = 1, eyed = '';
+let trips = 0, wall: { level: number; power: number } | null = null, died = false, outHp = 1, eyed = '', homeward = false;
 export function botHome(): number { try { const v = localStorage.getItem(HOME); return v === null ? HOMES[0] : Number(v) || 0; } catch { return HOMES[0]; } }
 export function cycleBotHome(): void { try { localStorage.setItem(HOME, String(HOMES[(HOMES.indexOf(botHome()) + 1) % HOMES.length])); } catch { /* keeps the old one */ } }
 const hpNow = (): number => { const max = getPlayerStats().maxHp; return Math.min(1, (save.currentHp ?? max) / max); };
@@ -437,7 +437,8 @@ function press(): boolean {
   // village business goes by errand; story windows, results and the like are answered as they come
   const village = (screen === 'lobbyScreen' || screen === 'farmScreen') && !document.querySelector('#guidedTutModal.open, #winModal.open, #loseModal.open, #visitorModal.open, #newsPopup.open');
   if (village && run(open)) return true;
-  const b = choose(open, mem);
+  // in the Wilds it goes home only when it has decided to (PATCH 323)
+  const b = choose(screen === 'exploreScreen' ? wildsAnswers(open, homeward) : open, mem);
   if (!b) return false;
   hit(b);
   return true;
@@ -469,7 +470,7 @@ function looksAfterItself(now: number): boolean {
   return false;
 }
 function goHome(now: number): void {
-  trips++; goal = null; outHp = 0; // said once: it is on its way
+  trips++; goal = null; outHp = 0; homeward = true; // said once: it is on its way
   const b = document.querySelector<HTMLElement>('[onclick="exploreHomeClick()"]'), p = b && spot(b);
   if (b && p && reaches(b, p)) tap(b, p.x, p.y); else showScreen('lobbyScreen');
   nextAt = now + 1500;
@@ -515,7 +516,7 @@ function step(): void {
   diary.secs += Math.min(1, (now - lastT) / 1000); lastT = now;
   if (document.hidden || document.getElementById('devModal')?.classList.contains('open')) return;
   const on = active();
-  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'exploreScreen') outHp = hpNow(); if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
+  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'exploreScreen') { outHp = hpNow(); homeward = false; } if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
   if (save.level > level) { level = save.level; note('Level up!'); }
   if (now - keptAt > 10_000) { keptAt = now; keep(); }
 
@@ -544,7 +545,7 @@ function step(): void {
   if (on === 'exploreScreen' && (!document.querySelector('.modal-bg.open') || document.getElementById('bagModal')?.classList.contains('open'))) {
     if (looksAfterItself(now)) return;
     // told to keep adventuring, it still drops by the village now and then
-    if (now - sameSince > (botHome() ? 600_000 : 1_800_000)) { note('A long trip: goes home.'); sameSince = now; goHome(now); return; }
+    if (now - sameSince > 1_800_000) { note('A long trip: goes home.'); sameSince = now; goHome(now); return; }
     walk(now);
     return;
   }
