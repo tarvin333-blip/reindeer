@@ -111,13 +111,13 @@ export function ensureAudio(): void {
       for (const [audio, t] of tracks) setTrackVolume(audio, t.volume);
     }
   }
-  if (audioCtx && audioCtx.state === 'suspended') {
+  if (audioCtx && audioCtx.state !== 'running' && audioCtx.state !== 'closed' && !away()) {
     void audioCtx.resume();
   }
   if (audioCtx && !sfxPackStarted) {
     void preloadSfxPack();
   }
-  if (bgmAudio && !save.muted && bgmAudio.paused && currentBgmTrack) {
+  if (bgmAudio && !save.muted && !away() && bgmAudio.paused && currentBgmTrack) {
     void bgmAudio.play().catch(() => {});
   }
 }
@@ -141,6 +141,7 @@ function fadeAudioVolume(audio: HTMLAudioElement, from: number, to: number, durM
 /* PATCH 255: a scene that is being set up behind the loading screen makes no sound. One-shots are dropped,
    and the music it asks for starts when the screen is really on the glass. */
 let covered = false;
+const away = (): boolean => typeof document !== 'undefined' && document.hidden;
 let heldBgm: [BgmTrack, { crossfade?: boolean; rate?: number }] | null = null;
 export function coverSound(on: boolean): void {
   covered = on;
@@ -162,7 +163,7 @@ export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: num
     if (Math.abs(bgmAudio.playbackRate - rate) > 0.01) {
       bgmAudio.playbackRate = rate;
     }
-    if (!save.muted && bgmAudio.paused) {
+    if (!save.muted && !away() && bgmAudio.paused) {
       void bgmAudio.play().catch(() => {});
     }
     return;
@@ -187,7 +188,7 @@ export function playBgm(track: BgmTrack, opts: { crossfade?: boolean; rate?: num
       }
     }
 
-    if (!save.muted) {
+    if (!save.muted && !away()) {
       void audio
         .play()
         .then(() => {
@@ -224,9 +225,26 @@ export function syncBgmMute(): void {
   if (!bgmAudio) return;
   if (save.muted) {
     bgmAudio.pause();
-  } else if (currentBgmTrack && bgmAudio.paused) {
+  } else if (currentBgmTrack && !away() && bgmAudio.paused) {
     void bgmAudio.play().catch(() => {});
   }
+}
+
+/** PATCH 325: a game you switched away from is silent. It picks up where it was when you come back. */
+export function initBackgroundSound(): void {
+  const follow = (): void => {
+    if (document.hidden) {
+      bgmAudio?.pause();
+      for (const audio of tracks.keys()) audio.pause();
+      void audioCtx?.suspend().catch(() => {});
+    } else {
+      void audioCtx?.resume().catch(() => {});
+      syncBgmMute();
+    }
+  };
+  document.addEventListener('visibilitychange', follow);
+  window.addEventListener('pagehide', () => { void audioCtx?.suspend().catch(() => {}); bgmAudio?.pause(); });
+  window.addEventListener('pageshow', follow);
 }
 
 let cachedNoiseBuf: AudioBuffer | null = null;
@@ -247,7 +265,7 @@ function noiseBurst(
   filterType: BiquadFilterType = 'bandpass',
   delay = 0
 ): void {
-  if (covered || !level('sfx')) return;
+  if (covered || away() || !level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
@@ -279,7 +297,7 @@ export function tone(
   slideTo: number | null = null,
   delay = 0
 ): void {
-  if (covered || !level('sfx')) return;
+  if (covered || away() || !level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;
@@ -451,7 +469,7 @@ export function trackVoices(play: () => void): () => void {
   return () => { for (const g of mine) { const now = g.context.currentTime; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now, 0.02); } };
 }
 export function playFit(key: SfxSampleKey, vol = 0.55, rate = 1, fit: Fit = {}, fallback?: () => void): void {
-  if (covered || !level('sfx')) return;
+  if (covered || away() || !level('sfx')) return;
   try {
     ensureAudio();
     if (!audioCtx) return;

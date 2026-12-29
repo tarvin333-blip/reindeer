@@ -15,6 +15,7 @@ import { openHeroSelect } from './heroSelect';
 import { checkOwner, isOwner, openDev } from './devMode';
 import { editBoardView } from './boardView';
 import { editControl, setWalkMode, walkMode, type WalkMode } from './touchControls';
+import { awakeAlways, setAwakeAlways } from './wakeLock';
 import { isAdultMode, persistSave, save } from '../state/saveStore';
 import { PATCH } from '../version';
 import { startGuidedTutorial } from './guidedTutorial';
@@ -274,6 +275,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '☁️ Save',
     lines: [
+      'Switch to another app and the game goes silent and waits for you. The screen stays on while the game plays itself; Settings > Keep screen on holds it all the time. In a split screen or small window the game shrinks to fit.',
       '⚙️ is on every screen. Opening it holds a fight and the Wilds still (not a live duel or raid). Your account, cloud save and hero switch are offered at home only.',
       'All sound mutes everything. Nature is the wind and birds in the Wilds. Effects are blows and buttons. Your levels stay on this device.',
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
@@ -323,6 +325,7 @@ function settingsHtml(): string {
     <div class="set-mixes ${save.muted ? 'muted' : ''}">${mixerRow('bgm', '🎵', 'Music')}${mixerRow('amb', '🌲', 'Nature')}${mixerRow('sfx', '🔔', 'Effects')}</div>
     <div class="set-group">GAME</div>
     <div class="set-row"><span>🔞 18+ mode</span>${sw(isAdultMode(), 'adult', '18+ mode')}</div>
+    <div class="set-row"><span>💡 Keep screen on</span>${sw(awakeAlways(), 'awake', 'Keep screen on')}</div>
     <div class="set-row"><span>🎩 Show my hat</span>${sw(!save.hideHat, 'hat', 'Show my hat')}</div>
     ${fighting ? '' : `<div class="set-row"><span>👥 Meet online heroes</span>${sw(onlineOn(), 'online', 'Meet online heroes')}</div>`}
     <div class="set-row set-walk"><span>🕹 Walk with</span><span class="set-seg">${([['tap', 'TAP'], ['stick', 'STICK'], ['both', 'BOTH']] as const).map(([k, n]) => `<button class="${walkMode() === k ? 'on' : ''}" aria-pressed="${walkMode() === k}" onclick="settingsAct('walk-${k}')">${n}</button>`).join('')}</span></div>
@@ -411,6 +414,7 @@ export function settingsAct(what: string): void {
   else if (what === 'board') { SFX.click(); editBoardView(document.getElementById('settingsBody')!); return; }
   else if (what === 'adult') toggleAdultMode();
   else if (what === 'dev') { setExplorePaused(false); document.getElementById('settingsModal')?.classList.remove('open'); void openDev(); return; }
+  else if (what === 'awake') { SFX.click(); setAwakeAlways(!awakeAlways()); }
   else if (what === 'hat') { SFX.click(); save.hideHat = !save.hideHat; persistSave(); }
   else if (what === 'online') { SFX.click(); setOnline(!onlineOn()); }
   else if (what === 'heroes') {

@@ -36,6 +36,7 @@ export function autoFightStart(fair: boolean): void {
   paint();
 }
 export function autoFightEnd(): void { allowed = on = false; paint(); }
+export const autoOn = (): boolean => on;
 /** did the doll place any piece in this fight */
 export const autoPlayed = (): boolean => used;
 

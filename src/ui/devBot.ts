@@ -125,7 +125,6 @@ export function startBot(how: 'mine' | 'new' | 'resume' | 'copy'): void {
   timer = window.setInterval(step, 150);
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRefusal);
-  void (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<unknown> } }).wakeLock?.request('screen').catch(() => {});
   showScreen('lobbyScreen');
 }
 export function stopBot(): void {

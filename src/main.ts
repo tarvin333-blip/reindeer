@@ -1,3 +1,5 @@
+import { initBackgroundSound } from './audio/sfx';
+import { initWakeLock } from './ui/wakeLock';
 import { marketAct } from './ui/marketTab';
 import { deepAct, initDeepFishing, openTackle } from './ui/deepFishing';
 import { closeFarm, farmAct, initFarmInputs, openFarm, renderFarmScreen } from './ui/farmScreen';
@@ -363,6 +365,8 @@ function bootstrap(): void {
 
   initPixelIcons();
   initDesktopScale();
+  initBackgroundSound();
+  initWakeLock();
   initQuestLog();
   window.addEventListener('adult-mode-change', () => {
     if (uiFlags.activeDrawer === 'shop' && document.getElementById('lobbyScreen')?.classList.contains('active')) renderLobby();

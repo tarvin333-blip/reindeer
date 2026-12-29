@@ -3,6 +3,7 @@ import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
+  'Playing hands-free? Settings > Keep screen on stops the phone from sleeping.',
   'A magic pool in the Wilds? Hold to reel, let go when the creature runs, and tap the runes.',
   'Guardians sleep on Dream Eggs. A unit you raised well can evolve with one.',
   'Monsters carry wild seeds. The Season Engine on your farm makes them grow.',
