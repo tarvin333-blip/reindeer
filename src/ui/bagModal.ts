@@ -1,9 +1,9 @@
 import { materialIcon } from '../graphics/winterArt';
 import { bumpQuest } from '../state/questState';
-import { save, persistSave, getPlayerStats } from '../state/saveStore';
+import { save, persistSave, getPlayerStats, uiFlags } from '../state/saveStore';
 import { BAG_STACK, shopItemIcon } from '../data/shop';
 import { SHOP_CONSUMABLES } from '../data/campFacilities';
-import { BAG_ITEMS, lootUse, MEAL_FIGHTS, mealOf } from '../data/craft';
+import { BAG_ITEMS, lootUse, MEAL_FIGHTS, mealOf, lootNeeds, sortLoot } from '../data/craft';
 import { LOOT_BY_ID } from '../data/exploreData';
 import { SFX } from '../audio/sfx';
 import { showToast } from './screenManager';
@@ -27,7 +27,15 @@ export const hasFood = (): boolean => FOOD.some(id => (save.bag?.[id] || 0) > 0)
 
 let bagTab: 'all' | 'items' | 'mats' = 'all';
 let bagSel = '';
-export function setBagTab(t: 'all' | 'items' | 'mats'): void { SFX.click(); bagTab = t; render(); }
+export function setBagTab(t: 'all' | 'items' | 'mats'): void { SFX.click(); bagTab = t; toTop(); render(); }
+export function cycleLootSort(): void { SFX.click(); uiFlags.lootSort = uiFlags.lootSort === 'value' ? 'count' : uiFlags.lootSort === 'count' ? 'zone' : 'value'; toTop(); render(); }
+function toTop(): void { const l = document.querySelector('#bagModalBody .fit-scroll'); if (l) l.scrollTop = 0; }
+/** Have / need chips: what the picked material would make. */
+export function needsHtml(id: string): string {
+  const have = save.loot?.[id] || 0;
+  const list = lootNeeds(save, id).slice(0, 3);
+  return list.length ? `<div class="need-row">${list.map(n => `<span class="need ${have >= n.need ? 'ok' : ''}">${n.name} ${Math.min(have, n.need)}/${n.need}</span>`).join('')}</div>` : '';
+}
 export function selectBagItem(id: string): void { SFX.click(); bagSel = id; render(); }
 
 /** PATCH 114 (user UI rule): fixed HP + tabs, icon grid scrolls, fixed info panel with the action. */
@@ -42,7 +50,7 @@ function render(): void {
   type Cell = { id: string; kind: 'item' | 'mat'; n: number };
   const cells: Cell[] = [];
   if (bagTab !== 'mats') for (const it of BAG_ITEMS) if ((bag[it.id] || 0) > 0) cells.push({ id: it.id, kind: 'item', n: bag[it.id] });
-  if (bagTab !== 'items') for (const [id, n] of Object.entries(save.loot || {})) if (n > 0 && LOOT_BY_ID[id]) cells.push({ id, kind: 'mat', n });
+  if (bagTab !== 'items') for (const [id, n] of sortLoot(Object.entries(save.loot || {}), uiFlags.lootSort)) if (n > 0 && LOOT_BY_ID[id]) cells.push({ id, kind: 'mat', n });
   const sel = cells.find(c => c.id === bagSel) || cells[0];
   const tab = (t: typeof bagTab, label: string) => `<button class="inv-filter-btn ${bagTab === t ? 'active' : ''}" onclick="setBagTab('${t}')">${label}</button>`;
   const grid = cells.length
@@ -70,18 +78,22 @@ function render(): void {
     } else {
       const d = LOOT_BY_ID[sel.id];
       info = `<div class="info-head">${materialIcon(sel.id, d.icon)}<b>${d.name}</b><span class="info-tag">x${sel.n}</span></div>
-        <div class="info-text">${lootUse(sel.id) ? `${lootUse(sel.id)}.` : 'Sell it at the Item Shop.'}</div>
-        <div class="info-actions"><span class="info-price">🪙 ${d.price}\u00a0G each</span></div>`;
+        <div class="info-text">${needsHtml(sel.id) || (lootUse(sel.id) ? `${lootUse(sel.id)}.` : 'Sell it at the Item Shop.')}</div>
+        <div class="info-actions"><span class="info-price">🪙 ${d.price}\u00a0G each • all ${d.price * sel.n}\u00a0G</span></div>`;
     }
   }
+  const heal = sel?.kind === 'item' ? BAG_ITEMS.find(s => s.id === sel.id)! : null;
+  const after = heal?.type === 'heal' && hp < max ? Math.min(max, Math.round(hp + max * (heal.heal || 0.4))) : hp;
+  const scrolled = body.querySelector('.fit-scroll')?.scrollTop || 0;
   body.innerHTML = `
     <div class="px-inset" style="padding:5px 8px; font-size:13.5px; flex-shrink:0;">
-      ❤️ <b>HP ${hp}/${max}</b> <span style="font-size:12px; color:var(--ink-muted);">• next fight: ${active.length ? active.join(', ') : 'nothing armed'}</span>
-      <div style="height:6px; background:#3d3347; margin-top:3px;"><div style="height:100%; width:${Math.round((hp / max) * 100)}%; background:#e0546a;"></div></div>
+      ❤️ <b>HP ${hp}/${max}</b>${after > hp ? ` <b class="hp-up">▲${after}</b>` : ''} <span style="font-size:12px; color:var(--ink-muted);">• next fight: ${active.length ? active.join(', ') : 'nothing armed'}</span>
+      <div class="bag-hp"><i style="width:${Math.round((after / max) * 100)}%"></i><b style="width:${Math.round((hp / max) * 100)}%"></b></div>
     </div>
-    <div class="fit-tabs">${tab('all', 'ALL')}${tab('items', 'ITEMS')}${tab('mats', 'MATERIALS')}</div>
+    <div class="fit-tabs">${tab('all', 'ALL')}${tab('items', 'ITEMS')}${tab('mats', 'MATERIALS')}${bagTab !== 'items' ? `<button class="inv-filter-btn" onclick="cycleLootSort()">⇅${uiFlags.lootSort.toUpperCase()}</button>` : ''}</div>
     <div class="fit-scroll">${grid}</div>
     <div class="px-inset info-panel">${info}</div>`;
+  body.querySelector('.fit-scroll')!.scrollTop = scrolled;
   body.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]').forEach(el => drawPixelIcon(el, el.getAttribute('data-icon') || 'potion'));
 }
 

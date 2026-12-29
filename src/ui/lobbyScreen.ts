@@ -1,3 +1,4 @@
+import { needsHtml } from './bagModal';
 import { STAT_ROWS, delta, gearScore, isUpgrade, setChanges, type Stats6 } from '../data/gearCompare';
 import { buyDoll, DOLLS, ownsDoll, wornDoll } from '../data/dolls';
 import { drawDollIcon, previewDoll } from '../graphics/doll';
@@ -46,7 +47,7 @@ import { GEAR_COLOR_HEX, GEAR_COLOR_NAME, GEAR_SETS, SET_COOLDOWN, SET_MIN_CLEAR
 import { canEquipItem, setCounts } from '../battle/gearSetFx';
 import { mountSmith, playSmith, smithBusy } from './smithAnim';
 import { BIOMES, LOOT_BY_ID } from '../data/exploreData';
-import { canPay, cook, cookDish, craftFishGear, FEAST_MEALS, dishOf, DISHES, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost } from '../data/craft';
+import { canPay, cook, cookDish, craftFishGear, FEAST_MEALS, dishOf, DISHES, craftSetPiece, lootUse, MEAL_FIGHTS, mealCost, mealKnown, mealOf, MEALS, setPieceCost, setPieceKnown, setPieces, type Cost, lootKind, sortLoot } from '../data/craft';
 import { BAG_STACK, endgameShopOpen, shopCatalog, shopItemIcon, shopPrice, purchaseBlock, purchaseShopItem } from '../data/shop';
 import { mainBranch, skillLimit, activeValue, artNext, artReady, skillCost, upgradeArt, availableSkillPoints, fixSkillTreeSave, hasSkillTree, MAX_SKILL_LV, respecSkills, SKILLS, skillLevel, skillReqMet, skillValueText, ULT_COST, ULT_MAX_LV, ULT_UPGRADABLE, ultLevel, upgradeSkill, upgradeUlt, type SkillDef } from '../data/skills';
 import { CLASSES, COLOR_GROUP_LABEL, describeNormalAttack } from '../data/racesAndClasses';
@@ -415,6 +416,7 @@ interface GridEntry {
   dataIcon?: string; // pixel icon name for hydrateAllIcons()
   emoji?: string; // emoji shown in the tile (auto converted to a pixel icon)
   draw?: (c: HTMLCanvasElement) => void;
+  dim?: boolean; // cannot pay for it
 }
 const gridSel: Record<string, string> = {};
 function pickSel<T extends { id: string }>(kind: string, list: T[]): T {
@@ -649,12 +651,15 @@ export function sellAllLoot(): void {
   renderLobby();
 }
 
-export function buyShopItem(itemId: string): void {
+export function buyShopItem(itemId: string, many = 1): void {
   const item = SHOP_CONSUMABLES.find(s => s.id === itemId);
   if (!item) return;
   const error = purchaseShopItem(save, item);
   if (error) { refuse(error); return; }
-  if (item.type === 'gem') showToast('Exchanged for a Snow Gem: +1 gem!');
+  let got = 1;
+  while (got < many && !purchaseShopItem(save, item)) got++;
+  if (got > 1) showToast(`${item.name} x${got} is in your bag 🎒`);
+  else if (item.type === 'gem') showToast('Exchanged for a Snow Gem: +1 gem!');
   else if (item.type === 'gem3') showToast('Opened the Snow Gem Chest: +3 gems!');
   else if (item.type === 'pack') showToast(`${item.name} delivered to ${item.contents?.loot ? 'materials' : 'your Bag'}!`);
   else showToast(`${item.name} is in your bag 🎒`);
@@ -1708,6 +1713,8 @@ function setShopTabSilent(t: ShopTab): void {
   shopTab = t;
 }
 
+export function setSellFilter(f: typeof uiFlags.sellFilter): void { SFX.click(); uiFlags.sellFilter = f; renderLobby(); }
+export function cycleSellSort(): void { SFX.click(); uiFlags.lootSort = uiFlags.lootSort === 'value' ? 'count' : uiFlags.lootSort === 'count' ? 'zone' : 'value'; renderLobby(); }
 export function setShopTab(t: ShopTab): void {
   SFX.click();
   shopTab = t;
@@ -1717,7 +1724,7 @@ export function setShopTab(t: ShopTab): void {
 /** Icon-only grid (PATCH 114, user UI rule): the name + details live in the info panel below. */
 function iconGridHtml(kind: string, entries: GridEntry[], selId: string): string {
   return `<div class="icon-grid">${entries.map(e => `
-    <button class="icon-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''}" ${e.rar ? `data-rar="${e.rar}"` : ''} style="${e.bg ? `background-color:${e.bg};` : ''}${e.rim ? `border-color:${e.rim};` : ''}" onclick="selectGridItem('${kind}','${e.id}')" title="${e.locked ? '???' : e.label}">
+    <button class="icon-tile ${e.id === selId ? 'sel' : ''} ${e.locked ? 'locked' : ''} ${e.dim ? 'dim' : ''}" ${e.rar ? `data-rar="${e.rar}"` : ''} style="${e.bg ? `background-color:${e.bg};` : ''}${e.rim ? `border-color:${e.rim};` : ''}" onclick="selectGridItem('${kind}','${e.id}')" title="${e.locked ? '???' : e.label}">
       ${e.draw
         ? `<canvas id="gtl_${kind}_${e.id}" class="px ic-16-2x ${e.locked ? 'mystery-silhouette' : ''}" width="16" height="16"></canvas>`
         : e.emoji
@@ -1729,6 +1736,9 @@ function iconGridHtml(kind: string, entries: GridEntry[], selId: string): string
 }
 
 function renderShopContent(container: HTMLElement, shopLv: number): void {
+  // picking an item must not throw the list back to its top
+  const tabNow = shopTab === 'sell' ? `sell ${uiFlags.sellFilter} ${uiFlags.lootSort}` : shopTab, scrolled = container.dataset.shopTab === tabNow ? container.querySelector('.fit-scroll')?.scrollTop || 0 : 0;
+  container.dataset.shopTab = tabNow;
   const bagCount = (id: string) => (save.bag || {})[id] || 0;
   const activeNames = save.activeBuffs.map(id => SHOP_CONSUMABLES.find(s => s.id === id)?.name).filter(Boolean);
   const discMult = getShopDiscountMult(shopLv);
@@ -1746,7 +1756,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
       <span class="fit-tabs-note">${shopTab === 'skins' || shopTab === 'dolls' || shopTab === 'stalls' || stallsOpen() ? '' : shopTab === 'buy' ? (discPct > 0 ? `🏷️ -${discPct}%` : '') : shopLv > 0 ? `+${Math.round((lootMult - 1) * 100)}% price` : ''}</span>
     </div>`;
 
-  let grid = '', info = '';
+  let grid = '', info = '', bar = '';
   if (shopTab === 'stalls' && !stallsOpen()) shopTab = 'buy';
   if (shopTab === 'stalls') {
     container.innerHTML = tabs + stallsHtml();
@@ -1803,7 +1813,7 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
   if (shopTab === 'buy') {
     const catalog = shopCatalog(save);
     const item = pickSel('shop', catalog);
-    const entries = (list: typeof catalog) => list.map(i => ({ id: i.id, label: i.name, locked: shopLv < i.minShopLv, dataIcon: shopItemIcon(i), badge: bagCount(i.id) ? `x${bagCount(i.id)}` : undefined }));
+    const entries = (list: typeof catalog) => list.map(i => ({ id: i.id, label: i.name, dim: shopLv >= i.minShopLv && save.coins < shopPrice(i, shopLv), locked: shopLv < i.minShopLv, dataIcon: shopItemIcon(i), badge: bagCount(i.id) ? `x${bagCount(i.id)}` : undefined }));
     grid = endgameShopOpen(save)
       ? '<div class="fit-tabs-note" style="margin:3px 0">WINTER MARKET • LV.6–10</div>' +
         iconGridHtml('shop', entries(catalog.filter(i => i.postKrampus)), item.id) +
@@ -1814,31 +1824,38 @@ function renderShopContent(container: HTMLElement, shopLv: number): void {
     const owned = bagCount(item.id);
     const blocked = purchaseBlock(save, item);
     const cost = shopPrice(item, shopLv);
+    // several at once: as many as the bag and the purse allow, five at most
+    const many = !locked && (item.type === 'heal' || item.type === 'buff') ? Math.min(5, BAG_STACK - owned, Math.floor(save.coins / Math.max(1, cost))) : 0;
+    const max = getPlayerStats().maxHp, hp = Math.min(max, save.currentHp ?? max);
+    const healed = item.type === 'heal' && hp < max ? `<br/>❤️ HP ${hp} <b class="hp-up">▲${Math.min(max, Math.round(hp + max * (item.heal || 0.4)))}</b>/${max}` : '';
     info = locked
       ? `<div class="info-head"><canvas class="px ic-12-2x mystery-silhouette" data-icon="${shopItemIcon(item)}" width="12" height="12"></canvas><b>??? Secret item</b></div>
          <div class="info-text">Upgrade the Shop to LV.${item.minShopLv} to reveal it.</div>
          <div class="info-actions"><button class="px-btn" disabled>🔒 SHOP LV.${item.minShopLv}</button></div>`
       : `<div class="info-head"><canvas class="px ic-12-2x" data-icon="${shopItemIcon(item)}" width="12" height="12"></canvas><b>${item.name}</b>${owned ? `<span class="info-tag">in bag x${owned}</span>` : ''}</div>
-         <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">${item.type === 'pack' ? (item.farm ? 'Delivered straight to your farm.' : item.contents?.loot ? 'Delivered to Forge materials.' : 'All contents delivered immediately; no pack to open.') : item.type === 'gem' || item.type === 'gem3' ? 'Gems delivered immediately.' : `Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}`}</span>${blocked ? `<br/>${blocked}` : ''}</div>
+         <div class="info-text">${item.desc}<br/><span style="color:var(--ink-muted);">${healed ? '' : item.type === 'pack' ? (item.farm ? 'Delivered straight to your farm.' : item.contents?.loot ? 'Delivered to Forge materials.' : 'All contents delivered immediately; no pack to open.') : item.type === 'gem' || item.type === 'gem3' ? 'Gems delivered immediately.' : `Goes to your 🎒 BAG. Next fight: ${activeNames.length ? activeNames.join(', ') : 'nothing armed'}`}</span>${healed.replace('<br/>', '')}${blocked ? `<br/>${blocked}` : ''}</div>
          <div class="info-actions">${price(cost, discPct > 0 ? item.costCoins : 0)}
-           <button class="px-btn btn-gold" ${blocked ? 'disabled' : ''} onclick="buyShopItem('${item.id}')">BUY</button></div>`;
+           <button class="px-btn btn-gold" ${blocked ? 'disabled' : ''} onclick="buyShopItem('${item.id}')">BUY</button>${many > 1 && !blocked ? `<button class="px-btn" onclick="buyShopItem('${item.id}', ${many})">x${many}</button>` : ''}</div>`;
   } else if (!lootEntries.length) {
     grid = `<div class="info-text" style="padding:10px; text-align:center;">Nothing to sell yet. Explore the Wilds to collect materials!</div>`;
     info = `<div class="info-text">Monster materials and Forge materials you collect show up here.</div>`;
   } else {
-    const ids = lootEntries.map(([id]) => id);
+    const shown = sortLoot(lootEntries.filter(([id]) => uiFlags.sellFilter === 'all' || lootKind(id) === uiFlags.sellFilter), uiFlags.lootSort);
+    bar = `<div class="sell-bar">${(['all', 'monster', 'farm', 'forge'] as const).map(f => `<button class="inv-filter-btn ${uiFlags.sellFilter === f ? 'active' : ''}" onclick="setSellFilter('${f}')">${f === 'monster' ? 'HUNT' : f.toUpperCase()}</button>`).join('')}<button class="inv-filter-btn" onclick="cycleSellSort()">⇅ ${uiFlags.lootSort.toUpperCase()}</button></div>`;
+    const ids = shown.map(([id]) => id);
     const selId = ids.includes(gridSel.sell) ? gridSel.sell : ids[0];
-    grid = iconGridHtml('sell', lootEntries.map(([id, n]) => ({ id, label: LOOT_BY_ID[id].name, ...(hasGoodsArt(id) ? { dataIcon:id } : { emoji:LOOT_BY_ID[id].icon }), badge: `x${n}` })), selId);
-    const d = LOOT_BY_ID[selId], n = save.loot?.[selId] || 0, each = Math.round(d.price * lootMult);
+    grid = iconGridHtml('sell', shown.map(([id, n]) => ({ id, label: LOOT_BY_ID[id].name, ...(hasGoodsArt(id) ? { dataIcon:id } : { emoji:LOOT_BY_ID[id].icon }), badge: `x${n}` })), selId);
+    const d = LOOT_BY_ID[selId], n = save.loot?.[selId] || 0, each = d ? Math.round(d.price * lootMult) : 0;
     const forge = FORGE_MATS.includes(selId);
-    info = `<div class="info-head">${materialIcon(selId, d.icon)}<b>${d.name}</b><span class="info-tag">x${n}</span></div>
-      <div class="info-text">${lootUse(selId) ? `${lootUse(selId)}.` : 'Only good for selling.'}</div>
+    info = !selId ? '<div class="info-text">Nothing of this kind yet.</div>' : `<div class="info-head">${materialIcon(selId, d.icon)}<b>${d.name}</b><span class="info-tag">x${n}</span></div>
+      <div class="info-text">${needsHtml(selId) || (lootUse(selId) ? `${lootUse(selId)}.` : 'Only good for selling.')}</div>
       <div class="info-actions"><span class="info-price">🪙 ${each}\u00a0G each</span>
         <button class="px-btn" onclick="sellLoot('${selId}', true)">SELL 1</button>
         <button class="px-btn ${forge ? '' : 'btn-gold'}" onclick="sellLoot('${selId}')">SELL x${n} = ${each * n}\u00a0G</button></div>
       ${lootTotal > 0 ? `<button class="px-btn btn-gold" style="width:100%; margin-top:4px; font-size:12.5px;" onclick="sellAllLoot()">SELL ALL MATERIALS = ${lootTotal}\u00a0G</button>` : ''}`;
   }
-  container.innerHTML = `${tabs}<div class="fit-scroll">${grid}</div><div class="px-inset info-panel">${info}</div>`;
+  container.innerHTML = `${tabs}${bar}<div class="fit-scroll">${grid}</div><div class="px-inset info-panel shop-info ${shopTab}">${info}</div>`;
+  container.querySelector('.fit-scroll')!.scrollTop = scrolled;
 }
 
 /** Buy a doll, take it along or send it home. */

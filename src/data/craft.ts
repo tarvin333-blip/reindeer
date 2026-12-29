@@ -108,3 +108,24 @@ export function lootUse(id: string): string {
   if (m) out.push(`Tavern > COOK: ${m.name}`, `Forge > CRAFT: ${Object.values(GEAR_SETS).filter(s => s.zone === m.zone).map(s => s.name).join(', ')}`);
   return out.join('. ');
 }
+
+export type LootKind = 'monster' | 'farm' | 'forge';
+export const lootKind = (id: string): LootKind =>
+  id === 'enh_stone' || id === 'star_frag' || id === 'bauble' ? 'forge' : /^(crop_|seed_|compost|fish_|deep_|dream_egg)/.test(id) ? 'farm' : 'monster';
+export type LootSort = 'value' | 'count' | 'zone';
+export function sortLoot(list: [string, number][], by: LootSort): [string, number][] {
+  const price = (id: string) => LOOT_BY_ID[id]?.price || 0, zone = (id: string) => LOOT_BY_ID[id]?.zone || 0;
+  return [...list].sort((a, b) =>
+    (by === 'count' ? b[1] - a[1] : by === 'zone' ? zone(b[0]) - zone(a[0]) : 0) || price(b[0]) * b[1] - price(a[0]) * a[1] || a[0].localeCompare(b[0]));
+}
+/** What a material would make right now, with the amount each needs (PATCH 337). Only things the hero can already do. */
+export function lootNeeds(s: Purse, id: string): { name: string; need: number }[] {
+  const out: { name: string; need: number }[] = [];
+  for (const m of [...MEALS, ...FEAST_MEALS]) { const n = mealCost(m).mats[id]; if (n && mealKnown(s, m)) out.push({ name: m.name, need: n }); }
+  for (const d of DISHES) if (d.mats[id]) out.push({ name: SHOP_CONSUMABLES.find(c => c.id === d.id)!.name, need: d.mats[id] });
+  const gear = setPieces(s.classId).filter(p => setPieceKnown(s, p) && !s.inventory.includes(p) && setPieceCost(p).mats[id])
+    .sort((a, b) => setPieceCost(a).mats[id] - setPieceCost(b).mats[id])[0];
+  if (gear) out.push({ name: ITEMS[gear].name, need: setPieceCost(gear).mats[id] });
+  for (const [g, c] of Object.entries(FISH_GEAR)) if (c.mats[id] && !s.inventory.includes(g) && ITEMS[g]) out.push({ name: ITEMS[g].name, need: c.mats[id] });
+  return out;
+}

@@ -5138,3 +5138,20 @@ canvas.board-preview.held { cursor:grabbing; }
 .cmp-grid em { font-style: normal; font-size: 12px; margin-left: 2px; }
 .gear-info .up em, .gear-info div.up { color: #2f7a35; }
 .gear-info .down em, .gear-info div.down { color: #b8272c; }
+
+/* BAG & SHOP (PATCH 337) */
+.need-row { display: flex; flex-wrap: wrap; gap: 3px; }
+.need { font-size: 11.5px; padding: 1px 5px; border: 2px solid #b8a48c; background: #efe4cf; color: #5a4636; line-height: 1.15; }
+.need.ok { border-color: #2f7a35; background: #dcefd2; color: #1f5a25; }
+.hp-up { color: #2f7a35; }
+.bag-hp { position: relative; height: 6px; background: #3d3347; margin-top: 3px; }
+.bag-hp i, .bag-hp b { position: absolute; left: 0; top: 0; height: 100%; }
+.bag-hp i { background: #7fd46a; } .bag-hp b { background: #e0546a; }
+#campDrawer .icon-tile.dim > canvas, #campDrawer .icon-tile.dim > .icon-emoji { opacity: .4; }
+#campDrawerBody .shop-info { height: 146px; }
+#campDrawerBody .shop-info.sell { height: 168px; }
+.sell-bar { display: flex; gap: 4px; flex-shrink: 0; }
+.sell-bar .inv-filter-btn { flex: 1; min-width: 0; padding-left: 2px; padding-right: 2px; }
+#bagModal .fit-tabs .inv-filter-btn { flex: 1; min-width: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; }
+#campDrawerBody .shop-info .info-text { min-height: 0; overflow-y: auto; flex: 1; }
+#campDrawerBody .shop-info .info-actions { margin-top: auto; }

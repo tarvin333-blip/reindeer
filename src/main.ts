@@ -55,6 +55,8 @@ import {
   buyShopItem,
   sellLoot,
   setShopTab,
+  setSellFilter,
+  cycleSellSort,
   dollAct,
   sellAllLoot,
   selectGridItem,
@@ -160,7 +162,7 @@ import {
   tickAndRenderWorldMap
 } from './world/worldMapScene';
 
-import { openBag, closeBag, useBagItem, setBagTab, selectBagItem } from './ui/bagModal';
+import { openBag, closeBag, useBagItem, setBagTab, selectBagItem, cycleLootSort } from './ui/bagModal';
 import {
   openQuestLog, closeQuestLog, setQuestTab, selectQuest, acceptQuestClick, claimQuestClick,
   claimBountyClick, claimDailyClick, questAllClick, trackQuestClick, questGo, initQuestLog, openQuestLogWilds
@@ -194,6 +196,7 @@ Object.assign(window, {
   useBagItem,
   setBagTab,
   selectBagItem,
+  cycleLootSort,
   startExploration,
   togglePk,
   hasExpeditionSave: hasExpedition,
@@ -251,6 +254,8 @@ Object.assign(window, {
   buyShopItem,
   sellLoot,
   setShopTab,
+  setSellFilter,
+  cycleSellSort,
   dollAct,
   sellAllLoot,
   selectGridItem,
