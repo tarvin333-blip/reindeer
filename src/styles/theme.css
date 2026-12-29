@@ -5161,3 +5161,29 @@ canvas.board-preview.held { cursor:grabbing; }
 #campDrawerBody .forge-info .info-actions { margin-top: auto; }
 #campDrawer .icon-tile.dim > canvas { opacity: .4; }
 @media (max-height: 700px) { #campDrawerBody .smith-stage.small canvas { width: 160px; height: 58px; } #campDrawerBody .forge-info { height: 156px; } }
+
+/* SKILL TREE (PATCH 339): all four tiers and a fixed info panel on one screen */
+/* the tree takes what it needs, the panel takes the rest */
+#campDrawerBody:has(.skill-tree) .fit-scroll { flex: 0 1 auto; }
+#campDrawerBody:has(.skill-tree) .skill-info { flex: 1 0 172px; min-height: 0; height: 172px; }
+#campDrawerBody .skill-info .info-text { flex: 1; min-height: 0; overflow-y: auto; }
+#campDrawerBody .skill-info .info-actions { margin-top: auto; }
+#campDrawerBody .skill-tree { gap: 6px; }
+#campDrawer .st-head { padding: 3px 0; margin-bottom: 3px; }
+#campDrawerBody .st-node { position: relative; min-height: 40px; height: 40px; flex-shrink: 0; gap: 4px; padding: 0 3px; border-width: 2px; overflow: hidden; }
+#campDrawerBody .st-node .st-ico { font-size: 17px; width: 22px; }
+#campDrawerBody .st-node .st-txt { gap: 3px; flex: 1; }
+#campDrawerBody .st-node .st-txt b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#campDrawerBody .st-node .st-txt small { display: flex; align-items: center; gap: 4px; font-size: 10.5px; }
+.st-pips { display: inline-flex; gap: 1px; }
+.st-pips i { width: 6px; height: 6px; border: 1px solid #5a4a3a; background: #fff6; }
+.st-pips i.on { background: var(--gold); }
+.st-up { position: absolute; right: 2px; top: 0; font-size: 11px; color: #1f8a37; }
+#campDrawer .st-link { width: 6px; height: 7px; flex-shrink: 0; margin: 0; padding: 0; background: #7a6650; align-self: center; }
+#campDrawer .st-link.on { background: #7fd0ff; }
+.sk-next { margin: 2px 0; padding: 1px 5px; background: rgba(62,122,70,0.13); color: #24602f; }
+/* short screens: the shopkeeper steps aside so the whole tree fits */
+@media (max-height: 780px) {
+  #campDrawer:has(.skill-tree) .theme-cabin :is(.shop-rpg-bubble,.shop-rpg-npc-col,.shop-rpg-nameplate) { display: none; }
+  #campDrawer:has(.skill-tree) .theme-cabin .shop-rpg-info-col { flex: 1; flex-direction: row; align-items: center; }
+}

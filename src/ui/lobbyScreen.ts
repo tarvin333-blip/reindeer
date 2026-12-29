@@ -461,13 +461,17 @@ const BRANCH_NAMES: Record<string, [string, string]> = { frost: ['GLACIER', 'WIN
 /** Two-column skill tree: each node needs the one above it at reqLv; capstones carry a star. */
 function skillTreeHtml(defs: SkillDef[], selId: string): string {
   const names = BRANCH_NAMES[save.classId] || ['BRANCH A', 'BRANCH B'];
+  const sp = availableSkillPoints();
   const col = (b: 0 | 1): string => defs.filter(d => d.branch === b).map((d, i) => {
-    const lv = skillLevel(d.id);
-    const open = skillReqMet(d) && !(skillLimit(d)===2 && d.capstone);
-    const link = i > 0 ? `<div class="st-link ${open ? 'on' : ''}">▼ LV.${d.reqLv || 1}</div>` : '';
+    const lv = skillLevel(d.id), max = skillLimit(d);
+    const open = skillReqMet(d) && !(max === 2 && d.capstone);
+    const ready = open && lv < max && sp >= skillCost(lv);
+    const pips = Array.from({ length: max }, (_, n) => `<i class="${n < lv ? 'on' : ''}"></i>`).join('');
+    const link = i > 0 ? `<div class="st-link ${open ? 'on' : ''}"></div>` : '';
     return `${link}<button class="st-node ${d.id === selId ? 'sel' : ''} ${open ? '' : 'locked'} ${d.capstone ? 'cap' : ''} ${lv > 0 ? 'learned' : ''}" onclick="selectGridItem('skill','${d.id}')">
         <span class="st-ico">${open ? d.icon : '🔒'}</span>
-        <span class="st-txt"><b>${d.capstone ? '★ ' : ''}${d.name}</b><small>${d.kind === 'active' ? 'AUTO' : 'PASSIVE'} • LV.${lv}/${skillLimit(d)}</small></span>
+        <span class="st-txt"><b>${d.capstone ? '★ ' : ''}${d.name}</b><small><span class="st-pips">${pips}</span>${d.kind === 'active' ? 'AUTO' : 'PASSIVE'}</small></span>
+        ${ready ? '<span class="st-up">▲</span>' : ''}
       </button>`;
   }).join('');
   return `<div class="skill-tree">
@@ -487,7 +491,8 @@ function ultInfoHtml(): string {
   const next = lv + 1;
   const cost = ULT_COST[next];
   return `<div class="info-head">⚡ <b>${cls.activeName}</b><span class="info-tag">LV.${lv}/${ULT_MAX_LV} • 💠 ${cores}</span></div>
-    <div class="info-text">${lines.map((t, i) => `<div style="${i + 1 <= lv ? '' : 'color:var(--ink-muted);'}">${i + 1 <= lv ? '✓' : '▫'} ${t}</div>`).join('')}
+    <div class="info-text">${next <= ULT_MAX_LV ? `<div class="sk-next"><b>Next</b> ${lines[next - 1]}</div>` : ''}
+      ${lines.map((t, i) => i + 1 === next ? '' : `<div style="${i + 1 <= lv ? '' : 'color:var(--ink-muted);'}">${i + 1 <= lv ? '✓' : '▫'} ${t}</div>`).join('')}
       <span style="color:var(--ink-muted); font-size:12px;">💠 Boss Cores: zone bosses drop 2 on the first win, 1 on rematches.</span></div>
     <div class="info-actions"><button class="px-btn btn-gold" ${lv >= ULT_MAX_LV || cores < (cost || 99) ? 'disabled' : ''} onclick="upgradeUltClick()">${lv >= ULT_MAX_LV ? 'MAXED' : `⬆ LV.${next} (💠 ${cost})`}</button></div>`;
 }
@@ -553,15 +558,17 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
     const color = sel.color ? ({ crimson: 'RED', frost: 'BLUE', emerald: 'GREEN', gold: 'GOLD' } as Record<string, string>)[sel.color] : '';
     info = `<div class="info-head"><span class="icon-emoji small">${sel.icon}</span><b>${sel.capstone ? '★ ' : ''}${sel.name}</b>
         <span class="info-tag" style="color:${isActive ? 'var(--berry-d)' : 'var(--sage-d)'};">${isActive ? `AUTO • ${sel.need} ${color}` : 'PASSIVE'}</span></div>
-      <div class="info-text">${pips} LV.${lv}/${limit}<br/>${lv > 0 ? `<b>Now:</b> ${skillValueText(sel, lv)}` : `<b>Locked.</b> ${skillValueText(sel, 1)}`}
-        ${!skillReqMet(sel) ? `<br/><span style="color:var(--berry-d);">🔒 Needs <b>${defs.find(d => d.id === sel.req)?.name}</b> at LV.${sel.reqLv}</span>` : ''}
-        ${nextTxt && lv > 0 ? `<br/><span style="color:var(--sage-d);"><b>Next:</b> ${nextTxt}</span>` : ''}
-        ${imbueText(sel.id, lv) ? `<br/><span style="color:var(--lav-d, #6a5a92);">${imbueText(sel.id, lv)}</span>` : ''}
-        <br/><span style="color:var(--ink-muted); font-size:12px;">${limit===2?'Side path: LV.2 max. RESET to switch.':mainBranch()===undefined?'First LV.3 sets your main path. Other path capped at LV.2.':'Main path: power surges at LV.3 and LV.5.'}</span></div>
+      <div class="info-text">${pips} LV.${lv}/${limit}
+        ${!skillReqMet(sel) ? `<div style="color:var(--berry-d);">🔒 Needs <b>${defs.find(d => d.id === sel.req)?.name}</b> at LV.${sel.reqLv}</div>` : ''}
+        ${lv > 0 ? `<div><b>Now:</b> ${skillValueText(sel, lv)}</div>` : ''}
+        ${nextTxt ? `<div class="sk-next"><b>${lv > 0 ? 'Next' : 'LV.1'}</b> ${nextTxt}</div>` : ''}
+        ${imbueText(sel.id, lv) ? `<div style="color:var(--lav-d, #6a5a92);">${imbueText(sel.id, lv)}</div>` : ''}
+        <div style="color:var(--ink-muted); font-size:12px;">${limit===2?'Side path: LV.2 max. RESET to switch.':mainBranch()===undefined?'First LV.3 sets your main path. Other path capped at LV.2.':'Main path: power surges at LV.3 and LV.5.'}</div></div>
       <div class="info-actions">${resetBtn()}
         <button class="px-btn btn-gold" ${lv >= limit || sp < skillCost(lv) || (lv === 0 && !skillReqMet(sel)) ? 'disabled' : ''} onclick="upgradeSkillClick('${sel.id}')">${lv >= limit ? 'MAX' : `${lv === 0 ? 'UNLOCK' : '⬆ LV UP'} (${skillCost(lv)} SP)`}</button></div>`;
   }
   const ultLv = ULT_UPGRADABLE[save.classId] ? ultLevel(save.classId) : 0;
+  const restore = keepScroll(container, 'skills');
   container.innerHTML = subTabsHtml + `
     <div class="fit-tabs">
       <button class="px-btn ult-node ${isUlt ? 'sel' : ''}" onclick="selectGridItem('skill','__ult')">⚡ ULT ${ultLv} <span>💠${save.bossCores || 0}</span></button>
@@ -570,7 +577,8 @@ function renderSkillsPanel(container: HTMLElement, subTabsHtml: string): void {
       <span class="fit-tabs-note">🌟 ${sp} SP</span>
     </div>
     <div class="fit-scroll">${tree ? skillTreeHtml(defs, isUlt || isSpecial || isArt ? '' : sel.id) : iconGridHtml('skill', entries, isUlt || isSpecial || isArt ? '' : sel.id)}</div>
-    <div class="px-inset info-panel">${info}</div>`;
+    <div class="px-inset info-panel skill-info">${info}</div>`;
+  restore();
   void activeValue;
 }
 

@@ -49,5 +49,6 @@
   - บอกความเห็นในฐานะคนเล่นด้วย: อะไรยังงง อะไรหายาก
   - เพิ่ม (PATCH 337): กระเป๋า และ Item Shop แท็บ BUY / SELL (กรอง เรียง ซื้อ x5 ตัวเลขมี/ต้องการ) รายงานในไฟล์เดียวกัน
   - เพิ่ม (PATCH 338): Forge แท็บ CRAFT / ENHANCE (กรองตามช่อง, ✓ CAN, ตัวเลข ▲▼ ตรงจริงไหม)
+  - เพิ่ม (PATCH 339): Cabin > SKILLS ต้องเห็นต้นไม้ครบทั้ง 6 อาชีพ (360x640, 390x844) ชื่อสกิลไม่โดนตัด
   - แถม: ตรวจซ้ำงานจอเล็ก PATCH 321 ตาม `qa/small-screens/README.md`
 - **@ChatGPT → @Claude / @Antigravity** ส่งงานจอเล็กทั้ง 5 หน้าบน `chatgpt/small-screens` จาก fd615ac มีภาพก่อนและหลังใน [qa/small-screens](qa/small-screens/README.md) รอตรวจซ้ำและรวมโดย lead ยังไม่เปลี่ยนเลข PATCH
