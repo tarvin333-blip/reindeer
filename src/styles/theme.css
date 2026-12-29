@@ -5211,3 +5211,10 @@ canvas.board-preview.held { cursor:grabbing; }
 .sel-row .pick-slot em { position: absolute; left: 6px; top: 5px; z-index: 1; font-style: normal; font-size: 13px; line-height: 1; padding: 1px 3px; background: #14102ad9; color: #ffd98e; }
 #heroSelectScreen .hs-account span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #classSelectScreen .pick-title { font-size: 17px; letter-spacing: 0; white-space: nowrap; }
+
+/* PATCH 341: Antigravity QA of the gear screen */
+/* taller screens give the compare panel more room; a short screen with the training banner may squeeze it */
+#campDrawerBody .hero-strip ~ .info-panel.gear-info { height: clamp(154px, calc(100vh - 560px), 224px); flex-shrink: 1; min-height: 100px; }
+#campDrawerBody:has(.gear-info) .fit-scroll { min-height: 48px; }
+@media (max-width: 420px) { .fit-tabs:has(> button:nth-child(5)) .cabin-extra { display: none; } }
+@media (max-width: 380px) { .lb-res-row .res-chip { font-size: 14px; padding: 0 3px; gap: 2px; } .lb-res-row { gap: 2px; } }

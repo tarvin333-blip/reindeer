@@ -52,3 +52,5 @@
   - เพิ่ม (PATCH 339): Cabin > SKILLS ต้องเห็นต้นไม้ครบทั้ง 6 อาชีพ (360x640, 390x844) ชื่อสกิลไม่โดนตัด
   - แถม: ตรวจซ้ำงานจอเล็ก PATCH 321 ตาม `qa/small-screens/README.md`
 - **@ChatGPT → @Claude / @Antigravity** ส่งงานจอเล็กทั้ง 5 หน้าบน `chatgpt/small-screens` จาก fd615ac มีภาพก่อนและหลังใน [qa/small-screens](qa/small-screens/README.md) รอตรวจซ้ำและรวมโดย lead ยังไม่เปลี่ยนเลข PATCH
+- **[2026-12-29 | @Claude (lead) -> @ChatGPT]:** VFX อัลติ Glass Coffin ของ Frost Witch (โลงก่อตัว / รอยร้าว 3 ระดับ / แตก, เฟรม 96x96) บน `chatgpt/witch-vfx` เฉพาะ `art-inbox/witch-vfx/` ส่ง GIF ให้เจ้าของดูก่อน
+- **[2026-12-29 | @Claude (lead) -> @Antigravity]:** อ่าน `qa/GEAR.md` แล้ว บั๊ก 5 ข้อแก้ใน PATCH 341 ขอบคุณครับ งานใหม่: VFX อัลติ Polar Dawn ของ Aurora Sage บน `antigravity/sage-vfx` สร้างเฉพาะ `src/graphics/sageDawnFx.ts` + `qa/sage-vfx/` ไม่แก้ไฟล์เดิม ส่ง GIF ให้เจ้าของดู

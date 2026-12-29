@@ -1368,7 +1368,7 @@ function renderCabinContent(container: HTMLElement): void {
           <button class="px-btn" onclick="openFacilityTab('forge','enhance')">🔨 ENHANCE</button>
           ${isEq ? '<button class="px-btn" disabled>✓ EQUIPPED</button>'
             : canEquipItem(it) ? `<button class="px-btn btn-sage" onclick="equipItem('${sel}')">EQUIP</button>`
-            : `<button class="px-btn" disabled>${(it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join('/').toUpperCase()} ONLY</button>`}
+            : `<button class="px-btn" disabled>🔒 ${(it.classes || []).join('/').toUpperCase()}</button>`}
         </div>`;
     }
     const sets = Object.entries(setCounts()).filter(([, n]) => n >= 2).map(([id, n]) => `${GEAR_SETS[id].name} ${n}/3${n >= 3 ? ' ★' : ''}`).join(' • ');
@@ -1483,7 +1483,8 @@ function compareHtml(id: string, swap = trySwap(id), changedOnly = false): strin
   const cells = STAT_ROWS.filter(([k]) => !changedOnly || delta(st, swap.stats, k)).map(([k, name]) => cmpCell(name, swap.stats[k], delta(st, swap.stats, k))).join('');
   const setRows = swap.sets.map(c => `<div class="${c.to > c.from ? 'up' : 'down'}">${c.to > c.from ? '▲ Gain' : '▼ Lose'} ${GEAR_SETS[c.id].name} ${Math.max(c.from, c.to)}-piece</div>`).join('');
   const had = colorBonusText(ITEMS[worn]), has = colorBonusText(it);
-  const colour = has || had ? `<div class="${has ? '' : 'down'}">${has ? `${GEAR_COLOR_NAME[colorOfItem(it)]}: ${has}` : '▼ Lose the colour bonus'}</div>` : '';
+  const lost = had && (!has || colorOfItem(ITEMS[worn]) !== colorOfItem(it)) ? `<div class="down">▼ Lose the ${GEAR_COLOR_NAME[colorOfItem(ITEMS[worn])]} bonus</div>` : '';
+  const colour = lost + (has ? `<div>${GEAR_COLOR_NAME[colorOfItem(it)]}: ${has}</div>` : '');
   return `<div class="cmp-vs">If you swap ${gearName(worn)}:</div><div class="cmp-grid">${cells}</div>${setRows}${colour}`;
 }
 const cmpCell = (name: string, value: number, d: number): string =>
@@ -2417,7 +2418,14 @@ export function onInvPointerDown(e: PointerEvent, itemId: string): void {
   };
 }
 
+function clearDrag(): void {
+  document.getElementById('dragGhost')?.classList.remove('active');
+  document.querySelectorAll('.eq-tile').forEach(el => el.classList.remove('drop-ready', 'drop-hover'));
+}
+
 export function initLobbyDragAndDrop(): void {
+  // a finger that starts scrolling the bag cancels the pointer: drop the ghost, or it hangs on the screen (PATCH 341)
+  window.addEventListener('pointercancel', () => { dragState = null; clearDrag(); });
   window.addEventListener('pointermove', e => {
     if (!dragState) return;
     const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
@@ -2447,8 +2455,7 @@ export function initLobbyDragAndDrop(): void {
     if (!dragState) return;
     const st = dragState;
     dragState = null;
-    document.getElementById('dragGhost')?.classList.remove('active');
-    document.querySelectorAll('.eq-slot').forEach(el => el.classList.remove('drop-ready', 'drop-hover'));
+    clearDrag();
 
     if (st.dragging) {
       const target = document.getElementById('eqDrop_' + st.slot);

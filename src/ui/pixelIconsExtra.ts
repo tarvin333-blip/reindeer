@@ -209,12 +209,6 @@ oAAAAo
 ooAAAo
 ..ooAo
 ....oo`, { A });
-const TRI_DOWN = mk(`
-ooooooo
-oAAAAAo
-.oAAAo.
-..oAo..
-...o...`, { A });
 const SWAP = mk(`
 ..o...o..
 .oAo.oAo.
@@ -756,7 +750,7 @@ export const EXTRA_ICONS = (house: Def, check: Def): Record<string, Def> => ({
   '🎒': BAG, '🎵': NOTE, '🕹': STICK, '🖼': PICTURE, '🪨': STONE, '⚙': GEAR, '☁': CLOUD, '👤': PERSON, '👥': PEOPLE, '🗑': BIN, '🔞': ADULT,
   '🔴': DOT('#e0546a', '#b03850'), '🟢': DOT('#58b868', '#388848'), '🟡': DOT('#f6c94a', '#d9a02a'),
   '🥇': MEDAL('#f6c94a', '#d9a02a'), '🥈': MEDAL('#d0d8e0', '#98a4b0'), '🥉': MEDAL('#d0905a', '#a06838'),
-  '⬆': UP, '⬇': DOWN, '▶': RIGHT, '◀': LEFT, '▼': TRI_DOWN, '↔': SWAP, '⇄': SWAP, '🔄': SWAP,
+  '⬆': UP, '⬇': DOWN, '▶': RIGHT, '◀': LEFT, '↔': SWAP, '⇄': SWAP, '🔄': SWAP,
   '✕': CROSS, '✔': check, '✏': PENCIL, '💡': BULB, '💠': DIAMOND, '🤝': SHAKE, '🧊': ICE, '💀': SKULL,
   '🍪': COOKIE, '🔔': BELL, '📖': BOOK, '📜': SCROLL, '☕': MUG, '🍷': BEER, '🍻': BEER, '🌿': LEAF,
   '⛄': SNOWMAN, '💂': GUARD, '😈': DEVIL, '🧭': COMPASS, '📦': BOX, '🌀': SWIRL, '💣': BOMB, '💰': MONEY,
