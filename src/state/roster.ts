@@ -9,6 +9,7 @@
  * Deleted heroes leave a tombstone (`deleted` pvpIds) so a cloud merge never brings them back.
  */
 import { DEFAULT_SAVE, persistSave, save, SAVE_KEY, setSave, dev, type SaveState } from './saveStore';
+import { liveTab } from './liveTab';
 
 export const MAX_HEROES = 4;
 const ROSTER_KEY = 'xmas_merge_roster_v1';
@@ -58,7 +59,7 @@ function readRaw(): Roster | null {
 }
 
 export function writeRoster(r: Roster): void {
-  if (dev.sandbox) return;
+  if (dev.sandbox || !liveTab()) return;
   try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); } catch { /* storage full: the active hero is still in SAVE_KEY */ }
 }
 

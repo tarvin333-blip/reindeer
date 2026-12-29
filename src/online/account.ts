@@ -14,6 +14,7 @@
  */
 import { booted, DEFAULT_SAVE, dev, persistSave, setSave } from '../state/saveStore';
 import { heroSig, takeCloud } from '../data/syncMerge';
+import { liveTab } from '../state/liveTab';
 import { AUTOPLAY_KEY, getRoster, heroKey, MAX_HEROES, replaceRoster, writeRoster, type Roster, type SlotHero } from '../state/roster';
 import { backupChanges, backupHero, cloudBackups, takeCloudBackups } from '../state/heroBackup';
 import { FIREBASE_WEB_CONFIG } from './firebaseConfig';
@@ -226,7 +227,7 @@ async function cloudTs(): Promise<number | null> {
 }
 
 async function uploadIfNewer(keepalive: boolean): Promise<void> {
-  if (!fbUser || conflict || dev.sandbox) return;
+  if (!fbUser || conflict || dev.sandbox || !liveTab()) return;
   if (!synced) { if (!keepalive && !busy) await onSignedIn(fbUser, false); return; }
   if (keepalive) {
     if (Date.now() - checkedAt > UPLOAD_EVERY * 2) return; // not looked for a while: do not write blind
@@ -287,6 +288,7 @@ async function onSignedIn(u: User, fresh: boolean): Promise<void> {
   try { localStorage.setItem(LINK_KEY, u.uid); } catch { /* ignore */ }
   changed();
   synced = false;
+  if (!liveTab()) return;                        // an old tab: it reloads when it is looked at
   if (dev.sandbox) { startAutoUpload(); return; } // merged as soon as the real hero is back
   let cloud: Roster | null;
   try { cloud = await readCloud(u.uid); } catch { startAutoUpload(); return; }

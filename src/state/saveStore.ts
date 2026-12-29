@@ -1,4 +1,5 @@
 import { fixStall, type Listing, type StallSave } from '../data/market';
+import { claimTab, liveTab, watchLiveTab } from './liveTab';
 import { artRank, hawkCrit } from '../data/classArts';
 import { fixEvolved } from '../data/evolution';
 import { fixTackle, type Tackle } from '../data/deepFish';
@@ -269,6 +270,13 @@ export function setCcDraft(next: CharCreateDraft): void {
 export const booted: { key?: string; at?: number } = {};
 
 export function loadSave(): void {
+  claimTab();
+  watchLiveTab(() => {
+    // straight back to where the player was: the village of the newest save
+    const id = document.querySelector('.screen.active')?.id || '';
+    if (id && id !== 'titleScreen' && id !== 'heroSelectScreen') try { sessionStorage.setItem('xmas_autoplay_v1', '1'); } catch { /* ignore */ }
+    location.reload();
+  });
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
@@ -422,7 +430,7 @@ export const outing = { ult: 0 };
 export const dev: { sandbox: boolean; god: boolean; training: boolean; glow?: number; auto?: boolean; bot?: boolean; botZone?: number; /** the Ice Mage's high-class look, for the owner to see */ form?: 'witch' | 'sage'; /** high class: keep the class's own ULT */ oldUlt?: boolean } = { sandbox: false, god: false, training: false };
 
 export function persistSave(): void {
-  if (dev.sandbox) return;
+  if (dev.sandbox || !liveTab()) return;
   if (save.coins > (save.peakCoins || 0)) save.peakCoins = save.coins;
   const unlockedNow = checkClassUnlocks();
   if (unlockedNow.length) {
