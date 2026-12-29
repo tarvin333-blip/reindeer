@@ -49,6 +49,19 @@ def load(w):
         for y in range(64):
             for x in range(25):
                 if L['tail'].getpixel((x,y))[3]: L['head'].putpixel((x,y),(0,0,0,0))
+    # the locks in front of the ears come off the head, so they can swing over ear, cheek and collar
+    h=L['head']; g=h.getpixel; a=27 if w=='sage' else 28; R=37 if w=='sage' else 38; SKIN=(252,224,198,255)
+    L['lockL'],L['lockR']=Image.new('RGBA',(64,64)),Image.new('RGBA',(64,64)); L['x']=(a,R)
+    for y in range(42,50):
+        for x in(a,a+1): L['lockL'].putpixel((x,y),g((x,y)))
+        under=g((a-1,y)); h.putpixel((a,y),under); h.putpixel((a+1,y),SKIN if y<49 else INK)
+        e=R if y<48 else R-1
+        for x in range(e,R+4): L['lockR'].putpixel((x,y),g((x,y))); h.putpixel((x,y),(0,0,0,0))
+        h.putpixel((e,y),SKIN if y<49 else INK)
+    L['half']=L['eyes'].copy()                                             # half a blink: the lashes come down one pixel
+    for x in range(64):
+        c=L['eyes'].getpixel((x,43))
+        if c[3]: L['half'].putpixel((x,43),(0,0,0,0)); L['half'].putpixel((x,44),c)
     L['bald']=L['head'].copy()
     for y in range(64):
         for x in range(64):
@@ -171,10 +184,27 @@ def body(w,L,p,bare=False,soft=(0,0,0,0),tail=True):
     put(o,bend(L['dress'],hem),T); put(o,L['sleeveL'],T)
     if w=='sage' and tail: ponytail(o,26+H[0],35+H[1],hl,bl,ph)
     head=L['bald' if bare else 'head']
-    def locks(x,y): # only the tips move, the face never does
-        d=up((y-41)/8)*(up((26-x)/3) if x<26 else up((x-37)/2)*.45); dx=hl*1.05*d+math.sin(ph-y*.5)*1.2*d
-        return (max(dx,x-25) if x<26 else min(dx,x-37) if x>37 else 0, bl*.5*d-abs(hl)*.25*d) # hair is only drawn out of hair, never out of the cheek
-    b=bend(head,locks); b.paste((0,0,0,0),(0,0,64,40)); b.paste(head.crop((0,0,64,40)),(0,0)); put(o,b,H); put(o,L['shut' if p['shut'] else 'eyes'],H)
+    def locks(x,y): # the hair behind: only the tips move, the face never does
+        d=up((y-41)/8)*up((26-x)/3) if x<26 else 0; dx=hl*1.05*d+math.sin(ph-y*.5)*1.2*d
+        return (max(dx,x-25) if x<26 else 0, bl*.5*d-abs(hl)*.25*d) # hair is only drawn out of hair, never out of the cheek
+    b=bend(head,locks); b.paste((0,0,0,0),(0,0,64,40)); b.paste(head.crop((0,0,64,40)),(0,0))
+    # right of the back hair nothing was bent: take the head as it is, then let the fringe swing strand by strand
+    a,R=L['x']; b.paste((0,0,0,0),(26,40,64,64)); b.paste(head.crop((26,40,64,64)),(26,40)); q,z=b.load(),head.load()
+    for y in range(38,44):
+        d=up((y-36)/6)
+        for x in range(a+2,R):
+            dx=round(d*(hl*.3+math.sin(ph+.9-y*.45+x*.3)*1.15)); q[x,y]=z[max(a+2,min(R-1,x-dx)),y]
+    put(o,b,H)
+    for side,sgn in(('lockL',0),('lockR',1.7)):                             # the locks before the ears, each with its own beat
+        im=L[side].load(); n=Image.new('RGBA',(64,64)); m=n.load()
+        def way(y):
+            v=round(up((y-41)/6)*(hl*.5+math.sin(ph-y*(.3 if sgn else .55)-sgn)*1.25)); return max(0 if y<47 else -1,min(2,v)) if sgn else max(-2,min(1,v))
+        for y in range(42,50):
+            dx=way(y) if not sgn or y!=47 else min(way(46),way(47))       # the row above the tip never sticks out of the outline
+            for x in range(64):
+                if im[x,y][3]: m[x+dx,y]=im[x,y]
+        put(o,n,H)
+    put(o,L[('eyes','shut','half')[p['shut']]],H)
     return o
 def ownhat(L,p,soft):
     hl,cl,bl,ph=soft
@@ -252,7 +282,7 @@ FILMS={'idle':[(CHIBI[0],3),(CHIBI[10],3),(CHIBI[12],2),(CHIBI[1],3),(P((0,0),(0
  'walk':[(MAP[2],2),(MAP[3],1),(MAP[4],2),(MAP[5],1)]*2,
  # the staff goes high and stays there while the blow is announced: behind her it would hang off the stage
  'attack':[(ACT[0],1),(ACT[1],1),(P((-1,0),(-1,0),hair=(-1,0),cape=(-1,0),l=(-1,0),r=(1,0),hand=(26,15,72)),8),(ACT[2],1),(ACT[3],1),(ACT[4],4),(ACT[5],2),(ACT[6],2),(R0,5)],
- 'cast':[(CHIBI[2],1),(CHIBI[5],9),(CHIBI[4],4),(R0,4)],
+ 'cast':[(CHIBI[2],1),(dict(CHIBI[5],shut=1),4),(CHIBI[5],5),(CHIBI[4],4),(R0,4)],
  'hurt':[(CHIBI[6],1),(CHIBI[7],4),(CHIBI[8],3),(CHIBI[9],2),(R0,4)]}
 WIND={'idle':0,'walk':-3.2,'attack':0,'cast':-1.6,'hurt':0}
 TICK=80
@@ -285,6 +315,9 @@ if __name__=='__main__':
     # Game sheets: 64px cells, COLS a row, three banks: body, antlers, and the own hat (Witch) or the body with her tail tucked in (Sage).
     root=HERE+'/../../'; frames=[]; at={}
     for name in FILMS: F=film(name); at[name]=[len(frames),len(F)]; frames+=F
+    for name in('idle','walk'):                                            # the same frames once more with lids half down and closed: a blink at any moment
+        a,n=at[name]
+        for k,v in(('Half',2),('Shut',1)): at[name+k]=[len(frames),n]; frames+=[(dict(p,shut=v),ms,soft) for p,ms,soft in frames[a:a+n]]
     rows=-(-len(frames)//COLS)
     for w in('witch','sage'):
         L=load(w); S=Image.new('RGBA',(COLS*64,rows*3*64))

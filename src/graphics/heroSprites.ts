@@ -90,6 +90,12 @@ export function heroSpritePath(classId: string): string | null {
 export const myForm = (): FormId | null => dev.form && save.classId === 'frost' && heroBattleStyle() === 'chibi' ? dev.form : null;
 /** A pose of a form: which film runs since when. An attack or a hit always plays to its end, so nothing snaps back. */
 interface FormT { film: keyof typeof FORM_FILMS; t0: number; back: number }
+/** Lids: half, closed, half (80 ms each) every three seconds or so, never on the beat, now and then twice. */
+export function blink(film: 'idle' | 'walk', ms: number): keyof typeof FORM_FILMS {
+  const n = Math.floor(ms / 3200), luck = Math.abs(Math.sin(n * 91.7) * 1000) % 1, t = ms - n * 3200 - 400 - luck * 2000;
+  const k = Math.floor((luck > 0.7 && t >= 320 ? t - 320 : t) / 80);
+  return k === 1 ? `${film}Shut` : k === 0 || k === 2 ? `${film}Half` : film;
+}
 const formT = new Map<string, FormT>();
 const FREE_HIT = 480;
 /** The picture of a form for this moment; hair and cloth go on moving while a pose is held. */
@@ -117,7 +123,7 @@ function formFrame(id: string, now: number, want: 'windup' | 'swing' | 'hurt' | 
   if (want === 'cast') {
     if (f.film !== 'cast' || f.back) go('cast');
     const k = tick(now - f.t0);
-    return first('cast') + (k < 1 ? 0 : castLeft < 160 ? 10 : 1 + sway(0, 9, k - 1));
+    return first('cast') + (k < 1 ? 0 : castLeft < 160 ? 10 : k < 10 ? k : 5 + sway(0, 5, k - 9 + 4));
   }
   // nothing asked for: let the move finish, then stand
   if (f.film === 'attack' && f.back === -1 && now - f.t0 < FREE_HIT) return first('attack') + Math.min(17, 10 + tick(now - f.t0));
@@ -127,7 +133,7 @@ function formFrame(id: string, now: number, want: 'windup' | 'swing' | 'hurt' | 
     if (k < FORM_FILMS[f.film][1]) return first(f.film) + k;
     go('idle');
   }
-  return first('idle') + tick(now - f.t0) % FORM_FILMS.idle[1];
+  return first(blink('idle', now)) + tick(now - f.t0) % FORM_FILMS.idle[1];
 }
 /** Every sheet the battle needs for this class (loading screen). */
 export function heroBattleSheets(classId: string): string[] {
@@ -395,7 +401,7 @@ export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number, 
   const classId = cls ?? save.classId;
   const form = cls ? null : myForm();
   if (form && gear) {
-    const [at, len] = FORM_FILMS[walking ? 'walk' : 'idle'], k = at + (walking ? Math.floor(walkPhase * 3) : Math.floor(tSec * 1000 / FORM_TICK)) % len, f = dressedFrame(form, 'map', k, gear);
+    const [at, len] = FORM_FILMS[blink(walking ? 'walk' : 'idle', tSec * 1000)], k = at + (walking ? Math.floor(walkPhase * 3) : Math.floor(tSec * 1000 / FORM_TICK)) % len, f = dressedFrame(form, 'map', k, gear);
     if (f) return gear.plus ? glowing(f, form, k, gear) : f.cv;
   }
   const n = walking ? 2 + (Math.floor(walkPhase * 2) % 4) : MAP_IDLE[Math.floor(tSec / 0.22) % MAP_IDLE.length];
