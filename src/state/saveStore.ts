@@ -265,11 +265,15 @@ export function setCcDraft(next: CharCreateDraft): void {
   Object.assign(ccDraft, next);
 }
 
+/** The time the stored copy carried when the page was opened (account sync, PATCH 342). */
+export const booted: { key?: string; at?: number } = {};
+
 export function loadSave(): void {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      if (booted.at === undefined) Object.assign(booted, { key: parsed.pvpId || `${parsed.name}|${parsed.classId}`, at: parsed.savedAt || 0 });
       save = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SAVE)), parsed);
       if (save.name === 'โนเอล') save.name = 'Noel';
     }
