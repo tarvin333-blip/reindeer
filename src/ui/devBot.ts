@@ -4,9 +4,10 @@
  * has found in the Wilds (choices in data/botBrain.ts). Fights are played by battle/autoPlay.ts. It keeps a diary of
  * deaths, stuck places, covered buttons and errors, and remembers its run on this device.
  */
+import { AIM_NAME, AIMS, aimMet, aimSpot, STALL_SECS, type Aim, type Haul } from '../data/botGoal';
 import { setAutoPlay } from '../battle/autoPlay';
 import { battle, getActiveStageObj } from '../battle/physics';
-import { choose, errandPick, errands, isClose, pickSpot, wildsAnswers, SLIP, type BotMemory, type BotSpot, type Errand, type Needs, type Plan } from '../data/botBrain';
+import { choose, errandPick, errands, isClose, wildsAnswers, SLIP, type BotMemory, type BotSpot, type Errand, type Needs, type Plan } from '../data/botBrain';
 import { FACILITIES, facilityLimit, type FacilityId } from '../data/campFacilities';
 import { canEquipItem } from '../battle/gearSetFx';
 import { gearPlus } from '../data/gear';
@@ -41,7 +42,12 @@ import { ensurePlayerPvpId } from '../online/pvpTypes';
 import { showScreen } from './screenManager';
 
 const BACKUP = 'reindeer_bot_backup_v1'; // the real hero as it was before the bot played it
-const RUN = 'reindeer_bot_run_v1', LOG = 'reindeer_bot_log_v1', HOME = 'reindeer_bot_home_v1';
+const RUN = 'reindeer_bot_run_v1', LOG = 'reindeer_bot_log_v1', HOME = 'reindeer_bot_home_v1', AIM = 'reindeer_bot_aim_v1';
+/** this trip: what it had when it set out, when something last changed, and whether the next map must be a new one */
+let from: Haul | null = null, mark = '', markAt = 0, fresh = false;
+export function botAim(): Aim { try { const v = localStorage.getItem(AIM) as Aim; return AIMS.includes(v) ? v : 'boss'; } catch { return 'boss'; } }
+export function cycleBotAim(): void { try { localStorage.setItem(AIM, AIMS[(AIMS.indexOf(botAim()) + 1) % AIMS.length]); } catch { /* keeps the old one */ } from = null; goal = null; }
+const haul = (): Haul => ({ coins: save.coins, level: save.level, items: Object.values(save.loot || {}).reduce((a, b) => a + b, 0) + (save.inventory || []).length });
 const HOMES = [0.35, 0.5, 0.65, 0.2, 0]; // go home at this much HP; 0 = keep adventuring
 /** trips back to the village; the guardian that beat it; its HP when it set out */
 let trips = 0, wall: { level: number; power: number } | null = null, died = false, outHp = 1, eyed = '', homeward = false;
@@ -119,7 +125,7 @@ export function startBot(how: 'mine' | 'new' | 'resume' | 'copy'): void {
     botDiary(); note('Carries on.');
   } else { diary = blank(); note(how === 'mine' ? 'The real hero sets out. Progress is saved.' : 'A copy of the real hero sets out.'); }
   mem = { tries: diary.tries, recent: [], stay: 0 };
-  skip.clear(); told.clear(); goal = null; errand = null; tried = {}; seen = {}; failed = {}; gateRest = 0; trips = 0; wall = null; died = false; eyed = ''; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
+  skip.clear(); told.clear(); goal = null; errand = null; tried = {}; seen = {}; failed = {}; gateRest = 0; trips = 0; from = null; fresh = false; wall = null; died = false; eyed = ''; level = save.level; zone = 0; screen = ''; wasFight = false; lastT = performance.now();
   setAutoPlay(true);
   stopButton();
   timer = window.setInterval(step, 150);
@@ -298,7 +304,7 @@ function needs(): Needs {
   const places = ['cabin', 'forge', 'shop', 'tavern', 'bag'].filter(p => p === 'bag' || save.facilities[p as FacilityId]);
   const visit = diary.fights % 3 === 2 ? places.sort((a, b) => (seen[a] || 0) - (seen[b] || 0))[0] : '';
   return {
-    claim: questBadge().ready, skill: skillPlan(), gear: better || '', fights: diary.fights, trips, hp: hpNow(),
+    fresh, claim: questBadge().ready, skill: skillPlan(), gear: better || '', fights: diary.fights, trips, hp: hpNow(),
     craft, supply, arm, sell, enhance: enhancePlan(spare, t && !ready && reserve ? ITEMS[t.id].slot : ''), unit: unitPlan(spare), build: build || '', cook: readyIn('tavern'), visit: visit || '',
     farm: farmReady() && (!save.farm || steps_().length > 0)
   };
@@ -489,9 +495,18 @@ function walk(now: number): void {
   const w = botWilds();
   if (!w) { movedAt = goalAt = now; return; } // loading or a window: that time is not being stuck
   endErrand();
-  think(goal ? `head for a ${goal.kind}` : 'look around');
+  const aim = botAim();
+  think(`${AIM_NAME[aim].toLowerCase()} • ${goal ? `to a ${goal.kind}` : 'looking around'}`);
   if (w.zone !== zone) { zone = w.zone; note(`Out in zone ${zone}.`); }
   if (homeward) { think('walk home'); goal = null; walkHome(w, now); return; }
+  const have = haul();
+  if (!from) { from = have; markAt = diary.secs; fresh = false; }
+  // the trip has paid, or nothing new has happened for a long while: home
+  const sign = `${have.coins}:${have.items}:${have.level}:${save.xp}:${diary.wins}:${w.ground}`;
+  if (sign !== mark) { mark = sign; markAt = diary.secs; }
+  const met = aimMet(aim, from, have, w.zone);
+  if (met) { note(`${met}: goes home.`); goHome(now); return; }
+  if (diary.secs - markAt > STALL_SECS) { note('Nothing new for a while: goes home for a new map.'); fresh = true; goHome(now); return; }
   if (goal && (now - goalAt > 45_000)) { if (goal.kind !== 'part') skip.add(goal.key); goal = null; gateRest = now + 8000; }
   if (goal) {
     const left = Math.hypot(goal.x - w.x, goal.y - w.y);
@@ -510,11 +525,13 @@ function walk(now: number): void {
   // a guardian that beat it is left alone until it is stronger: two levels, or clearly better gear
   const strong = !wall || save.level >= wall.level || gearPower() >= wall.power * 1.15;
   const spots = w.spots.filter(s => !skip.has(s.key) && (strong || s.kind !== 'boss'));
-  // the way north comes first: what opens the gate, then the guardian behind it
-  const gate = now > gateRest ? w.door : undefined, boss = spots.find(s => s.kind === 'boss');
-  const pick = gate && Math.random() < 0.8 ? gate : w.open && boss && w.hp > 0.7 && save.level >= w.bossLevel - 2 ? boss : pickSpot(spots, w.hp, strong && save.level >= w.bossLevel);
-  if (!pick) { skip.clear(); return; }
-  if (!botWalk(pick.x, pick.y)) { skip.add(pick.key); if (pick.kind !== 'explore') once('p' + pick.key, `NO PATH in zone ${w.zone} to a ${pick.kind} at ${pick.x >> 4},${pick.y >> 4}`, 'stuck'); return; }
+  const door = aim === 'boss' && now > gateRest ? w.door : undefined;
+  const pick = aimSpot(aim, spots, { hp: w.hp, canBoss: strong && save.level >= w.bossLevel - 2, door });
+  if (!pick) {
+    if (w.door && aim === 'boss') return; // a gate resting between tries
+    note('Nothing left here for this goal: goes home for a new map.'); fresh = true; skip.clear(); goHome(now); return;
+  }
+  if (!botWalk(pick.x, pick.y)) { skip.add(pick.key); if (pick.kind === 'part') gateRest = now + 20_000; /* the gate is never crossed off: leave it for a while */ if (pick.kind !== 'explore') once('p' + pick.key, `NO PATH in zone ${w.zone} to a ${pick.kind} at ${pick.x >> 4},${pick.y >> 4}`, 'stuck'); return; }
   goal = pick; goalAt = movedAt = now; was = { x: w.x, y: w.y };
   nextAt = now + 400;
 }
@@ -526,7 +543,7 @@ function step(): void {
   diary.secs += Math.min(1, (now - lastT) / 1000); lastT = now;
   if (document.hidden || document.getElementById('devModal')?.classList.contains('open')) return;
   const on = active();
-  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'exploreScreen' && !homeward) outHp = hpNow(); if (on === 'lobbyScreen') homeward = false; if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
+  if (on !== screen) { screen = on; sameSince = now; mem.stay = 0; goal = null; if (on === 'exploreScreen' && !homeward) outHp = hpNow(); if (on === 'lobbyScreen') { homeward = false; from = null; } if (on === 'farmScreen') { farmTries = {}; farmSaid = ''; casts = 0; cleared = 0; } diary.screens[on] = (diary.screens[on] || 0) + 1; }
   if (save.level > level) { level = save.level; note('Level up!'); }
   if (now - keptAt > 10_000) { keptAt = now; keep(); }
 
@@ -537,7 +554,7 @@ function step(): void {
     if (!ended && (won || lost)) {
       ended = true;
       const s = getActiveStageObj();
-      if (won) { diary.wins++; if (s.isBoss) { note(`Beat ${s.boss}.`); wall = null; died = false; } }
+      if (won) { diary.wins++; if (s.isBoss) { note(`Beat ${s.boss}.`); wall = null; died = false; if (botAim() === 'boss') homeward = true; } }
       else {
         diary.deaths++; trips++; died = true; note(`DIED to ${s.boss}. Time to get stronger.`);
         if (s.isBoss) { wall = { level: save.level + 2, power: gearPower() }; note(`Will try ${s.boss} again at LV.${wall.level} or with better gear.`); }

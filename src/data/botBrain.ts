@@ -57,7 +57,7 @@ export const SLIP = 0.05;
 /** One thing it has decided to buy or raise: what to say, the button that does it, the tile to choose first. */
 export interface Plan { say: string; sign: string; btn: string; sel: string }
 export interface Needs {
-  claim: number; skill?: Plan; gear: string; hp: number; fights: number; trips?: number;
+  claim: number; fresh?: boolean; skill?: Plan; gear: string; hp: number; fights: number; trips?: number;
   craft?: Plan; enhance?: Plan; unit?: Plan; build: string; cook: string; supply?: Plan; arm?: Plan; sell?: Plan; visit: string; farm: boolean;
 }
 const into = (b: string): RegExp => new RegExp(`walkToFacility\\('${b}'`);
@@ -81,7 +81,9 @@ export function errands(n: Needs): Errand[] {
   plan('arm', n.arm, /openBag/);
   if (n.farm) add('farm', 'work the farm', round, /openFarm/);
   if (n.visit) add('look', `have a look at the ${n.visit}`, round, n.visit === 'bag' ? /openBag/ : into(n.visit));
-  add('out', 'go out to the Wilds', round, /startExploration\(false/, /startExploration\(true/, into('gate'));
+  // a map it has emptied is not walked again: it takes a new one
+  const maps = [/startExploration\(false/, /startExploration\(true/];
+  add('out', 'go out to the Wilds', round, ...(n.fresh ? maps.reverse() : maps), into('gate'));
   return out;
 }
 /** The next press of an errand. `done` = how often each button was pressed during it: a deed may repeat, a step may not. */

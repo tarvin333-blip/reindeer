@@ -2065,8 +2065,10 @@ export function botWilds() {
     const i = st.reachable[Math.floor(Math.random() * st.reachable.length)];
     if (i !== undefined && !st.explored[i]) add('explore', `x${i}`, { x: (i % MW) * T + 8, y: ((i / MW) | 0) * T + 8 });
   }
+  const north = st.reachable.reduce((best, i) => !st.explored[i] && (best < 0 || i < best) ? i : best, -1);
+  if (north >= 0) add('explore', `n${north}`, { x: (north % MW) * T + 8, y: ((north / MW) | 0) * T + 8 });
   const boss = st.monsters.find(m => m.boss);
-  return { door: botDoor(st, seen), open: !st.door || st.door.open, x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
+  return { ground: st.explored.reduce((n: number, v) => n + (v ? 1 : 0), 0), door: botDoor(st, seen), open: !st.door || st.door.open, x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
 }
 /**
  * The next place that helps open the locked gate, from what a player standing there could know: it goes to the gate first,
@@ -2093,7 +2095,8 @@ function botDoor(st: ExploreState, seen: (p: { x: number; y: number }) => boolea
 }
 export function botWalk(x: number, y: number): boolean {
   if (!ex) return false;
-  ex.path = findPath(ex, ex.hx, ex.hy, x, y);
+  // a lever or a torch is solid: if the nearest free tile has no way in, try the other sides of it
+  for (const [dx, dy] of [[0, 0], [0, T], [-T, 0], [T, 0], [0, -T]]) if ((ex.path = findPath(ex, ex.hx, ex.hy, x + dx, y + dy)).length) break;
   ex.visit = undefined;
   return ex.path.length > 0;
 }

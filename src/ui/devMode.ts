@@ -8,13 +8,14 @@
 import { SFX } from '../audio/sfx';
 import { fireAutoSkill, fireSetSkill, fireSpecial, runBossAction, runPlayerAction, showArmorBreak, useClassSkill } from '../battle/combat';
 import { setAutoPlay } from '../battle/autoPlay';
-import { botDiary, botHome, cycleBotHome, botOn, botSlow, hasRun, reportText, canUndo, endBot, setBotSpeed, startBot, stopBot, undoBot } from './devBot';
+import { botDiary, botHome, cycleBotHome, botAim, cycleBotAim, botOn, botSlow, hasRun, reportText, canUndo, endBot, setBotSpeed, startBot, stopBot, undoBot } from './devBot';
 import { startEncounterBattle } from '../battle/battleController';
 import { battle, getActiveStageObj, notifyHudUpdate, phys } from '../battle/physics';
 import { SPECIALS } from '../data/classSpecials';
 import { GEAR_SETS } from '../data/gearSets';
 import { makeEncounterStage } from '../data/exploreData';
 import { ZONE_COUNT } from '../data/realms';
+import { AIM_NAME } from '../data/botGoal';
 import { ITEMS, STAGES } from '../data/itemsAndStages';
 import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { SKILLS } from '../data/skills';
@@ -82,6 +83,7 @@ function draw(): void {
         <button class="set-tile" data-bot="resume" ${inBattle || !hasRun() ? 'disabled' : ''}><b>TEST: CONTINUE</b></button>
         <button class="set-tile" data-bot="copy" ${inBattle ? 'disabled' : ''}><b>TEST: COPY OF MY HERO</b></button>`}
         <button class="set-tile" data-bot="speed"><b>SPEED: ${botSlow() ? 'SLOW' : 'FAST'}</b></button>
+        <button class="set-tile" data-bot="aim"><b>GOAL: ${AIM_NAME[botAim()]}</b></button>
         <button class="set-tile" data-bot="home"><b>${botHome() ? `GO HOME: HP ${Math.round(botHome() * 100)}%` : 'GO HOME: NEVER'}</b></button>
         <button class="set-tile" data-bot="report"><b>📋 COPY REPORT</b></button>
       </div>
@@ -117,6 +119,7 @@ function draw(): void {
       SFX.click();
       const what = b.dataset.bot!;
       if (what === 'speed') { setBotSpeed(!botSlow()); draw(); }
+      else if (what === 'aim') { cycleBotAim(); draw(); }
       else if (what === 'home') { cycleBotHome(); draw(); }
       else if (what === 'stop') { close(); endBot(); badge(); }
       else if (what === 'undo') {
