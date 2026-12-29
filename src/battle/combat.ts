@@ -137,11 +137,14 @@ export function hasChargedPuzzleAction(): boolean {
 
 
 
+const isDuel = (): boolean => !!battle.pvpOpponent || battle.liveDuel;
+
 export async function showArmorBreak(who: 'player' | 'boss', stage: number, sObj: StageDef): Promise<void> {
   // LIVE duel: the other player's board keeps running, so never pause ours for an armor-break cut-in
   if (battle.liveDuel) { notifyHudUpdate(); return; }
   // PATCH 261 (user): an ordinary monster's armour just cracks, the fight never stops for it; the scene belongs to bosses and heroes
-  const scene = isAdultMode() && !(who === 'boss' && crumbles(sObj, !!battle.pvpOpponent));
+  // PATCH 328: a duel has two fighters' layers already and is played on two phones, so it has no cut-in scenes
+  const scene = isAdultMode() && !isDuel() && !(who === 'boss' && crumbles(sObj, !!battle.pvpOpponent));
   if (!scene) SFX.armorBreak(); // with a cut-in it sounds when the armour bursts (splatterFx.ts)
   const appEl = document.getElementById('app');
   const appW = appEl ? appEl.offsetWidth : 380;
@@ -625,7 +628,7 @@ async function bossActionBody(): Promise<void> {
     if (over()) return;
   }
   if (intent.type === 'attack' || intent.type === 'heavy') {
-    if (intent.type === 'heavy' && (sObj.isBoss || battle.pvpOpponent)) {
+    if (intent.type === 'heavy' && sObj.isBoss && !isDuel()) {
       while (battle.phase === 'ACTION' && !over()) await sleep(50); // the hero's strike is seen to its end first
       if (over()) return;
       const pausePuzzle = battle.phase === 'PUZZLE';
@@ -644,7 +647,7 @@ async function bossActionBody(): Promise<void> {
     }
     // a heavy move is announced: name, a star on the weapon, then it comes out
     if (intent.type === 'heavy') {
-      if (!sObj.isBoss && !battle.pvpOpponent) spawnFloat(intent.label, true, 'dmg-boss skill-name');
+      if (!sObj.isBoss || isDuel()) spawnFloat(intent.label, true, 'dmg-boss skill-name');
       bookStage(900 + 700);
       await bling('boss', 900);
       if (over()) return;
@@ -819,14 +822,17 @@ export async function useClassSkill(): Promise<void> {
   // Charge shimmer as cut-in activates, then full bespoke class ultimate SFX as skill unleashes!
   SFX.unitSkill('skill');
 
-  await playCutIn({
-    who: 'hero',
-    abStage: battle.playerStage,
-    isSkill: true,
-    theme: c,
-    title: `${cls.activeName.toUpperCase()}!`,
-    sub: cls.th
-  });
+  if (isDuel()) spawnFloat(`${cls.activeName.toUpperCase()}!`, false, 'dmg-crit skill-name');
+  else {
+    await playCutIn({
+      who: 'hero',
+      abStage: battle.playerStage,
+      isSkill: true,
+      theme: c,
+      title: `${cls.activeName.toUpperCase()}!`,
+      sub: cls.th
+    });
+  }
   // the longest flash of all: darkness, CHING, and only then the ULT
   await bling('hero', battle.liveDuel || battle.raid ? FLASH_MS : 1300);
   if (!battle.active) return;

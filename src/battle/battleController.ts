@@ -802,7 +802,8 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   ];
   imgs.push(...new Set([...heroBattleSheets(cls), ...(battle.pvpOpponent ? heroBattleSheets(battle.pvpOpponent.classId) : []), ...(battle.raid && raid.mate ? heroBattleSheets(raid.mate.classId) : [])]));
   preloadSpriteFx();
-  if (isAdultMode()) {
+  const duel = !!battle.pvpOpponent || battle.liveDuel; // no cut-ins in a duel: none of their art is loaded
+  if (isAdultMode() && !duel) {
     imgs.push(
       getCutInAssetPath(cls, 1, false),
       getCutInAssetPath(cls, 1, true),
@@ -815,7 +816,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   }
   // living cut-ins: yours and the rival's or the boss's
   const bossRig = battle.pvpOpponent ? null : bossRigId(sObj);
-  const rigged = [...new Set([cls, battle.pvpOpponent?.classId ?? bossRig].filter((c): c is NonNullable<typeof c> => !!c))];
+  const rigged = duel ? [] : [...new Set([cls, bossRig].filter((c): c is NonNullable<typeof c> => !!c))];
   imgs.push(...cutInRigKeys(rigged).map(layerRigPath));
   if (isMinionType(sObj.type)) imgs.push(minionSheetPath());
   if (sObj.captain) imgs.push(getBossStandAssetPath(REALMS.find(r => r.type === sObj.type)!));

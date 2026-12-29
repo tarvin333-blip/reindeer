@@ -263,7 +263,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'RANKS shows the top heroes, RIVALS picks three near your ELO. Tap a hero, check their deck and the stakes, then CHALLENGE. They fight as avatars with their owner\'s real combo skill. Changes ELO.',
       'TEAM is what others fight when they challenge you. Update it after you change gear or units.',
-      '🔴 LIVE DUEL: 🎲 RANDOM MATCH finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO.',
+      '🔴 LIVE DUEL: 🎲 RANDOM MATCH finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO. Duels have no cut-in scenes, so phones keep up.',
       'HP in PvP is shown in %: an avatar has a bigger HP pool than your own hero, but it hits softer, so only the % matters.',
       'The heroes walking in your village are real players who are there right now. Tap one to see their card or add them as a friend.',
       'Wilds: heroes on the same map see each other (blue dots on the minimap, seen through the fog). A new trip starts on the map of somebody who is already out there; JOIN on the World Map does the same. Monsters, chests and loot are your own.',
