@@ -22,7 +22,7 @@ const layer = () => document.getElementById('unlockLayer')!;
 /** Called by the village whenever no building is open. True = the scene (or the look) has the screen. */
 export function showUnlocks(): boolean {
   if (running) return true;
-  if (!save.hasSave || dev.sandbox || dev.training) return false;
+  if (!save.hasSave || dev.sandbox || dev.training || dev.bot) return false;
   let c = pendingChapter(save);
   // a hero who already uses everything in a chapter does not need the lesson
   while (c && looked(save, c) >= c.features.length && !save.quests?.['qt_' + c.id]) {

@@ -233,6 +233,8 @@ export type TutorialEvent =
   | 'class_cut'
   | 'class_light'
   | 'class_iron'
+  | 'class_witch'
+  | 'class_sage'
   | 'class_saved';
 
 let hudUpdater: (() => void) | null = null;
@@ -258,6 +260,9 @@ async function flushRims(): Promise<void> {
   rimQueue = [];
   await rimHook?.(cells);
 }
+/** Every unit block that breaks, with its row (high classes, PATCH 333). `byUlt`: a skill or ULT broke it, not an orb. */
+let brokenCells: ((cells: { r: number; c: number; group: string }[], byUlt: boolean) => void) | null = null;
+export function registerBrokenCells(fn: typeof brokenCells): void { brokenCells = fn; }
 let blocksBrokenHook: ((group: string, count: number) => void) | null = null;
 const boardOverlays: ((ctx: CanvasRenderingContext2D) => void)[] = [];
 /** Extra drawing on top of the blocks (ULT board effects in ultBoard.ts). */
@@ -277,7 +282,7 @@ export function registerBoardOverlay(fn: (ctx: CanvasRenderingContext2D) => void
  * auto skills, unless `charge` is false: blocks a skill breaks must not set off the next skill), adds damage, throws shards. The caller runs applyGravity() when the effect ends.
  */
 export function shatterBoardCells(cells: [number, number][], shard: string, perCell: number, quiet = false, charge = true): number {
-  const byGroup = new Map<string, number>();
+  const byGroup = new Map<string, number>(), gone: { r: number; c: number; group: string }[] = [];
   let n = 0;
   for (const [r, c] of cells) {
     const cell = phys.grid[r]?.[c];
@@ -286,6 +291,7 @@ export function shatterBoardCells(cells: [number, number][], shard: string, perC
       const u = getUnitById(getDeckUnitId(cell.slotIdx));
       const g = getUnitColorGroup(u);
       byGroup.set(g, (byGroup.get(g) || 0) + 1);
+      gone.push({ r, c, group: g });
       if (!quiet) spawnParticles(cellCenter(r, c).x, cellCenter(r, c).y, u.bg, 6);
     }
     const pt = cellCenter(r, c);
@@ -302,6 +308,7 @@ export function shatterBoardCells(cells: [number, number][], shard: string, perC
     battle.atkCharge += cnt * (g === cls.atkColor ? 1 : 1 / 3) * spdMult;
     if (charge) blocksBrokenHook?.(g, cnt);
   }
+  if (charge) brokenCells?.(gone, true);
   battle.playerAtb = Math.min(100, (battle.atkCharge / cls.atkNeed) * 100);
   battle.turnDmg += Math.round(n * perCell);
   notifyHudUpdate();
@@ -1748,6 +1755,7 @@ async function executeOneDetonationWave(): Promise<boolean> {
     battle.atkCharge += cluster.length * per * spdMult * timeMult;
     battle.playerAtb = Math.min(100, (battle.atkCharge / cls.atkNeed) * 100);
     blocksBrokenHook?.(getUnitColorGroup(unit), cluster.length);
+    brokenCells?.(cluster.map(([r, c]) => ({ r, c, group: getUnitColorGroup(unit) })), false);
   }
 
   // Viscous pixel blood splatter + flying bone/meat debris on crash impact!

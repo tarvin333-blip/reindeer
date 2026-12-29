@@ -5044,3 +5044,97 @@ canvas.board-preview.held { cursor:grabbing; }
 
 #botThought{position:fixed;left:6px;bottom:22px;z-index:99999;pointer-events:none;background:#272d42e6;color:#fff;border:2px solid #ffd45e;padding:2px 8px;font-size:14px;max-width:80vw;}
 #botStop{position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99999;padding:2px 10px;font-size:14px;white-space:nowrap;}
+
+/* PATCH 317: hero backups */
+#heroSelectScreen .hs-account { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#heroSelectScreen .hs-account .px-btn { flex: none; font-size: 13px; padding: 4px 8px; }
+#backupModal .modal-box { max-width: 344px; height: min(560px, 86vh); overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+#backupModal .bk-head { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
+#backupModal .fit-scroll { display: flex; flex-direction: column; gap: 4px; }
+#backupModal .acc-pick { flex: none; width: 100%; }
+#backupModal .acc-pick-n { display: flex; flex-direction: column; min-width: 0; }
+#backupModal .acc-pick-n small { font-size: 13px; font-weight: 400; color: var(--ink-muted); }
+
+/* PATCH 318: helper dolls */
+#campDrawer .doll-shop { gap: 6px; display: flex; flex-direction: column; }
+#campDrawer .fit-scroll.doll-shop > .icon-grid.icon-grid { min-height: 0; flex: none; grid-template-columns: repeat(6, 48px); gap: 0 4px; }
+#campDrawer .doll-shop .icon-tile { width: 48px; min-width: 0; }
+#campDrawer .doll-shop .gear-eq { position: absolute; left: 3px; top: 3px; font-size: 11px; color: #fff; background: var(--sage-d); padding: 0 3px; line-height: 1.2; }
+.doll-preview { flex: 1 0 152px !important; width: 300px; height: 152px; max-height: 152px; align-self: center; margin: auto 0; }
+
+/* PATCH 320: the helper doll's AUTO, bottom right of the board */
+.auto-fab { position: absolute; right: 4px; bottom: 6px; z-index: 6; display: none; flex-direction: column; align-items: center; gap: 2px;
+  width: 48px; padding: 5px 0 4px; border: 3px solid var(--ink, #3d3347); border-radius: 8px !important; background: var(--cream, #fffaf0); color: var(--ink, #3d3347);
+  opacity: 0.7; cursor: pointer; font-family: inherit; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.auto-fab.show { display: flex; }
+.auto-fab span { font-family: 'Press Start 2P', monospace; font-size: 7px; }
+.auto-fab b { font-size: 16px; line-height: 1; }
+.auto-fab.on { background: var(--gold, #f2cf72); opacity: 0.95; }
+
+/* Small phones — village, class, Cabin and combat text. Keep the battle rows at their original heights. */
+@media (max-width: 480px) {
+  #classSelectScreen .cs-arrow-btn.left { left: 2px; }
+  #classSelectScreen .cs-arrow-btn.right { right: 2px; }
+  .lb-pvp-txt { display: inline; }
+  .lb-btn-row .px-btn { padding-inline: 4px !important; }
+  .lb-btn-row .ic-pvp { width: 24px; height: 24px; background-size: auto 24px; background-position-x: -168px; }
+  .camp-label-tag { padding-inline: 4px; font-size: 13px; }
+  .camp-npc-tag { padding-inline: 3px; }
+  #lobbyScreen.active ~ #toast:not(.in-battle,.in-wilds) { top: 184px; }
+  .set-row.set-walk { gap: 4px; padding-inline: 6px; }
+  .set-walk .set-seg button { min-width: 46px; padding-inline: 4px; }
+  #battleScreen .held-info-bar { min-height: 32px; padding-block: 4px; }
+  #battleScreen #heldUnitText, #battleScreen #heldUnitText.tight { white-space: normal; line-height: 12px; max-height: 24px; text-wrap: balance; }
+  #cutinCaption { max-width: calc(100% - 24px); padding-inline: 26px; }
+  #cutinSub { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+}
+
+/* Reserve the tutorial pill's own line above T1, outside the tab hit areas. */
+#campDrawerBody .deck-row:has(.deck-slot-card.tut-highlight) { margin-top: 29px; }
+@media (max-height: 695px) {
+  #campDrawer:has(.deck-row) .theme-cabin :is(.shop-rpg-bubble,.shop-rpg-npc-col,.shop-rpg-nameplate) { display: none; }
+  #campDrawer:has(.deck-row,.hero-strip) .theme-cabin .shop-rpg-info-col { flex-direction: row; align-items: center; }
+  #campDrawer .theme-cabin .shop-rpg-upgrade-bar { flex: 1; }
+  #campDrawerBody:has(.hero-strip) { gap: 3px; }
+  #campDrawer .hero-strip { padding: 2px; }
+  #campDrawer .eq-tile { width: 46px; height: 46px; }
+  #campDrawerBody .hero-strip ~ .fit-tabs .inv-filter-btn { padding-block: 2px; min-height: 25px; }
+  #campDrawerBody .hero-strip ~ .info-panel .gear-preview { width: 23px; height: 23px; }
+  #campDrawerBody .hero-strip ~ .info-panel .info-text > div { line-height: 1.1 !important; margin-top: 0 !important; }
+}
+#campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel { flex-shrink: 1; min-height: 0; }
+#campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel .info-text { min-height: 0; overflow-y: auto; }
+#campDrawerBody :is(.hero-strip,.deck-row) ~ .info-panel :is(.info-actions,.info-head) { flex-shrink: 0; }
+
+/* Cabin > PATH (PATCH 334) */
+.path-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: none; }
+#campDrawer .path-row .path-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: auto; height: auto; padding: 4px 2px; aspect-ratio: auto; }
+.path-card canvas { width: 72px; height: 72px; }
+.path-card b { font-size: 13px; font-weight: 400; line-height: 1; }
+#campDrawer .path-row .path-card canvas { width: 76px; height: 76px; flex: none; }
+#campDrawer .path-row .path-card b { color: #fdf3df; text-shadow: 1px 1px 0 #1d1a2c; }
+#campDrawer .path-row .path-card .gear-eq { position: absolute; top: 2px; right: 3px; bottom: auto; left: auto; }
+#campDrawer .path-row .path-card { height: 108px; min-height: 108px; justify-content: space-between; }
+
+/* DEV menu (PATCH 335): tabs and plain rows */
+.dev-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.dev-box .dev-row .set-tile { min-height: 40px; padding: 6px 3px; }
+.dev-box .set-head .set-tab { flex: 1; }
+
+/* HERO & GEAR (PATCH 336): slots inside the hero card, a fixed panel that compares */
+.hs-slots { display: flex; flex-direction: column; gap: 3px; justify-content: center; flex-shrink: 0; }
+#campDrawer .hs-slots .eq-tile { width: 40px; height: 40px; min-height: 0; padding: 0; }
+#campDrawer .hs-slots .eq-tile canvas { width: 32px; height: 32px; }
+.hero-strip .hs-grid i, .cmp-grid i { font-style: normal; font-size: 11px; color: var(--ink-muted); }
+#campDrawer .hero-strip .hs-btns { flex-direction: row; gap: 3px; margin-top: auto; }
+#campDrawer .hero-strip .hs-btns .px-btn { flex: 1; width: auto; min-width: 0; height: 26px; }
+#campDrawer .eq-sets { flex: none; align-self: stretch; max-height: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.gear-tile .gear-up { z-index: 2; position: absolute; right: 2px; top: 0; font-size: 13px; color: #6dff7a; text-shadow: 0 1px 0 #123, 1px 0 0 #123, -1px 0 0 #123; }
+#campDrawerBody .hero-strip ~ .info-panel.gear-info { height: 154px; flex-shrink: 0; }
+#campDrawerBody .gear-info .info-text { flex: 1; min-height: 0; overflow-y: auto; }
+.cmp-vs { font-size: 12px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px 4px; font-size: 14px; font-weight: 700; margin: 2px 0; }
+.cmp-grid span { white-space: nowrap; }
+.cmp-grid em { font-style: normal; font-size: 12px; margin-left: 2px; }
+.gear-info .up em, .gear-info div.up { color: #2f7a35; }
+.gear-info .down em, .gear-info div.down { color: #b8272c; }

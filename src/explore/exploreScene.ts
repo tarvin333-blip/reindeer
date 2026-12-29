@@ -67,6 +67,7 @@ import { getBossStandAssetPath, minionSheetPath } from '../graphics/assetLoader'
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawMapHero, mapHeroPath, mapHeroReady, mapHeroFrame, drawBattleHero } from '../graphics/heroSprites';
 import { drawSquash, easeToward, hopPose } from '../graphics/motion';
+import { dollArt, dollStep, drawDoll } from '../graphics/doll';
 import { drawMinionIcon } from '../graphics/minionSprites';
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { getPlayerStats, persistSave, save } from '../state/saveStore';
@@ -952,6 +953,7 @@ function wildsArt(map: NonNullable<typeof ex>): string[] {
   if (map.door?.guard) imgs.push(getBossStandAssetPath(REALMS[50]));
   if (map.pools.length) imgs.push(poolArt(), `${import.meta.env.BASE_URL}assets/winter/deep.webp`);
   if (onlineOn()) imgs.push(brawlArt());
+  imgs.push(dollArt());
   imgs.push(...poiPaths(map.zone), ...courtArt(), ...wildStrikeArt(save.classId));
   return imgs.filter((p): p is string => !!p);
 }
@@ -984,14 +986,6 @@ export function exploreGoHome(): void {
   ex = null;
   encounter.active = false;
   showScreen('lobbyScreen');
-}
-
-export function exploreHomeClick(): void {
-  if (!ex) { showScreen('lobbyScreen'); return; }
-  showModal('Return to the village?', 'Your loot, coins and HP stay with you. You can resume this map from your last warp point (or the gate) from the Village Gate.', [
-    { label: '🏠 GO HOME', cls: 'btn-sage', fn: exploreGoHome },
-    { label: 'KEEP EXPLORING' }
-  ]);
 }
 
 function onEncounterReturn(m: Monster): (won: boolean, home?: boolean) => void {
@@ -2071,8 +2065,16 @@ export function botWilds() {
     const i = st.reachable[Math.floor(Math.random() * st.reachable.length)];
     if (i !== undefined && !st.explored[i]) add('explore', `x${i}`, { x: (i % MW) * T + 8, y: ((i / MW) | 0) * T + 8 });
   }
+  const north = st.reachable.reduce((best, i) => !st.explored[i] && (best < 0 || i < best) ? i : best, -1);
+  if (north >= 0) add('explore', `n${north}`, { x: (north % MW) * T + 8, y: ((north / MW) | 0) * T + 8 });
+  const hunt = !!st.door && st.door.seen && !st.door.open;
+  if (hunt) { // the nearest ground nobody has looked at
+    let best = -1, bd = 1e9;
+    for (const i of st.reachable) { const d = st.explored[i] ? bd : Math.hypot((i % MW) * T - st.hx, ((i / MW) | 0) * T - st.hy); if (d < bd) { bd = d; best = i; } }
+    if (best >= 0) add('explore', `h${best}`, { x: (best % MW) * T + 8, y: ((best / MW) | 0) * T + 8 });
+  }
   const boss = st.monsters.find(m => m.boss);
-  return { door: botDoor(st, seen), open: !st.door || st.door.open, x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
+  return { hunt, ground: st.explored.reduce((n: number, v) => n + (v ? 1 : 0), 0), door: botDoor(st, seen), open: !st.door || st.door.open, x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
 }
 /**
  * The next place that helps open the locked gate, from what a player standing there could know: it goes to the gate first,
@@ -2099,7 +2101,8 @@ function botDoor(st: ExploreState, seen: (p: { x: number; y: number }) => boolea
 }
 export function botWalk(x: number, y: number): boolean {
   if (!ex) return false;
-  ex.path = findPath(ex, ex.hx, ex.hy, x, y);
+  // a lever or a torch is solid: if the nearest free tile has no way in, try the other sides of it
+  for (const [dx, dy] of [[0, 0], [0, T], [-T, 0], [T, 0], [0, -T]]) if ((ex.path = findPath(ex, ex.hx, ex.hy, x + dx, y + dy)).length) break;
   ex.visit = undefined;
   return ex.path.length > 0;
 }
@@ -2764,6 +2767,8 @@ export function tickAndRenderExplore(dt: number, tSec: number): void {
       c.drawImage(sp, Math.round(x - w / 2), Math.round(footY - 6 - jump.lift - w), w, w);
     } else drawSquash(c, sp, x, footY - pose.lift, sp.width, pose.sx, pose.sy, heroAnim.faceS, heroAnim.moving * 0.07 * st.face);
   } });
+  const dollY = heroJump(st) ? null : dollStep('wilds' + st.seed, st.hx, st.hy, st.face, dt);
+  if (dollY !== null) q.push({ y: dollY, draw: () => drawDoll(c, camX, camY, 2) });
   // dust puffs (ground layer details)
   for (let i = dust.length - 1; i >= 0; i--) {
     const d = dust[i];

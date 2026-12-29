@@ -2,7 +2,7 @@
  * Super flash (PATCH 264, user: "say the name, a short wait, CHING with a sparkle, then the move comes out").
  * The stage darkens for a moment behind the fighters and a star blinks on the weapon of the one who is about to act.
  */
-import { heroCastState } from './heroSprites';
+import { heroWeaponTip } from './heroSprites';
 import { cel, clamp, easeOut, type Draw } from './hitFx';
 
 /** From the call until the move comes out, and the moment the star is widest. */
@@ -21,7 +21,7 @@ export function powerFlash(who: 'hero' | 'boss', len = FLASH_MS + 120): { ms: nu
       s.back.restore();
       if (who === 'boss') at = [s.bb.cx - s.bb.w * 0.3, s.bb.cy - s.bb.h * 0.22];
       else {
-        const tip = heroCastState(), r = tip && cv.getBoundingClientRect();
+        const tip = heroWeaponTip(), r = tip && cv.getBoundingClientRect();
         if (tip && r && r.width) at = [((tip.x - r.left) * cv.width) / r.width, ((tip.y - r.top) * cv.height) / r.height];
         else at ??= [s.hb.cx + s.hb.w * 0.42, s.hb.cy - s.hb.h * 0.2];
       }

@@ -2,6 +2,7 @@ import { fixStall, type Listing, type StallSave } from '../data/market';
 import { artRank, hawkCrit } from '../data/classArts';
 import { fixEvolved } from '../data/evolution';
 import { fixTackle, type Tackle } from '../data/deepFish';
+import { dollHelp } from '../data/dolls';
 import { farmHelp, fixFarm, type FarmSave } from '../data/farm';
 import { CATALOG_SIZE, ZONE_COUNT } from '../data/realms';
 import { equippedRunes, type Rune } from '../data/runes';
@@ -36,6 +37,7 @@ export interface SaveState {
   inventory: string[];
   stars: Record<number, number>;
   deck: string[]; // 5 active unit IDs
+  form?: 'witch' | 'sage'; oldUlt?: boolean; // PATCH 334: the Ice Mage's high class picked in the Cabin, and whether it keeps Frozen Time
   evolved?: string[]; eggWait?: number; // PATCH 287: units in their evolved form; guardians beaten since the last Dream Egg
   unlockedUnits: string[]; // unlocked unit IDs from the 20-unit roster
   peakCoins?: number; // highest coin total ever held (class unlock progress)
@@ -54,6 +56,7 @@ export interface SaveState {
   endingSeen?: boolean;
   boardSkin?: string;
   ownedBoards?: string[];
+  dolls?: string[]; doll?: string; dollWait?: number; // PATCH 318: helper dolls owned, the one that flies, guardians beaten since the last one
   hardUnlocked?: boolean;
   hardCleared?: Record<number, boolean>;
   runes?: Rune['id'][];
@@ -231,9 +234,11 @@ export const uiFlags = {
   isRecustomize: false,
   lobbyAbPreview: 0,
   invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
+  invSort: 'best' as 'best' | 'rarity' | 'new',
+  gearDetail: false,
   selectedInvId: null as string | null,
   selectedDeckSlot: 0,
-  cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills' | 'runes',
+  cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills' | 'runes' | 'path',
   craftSubTab: 'gear' as 'gear' | 'enhance' | 'units',
   tavernSubTab: 'recruit' as 'recruit' | 'cook' | 'quests' | 'bond',
   activeDrawer: null as FacilityId | null,
@@ -405,7 +410,8 @@ export function checkClassUnlocks(): string[] {
 /** DEV sandbox (PATCH 213): while on, nothing is written to the device, the roster or the account. `god` = invincible (never in PvP). */
 /** ULT gauge carried from fight to fight until the hero is back in the village (PATCH 261, user). */
 export const outing = { ult: 0 };
-export const dev: { sandbox: boolean; god: boolean; training: boolean; glow?: number; auto?: boolean } = { sandbox: false, god: false, training: false };
+/** `bot` = the full bot is playing (on a made-up hero in the sandbox, or on the real one). */
+export const dev: { sandbox: boolean; god: boolean; training: boolean; glow?: number; auto?: boolean; bot?: boolean; botZone?: number; /** the Ice Mage's high-class look, for the owner to see */ form?: 'witch' | 'sage'; /** high class: keep the class's own ULT */ oldUlt?: boolean } = { sandbox: false, god: false, training: false };
 
 export function persistSave(): void {
   if (dev.sandbox) return;
@@ -479,7 +485,7 @@ export function getPlayerStats(pvp = false): PlayerStats {
       case 'crown': atk += 8; mag += 8; break;
     }
   }
-  if (!pvp) maxHp = Math.round(maxHp * (1 + farmHelp(save.farm).hp / 100));
+  if (!pvp) maxHp = Math.round(maxHp * (1 + (farmHelp(save.farm).hp + dollHelp(save).hp) / 100));
   // Skill-tree passives
 
   return { maxHp, atk, def, mag, crit: Math.min(88, crit), critMult: cls.critMult + (save.classId === 'archer' ? hawkCrit(artRank(save.skills, 'archer')) : 0), spd: Math.round(spd * 10) / 10 };

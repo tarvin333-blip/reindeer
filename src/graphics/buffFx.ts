@@ -128,27 +128,38 @@ const floor = (s: FxStage, r = 19, tilt = 0.24): number => Math.min(s.ground + s
 const adrenaline: Draw = (s, ms) => {
   const U = s.half * 2, x = at(s), y = floor(s, 18, 0.22), up = pop(ms / 210), suck = easeIn((ms - 800) / 260), f = ms / 70;
   if (suck >= 1) return;
-  cel(s.back, U, 'aura', Math.floor(ms / 75), x, s.ground - suck * 6 * U, { up: up * (1 - suck * 0.75) });
-  ring(s, 'lowFlames', f, x, y, { r: mix(18, 7, suck), rot: ms * 0.0035 + suck * 3, far: 24 * up * (1 - suck * 0.5), near: 16 * up * (1 - suck * 0.7), farArt: 'flames', sweep: TAU * smooth(ms / 200), from: Math.PI, tilt: 0.22 });
+  // LV.1 embers round his boots, LV.3 the crown of fire, LV.5 three crowns and sparks climbing in it
+  const lv = s.tier ?? 1, crown = up * (1 - suck * 0.75);
+  if (lv > 1) for (const d of [-1, 1]) cel(s.back, U, 'aura', Math.floor(ms / 75) + 3, x + d * 17 * (1 - suck) * U, s.ground, { up: crown * 0.72, flip: d < 0 });
+  if (lv) cel(s.back, U, 'aura', Math.floor(ms / 75), x, s.ground - suck * 6 * U, { up: crown });
+  if (lv > 1) swirl(s, 'star', 9, ms - 120, { x, y: y - 3 * U, r: 22, up: 32, life: 620, gap: 60, turn: 6, frame: (i, q) => (q < 0.3 && i % 2 ? 0 : 1) });
+  if (lv) ring(s, 'lowFlames', f, x, y, { r: mix(18, 7, suck), rot: ms * 0.0035 + suck * 3, far: 24 * up * (1 - suck * 0.5), near: 16 * up * (1 - suck * 0.7), farArt: 'flames', sweep: TAU * smooth(ms / 200), from: Math.PI, tilt: 0.22 });
+  else ring(s, 'lowFlames', f, x, y, { r: mix(16, 6, suck), rot: ms * 0.0035 + suck * 3, far: 7 * up, near: 7 * up * (1 - suck * 0.5), sweep: TAU * smooth(ms / 200), from: Math.PI, tilt: 0.22 });
 };
 /** WIND VEIL: ribbons of wind race round him at the knees and over his head, red leaves caught in them. */
 const windVeil: Draw = (s, ms) => {
   const x = at(s), y = floor(s), open = easeOut(ms / 260), out = smooth((ms - 780) / 300), a = 1 - out, spin = ms * 0.011 - (ms > 500 ? (ms - 500) * 0.004 : 0);
+  const lv = s.tier ?? 1; // LV.1 one breeze at his knees, LV.3 the veil, LV.5 a whirl of red leaves
   if (a > 0) {
-    ring(s, 'wind', 0, x, y, { r: 19 + out * 12, rot: -spin, far: 30 * open, near: 13 * open, hang: true, aFar: 0.95 * a, aNear: a, sweep: TAU * easeOut(ms / 300), from: 2.2 });
-    ring(s, 'windb', 0, x, y - 4 * s.half * 2, { r: 16 + out * 16, rot: -spin * 1.35 + 2, far: 30 * open, near: 30 * open, aFar: 0.6 * a, aNear: 0.15 * a, sweep: TAU * easeOut((ms - 60) / 300), from: 5 });
+    ring(s, 'wind', 0, x, y, { r: 19 + out * 12, rot: -spin, far: (lv ? 30 : 12) * open, near: (lv ? 13 : 9) * open, hang: true, aFar: 0.95 * a, aNear: a, sweep: TAU * easeOut(ms / 300), from: 2.2 });
+    if (lv > 1) ring(s, 'wind', 0, x, y + s.half * 2, { r: 31 + out * 14, rot: -spin * 0.8 + 1, far: 20 * open, near: 8 * open, hang: true, aFar: 0.8 * a, aNear: 0.9 * a, sweep: TAU * easeOut((ms - 90) / 300), from: 0.6 });
+    if (lv) ring(s, 'windb', 0, x, y - 4 * s.half * 2, { r: 16 + out * 16, rot: -spin * 1.35 + 2, far: 30 * open, near: 30 * open, aFar: 0.6 * a, aNear: 0.15 * a, sweep: TAU * easeOut((ms - 60) / 300), from: 5 });
   }
-  swirl(s, 'maple', 9, ms, { x, y: y - 2 * s.half, r: 20, up: 26, life: 820, gap: 38, turn: 7.5 });
+  swirl(s, 'maple', [3, 8, 20][lv], ms, { x, y: y - 2 * s.half, r: lv > 1 ? 24 : 20, up: [12, 26, 32][lv], life: 820, gap: [90, 42, 22][lv], turn: 7.5 });
 };
 
 // ───────── ICE MAGE ─────────
 /** AURORA WARD: a curtain of northern light closes round her, four plates of ice circle in it and lock. */
 const auroraWard: Draw = (s, ms) => {
   const U = s.half * 2, x = at(s), y = floor(s), up = pop(ms / 320), out = smooth((ms - 900) / 320), a = 1 - out, lock = easeOut((ms - 120) / 520), flash = clamp(1 - Math.abs(ms - 660) / 110);
-  if (a > 0) ring(s, 'curtain', ms / 80, x, y + out * 5 * U, { r: 19 + out * 3, rot: ms * 0.0016, far: 31 * up, near: 17 * up, hang: true, aFar: 0.95 * a, aNear: 0.5 * a, sweep: TAU * smooth(ms / 330), from: Math.PI });
-  if (ms > 120) for (let i = 0; i < 4; i++) {
-    const an = Math.PI / 4 + i * (Math.PI / 2) - (1 - lock) * 5.5, gone = easeIn((ms - 860 - i * 45) / 240);
+  // LV.1 two plates of ice, LV.3 four inside a curtain, LV.5 an outer ring of plates and a second light
+  const lv = s.tier ?? 1, n = lv ? 4 : 2;
+  if (lv > 1 && a > 0) ring(s, 'curtain', ms / 80 + 4, x, y + out * 5 * U, { r: 26 + out * 3, rot: -ms * 0.0012, far: 34 * up, near: 0, hang: true, aFar: 0.7 * a, aNear: 0, sweep: TAU * smooth(ms / 330), from: 0 });
+  if (lv && a > 0) ring(s, 'curtain', ms / 80, x, y + out * 5 * U, { r: 19 + out * 3, rot: ms * 0.0016, far: 31 * up, near: 17 * up, hang: true, aFar: 0.95 * a, aNear: 0.5 * a, sweep: TAU * smooth(ms / 330), from: Math.PI });
+  if (ms > 120) for (let i = 0; i < n; i++) {
+    const an = Math.PI / 4 + i * (TAU / n) - (1 - lock) * 5.5, gone = easeIn((ms - 860 - i * 45) / 240);
     if (gone < 1) orbit(s, 'plate', x, y - (12 - (1 - lock) * 8 + gone * 14) * U, mix(26, 17, lock), an, { tilt: 0.2, a: Math.min(1, (ms - 120) / 90) * (1 - gone), glow: flash * 0.8 });
+    if (lv > 1 && gone < 1) orbit(s, 'plate', x, y - (6 + gone * 14) * U, mix(38, 28, lock), -an, { tilt: 0.2, a: Math.min(1, (ms - 120) / 90) * (1 - gone), glow: flash * 0.8 });
   }
 };
 /** GLACIER ARMOR: when a blow lands, ice stands up all round her and takes it. */
@@ -166,16 +177,18 @@ const holyLight: Draw = (s, ms) => {
   const U = s.half * 2, x = at(s), y = floor(s), hit = HOLY_MS * HOLY_HIT, back = s.ground - 10 * U;
   const draw = smooth(ms / 300), rise = clamp((ms - hit) / 520), gone = smooth((ms - 1180) / 240);
   // light springs up behind her as the wings snap open
-  if (ms > hit - 60) { const f = Math.floor((ms - hit + 60) / 65); if (f < 9) cel(s.back, U, 'geyser', f, x, s.ground); }
-  if (ms > 170 && gone < 1) {
+  const lv = s.tier ?? 1; // LV.1 a halo and a few feathers, LV.3 her wings, LV.5 fountains of light on both sides
+  if (lv && ms > hit - 60) for (const d of lv > 1 ? [-1, 0, 1] : [0]) { const f = Math.floor((ms - hit + 60 - Math.abs(d) * 90) / 65); if (f >= 0 && f < 9) cel(s.back, U, 'geyser', f, x + d * 25 * U, s.ground); }
+  if (lv && ms > 170 && gone < 1) {
     const q = (ms - 170) / (hit - 170 + 60), beat = q >= 1;
     cel(s.back, U, beat ? 'wingBeat' : 'wingOpen', beat ? Math.floor((ms - hit - 60) / 80) : Math.min(8, Math.floor(easeIn(q) * 5 + q * 4)), x, back - gone * 4 * U, { a: Math.min(1, (ms - 170) / 90) * (1 - gone) });
   }
   // one halo stays on the floor, a second one climbs her body with the healing
   halo(s, x, y, 19 + gone * 9, draw, 1 - gone, ms);
+  if (lv > 1) halo(s, x, y, 28 + gone * 9, smooth((ms - 120) / 320), 1 - gone, -ms);
   if (rise > 0 && rise < 1) halo(s, x, y - smooth(rise) * 34 * U, 18 - rise * 3, 1, rise > 0.75 ? (1 - rise) * 4 : 1, ms);
   // feathers let go and rock down, some in front of her, some behind
-  if (ms > hit) for (let i = 0; i < 9; i++) {
+  if (ms > hit) for (let i = 0; i < [3, 7, 14][lv]; i++) {
     const t = (ms - hit - i * 55) / (700 + rnd(i) * 260);
     if (t <= 0 || t >= 1) continue;
     const side = i % 2 ? 1 : -1, fx = x + side * (9 + rnd(i + 3) * 17 + Math.sin(t * 7 + i) * 4) * U, fy = back - (20 * (1 - rnd(i + 6) * 0.5) - t * 30) * U;
@@ -257,12 +270,12 @@ function drop(s: FxStage, n: 'beam' | 'lance', ms: number, from: number, land: n
 }
 const inside = (s: FxStage, x: number, m = 18): number => { const g = m * s.half * 2; return Math.max(g, Math.min(s.front.canvas.width - g, x)); };
 /** SMITE: a halo opens under the enemy, the light comes down and bursts. LV.3 and LV.5 add light on both sides. */
-const smite = (level: number): Draw => (s, ms) => {
+const smite: Draw = (s, ms) => {
   const U = s.half * 2, x = s.bb.cx, y = floor(s, 6, 1), f = key(SMITE_KEYS, ms);
   drop(s, 'beam', ms, 190, 385, x, y);
   split(s, 'smite', f, x, y); // the far side of the halo and the rays behind the enemy ...
   if (f >= 14 && f < 24) cel(s.front, U, 'smite', f, x, y, { a: f < 19 ? 0.86 : 0.6 }); // ... whose shape stays visible in the light
-  for (let i = 1; i <= (level >= 5 ? 2 : level >= 3 ? 1 : 0); i++) for (const side of [-1, 1]) {
+  for (let i = 1; i <= (s.tier ?? 0); i++) for (const side of [-1, 1]) {
     const X = x + side * (12 + i * 15) * U, t = ms - 30 - i * 45;
     if (X < 8 * U || X > s.front.canvas.width - 8 * U) continue;
     if (t > 260 && t < 400) cel(s.front, U, 'sliver', 0, X, y - (1 - ((t - 260) / 140) ** 2) * s.ground - 7 * U);
@@ -279,6 +292,14 @@ const judgement: Draw = (s, ms) => {
     const x = inside(s, s.bb.cx + sh * w), y = floor(s, 5, 1) - (i === 2 ? 0 : s.half * 2), f = key(JUDGE_KEYS, t);
     split(s, 'judge', f, x, y);
     drop(s, 'lance', t, 210, 440, x, y + s.half * 2);
+    // LV.3 light springs up beside each lance, LV.5 smaller lances come down with it
+    const U = s.half * 2, lv = s.tier ?? 1, g = Math.floor((t - 440) / 60);
+    if (lv) for (const d of lv > 1 ? [-1, 1, -1.8, 1.8] : [-1, 1]) {
+      const X = x + d * 22 * U;
+      if (g >= 0 && g < 9) cel(lv > 1 ? s.front : s.back, U, 'geyser', g, X, y + U, { flip: d < 0 });
+      if (lv > 1 && t > 330 && t < 460) cel(s.front, U, 'sliver', 0, X, y - (1 - ((t - 330) / 130) ** 2) * s.ground - 7 * U);
+    }
+    if (lv > 1 && i === 2 && t > 440) cel(s.front, U, 'starRing', Math.min(10, Math.floor((t - 440) / 48)), s.bb.cx, s.bb.cy, { a: t > 960 ? 0 : 1 });
     if (f >= 3 && f < 14) cel(s.front, s.half * 2, 'judge', f, x, y, { a: f < 10 ? 0.9 : 0.6 });
   });
 };
@@ -318,7 +339,7 @@ const starBolt = (big: boolean, dur: number): Draw => (s, ms) => {
 const zeal: Draw = (s, ms) => { play(s.front, s, 'holy', ms, s.bb.cx, s.bb.cy); };
 
 /** The drawn effect for a buff, heal, shield or light spell; null = not one of these. */
-export function buff(target: 'hero' | 'boss', type: string, dur: number, level = 1): { ms: number; draw: Draw } | null {
+export function buff(target: 'hero' | 'boss', type: string, dur: number): { ms: number; draw: Draw } | null {
   switch (type) {
     case 'skill_adrenaline': return { ms: 1080, draw: adrenaline };
     case 'skill_wind': return { ms: 1180, draw: windVeil };
@@ -329,7 +350,7 @@ export function buff(target: 'hero' | 'boss', type: string, dur: number, level =
     case 'heal': return target === 'hero' ? { ms: 900, draw: wreath } : { ms: 1050, draw: runes(true) };
     case 'rune_guard': return { ms: 1050, draw: runes(false) };
     case 'cookie_wall': return { ms: 1250, draw: cookieWall };
-    case 'skill_smite': return { ms: SMITE_MS, draw: smite(level) };
+    case 'skill_smite': return { ms: SMITE_MS, draw: smite };
     case 'skill_judgement': return { ms: JUDGE_MS, draw: judgement };
     case 'star_bolt': return { ms: STAR_BOLT_HIT * dur + 520, draw: starBolt(false, dur) };
     case 'star_bolt_big': return { ms: STAR_BOLT_HIT * dur + 620, draw: starBolt(true, dur) };

@@ -12,11 +12,11 @@ function cluster(g: AutoCell[][], r: number, c: number, color: string, seen: Set
 }
 
 /** Best column and order for the piece; null when nothing can be dropped. Row 0 is the line that loses the fight. */
-export function autoPick(grid: AutoCell[][], parts: AutoPart[], locked: number[]): { col: number; swap: boolean } | null {
+export function autoPick(grid: AutoCell[][], parts: AutoPart[], locked: number[], mayswap = true): { col: number; swap: boolean } | null {
   const rows = grid.length, cols = grid[0].length;
   const top = (c: number): number => { for (let r = 0; r < rows; r++) if (grid[r][c]) return r; return rows; };
   let best: { col: number; swap: boolean } | null = null, bestScore = -Infinity;
-  for (const swap of parts.length > 1 ? [false, true] : [false]) {
+  for (const swap of parts.length > 1 && mayswap ? [false, true] : [false]) {
     const order = swap ? [parts[1], parts[0]] : parts;
     for (let col = 0; col <= cols - order.length; col++) {
       let score = 0, ok = true;
@@ -40,4 +40,23 @@ export function autoPick(grid: AutoCell[][], parts: AutoPart[], locked: number[]
     }
   }
   return best;
+}
+
+/** How often the helper doll's auto just throws the piece somewhere (PATCH 320). */
+export const DUMB_SLIP = 0.25;
+/**
+ * The player's AUTO (PATCH 320, owner: "not very clever"): never swaps the pair, throws one drop in four anywhere,
+ * but it never throws a random piece high up, and it gives the board back ('danger') before the pile can lose the fight.
+ */
+export function dumbPick(grid: AutoCell[][], parts: AutoPart[], locked: number[], rnd: () => number = Math.random): number | 'danger' | null {
+  const rows = grid.length, cols = grid[0].length;
+  const top = (c: number): number => { for (let r = 0; r < rows; r++) if (grid[r][c]) return r; return rows; };
+  if (Array.from({ length: cols }, (_, c) => top(c)).some(r => r <= 2)) return 'danger';
+  if (rnd() < DUMB_SLIP) {
+    const low: number[] = [];
+    for (let col = 0; col <= cols - parts.length; col++) if (parts.every((_, i) => !(locked[col + i] > 0) && top(col + i) > 3)) low.push(col);
+    if (low.length) return low[Math.min(low.length - 1, Math.floor(rnd() * low.length))];
+  }
+  // the same eye as the DEV player, but it only ever sees the pair as it was dealt
+  return autoPick(grid, parts, locked, false)?.col ?? null;
 }

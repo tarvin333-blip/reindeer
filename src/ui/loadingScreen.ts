@@ -3,6 +3,7 @@ import { isSpriteCached, preloadSprite } from '../graphics/assetLoader';
 import { drawLoadingScene } from '../graphics/loadingScene';
 
 const LOADING_TIPS: string[] = [
+  'Playing hands-free? Settings > Keep screen on stops the phone from sleeping.',
   'A magic pool in the Wilds? Hold to reel, let go when the creature runs, and tap the runes.',
   'Guardians sleep on Dream Eggs. A unit you raised well can evolve with one.',
   'Monsters carry wild seeds. The Season Engine on your farm makes them grow.',
@@ -40,6 +41,9 @@ const LOADING_TIPS: string[] = [
   'Hell opens per zone after its Hard guardian and the previous Hell clear. Hell elites and bosses can drop exclusive Legendary gear.',
   'Hell rewards double Normal battle coins and EXP. Quick Kill is disabled in Hard and Hell; First Strike still works.',
   'Hard zones have faster enemy ATB and more elites. Clear their guardians in order for +50% coins and EXP; Normal and PvP stay unchanged.',
+  'Skills grow with you: LV.3 and LV.5 make them bigger, and you can see it.',
+  'A helper doll helps a little, and can AUTO play ordinary monsters. Item Shop > DOLLS.',
+  'Lost a hero? YOUR HEROES > BACKUPS keeps a daily copy of each one, and one from before you deleted it.',
   'Tap ⚙️ (village top bar or title screen) for sound, 18+ mode, cloud save and a short MANUAL of every system.',
   'Boss raid: answer your partner\'s ULT with yours within 12 seconds for a DUO FINISH.',
   'Boss raid: during a TEAM LOCK the bar shows your colour and your partner\'s. Break both in time!',
@@ -58,6 +62,8 @@ const LOADING_TIPS: string[] = [
   'Beat Normal Krampus to unlock Winter Market goods at Shop LV.6–10. Supply packs deliver items immediately; Star Fragments are not sold.',
   'Shop items go into your 🎒 bag. Open it from the top bar (or the gold BAG button in the Wilds) to eat soup and heal, or arm a buff for your next fight.',
   'Skill trees: unlock a skill to open the next one in its branch. The ★ capstone at the bottom is the strongest.',
+  'Attack ULTs hit the moment they land. At the Last Stand line, the rest rides your next strike.',
+  'Going home from the Wilds: walk to a warp stone or back to the village gate.',
   'Zone bosses drop Boss Cores. Spend them in Cabin > SKILLS to upgrade your ULT.',
   'Every hero walking in your village is a real player who is there right now. Tap one to say hello with a friend request.',
   'Your class passive has five ranks in Cabin, SKILLS, ART. Ranks 3 and 5 add new moves.',

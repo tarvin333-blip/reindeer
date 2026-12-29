@@ -17,7 +17,7 @@ import { getBondLevel } from './tavernData';
 /** Lifetime action counters (save.qc), bumped from the game code with bumpQuest(). */
 export type QKey =
   | 'stall_put' | 'stall_sold' | 'stall_buy' | 'till' | 'compost' | 'farm_build' | 'season' | 'wild_crop' | 'clear_land' | 'deep_fish' | 'deep_new' | 'deep_rare' | 'tackle' | 'decor' | 'harvest' | 'giant_crop' | 'raise' | 'evolve' | 'fish'
-  | 'class_power' | 'art_up' | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
+  | 'auto_win' | 'class_power' | 'art_up' | 'class_special' | 'win' | 'elite' | 'power' | 'chain' | 'pure' | 'prism' | 'swap' | 'ult' | 'junk'
   | 'equip' | 'craft' | 'enhance_ok' | 'unit_up' | 'buy' | 'bag' | 'sell' | 'rest'
   | 'recruit' | 'gift' | 'skill' | 'ult_up' | 'chest' | 'local_site' | 'landmark' | 'pvp' | 'facility' | 'meal' | 'wild_attack' | 'quick_kill' | 'skin_preview' | 'boss_door' | 'trial_win' | 'wild_spark' | 'winter_puzzle' | 'endgame_buy' | 'fox_rescue' | 'new_block' | 'meet_hero' | 'avatar_win' | 'avatar_help' | 'raid_win' | 'raid_help' | 'raid_wake' | 'raid_lock' | 'raid_duo' | 'mail_send' | 'wild_event' | 'kindness' | 'boss_room' | 'class_block' | 'realm_foe' | 'star_gate' | 'star_trial' | 'belt_ride' | 'ice_glide' | 'cook' | 'set_craft';
 
@@ -117,6 +117,10 @@ export const QUESTS: QuestDef[] = [
   { id: 'qe_ult', npc: 'elder', title: 'Unleash It', target: 3, key: 'ult', minLevel: 5,
     teach: 'When the purple gauge fills, press <b>ULT</b>. Every class ULT also hits the board!',
     goal: 'Use your ULT 3 times', reward: { cores: 1 }, go: 'wilds' },
+
+  { id: 'qe_form', chain: 'form', npc: 'elder', title: 'The Second Winter', target: 5, key: 'ult', minLevel: 20, needStar: 15, when: s => s.classId === 'frost',
+    teach: 'Winter offers an Ice Mage a second path. Show me Frozen Time five times, then choose <b>Frost Witch</b> or <b>Aurora Sage</b> in Cabin > PATH. Change back whenever you like.',
+    goal: 'Use your ULT 5 times', reward: { cores: 2 }, go: { fac: 'cabin', sub: 'path' } },
 
   { id: 'qe_tricks', chain: 'tricks', npc: 'elder', title: 'Sweet Traps', target: 3, key: 'new_block', minLevel: 3,
     teach: 'Candy Slimes drop <b>moulds</b> (blast the same colour beside one). Frost Wolves plant <b>vines</b> (cut the root).',
@@ -218,6 +222,12 @@ export const QUESTS: QuestDef[] = [
   { id: 'qs_board', chain:'boards', npc:'shop', title:'A Cozy Board', target:1, key:'skin_preview',
     teach:'Open Shop > SKINS and tap a design to preview it. Come back to unlock Cocoa Pals for free. Choose EQUIP to wear it.',
     goal:'Preview a board skin', reward:{coins:30,board:'Cocoa Pals'}, go:{fac:'shop',sub:'skins'} },
+  { id: 'qs_doll', chain: 'dolls', npc: 'shop', title: 'A Little Company', target: 1, minLevel: 5, state: s => s.doll && s.dolls?.includes(s.doll) ? 1 : 0,
+    teach: 'Shop > <b>DOLLS</b>: a helper doll flies after you and helps a little in PvE. Save up for one, or wait until a guardian drops one.',
+    goal: 'Take a helper doll along', reward: { coins: 200 }, go: { fac: 'shop', sub: 'dolls' } },
+  { id: 'qs_auto', chain: 'dolls', npc: 'shop', title: 'Let Them Try', target: 1, key: 'auto_win', minLevel: 5, when: s => !!s.dolls?.length,
+    teach: 'A helper doll can play an ordinary Wilds fight for you: press <b>AUTO</b> beside the board. It is slow and not very clever.',
+    goal: 'Win a fight with AUTO on', reward: { coins: 150 }, go: 'wilds' },
   { id: 'qs_buy', npc: 'shop', title: 'Pack Your Bag', target: 1, key: 'buy',
     teach: 'Buffs and food from the <b>Item Shop</b> go into your <b>🎒 Bag</b>. Nothing is used automatically.',
     goal: 'Buy 1 item', reward: { coins: 50 }, go: { fac: 'shop' } },

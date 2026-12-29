@@ -15,6 +15,7 @@ import { openHeroSelect } from './heroSelect';
 import { checkOwner, isOwner, openDev } from './devMode';
 import { editBoardView } from './boardView';
 import { editControl, setWalkMode, walkMode, type WalkMode } from './touchControls';
+import { awakeAlways, setAwakeAlways } from './wakeLock';
 import { isAdultMode, persistSave, save } from '../state/saveStore';
 import { PATCH } from '../version';
 import { startGuidedTutorial } from './guidedTutorial';
@@ -60,7 +61,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '💀 Defeat & runes',
     lines: [
-      'Defeat removes a share of XP earned since your last level, rounded down. You keep your level, coins and gear. Retreat costs no XP.',
+      'Defeat removes a share of XP earned since your last level, rounded down. You keep your level, coins and gear. Retreat costs no XP. There is no home button in the Wilds: walk to a warp stone or back to the village gate. RETREAT in a fight only takes you back to the map.',
       'Live Duel 2%, ranked PvP 5%, Normal Zone 1 12.5%, other Normal zones 25%, Hard 30%, Hell 35%, Frost Tower 40%, Infinity 45%.',
       'Tower floors 1, 4, 8, 12 and 16 unlock six runes. Equip distinct runes for free in Cabin > RUNES. Slots open at floors 1, 8 and 20. PvP and live duels ignore rune bonuses.'
     ]
@@ -101,6 +102,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     title: '🧩 Battle board',
     lines: [
       'Tap a column to drop the next piece there. NEXT shows what comes after it.',
+      'Shop > DOLLS: six helper dolls. One flies after you in the village and the Wilds and helps a little: more XP, more coins, a small shield, a bit of HP or ULT. PvE only. Buy them with gold; guardians rarely drop one you do not have yet (the twenty-fifth win at the latest). Owning any doll adds AUTO beside the board in fights with ordinary Wilds monsters (not bosses, elites, the tower or other players). AUTO waits a few seconds, drops slowly, never swaps the pair, never uses your ULT and stops when the pile is high.',
       'Shop > SKINS: select a board to see its unlock rule. Buy with gold or earn designs through quests and Hard Mode. Only your equipped skin grants a bonus, in PvE only. Classic Ice is always free. Every skin is alive: dragons breathe, neon flickers, petals fall. The figures stand in front of the blocks: drag them where you like, set size and opacity, switch LEFT or RIGHT off, or show one figure on both sides (x2), in Shop > SKINS or Settings > BOARD SKIN. RESET brings the first look back. FADE WHILE AIMING makes a figure see-through while you aim behind it (off at first). Kitten Christmas moves, and it is a free gift: open your MAIL.',
       'Pairs: tap ⇄ SWAP to flip the two blocks. It works with a second finger while you aim. Settings > TOUCH BUTTONS lets you drag each button and adjust size and opacity.',
       'PC keys: ← → (Numpad 4 6) aim, ↑ (Numpad 8) swap, ↓ (Numpad 2) / Space / Enter drop.',
@@ -120,12 +122,13 @@ const MANUAL: { title: string; lines: string[] }[] = [
       'PURE: a group made of ONE unit only (3+ blocks) hits x1.5 and its unit effect is x1.5. Same-colour groups from different units still break, without the bonus.',
       'Gingerbread General alternates a rising row with two ice drops near the middle. Snowman King alternates a falling row with three ice drops in the lowest columns.',
       'ENEMY BOARD MOVES: each monster has its own HAZARD (ice to your tallest columns, bombs, curses...). Bosses also drop a junk row from the top, push a row up from below, or seal columns for a few turns. The NEXT card and faded tiles / red arrows / bars on the board show the move before it lands.',
+      'ICE MAGE PATHS: at LV.20, after Krampus, the Elder’s quest opens Frost Witch and Aurora Sage. Read and switch them in Cabin > PATH. PvE only, not in raids.',
       'PRISM: break 3 colours before your strike = combo +0.5, all 4 colours = +1.0. Teams with more colours get more out of it.',
       'Cleric Smite: extra shafts of light appear at skill levels 3 and 5. The beams descend together for one hit. Judgement strikes three times.',
       'Auto skills fire by themselves when you break N blocks of their colour (side panel shows progress).',
       'A star on the weapon and a dark stage = a big move is coming out, yours or the enemy\'s. The picture hangs for a moment on hard hits, but your blocks never stop.',
       'ULT gauge: what is left after a fight stays for the next one. It empties when you go back to the village (the Cabin keeps a head start). PvP and Raid always start fresh.',
-      'ULT button: fills over the fight. Every ULT also reaches your board and shows what it does: snow freezes the top blocks, the Vanguard throws all enemy junk at the enemy (+30 damage each) and crushes the bottom rows, milk turns columns one colour.'
+      'ULT button: fills over the fight. An attacking ULT takes the enemy’s HP the moment it lands (the Last Stand line still needs a strike; what it holds back rides your next one). Every ULT also reaches your board and shows what it does: snow freezes the top blocks, the Vanguard throws all enemy junk at the enemy (+30 damage each) and crushes the bottom rows, milk turns columns one colour.'
     ]
   },
   {
@@ -158,7 +161,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🏡 Village',
     lines: [
-      'Cabin: gear, deck, skills, recovery bed (🛏). Tap a gear icon to see it, then EQUIP or 🔨 ENHANCE. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
+      'Cabin: gear, deck, skills, recovery bed (🛏). Tap gear to compare it with what you wear (▲ better, ▼ worse), then EQUIP. A green arrow = a plain upgrade. Tap a worn slot to list only that kind; ⇅ changes the order. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
       'Item Shop: buffs and food (go into your 🎒 Bag), sell Wilds loot. SELL ALL keeps Enhance Stones, Star Fragments and Golden Baubles.',
       'Item Shop > STALLS (when the market is open): trade with other heroes. Give your stall a name and put up to 3 things on it, for half to three times the usual price. The market keeps 5%. Trading needs the Google sign-in, looking round does not.',
       'Tavern > COOK: 3 + 3 of a zone\'s monster materials make its meal. Eat it from the Bag or in the Tavern: it helps in your next 5 fights (not in PvP). One meal at a time.',
@@ -241,7 +244,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🧠 Skill points',
     lines: [
-      'Your first LV.3 skill chooses your main path. The other path stops at LV.2. RESET refunds all SP. Skills surge at LV.3 and LV.5. Level up for SP. Only major victories and trials grant extra points.',
+      'Your first LV.3 skill chooses your main path. The other path stops at LV.2. RESET refunds all SP. Skills surge at LV.3 and LV.5, and look bigger and fuller there too. Level up for SP. Only major victories and trials grant extra points.',
       'Vanguard: DEF adds to Thorns even on blocked hits. Iron Counter scales with ATK, DEF and the hit absorbed.',
       'Skill levels 1-3 cost 1 point, levels 4 and 5 cost 2.',
       'CLASS ART (Cabin > SKILLS > ART) is your class passive with five ranks: they cost 2, 3, 4 and 5 points and open at hero LV.6, 12, 20 and 28. Ranks 3 and 5 add a new move with its own effect.',
@@ -261,7 +264,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
     lines: [
       'RANKS shows the top heroes, RIVALS picks three near your ELO. Tap a hero, check their deck and the stakes, then CHALLENGE. They fight as avatars with their owner\'s real combo skill. Changes ELO.',
       'TEAM is what others fight when they challenge you. Update it after you change gear or units.',
-      '🔴 LIVE DUEL: 🎲 RANDOM MATCH finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO.',
+      '🔴 LIVE DUEL: 🎲 RANDOM MATCH finds anyone who is searching, or CREATE ROOM and send the 4-letter code to a friend. Both play your own boards at once; every hit lands for real. Friendly: no ELO. Duels have no cut-in scenes, so phones keep up.',
       'HP in PvP is shown in %: an avatar has a bigger HP pool than your own hero, but it hits softer, so only the % matters.',
       'The heroes walking in your village are real players who are there right now. Tap one to see their card or add them as a friend.',
       'Wilds: heroes on the same map see each other (blue dots on the minimap, seen through the fog). A new trip starts on the map of somebody who is already out there; JOIN on the World Map does the same. Monsters, chests and loot are your own.',
@@ -273,10 +276,11 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '☁️ Save',
     lines: [
+      'Switch to another app and the game goes silent and waits for you. The screen stays on while the game plays itself; Settings > Keep screen on holds it all the time. In a split screen or small window the game shrinks to fit.',
       '⚙️ is on every screen. Opening it holds a fight and the Wilds still (not a live duel or raid). Your account, cloud save and hero switch are offered at home only.',
       'All sound mutes everything. Nature is the wind and birds in the Wilds. Effects are blows and buttons. Your levels stay on this device.',
       'The game saves on this device automatically. Without signing in you play as a GUEST (this device only).',
-      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). In the village: ⚙️ > SWITCH HERO.',
+      'Up to 4 heroes: PLAY on the title screen opens YOUR HEROES. Tap a slot to see that hero and press PLAY, or pick an empty slot for a NEW HERO. 🗑 deletes (asks again). BACKUPS on that screen keeps a copy of every hero for each day you play, and one from before a hero is deleted or replaced: tap a copy to bring it back. In the village: ⚙️ > SWITCH HERO.',
       'NEW VERSION: when an update is ready, one line runs under the game (never in a fight). Press REFRESH whenever you like: your hero is saved and you come straight back to the village.',
       'Settings > 👤 SIGN IN links all your heroes to your Google account: they save to the cloud and load on any device you sign in on. Heroes already on this device are linked the first time you sign in.',
       'Settings > CLOUD SAVE gives a recovery code to move your hero to another phone.'
@@ -322,6 +326,7 @@ function settingsHtml(): string {
     <div class="set-mixes ${save.muted ? 'muted' : ''}">${mixerRow('bgm', '🎵', 'Music')}${mixerRow('amb', '🌲', 'Nature')}${mixerRow('sfx', '🔔', 'Effects')}</div>
     <div class="set-group">GAME</div>
     <div class="set-row"><span>🔞 18+ mode</span>${sw(isAdultMode(), 'adult', '18+ mode')}</div>
+    <div class="set-row"><span>💡 Keep screen on</span>${sw(awakeAlways(), 'awake', 'Keep screen on')}</div>
     <div class="set-row"><span>🎩 Show my hat</span>${sw(!save.hideHat, 'hat', 'Show my hat')}</div>
     ${fighting ? '' : `<div class="set-row"><span>👥 Meet online heroes</span>${sw(onlineOn(), 'online', 'Meet online heroes')}</div>`}
     <div class="set-row set-walk"><span>🕹 Walk with</span><span class="set-seg">${([['tap', 'TAP'], ['stick', 'STICK'], ['both', 'BOTH']] as const).map(([k, n]) => `<button class="${walkMode() === k ? 'on' : ''}" aria-pressed="${walkMode() === k}" onclick="settingsAct('walk-${k}')">${n}</button>`).join('')}</span></div>
@@ -410,6 +415,7 @@ export function settingsAct(what: string): void {
   else if (what === 'board') { SFX.click(); editBoardView(document.getElementById('settingsBody')!); return; }
   else if (what === 'adult') toggleAdultMode();
   else if (what === 'dev') { setExplorePaused(false); document.getElementById('settingsModal')?.classList.remove('open'); void openDev(); return; }
+  else if (what === 'awake') { SFX.click(); setAwakeAlways(!awakeAlways()); }
   else if (what === 'hat') { SFX.click(); save.hideHat = !save.hideHat; persistSave(); }
   else if (what === 'online') { SFX.click(); setOnline(!onlineOn()); }
   else if (what === 'heroes') {

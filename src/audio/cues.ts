@@ -40,7 +40,6 @@ const series = (n: number, one: (i: number) => Cue): Cue[] => Array.from({ lengt
 let table: Table | null = null;
 const cues = (): Table => table ??= {
   // every skill begins with the weapon raised: a small bell that lasts as long as the pose
-  staff_crystal: [{ s: 'fx_orb', at: 0, to: 1, v: 0.15, out: 0.4 }],
 
   // an ordinary monster falls apart: frost creeps up, the body cracks, the flakes trickle down (deathFx.ts)
   foe_crumble: [

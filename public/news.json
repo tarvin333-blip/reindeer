@@ -31,6 +31,21 @@
       "go": "mail"
     },
     {
+      "id": "patch-318",
+      "tag": "NEW",
+      "title": "HELPER DOLLS",
+      "art": "news",
+      "text": "Six little friends with wings have moved into the Item Shop.",
+      "lines": [
+        "Item Shop, DOLLS: buy one with gold",
+        "It flies after you and helps a little",
+        "Owning one unlocks AUTO for small fights"
+      ],
+      "from": "2026-12-28",
+      "to": "2027-02-28",
+      "go": "shop"
+    },
+    {
       "id": "patch-295",
       "tag": "NEW",
       "title": "ROOM TO BREATHE",
@@ -59,21 +74,6 @@
       "from": "2026-12-26",
       "to": "2027-02-28",
       "go": "quests"
-    },
-    {
-      "id": "patch-292",
-      "tag": "NEW",
-      "title": "NOBODY WALKS ALONE",
-      "art": "news",
-      "text": "The Wilds are full of heroes now, and they do not wait for you to start a fight.",
-      "lines": [
-        "Up to eight avatars of real players on every map",
-        "See a cloud of dust? Jump in and help for a full reward",
-        "Vanguard armour and Cleric healing now power their strikes"
-      ],
-      "from": "2026-12-26",
-      "to": "2027-02-28",
-      "go": "wilds"
     }
   ],
   "mail": [

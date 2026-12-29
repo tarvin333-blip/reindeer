@@ -9,8 +9,10 @@ import { CLASSES, type ClassId } from '../data/racesAndClasses';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { currentAccount, notifyRosterChanged } from '../online/account';
 import { deleteMyOnlineAvatar } from '../online/pvpService';
-import { save, uiFlags } from '../state/saveStore';
-import { beginNewInSlot, deleteSlot, getRoster, MAX_HEROES, playSlot, rosterCount } from '../state/roster';
+import { dev, save, uiFlags } from '../state/saveStore';
+import { beginNewInSlot, deleteSlot, getRoster, HEROES_KEY, MAX_HEROES, playSlot, rosterCount } from '../state/roster';
+import { backupHero, dailyBackups } from '../state/heroBackup';
+import { openBackups } from './backupModal';
 import { livePortrait } from '../graphics/layerRig';
 import { showScreen, showToast } from './screenManager';
 import { skipGuidedTutorial } from './guidedTutorial';
@@ -72,7 +74,7 @@ export function renderHeroSelect(): void {
   document.getElementById('heroSelectScreen')?.classList.toggle('no-hero', !hero);
   if (hero && confirmDel === picked) {
     plate.innerHTML = `<div class="hs-big">Delete ${esc(hero.name)}?</div>
-      <div class="hs-line warn">LV.${hero.level} ${esc(classOf(hero.classId).en)} and all progress are gone for good.</div>`;
+      <div class="hs-line warn">LV.${hero.level} ${esc(classOf(hero.classId).en)} leaves. A copy stays in BACKUPS for a while.</div>`;
     actions.innerHTML = `<button class="px-btn btn-berry" onclick="heroSelectAct('del',${picked})">DELETE</button>
       <button class="px-btn" onclick="heroSelectAct('keep',${picked})">KEEP</button>`;
   } else if (hero) {
@@ -91,7 +93,8 @@ export function renderHeroSelect(): void {
   const acc = document.getElementById('hsAccount');
   if (acc) {
     const u = currentAccount();
-    acc.textContent = u ? `👤 ${u.name}: saved to your Google account` : '👤 Guest: heroes are saved on this device only';
+    acc.innerHTML = `<span>${u ? `👤 ${esc(u.name)}: saved to your Google account` : '👤 Guest: heroes are saved on this device only'}</span><button class="px-btn">BACKUPS</button>`;
+    acc.querySelector('button')!.onclick = openBackups;
   }
   hydrateAllIcons();
 }
@@ -102,12 +105,18 @@ export const rosterPortraits = (): string[] => getRoster().slots
   .map(h => `${import.meta.env.BASE_URL}assets/portraits/${h!.classId}.png`);
 
 export function openHeroSelect(): void {
+  if (dev.sandbox) { // a made-up hero is on the screen: load the real ones first (PATCH 315)
+    try { sessionStorage.setItem(HEROES_KEY, '1'); } catch { /* title screen instead */ }
+    location.reload();
+    return;
+  }
   // Class select is the next stop: fetch its backdrops while the player looks at the heroes
   CLASS_ORDER_IDS.forEach(id => void homeArt(id));
   ensureAudio();
   SFX.click();
   confirmDel = -1;
   picked = -1;
+  dailyBackups();
   showScreen('heroSelectScreen');
   renderHeroSelect();
 }
@@ -138,11 +147,12 @@ export function heroSelectAct(what: string, i: number): void {
   else if (what === 'del') {
     confirmDel = -1;
     const name = getRoster().slots[i]?.name || 'Hero';
+    backupHero(getRoster().slots[i], 'delete');
     const pid = deleteSlot(i);
     picked = -1;
     if (pid) void deleteMyOnlineAvatar(pid);
     notifyRosterChanged();
-    showToast(`🗑 ${name} was deleted.`);
+    showToast(`🗑 ${name} was deleted. BACKUPS can bring them back.`);
   }
   renderHeroSelect();
 }

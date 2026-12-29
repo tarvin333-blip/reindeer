@@ -6,6 +6,7 @@ import { boardMove, imbueCount, MOVE_LABEL } from '../data/classBlocks';
 import { boardReady } from './boardSkills';
 import { EMBLEM_SHEET, OBSTACLE_SHEET, UNIT_SHEET, setTileScale } from '../graphics/blockArt';
 import { warmEvo } from './evoBurst';
+import { dollHelp, rollDoll } from '../data/dolls';
 import { rollEgg } from '../data/evolution';
 import { drawItemIcon16 } from '../graphics/itemRenderer';
 import { wildFoe } from '../data/wildFoes';
@@ -20,6 +21,7 @@ import { stageForDifficulty, type Difficulty } from '../data/difficulty';
 import { bumpQuest, hasPerk } from '../state/questState';
 import { nextHazardText, resetHazardPlan } from './bossHazards';
 import { initSwapButton, updateSwapFab } from '../ui/swapButton';
+import { autoFightEnd, autoFightStart, autoPlayed, initAutoButton, tickAuto } from './playerAuto';
 import { rectOf } from '../graphics/bodyAnchor';
 import { resetUltBoard } from './ultBoard';
 import { ensureAudio, playBgm, preloadSfxPack, SFX } from '../audio/sfx';
@@ -41,7 +43,8 @@ import { battleSheetPaths, minionSheetPath, BOSS_POSE_SETS, bossPosePath, getBos
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { drawBattleHero, heroBattleSheets, heroSpritePath } from '../graphics/heroSprites';
+import { drawBattleHero, heroBattleSheets, heroSpritePath, myForm } from '../graphics/heroSprites';
+import { cracksNow, dawnNow, highClass, highUlt, resetHighClass, tickHighClass } from './highClass';
 import { resetFreezeFx, tickFreezeFx, freezeShown } from '../graphics/freezeFx';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
@@ -164,6 +167,16 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
     pointer: 'Light on your blocks!',
     title: 'Blocks of Light',
     body: 'Smite gives <b>lone blocks</b> the colour of the group beside them. It works <b>once</b>, then again after your <b>ULT</b>.'
+  },
+  class_witch: {
+    pointer: 'Crack the ice!',
+    title: 'Frost Witch',
+    body: 'Freeze the enemy, then <b>break blocks</b>: its ice cracks. <b>10 cracks</b>, or the thaw, shatter it for damage.'
+  },
+  class_sage: {
+    pointer: 'Aim for the light!',
+    title: 'Aurora Sage',
+    body: 'Blocks you break in the <b>lit row</b> charge your skills <b>50% more</b>. Then the light moves to another row.'
   },
   class_iron: {
     pointer: 'Armour hits too!',
@@ -501,7 +514,7 @@ function updateSidePanels(): void {
   const charge = battle.skillCtr.special || 0;
   const sig = [
     special, charge, save.classId, battle.turnCombo, battle.turnColors.join(','), Math.ceil(battle.playerHasteTimer), Math.ceil(battle.playerSlowTimer), battle.playerShield, battle.light, battle.playerDef,
-    Math.ceil(encounter.stun), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
+    highClass(), cracksNow().n, cracksNow().max, Math.ceil(dawnNow()), Math.ceil(encounter.stun), Math.ceil(battle.bossFreezeTimer), Math.ceil(battle.bossChillTimer), battle.bossIntentIdx, Math.floor(battle.bossAtb / 10),
     act.map(d => Math.floor(battle.skillCtr[d.id] || 0)).join(','), battle.active, boardReady(),
     Math.ceil(raid.rallyT), Math.ceil(battle.duelFrozenT), battle.liveDuel ? Math.floor((performance.now() - battle.pvpStartT) / 10000) : 0
   ].join('|');
@@ -526,7 +539,9 @@ function updateSidePanels(): void {
   if (battle.duelFrozenT > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.duelFrozenT)}s`, '', 'danger'));
   if (encounter.stun > 0) left.push(card('STUN', `${Math.ceil(encounter.stun)}s`));
   if (battle.bossFreezeTimer > 0) left.push(card('FROZEN', `❄${Math.ceil(battle.bossFreezeTimer)}s`, '', 'cold'));
-  else if (battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`, '', 'cold'));
+  if (highClass() === 'witch' && battle.bossFreezeTimer > 0) { const k = cracksNow(); left.push(card('CRACKS', `${k.n}/${k.max}`, `<div class="sbar"><i style="width:${k.n / k.max * 100}%; background:#4fa8e0"></i></div>`, k.n >= k.max ? 'prism-on' : 'cold')); }
+  if (dawnNow() > 0) left.push(card('DAWN', `${Math.ceil(dawnNow())}s`, '', 'prism-on'));
+  if (battle.bossFreezeTimer <= 0 && battle.bossChillTimer > 0) left.push(card('CHILLED', `❄${Math.ceil(battle.bossChillTimer)}s`, '', 'cold'));
   L.innerHTML = left.join('');
   const right: string[] = [];
   // skills that touch the board: what the next cast does there, or that it waits for the ULT
@@ -718,10 +733,10 @@ export function updateBattleHUD(): void {
   const bSkillDesc = document.getElementById('bSkillDesc');
   const skBtn = document.getElementById('btnClassSkill') as HTMLButtonElement | null;
 
-  if (bSkillName) setText(bSkillName, `⚡ ${cls.activeName}`);
+  if (bSkillName) setText(bSkillName, `⚡ ${highUlt()?.name ?? cls.activeName}`);
   if (bSkillPct) setText(bSkillPct, `${g}%`);
   if (bSkillFill) setStyle(bSkillFill, 'width', `${g}%`);
-  if (bSkillDesc) setText(bSkillDesc, cls.activeShort);
+  if (bSkillDesc) setText(bSkillDesc, highUlt()?.short ?? cls.activeShort);
   if (skBtn) {
     skBtn.disabled = g < 100 || battle.phase !== 'PUZZLE';
     skBtn.className = `px-btn ${g >= 100 ? 'btn-berry' : 'btn-gold'}`;
@@ -800,7 +815,8 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   ];
   imgs.push(...new Set([...heroBattleSheets(cls), ...(battle.pvpOpponent ? heroBattleSheets(battle.pvpOpponent.classId) : []), ...(battle.raid && raid.mate ? heroBattleSheets(raid.mate.classId) : [])]));
   preloadSpriteFx();
-  if (isAdultMode()) {
+  const duel = !!battle.pvpOpponent || battle.liveDuel; // no cut-ins in a duel: none of their art is loaded
+  if (isAdultMode() && !duel) {
     imgs.push(
       getCutInAssetPath(cls, 1, false),
       getCutInAssetPath(cls, 1, true),
@@ -813,7 +829,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
   }
   // living cut-ins: yours and the rival's or the boss's
   const bossRig = battle.pvpOpponent ? null : bossRigId(sObj);
-  const rigged = [...new Set([cls, battle.pvpOpponent?.classId ?? bossRig].filter((c): c is NonNullable<typeof c> => !!c))];
+  const rigged = duel ? [] : [...new Set([cls, bossRig].filter((c): c is NonNullable<typeof c> => !!c))];
   imgs.push(...cutInRigKeys(rigged).map(layerRigPath));
   if (isMinionType(sObj.type)) imgs.push(minionSheetPath());
   if (sObj.captain) imgs.push(getBossStandAssetPath(REALMS.find(r => r.type === sObj.type)!));
@@ -850,7 +866,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       sfxPack: true,
       minMs: 700,
       forceShow: true,
-      warm: async () => { splitChars('⚔'); warmGear(cls, myGear(), ['chibi', 'act']); if (battle.pvpOpponent?.look) warmGear(battle.pvpOpponent.classId, battle.pvpOpponent.look, ['chibi', 'act']); warmUpStageVfx(); await warmCutInRig(rigged); },
+      warm: async () => { splitChars('⚔'); if (myForm()) warmGear(myForm()!, myGear(), ['act']); else warmGear(cls, myGear(), ['chibi', 'act']); if (battle.pvpOpponent?.look) warmGear(battle.pvpOpponent.classId, battle.pvpOpponent.look, ['chibi', 'act']); warmUpStageVfx(); await warmCutInRig(rigged); },
       // PATCH 251: the fight is set up and drawn behind the loading screen, the board skin with all its moving parts too
       settle: async () => { await sleep(120); await warmBoard(); }
     },
@@ -1084,8 +1100,8 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
   if (wildFoe(sObj.type)) bumpQuest('wild_spark');
   if (realmFoe(sObj.type)) bumpQuest('realm_foe');
   const gateMults = getGateRewardMults(save.facilities?.gate || 1);
-  const rewardCoins = Math.round(sObj.coins * gateMults.coin);
-  const rewardXp = Math.round(sObj.xp * gateMults.xp * (1 + farmHelp(save.farm).xp / 100));
+  const rewardCoins = Math.round(sObj.coins * gateMults.coin * (1 + dollHelp(save).coins / 100));
+  const rewardXp = Math.round(sObj.xp * gateMults.xp * (1 + (farmHelp(save.farm).xp + dollHelp(save).xp) / 100));
   const drops: string[] = [];
   const nDrops = elite ? 3 : 1 + (Math.random() < 0.4 ? 1 : 0);
   if (!save.loot) save.loot = {};
@@ -1097,6 +1113,8 @@ function grantWildRewards(sObj: StageDef, elite: boolean, difficulty: Difficulty
   const wild = rollSeed(save.farm, elite, sObj.isBoss);
   if (wild) { save.loot[wild] = (save.loot[wild] || 0) + 1; drops.push(`🌿 ${LOOT_BY_ID[wild].name}`); }
   if (rollEgg(save, elite, sObj.isBoss)) { save.loot.dream_egg = (save.loot.dream_egg || 0) + 1; drops.push('🌿 Dream Egg'); }
+  const doll = rollDoll(save, sObj.isBoss);
+  if (doll) drops.push(`🎁 ${doll.name} the helper doll! (Shop > DOLLS)`);
   const stones = rollStoneDrop(elite, sObj.isBoss);
   if (stones) {
     save.loot.enh_stone = (save.loot.enh_stone || 0) + stones;
@@ -1157,6 +1175,7 @@ function handleEncounterWin(sObj: StageDef): void {
   }
   if (!save.questStats) save.questStats = { wins: 0, combos: 0 };
   save.questStats.wins++;
+  save.currentHp = Math.min(battle.playerMaxHp, Math.round((save.currentHp || 1) + (battle.playerMaxHp * dollHelp(save).heal) / 100));
   if (save.farm) { farmWin(save, save.deck); save.currentHp = Math.min(battle.playerMaxHp, Math.round((save.currentHp || 1) + (battle.playerMaxHp * farmHelp(save.farm).heal) / 100)); };
   const ripened = farmRun.ripe;
   farmRun.ripe = 0;
@@ -1188,7 +1207,7 @@ function handleEncounterWin(sObj: StageDef): void {
   if (winRewards) {
     winRewards.innerHTML = `
       <div class="win-summary-row"><span>❤️ HP LEFT</span><b>${Math.round(battle.playerHp)}/${battle.playerMaxHp}</b></div>
-      <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire / warp point or head home to rest' : sObj.opening ? 'The village has seen you fight!' : 'Remaining HP carries over while you explore'}</div>
+      <div style="font-size:12.5px; color:${hpPct < 0.4 ? 'var(--berry-d)' : 'var(--ink-muted)'}; font-weight:700;">${hpPct < 0.4 ? '⚠️ HP is low! Find a campfire, or walk to a warp stone to go home and rest' : sObj.opening ? 'The village has seen you fight!' : 'Remaining HP carries over while you explore'}</div>
       <div class="win-summary-row"><span>💰 COINS</span><b style="color:var(--gold-d);">+${rewardCoins}\u00a0G</b></div>
       <div class="win-summary-row"><span>✨ XP (LV.${save.level})</span><b style="color:var(--sage-d);">+${rewardXp} XP (${save.xp}/${xpToNext(save.level)})</b></div>
       ${lootTiles()}
@@ -1208,7 +1227,7 @@ function handleEncounterWin(sObj: StageDef): void {
     nextBtn.textContent = mode === 'normal' && sObj.id === FINAL_STAGE_ID && !save.endingSeen ? 'CONTINUE STORY' : '🧭 KEEP EXPLORING';
   }
   const lobbyBtn = document.getElementById('btnWinLobby');
-  if (lobbyBtn) { lobbyBtn.textContent = '🏠 GO HOME'; lobbyBtn.style.display = sObj.opening ? 'none' : ''; }
+  if (lobbyBtn) lobbyBtn.style.display = 'none'; // going home is a walk to a warp stone or the gate (PATCH 324)
   if (sObj.opening && nextBtn) nextBtn.textContent = '🏠 TO THE VILLAGE';
   openWinModal();
   hydrateAllIcons();
@@ -1256,6 +1275,7 @@ function launchBattleInternal(sObj: StageDef): void {
   }
 
   battle.active = true;
+  autoFightEnd(); // the button comes back after FIGHT, if this fight allows it
   battle.stageId = sObj.id;
   battle.phase = 'PUZZLE';
   battle.bossActing = false;
@@ -1280,7 +1300,7 @@ function launchBattleInternal(sObj: StageDef): void {
   battle.boardReady = true;
   battle.playerHasteTimer = 0;
   battle.playerSlowTimer = 0;
-  battle.playerShield = isPvp ? 0 : Math.round((boostedMaxHp * farmHelp(save.farm).shield) / 100);
+  battle.playerShield = isPvp ? 0 : Math.round((boostedMaxHp * (farmHelp(save.farm).shield + dollHelp(save).shield)) / 100);
   gearSetBattleStart(meal?.kind);
   const hpRatioStart = battle.playerHp / Math.max(1, battle.playerMaxHp);
   battle.playerStage = hpRatioStart <= 0.25 ? 3 : hpRatioStart <= 0.55 ? 2 : hpRatioStart <= 0.8 ? 1 : 0;
@@ -1313,6 +1333,7 @@ function launchBattleInternal(sObj: StageDef): void {
     encounter.stun += encounter.edge.stun || 0;
   }
   resetFreezeFx();
+  resetHighClass();
   resetUltBoard();
   battle.bossChillTimer = 0;
   battle.bossIntentIdx = 0;
@@ -1342,7 +1363,7 @@ function launchBattleInternal(sObj: StageDef): void {
   tutorialWaitingAction = null;
 
   // PvE keeps what the last fight left (0 on leaving the village); the Cabin's head start is the least it can be. Arena fights start as before.
-  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart + farmHelp(save.farm).ult) + encounter.gauge);
+  battle.skillGauge = Math.min(100, battle.pvpOpponent || battle.raid ? 35 + cabinSkillStart : Math.max(outing.ult, cabinSkillStart + farmHelp(save.farm).ult + dollHelp(save).ult) + encounter.gauge);
   battle.swing = false;
   battle.dropsUsed = 0;
   battle.light = 0;
@@ -1507,6 +1528,7 @@ async function runReadyFightIntro(sObj: StageDef): Promise<void> {
   await sleep(1100);
   ov?.classList.remove('show');
   if (!battle.active) return;
+  autoFightStart(encounter.active && !encounter.elite && !sObj.isBoss && !sObj.captain && !sObj.trial && !sObj.towerFloor && !sObj.hurry && !battle.pvpOpponent && !battle.liveDuel && !battle.raid && !sObj.opening);
   if (encounter.meal) { showToast(`🍲 ${encounter.meal}`); encounter.meal = ''; }
   if (encounter.active && encounter.gauge) { spawnFloat(`+${encounter.gauge}% ULT`, false, 'dmg-magic'); encounter.gauge = 0; }
 
@@ -1545,6 +1567,8 @@ function keepGauge(): void {
 
 export function handleWin(sObj: StageDef): void {
   markXp();
+  if (autoPlayed()) bumpQuest('auto_win');
+  autoFightEnd();
   lootBefore = { ...save.loot };
   keepGauge();
   if (battle.raid && !battle.active) return; // my strike and the partner's message can both report the win
@@ -2051,6 +2075,7 @@ export function initBattleInputs(): void {
   const canPlay = (): boolean =>
     battle.active && !battle.raidDown && battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction)
     && !!document.getElementById('battleScreen')?.classList.contains('active');
+  initAutoButton();
   initSwapButton({
     active: canPlay,
     swap: () => swapCurrentPair(),
@@ -2118,6 +2143,7 @@ export function tickBattle(dt: number): void {
     const canSwapPair = battle.phase === 'PUZZLE' && (!battle.tutorialPaused || !!tutorialWaitingAction);
     tickPairAutoSwap(dt, canSwapPair);
     updateSwapFab(canSwapPair && !!phys.curPiece.partner && phys.curPiece.kind !== 'star_bomb');
+    tickAuto(dt, canSwapPair && !battle.swing);
 
     // Real-Time ATB Ticker (PAUSED when interactive Tutorial Modal is open!)
     // Blocks piled above the dashed line = instant defeat.
@@ -2157,6 +2183,8 @@ export function tickBattle(dt: number): void {
         const chillMult = battle.bossChillTimer > 0 ? 0.65 : 1.0;
         battle.bossAtb = Math.min(100, battle.bossAtb + battle.bossSpd * enrageMult * chillMult * foeDt);
       }
+
+      tickHighClass(battle.phase === 'PUZZLE' ? dt : 0);
 
       const race = getActiveStageObj()?.hurry;
       if (race && race.left > 0 && !battle.pvpOpponent) {

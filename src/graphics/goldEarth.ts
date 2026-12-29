@@ -123,6 +123,7 @@ function shieldAt(s: FxStage): P {
 export function drawRam(p: number, s: FxStage | null): boolean {
   if (!s || !earthReady()) return false;
   const { front: F, back: B, half: u, bb, ground } = s, K = RAM, wall = spr('ram', 0), floor = ground + u;
+  const lv = s.tier ?? 1, high = [0.45, 0.8, 1][lv]; // LV.1 the bare ram, LV.3 a furrow of spikes, LV.5 the crowns of ore
   if (p < lastP) trail = []; // a new cast
   lastP = p;
   dusk(B, 0.4 * smooth(p / 0.12) * gone(p, 0.6, 0.25));
@@ -132,7 +133,7 @@ export function drawRam(p: number, s: FxStage | null): boolean {
       // the floor in front of him bursts and its boulders fly onto the shield, one clack after another
       const q = p / K.form;
       dust(F, u, cx, ground, 44 * u, q, 21);
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < [6, 9, 12][lv]; i++) {
         const go = clamp((q - 0.05 - i * 0.04) / 0.42), e = inn(go), sd = i % 2 ? 1 : -1;
         const x0 = cx + (sd * (14 + rnd(i) * 30) + 8) * u, y0 = floor - 4 * u, tx = cx + (((i * 5) % 3) - 1.2) * 11 * u, ty = cy + ((i / 11) - 0.5) * 44 * u;
         const lift = Math.sin(clamp(go * 1.15) * Math.PI) * 26 * u;
@@ -149,25 +150,26 @@ export function drawRam(p: number, s: FxStage | null): boolean {
   }
   // the furrow: spikes stand in the order he passed and fall in the same order
   trail.forEach((x, i) => {
+    if (!lv && i % 3) { dust(F, u, x - 8 * u, ground, 20 * u, (p - K.form - 0.02 * i) / 0.2, i + 30); return; }
     const born = K.form + (K.hit - K.form) * Math.sqrt(i / 11) + 0.01, dn = gone(p, 0.62 + i * 0.024, 0.14), up = punch((p - born) / 0.09) * dn;
-    put(B, u, spr('spike', [0, 2, 3, 1, 5, 4, 7][i % 7]), x - 10 * u + jolt(p, 0.6 + i * 0.024, 0.05, u), floor, { up: up * (0.6 + 0.4 * Math.min(1, i / 8)), glow: 1 - (p - born) * 5 });
-    if (i % 2) put(F, u, spr(i % 4 === 1 ? 'ore' : 'boulder', i), x - 4 * u, floor + 3 * u, { up });
+    put(B, u, spr('spike', [0, 2, 3, 1, 5, 4, 7][i % 7]), x - 10 * u + jolt(p, 0.6 + i * 0.024, 0.05, u), floor, { up: up * high * (0.6 + 0.4 * Math.min(1, i / 8)), glow: 1 - (p - born) * 5 });
+    if (lv && i % 2) put(F, u, spr(i % 4 === 1 ? 'ore' : 'boulder', i), x - 4 * u, floor + 3 * u, { up });
     dust(B, u, x - 8 * u, ground, 20 * u, (p - born) / 0.2, i + 30); // behind him while he runs
     dust(F, u, x - 8 * u, ground, 20 * u, (p - 0.62 - i * 0.024) / 0.2, i + 31);
   });
   if (p >= K.hit) {
     const q = p - K.hit, t = q * RAM_MS / 1000, x = Math.max(brokeAt, bb.cx - bb.w * 0.45), d = clamp((p - 0.7) / 0.22);
     // a crown of ore is driven up behind the enemy, and collapses
-    if (d < 1) put(B, u, fallen(d), bb.cx + 6 * u + jolt(p, 0.66, 0.05, u), floor, { up: punch(q / 0.09) * sink(d), glow: 1 - q * 5 });
-    flash(F, q / 0.05);
-    dust(F, u, bb.cx, ground, bb.w * 1.3, q / 0.36, 60);
+    if (lv && d < 1) for (const [dx, k] of lv > 1 ? [[-34, 0.7], [40, 0.85], [4, 1]] : [[6, 0.75]]) put(B, u, fallen(d), bb.cx + dx * u + jolt(p, 0.66, 0.05, u), floor, { up: punch(q / 0.09) * sink(d) * k, flip: dx < 0, glow: 1 - q * 5 });
+    if (lv) flash(F, q / 0.05);
+    dust(F, u, bb.cx, ground, bb.w * [0.7, 1, 1.4][lv], q / 0.36, 60);
     if (q < 0.2) put(F, u, at('ram', q / 0.2, 1), x + out(q / 0.2) * 14 * u, floor - 30 * u, { air: true });
-    if (q < 0.26) put(F, u, at('hit', q / 0.26, 0), bb.cx - bb.w * 0.12, bb.cy, { air: true });
+    if (lv && q < 0.26) put(F, u, at('hit', q / 0.26, 0), bb.cx - bb.w * 0.12, bb.cy, { air: true });
     for (let i = 0; i < 3; i++) {
       const an = -2.9 + (i / 4) * 2.7, v = 125 + rnd(i + 3) * 60, X = Math.cos(an) * v * t, Y = Math.sin(an) * v * t + 165 * t * t, y = bb.cy + ((i % 3) - 1) * 12 * u + Y * u;
       if (y < floor) put(F, u, spr('boulder', i), x + X * u, y, { air: true });
     }
-    rubble(F, u, x, bb.cy, floor, 12, 5, t, { spread: 5, speed: 150, life: 1, big: 0 });
+    rubble(F, u, x, bb.cy, floor, [5, 10, 16][lv], 5, t, { spread: 5, speed: 150, life: 1, big: 0 });
   }
   return true;
 }
@@ -177,7 +179,8 @@ export function drawJaws(p: number, s: FxStage | null): boolean {
   if (!s || !earthReady()) return false;
   const { front: F, back: B, half: u, bb, hb, ground } = s, K = JAWS, floor = ground + u, line = ground - u, T = (p * JAWS_MS) / 1000;
   const x0 = hb.cx + hb.w * 0.3, end = bb.cx + bb.w * 0.8, reach = x0 + (end - x0) * inn(p / K.crack) ** 0.8, shut = gone(p, 0.84, 0.12);
-  dusk(B, 0.5 * smooth(p / 0.14) * gone(p, 0.74, 0.2));
+  const lv = s.tier ?? 1, high = [0.5, 0.85, 1][lv]; // LV.1 the fangs only half leave the floor, LV.5 ore stands up behind them
+  dusk(B, 0.5 * high * smooth(p / 0.14) * gone(p, 0.74, 0.2));
   // the chasm tears open from his feet to the enemy: far lip behind the fighters, near lip in front, its fire stands over it
   const U = u * 2, [fx, fy, fw, fh] = spr('fissure'), n = Math.floor((reach - x0) / U), len = (end - x0) / U, mid = 15;
   for (let i = 0; i < n; i++) {
@@ -185,7 +188,7 @@ export function drawJaws(p: number, s: FxStage | null): boolean {
     const a = mid * age, b = (fh - mid) * age;
     if (a > 0.1) B.drawImage(img, sx, fy + mid - a, 1, a, x, Math.round(line - a * U), U, Math.round(a * U));
     if (b > 0.1) F.drawImage(img, sx, fy + mid, 1, b, x, line, U, Math.round(b * U));
-    const beam = (8 + 34 * near + 6 * Math.sin(i * 0.24 + T * 4) + 4 * Math.sin(i * 0.14 - T * 6)) * age * smooth(i / 20);
+    const beam = [0.3, 0.8, 1.25][lv] * (8 + 34 * near + 6 * Math.sin(i * 0.24 + T * 4) + 4 * Math.sin(i * 0.14 - T * 6)) * age * smooth(i / 20);
     if (beam > 2) for (const [f, al] of [[1, 0.1], [0.62, 0.14], [0.3, 0.22]]) { const hi = Math.round(beam * f * 1.6 * u); B.globalAlpha = al; B.fillStyle = GOLD[1]; B.fillRect(x, floor - hi, U, hi); }
     B.globalAlpha = 1;
   }
@@ -194,25 +197,27 @@ export function drawJaws(p: number, s: FxStage | null): boolean {
   // two fangs tear out of the floor, lean apart, bite, and collapse
   const up = punch((p - K.crack) / 0.11), bite = inn((p - K.rise) / (K.hit - K.rise)), open = 30 * (1 - bite) - (p > K.hit && p < K.hit + 0.04 ? 4 : 0), fall = (p - K.fall) / 0.26;
   const glow = p < K.hit ? 0.2 : 0.75 * Math.max(0, Math.sin((p - K.hit) * 34)) * gone(p, K.fall - 0.1, 0.1);
+  if (lv > 1 && fall < 1) for (const d of [-1, 1]) put(B, u, fallen(clamp(fall)), bb.cx + d * (bb.w * 0.5 + 34 * u), floor, { up: punch((p - K.hit) / 0.08) * sink(clamp(fall)), flip: d > 0, glow: 1 - (p - K.hit) * 5 });
   if (up > 0 && fall < 1.25) for (const d of [-1, 1]) {
     const x = bb.cx + d * (bb.w * 0.34 + (26 + open) * u) + jolt(p, K.fall - 0.04, 0.06, u), art = fall > 0 ? at('jaw', fall, 1) : spr('jaw', 0);
     // the far fang stands behind the enemy, the near one in front of its edge
-    put(d > 0 ? B : F, u, art, x, floor + 5 * u, { up: up * (1 - smooth(fall - 1) * 4), flip: d > 0, glow });
-    dust(F, u, x, ground, 60 * u, (p - K.crack) / 0.2, 40 + d);
-    dust(F, u, x, ground, 60 * u, (fall - 0.45) / 0.95, 50 + d);
+    put(d > 0 ? B : F, u, art, x, floor + 5 * u, { up: up * high * (1 - smooth(fall - 1) * 4), flip: d > 0, glow });
+    dust(F, u, x, ground, 60 * high * u, (p - K.crack) / 0.2, 40 + d);
+    dust(F, u, x, ground, 60 * high * u, (fall - 0.45) / 0.95, 50 + d);
   }
   if (p >= K.hit) {
     const q = p - K.hit;
-    flash(F, q / 0.045);
-    if (q < 0.17) put(F, u, at('hit', q / 0.17), bb.cx, bb.cy - 6 * u, { air: true });
-    rubble(F, u, bb.cx, bb.top, floor, 14, 71, (q * JAWS_MS) / 1000, { spread: 3, speed: 85, life: 0.9 });
+    if (lv) flash(F, q / 0.045);
+    if (lv && q < 0.17) put(F, u, at('hit', q / 0.17), bb.cx, bb.cy - 6 * u, { air: true });
+    rubble(F, u, bb.cx, bb.top, floor, [6, 12, 18][lv], 71, (q * JAWS_MS) / 1000, { spread: 3, speed: 85, life: 0.9 });
   }
   return true;
 }
 
 // ───────── BULWARK: the phalanx ─────────
-export function drawPhalanx(p: number, s: FxStage | null, lv = 5): boolean {
+export function drawPhalanx(p: number, s: FxStage | null): boolean {
   if (!s || !earthReady()) return false;
+  const lv = [1, 3, 5][s.tier ?? 2];
   const { front: F, back: B, half: u, hb, ground } = s, K = WALL, floor = ground + 3 * u;
   dusk(B, 0.35 * smooth(p / 0.12) * gone(p, 0.75, 0.2));
   // a low bank of crystal rises round his own legs first: tall behind him, knee-high in front
@@ -246,17 +251,20 @@ export function drawPhalanx(p: number, s: FxStage | null, lv = 5): boolean {
 export function drawGeode(p: number, s: FxStage | null): boolean {
   if (!s || !earthReady()) return false;
   const { front: F, back: B, half: u, hb, ground } = s, K = GEODE, T = (p * GEODE_MS) / 1000, floor = ground + 2 * u, deep = 12 * u, cx = hb.cx;
-  const up = punch(p / K.up) * (1 - smooth((p - K.close - 0.1) / 0.13)), open = out((p - K.split) / (K.heal - K.split)) * (1 - smooth((p - K.close) / 0.1));
-  dusk(B, 0.45 * smooth(p / 0.12) * gone(p, K.close, 0.2));
-  if (open > 0.3) {
+  const lv = s.tier ?? 1; // LV.1 only its crown breaks the floor, LV.3 it stands open behind him, LV.5 crystal towers beside it
+  const up = [0.55, 1, 1][lv] * punch(p / K.up) * (1 - smooth((p - K.close - 0.1) / 0.13)), open = out((p - K.split) / (K.heal - K.split)) * (1 - smooth((p - K.close) / 0.1));
+  dusk(B, [0.2, 0.4, 0.5][lv] * smooth(p / 0.12) * gone(p, K.close, 0.2));
+  if (lv && open > 0.3) {
     // warm light standing over the opening, turning slowly
     for (let i = 0; i < 12; i++) {
+      if (lv < 2 && i % 2) continue;
       const an = -Math.PI * (0.17 + 0.66 * (i + 0.5) / 12) + Math.sin(T * 0.9) * 0.08, L = (96 + 20 * Math.sin(i * 2.1 + T * 3)) * open;
       for (let d = 40; d < L; d += 2) { const k = d / L, w = Math.max(2, Math.round((1 + d * 0.085) * (1 - k * 0.3))); B.globalAlpha = (1 - k) * 0.42 * open; B.fillStyle = i % 3 ? GOLD[1] : VIOLET[1]; B.fillRect(Math.round(cx + (Math.cos(an) * d - w / 2) * u), Math.round(floor + (Math.sin(an) * d - 26) * u), w * u, 2 * u); }
     }
     B.globalAlpha = 1;
   }
   const f = p < K.up ? spr('geode', 0) : p < K.heal ? at('geode', (p - K.up) / (K.heal - K.up)) : p < K.close ? spr('glow', Math.floor(T * 11)) : at('geode', 1 - (p - K.close) / 0.12);
+  if (lv > 1) for (const [dx, k] of [[-50, 0.8], [52, 0.9]]) put(B, u, spr('crown', 0), cx + dx * u, floor, { up: k * punch((p - 0.05) / 0.14) * (1 - smooth((p - K.close) / 0.14)), flip: dx < 0, glow: clamp(1 - Math.abs(p - K.heal - 0.03) / 0.07) });
   B.save(); B.beginPath(); B.rect(0, 0, B.canvas.width, floor); B.clip(); // its foot stays in the ground
   put(B, u, f, cx, floor + deep, { up, glow: p < K.split ? smooth((p - K.up) / 0.04) * 0.7 : 0 });
   B.restore();
@@ -268,7 +276,7 @@ export function drawGeode(p: number, s: FxStage | null): boolean {
   ([[-42, 'ore', 0], [43, 'ore', 1], [-31, 'nugget', 1]] as [number, Name, number][]).forEach(([dx, n, k], i) => put(F, u, spr(n, k), cx + dx * u, floor + 3 * u, { up: punch((p - 0.06 - i * 0.03) / 0.1) * (1 - smooth((p - K.close - 0.04) / 0.12)) }));
   // amethyst also grows in front of his legs: the stone holds him from behind AND from the front; it lights up with the heal
   const wall = punch((p - 0.07) / 0.12) * (1 - smooth((p - K.close - 0.02) / 0.13)), lit = clamp(1 - Math.abs(p - K.heal - 0.03) / 0.07);
-  if (wall > 0) ring(s, 'gem', lit > 0.75 ? 3 : lit > 0.4 ? 2 : lit > 0.1 ? 6 : 0, s.hx ?? cx, Math.min(floor, F.canvas.height - 9 * u), { r: 21, rot: 4.97, near: 17 * wall, aFar: 0, tilt: 0.16 });
+  if (lv && wall > 0) ring(s, 'gem', lit > 0.75 ? 3 : lit > 0.4 ? 2 : lit > 0.1 ? 6 : 0, s.hx ?? cx, Math.min(floor, F.canvas.height - 9 * u), { r: 21, rot: 4.97, near: 17 * wall, aFar: 0, tilt: 0.16 });
   // the heal: a ring of light passes over the floor, and the earth's gold rises along him
   const w = clamp((p - K.heal) / 0.2);
   if (p >= K.heal && w < 1) for (let i = 0; i < 100; i++) {
@@ -277,7 +285,7 @@ export function drawGeode(p: number, s: FxStage | null): boolean {
     c.fillRect(Math.round(cx + Math.cos(an) * R * u), Math.round(floor + Math.sin(an) * R * 0.17 * u), 4 * u, 2 * u);
   }
   F.globalAlpha = B.globalAlpha = 1;
-  if (p >= K.heal - 0.04 && p < K.close + 0.06) for (let i = 0; i < 10; i++) {
+  if (p >= K.heal - 0.04 && p < K.close + 0.06) for (let i = 0; i < [4, 8, 14][lv]; i++) {
     // stones lifted by the light, hovering either side of him, never over his face
     const sd = i % 2 ? 1 : -1, q = ((p - K.heal + 0.04) * 2.1 + rnd(i) * 0.9) % 1, x = cx + sd * (24 + rnd(i + 4) * 17 + Math.sin(T * 3 + i) * 2) * u;
     if ((p - K.heal + 0.04) * 2.1 > rnd(i) * 0.5) put(F, u, spr(i % 3 ? 'shard' : 'pebble', i), x, floor - q * 62 * u, { air: true, a: q > 0.85 && Math.floor(T * 24) % 2 ? 0 : 1 });

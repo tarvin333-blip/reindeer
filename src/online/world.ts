@@ -45,8 +45,8 @@ let sent = { x: 0, y: 0, vx: 0, vy: 0, at: 0, flags: '' }, beatAt = 0, hadAudien
 let last = { x: 0, y: 0, t: 0 }, vel = { x: 0, y: 0 };
 let onChallenge: ((c: Challenge) => void) | null = null;
 
-/** Off in the DEV sandbox: a made-up hero never meets real players. */
-export function onlineOn(): boolean { if (dev.sandbox) return false; try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } }
+/** Off in the DEV sandbox: a made-up hero never meets real players, and neither does the bot. */
+export function onlineOn(): boolean { if (dev.sandbox || dev.bot) return false; try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } }
 export function setOnline(on: boolean): void {
   try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ }
   if (!on) leaveWorld();

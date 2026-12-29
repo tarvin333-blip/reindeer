@@ -1,7 +1,7 @@
 {
  "base_url": "https://raw.githubusercontent.com/tarvin333-blip/reindeer/main/asset-library/",
  "about": "file = path inside this folder, source = the file the game loads, size = [width, height] in pixels, frames.cell = size of one frame, frames.anchor = the point of impact inside a frame",
- "count": 1265,
+ "count": 1266,
  "assets": [
   {
    "file": "01-heroes/striker/portrait.png",
@@ -13977,6 +13977,12 @@
    "source": "public/audio/sfx/farm_sweep.wav",
    "about": "Sound: farm sweep",
    "seconds": 0.59
+  },
+  {
+   "file": "13-sounds/effects/fx-anvil.wav",
+   "source": "public/audio/sfx/fx_anvil.wav",
+   "about": "Sound: fx anvil",
+   "seconds": 0.42
   },
   {
    "file": "13-sounds/effects/fx-armor-break.wav",

@@ -13,6 +13,8 @@ import { DEFAULT_SAVE, persistSave, save, SAVE_KEY, setSave, dev, type SaveState
 export const MAX_HEROES = 4;
 const ROSTER_KEY = 'xmas_merge_roster_v1';
 export const AUTOPLAY_KEY = 'xmas_autoplay_v1';
+/** boot straight into YOUR HEROES (after leaving the DEV sandbox) */
+export const HEROES_KEY = 'xmas_open_heroes_v1';
 
 export interface SlotHero {
   name: string;
@@ -63,7 +65,20 @@ export function writeRoster(r: Roster): void {
 /** Current roster with the active slot refreshed from the live save (first call migrates the old single save into slot 1). */
 export function getRoster(): Roster {
   const r = readRaw() || { active: 0, slots: [null, null, null, null], deleted: [] };
-  if (save.hasSave) r.slots[r.active] = heroOfSave(save);
+  // in the DEV sandbox `save` is a made-up hero: the real one is what the device holds (PATCH 315)
+  let live: SaveState | null = save.hasSave ? save : null;
+  if (dev.sandbox) { try { live = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') as SaveState | null; } catch { live = null; } }
+  return live?.hasSave ? placeLive(r, heroOfSave(live)) : r;
+}
+
+/** Puts the live hero into its slot. If it lives in ANOTHER slot, that one becomes active: never over a different hero. */
+export function placeLive(r: Roster, h: SlotHero): Roster {
+  const here = r.slots[r.active];
+  if (h.pvpId && here?.pvpId && here.pvpId !== h.pvpId) {
+    const own = r.slots.findIndex(s => s?.pvpId === h.pvpId);
+    if (own >= 0) r.active = own;
+  }
+  r.slots[r.active] = h;
   return r;
 }
 
@@ -81,6 +96,7 @@ export function parkActive(): Roster {
 
 /** Play hero `i`: same hero = just continue; another = swap the saves and reload into the village. */
 export function playSlot(i: number): 'continue' | 'reload' | 'empty' {
+  if (dev.sandbox) return 'empty';
   const r = parkActive();
   const h = r.slots[i];
   if (!h) return 'empty';
@@ -97,6 +113,7 @@ export function playSlot(i: number): 'continue' | 'reload' | 'empty' {
 
 /** Start creating a hero in empty slot `i`: park the current one and clear the live save (fresh pvpId later). */
 export function beginNewInSlot(i: number): boolean {
+  if (dev.sandbox) return false;
   const r = parkActive();
   if (r.slots[i]) return false;
   r.active = i;
@@ -113,6 +130,7 @@ export function beginNewInSlot(i: number): boolean {
 
 /** Delete hero `i` (tombstoned). Returns the deleted hero's pvpId (to remove its online avatar). */
 export function deleteSlot(i: number): string | undefined {
+  if (dev.sandbox) return undefined;
   const r = getRoster();
   const h = r.slots[i];
   if (!h) return undefined;

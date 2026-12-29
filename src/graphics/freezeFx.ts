@@ -27,6 +27,33 @@ export function noCrystal(ms: number): void { bareUntil = performance.now() + ms
 /** Is the enemy visibly frozen right now? */
 export const freezeShown = (timer: number): boolean => timer > 0 && performance.now() >= holdUntil;
 
+// ───────── cracks in the ice (Frost Witch, PATCH 333) ─────────
+let cracks = 0, crackT0 = 0;
+/** The crystal shows `n` cracks; `hit` = a new one just opened. */
+export function drawCracksOn(n: number, hit = false): void { cracks = n; if (hit) crackT0 = performance.now(); }
+const crackArt = new Map<number, HTMLCanvasElement>();
+/** Cracks run zigzag from the wounds outwards, only over the ice itself; every step adds branches (six looks). */
+function crackSheet(step: number): HTMLCanvasElement {
+  const hit = crackArt.get(step);
+  if (hit) return hit;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const c = cv.getContext('2d')!;
+  const line = (x: number, y: number, dx: number, dy: number, len: number, seed: number): void => {
+    for (let i = 0; i < len; i++) {
+      const bend = (seed + i) % 3;
+      x += bend === 2 ? 0 : dx; y += bend === 1 ? 0 : dy;
+      c.fillStyle = '#ffffff'; c.fillRect(x + 1, y, 1, 1);
+      c.fillStyle = '#123a78'; c.fillRect(x, y, 1, 1);
+    }
+  };
+  const runs: [number, number, number, number, number][] = [[17, 14, -1, 1, 8], [17, 14, 1, -1, 7], [16, 15, 1, 1, 9], [15, 19, -1, -1, 8], [14, 23, 1, 1, 6], [20, 20, 1, -1, 7], [16, 10, -1, -1, 6], [18, 24, -1, 1, 6], [12, 17, -1, 1, 6], [19, 12, 1, 1, 6], [15, 26, -1, -1, 7], [16, 8, 1, 1, 7]];
+  runs.slice(0, step * 2).forEach((r, i) => line(...r, i));
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(img, 64, 0, 32, 32, 0, 0, 32, 32);
+  crackArt.set(step, cv);
+  return cv;
+}
+
 export function resetFreezeFx(): void {
   holdUntil = bareUntil = 0;
   st.frozen = false; st.t0 = 0; st.shatterT0 = 0;
@@ -76,5 +103,10 @@ function draw(frozen: boolean, now: number): void {
   c.imageSmoothingEnabled = false;
   c.globalAlpha = alpha;
   c.drawImage(img, frame * 32, 0, 32, 32, Math.round(cx - s / 2), Math.round(foot - s + SCALE), s, s);
+  if (frozen && cracks && frame === 2) {
+    const jolt = now - crackT0 < 120 ? (Math.floor((now - crackT0) / 40) % 2 ? SCALE : -SCALE) : 0;
+    c.globalAlpha = 1;
+    c.drawImage(crackSheet(Math.min(6, Math.ceil(cracks / 2))), Math.round(cx - s / 2) + jolt, Math.round(foot - s + SCALE), s, s);
+  }
   c.globalAlpha = 1;
 }

@@ -3,7 +3,9 @@
  * The save is stored at /saves/{CODE}.json. The 8-character code is the "password":
  * the database root of /saves is NOT listable, so a save can only be read by someone who knows its code.
  */
-import { persistSave, save } from '../state/saveStore';
+import { backupHero } from '../state/heroBackup';
+import { heroOfSave } from '../state/roster';
+import { dev, persistSave, save } from '../state/saveStore';
 
 const DB_URL = 'https://reindeer-7a802-default-rtdb.asia-southeast1.firebasedatabase.app';
 const CODE_KEY = 'xmas_merge_cloud_code_v1';
@@ -24,6 +26,7 @@ export function normalizeCode(raw: string): string {
 }
 
 export async function backupToCloud(): Promise<string> {
+  if (dev.sandbox) throw new Error('turn the DEV sandbox off first');
   let code = getStoredCode();
   if (!code || code.length !== 8) code = genCode();
   persistSave();
@@ -47,6 +50,7 @@ export async function restoreFromCloud(rawCode: string): Promise<void> {
   if (!json || typeof json.data !== 'string') throw new Error('No save found for that code');
   const parsed = JSON.parse(json.data);
   if (!parsed || typeof parsed !== 'object') throw new Error('Save data is corrupted');
+  if (save.hasSave) backupHero(heroOfSave(save), 'replace');
   localStorage.setItem('xmas_merge_rpg_cozy_v4', JSON.stringify(parsed));
   localStorage.setItem(CODE_KEY, code);
   location.reload();
