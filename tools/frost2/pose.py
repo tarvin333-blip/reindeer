@@ -151,7 +151,7 @@ def mend(o):
         if len(part)<=6:
             for P in part: o.putpixel(P,INK)
     return o
-def body(w,L,p,bare=False,soft=(0,0,0,0)):
+def body(w,L,p,bare=False,soft=(0,0,0,0),tail=True):
     """soft = (hair lag, cloth lag, bob lag, phase) in pixels: how far the loose things hang behind the body."""
     hl,cl,bl,ph=soft; o=Image.new('RGBA',(64,64)); T,H=p['t'],p['h']
     ribbon(o,26+T[0],49+T[1],9,RIB[w][0],cl,ph,3); ribbon(o,28+T[0],51+T[1],8,RIB[w][1],cl*1.15,ph+1.9,2)
@@ -164,7 +164,7 @@ def body(w,L,p,bare=False,soft=(0,0,0,0)):
     for i in range(n,0,-1): put(o,top,(round(T[0]+(H[0]-T[0])*i/n),round(T[1]+(H[1]-T[1])*i/n)))
     hem=lambda x,y:(cl*.55*up((y-51)/6)+math.sin(ph+x*.55)*.55*up((y-52)/4),0)
     put(o,bend(L['dress'],hem),T); put(o,L['sleeveL'],T)
-    if w=='sage': ponytail(o,26+H[0],35+H[1],hl,bl,ph)
+    if w=='sage' and tail: ponytail(o,26+H[0],35+H[1],hl,bl,ph)
     head=L['bald' if bare else 'head']
     def locks(x,y): # only the tips move, the face never does
         d=up((y-41)/8)*(up((31-x)/4) if x<32 else up((x-39)/2)*.45); return (hl*1.05*d+math.sin(ph-y*.5)*1.2*d, bl*.5*d-abs(hl)*.25*d)
@@ -244,8 +244,9 @@ def frame(w,L,p,hat=None,wpn=None,soft=(0,0,0,0)):
 R0=CHIBI[0]
 FILMS={'idle':[(CHIBI[0],3),(CHIBI[10],3),(CHIBI[12],2),(CHIBI[1],3),(P((0,0),(0,1),hand=(23,25,62)),2),(CHIBI[0],3)],
  'walk':[(MAP[2],2),(MAP[3],1),(MAP[4],2),(MAP[5],1)]*2,
- 'attack':[(ACT[0],2),(ACT[1],4),(ACT[2],1),(ACT[3],1),(ACT[4],4),(ACT[5],2),(ACT[6],2),(R0,5)],
- 'cast':[(CHIBI[2],3),(CHIBI[5],9),(CHIBI[4],4),(R0,4)],
+ # the staff goes high and stays there while the blow is announced: behind her it would hang off the stage
+ 'attack':[(ACT[0],1),(ACT[1],1),(P((-1,0),(-1,0),hair=(-1,0),cape=(-1,0),l=(-1,0),r=(1,0),hand=(26,15,72)),8),(ACT[2],1),(ACT[3],1),(ACT[4],4),(ACT[5],2),(ACT[6],2),(R0,5)],
+ 'cast':[(CHIBI[2],1),(CHIBI[5],9),(CHIBI[4],4),(R0,4)],
  'hurt':[(CHIBI[6],1),(CHIBI[7],4),(CHIBI[8],3),(CHIBI[9],2),(R0,4)]}
 WIND={'idle':0,'walk':-3.2,'attack':0,'cast':-1.6,'hurt':0}
 TICK=80
@@ -264,13 +265,35 @@ def film(name):
             hx=max(-5,min(4,hx)); hc=max(-6,min(4,hc)); hb=max(-2,min(2,hb))
             if r==loops-1: out.append((p,TICK,(hx,hc,hb,2*math.pi*turn*i/len(seq))))
     return out
+COLS=22
+def cell(w,L,p,soft,tail=True):
+    o=body(w,L,p,soft=soft,tail=tail); sleeve(o,w,p); fist(o,p); return mend(o)
+def horns(L,p):
+    """The antler pixels of this frame, so a hat can hide them and an antler crown can colour them."""
+    o=Image.new('RGBA',(64,64)); a,b,q=L['head'].load(),L['bald'].load(),o.load()
+    for y in range(64):
+        for x in range(64):
+            if a[x,y][3] and not b[x,y][3]: q[x,y]=a[x,y]
+    return shift(o,p['h'])
 if __name__=='__main__':
-    out=sys.argv[1]
+    # Game sheets: 64px cells, COLS a row, three banks: body, antlers, and the own hat (Witch) or the body with her tail tucked in (Sage).
+    root=HERE+'/../../'; frames=[]; at={}
+    for name in FILMS: F=film(name); at[name]=[len(frames),len(F)]; frames+=F
+    rows=-(-len(frames)//COLS)
     for w in('witch','sage'):
-        L=load(w)
-        for name in FILMS:
-            F=film(name)
-            for n,(hat,wpn) in {'bare':(None,None),'worn':('own' if w=='witch' else None,'icestaff' if w=='witch' else 'aurorastaff')}.items():
-                s=Image.new('RGBA',(96*len(F),96))
-                for i,(p,ms,soft) in enumerate(F): s.paste(frame(w,L,p,hat,wpn,soft),(96*i,0))
-                s.save(f'{out}/{w}_{n}_{name}.png')
+        L=load(w); S=Image.new('RGBA',(COLS*64,rows*3*64))
+        for i,(p,ms,soft) in enumerate(frames):
+            hat=shift(ownhat(L,p,soft),p['h']); hat.alpha_composite(shift(L['antlers'],p['h']))
+            for b,im in enumerate((cell(w,L,p,soft),horns(L,p),hat if w=='witch' else cell(w,L,p,soft,False))): S.paste(im,(i%COLS*64,(b*rows+i//COLS)*64))
+        S.save(root+f'public/assets/sprites/frost_{w}.png',optimize=True)
+    piv=[[*p['h'],p['hand'][0]+16,p['hand'][1]+28,p['hand'][2],p['back']] for p,_,_ in frames]
+    films=', '.join(f'{k}: [{a}, {n}]' for k,(a,n) in at.items())
+    open(root+'src/graphics/formAtlas.ts','w').write(f'''/** Made by tools/frost2/pose.py: the two high-class looks of the Ice Mage (assets/sprites/frost_witch.png, frost_sage.png). */
+export const FORM_COLS = {COLS}, FORM_ROWS = {rows}, FORM_TICK = {TICK};
+/** first frame and number of frames of each film; hair and cloth have a new picture in every one */
+export const FORM_FILMS = {{ {films} }};
+/** head dx, dy from the first frame; hand x, y in the 64px cell; where the weapon points; 1 = behind the body */
+export const FORM_HOLD: number[][] = [
+  {(","+chr(10)+"  ").join(str(v) for v in piv)}
+];
+''')

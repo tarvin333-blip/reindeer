@@ -5,6 +5,7 @@
  * antlers, blue = the Archer's own cap, yellow = the Striker's sheath, drawn behind the hip).
  * Frames are dressed once per outfit and kept; only the glow is painted live, 12 times a second.
  */
+import { FORM_COLS, FORM_HOLD, FORM_ROWS } from './formAtlas';
 import { ITEMS } from '../data/itemsAndStages';
 import { dev, save } from '../state/saveStore';
 import { sharedImage } from './assetLoader';
@@ -164,7 +165,7 @@ function turned(id: string, arm: Arm, deg: number, projection = 100, flipEdge = 
   return out;
 }
 /** Is this weapon laid into the hand as a real thing (true), or is it the one painted on the hero? On the map the Striker is painted with a sheathed sword nobody can see, so he gets a drawn one (PATCH 298). */
-const real = (cls: string, id = '', kind: Kind = 'chibi'): Arm | undefined => id && (id !== OWN[cls] || cls === 'striker' && kind === 'map') && HOLD[cls] ? armOf(id) : undefined;
+const real = (cls: string, id = '', kind: Kind = 'chibi'): Arm | undefined => isForm(cls) ? (id ? armOf(id) : undefined) : id && (id !== OWN[cls] || cls === 'striker' && kind === 'map') && HOLD[cls] ? armOf(id) : undefined;
 
 // ───────────────────────── dressing a frame ─────────────────────────
 
@@ -184,6 +185,14 @@ function read(path: string): ImageData | null {
   return d;
 }
 
+/** The high-class looks of the Ice Mage (tools/frost2): her head, hats and weapons, a body of their own. Frames are counted through all films. */
+export type FormId = 'witch' | 'sage';
+export const FORM_IDS: FormId[] = ['witch', 'sage'];
+export const formPath = (f: FormId): string => `${SPRITES}frost_${f}.png`;
+const isForm = (cls: string): cls is FormId => cls === 'witch' || cls === 'sage';
+const headsOf = (cls: string): (typeof HEADS)[string] | undefined => HEADS[isForm(cls) ? 'frost' : cls];
+/** her map frames are bigger: the ponytail flies far behind her */
+const FORM_MAP = { size: 62, x: -1, y: 2, B: 64, mx: 0, my: 0 };
 const ROWS = Object.keys(HEADS), outfits = new Map<string, Frame[]>();
 /** Room around the 32px body for hats and long weapons: battle frames are 96px (a 64px action frame lies at 16, 16), map frames get 9 px each side and 18 above. */
 export const WORN = 96, MAP_SIZE = 50;
@@ -191,16 +200,20 @@ const LAYOUT: Record<Kind, { size: number; x: number; y: number; B: number; mx: 
   chibi: { size: WORN, x: 32, y: 44, B: 32, mx: 0, my: 0 }, map: { size: MAP_SIZE, x: 9, y: 18, B: 32, mx: 416, my: 0 }, act: { size: WORN, x: 16, y: 16, B: 64, mx: 0, my: 32 }
 };
 
+/** Does a turned weapon at x, y (from the head's origin) lie on the eyes of a form? */
+function onEyes(art: Uint8ClampedArray, x: number, y: number): boolean {
+  for (let b = 13; b < 20; b++) for (let a = 11; a < 24; a++) { const X = a - x, Y = b - y; if (X >= 0 && Y >= 0 && X < TILE && Y < TILE && art[(Y * TILE + X) * 4 + 3]) return true; }
+  return false;
+}
 /** One frame of the hero wearing `g`, or null while a sheet is still loading. */
 export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook, rig = false): Frame | null {
-  const head = HEADS[cls];
-  if (!head) return null;
+  if (!headsOf(cls)) return null;
   const key = `${cls}|${kind}|${gearKey(g)}|${rig}`;
   let list = outfits.get(key);
   if (list?.[n]) { if (outfits.size > 20) { outfits.delete(key); outfits.set(key, list); } return list[n]; }
-  const src = read(rig ? import.meta.env.BASE_URL + STRIKER_SHEET : `${import.meta.env.BASE_URL}assets/sprites/${cls}_${kind}.png`), mask = read(MASK), hats = read(HATS);
+  const src = read(isForm(cls) ? formPath(cls) : rig ? import.meta.env.BASE_URL + STRIKER_SHEET : `${import.meta.env.BASE_URL}assets/sprites/${cls}_${kind}.png`), mask = read(MASK), hats = read(HATS);
   if (!src || !mask || !hats) return null;
-  if (real(cls, g.weapon, kind) && (!read(BARE) || !read(icons(equipmentTile(g.weapon!)[0])))) return null;
+  if (real(cls, g.weapon, kind) && ((!isForm(cls) && !read(BARE)) || !read(icons(equipmentTile(g.weapon!)[0])))) return null;
   if (!list) {
     outfits.set(key, list = []);
     if (outfits.size > 36) outfits.delete(outfits.keys().next().value!); // the outfit nobody has worn for longest
@@ -226,15 +239,29 @@ export function weaponEnd(f: Frame, cls: string): [number, number] | null {
 }
 
 function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, mask: ImageData, hats: ImageData, rig: boolean): Frame {
-  const L = LAYOUT[kind], W = L.size, h = HEADS[cls], out = new ImageData(W, W), o = out.data;
-  const pivot = rig ? pivots[n] : undefined;
-  const [dx, dy] = pivot ?? h[kind][n] ?? [0, 0], ox = L.x + (kind === 'act' ? 16 : 0) + dx, oy = L.y + (kind === 'act' ? 28 : 0) + dy; // the head's frame-0 origin on this canvas
-  const mark = new Uint8Array(W * W), arm = real(cls, g.weapon, kind), bare = arm && read(BARE); // 1 weapon, 2 antler, 3 own cap, 4 sheath, 5 dark rim of a real weapon
+  const form = isForm(cls) ? cls : null, body = form ? 'frost' : cls; // a form wears the Ice Mage's hats
+  const L = form && kind === 'map' ? FORM_MAP : LAYOUT[form ? 'act' : kind], W = L.size, h = HEADS[body], out = new ImageData(W, W), o = out.data;
+  const pivot = form ? FORM_HOLD[n] : rig ? pivots[n] : undefined;
+  const [dx, dy] = pivot ?? h[kind][n] ?? [0, 0], ox = L.x + (form || kind === 'act' ? 16 : 0) + dx, oy = L.y + (form || kind === 'act' ? 28 : 0) + dy; // the head's frame-0 origin on this canvas
+  const mark = new Uint8Array(W * W), arm = real(cls, g.weapon, kind), bare = arm && !form && read(BARE); // 1 weapon, 2 antler, 3 own cap, 4 sheath, 5 dark rim of a real weapon
   const set = (i: number, c: Rgb): void => { o[i * 4] = c[0]; o[i * 4 + 1] = c[1]; o[i * 4 + 2] = c[2]; o[i * 4 + 3] = 255; };
-  const row = ROWS.indexOf(cls) * 96;
+  const row = ROWS.indexOf(body) * 96;
   const bank = Math.floor(n / STRIDE), col = n % STRIDE;
   const start = (bank * 3 * src.width + col) * W;
-  if (pivot) {
+  if (form) {
+    const tile = hatTile(g.head), own = form === 'witch' && !g.head, tuck = form === 'sage' && tile >= 0 && HOODS.has(HAT_TILES[tile]); // no hat: the Witch has one of her own; a hood takes the Sage's ponytail in
+    const at = (bank: number, x: number, y: number): number => ((((n / FORM_COLS) | 0) + bank * FORM_ROWS) * 64 + y) * src.width * 4 + (n % FORM_COLS * 64 + x) * 4;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const X = x + L.x, Y = y + L.y, i = Y * W + X;
+      if (X < 0 || Y < 0 || X >= W || Y >= W) continue;
+      let s = at(tuck ? 2 : 0, x, y);
+      const hat = own ? at(2, x, y) : -1;
+      if (own && src.data[hat + 3]) s = hat;
+      if (!src.data[s + 3]) continue;
+      set(i, [src.data[s], src.data[s + 1], src.data[s + 2]]);
+      if (s !== hat && src.data[at(1, x, y) + 3]) mark[i] = 2;
+    }
+  } else if (pivot) {
     // Full pose and bare grip share every pixel except the default sword.
     for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, a = (start + y * src.width + x) * 4, b = a + W * src.width * 4;
@@ -256,13 +283,18 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
     if (mask.data[m + 3] && !(bare && mask.data[m])) mark[i] = mask.data[m] ? (mask.data[m + 1] ? 4 : 1) : mask.data[m + 1] ? 2 : 3;
   }
   // a real weapon: in front of the body before the hat goes on, behind it when everything else is there
-  const hand = arm && (pivot ? [pivot[2], pivot[3], pivot[4], pivot[5], 0] : HOLD[cls][kind][n]);
+  const hand = arm && (form && arm.kind === 'hang' && pivot![5] ? [39 + dx, 52 + dy, 62, 0, 0] // a lantern swung behind her would be gone: it stays at her side
+    : pivot ? [pivot[2], pivot[3], pivot[4], pivot[5], 0] : HOLD[body][kind][n]);
   const wield = (): void => {
     if (!arm || !hand) return;
     const [x, y, dir, back, aim, sx, sy] = hand, own = arm.kind === 'shield' && sx !== undefined;
-    const d = arm.kind === 'shield' ? 90 : arm.kind === 'bow' ? aim : arm.kind === 'hang' ? 270 + Math.round((dir - 66) / 5) : !back && dir > 45 && dir < 100 ? dir - (arm.lean ?? 0) : dir;
-    const art = turned(g.weapon!, arm, Math.round((arm.axis - d) / 2) * 2, pivot?.[6], rig && bank !== 2 && col >= 2 && col <= 12), under = back && !own && arm.kind !== 'bow';
+    let d = arm.kind === 'shield' ? 90 : arm.kind === 'bow' ? aim : arm.kind === 'hang' ? 270 + Math.round((dir - 66) / 5) : !back && dir > 45 && dir < 100 ? dir - (arm.lean ?? 0) : dir;
+    let art = turned(g.weapon!, arm, Math.round((arm.axis - d) / 2) * 2, pivot?.[6] ?? 100, rig && bank !== 2 && col >= 2 && col <= 12), under = back && !own && arm.kind !== 'bow';
     if (!art) return;
+    if (form && !under && !arm.kind) for (let k = 0; k < 5 && onEyes(art, L.x + x - MID - ox, L.y + y - MID - oy); k++) { // broad heads lean further out: nothing covers her eyes
+      d -= 6;
+      art = turned(g.weapon!, arm, Math.round((arm.axis - d) / 2) * 2) ?? art;
+    }
     let X0 = L.x + (own ? sx : x) - MID, Y0 = L.y + (own ? sy : y) - MID, x0 = TILE, x1 = 0;
     for (let k = 0; k < TILE * TILE; k++) if (art[k * 4 + 3]) { x0 = Math.min(x0, k % TILE); x1 = Math.max(x1, k % TILE); }
     if (arm.kind === 'hang') Y0 -= 4;
@@ -275,7 +307,7 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
       set(i, [art[k * 4], art[k * 4 + 1], art[k * 4 + 2]]); mark[i] = a === 255 ? 1 : 5;
     }
     if (under || arm.kind === 'shield') return;
-    const [lit, dark] = HOLD[cls].skin.map(hex); // the fist closes over the grip
+    const [lit, dark] = HOLD[body].skin.map(hex); // the fist closes over the grip
     for (const [a, b] of [[-1, 0], [-1, 1], [2, 0], [2, 1], [0, -1], [1, -1], [0, 2], [1, 2], [0, 0], [1, 0], [0, 1], [1, 1]]) {
       const X = L.x + x + a, Y = L.y + y + b - (arm.kind === 'hang' ? 4 : 0);
       if (X >= 0 && Y >= 0 && X < W && Y < W) { set(Y * W + X, a < 0 || a > 1 || b < 0 || b > 1 ? [36, 28, 48] : b ? dark : lit); mark[Y * W + X] = 5; }
@@ -306,7 +338,7 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
   // the hat, tailored to this head (a row of hats.png per class). A hat hides the antlers, a hood lets them through.
   const tile = hatTile(g.head);
   if (tile >= 0 && !(cls === 'archer' && g.head === 'head_elfcap')) {
-    const hx = ox + (h.cx2 >> 1) - 16, hy = oy + h.brow - 16, hood = HOODS.has(HAT_TILES[tile]), ty = ROWS.indexOf(cls) * 28;
+    const hx = ox + (h.cx2 >> 1) - 16, hy = oy + h.brow - 16, hood = HOODS.has(HAT_TILES[tile]), ty = ROWS.indexOf(body) * 28;
     const px = (x: number, y: number): number => ((ty + y) * hats.width + tile * 32 + x) * 4;
     const open = (s: number): boolean => hats.data[s] === 255 && !hats.data[s + 1] && hats.data[s + 2] === 255;
     for (let i = 0; i < mark.length; i++) {
@@ -314,7 +346,7 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
       if (mark[i] === 2 && !(hood && !OWN_HORNS.has(HAT_TILES[tile]))) { o[i * 4 + 3] = 0; mark[i] = 0; }
     }
     // ears and ponytails go under a hood
-    if (hood) for (const [x0, x1, y0, y1] of TUCK[cls] ?? []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (hood) for (const [x0, x1, y0, y1] of TUCK[body] ?? []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = (oy + y) * W + ox + x;
       if (oy + y >= 0 && oy + y < W && ox + x >= 0 && ox + x < W && mark[i] !== 1 && mark[i] !== 5) { o[i * 4 + 3] = 0; mark[i] = 0; }
     }
@@ -401,7 +433,7 @@ function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, 
 
 /** Dress every frame of an outfit behind the loading screen. */
 export function warmGear(cls: string, g: GearLook, kinds: Kind[]): void {
-  for (const kind of kinds) for (let n = 0; n < (HEADS[cls]?.[kind].length ?? 0); n++) dressedFrame(cls, kind, n, g);
+  for (const kind of kinds) for (let n = 0; n < (isForm(cls) ? FORM_HOLD.length : HEADS[cls]?.[kind].length ?? 0); n++) dressedFrame(cls, kind, n, g);
 }
 
 // ───────────────────────── the glow of an enhanced weapon ─────────────────────────

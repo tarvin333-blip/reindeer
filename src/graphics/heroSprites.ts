@@ -5,8 +5,9 @@ import { sharedImage } from './assetLoader';
 // Full pixel-art battle sprites for hero classes (64x64 frames, facing RIGHT).
 // Classes without a set keep the procedural 24px hero from heroRenderer.ts.
 import { drawHero24, type HeroRenderOptions } from './heroRenderer';
-import { save, isAdultMode } from '../state/saveStore';
-import { weaponEnd, dressedFrame, gearKey, gearLookSheets, glowTick, MAP_SIZE, myGear, paintGlow, WORN, type GearLook } from './gearLook';
+import { dev, save, isAdultMode } from '../state/saveStore';
+import { FORM_FILMS, FORM_TICK } from './formAtlas';
+import { weaponEnd, dressedFrame, formPath, type FormId, gearKey, gearLookSheets, glowTick, myGear, paintGlow, WORN, type GearLook } from './gearLook';
 
 interface HeroSpriteSet {
   file: string;
@@ -85,10 +86,53 @@ export function heroSpritePath(classId: string): string | null {
   return set ? `${import.meta.env.BASE_URL}${set.file}` : null;
 }
 
+/** The high-class look my own Ice Mage wears (DEV MODE only for now: its skills are not decided yet). */
+export const myForm = (): FormId | null => dev.form && save.classId === 'frost' && heroBattleStyle() === 'chibi' ? dev.form : null;
+/** A pose of a form: which film runs since when. An attack or a hit always plays to its end, so nothing snaps back. */
+interface FormT { film: keyof typeof FORM_FILMS; t0: number; back: number }
+const formT = new Map<string, FormT>();
+const FREE_HIT = 480;
+/** The picture of a form for this moment; hair and cloth go on moving while a pose is held. */
+function formFrame(id: string, now: number, want: 'windup' | 'swing' | 'hurt' | 'cast' | '', castLeft: number): number {
+  let f = formT.get(id);
+  if (!f) formT.set(id, f = { film: 'idle', t0: now, back: 0 });
+  const go = (film: FormT['film']): void => { f!.film = film; f!.t0 = now; f!.back = 0; };
+  const tick = (ms: number): number => Math.max(0, Math.floor(ms / FORM_TICK)), sway = (a: number, n: number, k: number): number => { const q = k % (2 * n - 2); return a + (q < n ? q : 2 * n - 2 - q); }; // there and back: no jump in a held pose
+  const first = (film: FormT['film']): number => FORM_FILMS[film][0];
+  if (want === 'windup') {
+    if (f.film !== 'attack' || f.back < 0 || f.back > 0) { go('attack'); }
+    const k = tick(now - f.t0);
+    return first('attack') + (k < 10 ? k : sway(4, 6, k - 9 + 5));
+  }
+  if (want === 'swing') {
+    if (f.film !== 'attack' || f.back >= 0) { go('attack'); f.back = -1; }
+    const ms = now - f.t0;
+    return first('attack') + (ms < 45 ? 10 : ms < 90 ? 11 : tick(ms - 90) < 6 ? 12 + tick(ms - 90) : sway(16, 2, tick(ms - 90)));
+  }
+  if (want === 'hurt') {
+    if (f.film !== 'hurt' || f.back) go('hurt');
+    const k = tick(now - f.t0);
+    return first('hurt') + (k < 5 ? k : sway(1, 4, k + 1));
+  }
+  if (want === 'cast') {
+    if (f.film !== 'cast' || f.back) go('cast');
+    const k = tick(now - f.t0);
+    return first('cast') + (k < 1 ? 0 : castLeft < 160 ? 10 : 1 + sway(0, 9, k - 1));
+  }
+  // nothing asked for: let the move finish, then stand
+  if (f.film === 'attack' && f.back === -1 && now - f.t0 < FREE_HIT) return first('attack') + Math.min(17, 10 + tick(now - f.t0));
+  if (f.film !== 'idle' && f.film !== 'walk') {
+    if (f.back <= 0) f.back = now;
+    const from = f.film === 'attack' ? 18 : f.film === 'cast' ? 10 : 8, k = from + tick(now - f.back);
+    if (k < FORM_FILMS[f.film][1]) return first(f.film) + k;
+    go('idle');
+  }
+  return first('idle') + tick(now - f.t0) % FORM_FILMS.idle[1];
+}
 /** Every sheet the battle needs for this class (loading screen). */
 export function heroBattleSheets(classId: string): string[] {
   const main = heroSpritePath(classId);
-  return main ? [main, ...(heroBattleStyle() === 'chibi' ? [`${import.meta.env.BASE_URL}${actPath(classId)}`, ...gearLookSheets(), ...(classId === 'striker' ? [import.meta.env.BASE_URL + STRIKER_SHEET] : [])] : [])] : [];
+  return main ? [main, ...(heroBattleStyle() === 'chibi' ? [`${import.meta.env.BASE_URL}${actPath(classId)}`, ...gearLookSheets(), ...(classId === 'frost' && myForm() ? [formPath(myForm()!)] : []), ...(classId === 'striker' ? [import.meta.env.BASE_URL + STRIKER_SHEET] : [])] : [])] : [];
 }
 
 const poseT: PoseT = { wind: 0, swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
@@ -202,9 +246,17 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
     else pose = Math.floor(now / 400) % 2;
   }
   const rig = pose >= 0 ? dressedFrame('striker', 'act', pose, gear ?? {}, true) : null;
-  const worn = rig ?? (gear && dressedFrame(classId, big ? 'act' : 'chibi', n, gear)), plus = opts.frozen ? 0 : gear?.plus || 0;
+  const form = !opts.classId && gear ? myForm() : null;
+  let formN = -1;
+  if (form) {
+    const f = isMain ? forcedFrame : null, left = pt.cast && casting >= 0 ? pt.cast + Math.max(pt.castLen ?? 0, 720) - now : 0;
+    formN = f !== null ? FORM_FILMS.attack[0] + (f >= ACT ? [0, 5, 10, 11, 13, 16, 18][f - ACT] ?? 0 : f === 2 ? 5 : 13)
+      : formFrame(canvasEl.id, now, opts.swing ? 'swing' : hurt ? 'hurt' : casting >= 0 ? 'cast' : windup ? 'windup' : '', left);
+  }
+  const shape = form && gear ? dressedFrame(form, 'act', formN, gear) : null;
+  const worn = shape ?? rig ?? (gear && dressedFrame(classId, big ? 'act' : 'chibi', n, gear)), plus = opts.frozen ? 0 : gear?.plus || 0;
   if (isMain) tipNow = worn ? weaponEnd(worn, classId) : null;
-  const key = `${img.src}|${rig ? "rig" + pose : frame}|${opts.flipX ? 1 : 0}|${opts.frozen ? 1 : 0}|${worn ? gearKey(gear) : ''}|${F}`, glow = worn && plus ? `${plus}|${glowTick(gear)}` : '';
+  const key = `${img.src}|${shape ? form! + formN : rig ? 'rig' + pose : frame}|${opts.flipX ? 1 : 0}|${opts.frozen ? 1 : 0}|${worn ? gearKey(gear) : ''}|${F}`, glow = worn && plus ? `${plus}|${glowTick(gear)}` : '';
   const same = canvasEl.dataset.heroKey === key;
   if (same && canvasEl.dataset.glowKey === glow) return;
   canvasEl.dataset.heroKey = key;
@@ -321,14 +373,14 @@ function glowing(f: NonNullable<ReturnType<typeof dressedFrame>>, cls: string, n
   let e = lit.get(id);
   if (!e) {
     const cv = document.createElement('canvas');
-    cv.width = cv.height = MAP_SIZE;
+    cv.width = cv.height = f.W;
     if (lit.size > 24) lit.clear();
     lit.set(id, e = { cv, now: '' });
   }
   if (e.now !== now) {
     e.now = now;
     const c = e.cv.getContext('2d')!;
-    c.clearRect(0, 0, MAP_SIZE, MAP_SIZE);
+    c.clearRect(0, 0, f.W, f.W);
     c.drawImage(f.cv, 0, 0);
     paintGlow(c, f, gear.plus || 0);
   }
@@ -341,6 +393,11 @@ const mapFrames = new Map<string, HTMLCanvasElement[]>();
 const MAP_IDLE = [0, 0, 6, 7, 7, 8];
 export function mapHeroFrame(walking: boolean, walkPhase: number, tSec: number, cls?: string, gear: GearLook | null = cls ? null : myGear()): HTMLCanvasElement | null {
   const classId = cls ?? save.classId;
+  const form = cls ? null : myForm();
+  if (form && gear) {
+    const [at, len] = FORM_FILMS[walking ? 'walk' : 'idle'], k = at + (walking ? Math.floor(walkPhase * 3) : Math.floor(tSec * 1000 / FORM_TICK)) % len, f = dressedFrame(form, 'map', k, gear);
+    if (f) return gear.plus ? glowing(f, form, k, gear) : f.cv;
+  }
   const n = walking ? 2 + (Math.floor(walkPhase * 2) % 4) : MAP_IDLE[Math.floor(tSec / 0.22) % MAP_IDLE.length];
   const worn = gear && MAP_SETS[classId] ? dressedFrame(classId, 'map', n, gear) : null;
   if (worn) return gear!.plus ? glowing(worn, classId, n, gear!) : worn.cv;
@@ -400,7 +457,7 @@ export function drawMenuHero(el: HTMLCanvasElement | null, opts: HeroRenderOptio
 const CHORE: Record<string, number> = { archer: 5, cleric: 3, frost: 3, scythe: 5, striker: 6, vanguard: 2 };
 /** The hero lifting (`down` = false) or landing the weapon as a tool: picture and the pixel in it that stands on the ground. */
 export function choreFrame(down: boolean): { cv: CanvasImageSource; size: number; x: number; y: number; sx: number } | null {
-  const cls = save.classId, n = down ? CHORE[cls] ?? 3 : 0, worn = dressedFrame(cls, 'act', n, myGear());
+  const cls = save.classId, n = down ? CHORE[cls] ?? 3 : 0, form = myForm(), worn = (form && dressedFrame(form, 'act', FORM_FILMS.attack[0] + (down ? 13 : 5), myGear())) || dressedFrame(cls, 'act', n, myGear());
   if (worn) return { cv: worn.cv, size: WORN, x: 48, y: 76, sx: 0 };
   const act = sheetImg(actPath(cls));
   return act && { cv: act, size: 64, x: 32, y: 60, sx: n * 64 };

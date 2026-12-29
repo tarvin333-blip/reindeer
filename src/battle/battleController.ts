@@ -43,7 +43,7 @@ import { battleSheetPaths, minionSheetPath, BOSS_POSE_SETS, bossPosePath, getBos
 import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
-import { drawBattleHero, heroBattleSheets, heroSpritePath } from '../graphics/heroSprites';
+import { drawBattleHero, heroBattleSheets, heroSpritePath, myForm } from '../graphics/heroSprites';
 import { resetFreezeFx, tickFreezeFx, freezeShown } from '../graphics/freezeFx';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
@@ -853,7 +853,7 @@ function preloadAndLaunchBattle(sObj: StageDef): void {
       sfxPack: true,
       minMs: 700,
       forceShow: true,
-      warm: async () => { splitChars('⚔'); warmGear(cls, myGear(), ['chibi', 'act']); if (battle.pvpOpponent?.look) warmGear(battle.pvpOpponent.classId, battle.pvpOpponent.look, ['chibi', 'act']); warmUpStageVfx(); await warmCutInRig(rigged); },
+      warm: async () => { splitChars('⚔'); if (myForm()) warmGear(myForm()!, myGear(), ['act']); else warmGear(cls, myGear(), ['chibi', 'act']); if (battle.pvpOpponent?.look) warmGear(battle.pvpOpponent.classId, battle.pvpOpponent.look, ['chibi', 'act']); warmUpStageVfx(); await warmCutInRig(rigged); },
       // PATCH 251: the fight is set up and drawn behind the loading screen, the board skin with all its moving parts too
       settle: async () => { await sleep(120); await warmBoard(); }
     },

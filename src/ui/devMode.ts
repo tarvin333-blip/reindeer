@@ -26,6 +26,8 @@ import { startExploration } from '../explore/exploreScene';
 import { leaveWorld } from '../online/world';
 import { boards } from '../graphics/boardSkins';
 import { drawChibi } from '../graphics/chibiBoss';
+import { formPath, type FormId } from '../graphics/gearLook';
+import { preloadSprite } from '../graphics/assetLoader';
 import { drawMenuHero } from '../graphics/heroSprites';
 import { hydrateAllIcons } from '../graphics/pixelPrimitives';
 import { verifyWildsTester } from '../online/account';
@@ -91,12 +93,18 @@ function draw(): void {
       <div class="set-group">ZONE TEST</div>
       <div class="dev-classes zones">${BOSSES.map((b, i) => `<button class="set-tile" data-z="${i + 1}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${i + 1}. ${BIOMES[i + 1].name}</b></button>`).join('')}</div>
       <p class="dev-note">Walk into a zone as ${CLASSES[save.classId].en} with the level, gear and skills players usually have there. Nothing is saved.</p>
+      <div class="set-group">HIGH CLASS LOOKS</div>
+      <div class="dev-classes"><button class="set-tile" data-form ${save.classId === 'frost' ? '' : 'disabled'}><canvas width="48" height="48" class="px"></canvas><b>ICE MAGE: ${dev.form ? (dev.form === 'witch' ? 'FROST WITCH' : 'AURORA SAGE') : 'NORMAL'}</b></button></div>
+      <p class="dev-note">Looks only, with your real hat and weapon, in the village, the Wilds and in fights. Turn off Settings > Show my hat to see the Witch's own hat. Needs an Ice Mage.</p>
       <div class="set-group">MOVE VIEWER</div>
       <div class="dev-classes">${IDS.map(id => `<button class="set-tile" data-c="${id}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${CLASSES[id].en}</b></button>`).join('')}</div>
       <div class="set-group">BOSS VIEWER</div>
       <div class="dev-classes">${BOSSES.map((b, i) => `<button class="set-tile" data-b="${i}" ${inBattle ? 'disabled' : ''}><canvas width="48" height="48" class="px"></canvas><b>${b.boss}</b></button>`).join('')}</div>
       <p class="dev-note">${inBattle ? 'Finish this fight first.' : 'Pick a hero or a boss: a practice fight opens with a button for every move and cut-in.'}</p>
     </div></div>`;
+  const look = m.querySelector<HTMLButtonElement>('[data-form]')!;
+  drawMenuHero(look.querySelector('canvas'), save.classId === 'frost' ? {} : { classId: 'frost', abStage: 0 });
+  look.onclick = () => { SFX.click(); setForm(dev.form === 'witch' ? 'sage' : dev.form ? undefined : 'witch'); void loadSprite(dev.form).then(draw); };
   m.querySelectorAll<HTMLButtonElement>('[data-c]').forEach(b => {
     drawMenuHero(b.querySelector('canvas'), { ...save, classId: b.dataset.c as ClassId, abStage: 0 });
     b.onclick = () => { SFX.click(); close(); train(b.dataset.c as ClassId); };
@@ -146,6 +154,14 @@ function draw(): void {
   };
   hydrateAllIcons();
 }
+
+const FORM_KEY = 'reindeer_dev_form_v1';
+function setForm(f?: FormId): void {
+  dev.form = f;
+  try { if (f) localStorage.setItem(FORM_KEY, f); else localStorage.removeItem(FORM_KEY); } catch { /* until the next reload */ }
+}
+async function loadSprite(f?: FormId): Promise<void> { if (f) await preloadSprite(formPath(f)); }
+try { const f = localStorage.getItem(FORM_KEY); if (f === 'witch' || f === 'sage') dev.form = f; } catch { /* normal look */ }
 
 function unlockAll(): void {
   dev.sandbox = true;
