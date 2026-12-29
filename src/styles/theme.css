@@ -5120,3 +5120,21 @@ canvas.board-preview.held { cursor:grabbing; }
 .dev-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .dev-box .dev-row .set-tile { min-height: 40px; padding: 6px 3px; }
 .dev-box .set-head .set-tab { flex: 1; }
+
+/* HERO & GEAR (PATCH 336): slots inside the hero card, a fixed panel that compares */
+.hs-slots { display: flex; flex-direction: column; gap: 3px; justify-content: center; flex-shrink: 0; }
+#campDrawer .hs-slots .eq-tile { width: 40px; height: 40px; min-height: 0; padding: 0; }
+#campDrawer .hs-slots .eq-tile canvas { width: 32px; height: 32px; }
+.hero-strip .hs-grid i, .cmp-grid i { font-style: normal; font-size: 11px; color: var(--ink-muted); }
+#campDrawer .hero-strip .hs-btns { flex-direction: row; gap: 3px; margin-top: auto; }
+#campDrawer .hero-strip .hs-btns .px-btn { flex: 1; width: auto; min-width: 0; height: 26px; }
+#campDrawer .eq-sets { flex: none; align-self: stretch; max-height: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.gear-tile .gear-up { z-index: 2; position: absolute; right: 2px; top: 0; font-size: 13px; color: #6dff7a; text-shadow: 0 1px 0 #123, 1px 0 0 #123, -1px 0 0 #123; }
+#campDrawerBody .hero-strip ~ .info-panel.gear-info { height: 154px; flex-shrink: 0; }
+#campDrawerBody .gear-info .info-text { flex: 1; min-height: 0; overflow-y: auto; }
+.cmp-vs { font-size: 12px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px 4px; font-size: 14px; font-weight: 700; margin: 2px 0; }
+.cmp-grid span { white-space: nowrap; }
+.cmp-grid em { font-style: normal; font-size: 12px; margin-left: 2px; }
+.gear-info .up em, .gear-info div.up { color: #2f7a35; }
+.gear-info .down em, .gear-info div.down { color: #b8272c; }

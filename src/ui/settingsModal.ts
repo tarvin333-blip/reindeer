@@ -161,7 +161,7 @@ const MANUAL: { title: string; lines: string[] }[] = [
   {
     title: '🏡 Village',
     lines: [
-      'Cabin: gear, deck, skills, recovery bed (🛏). Tap a gear icon to see it, then EQUIP or 🔨 ENHANCE. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
+      'Cabin: gear, deck, skills, recovery bed (🛏). Tap gear to compare it with what you wear (▲ better, ▼ worse), then EQUIP. A green arrow = a plain upgrade. Tap a worn slot to list only that kind; ⇅ changes the order. 📖 shows your class skills. Upgrading the Cabin raises Max HP and DEF.',
       'Item Shop: buffs and food (go into your 🎒 Bag), sell Wilds loot. SELL ALL keeps Enhance Stones, Star Fragments and Golden Baubles.',
       'Item Shop > STALLS (when the market is open): trade with other heroes. Give your stall a name and put up to 3 things on it, for half to three times the usual price. The market keeps 5%. Trading needs the Google sign-in, looking round does not.',
       'Tavern > COOK: 3 + 3 of a zone\'s monster materials make its meal. Eat it from the Bag or in the Tavern: it helps in your next 5 fights (not in PvP). One meal at a time.',

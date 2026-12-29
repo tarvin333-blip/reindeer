@@ -234,6 +234,8 @@ export const uiFlags = {
   isRecustomize: false,
   lobbyAbPreview: 0,
   invFilter: 'all' as 'all' | 'head' | 'outfit' | 'weapon',
+  invSort: 'best' as 'best' | 'rarity' | 'new',
+  gearDetail: false,
   selectedInvId: null as string | null,
   selectedDeckSlot: 0,
   cabinSubTab: 'hero' as 'hero' | 'deck' | 'skills' | 'runes' | 'path',

@@ -1,3 +1,4 @@
+import { STAT_ROWS, delta, gearScore, isUpgrade, setChanges, type Stats6 } from '../data/gearCompare';
 import { buyDoll, DOLLS, ownsDoll, wornDoll } from '../data/dolls';
 import { drawDollIcon, previewDoll } from '../graphics/doll';
 import { dailyBackups } from '../state/heroBackup';
@@ -1319,16 +1320,17 @@ function renderCabinContent(container: HTMLElement): void {
     const st = getPlayerStats();
     const cls = CLASSES[save.classId];
     const shortSlot: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
+    const swaps = new Map(save.inventory.filter(id => ITEMS[id]).map(id => [id, trySwap(id)]));
+    const worn = (id: string): boolean => save.equipped[ITEMS[id].slot] === id;
+    const up = (id: string): boolean => !worn(id) && canEquipItem(ITEMS[id]) && isUpgrade(st, swaps.get(id)!.stats, swaps.get(id)!.sets);
     const filteredInv = sortedGear(save.inventory).filter(id => uiFlags.invFilter === 'all' || ITEMS[id].slot === uiFlags.invFilter);
+    if (uiFlags.invSort === 'new') filteredInv.sort((a, b) => save.inventory.indexOf(b) - save.inventory.indexOf(a));
+    if (uiFlags.invSort === 'best') filteredInv.sort((a, b) => Number(canEquipItem(ITEMS[b])) - Number(canEquipItem(ITEMS[a])) || gearScore(swaps.get(b)!.stats) - gearScore(swaps.get(a)!.stats));
     const sel = uiFlags.selectedInvId === '__class' || (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) ? uiFlags.selectedInvId : save.equipped.weapon;
-    const tiles = filteredInv.map((id, i) => {
-      const r = itemRarity(id);
-      const isEq = save.equipped[ITEMS[id].slot] === id;
-      return `<button class="icon-tile gear-tile ${id === sel ? 'sel' : ''} ${canEquipItem(ITEMS[id]) ? '' : 'locked'}" data-rar="${r}" onpointerdown="onInvPointerDown(event,'${id}')">
+    const tiles = filteredInv.map((id, i) => `<button class="icon-tile gear-tile ${id === sel ? 'sel' : ''} ${canEquipItem(ITEMS[id]) ? '' : 'locked'}" data-rar="${itemRarity(id)}" onpointerdown="onInvPointerDown(event,'${id}')">
         <canvas id="invIco_${i}" class="px ic-16-2x" width="16" height="16"></canvas>
-        ${isEq ? '<span class="gear-eq">E</span>' : ''}${gearPlus(id) ? `<span class="slot-badge">+${gearPlus(id)}</span>` : ''}
-      </button>`;
-    }).join('');
+        ${worn(id) ? '<span class="gear-eq">E</span>' : ''}${up(id) ? '<span class="gear-up">▲</span>' : ''}${gearPlus(id) ? `<span class="slot-badge">+${gearPlus(id)}</span>` : ''}
+      </button>`).join('');
 
     let info = '';
     if (sel === '__class') {
@@ -1338,21 +1340,35 @@ function renderCabinContent(container: HTMLElement): void {
         <b style="color:var(--sage-d);">★ PASSIVE:</b> ${cls.passiveDesc}</div>`;
     } else if (sel && ITEMS[sel]) {
       const it = ITEMS[sel];
-      const isEq = save.equipped[it.slot] === sel;
+      const isEq = worn(sel);
       const r = itemRarity(sel);
-      const usable = canEquipItem(it);
+      const detail = isEq || uiFlags.gearDetail;
+      let body = statLine(sel, gearPlus(sel)) + gearExtraHtml(sel);
+      if (!detail) {
+        const { stats, sets } = swaps.get(sel)!;
+        const cells = STAT_ROWS.map(([k, name]) => {
+          const d = delta(st, stats, k);
+          return `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><i>${name}</i> ${stats[k]}${d ? `<em>${d > 0 ? '▲' : '▼'}${Math.abs(d)}</em>` : ''}</span>`;
+        }).join('');
+        const setRows = sets.map(c => `<div class="${c.to > c.from ? 'up' : 'down'}">${c.to > c.from ? '▲ Gain' : '▼ Lose'} ${GEAR_SETS[c.id].name} ${Math.max(c.from, c.to)}-piece</div>`).join('');
+        const had = colorBonusText(ITEMS[save.equipped[it.slot]]), has = colorBonusText(it);
+        const colour = has || had ? `<div class="${has ? '' : 'down'}">${has ? `${GEAR_COLOR_NAME[colorOfItem(it)]}: ${has}` : '▼ Lose the colour bonus'}</div>` : '';
+        body = `<div class="cmp-vs">If you swap ${gearName(save.equipped[it.slot])}:</div><div class="cmp-grid">${cells}</div>${setRows}${colour}`;
+      }
       info = `<div class="info-head"><canvas id="infoIco" class="px gear-preview" style="--rim:${RARITY_COLOR[r]}" width="16" height="16"></canvas><b>${gearName(sel)}</b>
           <span class="info-tag" style="color:${RARITY_COLOR[r]};">${r.toUpperCase()} • ${shortSlot[it.slot]}</span></div>
-        <div class="info-text">${statLine(sel, gearPlus(sel))}${gearExtraHtml(sel)}</div>
+        <div class="info-text">${body}</div>
         <div class="info-actions">
+          ${isEq ? '' : `<button class="px-btn" onclick="toggleGearDetail()">${detail ? 'COMPARE' : 'DETAILS'}</button>`}
           <button class="px-btn" onclick="openFacilityTab('forge','enhance')">🔨 ENHANCE</button>
           ${isEq ? '<button class="px-btn" disabled>✓ EQUIPPED</button>'
-            : usable ? `<button class="px-btn btn-sage" onclick="equipItem('${sel}')">EQUIP</button>`
+            : canEquipItem(it) ? `<button class="px-btn btn-sage" onclick="equipItem('${sel}')">EQUIP</button>`
             : `<button class="px-btn" disabled>${(it.classes || []).map(c => (CLASSES as Record<string, { th: string }>)[c]?.th || c).join('/').toUpperCase()} ONLY</button>`}
         </div>`;
     }
-    const sets = activeSetsHtml();
+    const sets = Object.entries(setCounts()).filter(([, n]) => n >= 2).map(([id, n]) => `${GEAR_SETS[id].name} ${n}/3${n >= 3 ? ' ★' : ''}`).join(' • ');
 
+    const scrolled = container.querySelector('.gear-info') ? container.querySelector('.fit-scroll')?.scrollTop || 0 : 0;
     container.innerHTML = subTabsHtml + `
       <div class="hero-strip">
         <div class="hs-art">
@@ -1368,29 +1384,31 @@ function renderCabinContent(container: HTMLElement): void {
           <div class="hs-grid">
             <span>❤ ${curHp}/${pSt.maxHp}</span><span>⚔ ${st.atk}</span>
             <span>🛡 ${st.def}</span><span>✨ ${st.mag}</span>
+            <span><i>CRIT</i> ${st.crit}%</span><span><i>SPD</i> ${st.spd}</span>
+          </div>
+          <div class="hs-btns">
+            <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()" title="Rest: free full heal">REST</button>
+            <button class="px-btn ${sel === '__class' ? 'btn-gold' : ''}" onclick="selectInv('__class')" title="Class skills">CLASS</button>
+            <button class="px-btn" onclick="openRecustomize()" title="Rename">NAME</button>
           </div>
         </div>
-        <div class="hs-btns">
-          <button class="px-btn ${needsHeal ? 'btn-sage' : ''}" ${needsHeal ? '' : 'disabled'} onclick="restAtCabin()" title="Rest: free full heal">🛏<i>REST</i></button>
-          <button class="px-btn ${sel === '__class' ? 'btn-gold' : ''}" onclick="selectInv('__class')" title="Class skills">📖<i>CLASS</i></button>
-          <button class="px-btn" onclick="openRecustomize()" title="Rename">✏<i>NAME</i></button>
-        </div>
-      </div>
-      <div class="eq-row">
-        ${(['head', 'weapon', 'outfit'] as const).map(sl => `<button id="eqDrop_${sl}" class="icon-tile eq-tile ${save.equipped[sl] === sel ? 'sel' : ''}" data-slot="${sl}" onclick="selectInv('${save.equipped[sl]}')">
-            <span class="eq-lbl">${shortSlot[sl].toUpperCase()}</span>
+        <div class="hs-slots">
+        ${(['head', 'weapon', 'outfit'] as const).map(sl => `<button id="eqDrop_${sl}" class="icon-tile eq-tile ${uiFlags.invFilter === sl || save.equipped[sl] === sel ? 'sel' : ''}" data-slot="${sl}" onclick="pickGearSlot('${sl}')" title="${shortSlot[sl]}">
             <canvas id="eqIco_${sl}" class="px ic-16-2x" width="16" height="16"></canvas>
             ${gearPlus(save.equipped[sl]) ? `<span class="slot-badge">+${gearPlus(save.equipped[sl])}</span>` : ''}
           </button>`).join('')}
-        <div class="eq-sets">${sets || '<span style="color:var(--ink-muted);">Wear 2+ pieces of a set for a bonus</span>'}</div>
+        </div>
       </div>
+      ${sets ? `<div class="eq-sets">SET: ${sets}</div>` : ''}
       <div class="fit-tabs">
         ${(['all', 'head', 'weapon', 'outfit'] as const).map(f => `<button class="inv-filter-btn ${uiFlags.invFilter === f ? 'active' : ''}" onclick="setInvFilter('${f}')">${f === 'all' ? 'ALL' : shortSlot[f].toUpperCase()}</button>`).join('')}
-        <span class="fit-tabs-note">${filteredInv.length}</span>
+        <button class="inv-filter-btn gear-sort" onclick="cycleGearSort()" title="Change the order">⇅ ${uiFlags.invSort.toUpperCase()}</button>
       </div>
       <div class="fit-scroll"><div class="icon-grid">${tiles || '<div class="info-text">No gear here yet.</div>'}</div></div>
-      <div class="px-inset info-panel">${info}</div>
+      <div class="px-inset info-panel gear-info">${info}</div>
     `;
+    const list = container.querySelector('.fit-scroll');
+    if (list) list.scrollTop = scrolled;
 
     drawMenuHero(document.getElementById('lobbyHeroCanvas') as HTMLCanvasElement | null, { abStage: Math.min(2, uiFlags.lobbyAbPreview) });
     (['head', 'weapon', 'outfit'] as const).forEach(sl =>
@@ -1446,6 +1464,15 @@ function renderCabinContent(container: HTMLElement): void {
 const SLOT_SHORT: Record<EquipSlot, string> = { head: 'Head', weapon: 'Hand', outfit: 'Body' };
 
 /** Owned gear, best first (rarity, then + level). */
+/** The hero's numbers and set pieces if this item were worn. */
+function trySwap(id: string): { stats: Stats6; sets: ReturnType<typeof setChanges> } {
+  const slot = ITEMS[id].slot, was = save.equipped[slot], before = setCounts();
+  save.equipped[slot] = id;
+  const stats = getPlayerStats(), sets = setChanges(before, setCounts());
+  save.equipped[slot] = was;
+  return { stats, sets };
+}
+
 function sortedGear(ids: string[]): string[] {
   return ids.filter(id => ITEMS[id]).sort((a, b) =>
     RARITY_ORDER[itemRarity(b)] - RARITY_ORDER[itemRarity(a)] || gearPlus(b) - gearPlus(a));
@@ -2256,6 +2283,26 @@ export function setInvFilter(f: 'all' | EquipSlot): void {
   renderLobby();
 }
 
+/** A worn slot shows only that kind of gear; tap it again for everything. */
+export function pickGearSlot(slot: EquipSlot): void {
+  SFX.click();
+  uiFlags.invFilter = uiFlags.invFilter === slot ? 'all' : slot;
+  uiFlags.selectedInvId = save.equipped[slot];
+  renderLobby();
+}
+
+export function cycleGearSort(): void {
+  SFX.click();
+  uiFlags.invSort = uiFlags.invSort === 'best' ? 'rarity' : uiFlags.invSort === 'rarity' ? 'new' : 'best';
+  renderLobby();
+}
+
+export function toggleGearDetail(): void {
+  SFX.click();
+  uiFlags.gearDetail = !uiFlags.gearDetail;
+  renderLobby();
+}
+
 export function selectInv(id: string): void {
   SFX.click();
   uiFlags.selectedInvId = id;
@@ -2378,15 +2425,6 @@ export function gearExtraHtml(id: string): string {
       <div style="${on(3)}">3: ★ ${set.p3.name}: break ${SET_MIN_CLEAR}+ ${GEAR_COLOR_NAME[set.color]} blocks at once → ${set.p3.text} (${SET_COOLDOWN}s)</div></div>`;
   }
   return html;
-}
-
-function activeSetsHtml(): string {
-  const counts = setCounts();
-  const rows = Object.entries(counts).filter(([, n]) => n >= 2).map(([sid, n]) => {
-    const s = GEAR_SETS[sid];
-    return `<div><b style="color:color-mix(in srgb, ${GEAR_COLOR_HEX[s.color]} 58%, #2c1408);">${s.name} ${n}/3</b> — ${n >= 3 ? `★ ${s.p3.name} ready` : s.p2.text}</div>`;
-  });
-  return rows.length ? `<div class="px-inset" style="margin-top:4px; padding:4px 8px; font-size:12.5px; line-height:1.4;">${rows.join('')}</div>` : '';
 }
 
 export { walkToFacility };
