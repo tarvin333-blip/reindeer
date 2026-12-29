@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { aimMet, aimSpot, coinHaul, ITEM_HAUL } from '../src/data/botGoal';
+import { aimMet, aimSpot, BOSS_HP, bossWait, coinHaul, ITEM_HAUL } from '../src/data/botGoal';
 import type { BotSpot } from '../src/data/botBrain';
 
 const at = (kind: BotSpot['kind'], d: number, y = 500): BotSpot => ({ key: `${kind}${d}${y}`, kind, x: 0, y, d });
@@ -20,4 +20,12 @@ assert.equal(aimSpot('items', [at('monster', 200), at('chest', 500)], strong)!.k
 assert.equal(aimSpot('lv1', [at('chest', 200), at('monster', 500)], strong)!.kind, 'monster');
 // nothing left on the map: it says so, and does not circle
 for (const aim of ['boss', 'coins', 'items', 'lv1'] as const) assert.equal(aimSpot(aim, [at('gate', 20), at('warp', 40)], strong), undefined);
+// a shut gate: search round itself, not north
+assert.equal(aimSpot('boss', [at('explore', 20, 900), at('explore', 400, 40)], { ...strong, hunt: true })!.y, 900);
+// it says why the guardian waits
+assert.equal(bossWait(9, 10, 0, 1), '');
+assert.match(bossWait(7, 10, 0, 1), /LV\.8/);
+assert.match(bossWait(9, 10, 11, 1), /won last time/);
+assert.match(bossWait(9, 10, 0, BOSS_HP), /hurt/);
+assert.equal(bossWait(9, 99, 0, 0.1), ''); // not seen yet
 console.log('botGoal ok');

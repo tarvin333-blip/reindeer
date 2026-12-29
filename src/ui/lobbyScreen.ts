@@ -2122,7 +2122,7 @@ function renderTower(container: HTMLElement, gateLv: number): void {
 }
 
 function renderGateContent(container: HTMLElement, gateLv: number,
-  page = Math.floor((expeditionZone() - 1) / 5)): void {
+  page = Math.floor((((dev.bot && dev.botZone) || expeditionZone()) - 1) / 5)): void {
   const zones = Array.from({length:5}, (_,i)=>page*5+i+1).filter(z=>z<=ZONE_COUNT);
   const bonus = getGateRewardMults(gateLv);
   sceneArt(expeditionZone()); // fetch the map art before the player walks in

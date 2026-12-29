@@ -4,10 +4,10 @@
  * has found in the Wilds (choices in data/botBrain.ts). Fights are played by battle/autoPlay.ts. It keeps a diary of
  * deaths, stuck places, covered buttons and errors, and remembers its run on this device.
  */
-import { AIM_NAME, AIMS, aimMet, aimSpot, STALL_SECS, type Aim, type Haul } from '../data/botGoal';
+import { AIM_NAME, AIMS, aimMet, aimSpot, BOSS_HP, bossWait, STALL_SECS, TRIP_SECS, type Aim, type Haul } from '../data/botGoal';
 import { setAutoPlay } from '../battle/autoPlay';
 import { battle, getActiveStageObj } from '../battle/physics';
-import { choose, errandPick, errands, isClose, wildsAnswers, SLIP, type BotMemory, type BotSpot, type Errand, type Needs, type Plan } from '../data/botBrain';
+import { botZone, choose, errandPick, errands, isClose, wildsAnswers, SLIP, type BotMemory, type BotSpot, type Errand, type Needs, type Plan } from '../data/botBrain';
 import { FACILITIES, facilityLimit, type FacilityId } from '../data/campFacilities';
 import { canEquipItem } from '../battle/gearSetFx';
 import { gearPlus } from '../data/gear';
@@ -33,7 +33,8 @@ import { getPlayerStats } from '../state/saveStore';
 import { readyIn } from './villageNotes';
 import { ZONE_COUNT } from '../data/realms';
 import { CLASSES } from '../data/racesAndClasses';
-import { botAttack, botWalk, botWilds } from '../explore/exploreScene';
+import { botAttack, botWalk, botWilds, isZoneCleared, isZoneUnlocked } from '../explore/exploreScene';
+import { normalizeDifficulty } from '../data/difficulty';
 import { leaveWorld } from '../online/world';
 import { DEFAULT_SAVE, dev, persistSave, save, setSave, type SaveState } from '../state/saveStore';
 import { AUTOPLAY_KEY, heroOfSave } from '../state/roster';
@@ -44,6 +45,7 @@ import { showScreen } from './screenManager';
 const BACKUP = 'reindeer_bot_backup_v1'; // the real hero as it was before the bot played it
 const RUN = 'reindeer_bot_run_v1', LOG = 'reindeer_bot_log_v1', HOME = 'reindeer_bot_home_v1', AIM = 'reindeer_bot_aim_v1';
 /** this trip: what it had when it set out, when something last changed, and whether the next map must be a new one */
+let tripAt = 0, later: Record<string, number> = {}; // what it could not reach: tried again after a while
 let from: Haul | null = null, mark = '', markAt = 0, fresh = false;
 export function botAim(): Aim { try { const v = localStorage.getItem(AIM) as Aim; return AIMS.includes(v) ? v : 'boss'; } catch { return 'boss'; } }
 export function cycleBotAim(): void { try { localStorage.setItem(AIM, AIMS[(AIMS.indexOf(botAim()) + 1) % AIMS.length]); } catch { /* keeps the old one */ } from = null; goal = null; }
@@ -140,6 +142,7 @@ export function stopBot(): void {
   window.removeEventListener('unhandledrejection', onRefusal);
   setAutoPlay(false);
   dev.bot = false;
+  dev.botZone = undefined;
   if (!dev.sandbox) persistSave();
   keep();
   document.getElementById('botFinger')?.remove();
@@ -281,6 +284,11 @@ function unitPlan(spare: number): Plan | undefined {
   return id ? { say: `raise my ${getUnitById(id).name}`, sign: `${id}${lv(id)}`, btn: `upgradeUnit\\('${id}'`, sel: grid('upunit', id) } : undefined;
 }
 /** what the hero could do in the village right now */
+/** The newest guardian still standing, in the difficulty its card is set to. */
+function targetZone(): number {
+  const mode = (z: number) => save.hardUnlocked ? normalizeDifficulty(save.zoneDifficulty?.[z]) : 'normal';
+  return botZone(ZONE_COUNT, z => isZoneUnlocked(z, mode(z)), z => isZoneCleared(z, mode(z)));
+}
 function needs(): Needs {
   const better = (save.inventory || []).find(id => {
     const i = ITEMS[id];
@@ -304,7 +312,7 @@ function needs(): Needs {
   const places = ['cabin', 'forge', 'shop', 'tavern', 'bag'].filter(p => p === 'bag' || save.facilities[p as FacilityId]);
   const visit = diary.fights % 3 === 2 ? places.sort((a, b) => (seen[a] || 0) - (seen[b] || 0))[0] : '';
   return {
-    fresh, claim: questBadge().ready, skill: skillPlan(), gear: better || '', fights: diary.fights, trips, hp: hpNow(),
+    fresh, zone: dev.botZone = targetZone(), claim: questBadge().ready, skill: skillPlan(), gear: better || '', fights: diary.fights, trips, hp: hpNow(),
     craft, supply, arm, sell, enhance: enhancePlan(spare, t && !ready && reserve ? ITEMS[t.id].slot : ''), unit: unitPlan(spare), build: build || '', cook: readyIn('tavern'), visit: visit || '',
     farm: farmReady() && (!save.farm || steps_().length > 0)
   };
@@ -453,7 +461,7 @@ const hasFoodInBag = (): string | undefined => ['heal_soup', 'heal_stew'].find(i
 /** In the Wilds: eat from the bag when hurt, head home when there is nothing left to eat. True when it did something. */
 function looksAfterItself(now: number): boolean {
   const bagOpen = !!document.getElementById('bagModal')?.classList.contains('open');
-  const hp = hpNow(), food = hasFoodInBag(), eatAt = Math.max(0.5, botHome());
+  const hp = hpNow(), food = hasFoodInBag(), eatAt = Math.max(BOSS_HP + 0.01, botHome());
   if (bagOpen) {
     const at = (sel: string): boolean => { const el = document.querySelector<HTMLElement>(sel); const p = el && !(el as HTMLButtonElement).disabled ? spot(el) : null; if (!el || !p || !reaches(el, p)) return false; tap(el, p.x, p.y); return true; };
     if (food && hp < eatAt && (at(`#bagModal [onclick="useBagItem('${food}')"]`) || at(`#bagModal [onclick="selectBagItem('${food}')"]`))) note(`Eats in the Wilds (HP ${Math.round(hp * 100)}%).`);
@@ -500,38 +508,45 @@ function walk(now: number): void {
   if (w.zone !== zone) { zone = w.zone; note(`Out in zone ${zone}.`); }
   if (homeward) { think('walk home'); goal = null; walkHome(w, now); return; }
   const have = haul();
-  if (!from) { from = have; markAt = diary.secs; fresh = false; }
+  if (!from) { from = have; markAt = tripAt = diary.secs; later = {}; fresh = false; }
   // the trip has paid, or nothing new has happened for a long while: home
   const sign = `${have.coins}:${have.items}:${have.level}:${save.xp}:${diary.wins}:${w.ground}`;
   if (sign !== mark) { mark = sign; markAt = diary.secs; }
   const met = aimMet(aim, from, have, w.zone);
   if (met) { note(`${met}: goes home.`); goHome(now); return; }
   if (diary.secs - markAt > STALL_SECS) { note('Nothing new for a while: goes home for a new map.'); fresh = true; goHome(now); return; }
-  if (goal && (now - goalAt > 45_000)) { if (goal.kind !== 'part') skip.add(goal.key); goal = null; gateRest = now + 8000; }
+  if (diary.secs - tripAt > TRIP_SECS) { note('A long trip: goes home.'); goHome(now); return; }
+  // the guardian and the gate are never crossed off, only left for a while
+  const giveUp = (s: { kind: string; key: string }): void => { if (s.kind === 'boss' || s.kind === 'part') later[s.key] = now + 25_000; else skip.add(s.key); };
+  if (goal && (now - goalAt > (goal.kind === 'boss' ? 120_000 : 45_000))) { giveUp(goal); goal = null; gateRest = now + 8000; }
   if (goal) {
     const left = Math.hypot(goal.x - w.x, goal.y - w.y);
     if (w.canAttack && (goal.kind === 'monster' || goal.kind === 'boss') && Math.random() < 0.7) { botAttack(); goal = null; nextAt = now + 1400; return; }
     // the gate and its parts are places to come back to: they are never crossed off
-    if (left < 10) { if (goal.kind === 'part') gateRest = now + 6000; else skip.add(goal.key); goal = null; return; }
+    if (left < (goal.kind === 'part' ? 18 : 10)) { if (goal.kind === 'part') gateRest = now + 6000; else giveUp(goal); goal = null; return; }
     // stuck = the hero does not move (a path round a wall may lead away from the goal for a while)
     if (Math.hypot(w.x - was.x, w.y - was.y) > 6) { was = { x: w.x, y: w.y }; movedAt = now; }
     else if (now - movedAt > 6000) {
       once('s' + goal.key, `STUCK in zone ${w.zone} at tile ${w.x >> 4},${w.y >> 4}, walking to a ${goal.kind} at ${goal.x >> 4},${goal.y >> 4}`, 'stuck');
-      skip.add(goal.key); goal = null; return;
+      giveUp(goal); goal = null; return;
     }
     if (!w.walking) botWalk(goal.x, goal.y);
     return;
   }
   // a guardian that beat it is left alone until it is stronger: two levels, or clearly better gear
   const strong = !wall || save.level >= wall.level || gearPower() >= wall.power * 1.15;
-  const spots = w.spots.filter(s => !skip.has(s.key) && (strong || s.kind !== 'boss'));
+  const spots = w.spots.filter(s => !skip.has(s.key) && !(later[s.key] > now) && (strong || s.kind !== 'boss'));
+  const wait = aim === 'boss' ? bossWait(save.level, w.bossLevel, strong ? 0 : wall!.level, w.hp) : '';
+  if (wait) think(wait);
+  // hurt, nothing left to eat, and the guardian in sight: it rests first
+  if (w.open && w.hp <= BOSS_HP && !hasFoodInBag() && strong && save.level >= w.bossLevel - 2 && w.spots.some(s => s.kind === 'boss')) { note(`HP ${Math.round(w.hp * 100)}%: rests before the guardian.`); goHome(now); return; }
   const door = aim === 'boss' && now > gateRest ? w.door : undefined;
-  const pick = aimSpot(aim, spots, { hp: w.hp, canBoss: strong && save.level >= w.bossLevel - 2, door });
+  const pick = aimSpot(aim, spots, { hp: w.hp, canBoss: strong && save.level >= w.bossLevel - 2, door, hunt: w.hunt });
   if (!pick) {
     if (w.door && aim === 'boss') return; // a gate resting between tries
     note('Nothing left here for this goal: goes home for a new map.'); fresh = true; skip.clear(); goHome(now); return;
   }
-  if (!botWalk(pick.x, pick.y)) { skip.add(pick.key); if (pick.kind === 'part') gateRest = now + 20_000; /* the gate is never crossed off: leave it for a while */ if (pick.kind !== 'explore') once('p' + pick.key, `NO PATH in zone ${w.zone} to a ${pick.kind} at ${pick.x >> 4},${pick.y >> 4}`, 'stuck'); return; }
+  if (!botWalk(pick.x, pick.y)) { giveUp(pick); if (pick.kind === 'part') gateRest = now + 20_000; if (pick.kind !== 'explore') once('p' + pick.key, `NO PATH in zone ${w.zone} to a ${pick.kind} at ${pick.x >> 4},${pick.y >> 4}`, 'stuck'); return; }
   goal = pick; goalAt = movedAt = now; was = { x: w.x, y: w.y };
   nextAt = now + 400;
 }
@@ -571,8 +586,6 @@ function step(): void {
   mem.idle = on === 'exploreScreen' || on === 'battleScreen' ? 0 : (mem.idle || 0) + 1;
   if (on === 'exploreScreen' && (!document.querySelector('.modal-bg.open') || document.getElementById('bagModal')?.classList.contains('open'))) {
     if (looksAfterItself(now)) return;
-    // told to keep adventuring, it still drops by the village now and then
-    if (now - sameSince > 1_800_000) { note('A long trip: goes home.'); sameSince = now; goHome(now); return; }
     walk(now);
     return;
   }

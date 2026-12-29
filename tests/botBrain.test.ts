@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { pickTarget, reserveFor, sellWanted, supplyWanted } from '../src/data/botPlan';
-import { allowed, choose, errandPick, errands, pickSpot, weigh, wildsAnswers, type BotMemory, type BotSpot } from '../src/data/botBrain';
+import { allowed, choose, errandPick, errands, pickSpot, weigh, wildsAnswers, type BotMemory, type BotSpot, botZone } from '../src/data/botBrain';
 
 const m: BotMemory = { tries: {}, recent: [], stay: 0 };
 for (const label of ['🗑 DELETE', 'SIGN IN', 'BOSS RAID', 'CHALLENGE', 'RANDOM MATCH', 'SETTINGS openSettings()', 'UPLOAD'])
@@ -44,4 +44,8 @@ const asks = [{ key: 'a', label: 'GO HOME' }, { key: 'b', label: 'STAY' }];
 assert.deepEqual(wildsAnswers(asks, false).map(o => o.label), ['STAY']);
 assert.deepEqual(wildsAnswers(asks, true).map(o => o.label), ['GO HOME']);
 assert.deepEqual(wildsAnswers([{ key: 'c', label: '🏠 RETURN TO VILLAGE (sell loot!)' }, { key: 'd', label: 'KEEP EXPLORING' }], false).map(o => o.label), ['KEEP EXPLORING']);
+// the newest guardian still standing, not the trip left behind
+assert.equal(botZone(10, z => z <= 4, z => z <= 3), 4);
+assert.equal(botZone(10, z => z <= 4, () => true), 4);
+assert.equal(botZone(10, z => z === 1, () => false), 1);
 console.log('ok botBrain');

@@ -2067,8 +2067,14 @@ export function botWilds() {
   }
   const north = st.reachable.reduce((best, i) => !st.explored[i] && (best < 0 || i < best) ? i : best, -1);
   if (north >= 0) add('explore', `n${north}`, { x: (north % MW) * T + 8, y: ((north / MW) | 0) * T + 8 });
+  const hunt = !!st.door && st.door.seen && !st.door.open;
+  if (hunt) { // the nearest ground nobody has looked at
+    let best = -1, bd = 1e9;
+    for (const i of st.reachable) { const d = st.explored[i] ? bd : Math.hypot((i % MW) * T - st.hx, ((i / MW) | 0) * T - st.hy); if (d < bd) { bd = d; best = i; } }
+    if (best >= 0) add('explore', `h${best}`, { x: (best % MW) * T + 8, y: ((best / MW) | 0) * T + 8 });
+  }
   const boss = st.monsters.find(m => m.boss);
-  return { ground: st.explored.reduce((n: number, v) => n + (v ? 1 : 0), 0), door: botDoor(st, seen), open: !st.door || st.door.open, x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
+  return { hunt, ground: st.explored.reduce((n: number, v) => n + (v ? 1 : 0), 0), door: botDoor(st, seen), open: !st.door || st.door.open, x: st.hx, y: st.hy, zone: st.zone, walking: st.path.length > 0, hp: curHp() / maxHp(), spots, canAttack: !!attackTarget(st), bossLevel: boss ? enemyLevel(st, boss) : 99 };
 }
 /**
  * The next place that helps open the locked gate, from what a player standing there could know: it goes to the gate first,
