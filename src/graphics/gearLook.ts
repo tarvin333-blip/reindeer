@@ -208,6 +208,23 @@ export function dressedFrame(cls: string, kind: Kind, n: number, g: GearLook, ri
   return list[n] = dress(cls, kind, n, g, src, mask, hats, rig);
 }
 
+/** Where the weapon of a dressed battle frame ends, in pixels of the 32px hero canvas (which lies at 32, 44). */
+const ends = new WeakMap<Frame, [number, number]>();
+export function weaponEnd(f: Frame, cls: string): [number, number] | null {
+  if (!f.weapon.length) return null;
+  let e = ends.get(f);
+  if (!e) {
+    if (cls === 'vanguard' || cls === 'archer') e = [f.cx - (cls === 'vanguard' ? 28 : 30), f.cy - 44]; // shield, bow: the middle, a little to the front
+    else {
+      let far = -1;
+      e = [0, 0];
+      for (const i of f.weapon) { const x = i % f.W - 32, y = ((i / f.W) | 0) - 44, d = (x - 15) ** 2 + (y - 23) ** 2; if (d > far) { far = d; e = [x, y]; } }
+    }
+    ends.set(f, e);
+  }
+  return e;
+}
+
 function dress(cls: string, kind: Kind, n: number, g: GearLook, src: ImageData, mask: ImageData, hats: ImageData, rig: boolean): Frame {
   const L = LAYOUT[kind], W = L.size, h = HEADS[cls], out = new ImageData(W, W), o = out.data;
   const pivot = rig ? pivots[n] : undefined;

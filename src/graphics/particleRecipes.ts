@@ -2,7 +2,7 @@ import { BLIZZARD_HITS } from './iceStorms';
 import { CLOCK } from './frostUlt';
 // Which physics particles go with which combat effect. Attacks: motes GATHER on the caster
 // (charge), then the hit BURSTS shards on the target that fall, bounce and cool down.
-// The charge gathers on the WEAPON only (staff_crystal). Buffs gather on the hero's own body. Timings are fractions of the effect's duration so the
+// The charge is drawn by castFx.ts. Buffs gather on the hero's own body. Timings are fractions of the effect's duration so the
 // particles line up with the drawn frames (impact = the frame where the hit lands).
 import { RAIN } from './archerUlt';
 import { HARVEST } from './reaperUlt';
@@ -14,8 +14,6 @@ import { save } from '../state/saveStore';
 import { anchorOf, burst, float, gather, landingX } from './pixelParticles';
 import type { CombatVfxType } from './combatVfx';
 
-/** What each class draws into its weapon. */
-const CHARGE: Record<string, typeof PAL.ice> = { frost: PAL.ice, scythe: PAL.reaper, archer: PAL.green, striker: PAL.gold, vanguard: PAL.gold, cleric: PAL.gold };
 
 type Target = 'hero' | 'boss';
 const at = (ms: number, f: () => void): void => { window.setTimeout(f, Math.max(0, ms)); };
@@ -66,11 +64,6 @@ export function particlesFor(target: Target, type: CombatVfxType, dur: number): 
       at(dur * 0.62, () => { const a = T(); float(a.x, a.ground, a.w * 1.3, { count: 14, pal: PAL.aurora, life: 1.4 }); });
       at(dur * 0.88, () => { const a = T(); burst(a.x, a.y, { count: 26, speed: 120, pal: PAL.aurora, angle: -Math.PI / 2, spread: 2.2, gravity: 40, ground: a.ground, life: 1 }); });
       break;
-    case 'staff_crystal': { // motes swirl into the staff tip, then a small sparkle burst on release
-      const h = anchorOf('hero');
-      gather(h.x + h.w * 0.5, h.ground - h.h * 0.62, { count: 12, radius: 18, ms: dur * 0.4, pal: CHARGE[save.classId] ?? PAL.gold });
-      break;
-    }
     case 'skill_freeze':
       gather(T().x, T().y, { count: 30, radius: 40, ms: dur * 0.55, pal: PAL.ice });
       break;

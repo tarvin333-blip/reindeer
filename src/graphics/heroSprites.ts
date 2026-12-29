@@ -6,7 +6,7 @@ import { sharedImage } from './assetLoader';
 // Classes without a set keep the procedural 24px hero from heroRenderer.ts.
 import { drawHero24, type HeroRenderOptions } from './heroRenderer';
 import { save, isAdultMode } from '../state/saveStore';
-import { dressedFrame, gearKey, gearLookSheets, glowTick, MAP_SIZE, myGear, paintGlow, WORN, type GearLook } from './gearLook';
+import { weaponEnd, dressedFrame, gearKey, gearLookSheets, glowTick, MAP_SIZE, myGear, paintGlow, WORN, type GearLook } from './gearLook';
 
 interface HeroSpriteSet {
   file: string;
@@ -92,7 +92,7 @@ export function heroBattleSheets(classId: string): string[] {
 }
 
 const poseT: PoseT = { wind: 0, swing: 0, hurt: 0, cast: 0, holdF: -1, holdUntil: 0 };
-interface PoseT { cut?: number; wind: number; swing: number; hurt: number; cast: number; holdF: number; holdUntil: number }
+interface PoseT { cut?: number; wind: number; swing: number; hurt: number; cast: number; castLen?: number; holdF: number; holdUntil: number }
 /** User (PATCH 111): poses flashed by too fast to read. Each action pose stays at least this long. */
 const POSE_HOLD = { atk: 480, hurt: 720, windup: 300 }; // PATCH 115: longer
 /** A choreographed move (Vanguard ULT dive) can pin the main hero to one sheet frame; null = normal poses. */
@@ -102,28 +102,27 @@ export function heroForceFrame(f: number | null, cutPose?: number): void { force
 /** Pose timers per extra canvas (the PvP avatar on the enemy side has its own). */
 const otherPoseT = new Map<string, PoseT>();
 
-/** Play the hero's spell-casting pose once (call when an auto skill or the ULT fires). */
-export function heroCast(): void {
+/** Play the hero's spell-casting pose once (call when an auto skill or the ULT fires); `len` = hold it for this long. */
+export function heroCast(len = 0): void {
   poseT.cast = stageNow();
+  poseT.castLen = len;
+}
+/** Which picture of the cast pose stands now, or -1. */
+function castFrame(set: HeroSpriteSet, pt: PoseT, now: number): number {
+  if (!set.cast || !pt.cast) return -1;
+  const n = set.cast.length, len = Math.max(n * (set.castMs || 90), pt.castLen ?? 0), i = Math.floor(((now - pt.cast) / len) * n);
+  return i < n ? set.cast[Math.max(0, pt.castLen ? Math.min(i, n - 2) : i)] : -1; // held: the weapon stays up until the move begins
 }
 
-/**
- * While the cast pose plays: which cast step we are on (0..1 progress), the current frame and
- * where the staff tip is, in screen (CSS) pixels. Null when not casting or the class has no set.
- */
-export function heroCastState(): { k: number; frame: number; x: number; y: number } | null {
-  const set = setFor(save.classId);
-  if (!set?.cast || !set.castTip || !poseT.cast) return null;
-  const ms = set.castMs || 90;
-  const t = stageNow() - poseT.cast;
-  const len = set.cast.length * ms;
-  if (t >= len) return null;
-  const frame = set.cast[Math.min(set.cast.length - 1, Math.floor(t / ms))];
-  const tip = set.castTip[frame];
-  const cv = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
-  if (!tip || !cv) return null;
+/** The end of the weapon in the picture on the hero canvas, in its pixels (whatever weapon is worn; PATCH 329). */
+let tipNow: [number, number] | null = null;
+/** The far end of what the hero holds, in screen (CSS) pixels. A shield or a bow counts with its middle. */
+export function heroWeaponTip(): { x: number; y: number } | null {
+  const set = setFor(save.classId), cv = document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null;
+  const tip = tipNow ?? Object.values(set?.castTip ?? {})[0];
+  if (!set || !tip || !cv) return null;
   const r = rectOf(cv);
-  return { k: t / len, frame, x: r.left + (tip[0] / set.frame) * r.width, y: r.top + (tip[1] / set.frame) * r.height };
+  return { x: r.left + (tip[0] / set.frame) * r.width, y: r.top + (tip[1] / set.frame) * r.height };
 }
 
 /** Draws the battle hero: sprite set when the class has one (and it is loaded), otherwise the 24px hero. */
@@ -163,13 +162,14 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
   const act = heroBattleStyle() === 'chibi' ? sheetImg(actPath(classId)) : null;
   const actHurt = act && ACT_HURT.includes(classId);
   const recover = act && !!canvasEl.closest(isMain ? '.return-p' : '.return-b');
+  const casting = castFrame(set, pt, now);
   const once = (list: number[], t0: number, ms: number): number => list[Math.min(list.length - 1, Math.floor((now - t0) / ms))];
   const base = isMain && forcedFrame !== null ? forcedFrame
     : act && opts.swing ? ACT + once([2, 3, 4, 5], pt.swing, 50)
     : actHurt && hurt ? ACT + once([7, 8, 8, 9, 10], pt.hurt, 130)
     : opts.swing ? once(set.atk, pt.swing, set.atkMs)
     : hurt ? once(!isAdultMode() && set.hurtSfw ? set.hurtSfw : set.hurt, pt.hurt, set.hurtMs)
-    : set.cast && now - pt.cast < set.cast.length * (set.castMs || 90) ? once(set.cast, pt.cast, set.castMs || 90)
+    : casting >= 0 ? casting
     : act && windup ? ACT + once([0, 1], pt.wind, 90)
     : recover ? ACT + 6
     : windup && set.windup !== undefined ? set.windup
@@ -197,11 +197,13 @@ export function drawBattleHero(canvasEl: HTMLCanvasElement | null, opts: HeroRen
     else if (opts.swing) pose = swingPose(cut, now - pt.swing);
     else if (hurt || (big && n >= 7)) pose = 14;
     else if (windup) pose = next * STRIDE + (now - pt.wind < 135 ? 2 : 3);
+    else if (casting >= 0) pose = STRIDE + (casting ? 12 : 2); // the blade held up in front of him
     else if (recover || big) pose = cut * STRIDE + 13;
     else pose = Math.floor(now / 400) % 2;
   }
   const rig = pose >= 0 ? dressedFrame('striker', 'act', pose, gear ?? {}, true) : null;
   const worn = rig ?? (gear && dressedFrame(classId, big ? 'act' : 'chibi', n, gear)), plus = opts.frozen ? 0 : gear?.plus || 0;
+  if (isMain) tipNow = worn ? weaponEnd(worn, classId) : null;
   const key = `${img.src}|${rig ? "rig" + pose : frame}|${opts.flipX ? 1 : 0}|${opts.frozen ? 1 : 0}|${worn ? gearKey(gear) : ''}|${F}`, glow = worn && plus ? `${plus}|${glowTick(gear)}` : '';
   const same = canvasEl.dataset.heroKey === key;
   if (same && canvasEl.dataset.glowKey === glow) return;

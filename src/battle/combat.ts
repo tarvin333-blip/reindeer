@@ -11,6 +11,7 @@ import { PAL } from '../graphics/pixelArtFx';
 import { hasSpecial, SPECIAL_NEED, SPECIALS } from '../data/classSpecials';
 import { cancelEnemyCast, classImpact, enemyCast } from '../graphics/bossFx';
 import { FLASH_MS, powerFlash } from '../graphics/powerFlash';
+import { castAura } from '../graphics/castFx';
 import { afterStop, bookStage, stageTurn, stopMs, strikeStop, turnOf, type Blow } from '../graphics/stageClock';
 import { CRUMBLE, crumble, crumbles } from '../graphics/deathFx';
 import { CUT_GAP, PEAK, arrowShot, cuts, cutsHit, shots } from '../graphics/hitFx';
@@ -206,6 +207,12 @@ function bling(who: 'hero' | 'boss', len: number): Promise<void> {
   SFX.ching(who === 'boss');
   return sleep(len);
 }
+/** Before a move: the pose (unless the move has its own) and the class's element drawn into the weapon (castFx.ts). */
+function gatherPower(len: number, pose = true): void {
+  if (pose) heroCast(len);
+  const a = castAura(save.classId, len);
+  if (a) playStage(a.ms, a.draw);
+}
 /** A small move inside a strike. */
 const SHORT = 400;
 /** The move waits for its turn on the stage, says its name and flashes. False = nothing is left to do. */
@@ -213,7 +220,7 @@ async function announce(name: string, len: number = FLASH_MS, ready: () => boole
   const ctr = battle.skillCtr, alive = (): boolean => battle.active && battle.skillCtr === ctr && battle.bossHp > 0;
   if (!await stageTurn(() => battle.phase !== 'ACTION' && battle.phase !== 'CUTIN' && ready(), alive, len + 700)) return false;
   spawnFloat(name, false, 'dmg-magic skill-name');
-  heroCast();
+  gatherPower(battle.liveDuel ? SHORT : len);
   await bling('hero', battle.liveDuel ? SHORT : len);
   while (alive() && battle.phase === 'CUTIN') await sleep(40);
   return alive();
@@ -834,14 +841,15 @@ export async function useClassSkill(): Promise<void> {
     });
   }
   // the longest flash of all: darkness, CHING, and only then the ULT
-  await bling('hero', battle.liveDuel || battle.raid ? FLASH_MS : 1300);
+  const wait = battle.liveDuel || battle.raid ? FLASH_MS : 1300;
+  gatherPower(wait);
+  await bling('hero', wait);
   if (!battle.active) return;
   bookStage(2800);
   battle.phase = 'PUZZLE';
   void rearmBoard();
   if (c !== 'vanguard' && c !== 'striker' && c !== 'archer' && c !== 'scythe') { // these have their own choreography (shieldFall, rushDash, skyShot, callReaper)
     heroCast();
-    spawnCombatVfx('hero', 'staff_crystal', 740);
     triggerAppShake(true);
   }
   {
@@ -1473,7 +1481,7 @@ export async function fireAutoSkill(d: SkillDef, lv: number): Promise<void> {
   if (!await stageTurn(() => battle.phase !== 'ACTION' && battle.phase !== 'CUTIN', () => battle.active && battle.skillCtr === mine && battle.bossHp > 0, len + 700)) return;
   spawnFloat(d.name + (lv>=3?' LV.'+lv:''), false, 'dmg-magic skill-name');
   const early = !slam && d.vfx !== 'skill_icelance'; // these two need their pose for the move itself
-  if (early) heroCast();
+  gatherPower(len, early);
   await bling('hero', len);
   while (battle.active && battle.phase === 'CUTIN') await sleep(40);
   if (!battle.active || battle.skillCtr !== mine || battle.bossHp <= 0) return;

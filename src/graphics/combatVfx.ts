@@ -17,7 +17,6 @@ export type CombatVfxType =
   | 'glacier_armor'
   | 'cookie_wall'
   | 'rune_guard'
-  | 'staff_crystal'
   | 'pierce'
   | 'smash'
   | 'bash_hit'
@@ -79,7 +78,6 @@ import { drawClassFx, tierOf, type ClassFx, type FxStage } from './classFx';
 import { buff, warmBuffs } from './buffFx';
 import { effectSound } from '../audio/cues';
 export { DAWN_HIT, DAWN_MS, HOLY_HIT, HOLY_MS, JUDGE_GAP, JUDGE_HIT, JUDGE_MS, SMITE_HIT, SMITE_MS, STAR_BOLT_HIT } from './buffFx';
-import { heroCastState } from './heroSprites';
 import { drawStrikerUlt } from './strikerUlt';
 import { drawFrostUlt } from './frostUlt';
 import { drawArcherUlt } from './archerUlt';
@@ -100,56 +98,6 @@ function iceSpike(cx: CanvasRenderingContext2D, x: number, groundY: number, p: n
   cx.restore();
 }
 // Blizzard (user art, 4 x 32px: cloud with drips, falling hail, hail splash, ice residue) and
-// Sparkling ice crystal on the staff tip while the hero casts (user snowflake sheet:
-// small -> medium as the staff rises, big flash on the release frame, dust on the recover).
-const tipFlakeImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/snowflake.png`);
-function staffCrystal(cx: CanvasRenderingContext2D, now: number): void {
-  const st = heroCastState();
-  if (!st || !tipFlakeImg.complete || !tipFlakeImg.naturalWidth) return;
-  const lr = rectOf(cx.canvas);
-  if (!lr.width || !lr.height) return;
-  const x = ((st.x - lr.left) * cx.canvas.width) / lr.width;
-  const y = ((st.y - lr.top) * cx.canvas.height) / lr.height;
-  if (save.classId !== 'frost') { swordGlint(cx, x, y, st.k, now); return; }
-  const f = st.frame === 2 ? 0 : st.frame === 3 ? (st.k < 0.25 ? 0 : 1) : st.frame === 4 ? (st.k < 0.6 ? 2 : 1) : 3;
-  const s = f === 2 ? 28 : 24;
-  cx.save();
-  if (f === 3) cx.globalAlpha = Math.max(0, 1 - (st.k - 0.78) / 0.22);
-  cx.drawImage(tipFlakeImg, f * 32, 0, 32, 32, Math.round(x - s / 2), Math.round(y - s / 2), s, s);
-  // twinkles: single pixels blinking around the crystal
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.047 + now / 300;
-    const rr = 8 + ((i * 37) % 5);
-    if (Math.sin(now / 70 + i * 2.3) < 0.3) continue;
-    cx.fillStyle = i % 2 ? '#ffffff' : '#7fe0ff';
-    cx.fillRect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 1, 1);
-  }
-  cx.restore();
-}
-// Blade glint for weapon classes (no snowflake): a 4-point pixel star that grows on the sword tip,
-// flashes at the peak and fades, plus blinking gold/white twinkles. No outline (user rule).
-function swordGlint(cx: CanvasRenderingContext2D, x: number, y: number, k: number, now: number): void {
-  const grow = k < 0.55 ? k / 0.55 : 1;
-  const fade = k > 0.75 ? Math.max(0, 1 - (k - 0.75) / 0.25) : 1;
-  const len = Math.round(2 + (1 - (1 - grow) * (1 - grow)) * 6 + (k > 0.5 && k < 0.62 ? 3 : 0));
-  const X = Math.round(x), Y = Math.round(y);
-  const ice = save.classId === 'scythe';
-  cx.save();
-  cx.globalAlpha = fade;
-  for (let i = 1; i <= len; i++) {
-    cx.fillStyle = i <= len * 0.4 ? '#ffffff' : i <= len * 0.75 ? (ice ? '#bff0ff' : '#fff2b8') : (ice ? '#4fb0e8' : '#f2c04a');
-    cx.fillRect(X + i, Y, 1, 1); cx.fillRect(X - i, Y, 1, 1);
-    if (i <= len * 0.7) { cx.fillRect(X, Y + i, 1, 1); cx.fillRect(X, Y - i, 1, 1); }
-  }
-  cx.fillStyle = '#ffffff'; cx.fillRect(X - 1, Y - 1, 3, 3);
-  for (let i = 0; i < 5; i++) {
-    if (Math.sin(now / 70 + i * 2.3) < 0.3) continue;
-    const a = i * 1.257 + now / 260, rr = 7 + ((i * 29) % 5);
-    cx.fillStyle = i % 2 ? '#ffffff' : ice ? '#7fe0ff' : '#ffd86a';
-    cx.fillRect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 1, 1);
-  }
-  cx.restore();
-}
 // Striker skill sheets (user art, 4 x 64px frames, green-keyed): Flurry Slash (gold X slashes on the
 // target), Wind Veil (wind vortex around the hero), Adrenaline Rush (red flame bursting up from the feet).
 const flurryImg = sharedImage(`${import.meta.env.BASE_URL}assets/vfx/flurry_slash.png`);
@@ -419,9 +367,6 @@ function tickVfx(): void {
         break;
       case 'vanguard_skill':
         if (!drawVanguardUlt(clampedP, fxStage())) drawVanguardHammerUltimate(cx, clampedP);
-        break;
-      case 'staff_crystal': // hero casting: crystal on the staff tip (follows the cast frames)
-        staffCrystal(cx, now);
         break;
       case 'skill_blizzard':
         drawBlizzard(clampedP, fxStage(fx.skillLevel));
