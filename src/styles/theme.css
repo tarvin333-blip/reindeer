@@ -5225,3 +5225,13 @@ canvas.board-preview.held { cursor:grabbing; }
 .icon-tile .gear-set.frost { background: #4fb0e8; }
 .icon-tile .gear-set.emerald { background: #3fc860; }
 .icon-tile .gear-set.mine { box-shadow: 0 0 0 1px #fff, 0 0 0 2px #272d42; }
+
+/* PATCH 345: the high class tree, four nodes in a row from first to last */
+.path-tree { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; flex: none; }
+#campDrawer .path-tree .path-node { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; min-height: 58px; padding: 3px 1px; background: var(--cream); border: 2px solid #272d42; color: #272d42; opacity: .75; }
+#campDrawer .path-tree .path-node.on { opacity: 1; border-color: var(--sage-d); }
+#campDrawer .path-tree .path-node.sel { outline: 2px solid var(--berry-d); outline-offset: 1px; opacity: 1; }
+.path-node small { font-size: 12px; line-height: 1; text-align: center; }
+.path-node i { font-style: normal; font-size: 9px; color: var(--sage-d); }
+.path-pts { flex: none; text-align: center; font-size: 13px; color: #fff; text-shadow: 0 1px 0 #272d42, 1px 0 0 #272d42, -1px 0 0 #272d42; }
+

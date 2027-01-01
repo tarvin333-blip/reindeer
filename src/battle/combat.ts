@@ -1,5 +1,6 @@
 import { coffinIce, coffinSecs, dawnPower, dawnSecs } from '../data/highClass';
-import { highUlt, registerHighClass, startCoffin, startDawn } from './highClass';
+import { breathSecs, NAIL_POWER, starPower, veilShare, type HighNode } from '../data/highTree';
+import { blocksInLight, formSkills, giftOrb, highUlt, nail, registerHighClass, startCoffin, startDawn } from './highClass';
 import { STRIDE, swingPose } from '../graphics/strikerRig';
 import { counterPower, thornPower } from '../data/skillTiers';
 import { art, ironNow, keepLight, lightMax } from './classPower';
@@ -1014,10 +1015,7 @@ export async function useClassSkill(): Promise<void> {
       if (!battle.active || battle.skillCtr !== ctr) return;
       startDawn(lv);
       ultBlow(battle.playerMag * dawnPower(lv));
-      const n = new Map<number, number>();
-      for (const row of phys.grid) for (const k of row) if (k?.kind === 'unit' && k.slotIdx !== undefined && !k.cursed) n.set(k.slotIdx, (n.get(k.slotIdx) || 0) + 1);
-      const best = [...n].sort((a, b) => b[1] - a[1])[0];
-      if (best) phys.nxtPiece = { kind: 'crash', slotIdx: best[0] };
+      giftOrb();
       notifyHudUpdate();
     }, land);
     showToast(`✨ Every block charges skills twice for ${dawnSecs(lv)}s`);
@@ -1747,6 +1745,14 @@ export function onBlocksBroken(group: string, count: number): void {
   notifyHudUpdate();
 }
 function chargeSkills(group: string, count: number): void {
+  for (const { node, lv } of formSkills()) {
+    if (node.color !== group || !node.need) continue;
+    battle.skillCtr[node.id] = (battle.skillCtr[node.id] || 0) + count;
+    while (battle.skillCtr[node.id] >= node.need) {
+      battle.skillCtr[node.id] -= node.need;
+      void fireFormSkill(node, lv);
+    }
+  }
   for (const d of SKILLS[save.classId]) {
     if (d.kind !== 'active' || d.color !== group || !d.need) continue;
     const lv = skillLevel(d.id);
@@ -1759,6 +1765,49 @@ function chargeSkills(group: string, count: number): void {
   }
 }
 // ───────── high classes of the Ice Mage (PATCH 333) ─────────
+/** The active nodes of the two high class trees (data/highTree.ts). Existing art for now; LV.1/2/3 use the three looks. */
+async function fireFormSkill(node: HighNode, lv: number): Promise<void> {
+  const ctr = battle.skillCtr, look = lv * 2 - 1;
+  if (!await announce(node.name + (lv > 1 ? ' LV.' + lv : ''))) return;
+  const land = (fx: () => void, at: number): void => { window.setTimeout(() => { if (battle.active && battle.skillCtr === ctr) { fx(); notifyHudUpdate(); } }, at); };
+  if (node.id === 'hw_breath') {
+    bookStage(1300);
+    spawnCombatVfx('boss', 'skill_freeze', 1100, look);
+    setFreeze(breathSecs(lv) * (1 + passiveValue('longfreeze') / 100));
+    SFX.boom(weightOf('skill_freeze'));
+  } else if (node.id === 'hw_nail') {
+    const hit = 420;
+    bookStage(hit + 1150);
+    spawnCombatVfx('boss', 'skill_icelance', 1100, look);
+    land(() => {
+      if (nail(lv)) return;
+      hitFloat(applyAutoSkillDamage(battle.playerMag * NAIL_POWER), 'dmg-magic');
+      battle.bossChillTimer = Math.max(battle.bossChillTimer, 5);
+      strikeStop(battle.bossHp <= 0 ? 'kill' : 'heavy');
+    }, hit);
+  } else if (node.id === 'hs_star') {
+    const n = blocksInLight();
+    if (!n) { spawnFloat('NO LIGHT', false, 'dmg-magic skill-name'); return; }
+    const s = shots('boss', Array.from({ length: Math.min(4, 1 + lv) }, () => ({ n: 'ice' as const })));
+    bookStage(1300);
+    playStage(s.ms, s.draw);
+    land(() => {
+      SFX.iceShatter(lv);
+      triggerAppShake(lv >= 3);
+      hitFloat(applyAutoSkillDamage(n * starPower(lv) * battle.playerMag), 'dmg-magic');
+      strikeStop(battle.bossHp <= 0 ? 'kill' : 'heavy');
+    }, PEAK);
+  } else if (node.id === 'hs_veil') {
+    const sh = Math.round(battle.playerMaxHp * veilShare(lv) * blocksInLight());
+    if (!sh) { spawnFloat('NO LIGHT', false, 'dmg-magic skill-name'); return; }
+    battle.playerShield += sh;
+    bookStage(1300);
+    spawnCombatVfx('hero', 'skill_ward', 1100, look);
+    SFX.shield();
+    land(() => spawnFloat(`🛡 +${sh}`, false, 'dmg-shield'), 660);
+  }
+  notifyHudUpdate();
+}
 registerHighClass({
   charge: (group, n) => { chargeSkills(group, n); notifyHudUpdate(); },
   shatter(raw, n, coffin) {

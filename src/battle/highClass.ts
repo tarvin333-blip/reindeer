@@ -1,6 +1,7 @@
 /** The Ice Mage's high classes in a fight (rules in data/highClass.ts). Picked in Cabin > PATH; `dev.form` overrides it. */
 import { SFX } from '../audio/sfx';
-import { addCracks, BAND_SECS, COFFIN_MAX, CRACK_MAX, crackBlow, dawnSecs, type HighClass, HIGH_ULT, type HighUlt, litBlocks, nextBand, FULL_HOLD, activeForm } from '../data/highClass';
+import { brittleBonus, brittleMult, crackCap, HIGH_TREE, keptCracks, nailCracks, orbNeed, skySecs, THAW_LOCK, type HighNode } from '../data/highTree';
+import { BAND_SECS, COFFIN_MAX, CRACK_MAX, cracksFor, crackBlow, dawnSecs, type HighClass, HIGH_ULT, type HighUlt, nextBand, FULL_HOLD, activeForm } from '../data/highClass';
 import { drawCracksOn } from '../graphics/freezeFx';
 import { dev, save } from '../state/saveStore';
 import { battle, COLS, emitTutorialEvent, phys, registerBoardOverlay, registerBoardUnderlay, registerBrokenCells, ROWS, spawnCanvasText } from './physics';
@@ -10,8 +11,44 @@ export const highClass = (): HighClass | null => (!battle.pvpOpponent && !battle
 /** The new ULT of the high class, or null: the class's own (also when the player switched back to it). */
 export const highUlt = (): (HighUlt & { id: HighClass }) | null => { const id = dev.oldUlt ?? save.oldUlt ? null : highClass(); return id && { id, ...HIGH_ULT[id] }; };
 
-const st = { told: false, cracks: 0, full: 0, coffin: false, band: ROWS - 1, y: ROWS - 1, left: BAND_SECS, dawn: 0, flare: 0 };
-export const cracksNow = (): { n: number; max: number } => ({ n: st.cracks, max: st.coffin ? COFFIN_MAX : CRACK_MAX });
+const st = { told: false, cracks: 0, kept: 0, lock: 0, full: 0, coffin: false, band: ROWS - 1, band2: -1, y: ROWS - 1, y2: ROWS - 1, left: BAND_SECS as number, dawn: 0, flare: 0, orb: 0 };
+/** Level of a high class tree node. DEV MODE's picked form plays with the whole tree. */
+export const nodeLv = (id: string): number => save.formSkills?.[id] ?? (dev.form ? 3 : 0);
+/** The nodes that fire from broken blocks, with their levels. */
+export function formSkills(): { node: HighNode; lv: number }[] {
+  const id = highClass();
+  return id ? HIGH_TREE[id].filter(n => n.need).map(node => ({ node, lv: nodeLv(node.id) })).filter(k => k.lv > 0) : [];
+}
+export const cracksNow = (): { n: number; max: number } => ({ n: st.cracks, max: st.coffin ? COFFIN_MAX : crackCap(nodeLv('hw_brittle')) });
+const rows = (): number[] => (st.band2 >= 0 ? [st.band, st.band2] : [st.band]);
+/** Unit blocks lying in the light right now (the whole board counts as a full row during Polar Dawn). */
+export const blocksInLight = (): number => (st.dawn > 0 ? COLS : rows().reduce((s, r) => s + (phys.grid[r]?.filter(k => k?.kind === 'unit').length || 0), 0));
+/** Ice Nail: cracks at once. False when there is no ice to crack. */
+export function nail(lv: number): boolean {
+  if (battle.bossFreezeTimer <= 0) return false;
+  crack(nailCracks(lv));
+  return true;
+}
+function crack(n: number): void {
+  const was = st.cracks, max = cracksNow().max;
+  st.cracks = Math.min(max, (was || st.kept) + n);
+  st.kept = 0;
+  if (st.cracks === was) return;
+  if (st.cracks >= max) st.full = FULL_HOLD;
+  drawCracksOn(Math.min(10, st.cracks), true);
+  SFX.crunch(Math.min(10, st.cracks));
+}
+/** The most common colour on the board comes as the next Crash Orb. */
+export function giftOrb(): void {
+  const n = new Map<number, number>();
+  for (const row of phys.grid) for (const k of row) if (k?.kind === 'unit' && k.slotIdx !== undefined && !k.cursed) n.set(k.slotIdx, (n.get(k.slotIdx) || 0) + 1);
+  const best = [...n].sort((a, b) => b[1] - a[1])[0];
+  if (best) phys.nxtPiece = { kind: 'crash', slotIdx: best[0] };
+}
+/** A witch's enemy cannot be frozen again right after its ice shattered (called before the freeze is drawn). */
+export function holdThaw(): void {
+  if (st.lock > 0 && highClass() === 'witch') { battle.bossFreezeTimer = 0; battle.bossFrozen = false; }
+}
 export const dawnNow = (): number => st.dawn;
 
 interface Pay { charge: (group: string, n: number) => void; shatter: (raw: number, cracks: number, coffin: boolean) => void }
@@ -19,10 +56,10 @@ let pay: Pay | null = null;
 export function registerHighClass(p: Pay): void { pay = p; }
 
 export function resetHighClass(): void {
-  Object.assign(st, { told: false, cracks: 0, full: 0, coffin: false, band: ROWS - 1, y: ROWS - 1, left: BAND_SECS, dawn: 0, flare: 0 });
+  Object.assign(st, { told: false, cracks: 0, kept: 0, lock: 0, full: 0, coffin: false, band: ROWS - 1, band2: -1, y: ROWS - 1, y2: ROWS - 1, left: skySecs(nodeLv('hs_sky')), dawn: 0, flare: 0, orb: 0 });
   drawCracksOn(0);
 }
-export function startCoffin(): void { st.coffin = true; st.cracks = Math.max(0, st.cracks); }
+export function startCoffin(): void { st.coffin = true; st.lock = 0; st.cracks = Math.max(0, st.cracks || st.kept); st.kept = 0; }
 export function startDawn(lv: number): void { st.dawn = dawnSecs(lv); st.flare = 1; }
 
 registerBrokenCells((cells, byUlt) => {
@@ -31,15 +68,10 @@ registerBrokenCells((cells, byUlt) => {
   if (id === 'witch') {
     // the ULT's own snow does not crack the ice: cracks are the player's work
     if (byUlt || battle.bossFreezeTimer <= 0) return;
-    const was = st.cracks;
-    st.cracks = addCracks(was, cells.length, st.coffin);
-    if (st.cracks === was) return;
-    if (st.cracks >= cracksNow().max) st.full = FULL_HOLD;
-    drawCracksOn(st.cracks, true);
-    SFX.crunch(Math.min(10, st.cracks));
+    crack(cracksFor(cells.length, st.coffin) + brittleBonus(nodeLv('hw_brittle')));
     return;
   }
-  const lit = cells.filter(k => litBlocks([k.r], st.band, st.dawn > 0) > 0);
+  const lit = cells.filter(k => st.dawn > 0 || rows().includes(k.r));
   if (!lit.length) return;
   const by = new Map<string, number>();
   for (const k of lit) by.set(k.group, (by.get(k.group) || 0) + 1);
@@ -47,11 +79,16 @@ registerBrokenCells((cells, byUlt) => {
   st.flare = 1;
   SFX.orbArrive(Math.min(6, lit.length));
   spawnCanvasText(phys.gridX + phys.cellSize * COLS / 2, phys.gridY + phys.cellSize * (lit[0].r + 0.5), `LIGHT +${lit.length}`, '#3fd9a4', 14, 1.4);
+  const orb = orbNeed(nodeLv('hs_orb'));
+  if (orb && (st.orb += lit.length) >= orb) { st.orb %= orb; giftOrb(); SFX.orbArrive(6); }
   if (st.dawn <= 0) moveOn();
 });
 function moveOn(): void {
-  st.band = nextBand(phys.grid.map(row => row.filter(k => k?.kind === 'unit').length), st.band, Math.random());
-  st.left = BAND_SECS;
+  const sky = nodeLv('hs_sky'), filled = phys.grid.map(row => row.filter(k => k?.kind === 'unit').length);
+  const fullest = (not: number): number => filled.reduce((best, n, r) => (r !== not && n > (filled[best] ?? 0) ? r : best), filled.length - 1);
+  st.band = sky >= 2 ? fullest(st.band) : nextBand(filled, st.band, Math.random());
+  st.band2 = sky >= 3 ? nextBand(filled, st.band, Math.random()) : -1;
+  st.left = skySecs(sky);
 }
 /** The enemy's ice has just melted (or was taken away): all cracks pay out. */
 export function thaw(): void {
@@ -59,10 +96,15 @@ export function thaw(): void {
   const n = st.cracks, coffin = st.coffin;
   st.cracks = 0; st.full = 0; st.coffin = false;
   drawCracksOn(0);
-  if (n && battle.bossHp > 0 && highClass() === 'witch') pay?.shatter(crackBlow(n, battle.playerMag), n, coffin);
+  if (n && battle.bossHp > 0 && highClass() === 'witch') {
+    st.kept = keptCracks(n, nodeLv('hw_black'));
+    st.lock = THAW_LOCK;
+    pay?.shatter(crackBlow(n, battle.playerMag) * brittleMult(nodeLv('hw_brittle')), n, coffin);
+  }
 }
 /** `dt` = the time that runs on the board: it stands still while somebody strikes. */
 export function tickHighClass(dt: number): void {
+  if (st.lock > 0) st.lock = Math.max(0, st.lock - dt);
   if (st.full > 0 && (st.full -= dt) <= 0) { battle.bossFreezeTimer = 0; battle.bossFrozen = false; }
   if (battle.bossFreezeTimer <= 0) thaw();
   const id = highClass();
@@ -103,7 +145,7 @@ function light(c: CanvasRenderingContext2D, over: boolean): void {
   // in its last two seconds the dawn flickers, so its end is no surprise
   const k = dawn && st.dawn < 2 && Math.floor(st.dawn * 6) % 2 ? 0.45 : 1;
   c.save();
-  for (const row of dawn ? [2.2, 4.4, 6.6, 8.6] : [st.y]) {
+  for (const row of dawn ? [2.2, 4.4, 6.6, 8.6] : st.band2 >= 0 ? [st.y, st.y2] : [st.y]) {
     const mid = phys.gridY + (row + 0.5) * cs;
     for (let i = 0; i < 3; i++) {
       // behind the blocks a soft wide band, over them only a thin thread so the colours stay readable
@@ -117,6 +159,7 @@ function light(c: CanvasRenderingContext2D, over: boolean): void {
 registerBoardUnderlay(c => {
   // glides to its new row, fast first, soft at the end
   st.y += (st.band - st.y) * 0.14; if (Math.abs(st.band - st.y) < 0.01) st.y = st.band;
+  if (st.band2 >= 0) st.y2 += (st.band2 - st.y2) * 0.14;
   light(c, false);
 });
 registerBoardOverlay(c => light(c, true));

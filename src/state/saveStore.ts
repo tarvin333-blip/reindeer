@@ -1,4 +1,5 @@
 import { fixStall, type Listing, type StallSave } from '../data/market';
+import { fixNodes } from '../data/highTree';
 import { claimTab, liveTab, watchLiveTab } from './liveTab';
 import { artRank, hawkCrit } from '../data/classArts';
 import { fixEvolved } from '../data/evolution';
@@ -39,6 +40,8 @@ export interface SaveState {
   stars: Record<number, number>;
   deck: string[]; // 5 active unit IDs
   form?: 'witch' | 'sage'; oldUlt?: boolean; // PATCH 334: the Ice Mage's high class picked in the Cabin, and whether it keeps Frozen Time
+  /** levels of the high class tree nodes (data/highTree.ts) */
+  formSkills?: Record<string, number>;
   evolved?: string[]; eggWait?: number; // PATCH 287: units in their evolved form; guardians beaten since the last Dream Egg
   unlockedUnits: string[]; // unlocked unit IDs from the 20-unit roster
   peakCoins?: number; // highest coin total ever held (class unlock progress)
@@ -363,6 +366,7 @@ export function loadSave(): void {
   save.hardCleared = {};
   for (let z = 1; z <= CATALOG_SIZE; z++) if (cleared?.[z] === true && save.hardUnlocked) save.hardCleared[z] = true;
   if (!Number.isSafeInteger(save.towerBest) || (save.towerBest ?? 0) < 0) save.towerBest = 0;
+  save.formSkills = fixNodes(save.formSkills, save.level);
   save.runes = equippedRunes(save.runes, save.towerBest).map(r => r.id);
   const hellCleared = save.hellCleared;
   save.hellCleared = {};

@@ -44,7 +44,7 @@ import { drawBoss24 } from '../graphics/bossAndUnitRenderer';
 import { drawCrashOrbTile, drawGridUnitTile, drawStarBombTile } from '../graphics/gridTileRenderer';
 import { drawHero24 } from '../graphics/heroRenderer';
 import { drawBattleHero, heroBattleSheets, heroSpritePath, myForm } from '../graphics/heroSprites';
-import { cracksNow, dawnNow, highClass, highUlt, resetHighClass, tickHighClass } from './highClass';
+import { cracksNow, dawnNow, formSkills, highClass, highUlt, holdThaw, resetHighClass, tickHighClass } from './highClass';
 import { resetFreezeFx, tickFreezeFx, freezeShown } from '../graphics/freezeFx';
 import { hydrateAllIcons, sleep } from '../graphics/pixelPrimitives';
 import { clearStageVfx, warmUpStageVfx } from '../graphics/combatVfx';
@@ -171,7 +171,7 @@ const CONTEXT_HINTS: Record<string, ContextHintDef> = {
   class_witch: {
     pointer: 'Crack the ice!',
     title: 'Frost Witch',
-    body: 'Freeze the enemy, then <b>break blocks</b>: its ice cracks. <b>10 cracks</b>, or the thaw, shatter it for damage.'
+    body: 'Freeze the enemy, then <b>break blocks</b>: its ice cracks. <b>Full cracks</b>, or the thaw, shatter it for damage. Then it <b>cannot freeze for 4s</b>.'
   },
   class_sage: {
     pointer: 'Aim for the light!',
@@ -475,11 +475,14 @@ function showIntent(el: HTMLElement): void {
 }
 
 const CHIP_COL: Record<string, string> = { crimson: '#e0546a', frost: '#6d9fd0', emerald: '#58b868', gold: '#e0a93a' };
+/** Every skill that charges from broken blocks: the class's own, then the high class's nodes. */
+const chargers = (): { id: string; name: string; icon: string; color?: string; need?: number }[] =>
+  [...SKILLS[save.classId].filter(d => d.kind === 'active' && skillLevel(d.id) > 0), ...formSkills().map(k => k.node)];
 let chipSig = '';
 function updateSkillChips(): void {
   const el = document.getElementById('skillChips');
   if (!el) return;
-  const act = SKILLS[save.classId].filter(d => d.kind === 'active' && skillLevel(d.id) > 0);
+  const act = chargers();
   const sig = act.map(d => `${d.id}:${Math.floor(battle.skillCtr[d.id] || 0)}`).join('|') + battle.active + (sideW < 24);
   if (sig === chipSig) return;
   chipSig = sig;
@@ -508,7 +511,7 @@ function updateSidePanels(): void {
     sideSig = '';
   }
   if (w < 24) return;
-  const act = SKILLS[save.classId].filter(d => d.kind === 'active' && skillLevel(d.id) > 0);
+  const act = chargers();
   const intent = getCurrentBossIntent();
   const special = hasSpecial(save.towerBest, !!battle.pvpOpponent || battle.liveDuel);
   const charge = battle.skillCtr.special || 0;
@@ -2095,6 +2098,7 @@ const menuHold = (): boolean => !battle.liveDuel && !battle.raid && !!document.g
 export function tickBattle(dt: number): void {
   if (!battle.active || menuHold()) return;
   keepGauge();
+  holdThaw();
   if (tickFreezeFx(freezeShown(battle.bossFreezeTimer))) updateBattleHUD();
   // animated hero sprite (idle loop / attack / hurt frames)
   if (heroSpritePath(save.classId)) drawBattleHero(document.getElementById('bPlayerCanvas') as HTMLCanvasElement | null, { abStage: battle.playerStage, swing: battle.swing, frozen: battle.duelFrozenT > 0 });
