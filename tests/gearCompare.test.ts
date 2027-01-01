@@ -10,3 +10,8 @@ assert.deepEqual(setChanges({ x: 1 }, { x: 1, y: 1 }), []);
 assert.deepEqual(setChanges({ x: 2 }, { x: 3 }), [{ id: 'x', from: 2, to: 3 }]);
 assert.ok(gearScore({ ...a, atk: 20 }) > gearScore(a));
 console.log('gearCompare ok');
+
+// BEST follows the class: the same two items rank the other way round for a fighter and a mage
+const blade = { ...a, atk: a.atk + 10 }, wand = { ...a, mag: a.mag + 10 };
+assert.ok(gearScore(blade, { hp: 5, atk: 8, def: 4, mag: 4 }) > gearScore(wand, { hp: 5, atk: 8, def: 4, mag: 4 }));
+assert.ok(gearScore(wand, { hp: 4, atk: 5, def: 4, mag: 8 }) > gearScore(blade, { hp: 4, atk: 5, def: 4, mag: 8 }));

@@ -1340,11 +1340,13 @@ function renderCabinContent(container: HTMLElement): void {
     const up = (id: string): boolean => !worn(id) && canEquipItem(ITEMS[id]) && isUpgrade(st, swaps.get(id)!.stats, swaps.get(id)!.sets);
     const filteredInv = sortedGear(save.inventory).filter(id => uiFlags.invFilter === 'all' || ITEMS[id].slot === uiFlags.invFilter);
     if (uiFlags.invSort === 'new') filteredInv.sort((a, b) => save.inventory.indexOf(b) - save.inventory.indexOf(a));
-    if (uiFlags.invSort === 'best') filteredInv.sort((a, b) => Number(canEquipItem(ITEMS[b])) - Number(canEquipItem(ITEMS[a])) || gearScore(swaps.get(b)!.stats) - gearScore(swaps.get(a)!.stats));
+    if (uiFlags.invSort === 'best') filteredInv.sort((a, b) => Number(canEquipItem(ITEMS[b])) - Number(canEquipItem(ITEMS[a])) || gearScore(swaps.get(b)!.stats, cls.bars) - gearScore(swaps.get(a)!.stats, cls.bars));
     const sel = uiFlags.selectedInvId === '__class' || (uiFlags.selectedInvId && ITEMS[uiFlags.selectedInvId]) ? uiFlags.selectedInvId : save.equipped.weapon;
+    const wornSets = setCounts();
+    const setMark = (id: string): string => { const sid = ITEMS[id].set; return sid ? `<span class="gear-set ${GEAR_SETS[sid].color} ${wornSets[sid] ? 'mine' : ''}"></span>` : ''; };
     const tiles = filteredInv.map((id, i) => `<button class="icon-tile gear-tile ${id === sel ? 'sel' : ''} ${canEquipItem(ITEMS[id]) ? '' : 'locked'}" data-rar="${itemRarity(id)}" onpointerdown="onInvPointerDown(event,'${id}')">
         <canvas id="invIco_${i}" class="px ic-16-2x" width="16" height="16"></canvas>
-        ${worn(id) ? '<span class="gear-eq">E</span>' : ''}${up(id) ? '<span class="gear-up">▲</span>' : ''}${gearPlus(id) ? `<span class="slot-badge">+${gearPlus(id)}</span>` : ''}
+        ${setMark(id)}${worn(id) ? '<span class="gear-eq">E</span>' : ''}${up(id) ? '<span class="gear-up">▲</span>' : ''}${gearPlus(id) ? `<span class="slot-badge">+${gearPlus(id)}</span>` : ''}
       </button>`).join('');
 
     let info = '';
@@ -2468,8 +2470,13 @@ export function initLobbyDragAndDrop(): void {
         }
       }
     } else {
-      if (uiFlags.selectedInvId === st.id) equipItem(st.id);
-      else selectInv(st.id);
+      // a second tap swaps only when nothing gets worse; anything else waits for the EQUIP button (PATCH 344)
+      const it = ITEMS[st.id], swap = uiFlags.selectedInvId === st.id && it && save.equipped[it.slot] !== st.id && canEquipItem(it) ? trySwap(st.id) : null;
+      if (swap && isUpgrade(getPlayerStats(), swap.stats, swap.sets)) equipItem(st.id);
+      else {
+        if (swap) showToast('Something gets worse. Press EQUIP to swap.');
+        selectInv(st.id);
+      }
     }
   });
 }

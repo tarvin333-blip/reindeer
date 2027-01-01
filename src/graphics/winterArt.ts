@@ -29,9 +29,12 @@ const deep = [
   'deep_anchor','glowworm','lure','deep_bones','deep_scale','deep_ink','deep_coral','deep_egg','deep_compass',
   'crop_corn','seed_summer','evo_star','crop_melon','dream_egg','crop_pop'
 ];
-export const hasGoodsArt = (id: string) => goods.includes(id) || deep.includes(id);
+// materials of the far realms (zones 11+) have no picture of their own: borrow one from the five themes they repeat
+const REALM_ART = ['crumb', 'shard', 'cog', 'crystal', 'coal'];
+const alias = (id: string): string => { const z = Number(/^realm_(\d+)(_b)?$/.exec(id)?.[1] ?? 0); return z > 10 ? REALM_ART[(z - 1) % 5] : id; };
+export const hasGoodsArt = (id: string) => goods.includes(alias(id)) || deep.includes(id);
 /** Sheet, column count and tile index of a thing that is not gear. */
-export const goodsTile = (id: string): [string, number, number] => deep.includes(id) ? ['deep', 9, deep.indexOf(id)] : ['goods', 5, goods.indexOf(id)];
+export const goodsTile = (id: string): [string, number, number] => deep.includes(id) ? ['deep', 9, deep.indexOf(id)] : ['goods', 5, goods.indexOf(alias(id))];
 export function materialIcon(id: string, fallback: string): string {
   return hasGoodsArt(id)
     ? `<canvas class="px ic-12-2x" data-icon="${id}" width="12" height="12"></canvas>`
